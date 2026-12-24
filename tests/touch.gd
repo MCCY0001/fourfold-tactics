@@ -111,6 +111,11 @@ func run():
 	tap(origin)
 	expect(game.g.heroes[0].w == 0 and p.energy == 4, "equip")
 	game._process(.6)
+	var slot = hud.weapon_rect(0).get_center()
+	finger(slot, true)
+	game.touch.started_ms -= game.touch.HOLD_MS + 1
+	expect(hud.preview_at(slot) == {"weapon": 0, "k": 0}, "hold equipped weapon")
+	finger(slot, false)
 	tap(game.board_c[37])
 	tap(game.board_c[28])
 	expect(game.g.heroes[0].z == 28, "move")
@@ -146,6 +151,7 @@ func run():
 	tap(target)
 	expect(enemy.hp == old_hp - 4 and game.g.heroes[0].ap == old_ap - 1, "tap attacks exactly once")
 	game._process(1.)
+	expect(hud.durability(hud.equipped(0)) == "3/4" and hud.D.insignia(0)[1] == "4", "remaining vs printed durability")
 	game.book = true
 	game.system_back()
 	expect(not game.book and not game.confirm, "close gallery")

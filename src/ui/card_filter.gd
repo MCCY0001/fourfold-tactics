@@ -43,6 +43,7 @@ func setup(font):
 				d.brief,
 				d.desc,
 				d.trait,
+				" ".join(D.CARD_KEYWORDS.get(k, [])),
 				H.ALL[d.race].race if d.race >= 0 else "通用",
 				D.RANKS[d.rank],
 				D.CATEGORIES[D.category(k)],

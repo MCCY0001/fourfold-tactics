@@ -35,6 +35,7 @@ var deck = 4
 var opponent = -1
 var help = false
 var confirm = false
+var battle_settings = false
 var haste = false
 var floats = []
 var tick = 0.0
@@ -45,6 +46,9 @@ var until = 0.0
 var board_c = []
 var tile = Vector2(94, 72)
 var dragging = false
+var drag_position = Vector2.ZERO
+var deployment = preload("res://src/ui/deployment.gd").new()
+var intro = preload("res://src/ui/duel_intro.gd").new()
 var down = Vector2.ZERO
 var pressed = -1
 var history = []
@@ -119,6 +123,7 @@ func lobby():
 	screen = "menu"
 	world.hide()
 	confirm = false
+	battle_settings = false
 	clear_focus()
 	hud.go("home")
 
@@ -179,6 +184,10 @@ func set_layout():
 var faction_light = 1.0
 var scenic = false
 var view_target = Vector3(0, 0, 2.67)
+var zoom = 1.
+var zoom_goal = 1.
+var zoom_center = Vector3.ZERO
+var zoom_focus = Vector3.ZERO
 var orbit = Vector2.ZERO
 var current_pan = Vector2.ZERO
 var dragging_view = false
@@ -197,13 +206,34 @@ func decorate():
 	contact.size = Vector2(1.14, .89)
 
 
+func wheel_zoom(event):
+	var sign0 = 1. if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1.
+	var amount = event.factor if event.factor > 0. else 1.
+	var goal = clampf(zoom_goal + sign0 * amount * .12, .76, 1.84)
+	if is_equal_approx(goal, zoom_goal):
+		return
+	if goal <= 1.:
+		zoom_focus = Vector3.ZERO
+	elif goal > zoom_goal:
+		# Keep the hovered area near the cursor while narrowing the field of view.
+		var ray = cam.project_ray_normal(event.position)
+		var ground = cam.position - ray * cam.position.y / ray.y
+		var anchor = ground - view_target
+		anchor.x = clampf(anchor.x, -4.5, 4.5)
+		anchor.z = clampf(anchor.z, -7., 1.85)
+		zoom_focus = zoom_focus.lerp(anchor, 1. - maxf(zoom_goal, 1.) / goal)
+	else:
+		zoom_focus *= (1. - 1. / goal) / (1. - 1. / zoom_goal)
+	zoom_goal = goal
+
+
 func position_view():
-	var zoom = maxf(0., abs(current_pan.x) - .004) * .74 + maxf(0., abs(current_pan.y) - .003) * 1.96
-	cam.fov = rad_to_deg(2.0 * atan(450.0 / (4930.0 * (1. + zoom))))
+	var tilt_zoom = maxf(0., abs(current_pan.x) - .004) * .74 + maxf(0., abs(current_pan.y) - .003) * 1.96
+	cam.fov = rad_to_deg(2.0 * atan(450.0 / (4930.0 * (1. + tilt_zoom) * zoom)))
 	var pitch = deg_to_rad(39.) + current_pan.y
 	var offset = Vector3(0, 58 * sin(pitch), 58 * cos(pitch))
-	cam.position = view_target + offset.rotated(Vector3.UP, current_pan.x)
-	cam.look_at(view_target)
+	cam.position = view_target + zoom_center + offset.rotated(Vector3.UP, current_pan.x)
+	cam.look_at(view_target + zoom_center)
 	var shake = impact.offset(tick, profile.shake)
 	cam.translate_object_local(Vector3(shake.x, shake.y, 0))
 	for z in 81:
@@ -213,7 +243,7 @@ func position_view():
 
 func update_ground(delta):
 	rim.animate(tick, animals)
-	var active = not scenic and g.side == 0 and wait <= 0 and g.winner < 0
+	var active = not intro.active and not scenic and g.side == 0 and wait <= 0 and g.winner < 0
 	var state = [active, focused, chosen, casting, g.serial, g.side, g.players[0].round]
 	if state != mark_key:
 		mark_key = state
@@ -402,10 +432,10 @@ func cell(pos):
 func begin_run():
 	stage = 0
 	played.clear()
-	start()
+	start(0, -1, true)
 
 
-func start(number = 0, theme_id = -1):
+func start(number = 0, theme_id = -1, opening = false):
 	if not DB.compatible(profile.get_deck(deck).counts, profile.hero):
 		hud.tip("牌组含其他种族的职业牌，请更换英雄或编辑牌组")
 		return
@@ -431,6 +461,7 @@ func start(number = 0, theme_id = -1):
 	n_ai = 0
 	until = 0
 	confirm = false
+	battle_settings = false
 	help = false
 	var options = DB.setup(
 		strategy,
@@ -453,6 +484,10 @@ func start(number = 0, theme_id = -1):
 		save_options()
 	orbit = Vector2.ZERO
 	current_pan = Vector2.ZERO
+	zoom = 1.
+	zoom_goal = 1.
+	zoom_center = Vector3.ZERO
+	zoom_focus = Vector3.ZERO
 	impact_time = -5.
 	scenic = false
 	dragging_view = false
@@ -472,9 +507,11 @@ func start(number = 0, theme_id = -1):
 	)
 	sync()
 	select_unit(g.heroes[0].z)
-	feedback.start_turn(self, 0)
+	if opening:
+		intro.begin(self)
+	else:
+		feedback.start_turn(self, 0)
 	tone(1)
-	tell("对手  ·  " + DB.DECKS[foe].name + "   /   我方先行", 2.3)
 
 
 func enhancement():
@@ -508,6 +545,7 @@ func play_card(z):
 
 
 func clear_focus():
+	deployment.clear()
 	hud.dismiss_preview()
 	enhanced = false
 	anchor = -1
@@ -594,6 +632,9 @@ var retired = []
 
 
 func clear_objects():
+	intro.active = false
+	deployment.clear()
+	deployment.pulses.clear()
 	for obj in mechanisms.values():
 		obj.queue_free()
 	mechanisms.clear()
@@ -710,9 +751,18 @@ func _process(delta):
 		var target = orbit
 
 		current_pan = current_pan.lerp(target, 1.0 - exp(-delta * 8.0))
+		var blend = 1. - exp(-12. * delta)
+		zoom = lerpf(zoom, zoom_goal, blend)
+		zoom_center = zoom_center.lerp(zoom_focus, blend)
 		position_view()
+		if intro.active:
+			intro.advance(self, delta)
+			update_ground(delta)
+			return
+		if dragging:
+			deployment.update(self, drag_position)
 		update_ground(delta)
-	if screen != "battle" or book or scenic or help or confirm:
+	if screen != "battle" or book or scenic or help or confirm or battle_settings:
 		return
 	wait = maxf(0.0, wait - delta)
 	while floats.size() > 0 and tick - floats[0].time > 0.87:
@@ -768,6 +818,8 @@ func cancel():
 		help = false
 	elif confirm:
 		confirm = false
+	elif battle_settings:
+		battle_settings = false
 	elif casting != "" or chosen >= 0 or dragging:
 		clear_focus()
 	elif not g.steps.is_empty():
@@ -780,6 +832,9 @@ func cancel():
 
 
 func system_back():
+	if intro.active:
+		intro.finish(self)
+		return
 	var inspecting = touch.is_holding() or not hud.pinned.is_empty()
 	touch.reset()
 	hud.dismiss_preview()
@@ -793,7 +848,7 @@ func system_back():
 		return
 	if book:
 		book = false
-	elif help or confirm:
+	elif help or confirm or battle_settings:
 		cancel()
 	elif screen == "menu":
 		if hud.input.has_focus():
@@ -829,7 +884,7 @@ func _notification(what):
 
 
 func can_inspect():
-	return screen == "battle" and g.winner < 0 and not (book or help or confirm or scenic or dragging_view)
+	return screen == "battle" and g.winner < 0 and not (intro.active or book or help or confirm or battle_settings or scenic or dragging_view)
 
 
 func touch_input(event):
@@ -873,6 +928,7 @@ func touch_input(event):
 			pressed = chosen
 			down = touch.origin
 			dragging = pressed >= 0
+			drag_position = pointer.position
 			return
 		if moved:
 			return
@@ -886,8 +942,36 @@ func touch_input(event):
 	get_viewport().push_input(pointer, true)
 
 
+func settings_action(action):
+	match action:
+		"resume":
+			battle_settings = false
+		"book":
+			book = true
+		"menu":
+			battle_settings = false
+			confirm = true
+		"sound":
+			quiet = not quiet
+			set_volume()
+			save_options()
+			tone(0)
+		"speed":
+			haste = not haste
+			save_options()
+		_:
+			return
+	hud.buttons.clear()
+
+
 func _input(e):
 	if closing:
+		return
+	if intro.active:
+		if ((e is InputEventScreenTouch and e.pressed)
+			or (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT)
+			or (e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_ESCAPE, KEY_ENTER, KEY_SPACE])):
+			intro.finish(self)
 		return
 	if e is InputEventScreenTouch or e is InputEventScreenDrag:
 		touch_input(e)
@@ -895,7 +979,7 @@ func _input(e):
 	if book and hud.artwork >= 0:
 		if (
 			(e is InputEventMouseButton and e.pressed)
-			or (e is InputEventKey and e.pressed and e.keycode in [KEY_ESCAPE, KEY_C])
+			or (e is InputEventKey and e.pressed and (e.keycode == KEY_ESCAPE or (screen == "menu" and e.keycode == KEY_C)))
 		):
 			hud.artwork = -1
 		return
@@ -922,21 +1006,8 @@ func _input(e):
 	if screen == "menu" and not book and not help:
 		hud.handle(e)
 		return
-	if (
-		e is InputEventKey
-		and e.pressed
-		and not e.echo
-		and e.keycode == KEY_C
-		and not help
-		and not scenic
-		and not confirm
-	):
-		if pressed >= 0:
-			clear_focus()
-		book = not book
-		return
 	if book:
-		if e is InputEventKey and e.pressed and e.keycode == KEY_ESCAPE:
+		if e is InputEventKey and e.pressed and (e.keycode == KEY_ESCAPE or (screen == "menu" and e.keycode == KEY_C)):
 			book = false
 		elif e is InputEventKey and e.pressed and e.keycode in [KEY_LEFT, KEY_RIGHT]:
 			var arrow = "pgnext" if e.keycode == KEY_RIGHT else "pgprev"
@@ -948,7 +1019,20 @@ func _input(e):
 			elif e.button_index == MOUSE_BUTTON_LEFT:
 				hud.book_click(e.position)
 		return
+	if battle_settings:
+		if e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_ESCAPE:
+			cancel()
+		elif e is InputEventMouseButton and e.pressed:
+			if e.button_index == MOUSE_BUTTON_RIGHT:
+				cancel()
+			elif e.button_index == MOUSE_BUTTON_LEFT:
+				settings_action(hud.button_at(e.position))
+		return
 	if screen == "battle" and not help and not confirm and g.winner < 0:
+		if e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			if pressed < 0 and not dragging and not scenic and hud.card_at(e.position) < 0 and hud.button_at(e.position) == "":
+				wheel_zoom(e)
+			return
 		if e is InputEventKey and e.keycode == KEY_TAB:
 			if e.pressed and pressed >= 0:
 				clear_focus()
@@ -982,10 +1066,6 @@ func _input(e):
 			grid_level = (grid_level + 1) % 3
 			save_options()
 			tell("格线   ·   " + ["轻柔", "标准", "清晰"][grid_level])
-		elif e.keycode == KEY_H and not confirm:
-			if dragging or pressed >= 0:
-				clear_focus()
-			help = not help
 		elif not help and not confirm and screen == "battle" and g.winner < 0 and g.side == 0 and wait <= 0:
 			if e.keycode == KEY_E and enhancement() != "":
 				enhanced = not enhanced
@@ -993,7 +1073,7 @@ func _input(e):
 				command("return", focused)
 			elif e.keycode == KEY_Q:
 				prepare_skill()
-			elif e.keycode == KEY_SPACE:
+			elif e.keycode == KEY_C and pressed < 0 and not dragging:
 				command("end")
 			elif e.keycode >= KEY_1 and e.keycode <= KEY_8:
 				pick_card(e.keycode - KEY_1)
@@ -1005,12 +1085,14 @@ func _input(e):
 		and e.position.distance_to(down) > (touch.SLOP if handheld else 10)
 	):
 		dragging = true
+	if dragging and e is InputEventMouseMotion:
+		drag_position = e.position
 	if not (e is InputEventMouseButton):
 		return
 	var pos = e.position
 	if e.button_index == MOUSE_BUTTON_RIGHT and e.pressed:
 		var subject = hud.subject_at(pos) if can_inspect() and pressed < 0 else {}
-		if not subject.is_empty() and not subject.has("i"):
+		if not subject.is_empty():
 			hud.pin_preview(subject)
 		elif not hud.pinned.is_empty():
 			hud.dismiss_preview()
@@ -1021,6 +1103,7 @@ func _input(e):
 		return
 	if not e.pressed:
 		if dragging:
+			deployment.clear()
 			var dest = cell(pos)
 			if not help and not confirm and g.side == 0 and g.winner < 0 and chosen >= 0 and dest in aim:
 				play_card(dest)
@@ -1031,10 +1114,13 @@ func _input(e):
 		dragging = false
 		return
 	var was_pinned = not hud.pinned.is_empty()
+	var action = hud.button_at(pos)
+	if was_pinned and action == "preview_terms":
+		hud.preview_terms = not hud.preview_terms
+		return
 	hud.dismiss_preview()
 	if was_pinned:
 		return
-	var action = hud.button_at(pos)
 	if help:
 		help = false
 		return
@@ -1045,24 +1131,13 @@ func _input(e):
 			confirm = false
 		return
 	match action:
-		"book", "book2":
-			book = true
+		"selected_terms":
+			hud.open_selected_terms()
 			return
-		"map":
-			layout = (layout + 1) % 3
-			return
-		"help":
-			help = true
-			return
-		"sound":
-			quiet = not quiet
-			set_volume()
-			save_options()
-			tone(0)
-			return
-		"speed":
-			haste = not haste
-			save_options()
+		"battle_settings":
+			if g.winner < 0:
+				battle_settings = true
+				hud.buttons.clear()
 			return
 		"menu":
 			if g.winner < 0:
@@ -1079,11 +1154,11 @@ func _input(e):
 		"start":
 			if strategy == 2 and stage < 2 and g.winner == 0:
 				stage += 1
-				start()
+				start(0, -1, true)
 			else:
 				begin_run()
 			return
-	if wait > 0 or g.side != 0 or g.winner >= 0:
+	if wait > 0 or g.side != 0 or g.winner >= 0 or hud.weapon_at(pos) >= 0:
 		return
 	if (
 		action == ""
@@ -1285,6 +1360,8 @@ func cue(task):
 			sync()
 		return
 	if e.t == "impact":
+		if e.has("landing"):
+			deployment.land(self, z, e.landing, shot_speed)
 		impact_time = tick
 		ground_fx.set_shader_parameter("impact", Vector2(p.x, p.z - .19))
 		burst(p + Vector3.UP * .44, e.get("tint", "ffd47c"), 8)
@@ -1406,7 +1483,8 @@ func play_events(t, attacker, rate):
 				elif obj:
 					enqueue("deploy", obj, 0., .267 * rate, {"building": e.k in DB.BUILDINGS})
 				wait = maxf(wait, .285 * rate)
-				queue_cue({"t": "impact", "z": e.z}, .109 * rate)
+				var landing = .109 if e.k in DB.WEAPONS else .182
+				queue_cue({"t": "impact", "z": e.z, "landing": e.k}, landing * rate)
 				floats.append({"z": e.z, "time": tick, "text": g.C[e.k].n, "color": Color("ffea91")})
 			"skill", "effect":
 				var k = e.get("k", -1)
@@ -1420,7 +1498,7 @@ func play_events(t, attacker, rate):
 				if k == 79 or e.t == "skill":
 					hit_at = .119 * rate
 				queue_cue(
-					{"t": "impact", "z": e.z, "tint": "7ee4ff" if k in [77, 79, 16] else "ffcf82"}, hit_at
+					{"t": "impact", "z": e.z, "landing": k, "tint": deployment.tint(k).to_html(false)}, hit_at
 				)
 				if e.t == "skill":
 					tell(g.last, 1.5)
@@ -1595,11 +1673,13 @@ func advance_visuals():
 						Structures.cycle(structure, 0., wave)
 						if u >= 1.:
 							structure.remove_meta("firing")
-					o.get_child(0).position.y = -.57 * (1. - rise)
+					var fall = maxf(0., 1. - pow(u / .68, 2.))
+					o.get_child(0).position.y = .69 * fall
+					o.get_child(1).scale = Vector3.ONE * (1. - .66 * fall)
 				else:
-					var drop = 1. - smoothstep(0., .68, u)
+					var drop = maxf(0., 1. - pow(u / .68, 2.))
 					var settle = sin(PI * clampf((u - .68) / .32, 0., 1.))
-					o.get_child(0).position.y = drop * .53
+					o.get_child(0).position.y = drop * .86
 					o.get_child(0).rotation.z = -.12 * drop
 					o.get_child(1).scale = Vector3.ONE * (1. - .68 * drop)
 					o.scale = Vector3(1. + .08 * settle, 1. - .13 * settle, 1. + .08 * settle)

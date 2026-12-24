@@ -55,6 +55,16 @@ func exercise():
 	root.add_child(m)
 	await settle()
 	expect(m.hud.section == "home", "home")
+	key(KEY_ENTER)
+	key(KEY_RIGHT)
+	key(KEY_ENTER)
+	expect(m.hud.section == "setup" and m.strategy == 1, "keyboard mode selection")
+	key(KEY_ESCAPE)
+	key(KEY_ESCAPE)
+	for k in m.DB.CARD_KEYWORDS:
+		expect(k in m.DB.LIST and not m.DB.CARD_KEYWORDS[k].is_empty(), "valid keyword card")
+		for term in m.DB.CARD_KEYWORDS[k]:
+			expect(term in m.DB.KEYWORDS, "definition " + term)
 	await press("heroes")
 	await press("race2")
 	await press("look1")
@@ -136,10 +146,13 @@ func exercise():
 		expect(m.group == idx, "category")
 		click(Vector2(110, 221))
 		expect(m.entry == ([0, 0, 13, 9, 4][idx]), "index")
-	await press("full_rules")
-	expect(m.hud.full_rules, "full rules")
-	await press("full_rules")
-	expect(not m.hud.full_rules, "short text and story")
+	await settle()
+	expect(not m.hud.buttons.has("mechanics"), "no generic rules on shield bearer")
+	await press("item6")
+	await press("mechanics")
+	expect(m.hud.gallery_terms == 6, "charge keyword")
+	await press("mechanics")
+	expect(m.hud.gallery_terms == -1, "return to card")
 	key(KEY_ESCAPE)
 	await press("settings")
 	await press("level_6_1")
@@ -211,6 +224,16 @@ func exercise():
 	var custom = m.g.players[0].pile + m.g.players[0].hand
 	for k in m.DB.LIST:
 		expect(custom.count(k) == m.profile.decks[0].counts[k], "exact list")
+	expect(m.intro.active, "intro plays")
+	key(KEY_C)
+	expect(m.intro.active and m.g.side == 0, "cannot end during intro")
+	key(KEY_ESCAPE)
+	await press("battle_settings")
+	key(KEY_C)
+	expect(m.g.side == 0 and m.battle_settings, "no shortcut through settings")
+	await press("book")
+	await press("back")
+	expect(m.battle_settings and not m.book, "gallery back to settings")
 	await press("menu")
 	await press("leave")
 	await press("decks")
@@ -234,8 +257,37 @@ func exercise():
 	await press("begin")
 	await settle()
 	expect(m.screen == "battle", "start")
+	m._process(m.intro.DURATION)
+	expect(not m.intro.active and m.bodies[m.g.heroes[0].id].visible, "intro lands on board")
+	var wheel = InputEventMouseButton.new()
+	wheel.pressed = true
+	wheel.position = m.board_c[38]
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	root.push_input(wheel, true)
+	m._process(.02)
+	expect(m.zoom > 1. and m.zoom < m.zoom_goal, "smooth zoom")
+	for z in 81:
+		expect(m.cell(m.board_c[z]) == z, "zoomed board picking")
+	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	root.push_input(wheel, true)
+	m._process(1.)
+	expect(is_equal_approx(m.zoom, 1.), "zoom reset")
 	var p = m.g.players[0]
+	var saved_energy = p.energy
+	p.energy = 10
+	for k in [82, 16, 13, 39]:
+		p.hand = [k]
+		click(m.hud.card_rect(0).get_center())
+		move(m.board_c[38])
+		m._process(.02)
+		expect(m.deployment.ghost.visible and m.deployment.cell == 38, "miniature " + str(k))
+		key(KEY_ESCAPE)
+		click(m.board_c[38], false)
+		expect(not m.deployment.ghost and p.energy == 10 and p.hand == [k], "no preview cost")
+	p.energy = saved_energy
 	p.hand = [9, 4, 0, 6, 2, 3, 5, 11]
+	# Canceling a drag clears selection. Re-select before testing that inspection preserves it.
+	click(m.board_c[m.g.heroes[0].z])
 	await settle()
 	for z in 81:
 		expect(m.cell(m.board_c[z]) == z, "cell")
@@ -276,10 +328,13 @@ func exercise():
 	var card = m.hud.card_rect(0).get_center()
 	click(card)
 	move(m.board_c[40])
-	key(KEY_H)
+	await settle()
+	expect(m.deployment.cell == 40 and m.deployment.ghost.visible, "building preview")
+	key(KEY_C)
+	expect(m.g.side == 0, "cannot end mid-drag")
+	key(KEY_ESCAPE)
 	click(m.board_c[40], false)
-	expect(m.help and p.energy == 3 and p.hand.size() == 8 and 40 not in m.g.units, "help")
-	key(KEY_H)
+	expect(not m.deployment.ghost and p.energy == 3 and p.hand.size() == 8 and 40 not in m.g.units, "cancel drag")
 	click(card)
 	click(card, false)
 	expect(m.chosen == 0 and 40 in m.aim, "click pick")
@@ -300,7 +355,7 @@ func exercise():
 	await settle()
 	await settle()
 	expect(m.g.heroes[0].ap == 0 and m.g.heroes[0].z == 37, "retreat")
-	click(Vector2(1390, 814))
+	key(KEY_C)
 	expect(m.g.side == 1, "end")
 	await create_timer(0.3).timeout
 	for i in 200:
@@ -327,9 +382,10 @@ func exercise():
 		m.g.winner == -1 and m.g.units.size() == 2 and m.g.heroes[0].hp == 25 and m.g.players[0].energy == 3,
 		"rematch"
 	)
-	click(Vector2(1523, 656))
-	await settle()
-	click(Vector2(650, 491))
+	key(KEY_ESCAPE)
+	await press("battle_settings")
+	await press("menu")
+	await press("leave")
 	await settle()
 	expect(m.screen == "menu", "menu")
 	await press("modes")
@@ -337,6 +393,7 @@ func exercise():
 	await press("begin")
 	var visited = []
 	for i in 3:
+		key(KEY_ESCAPE)
 		await settle()
 		expect(m.stage == i and m.scenery not in visited, "expedition stage")
 		visited.append(m.scenery)

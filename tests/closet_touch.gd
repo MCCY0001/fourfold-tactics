@@ -118,6 +118,10 @@ func run():
 	await tap("modes")
 	await tap("game0go")
 	await tap("begin")
+	check(m.intro.active, "duel intro")
+	touch_at(0, Vector2(800, 450), "down")
+	touch_at(0, Vector2(800, 450), "up")
+	check(not m.intro.active and m.chosen == -1, "tap skips without playing")
 	check(m.g.heroes[0].look == [4, 5, 4, 5, 4, 5], "battle")
 	m._process(2.)
 	var pos = m.board_c[m.g.heroes[0].z]

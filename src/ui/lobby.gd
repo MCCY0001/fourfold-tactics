@@ -42,7 +42,11 @@ var changed_at = 0.0
 var hover = -1
 var last_pick = 0
 var return_to = "home"
-const ICON = preload("res://assets/icon.png")
+const HOME_ITEMS = [
+	["modes", "开始游戏"], ["heroes", "英雄殿堂"], ["decks", "我的牌组"], ["book", "卡牌图鉴"],
+	["settings", "游戏设置"], ["help", "玩法说明"], ["exit", "退出游戏"]
+]
+var menu_focus = -1
 const MAPS = ["大局  9 × 9", "标准  7 × 7", "窄阵  7 × 5"]
 const FX = ["落叶与树影", "飘雪与寒雾", "沙尘与阵风", "萤光与星辉"]
 
@@ -73,6 +77,7 @@ func _ready():
 
 func go(next):
 	viewer.reset()
+	menu_focus = -1
 	if section == "editor":
 		input.release_focus()
 	section = next
@@ -105,7 +110,7 @@ func tip(text):
 func menu():
 	if section in ["heroes", "editor", "setup", "decks", "opponents"]:
 		playmat()
-	elif section != "home":
+	elif section not in ["home", "modes"]:
 		draw_rect(Rect2(0, 0, 1600, 900), Color("071325c9"))
 		draw_texture_rect(shadow_map, Rect2(40, -220, 1520, 1300), false, Color("09101daa"))
 	match section:
@@ -158,63 +163,98 @@ func menu():
 		draw_rect(Rect2(0, 0, 1600, 900), Color(.03, .07, .12, .36 * (1. - (m.tick - changed_at) / .22)))
 
 
+# A four-vertex fade keeps the title illustration visible without a solid side panel.
+func wash(r: Rect2, start: Color, end: Color, vertical = false):
+	var corners = PackedVector2Array([
+		r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)
+	])
+	var colors = [start, start, end, end] if vertical else [start, end, end, start]
+	draw_polygon(corners, PackedColorArray(colors))
+
+
+func wings(p, gap, length, tint):
+	for side in [-1, 1]:
+		var a = p + Vector2(side * gap, 0)
+		var b = a + Vector2(side * length, 0)
+		draw_line(a, b, tint, 1.5, true)
+		diamond(a, 4., tint)
+		draw_line(a + Vector2(side * 9, 5), b - Vector2(side * length * .38, -5), Color(tint, .55), 1.)
+
+
+func arrow(p, ink, side = 1):
+	draw_polyline(PackedVector2Array([p + Vector2(-side * 8, -9), p, p + Vector2(-side * 8, 9)]), ink, 2.5, true)
+
+
+func menu_action(r, label, hot, large = false):
+	var p = r.get_center()
+	var ink = Color("302015")
+	var bevel = 17 if large else 12
+	var rim = Metal.LIGHT if hot else Color("dfa958")
+	if hot:
+		draw_texture_rect(shadow_map, r.grow(28), false, Color("ffbb5399"))
+	Metal.cut(self, Rect2(r.position + Vector2.DOWN * 4, r.size), bevel, Color("040e1bca"))
+	Metal.cut(self, r, bevel, rim)
+	Metal.cut(self, r.grow(-2), bevel - 1, Color("54321a"))
+	Metal.cut(self, r.grow(-5), bevel - 3, Color("d78b35"))
+	Metal.cut(self, r.grow_individual(-5, -5, -5, -9), bevel - 3, Color("ffe598") if hot else Color("f9c566"))
+	draw_line(Vector2(r.position.x + bevel + 2, r.position.y + 6), Vector2(r.end.x - bevel - 2, r.position.y + 6), Color("fff1bd"), 2.)
+	if large:
+		home_symbol(p + Vector2(-131, -2), 0, ink)
+		arrow(p + Vector2(138, -2), ink)
+	mid(label, r.position.x, p.y + (10 if large else 7), r.size.x, 34 if large else 24, ink)
+
+
 func home():
-	for i in 176:
-		draw_rect(Rect2(i * 4, 0, 4, 900), Color(.016, .045, .093, .49 * clampf(1. - i / 176., 0., 1.)))
+	wash(Rect2(0, 0, 440, 900), Color("061225ec"), Color("061225bf"))
+	wash(Rect2(440, 0, 335, 900), Color("061225bf"), Color("06122500"))
+	wash(Rect2(0, 733, 1600, 167), Color("050e1d00"), Color("050e1d75"), true)
 	if m.animals:
 		for j in 40:
 			var f = fposmod(m.tick * (.031 + j % 4 * .009) + j * .618, 1.)
 			var pos = Vector2(61 + fposmod(133 * j + sin(m.tick * .7 + j) * 27., 1430.), 863 - f * 560.)
 			draw_circle(pos, 1.7 + j % 3, Color(1., .76, .33, .55 * sin(PI * f)))
-	Metal.pennant(self, Vector2(298, -24), Vector2(423, 859), Color("142539dd"))
-	for side in [-1, 1]:
-		var x = 298 + side * 201
-		draw_line(Vector2(x, 0), Vector2(x, 667), Color("9d8657"), 1.5)
-		for j in 9:
-			jewel(Vector2(x, 38 + j * 74), 5., EDGE)
-	Metal.seal(self, Vector2(298, 111), 48, Color("0e4351"))
-	draw_line(Vector2(106, 113), Vector2(245, 113), EDGE, 2)
-	draw_line(Vector2(351, 113), Vector2(490, 113), EDGE, 2)
-	draw_texture_rect(ICON, Rect2(266, 79, 64, 64), false)
-	mid("方 境 战 纪", 34, 239, 527, 80, Color("241729"), true)
-	mid("方 境 战 纪", 34, 232, 527, 80, Color("ffdb8a"), true)
-	mid("F   A   N   G   J   I   N   G", 58, 273, 480, 18, Color("dfbc7c"))
-	var data = [
-		["modes", "开始游戏"],
-		["heroes", "英雄殿堂"],
-		["decks", "我的牌组"],
-		["book", "卡牌图鉴"],
-		["settings", "游戏设置"],
-		["help", "玩法说明"]
-	]
-	Metal.trim_line(self, 294, 134, 329, EDGE)
-	for j in data.size():
-		var r = Rect2(115, 320 + j * 74, 362, 62)
-		var hot = r.has_point(mouse)
+
+	wings(Vector2(290, 103), 39, 114, EDGE)
+	draw_set_transform(Vector2(290, 103), 0., Vector2.ONE * 1.9)
+	home_symbol(Vector2.ZERO, 1)
+	draw_set_transform(Vector2.ZERO)
+	mid("方 境 战 纪", 0, 236, 580, 88, Color("452816"))
+	mid("方 境 战 纪", 0, 231, 580, 88, Color("ffe2a0"))
+	mid("F A N G J I N G     T A C T I C S", 0, 275, 580, 20, Color("e8c17d"))
+
+	for i in HOME_ITEMS.size():
+		var r = Rect2(92, 328, 396, 86)
+		if i in [1, 2, 3]:
+			r = Rect2(92, 436 + (i - 1) * 76, 396, 72)
+		elif i in [4, 5]:
+			r = Rect2(92 + (i - 4) * 202, 684, 194, 68)
+		elif i == 6:
+			r = Rect2(193, 762, 194, 60)
+		var item = HOME_ITEMS[i]
+		buttons[item[0]] = r
+		var hot = menu_focus == i if menu_focus >= 0 else r.has_point(mouse)
+		if i == 0:
+			menu_action(r, item[1], hot, true)
+			continue
+		var p = r.get_center()
 		if hot:
-			r = r.grow_individual(7, 2, 7, 2)
-		btn(data[j][0], r, data[j][1], j == 0, true, 26)
-		var p = Vector2(r.position.x + 48, r.get_center().y - 1)
-		Metal.seal(self, p, 21., Color("0e3444"))
-		home_symbol(p, j)
-		for a in [-1, 1]:
-			draw_line(
-				r.get_center() + Vector2(118, 0),
-				r.get_center() + Vector2(108, a * 9),
-				GOLD if hot else EDGE,
-				2.5,
-				true
-			)
-	btn("exit", Rect2(183, 785, 226, 52), "退出游戏", false, true, 19)
-	txt(
-		"v " + str(ProjectSettings.get_setting("application/config/version")) + "    /    八族争锋",
-		35,
-		870,
-		16,
-		MUTED
-	)
+			draw_texture_rect(shadow_map, r.grow(14), false, Color("ffcb6354"))
+			wings(p, 122 if i <= 3 else 74, 54 if i <= 3 else 15, GOLD)
+		if i <= 3:
+			home_symbol(p + Vector2(-91, 0), i)
+			mid(item[1], r.position.x + 13, p.y + 10, r.size.x, 28, GOLD if hot else CREAM)
+		elif i < 6:
+			home_symbol(p + Vector2(-56, 0), i)
+			mid(item[1], r.position.x + 15, p.y + 8, r.size.x, 22, GOLD if hot else CREAM)
+		else:
+			mid(item[1], r.position.x, p.y + 7, r.size.x, 20, GOLD if hot else MUTED)
+	wings(Vector2(290, 672), 12, 163, EDGE)
+	jewel(Vector2(290, 672), 7, GOLD)
+	draw_line(Vector2(290, 707), Vector2(290, 729), EDGE, 1.5)
+	mid("八族争锋    /    v" + str(ProjectSettings.get_setting("application/config/version")), 0, 867, 580, 16, Color("a2b4c5"))
 	if m.profile.last_issue != "":
-		txt(m.profile.last_issue, 600, 859, 19, RED)
+		box(Rect2(576, 814, 965, 58), INK, RED)
+		txt(m.profile.last_issue, 600, 850, 19, RED, 919)
 
 
 func diamond(pt, r, c):
@@ -238,22 +278,50 @@ func title_bar(s, caption):
 
 
 func modes():
-	title_bar("选择模式", "每场随机进入一处战场，地形会改变你的推进路线。")
+	draw_rect(Rect2(0, 0, 1600, 900), Color("061225bb"))
+	wash(Rect2(0, 0, 1600, 330), Color("061225bd"), Color("06122500"), true)
+	wash(Rect2(0, 550, 1600, 350), Color("06122500"), Color("061225ea"), true)
+	buttons["prev"] = Rect2(56, 49, 148, 66)
+	var back_color = GOLD if buttons.prev.has_point(mouse) else CREAM
+	arrow(Vector2(87, 82), back_color, -1)
+	txt("返回", 104, 90, 23, back_color)
+	wings(Vector2(800, 84), 144, 123, EDGE)
+	mid("选择模式", 0, 103, 1600, 51, Color("ffe2a0"))
+	mid("选择模式后，搭配英雄和牌组出战", 0, 151, 1600, 21, MUTED)
+	var active = menu_focus
 	for i in 3:
-		var x = 133 + i * 451
-		var r = Rect2(x, 230, 430, 522)
-		var hot = r.has_point(mouse)
-		box(r, INK2 if hot else INK, GOLD if hot else EDGE)
+		var r = Rect2(131 + i * 456, 210, 426, 561)
 		buttons["game" + str(i)] = r
-		art([0, 6, 10][i], Rect2(x + 9, 239, 412, 265))
-		Metal.pennant(self, Vector2(x + 62, 222), Vector2(62, 99), Color(["175584", "ae412e", "6f347f"][i]))
-		mid(["Ⅰ", "Ⅱ", "Ⅲ"][i], x + 31, 278, 62, 25, CREAM)
-		Metal.trim_line(self, 505, x + 10, 410, GOLD)
-		mid(m.g.MODES[i], x, 560, 430, 34, GOLD, true)
-		mid(["25 生命   ·   3 初始能量", "15 生命   ·   4 初始能量", "连续闯过三处不同战场"][i], x, 604, 430, 22, Color.WHITE)
-		mid(["自选棋盘与对手，按自己的节奏推进。", "固定七列五行，从第一回合抢攻。", "一套牌组迎战均衡、快攻和防御。"][i], x, 643, 430, 19, MUTED)
-		btn("game" + str(i) + "go", Rect2(x + 75, 674, 280, 56), ["经典对决", "快速出击", "开启远征"][i], hot or i == 0)
-	mid("森林遗迹      /      霜雪要塞      /      赤砂神殿      /      星辉秘境", 0, 827, 1600, 20, CREAM)
+		if menu_focus < 0 and r.has_point(mouse):
+			active = i
+	for i in 3:
+		var r = buttons["game" + str(i)]
+		var x = r.position.x
+		var hot = active == i
+		var selected = hot or (active < 0 and i == m.strategy)
+		var edge = GOLD if selected else Color("917c60")
+		if selected:
+			draw_texture_rect(shadow_map, r.grow(76), false, Color("ffd38466"))
+		Metal.cut(self, r.grow(3 if selected else 1), 16, edge)
+		Metal.cut(self, r, 14, Color("0b1c2d"))
+		var face = Rect2(x + 6, 216, 414, 381)
+		art([0, 6, 56][i], face)
+		wash(Rect2(x + 6, 394, 414, 203), Color("0b1c2d00"), Color("0b1c2d"), true)
+		Metal.pennant(self, Vector2(x + 55, 204), Vector2(53, 80), Color(["175584", "ae412e", "34705a"][i]))
+		mid(["Ⅰ", "Ⅱ", "Ⅲ"][i], x + 28, 248, 54, 22, CREAM)
+		mid(g.MODES[i], x, 554, 426, 38, CREAM)
+		mid(["自选棋盘和对手", "固定 7 × 5 棋盘，开局抢攻", "一套牌连战三关，每关回满生命"][i], x, 598, 426, 21, MUTED)
+		mid("生命 %d     ·     初始能量 %d" % ([15, 4] if i == 1 else [25, 3]), x, 642, 426, 22, GOLD)
+		var action = Rect2(x + 66, 678, 294, 63)
+		buttons["game" + str(i) + "go"] = action
+		if selected:
+			menu_action(action, "出战准备", hot)
+		else:
+			Metal.cut(self, action, 12, edge)
+			Metal.cut(self, action.grow(-2), 11, Color("182e40"))
+			mid("出战准备", x, 717, 426, 24, CREAM)
+	var hint = "点击模式卡进入出战准备" if m.handheld else "←  →  切换模式      Enter  确认      Esc  返回"
+	mid(hint, 0, 844, 1600, 19, MUTED)
 
 
 func collection():
@@ -646,6 +714,8 @@ func back():
 
 
 func handle(e):
+	if e is InputEventMouseMotion:
+		menu_focus = -1
 	if section == "heroes" and modal == "":
 		if viewer.mouse(e):
 			return
@@ -667,8 +737,14 @@ func handle(e):
 				m.book = true
 			elif e.keycode == KEY_H and section != "editor":
 				m.help = true
-			elif e.keycode == KEY_ENTER and section == "home":
-				go("modes")
+			elif section in ["home", "modes"]:
+				var home_page = section == "home"
+				var index = menu_focus if menu_focus >= 0 else (0 if home_page else m.strategy)
+				if e.keycode in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN]:
+					var step = -1 if e.keycode in [KEY_LEFT, KEY_UP] else 1
+					menu_focus = clampi(index + step, 0, HOME_ITEMS.size() - 1 if home_page else 2)
+				elif e.keycode in [KEY_ENTER, KEY_KP_ENTER]:
+					activate(HOME_ITEMS[index][0] if home_page else "game" + str(index))
 		return
 	if not (e is InputEventMouseButton and e.pressed):
 		return
@@ -687,6 +763,10 @@ func handle(e):
 		return
 	if modal != "" and id not in ["yes", "no"]:
 		return
+	activate(id)
+
+
+func activate(id):
 	m.tone(0)
 	if id.begins_with("level_"):
 		var params = id.split("_")
@@ -1120,14 +1200,13 @@ func hero_room():
 	)
 
 
-func home_symbol(p, j):
-	var ink = Color("ffe4a1")
+func home_symbol(p, j, ink = Color("ffe4a1")):
 	match j:
 		0:
 			for i in [-1, 1]:
 				var d = Vector2(i, -1)
 				draw_line(p - d * 9, p + d * 9, ink, 3., true)
-				draw_line(p - d * 5 - d.orthogonal() * 3, p - d * 5 + d.orthogonal() * 3, GOLD, 3., true)
+				draw_line(p - d * 5 - d.orthogonal() * 3, p - d * 5 + d.orthogonal() * 3, ink, 3., true)
 		1:
 			draw_colored_polygon(
 				PackedVector2Array(
