@@ -3,6 +3,9 @@ extends Node2D
 # The original illustration doubles as the atlas. Each drawing is rigid and
 # attached to a pivot in the original 1672 x 941 canvas, including its children.
 const ART = preload("res://assets/titlepic.png")
+# The middle row has a separate plate with the four map readers removed.
+# Their silhouettes must never be sampled a second time behind a moving head.
+const BACK = preload("res://assets/council_back.png")
 const VALLEY = preload("res://assets/valley.png")
 var bones = {}
 var pivots = {}
@@ -50,7 +53,7 @@ func joint(id, parent, x, y):
 
 
 # Dark overlaps extend sleeves and collars behind each articulated piece.
-func piece(id, outline, ink = ""):
+func piece(id, outline, ink = "", sheet = ART):
 	var layer = Polygon2D.new()
 	var uv = PackedVector2Array()
 	var vertices = PackedVector2Array()
@@ -60,19 +63,56 @@ func piece(id, outline, ink = ""):
 		vertices.append(p - pivots[id])
 	layer.polygon = vertices
 	if ink.is_empty():
-		layer.texture = ART
+		layer.texture = sheet
 		layer.uv = uv
 	else:
 		layer.color = Color(ink)
-	layer.antialiased = true
 	bones[id].add_child(layer)
+	if ink.is_empty():
+		soft_edge(layer, vertices, uv)
+
+
+# The compatibility renderer has no 2D MSAA. Extend the last painted texel
+# across a one-pixel alpha fringe instead of sampling its neighbour in the atlas.
+func soft_edge(layer, points, uv):
+	var count = points.size()
+	var side = -1. if Geometry2D.is_polygon_clockwise(points) else 1.
+	var vertices = PackedVector2Array()
+	var coords = PackedVector2Array()
+	var colors = PackedColorArray()
+	var indices = PackedInt32Array()
+	for i in count:
+		var next = (i + 1) % count
+		var a = points[i-1].direction_to(points[i]).orthogonal() * side
+		var b = points[i].direction_to(points[next]).orthogonal() * side
+		var normal = (a + b).normalized()
+		var offset = normal * (1.08 / maxf(.55, normal.dot(a)))
+		vertices.append(points[i])
+		vertices.append(points[i] + offset)
+		coords.append(uv[i] / layer.texture.get_size())
+		coords.append((uv[i] - normal * .47) / layer.texture.get_size())
+		colors.append(Color.WHITE)
+		colors.append(Color(1., 1., 1., 0.))
+		indices.append_array(PackedInt32Array([2*i, 2*i+1, 2*next, 2*next, 2*i+1, 2*next+1]))
+	var arrays = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_TEX_UV] = coords
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var fringe = MeshInstance2D.new()
+	fringe.texture = layer.texture
+	fringe.mesh = ArrayMesh.new()
+	fringe.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	layer.add_child(fringe)
 
 
 func mage():
 	joint("shade", "root", 706, 648)
 	piece("shade", [
-		609,678,575,621,578,601,592,585,619,567,628,556,615,544,615,532,628,509,649,482,
-		677,463,724,441,765,474,779,495,811,489,821,562,790,688])
+		577,694,588,668,602,641,611,614,615,590,621,565,628,551,621,546,616,538,621,525,
+		638,500,649,482,677,463,724,441,765,474,779,495,808,489,815,511,816,535,812,563,
+		804,591,816,617,802,640,815,705,669,702,635,680,599,717,584,707], "", BACK)
 	joint("hood", "shade", 735, 473)
 	piece("hood", [
 		648,449,659,421,678,400,696,387,713,382,746,385,774,399,777,408,775,424,785,442,
@@ -91,47 +131,59 @@ func mage():
 
 
 func rivals():
-	joint("axe", "root", 1004, 470)
-	piece("axe", [
-		955,391,981,335,1003,315,1027,305,1047,308,1041,325,1045,335,1055,343,1069,329,
-		1086,341,1076,357,1088,362,1092,345,1101,357,1106,374,1105,391,1094,413,
-		1074,436,1068,415,1058,403,1042,399,1011,461,991,461])
 	joint("orc", "root", 977, 582)
-	piece("orc", [992,561,1098,562,1116,594,1102,635,1074,642,1043,656,998,632], "3c2420")
-	piece("orc", [1028,606,1116,586,1112,618,1094,628,1078,628,1052,646], "4e3429")
 	piece("orc", [
-		804,614,821,526,846,501,837,496,848,484,838,479,844,454,830,458,850,422,839,425,
-		860,406,841,409,871,396,895,384,960,395,992,436,1026,452,1037,488,1057,498,1081,495,
-		1099,507,1123,526,1112,527,1125,546,1118,546,1119,587,1115,613,1096,622,1062,639,1031,636,969,527,891,541,851,575])
-	piece("orc", [982,460,1023,450,1038,460,1050,492,1020,509,978,518,963,499], "542d22")
-	piece("orc", [972,472,1008,454,1036,474,1026,498,978,494], "371e1d")
-	joint("topknot", "orc", 946, 336)
+		797,683,807,576,820,530,836,507,830,505,840,493,838,474,847,446,839,444,850,422,
+		840,420,857,407,841,409,854,398,875,394,896,385,938,407,987,433,1022,441,1038,460,
+		1036,493,1075,494,1098,509,1110,518,1104,518,1124,541,1114,538,1125,559,1122,576,
+		1120,603,1110,632,1095,677,1095,706,1121,723,1129,752,1012,747,1006,718,1011,677,
+		980,710,957,735,941,765,833,753], "", BACK)
+	# Hide the resting cuff down to its bottom edge as the arm lifts.
+	piece("orc", [882,452,965,440,1009,449,1033,458,1046,493,1036,515,1026,523,
+		1001,525,957,528,921,517,889,504], "231510")
+	piece("orc", [886,462,984,443,1010,470,1027,496,982,493,946,510,911,508,888,496], "4d2c1d")
+	piece("orc", [922,511,993,485,1007,492,973,512,951,519], "653421")
+	piece("orc", [977,524,1000,508,1032,498,1025,511,1005,519], "422518")
+	piece("orc", [881,396,892,371,938,357,956,397,923,409,890,411], "321b18")
+	piece("orc", [931,389,964,399,987,426,984,447,967,448,945,413], "352515")
+	piece("orc", [950,408,982,430,979,440,966,434], "485307")
+	# The shaft touches the tusk in the painting. Keep the contact fixed
+	# as he laughs, and let the ponytail swing about the gold tie.
+	joint("orc_head", "orc", 994, 439)
+	joint("topknot", "orc_head", 939, 340)
 	piece("topknot", [
-		953,333,946,310,928,300,913,293,902,299,888,301,877,309,877,316,889,316,
-		862,331,856,343,849,353,854,358,866,355,880,346,871,363,873,370,860,384,860,394,
-		889,382,901,389,923,364,944,354])
-	piece("orc", [889,372,904,346,934,335,965,356,928,398,906,383,886,382], "3d2121")
-	joint("orc_head", "orc", 969, 413)
+		949,325,946,311,941,305,933,302,929,297,920,293,912,293,903,298,887,300,877,309,
+		878,315,886,315,874,323,861,330,857,335,856,344,850,349,850,355,856,359,873,355,
+		869,365,870,372,860,382,859,391,862,395,870,395,877,390,881,383,893,378,903,381,905,373,
+		922,354,942,344])
 	piece("orc_head", [
-		899,383,913,357,923,333,940,324,955,325,961,332,982,334,999,344,1014,365,1009,384,
-		1017,393,1004,430,998,436,978,434,958,420,949,408,927,396])
+		900,382,905,360,919,339,928,327,942,322,953,324,958,333,969,332,979,335,993,320,
+		1006,311,1020,306,1034,306,1047,310,1041,322,1040,329,1043,336,1054,344,1069,330,
+		1085,341,1075,358,1079,362,1087,361,1091,355,1091,346,1099,355,1105,369,1106,383,
+		1103,394,1098,402,1083,408,1070,418,1059,422,1057,413,
+		1052,406,1043,402,1030,423,1013,458,989,459,995,439,979,436,962,423,950,408,
+		932,400,917,390])
+	# Fur overlaps the moving neck, with no sky or hair baked into its edge.
+	piece("orc", [
+		860,411,876,395,885,394,880,385,890,382,905,387,911,384,920,385,935,396,949,406,
+		957,417,967,433,965,443,956,435,947,427,927,423,917,415,895,417,882,421])
 	joint("green_arm", "orc", 910, 455)
-	piece("green_arm", [875,450,898,433,918,426,938,433,958,459,999,453,1011,462,1014,509,976,513,922,501,889,489,876,474])
+	piece("green_arm", [
+		876,450,890,436,905,430,923,427,938,432,954,451,978,452,989,458,1003,458,
+		1010,483,1006,508,999,518,987,520,967,518,947,512,926,505,907,500,891,493,
+		880,482,875,466], "", BACK)
 	joint("green_fist", "green_arm", 993, 486)
 	piece("green_fist", [
-		966,464,1003,453,1019,447,1033,450,1064,434,1079,428,1087,416,1103,408,
+		1006,456,1019,448,1033,451,1064,434,1079,428,1087,416,1103,408,
 		1121,407,1134,413,1139,425,1141,449,1133,458,1117,461,1100,457,
-		1094,473,1065,492,1037,505,1029,519,1008,518,995,510,970,509])
+		1094,473,1065,492,1037,505,1030,518,1010,520,1002,516,999,500,999,479])
 	joint("drake", "root", 1292, 599)
 	piece("drake", [
-		1113,624,1111,529,1137,514,1162,509,1181,488,1193,443,1224,424,1282,403,1349,399,
-		1367,382,1378,385,1386,398,1384,435,1398,495,1401,604,1343,640,1291,602,1298,545,1224,558,1194,508,1179,552,1163,580])
-	piece("drake", [1189,466,1213,429,1268,435,1272,476,1230,505,1208,491], "221a23")
-	piece("drake", [1162,550,1194,501,1226,539,1242,556,1302,542,1293,613,1207,625], "283355")
-	piece("drake", [1164,562,1193,502,1217,533,1212,586], "181f39")
-	piece("drake", [1226,542,1274,555,1301,541,1292,582,1251,590], "263251")
-	piece("drake", [1194,500,1213,510,1233,529,1259,542,1275,553,1242,565,1202,531,1179,534], "192046")
-	piece("drake", [1210,508,1226,514,1241,530,1261,542,1249,549,1231,534], "26365a")
+		1096,708,1112,681,1127,642,1143,588,1163,529,1181,488,1193,443,1224,424,
+		1282,403,1344,403,1354,398,1367,383,1378,386,1385,399,1384,435,1398,495,1401,604,
+		1366,702,1346,741,1189,749,1198,721,1168,743,1116,738], "", BACK)
+	piece("drake", [1185,469,1213,429,1268,435,1272,476,1231,494,1202,491,1185,483], "151423")
+	piece("drake", [1199,478,1220,464,1242,462,1231,490,1217,488], "24345b")
 	joint("drake_head", "drake", 1267, 423)
 	piece("drake_head", [
 		1197,400,1208,387,1199,378,1199,367,1208,372,1219,348,1229,342,1235,328,1265,310,
@@ -151,8 +203,8 @@ func rivals():
 func reaper():
 	joint("demon", "root", 1511, 631)
 	piece("demon", [
-		1374,471,1393,427,1406,416,1453,415,1508,412,1542,425,1569,478,1604,558,1635,640,
-		1630,667,1594,677,1553,707,1382,656,1384,494])
+		1374,471,1393,427,1406,416,1453,415,1508,412,1542,425,1569,478,1604,563,1632,655,
+		1648,714,1638,739,1648,762,1580,749,1507,739,1345,743,1369,635,1384,494], "", BACK)
 	piece("demon", [1441,361,1478,345,1507,349,1525,383,1500,403,1464,421], "591728")
 	joint("horns", "demon", 1456, 433)
 	piece("horns", [
@@ -176,19 +228,28 @@ func leader():
 	piece("knight", [775,693,805,612,817,582,843,557,859,553,880,561,905,569,961,589,1014,584,
 		1030,581,1039,604,1053,621,1041,645,1023,673,1038,704,1100,764,991,772,921,776,782,811])
 	piece("knight", [1015,644,1037,658,1050,685,1045,699,1011,685,999,667], "231a35")
-	piece("knight", [902,565,956,547,1005,589,1017,607,1003,632,969,636,931,626], "39212a")
+	# Continue the blue collar across the original chin. Its silhouette
+	# is revealed when Leon tilts up, even though the torso barely moves.
+	piece("knight", [902,565,956,547,1009,584,1007,606,1000,624,991,635,969,639,944,626], "171228")
+	piece("knight", [976,635,987,609,1005,583,1011,585,1002,615,994,630,981,638], "0c1a4e")
+	piece("knight", [993,624,1005,585,1009,586,1002,605], "395bb4")
+	piece("knight", [969,637,982,631,998,610,991,625,980,635], "214197")
 	piece("knight", [899,711,944,702,979,744,977,772,924,776,914,750], "19192b")
 	piece("knight", [913,739,953,738,963,752,920,767], "181637")
 	joint("explain", "knight", 1033, 673)
 	piece("explain", [
 		1010,660,1025,652,1046,654,1054,662,1063,647,1087,629,1094,633,1093,641,1080,655,
 		1093,662,1115,660,1123,663,1124,670,1114,679,1116,684,1101,697,1077,703,1067,704,1060,711,1044,710,1025,696,1008,682])
-	joint("leon", "knight", 955, 627)
+	joint("leon", "knight", 970, 626)
 	piece("leon", [
-		881,585,875,571,882,563,874,551,881,551,876,536,891,533,886,526,895,520,904,519,
-		917,506,928,500,940,503,957,497,974,499,988,507,997,519,1010,527,1008,534,1021,550,
-		1020,564,1009,568,1002,586,1008,594,1000,625,993,633,969,630,957,642,936,632,914,613,898,609])
-	lid("leon", 978, 587, 10, .24, "ffbe8e")
+		880,584,878,570,871,562,873,552,879,551,875,541,875,535,883,531,889,531,887,526,
+		888,521,897,520,902,510,914,502,923,498,935,499,943,501,950,496,957,496,970,500,
+		979,506,982,514,990,514,999,519,1008,533,1016,541,1021,547,1022,553,1019,561,
+		1019,566,1010,570,1002,571,1004,581,1008,590,1006,594,1002,609,997,620,
+		990,632,984,633,966,628,957,639,945,634,931,621,909,609,889,599])
+	lid("leon", .9, "ffc08f", [
+		963,586,587, 968,583,592, 975,579,595, 982,576,595, 986,577,594, 988,581,591])
+	lid("leon", .9, "ffc697", [998,572,579, 1000,571,585, 1002,576,586])
 	joint("pauldron", "knight", 874, 636)
 	piece("pauldron", [
 		812,631,836,609,866,600,886,603,908,615,921,642,911,659,909,680,881,704,856,689,843,666,838,639,818,648])
@@ -208,19 +269,31 @@ func scout():
 		1155,809,1151,783,1163,759,1198,722,1174,686,1141,684,1148,663,1134,667,1142,644,
 		1170,628,1218,627,1286,634,1306,654,1296,653,1308,694,1322,702,1328,727,1343,753,
 		1340,795,1360,812,1365,838,1274,849,1212,840])
-	joint("ears", "fox", 1216, 636)
-	piece("ears", [
-		1175,571,1185,530,1196,507,1205,514,1230,546,1234,564,1265,551,1299,544,1296,573,
-		1288,592,1299,588,1286,610,1255,622,1206,594])
-	joint("bell", "fox", 1213, 653)
-	piece("bell", [1167,579,1182,550,1215,545,1246,564,1274,582,1244,622,1175,618], "cfbeda")
+	piece("fox", [1175,627,1217,628,1219,649,1194,656,1184,657,1179,651], "5e3020")
+	piece("fox", [1196,657,1196,646,1212,647,1203,652,1208,657,1199,655], "062b32")
+	joint("bell", "fox", 1191, 651)
+	# Each ear hinges inside the hairline and inherits the head transform.
+	# Keep the gap open for the dragon's bracer on the layer below.
+	joint("ear_far", "bell", 1206, 558)
+	piece("ear_far", [
+		1174,557,1176,548,1180,534,1186,521,1194,507,1197,506,1206,512,1216,523,
+		1224,534,1229,546,1233,557,1227,573,1193,580])
+	joint("ear_near", "bell", 1244, 590)
+	piece("ear_near", [
+		1221,573,1232,559,1242,553,1256,549,1254,553,1272,547,1296,543,1299,544,1299,557,
+		1296,572,1290,589,1299,587,1295,595,1282,609,1265,618,1241,619])
 	piece("bell", [
-		1150,638,1130,638,1123,628,1136,630,1148,619,1138,616,1157,598,1143,601,1158,586,
-		1139,585,1156,583,1171,566,1169,550,1185,556,1197,553,1240,560,1266,579,1286,610,
-		1305,620,1322,610,1312,624,1296,630,1272,626,1282,638,1265,632,1274,648,1252,641,
-		1256,650,1243,662,1224,653,1208,655,1182,657,1174,648,1161,645,1144,653])
-	lid("bell", 1203, 618, 13, -.14, "ffc694")
-	lid("bell", 1176, 611, 4, -.03, "ffb787")
+		1140,641,1131,639,1124,634,1122,627,1125,624,1126,617,1131,624,1139,624,1148,620,
+		1152,617,1142,621,1137,618,1142,615,1149,608,1144,601,1152,598,1159,591,1152,596,
+		1143,592,1139,585,1146,587,1159,586,1164,579,1152,582,1157,575,1168,565,1168,549,
+		1177,554,1186,555,1196,554,1204,555,1213,554,1223,556,1233,560,1244,571,1255,580,
+		1269,599,1277,609,1287,604,1298,613,1312,616,1320,609,1320,617,1310,625,1299,630,
+		1282,627,1274,625,1266,629,1260,640,1247,645,1240,658,1227,654,1219,648,1206,652,
+		1184,656,1179,653,1169,640,1161,637,1153,638])
+	lid("bell", 2.4, "ffc592", [
+		1194,609,613, 1197,606,624, 1202,605,626, 1209,607,626, 1215,610,624, 1221,612,618, 1224,615,616])
+	lid("bell", 2.4, "ffb87e", [
+		1170,599,602, 1172,597,612, 1175,597,618, 1179,598,618, 1182,605,612])
 	joint("elbow", "fox", 1182, 671)
 	piece("elbow", [1161,663,1173,664,1193,678,1187,703,1163,727,1140,723,1135,710,1152,680])
 	joint("trace", "elbow", 1149, 714)
@@ -244,7 +317,8 @@ func archer():
 		1363,609,1356,592,1364,573,1372,559,1390,542,1426,531,1450,532,1487,547,1506,564,
 		1497,581,1507,604,1511,631,1490,627,1475,639,1458,658,1424,651,1407,657,1384,654,
 		1369,643,1366,627,1376,622,1374,603])
-	lid("sylph", 1396, 619, 12, -.19, "ffc798")
+	lid("sylph", 1.6, "ffc896", [
+		1385,609,612, 1386,607,623, 1391,606,627, 1398,606,626, 1404,609,623, 1409,612,617, 1413,613,614])
 	joint("braid", "sylph", 1430, 623)
 	piece("braid", [1415,605,1435,616,1444,630,1456,641,1455,660,1462,674,1456,701,1446,706,1441,689,1442,674,1429,653])
 	joint("bow", "root", 1520, 830)
@@ -259,10 +333,15 @@ func smith():
 		574,802,585,762,583,742,606,717,600,704,615,673,637,663,664,647,718,647,
 		756,659,820,682,841,738,838,780,815,827,764,855,747,880,634,882])
 	joint("helm", "dwarf", 758, 680)
+	# Trace the individual vanes. Both wings move with the helmet, while
+	# the braids trail the chin independently.
 	piece("helm", [
-		659,646,645,624,663,626,644,610,660,611,644,597,644,586,687,595,686,580,714,592,746,588,
-		739,568,751,575,747,554,776,568,786,591,797,608,806,632,820,640,819,660,836,673,824,689,
-		787,714,757,701,732,677,701,658,673,654])
+		664,642,660,632,668,632,655,627,648,618,645,610,648,608,654,608,649,603,645,595,
+		644,585,656,585,665,587,685,594,685,583,687,580,697,581,712,587,719,596,729,590,
+		740,586,746,585,739,573,738,566,741,565,748,568,745,561,748,553,759,557,768,563,
+		777,573,781,584,782,590,789,592,792,602,799,609,800,616,796,620,797,626,799,631,
+		811,634,819,641,820,659,836,669,837,678,829,689,787,714,756,703,731,679,707,664,
+		697,660,684,655])
 	joint("beard", "helm", 786, 674)
 	piece("beard", [732,690,750,677,780,656,791,677,805,674,810,651,832,671,842,695,832,718,824,728,
 		826,746,815,767,801,751,795,731,781,733,772,763,759,748,758,723,745,716])
@@ -292,26 +371,43 @@ func foreground():
 
 
 
-func lid(id, x, y, radius, tilt, skin):
+# Samples run across each eye as x, upper lid, lower lid in atlas pixels.
+# Slide opaque lids to a shared crease. A fading sticker leaves a second pupil.
+func lid(id, delay, skin, samples):
 	var eye = Node2D.new()
 	bones[id].add_child(eye)
-	eye.position = Vector2(x, y) - pivots[id]
-	eye.rotation = tilt
-	var patch = Polygon2D.new()
-	var pts = PackedVector2Array()
-	for i in 16:
-		pts.append(Vector2.from_angle(TAU*i/16.) * Vector2(radius + 2, 10))
-	patch.polygon = pts
-	patch.color = Color(skin)
-	patch.antialiased = true
-	eye.add_child(patch)
-	var lashes = Line2D.new()
-	lashes.points = PackedVector2Array([Vector2(-radius, -1), Vector2(0, 2), Vector2(radius, -1)])
-	lashes.width = 2.5
-	lashes.antialiased = true
-	lashes.default_color = Color("52202a")
-	eye.add_child(lashes)
-	eyes.append([eye, {"leon": .9, "bell": 2.4, "sylph": 1.6}[id]])
+	eye.position = -pivots[id]
+	var top = PackedVector2Array()
+	var bottom = PackedVector2Array()
+	for i in range(0, samples.size(), 3):
+		top.append(Vector2(samples[i], samples[i+1]))
+		bottom.append(Vector2(samples[i], samples[i+2]))
+	eyes.append([eye, delay])
+	eye.draw.connect(draw_lids.bind(eye, top, bottom, Color(skin)))
+
+
+func draw_lids(eye, top, bottom, skin):
+	var upper = PackedVector2Array()
+	var lower = PackedVector2Array()
+	var amount = eye.get_meta("blink")
+	for i in top.size():
+		var u = float(i) / (top.size() - 1)
+		var crease = top[i].lerp(bottom[i], .56 + .12 * sin(PI * u))
+		upper.append(top[i].lerp(crease, amount))
+		lower.append(bottom[i].lerp(crease, amount))
+	var lash = upper.duplicate()
+	for i in range(top.size() - 1, -1, -1):
+		upper.append(top[i] + Vector2.UP)
+		lower.append(bottom[i] + Vector2.DOWN)
+	eye.draw_colored_polygon(upper, skin)
+	eye.draw_colored_polygon(lower, skin.lightened(.04))
+	# Smooth the lash through the inner corners of the traced samples.
+	var curve = PackedVector2Array([lash[0]])
+	for i in range(1, lash.size() - 1):
+		curve.append(lash[i].lerp(lash[i-1], .27))
+		curve.append(lash[i].lerp(lash[i+1], .27))
+	curve.append(lash[-1])
+	eye.draw_polyline(curve, Color("481d1e"), 2.35, true)
 
 
 func tilt(id, degrees, x = 0., y = 0.):
@@ -345,7 +441,8 @@ func advance(delta, playing):
 	tilt("point", -6. * answer - 3. * plan + 1.1 * breeze, 0., -2. * plan)
 	tilt("fox", -1.3 * breeze - 1.4 * answer, 0., 1.7 * air)
 	tilt("bell", -4.2 * answer + 5.7 * laugh + 1.7 * sin(3.3 * clock))
-	tilt("ears", bones.bell.rotation_degrees + 1.8 * sin(3.3 * clock - .4), 0., -3. * laugh)
+	tilt("ear_far", 1.8 * sin(3.3 * clock - .4) + 3. * laugh)
+	tilt("ear_near", -2.1 * sin(3.3 * clock - .74) - 2.6 * laugh)
 	tilt("brush", 5. * sin(clock * 2.1 - .6) - 3.5 * laugh, 1., -3. * air)
 	tilt("elbow", 3.4 * plan - 1.5 * answer)
 	tilt("trace", 5. * plan + 2.1 * nod + 3. * laugh)
@@ -361,11 +458,10 @@ func advance(delta, playing):
 	tilt("bow", -.47 * air)
 	# Both fists reach the original point of contact on the same beat.
 	tilt("orc", -2.6 * rise)
-	tilt("axe", -2.7 * rise + 1.7 * air)
-	tilt("orc_head", 3.5 * rise - 5. * laugh + 2. * nod)
-	tilt("topknot", -3.7 * sin(3.6 * clock - .72), 0., 2. * nod)
-	tilt("green_arm", -6. * rise)
-	tilt("green_fist", -11. * rise - 1.5 * air * air, -2. * (1. - laugh))
+	tilt("orc_head", 2.8 * rise - 3.7 * laugh + 1.48 * nod)
+	tilt("topknot", -1.9 * sin(3.6 * clock - .72), 0., .55 * nod)
+	tilt("green_arm", -4.5 * rise)
+	tilt("green_fist", -12.5 * rise - 1.5 * air * air, -2. * (1. - laugh))
 	tilt("drake", 2.3 * rise)
 	tilt("drake_head", -3.6 * rise + 4. * laugh - 1.8 * breeze)
 	tilt("blue_arm", 6. * rise)
@@ -381,8 +477,11 @@ func advance(delta, playing):
 	tilt("prism", 8.5 * breeze, 0., -3. * air)
 	for entry in eyes:
 		var blink = cue(fmod(clock + entry[1], 4.25), .01, .062, .13, .22)
-		entry[0].visible = blink > 0.
-		entry[0].modulate.a = blink
+		var eye = entry[0]
+		eye.visible = blink > .01
+		if eye.visible:
+			eye.set_meta("blink", blink)
+			eye.queue_redraw()
 	queue_redraw()
 	lights.queue_redraw()
 

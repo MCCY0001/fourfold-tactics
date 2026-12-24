@@ -89,6 +89,26 @@ func exercise():
 	var poster = m.poster
 	var art = poster.bones.green_fist.get_child(0)
 	expect(poster.visible and art.texture == poster.ART, "original artwork cutouts")
+	expect(poster.BACK.get_size() == poster.ART.get_size(), "poster layers share a canvas")
+	# Moving heads and ears uncover these points in the original illustration.
+	var gaps = {"shade": Vector2(737,595), "orc": Vector2(947,545),
+		"drake": Vector2(1242,551), "demon": Vector2(1444,564)}
+	for id in gaps:
+		var covered = false
+		for part in poster.bones[id].get_children():
+			if part is Polygon2D and part.texture == poster.BACK:
+				covered = covered or Geometry2D.is_point_in_polygon(gaps[id], part.uv)
+		expect(covered, "clean art behind the foreground on " + id)
+	for bone in poster.bones.values():
+		for part in bone.get_children():
+			if part is Polygon2D:
+				expect(not Geometry2D.triangulate_polygon(part.polygon).is_empty(), "valid silhouette on " + str(bone.name))
+	for beat in [1.5, 3., 4.92, 5.5, 6.8]:
+		poster.clock = beat
+		poster.advance(0., true)
+		for ear in ["ear_far", "ear_near"]:
+			var anchor = poster.bones.bell.to_local(poster.bones[ear].global_position)
+			expect(anchor.distance_to(poster.rest[ear]) < .01, "ear follows head on " + ear)
 	var fist = poster.bones.green_fist
 	var gap = func():
 		return fist.to_global(Vector2(148, -54)).distance_to(poster.bones.blue_fist.to_global(Vector2(-89, -29)))
