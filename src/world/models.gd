@@ -191,9 +191,10 @@ func actor(u):
 	model.set_meta("kind", u.k)
 	if u.k == 12:
 		model.set_meta("race", u.race)
-	model.rotation.y = (
-		(-.18 if u.k in [9, 11, 44, 45, 54, 56, 68, 69, 72, 74, 86] else (-.51 if device else -.26)) * f
-	)
+	if u.k in DB.BUILDINGS:
+		model.rotation.y = Structures.deployment_yaw(u.k, u.s)
+	else:
+		model.rotation.y = (-.51 if u.k == 32 else -.26) * f
 	var size = DB.FIGURE_SCALE[88 if u.get("phantom", false) else u.k]
 	model.scale = Vector3(size * f, size, size)
 	if u.k == 12 or u.k in DB.ARMY or u.get("phantom", false):

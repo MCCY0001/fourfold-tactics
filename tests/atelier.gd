@@ -113,14 +113,15 @@ func run():
 	var hero = m.g.heroes[0]
 	var unit = m.bodies[hero.id]
 	m.command("walk", hero.z, 38)
-	var step_duration = m.films.filter(func(f): return f.kind == "move").front().len
-	check(is_equal_approx(step_duration, .36), "normal pilot step duration")
-	m._process(step_duration * .25)
+	var step = m.films.filter(func(f): return f.kind == "move").front()
+	check(is_equal_approx(step.travel_time, .36), "normal pilot step duration")
+	var mid_step = step.wind_time + step.travel_time * .25
+	m._process(mid_step)
 	check(
 		unit.get_child(0).position.y > 0. and is_equal_approx(unit.position.y, .02),
 		"feet and shadow separated"
 	)
-	m._process(step_duration * .76)
+	m._process(step.len - mid_step + .001)
 	check(
 		unit.position.is_equal_approx(m.point(38)) and unit.get_child(0).position.is_zero_approx(), "grounded"
 	)

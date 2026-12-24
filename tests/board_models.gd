@@ -79,11 +79,21 @@ func hero_walk(side, offset):
 	check(
 		(
 			f.has("segments")
-			and is_equal_approx(f.len, (.36 if unit.race == 6 else .30) * (.46 if m.haste else 1.))
+			and is_equal_approx(f.travel_time, (.36 if unit.race == 6 else .30) * (.46 if m.haste else 1.))
 		),
 		"step time"
 	)
-	advance(f.len * .25)
+	check(f.wind_time > 0. and f.plant_time > 0. and f.len > f.arrival + f.plant_time, "turn and plant")
+	advance(f.wind_time * .5)
+	check(body.position.is_equal_approx(m.point(a)), "turn before push-off")
+	var pivot = body.get_child(0)
+	var start_yaw = pivot.rotation.y
+	advance(f.wind_time * .5)
+	check(absf(start_yaw) < absf(pivot.rotation.y), "ease into heading")
+	var forward = mesh.global_basis.x
+	forward.y = 0.
+	check(forward.normalized().dot(m.point(a).direction_to(m.point(dest))) > .998, "face destination")
+	advance(f.travel_time * .25)
 	check(
 		not body.position.is_equal_approx(m.point(dest)) and not body.position.is_equal_approx(m.point(a)),
 		"advance continuously"
@@ -91,8 +101,15 @@ func hero_walk(side, offset):
 	if gpu:
 		var a0 = pose_of(mesh, "leg1")
 		check(not restored(mesh, "leg1") and not restored(mesh, "tail"), "heel and tail follow step")
-		advance(f.len * .5)
+		advance(f.travel_time * .5)
 		check(not a0.is_equal_approx(pose_of(mesh, "leg1")), "alternate support")
+	advance(f.travel_time * (.25 if gpu else .75) + f.plant_time * .45)
+	check(body.position.is_equal_approx(m.point(dest)) and mesh.has_meta("walking"), "planted at destination")
+	var arrival_yaw = pivot.rotation.y
+	advance(f.plant_time * .45)
+	check(is_equal_approx(pivot.rotation.y, arrival_yaw), "brief hold before turning")
+	advance(f.plant_time * .1 + (f.len - f.arrival - f.plant_time) * .5)
+	check(absf(pivot.rotation.y) < absf(arrival_yaw) and absf(pivot.rotation.y) > .01, "return in progress")
 	advance(f.len)
 	check(body.position.is_equal_approx(m.point(dest)) and not mesh.has_meta("walking"), "land")
 	check(
@@ -110,15 +127,15 @@ func turns_and_extra_steps():
 	h.ap = 3
 	m.command("walk", 37, 30)
 	var f = films("move")[0]
-	check(f.segments.size() == 3 and is_equal_approx(f.len, 1.08), "three tile route")
+	check(f.segments.size() == 3 and is_equal_approx(f.travel_time, 1.08), "three tile route")
 	check(f.segments[0].dir != f.segments.back().dir, "path includes a turn")
 	if gpu:
 		var corner = 1 if f.segments[0].dir != f.segments[1].dir else 2
 		var mesh = actor(h)
 		var sole = mesh.get_meta("parts").leg1[1][1][0]
-		m.Gait.sample(m.model, f, (corner - .001) / 3.)
+		m.Gait.sample(m.model, f, (f.wind_time + (corner - .001) * .36) / f.len)
 		var a = mesh.to_global(mesh.multimesh.get_instance_transform(sole).origin)
-		m.Gait.sample(m.model, f, (corner + .001) / 3.)
+		m.Gait.sample(m.model, f, (f.wind_time + (corner + .001) * .36) / f.len)
 		var b = mesh.to_global(mesh.multimesh.get_instance_transform(sole).origin)
 		check(a.distance_to(b) < .02, "no foot pop on corner")
 	advance(f.len)
@@ -127,7 +144,7 @@ func turns_and_extra_steps():
 	g.steps[31] = [30, "鼓舞"]
 	m.command("step", 30, 31)
 	check(films("move").size() == 1 and films("move")[0].has("segments") and h.ap == 0, "free stride")
-	advance(.5)
+	advance(films("move")[0].len)
 	m.wait = 0.
 	g.steps[40] = [-1, "幻魂"]
 	m.command("step", -1, 40)
@@ -246,7 +263,7 @@ func trap_step(friendly, guard):
 	m.command("walk", 37, 38)
 	advance(.16)
 	check(m.hud.visible_life(h) == life and m.trace.is_empty(), "no early harm")
-	advance(.31)
+	advance(films("move")[0].arrival + .11 - .16)
 	if friendly:
 		check(m.mechanisms.has(38) and h.hp == life, "friendly trap kept")
 		return
@@ -320,6 +337,48 @@ func healing(missing, banner, partners = 0):
 	check(films("pour").is_empty() and not actor(well).has_meta("pouring"), "well returns to idle")
 
 
+func order(side, k):
+	fresh()
+	g.side = side
+	var hero = g.heroes[side]
+	g.players[side].hand = [k]
+	g.players[side].energy = 10
+	if k == 21:
+		hero.hp -= 2
+	var z = hero.z if k in [0, 21] else hero.z - 9
+	var tag = str([side, k, m.haste])
+	check(z in g.targets(k, side), "legal order " + tag)
+	m.command("card", 0, z)
+	var orders = films("cast")
+	if k == 0:
+		check(orders.is_empty() and films("equip").size() == 1, "equip only " + tag)
+		return
+	check(orders.size() == 1, "single gesture " + tag)
+	if orders.size() != 1:
+		return
+	var f = orders[0]
+	var mesh = actor(hero)
+	var figure = mesh.get_meta("sculpt")
+	var hand = figure.joints.palm1.get_child(0)
+	var shape = 2 if k in [14, 21] else 1
+	if k in [5, 9]:
+		check(m.bodies[g.units[z].id].get_child(0).scale.x < .02, "start reveal " + tag)
+	advance(f.len * .48)
+	check(figure.hitting and hand.get_blend_shape_value(shape) > .95, "hand signal " + tag)
+	if z != hero.z:
+		var facing = mesh.global_basis.x
+		facing.y = 0.
+		check(facing.normalized().dot(m.point(hero.z).direction_to(m.point(z))) > .998, "order aim " + tag)
+	else:
+		check(f.self_target and is_zero_approx(f.turn), "self cast " + tag)
+	advance(f.len)
+	if k in [5, 9]:
+		var target = m.bodies[g.units[z].id].get_child(0)
+		check(is_equal_approx(target.scale.x, m.board_scale()) and is_zero_approx(target.position.y), "land " + tag)
+	check(not figure.hitting and is_zero_approx(f.body.rotation.y), "return to guard " + tag)
+	check(is_zero_approx(hand.get_blend_shape_value(shape)), "relax fingers " + tag)
+
+
 func run():
 	m = load("res://main.tscn").instantiate()
 	root.add_child(m)
@@ -333,6 +392,8 @@ func run():
 	for fast in [false, true]:
 		m.haste = fast
 		for side in 2:
+			for k in [5, 9, 14, 21, 0]:
+				order(side, k)
 			for offset in [1, -1, 9, -9]:
 				hero_walk(side, offset)
 			for k in [10, 32]:
@@ -341,6 +402,11 @@ func run():
 				fire(k, side, 2, true)
 			await process_frame
 	m.haste = false
+	fresh()
+	g.players[0].energy = 10
+	g.players[0].hand = [5]
+	m.command("card", 0, g.heroes[0].z)
+	check(films("cast").is_empty() and films("deploy").is_empty(), "invalid placement stays idle")
 	turns_and_extra_steps()
 	if gpu:
 		wheel_corner()

@@ -41,6 +41,14 @@ func settle():
 	await RenderingServer.frame_post_draw
 
 
+func wait_for_action():
+	var deadline = Time.get_ticks_msec() + 2500
+	while m.wait > 0. and Time.get_ticks_msec() < deadline:
+		await process_frame
+	expect(m.wait <= 0., "action recovered before next input")
+	await RenderingServer.frame_post_draw
+
+
 func press(id):
 	await settle()
 	expect(m.hud.buttons.has(id), "button " + id)
@@ -356,12 +364,12 @@ func exercise():
 	move(m.board_c[40])
 	click(m.board_c[40], false)
 	click(m.board_c[40])
-	await settle()
-	await settle()
+	await wait_for_action()
 	expect(p.energy == 0 and p.hand.size() == 7 and m.g.units[40].k == 9, "valid drop once")
 	click(m.board_c[37])
-	await settle()
-	await settle()
+	await wait_for_action()
+	expect(actor.position.is_equal_approx(m.point(37)), "retreat landed")
+	expect(is_zero_approx(actor.get_child(0).rotation.y), "retreat finished turning")
 	expect(m.g.heroes[0].ap == 0 and m.g.heroes[0].z == 37, "retreat")
 	key(KEY_C)
 	expect(m.g.side == 1, "end")
@@ -380,7 +388,7 @@ func exercise():
 			break
 	expect(deploy_z != -1, "barracks range")
 	click(m.board_c[deploy_z])
-	await settle()
+	await wait_for_action()
 	expect(p.energy == 2 and m.g.units.has(deploy_z) and m.g.units[deploy_z].ap == 0, "deploy")
 	m.g.hit(m.g.heroes[1].z, 25)
 	await settle()

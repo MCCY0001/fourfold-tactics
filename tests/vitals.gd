@@ -15,6 +15,11 @@ func expect(ok, tag):
 	n += 1
 
 
+func advance(dt):
+	m.tick += dt
+	m.advance_visuals()
+
+
 func run_cases():
 	OS.set_environment("FJ_TEST", "1")
 	m = load("res://main.tscn").instantiate()
@@ -35,6 +40,12 @@ func run_cases():
 	p.energy = 10
 	m.command("card", 0, 39)
 	expect(victim.hp == 22 and guard.hp == 6, "immediate damage")
+	# Rules settle on input, bars and damage flashes on the casting gesture.
+	advance(.10)
+	expect(h.visible_life(victim) == 25 and h.visible_life(guard) == 7, "before release")
+	expect(h.vitals.is_empty(), "no premature damage flash")
+	advance(.05)
+	expect(h.visible_life(victim) == 22 and h.visible_life(guard) == 6, "simultaneous splash")
 	for u in [victim, guard]:
 		var state = h.vitals[u.id]
 		var v = h.life_sample(state, state.born + .13)
@@ -42,15 +53,18 @@ func run_cases():
 		var end = h.life_sample(state, state.born + .81)
 		expect(end.x == u.hp and end.y == u.hp, "trail completed")
 	m.wait = 0.
-	m.tick += .25
-	var at_hit = h.life_sample(h.vitals[victim.id], m.tick)
+	advance(.25)
+	var at_hit = h.life_sample(h.vitals[victim.id], m.tick + .15)
 	m.command("card", 0, 39)
+	advance(.15)
 	var after = h.life_sample(h.vitals[victim.id], m.tick)
 	expect(is_equal_approx(at_hit.y, after.y) and victim.hp == 19, "follow-up")
 	var own = g.heroes[0]
 	own.hp = 23
 	m.wait = 0.
 	m.command("card", 0, own.z)
+	expect(h.visible_life(own) == 23, "healing wind-up")
+	advance(.15)
 	var healing = h.vitals[own.id]
 	expect(own.hp == 25 and healing.after - healing.before == 2, "healing cap")
 	var now = h.life_sample(healing, m.tick + .31)
@@ -60,6 +74,7 @@ func run_cases():
 	m.wait = 0.
 	guard.hp = 1
 	m.command("card", 0, guard.z)
+	advance(.15)
 	expect(guard.z not in g.units and h.vitals[guard.id].after == 0, "death tail")
 	m.start(83, 3)
 	expect(h.vitals.is_empty() and h.bursts.is_empty(), "restart")

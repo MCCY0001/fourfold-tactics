@@ -10,11 +10,13 @@ const Devices = preload("res://src/world/board_devices.gd")
 const GOLD = Color("ffd27d")
 const PALE = Color("f7f1e7")
 const MUTED = Color("95b2c6")
-const MODE = ["待机", "行走", "攻击"]
+const MODE = ["待机", "行走", "攻击", "受伤", "眨眼", "后撤", "部署", "施法"]
+const HEAD_HEIGHT = [238, 214, 228, 228, 222, 233, 239, 229]
 const TRAIL = Rect2(456, 803, 774, 24)
 var artist = Models.new()
 var camera = Camera3D.new()
 var panel = Control.new()
+var fade = GradientTexture2D.new()
 var font = preload("res://assets/font.ttf")
 var buttons = {}
 var body
@@ -23,13 +25,15 @@ var figure
 var stage = Node3D.new()
 var film
 var actor = 0
-var gear = 33
+var gear = -1 if OS.get_cmdline_user_args().has("--bare") else 33
 var suit = 0
 var mode = 0
 var play = true
+var close_up = false
 var held = false
 var scrub = false
 var at = 0.
+var idle_loops = 0
 var yaw = 0.
 var pitch = .13
 var zoom = 1.
@@ -75,6 +79,10 @@ func _ready():
 	overlay.add_child(panel)
 	panel.size = Vector2(1600, 900)
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fade.gradient = Gradient.new()
+	fade.gradient.colors = PackedColorArray([Color("09132300"), Color("091323f0")])
+	fade.fill_from = Vector2(.5, 0.)
+	fade.fill_to = Vector2(.5, .72)
 	panel.draw.connect(paint)
 	rebuild()
 	if OS.get_cmdline_user_args().has("--capture"):
@@ -104,8 +112,10 @@ func rebuild():
 		"release": beats.x, "len": beats.x + beats.y, "aim": .51, "landing": .36}
 	if k == 32:
 		film.len = .55
-	film.segments = Gait.route(body, [Vector3.RIGHT * 1.18])
+	if mode in [1, 5]:
+		Gait.prepare(film, [Vector3.RIGHT * (-1.18 if mode == 5 else 1.18)])
 	at = 0.
+	idle_loops = 0
 	sample()
 
 
@@ -113,10 +123,10 @@ func sample():
 	body.position = Vector3.ZERO
 	match mode:
 		0:
-			figure.idle(at * TAU, true)
+			figure.idle((idle_loops + at) * 3. * 12., true)
 			if figure.rig_id in [7, 61, 82]:
 				Gait.wings(artist, model, at * TAU, .39)
-		1:
+		1, 5:
 			film.initial_roll = [0., 0.]
 			model.set_meta("walking", true)
 			Gait.sample(artist, film, at)
@@ -126,13 +136,30 @@ func sample():
 				Devices.fire(model, film, at * film.len)
 			else:
 				Motion.animate(artist, film, at * film.len)
+		3:
+			figure.hurt(at, 1.)
+			body.rotation.z = .24 * sin(at * PI)
+		4:
+			figure.emote(figure.lid((at - .32) * .53))
+		6, 7:
+			Motion.signal_order(body, Motion.order_angle(body, Vector3.RIGHT), mode == 7, false, at)
 	panel.queue_redraw()
 
 
 func _process(delta):
 	if play and not scrub:
-		at = fposmod(at + speed * delta / [3.7, 1.55, 2.4][mode], 1.)
+		at += speed * delta / [12., 1.85, 2.4, 1.38, 1.4, 2.65, 1.85, 1.85][mode]
+		if mode == 0:
+			idle_loops += floori(at)
+		at = fposmod(at, 1.)
 		sample()
+	if close_up:
+		stage.rotation.y = yaw - 1.26 - model.rotation.y - body.get_child(0).rotation.y
+		camera.size = (1.23 if actor in [3, 5, 6] else 1.08) / zoom
+		camera.rotation.x = .068 - pitch
+		var face_center = figure.joints.skull.to_global(Vector3(0, HEAD_HEIGHT[actor], 18))
+		camera.position = face_center - Vector3.UP * .055 + camera.basis.z * 5.
+		return
 	stage.rotation.y = yaw - (.28 if mode == 0 else .49)
 	camera.size = (2.52 if mode == 2 else 2.26) / zoom
 	camera.rotation.x = -pitch
@@ -157,6 +184,8 @@ func button(id, text, x, y, w, active = false):
 
 func paint():
 	buttons.clear()
+	if close_up or zoom > 1.08:
+		panel.draw_texture_rect(fade, Rect2(0, 622, 1600, 278), false)
 	var hero = actor < 8
 	var k = figure.rig_id
 	var title = Heroes.ALL[actor].name if hero else ("幻影" if k == 88 else Cards.CARDS[k].n)
@@ -190,9 +219,13 @@ func paint():
 		for i in 5:
 			var id = start + i
 			button("select%d" % (id + 8), Cards.CARDS[Cards.ARMY[id]].n if id < 24 else "幻影", 1288, 226 + i * 59, 251, actor == id + 8)
+	if hero:
+		button("close", "返回全身" if close_up else "面部特写", 1288, 579, 251, close_up)
 	button("reset", "复位视角", 1288, 639, 251)
-	for i in 3:
-		button("mode%d" % i, MODE[i], 588 + i * 148, 701, 134, i == mode)
+	var modes = MODE.size() if hero else 3
+	var spacing = 111 if hero else 148
+	for i in modes:
+		button("mode%d" % i, MODE[i], 806 - modes * spacing / 2 + i * spacing, 701, spacing - 12, i == mode)
 	button("play", "暂停" if play else "播放", 287, 791, 133, not play)
 	panel.draw_rect(Rect2(TRAIL.position + Vector2(0,10), Vector2(TRAIL.size.x,4)), Color("41536b"))
 	panel.draw_rect(Rect2(TRAIL.position + Vector2(0,10), Vector2(TRAIL.size.x * at,4)), GOLD)
@@ -206,19 +239,27 @@ func choose(id):
 		yaw = 0.
 		pitch = .13
 		zoom = 1.
+	elif id == "close" and actor < 8:
+		close_up = not close_up
+		zoom = 1.
 	elif id == "play":
 		play = not play
 	elif id == "slow":
 		speed = .32 if speed == 1. else 1.
 	else:
 		if id == "prev" or id == "next" or id.begins_with("select") or id.begins_with("group"):
+			var keep_bare = actor < 8 and gear < 0
 			if id.begins_with("select"):
 				actor = int(id.substr(6))
 			elif id.begins_with("group"):
 				actor = 8 + int(id.substr(5)) * 5
 			else:
 				actor = posmod(actor + (1 if id == "next" else -1), 33)
-			gear = 33 + actor if actor < 8 else -1
+			if actor >= 8:
+				close_up = false
+				if mode > 2:
+					mode = 0
+			gear = 33 + actor if actor < 8 and not keep_bare else -1
 			suit = 0
 		elif id.begins_with("suit"):
 			suit = int(id.substr(4))

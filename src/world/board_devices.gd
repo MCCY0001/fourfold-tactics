@@ -328,8 +328,28 @@ func bolt(at):
 	block(at.x - .306, at.y, at.z, .112, .063, .051, flag, 0, -.65)
 
 
+# Three tapering steps and a team-colored runner on the forward edge.
+# Kept outside animated batches so the stone remains grounded.
+func approach(radius, along_x = false):
+	var first = mark()
+	for i in 3:
+		var z = radius + .155 - .065 * i
+		var y = .042 + .057 * i
+		block(0, y, z, .33 - i * .019, .082, .094, IRON if i == 0 else MARBLE)
+		block(0, y + .043, z, .161, .013, .091, flag)
+		for s in SIDES:
+			metal(.085 * s, y + .044, z, .014, .016, .09, BRASS)
+	for s in SIDES:
+		block(.148 * s, .111, radius + .05, .065, .217, .102, IRON)
+		metal(.148 * s, .225, radius + .05, .084, .037, .117, BRASS)
+		jewelcut(Vector3(.148 * s, .264, radius + .05), .057, flag)
+	if along_x:
+		orient(first, Vector3.ZERO, Basis(Vector3.UP, PI * .5))
+
+
 func fountain():
 	# Octagonal stone pool, with an inlaid band and sculpted lily bowl.
+	approach(.425)
 	ring(.399, .072, .132, .112, 12, ["706380", "958990", "817287"], .15, 0, -.18)
 	ring(.39, .155, .089, .106, 12, ["bda789", "dac8a3", "ae997f"])
 	ring(.401, .195, .108, .036, 12, [BRASS], .77)

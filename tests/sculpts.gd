@@ -64,6 +64,72 @@ func exercise(mode):
 			check_hands(f)
 
 
+func check_emotions():
+	room.choose("bare")
+	room.choose("mode0")
+	var f = room.figure
+	var j = f.joints
+	expect(f.expression != null and f.expression.get_blend_shape_count() == 6, "facial mesh")
+	var peaks = 0
+	var last = 0.
+	var glance = 0.
+	for i in range(900):
+		f.idle(i * .06, true)
+		var closed = f.expression.get_blend_shape_value(0)
+		if closed > .93 and last <= .93:
+			peaks += 1
+		last = closed
+		glance = maxf(glance, maxf(f.expression.get_blend_shape_value(4), f.expression.get_blend_shape_value(5)))
+	expect(peaks >= 2 and peaks <= 9 and glance > .5, "idle blinks and gaze")
+	f.idle(0., false)
+	for s in ["1", "-1"]:
+		var palm = j["palm" + s]
+		var elbow = j["lower" + s]
+		expect(palm.position.y > 75. and palm.position.y < 91., "hand beside thigh")
+		expect(absf(palm.position.z) < 11. and palm.basis.y.dot(Vector3.UP) > .95, "natural wrist")
+		expect(absf(elbow.position.z) < 16. and elbow.position.y > palm.position.y, "loose elbow")
+		expect(palm.get_child(0).mesh.get_blend_shape_name(0) == "Clench", "fingers")
+	room.choose("mode1")
+	room.at = (room.film.wind_time + room.film.travel_time * (.22 if room.figure.race == 7 else .48)) / room.film.len
+	room.sample()
+	f = room.figure
+	var p = f.joints
+	expect((p.palm1.position.z - f.rest.origin.z) * (p["palm-1"].position.z - f.free.origin.z) < -90., "opposite arm swing")
+	if f.race != 7:
+		var ankle = Vector3(-f.FRAME[f.race][4], 24, 0)
+		expect((p.leg1.transform * ankle).z * (p["palm-1"].position.z - f.free.origin.z) < 0., "arm counters the same-side leg")
+	room.choose("mode2")
+	room.at = room.film.release * .61 / room.film.len
+	room.sample()
+	expect(room.figure.expression.get_blend_shape_value(1) > .97, "wind-up")
+	room.at = room.film.release / room.film.len
+	room.sample()
+	f = room.figure
+	expect(f.expression.get_blend_shape_value(2) > .97, "contact")
+	expect(f.joints.palm1.get_child(0).get_blend_shape_value(0) > .97, "closed punch")
+	f.hurt(.2, 1.)
+	room.sample()
+	expect(f.expression.get_blend_shape_value(3) > .97, "wound takes priority")
+	f.hurt(1., 1.)
+	f.recover()
+	f.cast(.5)
+	expect(f.expression.get_blend_shape_value(2) > .6, "cast")
+	f.cast(1.)
+	for i in 6:
+		expect(is_zero_approx(f.expression.get_blend_shape_value(i)), "restored face")
+	for mode in [3, 4]:
+		room.choose("mode" + str(mode))
+		room.at = .25 if mode == 3 else .46
+		room.sample()
+		var key = 3 if mode == 3 else 0
+		expect(room.figure.expression.get_blend_shape_value(key) > .95, "scrub")
+		room.at = 1.
+		room.sample()
+		expect(is_zero_approx(room.figure.expression.get_blend_shape_value(key)), "end scrub")
+	room.choose("mode0")
+	room.choose("original")
+
+
 func run():
 	room = Review.new()
 	root.add_child(room)
@@ -76,11 +142,14 @@ func run():
 				tile.free()
 				count += 1
 		room.choose("select" + str(r))
+		check_emotions()
 		exercise(0)
 		exercise(1)
+		exercise(5)
 		for w in [-1] + Cards.WEAPONS:
 			room.gear = w
-			exercise(2)
+			for mode in [2, 6, 7]:
+				exercise(mode)
 	expect(count == 288, "wardrobe")
 	for i in 25:
 		room.choose("select" + str(i + 8))

@@ -60,7 +60,7 @@ func sheet(key):
 		var u = {"k": 4 if k == 88 else k, "phantom": k == 88, "s": 0, "w": 33 + r, "race": r, "look": 0}
 		if close:
 			u.w = -1
-		if key == "bare":
+		if key.begins_with("bare"):
 			u.w = -1
 		if key.is_valid_int():
 			u.look = [int(key), int(key), int(key), int(key), int(key), int(key)]
@@ -109,6 +109,24 @@ func sheet(key):
 				body.scale = Vector3.ONE * factor
 				body.position.x = (cell_at.x - (1.5 if key == "portrait-front" or r == 3 else 1.53)) * cell
 				body.position.y = (rows * .5 - cell_at.y - .435) * cell - height * factor * .00392
+		var figure = model.get_meta("sculpt")
+		match key:
+			"portrait-blink":
+				figure.emote(1.)
+			"portrait-focus":
+				figure.emote(0., 1.)
+			"portrait-attack":
+				figure.emote(0., 0., 1.)
+			"portrait-hit":
+				figure.hurt(.25, 1.)
+			"bare-side":
+				model.rotation.y = -.07
+				body.rotation.x = .05
+			"bare-punch":
+				figure.action(Basis.IDENTITY, Vector3.ZERO, 0., 1., 0., 0., 0., 1., false)
+				model.rotation.y = -.63
+			"bare-front":
+				model.rotation.y = -PI * .5
 		if key == "back":
 			body.position.x += .17
 			body.scale = Vector3.ONE * .94

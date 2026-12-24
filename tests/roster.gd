@@ -61,12 +61,13 @@ func travel(k, r):
 			if moving.size() != 1:
 				return
 			var f = moving.front()
-			check(is_equal_approx(f.len, sec * (.46 if fast else 1.)), tag + " speed")
+			check(is_equal_approx(f.travel_time, sec * (.46 if fast else 1.)), tag + " speed")
 			check(unit.ap == 1 and unit.spent == spent + 1, tag + " charged once")
-			advance(.265 * f.len)
+			var sample_time = f.get("wind_time", 0.) + .265 * f.travel_time
+			advance(sample_time)
 			if gpu:
 				check(not restored(mesh, main), tag + " articulate " + main)
-			advance(f.len * .735)
+			advance(f.len - sample_time)
 			check(body.position.is_equal_approx(m.point(dest)), tag + " destination")
 			check(
 				unit.ap == 1 and unit.spent == spent + 1 and not mesh.has_meta("walking"), tag + " committed"
@@ -82,14 +83,14 @@ func travel(k, r):
 		m.command("walk", 40, 30)
 		var f = films("move").front()
 		var count = 2 if k == 12 else 1
-		check(is_equal_approx(f.len, count * sec) and unit.ap == 3 - count, tag + " diagonal vs two steps")
+		check(is_equal_approx(f.travel_time, count * sec) and unit.ap == 3 - count, tag + " diagonal vs two steps")
 		advance(f.len + .01)
 	m.wait = 0.
 	unit.ap = 0
 	g.steps[unit.z + 1] = [unit.z, "鼓舞"]
 	m.command("step", unit.z, unit.z + 1)
 	var steps = films("move")
-	check(steps.size() == 1 and is_equal_approx(steps[0].len, sec) and unit.ap == 0, tag + " free step")
+	check(steps.size() == 1 and is_equal_approx(steps[0].travel_time, sec) and unit.ap == 0, tag + " free step")
 	advance(.7)
 
 
@@ -248,6 +249,22 @@ func triggers():
 		check(not actor(source).has_meta("pulse"), "ordinary hit does not activate " + str(k))
 
 
+func facings():
+	for k in Cards.BUILDINGS:
+		var left = m.model.actor({"k": k, "s": 0, "w": -1})
+		var right = m.model.actor({"k": k, "s": 1, "w": -1})
+		var ghost = m.deployment.miniature(m, k)
+		var front = Vector3.RIGHT if k in [10, 28, 49, 80] else Vector3.BACK
+		var a = (left.basis * front).normalized()
+		var b = (right.basis * front).normalized()
+		check(a.x > .73 and a.z > 0., "left faces enemy " + str(k))
+		check(b.is_equal_approx(Vector3(-a.x, a.y, a.z)), "opposing fronts " + str(k))
+		check(ghost.basis.is_equal_approx(left.basis), "preview matches placement " + str(k))
+		ghost.free()
+		right.free()
+		left.free()
+
+
 func run():
 	m = load("res://main.tscn").instantiate()
 	root.add_child(m)
@@ -268,6 +285,7 @@ func run():
 	for k in Cards.ARMY + [88]:
 		travel(k, -1)
 		await process_frame
+	facings()
 	mechanisms()
 	triggers()
 	if gpu:

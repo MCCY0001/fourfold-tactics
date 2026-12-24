@@ -28,7 +28,16 @@ func _initialize():
 			arrays[Mesh.ARRAY_TEX_UV] = stream(f, TYPE_PACKED_VECTOR2_ARRAY, 2, count)
 			arrays[Mesh.ARRAY_TEX_UV2] = stream(f, TYPE_PACKED_VECTOR2_ARRAY, 2, count)
 			var mesh = ArrayMesh.new()
-			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			var shapes: Array[Array] = []
+			mesh.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_NORMALIZED
+			for key in item[2]:
+				mesh.add_blend_shape(key)
+				var shape = []
+				shape.resize(Mesh.ARRAY_MAX)
+				shape[Mesh.ARRAY_VERTEX] = stream(f, TYPE_PACKED_VECTOR3_ARRAY, 3, count)
+				shape[Mesh.ARRAY_NORMAL] = stream(f, TYPE_PACKED_VECTOR3_ARRAY, 3, count)
+				shapes.append(shape)
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, shapes)
 			var i = library.get_last_unused_item_id()
 			library.create_item(i)
 			library.set_item_name(i, item[0])

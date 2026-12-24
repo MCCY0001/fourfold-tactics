@@ -1502,6 +1502,18 @@ func burst(pt, color, n):
 		debris.append([pt, delta, tick, shot_speed, Color(color) if i % 3 else Color("fff1c7")])
 
 
+func show_order(z, spell, rate):
+	var source = bodies.get(g.heroes[g.side].id)
+	if not is_instance_valid(source):
+		return
+	var dir = point(z) - source.position
+	dir.y = 0.
+	var angle = Motion.order_angle(source, dir)
+	var duration = (.345 + .018 * absf(angle)) * rate
+	enqueue("cast", source, 0., duration, {"turn": angle, "spell": spell, "self_target": dir.is_zero_approx()})
+	wait = maxf(wait, duration)
+
+
 func play_events(t, attacker, rate):
 	var first_film = films.size()
 	var first_cue = cues.size()
@@ -1549,11 +1561,13 @@ func play_events(t, attacker, rate):
 					var points = []
 					for cell_id in e.path:
 						points.append(point(cell_id))
-					itinerary.segments = Gait.route(mover, points)
+					Gait.prepare(itinerary, points, rate)
+					length = itinerary.len
 					itinerary.initial_roll = mesh.get_meta("roll", Vector2.ZERO)
 					mesh.set_meta("walking", true)
 					mesh.position.y = 0.
-				hit_at = start_at + length
+				wait = maxf(wait, start_at + length + .012 * rate)
+				hit_at = start_at + itinerary.get("arrival", length)
 				if dest in mechanisms and dest not in g.traps:
 					var obj = mechanisms[dest]
 					mechanisms.erase(dest)
@@ -1572,11 +1586,16 @@ func play_events(t, attacker, rate):
 					)
 				wait = maxf(wait, hit_at + .012 * rate)
 			"card":
+				if t == "card" and (e.k in DB.ARMY or e.k in DB.BUILDINGS):
+					show_order(e.z, false, rate)
 				tone(2)
 				var obj = bodies.get(e.get("id", g.units[e.z].id if g.units.has(e.z) else -1))
 				if obj and e.k in DB.WEAPONS:
 					enqueue("equip", obj, 0., .265 * rate)
 				elif obj:
+					# Reveal the incoming piece as the hero raises a hand. The
+					# contact frame still coincides with the ground pulse.
+					obj.get_child(0).scale = Vector3.ONE * board_scale() * .01
 					enqueue("deploy", obj, 0., .267 * rate, {"building": e.k in DB.BUILDINGS})
 				wait = maxf(wait, .285 * rate)
 				var landing = .109 if e.k in DB.WEAPONS else .182
@@ -1588,11 +1607,8 @@ func play_events(t, attacker, rate):
 					var clamp0 = mechanisms[e.z]
 					enqueue("set_trap", clamp0, 0., .224 * rate, {"base": clamp0.scale})
 				tone(3 if k in [15, 16, 24] else 2)
-				var source = bodies.get(g.heroes[g.side].id)
-				if source:
-					enqueue("cast", source, 0., .236 * rate)
-				if k == 79 or e.t == "skill":
-					hit_at = .119 * rate
+				show_order(e.z, true, rate)
+				hit_at = .145 * rate
 				queue_cue(
 					{"t": "impact", "z": e.z, "landing": k, "tint": deployment.tint(k).to_html(false)}, hit_at
 				)
@@ -1749,6 +1765,8 @@ func advance_visuals():
 			"equip":
 				model.turn(o.get_child(0).get_child(0), "grip", Vector3.BACK, wave * .62)
 			"deploy":
+				var growth = lerpf(.01, 1., smoothstep(.04, .59, u))
+				o.get_child(0).scale = Vector3.ONE * board_scale() * growth
 				var rise = .01 + smoothstep(0., .82, u) * .99
 				if f.building:
 					if o.get_meta("card") == 25:
@@ -1770,15 +1788,19 @@ func advance_visuals():
 						if u >= 1.:
 							structure.remove_meta("firing")
 					var fall = maxf(0., 1. - pow(u / .68, 2.))
-					o.get_child(0).position.y = .69 * fall
+					o.get_child(0).position.y = .41 * fall
 					o.get_child(1).scale = Vector3.ONE * (1. - .66 * fall)
 				else:
 					var drop = maxf(0., 1. - pow(u / .68, 2.))
-					o.get_child(0).position.y = drop * .86
+					o.get_child(0).position.y = drop * .52
 					o.get_child(0).rotation.z = -.12 * drop
 					o.get_child(1).scale = Vector3.ONE * (1. - .68 * drop)
-				o.rotation.y = .21 * wave
+				o.rotation.y = (0. if f.building else .21 * wave)
 			"wound":
+				if o.get_meta("card") == 12:
+					var struck = o.get_child(0).get_child(0)
+					if struck.has_meta("sculpt"):
+						struck.get_meta("sculpt").hurt(u, f.heavy)
 				var device = f.building or o.get_meta("card") == 32
 				o.rotation.z = wave * (.027 if device else (.062 if f.building else .175 + .134 * f.heavy))
 				if device and f.dead:
@@ -1814,8 +1836,7 @@ func advance_visuals():
 						part.remove_meta("firing")
 						part.remove_meta("pouring")
 			"cast":
-				o.rotation.y = .282 * wave
-				o.get_child(0).position.y = wave * .16
+				Motion.signal_order(o, f.turn, f.spell, f.self_target, u)
 		if u >= 1.:
 			films.remove_at(i)
 	while not debris.is_empty() and tick - debris[0][2] > .58:

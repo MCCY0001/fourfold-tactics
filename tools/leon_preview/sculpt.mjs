@@ -14,6 +14,15 @@ const arr=(n,f)=>Array.from({length:n},(_,i)=>f(i))
 const frame=(p,x=X,y=Y,z=Z)=>v=>add(p,add(mul(x,v[0]),add(mul(y,v[1]),mul(z,v[2]))))
 let convert=p=>p,group='Body',pieces=[],part,mesh
 function place(fn,make){let old=convert;convert=v=>old(fn(v));make();convert=old}
+// Capture vertices in the active local frame before the triangle builder
+// decides winding. All shape keys then share the neutral triangulation.
+let mapCenter=null
+export function mapVertices(bind,draw,center){
+ const parent=convert,previous=mapCenter
+ mapCenter=center
+ convert=v=>bind(v,parent)
+ try{draw()}finally{convert=parent;mapCenter=previous}
+}
 function at(p,make,ry=0,rz=0,rx=0){place(v=>add(p,rot(rot(rot(v,X,rx),Z,rz),Y,ry)),make)}
 function section(name,f){let old=group;group=name;f();group=old}
 function piece(name){part={name,group,faces:[]};pieces.push(part)}
@@ -31,15 +40,16 @@ function triangle(a,b,c,color,pivot=null){
 }
 const mean=pts=>mul(pts.reduce(add,O),1/pts.length)
 function facet(pts,col,center){for(let i=1;i<pts.length-1;i++)triangle(pts[0],pts[i],pts[i+1],col,center)}
-function loft(rings,col,caps=true){
+function loft(rings,col,caps=true,wrap=true){
  rings=rings.map(r=>r.map(convert))
  let centers=rings.map(mean),n=rings[0].length
  let paint=(j,i)=>typeof col=='function'?col(j,i):Array.isArray(col)?col[max(0,min(col.length-1,j))]:col
  for(let j=0;j<rings.length-1;j++){
   let a=rings[j],b=rings[j+1],pivot=mix(centers[j],centers[j+1],.5)
-  for(let i=0;i<n;i++){let k=(i+1)%n;facet([a[i],a[k],b[k],b[i]],paint(j,i),pivot)}
+  for(let i=0;i<(wrap?n:n-1);i++){let k=(i+1)%n;facet([a[i],a[k],b[k],b[i]],paint(j,i),pivot)}
  }
  if(caps)for(let j of [0,rings.length-1]){let a=rings[j],b=centers[j?j-1:1]
+ if(mapCenter)mapCenter(centers[j],a,mean)
  for(let i=0;i<n;i++)triangle(centers[j],a[i],a[(i+1)%n],paint(j?j-1:0,i),b)}
 }
 const rounded=(w,d,b=0)=>{b=max(.001,min(w-.001,d-.001,b));return [[w-b,d],[-w+b,d],[-w,d-b],[-w,-d+b],[-w+b,-d],[w-b,-d],[w,-d+b],[w,d-b]]}

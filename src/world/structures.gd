@@ -11,6 +11,21 @@ const BASES = ["837687", "a89d9c", "938ba2"]
 const MUZZLES = {28: Vector3(.19, 1., 0), 49: Vector3(.568, .713, 0), 80: Vector3(.412, 1.036, 0)}
 
 
+# Doors, crests and drums are sculpted facing +Z. Ballistae and turrets
+# fire along +X, which models.gd already reflects for the opposing side.
+static func firing_axis(k):
+	return k == 10 or k in MUZZLES
+
+
+static func deployment_yaw(k, side):
+	var sign_x = 1. if side == 0 else -1.
+	# Keep the facade readable from above, without pointing it at the camera.
+	var reveal = deg_to_rad(16. if firing_axis(k) else 31.)
+	if k in [45, 68, 69, 72, 74]:
+		reveal = deg_to_rad(39.)
+	return sign_x * (-reveal if firing_axis(k) else PI * .5 - reveal)
+
+
 func build(k):
 	match k:
 		9:
@@ -49,6 +64,9 @@ func build(k):
 			soul_lamp()
 		86:
 			belfry()
+	# Round altars need an actual entrance for their facing to be readable.
+	if k in [28, 29, 54, 62, 63, 81, 83]:
+		approach(.37 if k in [28, 29, 62, 63, 81] else .33, firing_axis(k))
 
 
 func masonry(w = .86, d = .713, col = IRON):

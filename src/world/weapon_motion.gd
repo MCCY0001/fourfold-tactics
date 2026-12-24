@@ -150,6 +150,24 @@ static func blade_path(model, f):
 	f.path_points = positions
 
 
+# Store a heading at command time so a teleport cannot flip the gesture
+# halfway through. A self-cast stays in guard orientation.
+static func order_angle(body, direction):
+	if direction.is_zero_approx():
+		return 0.
+	var forward = body.get_child(0).get_child(0).basis.x
+	return wrapf(atan2(-direction.z, direction.x) - atan2(-forward.z, forward.x), -PI, PI)
+
+
+static func signal_order(body, angle, spell, self_target, u):
+	var mesh = body.get_child(0).get_child(0)
+	var turn = smoothstep(0., .38, u) * (1. - smoothstep(.58, 1., u))
+	body.rotation.y = angle * turn
+	if mesh.has_meta("sculpt"):
+		var lead = sin(TAU * u) * clampf(angle, -.29, .29) * mesh.get_meta("side_sign")
+		mesh.get_meta("sculpt").cast(u, spell, self_target, lead)
+
+
 static func animate(model, f, elapsed, tip_only = false):
 	var pivot = f.body.get_child(0)
 	var mesh = pivot.get_child(0)

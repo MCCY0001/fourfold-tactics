@@ -89,17 +89,18 @@ static func route(body, points):
 	var mesh = body.get_child(0).get_child(0)
 	var side = mesh.get_meta("side_sign")
 	var wheel = mesh.get_meta("kind") == 32
+	var hero = mesh.has_meta("race")
 	var last = 0.
 	var distance = 0.
 	var segments = []
 	var a = body.position
 	for b in points:
 		var dir = a.direction_to(b)
-		var backwards = dir.x * side < -.8 and points.size() == 1
+		var backwards = not hero and dir.x * side < -.8 and points.size() == 1
 		var angle = atan2(-dir.z * side, dir.x * side)
 		if backwards:
 			angle = 0.
-		elif not wheel and points.size() == 1:
+		elif not hero and not wheel and points.size() == 1:
 			# Keep guarding the opponent on short lateral steps.
 			angle *= .32
 		var rest = mesh.basis.x * side
@@ -115,14 +116,34 @@ static func route(body, points):
 	return segments
 
 
-static func heading(segments, idx, t):
+# Turn before pushing off. Plant both feet on arrival, then turn back to
+# guard. These short bookends never consume movement points or speed up steps.
+static func prepare(film, points, rate = 1.):
+	var mesh = film.body.get_child(0).get_child(0)
+	film.segments = route(film.body, points)
+	film.travel_time = seconds_per_tile(mesh) * rate * points.size()
+	film.len = film.travel_time
+	film.arrival = film.len
+	if not mesh.has_meta("race"):
+		return
+	var first = absf(film.segments.front().yaw)
+	var last = absf(wrapf(film.segments.back().yaw, -PI, PI))
+	film.wind_time = rate * (.026 + .066 * first)
+	film.arrival += film.wind_time
+	film.plant_time = rate * .072
+	film.len = film.arrival + film.plant_time + rate * (.055 + .067 * last)
+
+
+static func heading(segments, idx, t, planted = false):
 	var current = segments[idx].yaw
-	if idx == 0 and t < .23:
+	if not planted and idx == 0 and t < .23:
 		return current * smoothstep(0., .23, t)
 	if idx > 0 and t < .23:
 		return lerpf(segments[idx - 1].yaw, current, smoothstep(-.23, .23, t))
 	if t > .77:
 		if idx == segments.size() - 1:
+			if planted:
+				return current
 			return current + wrapf(-current, -PI, PI) * smoothstep(.77, 1., t)
 		return lerpf(current, segments[idx + 1].yaw, smoothstep(.77, 1.23, t))
 	return current
@@ -136,11 +157,25 @@ static func sample(artist, film, u):
 	var wheeled = mesh.get_meta("kind") == 32
 	var kind = mesh.get_meta("kind")
 	var race = mesh.get_meta("race", -1)
-	var stride = u * segments.size()
+	var turning = film.has("wind_time")
+	var time = u * film.len if turning else 0.
+	var walk = clampf((time - film.wind_time) / film.travel_time, 0., 1.) if turning else u
+	var stride = walk * segments.size()
 	var index = mini(floori(stride), segments.size() - 1)
 	var t = stride - index
 	var seg = segments[index]
-	var yaw = heading(segments, index, t)
+	var yaw = heading(segments, index, t, turning)
+	var pivot_step = 0.
+	if turning and time < film.wind_time:
+		var turn = time / film.wind_time
+		pivot_step = sin(PI * turn) * yaw
+		yaw *= smoothstep(0., 1., turn)
+	elif turning and time >= film.arrival:
+		var start = film.arrival + film.plant_time
+		var turn = clampf((time - start) / (film.len - start), 0., 1.)
+		var back = wrapf(-yaw, -PI, PI)
+		pivot_step = sin(PI * turn) * back
+		yaw += back * smoothstep(0., 1., turn)
 	var advance = t
 	# Accelerate only at the start, brake once at the end.
 	if index == 0:
@@ -206,6 +241,8 @@ static func sample(artist, film, u):
 		artist.turn(mesh, "tail", Vector3.BACK, weight * (.23 + .161 * sin(ripple - .79)))
 		artist.turn(mesh, "cape", Vector3.BACK, -weight * (.21 + .087 * sin(ripple)))
 		artist.turn(mesh, "carry", Vector3.BACK, -.14 * weight * cos(ripple))
+		if mesh.has_meta("sculpt"):
+			mesh.get_meta("sculpt").stride_pose(ripple, weight, -.14 * weight * cos(ripple))
 		artist.turn(mesh, "skull", Vector3.UP, .14 * weight * sin(ripple))
 	else:
 		var style = HERO_GAITS[race] if race >= 0 else FOOT_GAITS[kind]
@@ -244,7 +281,10 @@ static func sample(artist, film, u):
 			if kind == 50:
 				artist.turn(mesh, "piston" + str(s), Vector3.BACK, s * sway * .29)
 		artist.turn(mesh, "skirt", Vector3.BACK, weight * (-.072 + .09 * sin(phase - .72)))
-		artist.turn(mesh, "carry", Vector3.BACK, .101 * sway + .055 * weight * cos(phase * 2.))
+		var carry = .101 * sway + .055 * weight * cos(phase * 2.)
+		artist.turn(mesh, "carry", Vector3.BACK, carry)
+		if mesh.has_meta("sculpt"):
+			mesh.get_meta("sculpt").stride_pose(phase, weight, carry)
 		artist.turn(mesh, "tail", Vector3.UP, (-.48 if style == BOUND else -.29) * sway)
 		artist.turn(
 			mesh,
@@ -253,6 +293,12 @@ static func sample(artist, film, u):
 			weight * ((-.04 if heavy else -.19) + (.04 if heavy else .121) * cos(phase - .54))
 		)
 		artist.turn(mesh, "skull", Vector3.BACK, weight * (.053 * cos(phase * 2. - .53) - lean))
+	if turning and absf(pivot_step) > .0001 and mesh.has_meta("sculpt"):
+		var twist = clampf(pivot_step * .56, -1., 1.)
+		var figure = mesh.get_meta("sculpt")
+		if not figure.wincing and not figure.hitting:
+			figure.turn_step(twist)
+			lift += .016 * absf(twist)
 	pivot.position = Vector3.UP * lift
 	body.get_child(1).scale = Vector3.ONE * (1. - lift * .59)
 	if u >= 1.:

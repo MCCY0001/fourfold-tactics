@@ -119,7 +119,10 @@ func run():
 	tap(game.board_c[37])
 	tap(game.board_c[28])
 	expect(game.g.heroes[0].z == 28, "move")
-	game._process(.65)
+	# Side steps now finish with a planted turn. Exercise the next touch
+	# on the first ready frame, with a one-second upper bound.
+	game._process(minf(1., game.wait + .001))
+	expect(game.wait <= 0., "ready to attack after facing the enemy")
 	var enemy = game.g.spawn(4, 1, 29)
 	game.sync()
 	game.select_unit(28)
