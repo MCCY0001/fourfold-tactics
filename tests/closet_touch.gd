@@ -1,0 +1,139 @@
+extends SceneTree
+var m
+var h
+var n = 0
+var errors = 0
+
+
+func _initialize():
+	if DisplayServer.get_name() == "headless":
+		printerr("This suite needs a graphics device for the item thumbnails.")
+		quit(1)
+		return
+	call_deferred("run")
+
+
+func check(ok, label):
+	n += 1
+	if not ok:
+		errors += 1
+		printerr("FAIL ", label)
+
+
+func tap(id):
+	await process_frame
+	await RenderingServer.frame_post_draw
+	check(id in h.buttons, "missing " + id)
+	if not id in h.buttons:
+		return
+	var pos = h.buttons[id].get_center()
+	check(h.button_at(pos) == id, "covered " + id)
+	for down in [true, false]:
+		var event = InputEventScreenTouch.new()
+		event.position = pos
+		event.pressed = down
+		root.push_input(event, true)
+	await process_frame
+
+
+func touch_at(index, pos, state, twice = false):
+	var e
+	if state == "move":
+		e = InputEventScreenDrag.new()
+	else:
+		e = InputEventScreenTouch.new()
+		e.pressed = state == "down"
+		e.double_tap = twice
+		e.canceled = state == "cancel"
+	e.index = index
+	e.position = pos
+	root.push_input(e, true)
+
+
+func view_gestures():
+	var v = h.viewer
+	var center = v.RECT.get_center()
+	touch_at(0, center, "down")
+	touch_at(0, center + Vector2(-45, 60), "move")
+	var angle = v.angle
+	check(angle < -.8 and v.pitch > .4, "orbit and tilt")
+	touch_at(1, center + Vector2(50, 60), "down")
+	touch_at(1, center + Vector2(140, 60), "move")
+	check(v.zoom > 1.8 and v.angle == angle, "pinch without spinning")
+	touch_at(1, center + Vector2(140, 60), "up")
+	touch_at(0, center + Vector2(-44, 60), "move")
+	check(absf(v.angle - angle) < .02, "one finger after pinch does not jump")
+	touch_at(0, center, "up")
+	var saved = Vector3(v.angle, v.pitch, v.zoom)
+	await tap("socket_5")
+	await tap("wear_5_1")
+	await tap("sample_weapon")
+	check(Vector3(v.angle, v.pitch, v.zoom) == saved, "preserve hand-adjusted camera")
+	touch_at(0, center, "down", true)
+	touch_at(0, center, "up")
+	check(v.zoom == 1. and not v.manual and v.angle == v.DEFAULT_ANGLE, "double tap restores camera")
+	touch_at(0, center, "down")
+	touch_at(1, center + Vector2(120, 0), "down")
+	touch_at(0, center, "cancel")
+	check(v.fingers.is_empty() and m.touch.active == -1, "gesture cancel")
+	touch_at(0, center, "down")
+	m._notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+	check(v.fingers.is_empty(), "lost focus")
+
+
+func run():
+	OS.set_environment("FJ_TEST", "1")
+	m = load("res://main.tscn").instantiate()
+	root.add_child(m)
+	h = m.hud
+	m.handheld = true
+	m.quiet = true
+	await tap("settings")
+	await tap("level_6_0")
+	await tap("level_7_1")
+	check(m.profile.flash == 0 and m.profile.shake == 1, "effects")
+	await tap("prev")
+	await tap("heroes")
+	await view_gestures()
+	for race in 8:
+		await tap("race" + str(race))
+		await tap("look3")
+		check(h.outfit == [3, 3, 3, 3, 3, 3], "six piece loadout")
+		for slot in 6:
+			await tap("socket_" + str(slot))
+			await tap("wear_%d_%d" % [slot, 4 + slot % 2])
+			check(h.outfit[slot] == 4 + slot % 2, "piece")
+			check(h.tiles.get_child_count() == 7, "six thumbnails")
+			if slot == 0 or (race == 5 and slot == 4):
+				await RenderingServer.frame_post_draw
+				check(h.tiles.get_texture().get_image().get_used_rect().size.x > 500, "preview pixels")
+		check(h.outfit == [4, 5, 4, 5, 4, 5], "mix")
+		check(m.profile.outfits[race] == 0, "preview isolated")
+	await tap("choosehero")
+	check(m.profile.outfits[7] == [4, 5, 4, 5, 4, 5], "confirm")
+	await tap("heroes")
+	await tap("look1")
+	m.system_back()
+	check(m.profile.outfits[7] == [4, 5, 4, 5, 4, 5], "cancel")
+	await tap("modes")
+	await tap("game0go")
+	await tap("begin")
+	check(m.g.heroes[0].look == [4, 5, 4, 5, 4, 5], "battle")
+	m._process(2.)
+	var pos = m.board_c[m.g.heroes[0].z]
+	var finger = InputEventScreenTouch.new()
+	finger.pressed = true
+	finger.position = pos
+	root.push_input(finger, true)
+	check(h.preview_at(pos).is_empty(), "no tap preview")
+	m.touch.started_ms -= m.touch.HOLD_MS + 1
+	await process_frame
+	await RenderingServer.frame_post_draw
+	check(h.portrait_key.size() == 4 and h.portrait_key[3] == [4, 5, 4, 5, 4, 5], "hold mirrors outfit")
+	finger.pressed = false
+	root.push_input(finger, true)
+	print("FORGE_TOUCH ", n, " ERRORS ", errors)
+	if errors:
+		quit(1)
+	else:
+		m.finish()

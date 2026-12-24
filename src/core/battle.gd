@@ -35,6 +35,9 @@ var heroes = []
 var players = []
 var serial = 0
 var events = []
+# Display-only source IDs, never consulted by rules or predictions. Record
+# the provider before a hit, movement or turn change can remove its target.
+var active_structures = {}
 var last = ""
 var rng = RandomNumberGenerator.new()
 
@@ -92,6 +95,7 @@ func reset(deck_a, deck_b, number, layout = 0, scene = 0, custom = [], fast = fa
 	units = {}
 	heroes = []
 	events = []
+	active_structures.clear()
 	last = ""
 	for s in 2:
 		var deck = [deck_a, deck_b][s]
@@ -181,7 +185,7 @@ func draw_card(s):
 	var p = players[s]
 	if p.pile.is_empty():
 		p.fatigue += 1
-		hit(heroes[s].z, p.fatigue, true)
+		hit(heroes[s].z, p.fatigue, true, "疲劳")
 		last = "牌库耗尽 · 疲劳伤害 " + str(p.fatigue)
 	else:
 		var k = p.pile.pop_back()
@@ -208,6 +212,8 @@ func start_turn(s):
 		if u.s != s:
 			continue
 		if u.k == 27:
+			if p.energy < 10:
+				active_structures[u.id] = true
 			p.energy = mini(p.energy + 1, 10)
 		if u.k in [25, 29]:
 			for z in adj(u.z):
@@ -215,8 +221,9 @@ func start_turn(s):
 					continue
 				var v = units[z]
 				if u.k == 25 and v.s == s and v.k not in DB.BUILDINGS:
-					heal(v, 2)
+					heal(v, 2, u.id)
 				if u.k == 29 and v.s != s:
+					active_structures[u.id] = true
 					hit(z, 2)
 					if winner >= 0:
 						last = "雷纹碑击败英雄"
@@ -336,7 +343,7 @@ func maxhp(u):
 	return 2 if u.phantom else (health_cap if u.k == 12 else C[u.k].hp)
 
 
-func heal(u, n):
+func heal(u, n, provider_id = -1):
 	if u.hp <= 0 or winner >= 0:
 		return false
 	var amount = mini(n, maxhp(u) - u.hp)
@@ -344,11 +351,18 @@ func heal(u, n):
 		return false
 	u.hp += amount
 	if u.k not in DB.BUILDINGS and not u.blessed and neighbors(u, 44):
+		signal_neighbor(u, 44)
 		u.shield = true
 		u.blessed = true
-	events.append(
-		{"t": "heal", "id": u.id, "z": u.z, "dmg": amount, "before": u.hp - amount, "after": u.hp, "unit": u}
-	)
+	# Source is captured only on a real gain. The same unit can be healed
+	# by a banner, a spring and then hurt by fatigue in one turn change.
+	var event = {
+		"t": "heal", "id": u.id, "z": u.z, "dmg": amount, "before": u.hp - amount, "after": u.hp, "unit": u
+	}
+	if provider_id >= 0:
+		event.provider_id = provider_id
+		active_structures[provider_id] = true
+	events.append(event)
 	return true
 
 
@@ -393,7 +407,7 @@ func bomb_preview(k, z):
 	return dmg
 
 
-func hit(z, dmg, pure = false):
+func hit(z, dmg, pure = false, source = ""):
 	if not units.has(z) or winner >= 0:
 		return
 	var v = units[z]
@@ -416,6 +430,7 @@ func hit(z, dmg, pure = false):
 		if dmg > 0:
 			var lamp = nearest(z, v.s, 1, "lamp")
 			if lamp and v.k not in DB.BUILDINGS:
+				active_structures[lamp.id] = true
 				lamp.soul = false
 				dmg -= 3
 		if dmg <= 0:
@@ -423,6 +438,7 @@ func hit(z, dmg, pure = false):
 	if v.k == 67:
 		v.rage = 2
 	if v.k in DB.ARMY and neighbors(v, 68):
+		signal_neighbor(v, 68)
 		v.rage = maxi(1, v.rage)
 	var before = v.hp
 	v.hp = maxi(0, v.hp - dmg)
@@ -432,6 +448,8 @@ func hit(z, dmg, pure = false):
 			"z": z,
 			"id": v.id,
 			"dmg": before - v.hp,
+			"force": dmg,
+			"source": source,
 			"before": before,
 			"after": v.hp,
 			"unit": v,
@@ -446,6 +464,8 @@ func hit(z, dmg, pure = false):
 			fallen[v.s] = turn
 			var collector = nearest(z, v.s, 2, "soul")
 			if collector:
+				if collector.k == 83:
+					active_structures[collector.id] = true
 				collector.soul = true
 
 
@@ -516,7 +536,7 @@ func cast_skill(z):
 		_:
 			if r == 3:
 				paid = true
-				hit(hero.z, 2, true)
+				hit(hero.z, 2, true, "血契")
 			if r == 7:
 				units[z].slow = 2
 			var area = skill_preview(side, z)
@@ -541,6 +561,7 @@ func act(t, a = -1, z = -1, plus = false, choice = -1):
 		return false
 	var p = players[side]
 	events = []
+	active_structures.clear()
 	if t == "step":
 		return bonus_step(a, z)
 	if t == "return":
@@ -572,7 +593,7 @@ func act(t, a = -1, z = -1, plus = false, choice = -1):
 			var life = 3 if k == 64 else 2
 			if k not in [59, 60, 64] or heroes[side].hp <= life:
 				return false
-			hit(heroes[side].z, life, true)
+			hit(heroes[side].z, life, true, "血契")
 			paid = true
 		steps.clear()
 		p.hand.remove_at(a)
@@ -642,6 +663,12 @@ const MACHINES = [32, 50]
 const NEW_MAGIC = [41, 43, 48, 52, 53, 57, 59, 64, 65, 70, 71, 75, 77, 79, 85, 88]
 
 
+func signal_neighbor(u, k):
+	for n in adj(u.z):
+		if n in units and units[n].s == u.s and units[n].k == k:
+			active_structures[units[n].id] = true
+
+
 func neighbors(u, k):
 	for n in adj(u.z):
 		if n in units and units[n].s == u.s and units[n].k == k:
@@ -694,7 +721,7 @@ func field_start(s):
 		u.proc = false
 		u.blessed = false
 		if u.phantom and turn > u.birth + 2:
-			hit(u.z, u.hp, true)
+			hit(u.z, u.hp, true, "消散")
 		if u.s == s:
 			for key in ["boost", "steal", "flank", "shatter", "charge", "salvo", "skate", "returning"]:
 				u[key] = 0
@@ -702,6 +729,7 @@ func field_start(s):
 			u.exhaust = u.rest
 			u.rest = false
 			if u.k == 81:
+				active_structures[u.id] = true
 				for z in adj(u.z):
 					freeze_ground(z, s)
 	for u in units.values():
@@ -711,15 +739,17 @@ func field_start(s):
 			for n in adj(u.z):
 				if n in units and units[n].s == s and units[n].k not in DB.BUILDINGS:
 					var v = units[n]
-					if heal(v, 1) and beside(v, false):
+					if heal(v, 1, u.id) and beside(v, false):
 						v.shield = true
 		if u.k == 54:
 			var v = nearest(u.z, 1 - s, 3, "mark")
 			if v:
+				active_structures[u.id] = true
 				v.mark = turn + 2
 		if u.k == 86:
 			var v = nearest(u.z, 1 - s, 2, "curse")
 			if v:
+				active_structures[u.id] = true
 				v.curse = turn + 1
 
 
@@ -747,6 +777,7 @@ func push(u, origin):
 		if n in units:
 			var altar = units[n]
 			if altar.s != u.s and altar.k == 81 and not altar.proc:
+				active_structures[altar.id] = true
 				altar.proc = true
 				hit(z, 2)
 				break
@@ -755,6 +786,7 @@ func push(u, origin):
 func move_to(u, z, route, forced = false, returning = false):
 	var a = u.z
 	if not forced and not returning and (u.k == 76 or neighbors(u, 72)):
+		signal_neighbor(u, 72)
 		u.shadow = a
 		u.shade_end = turn + 2
 		u.returning = 2 if neighbors(u, 72) else 0
@@ -835,6 +867,8 @@ func blink_cells(u):
 
 
 func after_spawn(u, plus, choice):
+	if u.k in DB.ARMY:
+		signal_neighbor(u, 9)
 	var z = u.z
 	match u.k:
 		46:
@@ -940,6 +974,8 @@ func offer_walk(u, why = "移动", dest = -1):
 		return
 	for n in adj(u.z):
 		if (dest == -1 or n == dest) and free_cell(n):
+			if why == "游射" and u.k not in [55, 58]:
+				signal_neighbor(u, 56)
 			if n in steps and steps[n][0] != u.z:
 				var group = steps[n]
 				if group.size() == 2:
@@ -1035,6 +1071,7 @@ func fight(u, v, plus):
 	var pincer = flank(u, v)
 	var steal = u.steal
 	var drain = null
+	var pool = null
 	for n in adj(u.z):
 		var a = units.get(n)
 		if not a or a.s != side or u.k in DB.BUILDINGS:
@@ -1042,6 +1079,7 @@ func fight(u, v, plus):
 		if a.k == 62 and not a.proc:
 			drain = a
 		if a.k == 63:
+			pool = a
 			steal = maxi(steal, 3 if paid else 1)
 	if drain:
 		steal = maxi(2, steal)
@@ -1055,10 +1093,13 @@ func fight(u, v, plus):
 	u.ap -= 1
 	u.used += 1
 	u.spent += 1
+	if u.k not in DB.BUILDINGS:
+		signal_neighbor(u, 26)
 	events.append({"t": "swing", "id": u.id, "a": u.z, "z": z, "r": weapon(u).r})
 	if armed:
 		u.rest = true
 		if neighbors(u, 51):
+			signal_neighbor(u, 51)
 			u.armor = true
 	if u.w in [19, 39] or u.k == 28:
 		v.slow = maxi(v.slow, 1)
@@ -1087,9 +1128,13 @@ func fight(u, v, plus):
 		steal = maxi(steal, 2)
 	if drain:
 		drain.proc = true
+		active_structures[drain.id] = true
 	if steal > 0:
-		heal(heroes[side], mini(steal, actual))
+		var restored = heal(heroes[side], mini(steal, actual))
+		if restored and pool:
+			active_structures[pool.id] = true
 	if pincer and neighbors(u, 74):
+		signal_neighbor(u, 74)
 		var a = units.get(2 * z - u.z)
 		if a and a.s == side:
 			heal(a, 1)
@@ -1119,7 +1164,7 @@ func fight(u, v, plus):
 	u.salvo = 0
 	if u.curse >= turn:
 		u.curse = -1
-		hit(u.z, 2)
+		hit(u.z, 2, false, "怨咒")
 	if winner >= 0 or u.hp <= 0:
 		return
 	if v.hp <= 0:
@@ -1133,6 +1178,7 @@ func fight(u, v, plus):
 					offer_walk(units[n])
 		for a in units.values():
 			if a.s == side and a.k == 69 and dist(a.z, u.z) <= 2 and not a.proc:
+				active_structures[a.id] = true
 				a.proc = true
 				for other in units.values():
 					if (

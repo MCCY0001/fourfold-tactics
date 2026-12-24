@@ -24,7 +24,7 @@ static func relief(uv):
 	return h
 
 
-static func make(cam, mat):
+static func make(cam, mat, extent):
 	var mesh = ArrayMesh.new()
 	var vertices = PackedVector3Array()
 	var tex = PackedVector2Array()
@@ -39,8 +39,12 @@ static func make(cam, mat):
 			var atlas_uv = uv
 			var height = relief(atlas_uv)
 			var ground = origin + v * (-origin.y / v.y)
-			if abs(ground.x) <= 4.79 and abs(ground.z) <= 4.79:
-				height = 0.0
+			# A recessed band under the miniature's rim exposes the vertical rock faces.
+			var outside = maxf(absf(ground.x) - extent.x, absf(ground.z) - extent.y)
+			var shelf = -2.35 * smoothstep(.28, 2.13, outside)
+			height = lerpf(shelf, height, smoothstep(1.72, 3.5, outside))
+			if ground.z < -extent.y:
+				height *= smoothstep(.21, 1.06, outside)
 			var p = origin + v * ((height - origin.y) / v.y)
 			vertices.append(p)
 			tex.append(atlas_uv)

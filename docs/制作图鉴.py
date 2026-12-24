@@ -31,10 +31,10 @@ def main():
         raise ValueError("Expected exactly 88 unique illustration slots")
     data.append(json.loads((ROOT / "docs/种族机制.json").read_text(encoding="utf-8")))
     sheets = []
-    for i in range(6):
+    for i in range(11):
         image = encoded(f"folio{i}.png")
         sheets.append(f'.a{i}{{background-image:url("data:image/png;base64,{image}");'
-                      f'background-size:400% {200 if i == 0 else 400}%}}')
+                      f'background-size:400% 200%}}')
     html = (ROOT / "docs/图鉴模板.html").read_text(encoding="utf-8")
     html = html.replace("@MAT@", encoded("damask.png")).replace("@SHEETS@", "".join(sheets))
     html = html.replace("@DATA@", json.dumps(data, ensure_ascii=False).replace("</", "<\\/"))

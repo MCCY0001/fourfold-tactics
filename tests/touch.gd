@@ -54,15 +54,32 @@ func run():
 	game.layout = 1
 	game.profile.hero = 0
 	game.deck = 4
+	hud.buttons = {"pick19": Rect2(0, 0, 1600, 900)}
 	game.start(123, 0)
+	var initial = game.board_c[game.g.heroes[0].z]
+	finger(initial, true)
+	game.touch.started_ms -= game.touch.HOLD_MS + 1
+	expect(hud.preview_at(initial).get("id") == game.g.heroes[0].id, "opening hold ignores setup buttons")
+	finger(initial, false)
 	game.wait = 0
 	var p = game.g.players[0]
 	p.hand = [9, 4, 0]
 	p.energy = 10
 	hud.buttons = {}
 	var card = hud.card_rect(0).get_center()
+	finger(card, true)
+	expect(hud.preview_at(card).is_empty() and game.chosen == -1, "touch down defers selection")
+	game.touch.started_ms -= game.touch.HOLD_MS + 1
+	expect(hud.preview_at(card).get("k") == 9, "hold hand to inspect")
+	drag(game.board_c[38])
+	finger(game.board_c[38], false)
+	expect(game.chosen == -1 and p.energy == 10 and 38 not in game.g.units, "hold cannot become drop")
 	tap(card)
 	expect(game.chosen == 0 and 38 in game.aim, "tap card")
+	finger(card, true)
+	game.touch.started_ms -= game.touch.HOLD_MS + 1
+	finger(card, false)
+	expect(game.chosen == 0 and hud.preview_at(card).is_empty(), "holding selected card keeps aim")
 	tap(card)
 	expect(game.chosen == -1, "tap again cancels")
 	tap(card)
@@ -71,7 +88,10 @@ func run():
 	finger(card, true)
 	finger(game.board_c[38], true, 1)
 	finger(game.board_c[38], false, 1)
-	expect(game.chosen == 0 and p.energy == 10 and not game.g.units.has(38), "second finger ignored")
+	expect(
+		game.touch.active == 0 and game.chosen == -1 and p.energy == 10 and not game.g.units.has(38),
+		"second finger ignored"
+	)
 	drag(game.board_c[38])
 	expect(game.dragging, "drag")
 	finger(game.board_c[38], false, 0, true)
@@ -82,13 +102,50 @@ func run():
 	expect(game.g.units.has(38) and p.energy == 7 and p.hand.size() == 2, "single drag summon")
 	game._process(.6)
 	tap(hud.card_rect(1).get_center())
-	tap(game.board_c[37])
+	var origin = game.board_c[37]
+	finger(origin, true)
+	game.touch.started_ms -= game.touch.HOLD_MS + 1
+	expect(hud.preview_at(origin).get("k") == 12, "inspect legal target")
+	finger(origin, false)
+	expect(game.chosen == 1 and p.energy == 7 and game.g.heroes[0].w == -1, "inspect keeps target")
+	tap(origin)
 	expect(game.g.heroes[0].w == 0 and p.energy == 4, "equip")
 	game._process(.6)
 	tap(game.board_c[37])
 	tap(game.board_c[28])
 	expect(game.g.heroes[0].z == 28, "move")
 	game._process(.65)
+	var enemy = game.g.spawn(4, 1, 29)
+	game.sync()
+	game.select_unit(28)
+	var target = game.board_c[29]
+	var old_hp = enemy.hp
+	var old_ap = game.g.heroes[0].ap
+	expect(29 in game.marks, "adjacent enemy is attackable")
+	finger(target, true)
+	expect(enemy.hp == old_hp and hud.preview_at(target).is_empty(), "no attack or preview on press")
+	drag(target + Vector2(6, 4))
+	game.touch.started_ms -= game.touch.HOLD_MS + 1
+	expect(hud.preview_at(target).get("id") == enemy.id, "inspect enemy after jitter")
+	finger(target, false)
+	expect(enemy.hp == old_hp and game.g.heroes[0].ap == old_ap, "release cannot attack")
+	finger(target, true)
+	drag(origin)
+	drag(target)
+	game.touch.started_ms -= game.touch.HOLD_MS + 1
+	expect(hud.preview_at(target).is_empty(), "moving away cancels hold permanently")
+	finger(target, false)
+	finger(target, true)
+	finger(target, false, 0, true)
+	expect(enemy.hp == old_hp and game.focused == 28, "canceled touch preserves selection")
+	finger(target, true)
+	game.touch.started_ms -= game.touch.HOLD_MS + 1
+	game.system_back()
+	finger(target, false)
+	expect(enemy.hp == old_hp and not game.confirm, "back during hold")
+	tap(target)
+	expect(enemy.hp == old_hp - 4 and game.g.heroes[0].ap == old_ap - 1, "tap attacks exactly once")
+	game._process(1.)
 	game.book = true
 	game.system_back()
 	expect(not game.book and not game.confirm, "close gallery")

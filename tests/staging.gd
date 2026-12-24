@@ -127,6 +127,14 @@ func run():
 		)
 		advance(.9)
 		check(hits() == [[41, 3]] and far.hp == 4 and close.hp == 7, "projectile impact")
+		check(not m.bodies[cat.id].get_child(0).get_child(0).has_meta("firing"), "catapult ready")
+		reset()
+		play(13, 38)
+		check(m.films.any(func(f): return f.kind == "set_trap"), "spring mechanism deployed")
+		advance(.32)
+		check(
+			m.mechanisms.has(38) and is_equal_approx(m.mechanisms[38].scale.x, m.spacing.x * .92), "trap open"
+		)
 		reset()
 		var foe = g.spawn(4, 1, 38)
 		foe.hp = 8

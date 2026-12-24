@@ -1,4 +1,8 @@
 extends Node
+const Gait = preload("res://src/world/locomotion.gd")
+const Structures = preload("res://src/world/structures.gd")
+const Devices = preload("res://src/world/board_devices.gd")
+const Motion = preload("res://src/world/weapon_motion.gd")
 const Game = preload("res://src/core/battle.gd")
 const Model = preload("res://src/world/models.gd")
 const HUD = preload("res://src/ui/lobby.gd")
@@ -7,6 +11,8 @@ const DB = preload("res://data/cards.gd")
 var g = Game.new()
 var model = Model.new()
 var hud = HUD.new()
+var impact = preload("res://src/ui/impact.gd").new()
+var feedback = preload("res://src/ui/battle_fx.gd").new()
 var sound = SoundEffects.new()
 var touch = preload("res://src/app/touch_pointer.gd").new()
 var handheld = (
@@ -119,6 +125,12 @@ func lobby():
 
 var spacing = Vector2.ONE
 var obstacles
+var rim
+var relief
+var cached_relief = {}
+var contact = PlaneMesh.new()
+var contact_mat = ShaderMaterial.new()
+const Diorama = preload("res://src/world/diorama.gd")
 var book = false
 var group = 0
 var entry = 0
@@ -142,7 +154,26 @@ func set_layout():
 	obstacles = model.ground(stones, spacing, scenery)
 	world.add_child(obstacles)
 	sun.light_color = Color(["fff0cd", "e2f2ff", "ffe0ae", "e2caff"][scenery])
+	var key = [
+		Vector3(-.56, .84, .2), Vector3(-.45, .81, -.42), Vector3(.55, .82, .18), Vector3(-.31, .86, -.53)
+	][scenery]
+	model.lacquer.set_shader_parameter(
+		"sun_tint", Vector3(sun.light_color.r, sun.light_color.g, sun.light_color.b)
+	)
+	model.lacquer.set_shader_parameter("light_axis", key)
+	contact_mat.set_shader_parameter("shade", Color(["251d18", "202544", "49241a", "100c26"][scenery]))
 	position_view()
+	var extent = Vector2(sz) * spacing * .5
+	if not cached_relief.has(extent):
+		var surface = preload("res://src/world/terrain.gd").make(cam, ground_fx, extent)
+		cached_relief[extent] = surface.mesh
+		surface.free()
+	relief.mesh = cached_relief[extent]
+	if is_instance_valid(rim):
+		rim.queue_free()
+	rim = Diorama.new()
+	world.add_child(rim)
+	rim.build(model, scenery, extent)
 
 
 var faction_light = 1.0
@@ -157,7 +188,13 @@ func decorate():
 	ground_fx.shader = preload("res://shaders/clearing.gdshader")
 	ground_fx.set_shader_parameter("meadow", preload("res://assets/terrace.png"))
 	ground_fx.set_shader_parameter("mask", mark_tex)
-	world.add_child(preload("res://src/world/terrain.gd").make(cam, ground_fx))
+	relief = MeshInstance3D.new()
+	relief.material_override = ground_fx
+	relief.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	world.add_child(relief)
+	contact_mat.shader = preload("res://shaders/contact.gdshader")
+	contact.material = contact_mat
+	contact.size = Vector2(1.14, .89)
 
 
 func position_view():
@@ -167,12 +204,15 @@ func position_view():
 	var offset = Vector3(0, 58 * sin(pitch), 58 * cos(pitch))
 	cam.position = view_target + offset.rotated(Vector3.UP, current_pan.x)
 	cam.look_at(view_target)
+	var shake = impact.offset(tick, profile.shake)
+	cam.translate_object_local(Vector3(shake.x, shake.y, 0))
 	for z in 81:
 		board_c[z] = cam.unproject_position(Vector3((z % 9 - 4) * spacing.x, 0, (int(z / 9) - 4) * spacing.y))
 	tile = Vector2(board_c[41].x - board_c[40].x, board_c[49].y - board_c[40].y)
 
 
 func update_ground(delta):
+	rim.animate(tick, animals)
 	var active = not scenic and g.side == 0 and wait <= 0 and g.winner < 0
 	var state = [active, focused, chosen, casting, g.serial, g.side, g.players[0].round]
 	if state != mark_key:
@@ -380,6 +420,11 @@ func start(number = 0, theme_id = -1):
 	hud.bursts.clear()
 	world.show()
 	screen = "battle"
+	# A second finger press can arrive before the first draw of the battlefield.
+	# Deck and mode buttons must never intercept a long press on the hero.
+	hud.buttons.clear()
+	hud.dismiss_preview()
+	touch.reset()
 	landed = tick
 	change_time = tick
 	wait = 0
@@ -427,6 +472,7 @@ func start(number = 0, theme_id = -1):
 	)
 	sync()
 	select_unit(g.heroes[0].z)
+	feedback.start_turn(self, 0)
 	tone(1)
 	tell("对手  ·  " + DB.DECKS[foe].name + "   /   我方先行", 2.3)
 
@@ -462,6 +508,7 @@ func play_card(z):
 
 
 func clear_focus():
+	hud.dismiss_preview()
 	enhanced = false
 	anchor = -1
 	casting = ""
@@ -487,6 +534,7 @@ func select_unit(z):
 func prepare_skill():
 	if g.winner >= 0 or g.side != 0 or wait > 0:
 		return
+	feedback.settle()
 	clear_focus()
 	var hero = g.heroes[0]
 	var p = g.players[0]
@@ -503,12 +551,13 @@ func prepare_skill():
 	if aim.is_empty():
 		tell("技能范围内没有可用目标")
 		return
-	tell("点击金色目标施放  ·  右键取消")
+	tell("点击金色目标施放  ·  右键空地取消")
 	casting = "skill"
 	tone(0)
 
 
 func pick_card(i):
+	feedback.settle()
 	clear_focus()
 	if i < 0 or i >= g.players[0].hand.size():
 		return
@@ -521,16 +570,16 @@ func pick_card(i):
 	if aim.is_empty():
 		tell("范围内没有合法目标")
 	elif k in DB.SPELLS:
-		tell("选择金色目标施放   ·   右键取消")
+		tell("选择金色目标施放   ·   右键空地取消")
 	elif k in DB.WEAPONS:
 		tell("选择我方英雄装备   ·   旧武器将被替换")
 	else:
-		tell("选择金色方格部署   ·   右键取消")
+		tell("选择金色方格部署   ·   右键空地取消")
 
 
 func tell(s, seconds = 1.8):
 	if handheld:
-		s = s.replace("右键取消", "点左侧取消").replace("按 E 关闭血契", "点左侧关闭血契").replace("按 Esc 跳过", "点左侧放弃")
+		s = s.replace("右键空地取消", "点左侧取消").replace("按 E 关闭血契", "点左侧关闭血契").replace("按 Esc 跳过", "点左侧放弃")
 	message = s
 	until = tick + seconds
 
@@ -577,23 +626,14 @@ func sync(keep = -1):
 			root.add_child(pivot)
 			pivot.add_child(model.actor(u))
 			pivot.scale = Vector3.ONE * (0.94 if layout == 0 else 1.13)
-			pivot.rotation.x = -0.205 if u.k not in DB.BUILDINGS else -0.075
-			for k in 2:
-				var shadow = MeshInstance3D.new()
-				var circle = CylinderMesh.new()
-				circle.top_radius = 0.38 - k * 0.1
-				circle.bottom_radius = circle.top_radius
-				circle.height = 0.005
-				circle.radial_segments = 12
-				var mat = StandardMaterial3D.new()
-				mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-				mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-				mat.albedo_color = Color("1c252078")
-				circle.material = mat
-				shadow.mesh = circle
-				shadow.position = Vector3(0.115 - k * 0.07, k * 0.01, -0.027)
-				shadow.scale.z = 0.58
-				root.add_child(shadow)
+			if u.k not in DB.BUILDINGS and u.k != 32:
+				pivot.rotation.x = -0.205
+			var shadow = MeshInstance3D.new()
+			shadow.mesh = contact
+			shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var axis = model.lacquer.get_shader_parameter("light_axis")
+			shadow.position = Vector3(-axis.x * .21, .005, -axis.z * .21 - .14)
+			root.add_child(shadow)
 			root.position = point(u.z)
 			root.set_meta("card", u.k)
 			root.set_meta("weapon", u.w)
@@ -606,6 +646,8 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 	var local = g.side == 0
 	var before = g.units[a].duplicate() if t == "hit" and g.units.has(a) else {}
 	var prev = focused
+	var previous_size = g.players[1 - g.side].hand.size() if t == "end" else 0
+	var resources = feedback.snapshot(g) if t != "end" else {}
 	if not g.act(t, a, z, plus, choice):
 		if not local:
 			command("end")
@@ -620,11 +662,17 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 	var speed = 0.46 if haste else 1.0
 	wait = (0.21 if local else 0.48) * speed
 	if t == "end":
+		touch.reset()
+		feedback.start_turn(self, previous_size)
 		change_time = tick
 		n_ai = 0
-		wait = 0.64 * speed
+		# Let the opponent banner clear before the first AI move.
+		wait = (feedback.OPPONENT_BANNER if g.side == 1 and g.winner < 0 else .64) * speed
 		tone(1)
 		tell(g.last, 1.25)
+	else:
+		feedback.settle()
+		feedback.update_resources(self, resources)
 	play_events(t, before, speed)
 	if t != "end":
 		history.push_front(("我方  " if local else "敌方  ") + g.last.trim_prefix("我方").trim_prefix("敌方"))
@@ -656,6 +704,7 @@ func _process(delta):
 	tick += delta
 	if screen == "battle":
 		advance_visuals()
+		impact.update(self, delta)
 	hud.queue_redraw()
 	if screen == "battle":
 		var target = orbit
@@ -668,38 +717,50 @@ func _process(delta):
 	wait = maxf(0.0, wait - delta)
 	while floats.size() > 0 and tick - floats[0].time > 0.87:
 		floats.pop_front()
-	if g.winner >= 0:
-		return
-	if wait <= 0 and g.side == 1:
+	if g.winner < 0 and wait <= 0 and g.side == 1:
 		n_ai += 1
 		var cmd = g.choose() if n_ai <= 55 else ["end", -1, -1]
 		command.callv(cmd)
+	if tick < impact.stop_until:
+		return
 	for u in g.units.values():
+		# Finish a lethal tower pulse while the result screen is opening.
+		if g.winner >= 0 and u.id not in g.active_structures:
+			continue
 		var node = bodies[u.id].get_child(0)
 		var crowded = g.units.has(u.z - 9)
 		var factor = [0.94, 1.13, 1.19][layout] * ([0.73, 0.76, 0.91][layout] if crowded else 1.)
-		node.scale = node.scale.lerp(Vector3.ONE * factor, clampf(delta * 15., 0., 1.))
 		var mesh = node.get_child(0)
+		if not mesh.has_meta("firing"):
+			node.scale = node.scale.lerp(Vector3.ONE * factor, clampf(delta * 15., 0., 1.))
+		if mesh.has_meta("walking"):
+			continue
 		var phase = tick * 3. + u.id
 		if u.k not in DB.BUILDINGS and u.k != 32:
 			var flying = u.k in Game.FLY
 			mesh.position.y = (.084 if flying else .012) * (1 + sin(phase)) if animals else 0.
 			if mesh.has_meta("parts"):
 				if flying:
-					for f in [-1, 1]:
-						model.turn(
-							mesh,
-							"wing" + str(f),
-							Vector3.RIGHT,
-							f * .31 * sin(phase * 2.3) if animals else .0
-						)
+					Gait.wings(model, mesh, phase * (3.73 if u.k == 61 else 2.3), .31 if animals else 0.)
 				elif mesh.get_meta("parts").has("cape"):
 					model.turn(mesh, "cape", Vector3.BACK, -.09 * (1. + sin(phase)) if animals else .0)
-		elif u.k in DB.BUILDINGS:
-			if mesh.get_meta("parts").has("gear"):
-				model.turn(mesh, "gear", Vector3.BACK, tick * .71 if animals else 0.)
-			if mesh.get_meta("parts").has("engine"):
-				model.turn(mesh, "engine", Vector3.UP, .31 * sin(phase * .63) if animals else 0.)
+		elif u.k in [10, 25]:
+			Devices.idle(mesh, phase, animals)
+		elif u.k in DB.BUILDINGS and not mesh.has_meta("firing"):
+			var time = phase if animals else 0.
+			var pulse = mesh.get_meta("pulse", Vector2.ZERO)
+			var power = 0.
+			if pulse.y > 0.:
+				var progress = (tick - pulse.x) / pulse.y
+				power = sin(PI * clampf(progress, 0., 1.))
+				if progress >= 1.:
+					mesh.remove_meta("pulse")
+			if animals or pulse.y > 0. or not mesh.has_meta("still"):
+				Structures.cycle(mesh, time, power)
+				if animals:
+					mesh.remove_meta("still")
+				else:
+					mesh.set_meta("still", true)
 
 
 func cancel():
@@ -719,7 +780,17 @@ func cancel():
 
 
 func system_back():
+	var inspecting = touch.is_holding() or not hud.pinned.is_empty()
 	touch.reset()
+	hud.dismiss_preview()
+	if inspecting:
+		return
+	if book and hud.artwork >= 0:
+		hud.artwork = -1
+		return
+	var bar = hud.active_filter()
+	if bar != null and bar.dismiss():
+		return
 	if book:
 		book = false
 	elif help or confirm:
@@ -748,6 +819,8 @@ func _notification(what):
 		finish()
 	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT and not OS.get_cmdline_user_args().has("--pan"):
 		touch.reset()
+		hud.viewer.cancel()
+		hud.dismiss_preview()
 		scenic = false
 		dragging_view = false
 		orbit = Vector2.ZERO
@@ -755,20 +828,97 @@ func _notification(what):
 			clear_focus()
 
 
+func can_inspect():
+	return screen == "battle" and g.winner < 0 and not (book or help or confirm or scenic or dragging_view)
+
+
+func touch_input(event):
+	if screen == "menu" and hud.section == "heroes" and not (book or help or confirm) and hud.modal == "":
+		if touch.active == -1 and hud.viewer.touch(event):
+			get_viewport().set_input_as_handled()
+			return
+	# translate() releases the pointer on touch-up. Decide using the original press,
+	# even when the release and the long-press threshold fall in the same frame.
+	var subject = touch.subject
+	var actionable = touch.actionable
+	var held_long = touch.is_holding()
+	var pointer = touch.translate(event)
+	get_viewport().set_input_as_handled()
+	if pointer == null:
+		return
+	if pointer is InputEventMouseButton and pointer.canceled:
+		if pressed >= 0 or dragging:
+			clear_focus()
+		return
+	if pointer is InputEventMouseButton and pointer.pressed and can_inspect():
+		touch.subject = hud.subject_at(pointer.position)
+		if not touch.subject.is_empty():
+			touch.actionable = g.side == 0 and wait <= 0
+			return
+	if not subject.is_empty():
+		if held_long or not actionable or not can_inspect() or g.side != 0 or wait > 0:
+			return
+		if subject != hud.subject_at(touch.origin):
+			touch.reset()
+			return
+		var moved = pointer.position.distance_to(touch.origin) > touch.SLOP
+		if pointer is InputEventMouseMotion:
+			if not moved:
+				return
+			# Crossing the threshold commits to dragging a card, or cancels a board press.
+			touch.subject = {}
+			if not subject.has("i"):
+				return
+			pick_card(subject.i)
+			pressed = chosen
+			down = touch.origin
+			dragging = pressed >= 0
+			return
+		if moved:
+			return
+		var press = pointer.duplicate()
+		press.position = touch.origin
+		press.global_position = touch.origin
+		press.pressed = true
+		press.button_mask = MOUSE_BUTTON_MASK_LEFT
+		get_viewport().push_input(press, true)
+	# Keep GUI controls (including LineEdit and the virtual keyboard) in the input path.
+	get_viewport().push_input(pointer, true)
+
+
 func _input(e):
 	if closing:
 		return
 	if e is InputEventScreenTouch or e is InputEventScreenDrag:
-		var pointer = touch.translate(e)
-		get_viewport().set_input_as_handled()
-		if pointer == null:
-			return
-		if pointer is InputEventMouseButton and pointer.canceled:
-			clear_focus()
-			return
-		# Keep GUI controls (including LineEdit and the virtual keyboard) in the input path.
-		get_viewport().push_input(pointer, true)
+		touch_input(e)
 		return
+	if book and hud.artwork >= 0:
+		if (
+			(e is InputEventMouseButton and e.pressed)
+			or (e is InputEventKey and e.pressed and e.keycode in [KEY_ESCAPE, KEY_C])
+		):
+			hud.artwork = -1
+		return
+	var bar = hud.active_filter()
+	if bar != null:
+		if e is InputEventKey and e.pressed:
+			if e.keycode == KEY_ESCAPE and bar.dismiss():
+				get_viewport().set_input_as_handled()
+				return
+			if bar.has_focus():
+				return
+		elif e is InputEventMouseButton and e.pressed:
+			if e.button_index == MOUSE_BUTTON_RIGHT and bar.dismiss():
+				return
+			if bar.get_rect().has_point(e.position):
+				bar.menu = ""
+				return
+			bar.release_focus()
+	if e is InputEventKey and e.pressed and not e.echo:
+		var pinned = not hud.pinned.is_empty()
+		hud.dismiss_preview()
+		if pinned and e.keycode == KEY_ESCAPE:
+			return
 	if screen == "menu" and not book and not help:
 		hud.handle(e)
 		return
@@ -852,14 +1002,21 @@ func _input(e):
 		and not help
 		and not confirm
 		and pressed >= 0
-		and e.position.distance_to(down) > (24 if handheld else 10)
+		and e.position.distance_to(down) > (touch.SLOP if handheld else 10)
 	):
 		dragging = true
 	if not (e is InputEventMouseButton):
 		return
 	var pos = e.position
 	if e.button_index == MOUSE_BUTTON_RIGHT and e.pressed:
-		cancel()
+		var subject = hud.subject_at(pos) if can_inspect() and pressed < 0 else {}
+		if not subject.is_empty() and not subject.has("i"):
+			hud.pin_preview(subject)
+		elif not hud.pinned.is_empty():
+			hud.dismiss_preview()
+		else:
+			cancel()
+		return
 	if e.button_index != MOUSE_BUTTON_LEFT:
 		return
 	if not e.pressed:
@@ -872,6 +1029,10 @@ func _input(e):
 				tell("部署已取消   ·   资源保留")
 		pressed = -1
 		dragging = false
+		return
+	var was_pinned = not hud.pinned.is_empty()
+	hud.dismiss_preview()
+	if was_pinned:
 		return
 	var action = hud.button_at(pos)
 	if help:
@@ -924,6 +1085,16 @@ func _input(e):
 			return
 	if wait > 0 or g.side != 0 or g.winner >= 0:
 		return
+	if (
+		action == ""
+		and chosen < 0
+		and casting == ""
+		and g.steps.is_empty()
+		and cell(pos) < 0
+		and rim.activate(cam, pos, tick)
+	):
+		return
+	feedback.settle()
 	if action == "abort":
 		cancel()
 		return
@@ -986,8 +1157,9 @@ var shot_speed = 1.
 
 
 func clock_reset():
+	impact.reset()
 	for f in films:
-		if f.kind == "shot" and is_instance_valid(f.body):
+		if f.kind in ["shot", "blessing"] and is_instance_valid(f.body):
 			f.body.queue_free()
 	films.clear()
 	cues.clear()
@@ -1006,45 +1178,92 @@ func enqueue(kind, obj, delay, duration, opts = {}):
 func prepare_strike(e, unit, rate):
 	var b = bodies.get(e.id)
 	var k = unit.k
-	var w = unit.w
-	var siege = k == 32
-	var ranged = e.r > 1 and w not in [17, 39]
-	var flight = 0.0
-	var aim_time = .135
+	var w = Motion.ARMAMENT.get(k, unit.w)
+	var style = Motion.family(k, w)
+	var siege = style == "siege"
+	var ranged = e.r > 1 and style != "lance"
+	var beats = Motion.timing(style, w)
+	# Make the ballista wind-up readable before the string releases.
+	var aim_time = .27 if k == 10 else (.231 if siege else beats.x)
+	var distance = point(e.a).distance_to(point(e.z))
+	var flight = 0.
 	if ranged:
-		aim_time = .195 if siege else .114
-		flight = clampf(point(e.a).distance_to(point(e.z)) * .056, .128, .29) + (.124 if siege else .0)
+		flight = clampf(distance * .057, .128, .29)
+		if siege:
+			flight += .124
+		elif style == "crossbow":
+			flight *= .73
+		elif style == "bow":
+			flight += .033
 	var landing = aim_time + flight
 	var dir = point(e.a).direction_to(point(e.z))
-	enqueue(
+	var swing = enqueue(
 		"swing",
 		b,
 		0.,
-		(aim_time + .183) * rate,
-		{"dir": dir, "weapon": w, "k": k, "ranged": ranged, "release": aim_time * rate}
+		(aim_time + beats.y) * rate,
+		{
+			"dir": dir,
+			"weapon": w,
+			"style": style,
+			"k": k,
+			"ranged": ranged,
+			"release": aim_time * rate,
+			"travel": clampf(distance - 1.23, .32, 1.12)
+		}
 	)
+	if animals and not ranged:
+		Motion.blade_path(model, swing)
 	if ranged:
-		var kind = 2 if siege else (1 if k in [8, 28, 80, 82, 87] or w == 40 else 0)
-		var bolt = model.projectile(kind)
+		var kind = (
+			2 if siege else (1 if style == "cast" or k in [28, 80] else (3 if style == "crossbow" else 0))
+		)
+		if k == 10:
+			kind = 4
+		elif k == 49:
+			kind = 2
+		var bolt = model.projectile(kind, unit.s)
 		world.add_child(bolt)
 		bolt.visible = false
 		var start_pt = (
 			point(e.a) + Vector3.UP * (1.13 if siege else (.93 if k in DB.BUILDINGS else .62)) + dir * .29
 		)
-		if siege and is_instance_valid(b):
+		if style in ["bow", "crossbow"] and is_instance_valid(b):
+			# Sample the actual nock at release even when a fast frame skips it.
+			start_pt = Motion.animate(model, swing, swing.release)
+			Motion.animate(model, swing, swing.len)
+		if k in Structures.MUZZLES and is_instance_valid(b):
+			var turret = b.get_child(0).get_child(0)
+			turret.set_meta("firing", true)
+			turret.remove_meta("still")
+			swing.azimuth = Devices.targeting(turret, dir)
+			start_pt = Structures.muzzle(turret, swing.azimuth)
+			bolt.scale = Vector3.ONE * turret.global_basis.x.length() * (.67 if k == 49 else .91)
+		if k in [10, 32] and is_instance_valid(b):
 			var launcher = b.get_child(0).get_child(0)
-			var hub = Vector3(0, .62, 0)
-			start_pt = launcher.to_global(hub + (Vector3(-.46, 1.12, 0) - hub).rotated(Vector3.BACK, -1.36))
-			enqueue("reload", launcher, landing * rate, .126 * rate)
+			launcher.set_meta("firing", true)
+			launcher.set_meta("still", false)
+			swing.aim = Devices.targeting(launcher, dir)
+			swing.landing = landing * rate
+			if siege:
+				swing.len = (landing + .126) * rate
+			start_pt = Devices.release_position(launcher, swing.aim)
+			bolt.scale = Vector3.ONE * launcher.global_basis.x.length()
 		var end_pt = point(e.z) + Vector3.UP * .46
 		enqueue(
 			"shot",
 			bolt,
 			aim_time * rate,
 			flight * rate,
-			{"start": start_pt, "end": end_pt, "arc": .91 if siege else .126, "type": kind, "z": e.z}
+			{
+				"start": start_pt,
+				"end": end_pt,
+				"arc": .91 if siege else (.038 if style == "crossbow" else (.21 if style == "bow" else .126)),
+				"type": kind,
+				"z": e.z
+			}
 		)
-	wait = maxf(wait, (landing + .204) * rate)
+	wait = maxf(wait, maxf(landing + .204, aim_time + beats.y + .004) * rate)
 	return landing * rate
 
 
@@ -1052,7 +1271,8 @@ func queue_cue(e, when):
 	cues.append({"event": e, "time": tick + when})
 
 
-func cue(e):
+func cue(task):
+	var e = task.event
 	var z = e.z
 	var p = point(z)
 	trace.append([e.t, z, e.get("dmg", 0), tick])
@@ -1079,6 +1299,9 @@ func cue(e):
 	if healing:
 		burst(p + Vector3.UP * .35, cl, 6)
 		return
+	impact.contact(self, task)
+	if e.get("source", "") != "":
+		floats.append({"z": z, "time": tick, "text": e.source, "color": GOLD_FX, "label": true})
 	var building = e.unit.k in DB.BUILDINGS
 	var target = bodies.get(e.id)
 	if target == null:
@@ -1087,7 +1310,11 @@ func cue(e):
 		retired.append(target)
 		bodies.erase(e.id)
 	enqueue(
-		"wound", target, 0., (.291 if e.dead else .166) * shot_speed, {"dead": e.dead, "building": building}
+		"wound",
+		target,
+		minf(0., task.time - tick) + task.get("hold", 0.),
+		(.291 if e.dead else .166) * shot_speed,
+		{"dead": e.dead, "building": building, "heavy": impact.strength(e)}
 	)
 	if e.dead or building:
 		burst(p + Vector3.UP * .32, "dfa868" if building else "ffad6e", 14 if e.dead else 5)
@@ -1103,6 +1330,9 @@ func burst(pt, color, n):
 
 
 func play_events(t, attacker, rate):
+	var first_film = films.size()
+	var first_cue = cues.size()
+	var springs = {}
 	var keep = -1
 	var hit_at = 0.
 	shot_speed = rate
@@ -1130,14 +1360,26 @@ func play_events(t, attacker, rate):
 				if mover == null:
 					continue
 				var fly = mover.get_meta("card") in Game.FLY
-				var length = (.186 if t != "walk" else (.116 if fly else .142)) * rate * e.path.size()
-				enqueue(
+				var mesh = mover.get_child(0).get_child(0)
+				# A bonus step emits a walk event. A summoned phantom doesn't.
+				var forced = t not in ["walk", "step"]
+				var duration = Gait.DISPLACEMENT_SECONDS if forced else Gait.seconds_per_tile(mesh)
+				var length = duration * rate * e.path.size()
+				var itinerary = enqueue(
 					"move",
 					mover,
 					start_at,
 					length,
-					{"path": e.path, "flight": fly, "source": mover.position, "forced": t != "walk"}
+					{"path": e.path, "flight": fly, "source": mover.position, "forced": forced}
 				)
+				if not forced:
+					var points = []
+					for cell_id in e.path:
+						points.append(point(cell_id))
+					itinerary.segments = Gait.route(mover, points)
+					itinerary.initial_roll = mesh.get_meta("roll", Vector2.ZERO)
+					mesh.set_meta("walking", true)
+					mesh.position.y = 0.
 				hit_at = start_at + length
 				if dest in mechanisms and dest not in g.traps:
 					var obj = mechanisms[dest]
@@ -1159,13 +1401,18 @@ func play_events(t, attacker, rate):
 			"card":
 				tone(2)
 				var obj = bodies.get(e.get("id", g.units[e.z].id if g.units.has(e.z) else -1))
-				if obj:
+				if obj and e.k in DB.WEAPONS:
+					enqueue("equip", obj, 0., .265 * rate)
+				elif obj:
 					enqueue("deploy", obj, 0., .267 * rate, {"building": e.k in DB.BUILDINGS})
 				wait = maxf(wait, .285 * rate)
 				queue_cue({"t": "impact", "z": e.z}, .109 * rate)
 				floats.append({"z": e.z, "time": tick, "text": g.C[e.k].n, "color": Color("ffea91")})
 			"skill", "effect":
 				var k = e.get("k", -1)
+				if k in [13, 14] and mechanisms.has(e.z):
+					var clamp0 = mechanisms[e.z]
+					enqueue("set_trap", clamp0, 0., .224 * rate, {"base": clamp0.scale})
 				tone(3 if k in [15, 16, 24] else 2)
 				var source = bodies.get(g.heroes[g.side].id)
 				if source:
@@ -1181,9 +1428,44 @@ func play_events(t, attacker, rate):
 					floats.append({"z": e.z, "time": tick, "text": g.C[k].n, "color": GOLD_FX, "label": true})
 				wait = maxf(wait, hit_at + .24 * rate)
 			"hit", "heal":
+				if e.t == "heal" and e.has("provider_id"):
+					queue_spring(e, springs, hit_at, rate)
 				queue_cue(e, hit_at)
 				wait = maxf(wait, hit_at + (.31 if e.get("dead", false) else .183) * rate)
+	structure_motion(hit_at, rate)
+	impact.schedule(self, first_cue, first_film, rate)
 	advance_visuals()
+
+
+# A trigger belongs to the actual provider, not every nearby building.
+func structure_motion(delay, rate):
+	for id in g.active_structures:
+		var body = bodies.get(id)
+		if not body or body.get_meta("card") in [25, 10]:
+			continue
+		body.get_child(0).get_child(0).set_meta("pulse", Vector2(tick + delay, .43 * rate))
+
+
+# One pulse per actual provider in this event batch. Life and floating
+# numbers remain exclusively owned by the original heal cue.
+func queue_spring(event, springs, delay, rate):
+	var source = bodies.get(event.provider_id)
+	if not is_instance_valid(source) or source.get_meta("card") != 25:
+		return
+	var mesh = source.get_child(0).get_child(0)
+	if not springs.has(event.provider_id):
+		springs[event.provider_id] = true
+		mesh.set_meta("pouring", true)
+		mesh.set_meta("still", false)
+		enqueue("pour", mesh, delay, .414 * rate)
+	if animals:
+		var mote = model.healing_spark()
+		world.add_child(mote)
+		mote.visible = false
+		var a = mesh.to_global(Devices.SPRING)
+		var b = point(event.z) + Vector3.UP * .48
+		mote.rotation.y = atan2(a.z - b.z, b.x - a.x)
+		enqueue("blessing", mote, delay, .352 * rate, {"start": a, "end": b})
 
 
 const GOLD_FX = Color("ffcc5f")
@@ -1198,7 +1480,7 @@ func advance_visuals():
 		if first < 0:
 			break
 		var task = cues.pop_at(first)
-		cue(task.event)
+		cue(task)
 	for i in range(films.size() - 1, -1, -1):
 		var f = films[i]
 		if tick < f.at:
@@ -1207,55 +1489,42 @@ func advance_visuals():
 		if not is_instance_valid(o) or o.is_queued_for_deletion():
 			films.remove_at(i)
 			continue
-		var u = clampf((tick - f.at) / f.len, 0., 1.)
+		var elapsed = impact.sample(f, tick)
+		# Subtraction at the exact end tick can round below the duration.
+		if elapsed >= f.len - .000001:
+			elapsed = f.len
+		var u = clampf(elapsed / f.len, 0., 1.)
 		var wave = sin(u * PI)
 		match f.kind:
 			"swing":
 				var mesh = o.get_child(0).get_child(0)
-				var t = (tick - f.at) / f.release
-				var recoil = sin(minf(1., t) * PI)
-				var arc = (
-					smoothstep(.34, 1., t) * (1. - smoothstep(1., 1.0 + .178 * shot_speed / f.release, t))
-				)
-				if u >= 1.:
-					arc = 0.
-				var dir = f.dir
-				var pivot = o.get_child(0)
-				if f.k == 32:
-					model.turn(mesh, "arm", Vector3.BACK, -1.36 * arc + .12 * recoil)
-					# Follow the throwing arm until release. Reload only once the missile has landed.
-					model.turn(
-						mesh,
-						"stone",
-						Vector3.BACK,
-						-1.36 * arc + .12 * recoil,
-						Vector3.ONE * (.001 if t >= 1.0 else 1.)
-					)
-				elif f.k in DB.BUILDINGS:
-					pivot.rotation.y = atan2(-dir.z, dir.x * (1 if dir.x >= 0 else -1)) * wave
-					pivot.position = -dir * .092 * arc
+				var t = elapsed / f.release
+				var recoil = sin(minf(1., t / .74) * PI)
+				if f.has("aim"):
+					Devices.fire(mesh, f, elapsed)
+				elif f.has("azimuth"):
+					var facing = smoothstep(.0, .83, t) * (1. - smoothstep(f.release, f.len, elapsed))
+					Structures.aim(mesh, f.azimuth * facing, recoil)
+					if u >= 1.:
+						mesh.remove_meta("firing")
 				else:
-					var angle = .57 * recoil - .993 * arc
-					if f.weapon == 18:
-						angle = .48 * recoil - 1.49 * arc
-					if f.weapon in [17, 39]:
-						angle = -.89 * arc
-					if f.weapon in [19, 34, 3, 37]:
-						angle = .93 * recoil - 1.16 * arc
-					if f.ranged:
-						angle = .32 * recoil - .197 * arc
-					if f.weapon == 40 or f.k in [8, 87]:
-						angle = .53 * wave
-					if f.weapon in [2, 38]:
-						angle = .72 * sin(u * TAU)
-					model.turn(mesh, "grip", Vector3.BACK, angle)
-					pivot.position = (
-						dir * ((.28 if not f.ranged else .073) * arc - .075 * recoil)
-						+ Vector3.UP * .052 * wave
-					)
-					pivot.rotation.z = dir.x * (.117 * recoil - .157 * arc)
-			"reload":
-				model.turn(o, "stone", Vector3.BACK, 0., Vector3.ONE * maxf(.001, u))
+					Motion.animate(model, f, elapsed)
+			"pour":
+				Devices.flow(o, tick * 3. if animals else 0., wave)
+				if u >= 1.:
+					o.remove_meta("pouring")
+			"blessing":
+				o.visible = true
+				o.position = f.start.lerp(f.end, u) + Vector3.UP * .23 * wave
+				o.scale = Vector3.ONE * (.01 + wave)
+				if u >= 1.:
+					o.queue_free()
+			"set_trap":
+				if o.get_meta("k") == 13:
+					Devices.clamp_trap(o, u, true)
+				else:
+					Structures.bind(o, u, true)
+				o.scale = f.base * (.14 + .86 * smoothstep(.0, .72, u))
 			"shot":
 				o.visible = true
 				o.position = f.start.lerp(f.end, u) + Vector3.UP * 4. * f.arc * u * (1. - u)
@@ -1272,40 +1541,78 @@ func advance_visuals():
 				if u >= 1.:
 					o.queue_free()
 			"move":
-				var step = u * f.path.size()
-				var idx = mini(floori(step), f.path.size() - 1)
-				var t = step - idx
-				var a = f.source if idx == 0 else point(f.path[idx - 1])
-				var b = point(f.path[idx])
-				o.position = (
-					a.lerp(b, t)
-					+ Vector3.UP * (.24 * wave if f.flight else (.056 if f.forced else .103) * sin(t * PI))
-				)
-				o.rotation.z = sin(t * TAU) * (.17 if f.forced else .079)
-				if o.get_meta("card") == 6:
-					o.rotation.z = -.246 * wave
-				if f.path.size() > 1:
-					o.rotation.x = .071 * sin(step * PI)
+				if f.has("segments"):
+					Gait.sample(model, f, u)
+				else:
+					var step = u * f.path.size()
+					var idx = mini(floori(step), f.path.size() - 1)
+					var t = step - idx
+					var a = f.source if idx == 0 else point(f.path[idx - 1])
+					var b = point(f.path[idx])
+					# A push or return travels directly, with no footfall cycle.
+					o.position = a.lerp(b, t)
+					var pivot = o.get_child(0)
+					var lift = (.32 if f.flight else .039) * wave
+					var dir = a.direction_to(b)
+					pivot.position = Vector3.UP * lift
+					pivot.rotation.z = -dir.x * .19 * wave + sin(t * TAU) * .043
+					pivot.rotation.y = -dir.z * .26 * wave
+					o.get_child(1).scale = Vector3.ONE * (1. - lift * .59)
+					if u >= 1.:
+						pivot.position = Vector3.ZERO
+						pivot.rotation.y = 0.
+						pivot.rotation.z = 0.
+						o.get_child(1).scale = Vector3.ONE
 			"trigger":
-				var amt = smoothstep(.0, .38, u)
-				for side in [-1, 1]:
-					if f.trap == 13:
-						model.turn(o, "jaw" + str(side), Vector3.RIGHT, -1.27 * side * amt)
-					else:
-						model.turn(
-							o, "jaw" + str(side), Vector3.UP, 1.7 * amt, Vector3(1., 1. + amt * 4., 1.)
-						)
+				if f.trap == 13:
+					Devices.clamp_trap(o, u)
+				else:
+					Structures.bind(o, u, false)
 				o.scale = f.base * maxf(.001, 1. - smoothstep(.6, 1., u))
 				if u >= 1.:
 					retired.erase(o)
 					o.queue_free()
+			"equip":
+				model.turn(o.get_child(0).get_child(0), "grip", Vector3.BACK, wave * .62)
 			"deploy":
 				var rise = .01 + smoothstep(0., .82, u) * .99
-				o.scale = Vector3(1., rise, 1.) if f.building else Vector3.ONE * (rise + .158 * wave)
+				if f.building:
+					if o.get_meta("card") == 25:
+						var pool = o.get_child(0).get_child(0)
+						pool.set_meta("pouring", true)
+						Devices.flow(pool, 0., 0., smoothstep(.12, 1., u))
+						if u >= 1.:
+							pool.remove_meta("pouring")
+					if o.get_meta("card") == 10:
+						var gun = o.get_child(0).get_child(0)
+						gun.set_meta("firing", true)
+						Devices.archery(gun, -.48 * (1. - rise), .57 * rise, false, 0.)
+						if u >= 1.:
+							gun.remove_meta("firing")
+					if o.get_meta("card") not in [10, 25]:
+						var structure = o.get_child(0).get_child(0)
+						structure.set_meta("firing", true)
+						Structures.cycle(structure, 0., wave)
+						if u >= 1.:
+							structure.remove_meta("firing")
+					o.get_child(0).position.y = -.57 * (1. - rise)
+				else:
+					var drop = 1. - smoothstep(0., .68, u)
+					var settle = sin(PI * clampf((u - .68) / .32, 0., 1.))
+					o.get_child(0).position.y = drop * .53
+					o.get_child(0).rotation.z = -.12 * drop
+					o.get_child(1).scale = Vector3.ONE * (1. - .68 * drop)
+					o.scale = Vector3(1. + .08 * settle, 1. - .13 * settle, 1. + .08 * settle)
 				o.rotation.y = .21 * wave
 			"wound":
-				o.rotation.z = wave * (.062 if f.building else .21)
-				if f.dead:
+				var device = f.building or o.get_meta("card") == 32
+				o.rotation.z = wave * (.027 if device else (.062 if f.building else .175 + .134 * f.heavy))
+				if device and f.dead:
+					Devices.collapse(o.get_child(0).get_child(0), u)
+					if u >= 1.:
+						retired.erase(o)
+						o.queue_free()
+				elif f.dead:
 					o.scale = Vector3(1., 1., 1.).lerp(
 						Vector3(.91, .01, .91) if f.building else Vector3(.16, .16, .16), u * u
 					)
@@ -1314,6 +1621,24 @@ func advance_visuals():
 					if u >= 1.:
 						retired.erase(o)
 						o.queue_free()
+				elif device:
+					var part = o.get_child(0).get_child(0)
+					match o.get_meta("card"):
+						10:
+							part.set_meta("firing", u < 1.)
+							Devices.archery(part, 0., .57, false, wave)
+						25:
+							part.set_meta("pouring", u < 1.)
+							Devices.flow(part, 0., wave * .37)
+						32:
+							model.turn(part, "arm", Vector3.BACK, .094 * wave)
+							model.turn(part, "stone", Vector3.BACK, .094 * wave)
+						_:
+							part.set_meta("firing", true)
+							Structures.cycle(part, 0., wave)
+					if u >= 1.:
+						part.remove_meta("firing")
+						part.remove_meta("pouring")
 				else:
 					o.scale = Vector3(1. + wave * .097, 1. - wave * .151, 1. + wave * .097)
 			"cast":

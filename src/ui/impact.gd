@@ -1,0 +1,206 @@
+extends RefCounted
+
+# The rules have settled before a shot is drawn. All visual changes use its landing cue.
+const D = preload("res://data/cards.gd")
+const THRESHOLD = 5
+const LEVEL = [0., .41, 1.]
+var shake_at = -1.
+var shake_gain = 0.
+var flash_at = -1.
+var flash_gain = 0.
+var warning = 0.
+var stop_until = -1.
+var edge_texture
+var rings = []
+
+
+func reset():
+	shake_at = -1.
+	flash_at = -1.
+	shake_gain = 0.
+	flash_gain = 0.
+	warning = 0.
+	stop_until = -1.
+	rings.clear()
+
+
+func strength(e):
+	if e.t != "hit" or e.get("source", "") != "" or e.unit.k in D.BUILDINGS:
+		return 0.
+	var force = e.get("force", e.dmg)
+	if force < THRESHOLD:
+		return 0.
+	return (1. if e.unit.k == 12 else .55) * clampf(1. + .07 * (force - THRESHOLD), 1., 1.28)
+
+
+# Group simultaneous hits before touching animation time. This keeps splash damage
+# from summing across targets and keeps subsequent breaks, pushes and traps in order.
+func schedule(m, first_cue, first_film, speed):
+	var beats = {}
+	for i in range(first_cue, m.cues.size()):
+		var task = m.cues[i]
+		var gain = strength(task.event)
+		if gain > 0:
+			beats[task.time] = maxf(gain, beats.get(task.time, 0.))
+	var times = beats.keys()
+	times.sort()
+	var shift = 0.
+	for moment in times:
+		var at = moment + shift
+		var span = (.028 + .048 * beats[moment]) * speed
+		var sent = false
+		for i in range(first_cue, m.cues.size()):
+			var task = m.cues[i]
+			if task.time > at + .00001:
+				task.time += span
+			elif absf(task.time - at) < .00001 and strength(task.event) > 0.:
+				task.hold = span
+				if not sent:
+					task.shake = beats[moment]
+					sent = true
+		for i in range(first_film, m.films.size()):
+			var f = m.films[i]
+			if f.at > at + .00001:
+				f.at += span
+			elif f.kind in ["swing", "cast", "move"] and f.at + f.len >= at - .00001:
+				if not f.has("stops"):
+					f.stops = []
+				f.stops.append(Vector2(at, span))
+		shift += span
+	m.wait += shift
+
+
+func sample(f, now):
+	var elapsed = now - f.at
+	if f.has("stops"):
+		for stop in f.stops:
+			elapsed -= clampf(now - stop.x, 0., stop.y)
+	return maxf(0., elapsed)
+
+
+func contact(m, task):
+	var e = task.event
+	var now = task.time
+	if task.has("shake"):
+		shake_at = now
+		shake_gain = task.shake
+		stop_until = now + task.hold
+	if e.get("source", "") != "":
+		return
+	var hero = e.unit.k == 12
+	var cap = m.g.maxhp(e.unit)
+	var risk = 1. - clampf(e.after / float(cap), 0., 1.)
+	if hero and e.unit.s == 0:
+		flash_at = now
+		flash_gain = clampf(.44 + .39 * risk + e.dmg * .04, .4, 1.)
+	if not m.animals:
+		return
+	var gain = strength(e)
+	if hero or gain > 0.:
+		var n = roundi(5. + 8. * gain + (risk * risk * 15. if hero else 0.))
+		m.burst(m.point(e.z) + Vector3.UP * .52, "ff5e38" if hero else "ffaf46", n)
+		if gain > 0.:
+			rings.append([m.point(e.z) + Vector3.UP * .52, now, gain, m.shot_speed])
+
+
+func update(m, delta):
+	var hero = m.g.heroes[0]
+	var hp = m.hud.visible_life(hero)
+	var danger = hp > 0 and hp * 4 <= m.g.maxhp(hero)
+	warning = move_toward(warning, 1. if danger else 0., delta * (5. if danger else 3.))
+	while not rings.is_empty() and m.tick - rings[0][1] > .34:
+		rings.pop_front()
+
+
+func offset(now, level):
+	var age = now - shake_at
+	if age < 0 or age >= .186 or not level:
+		return Vector2.ZERO
+	var force = .061 * shake_gain * LEVEL[level] * pow(1. - age / .186, 2.)
+	return Vector2(cos(age * 132.), .66 * sin(age * 103. + .81)) * force
+
+
+func trails(h):
+	if not h.m.animals:
+		return
+	for f in h.m.films:
+		if not f.has("path_points"):
+			continue
+		var elapsed = sample(f, h.m.tick)
+		var path = f.path_points
+		var amount = clampf((elapsed / f.release - .55) / .45, 0., 1.) * 9.
+		var fade = 1. - smoothstep(.0, .113 * h.m.shot_speed, elapsed - f.release)
+		if amount <= 0. or fade <= 0.:
+			continue
+		var hot = f.style in ["axe", "hammer", "scythe"] or f.weapon == 36
+		var color = Color("ffaf49" if hot else "81f2ff")
+		var last = h.m.cam.unproject_position(path[0])
+		for j in range(1, ceili(amount) + 1):
+			var point = path[j - 1].lerp(path[j], minf(1., amount - j + 1))
+			var tip = h.m.cam.unproject_position(point)
+			var power = fade * clampf(1. - (amount - j) * .14, 0., 1.)
+			if power > .02 and tip.distance_squared_to(last) > .04:
+				h.draw_line(last, tip, Color(color, power * .44), power * (10. if hot else 7.), true)
+				h.draw_line(last, tip, Color(color.lightened(.73), power * .82), maxf(1., power * 2.8), true)
+			last = tip
+
+
+func sparks(h):
+	trails(h)
+	for ring in rings:
+		var t = clampf((h.m.tick - ring[1]) / (.264 * ring[3]), 0., 1.)
+		if t >= 1.:
+			continue
+		var center = h.m.cam.unproject_position(ring[0])
+		var size = (1. - pow(1. - t, 3.)) * (30. + ring[2] * 27.)
+		var alpha = 1. - t
+		h.draw_texture_rect(
+			h.shadow_map,
+			Rect2(center - Vector2.ONE * 54, Vector2.ONE * 108),
+			false,
+			Color(Color("ffbf59"), .87 * alpha * alpha)
+		)
+		for n in 9:
+			var d = Vector2.from_angle(.51 + TAU * n / 9.)
+			var tip = d * size * (.8 + .22 * (n % 3))
+			h.draw_line(
+				center + tip * (.16 + t * .84),
+				center + tip,
+				Color(1., .91, .61, alpha),
+				1. + 3. * alpha,
+				true
+			)
+
+
+func edges(h):
+	var m = h.m
+	var level = LEVEL[m.profile.flash]
+	if level == 0. or m.scenic or m.help or m.confirm or (m.g.winner >= 0 and m.wait <= 0):
+		return
+	var hit = flash_gain * (1. - smoothstep(.012, .28, m.tick - flash_at))
+	var pulse = warning * (.29 + .17 * sin((m.tick * .82) * TAU))
+	var alpha = minf(.81, .68 * hit + pulse) * level
+	if alpha <= .001:
+		return
+	if not edge_texture:
+		var grad = Gradient.new()
+		grad.offsets = PackedFloat32Array([0., .14, .5, 1.])
+		grad.colors = PackedColorArray(
+			[Color("ff1b18"), Color("e21013b8"), Color("d10a1235"), Color("bf000000")]
+		)
+		edge_texture = GradientTexture2D.new()
+		edge_texture.gradient = grad
+		edge_texture.fill_to = Vector2.DOWN
+		edge_texture.width = 4
+		edge_texture.height = 128
+	if hit > 0.:
+		h.draw_rect(Rect2(0, 0, 1600, 900), Color(.93, .016, .025, hit * .13 * level))
+	var depth = 98. + 56. * hit
+	for i in 4:
+		h.draw_set_transform(
+			[Vector2.ZERO, Vector2(1600, 0), Vector2(1600, 900), Vector2(0, 900)][i], i * PI * .5
+		)
+		h.draw_texture_rect(
+			edge_texture, Rect2(0, 0, 1600 if i % 2 == 0 else 900, depth), false, Color(1., 1., 1., alpha)
+		)
+	h.draw_set_transform(Vector2.ZERO)

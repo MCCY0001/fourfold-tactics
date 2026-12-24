@@ -1,5 +1,6 @@
 extends RefCounted
 const DB = preload("res://data/cards.gd")
+const Wardrobe = preload("res://data/wardrobe.gd")
 const TOTAL = 15
 const OLD = "user://fangjing-v2.cfg"
 const LIMIT = 15
@@ -7,6 +8,8 @@ var decks = []
 var hero = 0
 var outfits = [0, 0, 0, 0, 0, 0, 0, 0]
 var volume = 80
+var flash = 2
+var shake = 2
 var full = false
 var path = "user://fangjing-v3.cfg"
 var volatile_mode = false
@@ -68,8 +71,10 @@ func read_data(m):
 	var looks = config.get_value("heroes", "outfits", [])
 	if looks is Array and looks.size() == 8:
 		for i in 8:
-			if looks[i] is int:
-				outfits[i] = clampi(looks[i], 0, 2)
+			if Wardrobe.valid(looks[i], i):
+				outfits[i] = looks[i]
+			else:
+				outfits[i] = 0
 	var pick = int(config.get_value("storage", "selected", 3))
 	if int(config.get_value("storage", "version", 2)) < 3 and pick >= 4:
 		pick += 16
@@ -81,6 +86,8 @@ func read_data(m):
 	m.animals = bool(config.get_value("settings", "effects", true))
 	full = bool(config.get_value("settings", "full", false))
 	volume = clampi(int(config.get_value("settings", "volume", 80)), 0, 100)
+	flash = clampi(int(config.get_value("settings", "flash", 2)), 0, 2)
+	shake = clampi(int(config.get_value("settings", "shake", 2)), 0, 2)
 	m.previous = clampi(int(config.get_value("settings", "previous", -1)), -1, 3)
 
 
@@ -103,6 +110,8 @@ func save(m):
 		"effects": m.animals,
 		"full": full,
 		"volume": volume,
+		"flash": flash,
+		"shake": shake,
 		"previous": m.previous
 	}
 	for key in opts:

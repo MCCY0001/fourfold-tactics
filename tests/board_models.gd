@@ -1,0 +1,360 @@
+extends SceneTree
+## Pilot acceptance: drive ordinary game commands, then sample the actual joints.
+## Run once with a graphics device too: the dummy renderer has no instance data.
+const D = preload("res://src/world/board_devices.gd")
+var m
+var g
+var checks = 0
+var failures = 0
+var gpu = DisplayServer.get_name() != "headless"
+
+
+func _initialize():
+	OS.set_environment("FJ_TEST", "1")
+	call_deferred("run")
+
+
+func check(ok, label):
+	checks += 1
+	if not ok:
+		failures += 1
+		printerr("FAIL ", label)
+
+
+func fresh():
+	m.start(67, 0)
+	m.wait = 0.
+	m.feedback.settle()
+	g = m.g
+
+
+func actor(unit):
+	return m.bodies[unit.id].get_child(0).get_child(0)
+
+
+func films(kind):
+	return m.films.filter(func(f): return f.kind == kind)
+
+
+func advance(dt):
+	m.tick += dt
+	m.advance_visuals()
+
+
+func pose_of(mesh, group):
+	var a = mesh.get_meta("parts")[group][1][0]
+	return mesh.multimesh.get_instance_transform(a[0])
+
+
+func restored(mesh, group):
+	var batch = mesh.get_meta("parts")[group][1]
+	for part in batch:
+		if not mesh.multimesh.get_instance_transform(part[0]).is_equal_approx(part[1]):
+			return false
+	return true
+
+
+func hero_walk(side, offset):
+	fresh()
+	g.side = side
+	var unit = g.heroes[side]
+	var body = m.bodies[unit.id]
+	var mesh = actor(unit)
+	var a = unit.z
+	if abs(offset) == 1:
+		# Allow backing up without walking off the board.
+		g.units.erase(a)
+		a = 40
+		unit.z = a
+		body.position = m.point(a)
+		g.units[a] = unit
+	unit.ap = 3
+	var dest = a + offset
+	m.command("walk", a, dest)
+	var steps = films("move")
+	check(steps.size() == 1 and unit.z == dest and unit.ap == 2, "one action " + str([side, offset]))
+	if steps.is_empty():
+		return
+	var f = steps[0]
+	check(
+		(
+			f.has("segments")
+			and is_equal_approx(f.len, (.36 if unit.race == 6 else .30) * (.46 if m.haste else 1.))
+		),
+		"step time"
+	)
+	advance(f.len * .25)
+	check(
+		not body.position.is_equal_approx(m.point(dest)) and not body.position.is_equal_approx(m.point(a)),
+		"advance continuously"
+	)
+	if gpu:
+		var a0 = pose_of(mesh, "leg1")
+		check(not restored(mesh, "leg1") and not restored(mesh, "tail"), "heel and tail follow step")
+		advance(f.len * .5)
+		check(not a0.is_equal_approx(pose_of(mesh, "leg1")), "alternate support")
+	advance(f.len)
+	check(body.position.is_equal_approx(m.point(dest)) and not mesh.has_meta("walking"), "land")
+	check(
+		body.get_child(0).position.is_zero_approx() and is_zero_approx(body.get_child(0).rotation.y),
+		"back to stance"
+	)
+	if gpu:
+		for name in ["skull", "tail", "leg1", "leg-1", "hand1", "hand-1", "cape"]:
+			check(restored(mesh, name), "no residue " + name)
+
+
+func turns_and_extra_steps():
+	fresh()
+	var h = g.heroes[0]
+	h.ap = 3
+	m.command("walk", 37, 30)
+	var f = films("move")[0]
+	check(f.segments.size() == 3 and is_equal_approx(f.len, 1.08), "three tile route")
+	check(f.segments[0].dir != f.segments.back().dir, "path includes a turn")
+	if gpu:
+		var corner = 1 if f.segments[0].dir != f.segments[1].dir else 2
+		var mesh = actor(h)
+		var sole = mesh.get_meta("parts").leg1[1][1][0]
+		m.Gait.sample(m.model, f, (corner - .001) / 3.)
+		var a = mesh.to_global(mesh.multimesh.get_instance_transform(sole).origin)
+		m.Gait.sample(m.model, f, (corner + .001) / 3.)
+		var b = mesh.to_global(mesh.multimesh.get_instance_transform(sole).origin)
+		check(a.distance_to(b) < .02, "no foot pop on corner")
+	advance(f.len)
+	check(m.bodies[h.id].position.is_equal_approx(m.point(30)), "turn and land")
+	m.wait = 0.
+	g.steps[31] = [30, "鼓舞"]
+	m.command("step", 30, 31)
+	check(films("move").size() == 1 and films("move")[0].has("segments") and h.ap == 0, "free stride")
+	advance(.5)
+	m.wait = 0.
+	g.steps[40] = [-1, "幻魂"]
+	m.command("step", -1, 40)
+	check(films("move").is_empty() and g.units[40].phantom, "summoning has no walk")
+	advance(.5)
+	m.wait = 0.
+	h.shadow = 30
+	h.returning = 1
+	h.shade_end = g.turn + 1
+	m.command("return", 31, 30)
+	check(
+		films("move").size() == 1 and films("move")[0].forced and not films("move")[0].has("segments"),
+		"magical return"
+	)
+
+
+func wagon(offset):
+	fresh()
+	var cat = g.spawn(32, 0, 40)
+	cat.ap = 2
+	m.sync()
+	var mesh = actor(cat)
+	m.command("walk", 40, 40 + offset)
+	advance(.12)
+	if gpu:
+		var wheel = pose_of(mesh, "wheel1_1")
+		check(not restored(mesh, "wheel1_1") and not restored(mesh, "arm"), "moving wheels and arm")
+		if abs(offset) == 1:
+			check(signf(wheel.basis.x.y) == -signf(offset), "wheel spin sign")
+	advance(.30)
+	check(mesh.has_meta("roll") and not mesh.has_meta("walking"), "continuous wheel roll")
+	if gpu:
+		check(restored(mesh, "arm") and restored(mesh, "stone"), "wagon settled")
+
+
+func wheel_corner():
+	fresh()
+	var cart = g.spawn(32, 0, 40)
+	g.spawn(4, 0, 31)
+	cart.ap = 3
+	m.sync()
+	var mesh = actor(cart)
+	m.command("walk", 40, 30)
+	advance(1.)
+	var left = pose_of(mesh, "wheel1_1")
+	var right = pose_of(mesh, "wheel1_-1")
+	m.wait = 0.
+	m.command("walk", 30, 29)
+	check(
+		left.is_equal_approx(pose_of(mesh, "wheel1_1")) and right.is_equal_approx(pose_of(mesh, "wheel1_-1")),
+		"wheel phases preserved after turn"
+	)
+
+
+func fire(k, side, dz, skip):
+	fresh()
+	g.side = side
+	var unit = g.spawn(k, side, 40)
+	if k == 10:
+		check(g.strikes(unit).is_empty() and unit.ap == 0, "new tower waits until its next turn")
+	var target = g.spawn(4, 1 - side, 40 + dz)
+	var hp = target.hp
+	unit.ap = 2
+	m.sync()
+	var mesh = actor(unit)
+	# Regression for composition of board pitch, team mirroring and yaw.
+	if k == 32:
+		mesh.get_parent().rotation.x = -.205
+	m.command("hit", 40, 40 + dz)
+	check(films("shot").size() == 1 and films("swing").size() == 1, "launch " + str(k))
+	if films("shot").is_empty():
+		return
+	var shot = films("shot")[0]
+	var swing = films("swing")[0]
+	if not skip:
+		advance(swing.release * .9999)
+		check(not shot.body.visible and m.hud.visible_life(target) == hp, "before release")
+		if gpu:
+			var payload = "bolt" if k == 10 else "stone"
+			var center = pose_of(mesh, payload).origin
+			if k == 32:
+				center.y += .001
+			check(
+				mesh.to_global(center).distance_to(shot.start) < .026,
+				"release origin " + str([k, side, dz, mesh.to_global(center), shot.start])
+			)
+		advance(swing.release * .1)
+		check(shot.body.visible and m.hud.visible_life(target) == hp, "projectile in flight")
+		if k == 10:
+			check(is_zero_approx(mesh.get_parent().rotation.y), "tower footing does not turn")
+	advance(1.)
+	check(not mesh.has_meta("firing") and films("shot").is_empty(), "finish shot")
+	check(
+		m.trace.filter(func(e): return e[0] == "hit").size() == 1 and target.hp == hp - g.C[k].atk,
+		"one impact"
+	)
+	if gpu:
+		if k == 32:
+			check(
+				restored(mesh, "stone") and restored(mesh, "arm"),
+				"one rock loaded, including after frame skip"
+			)
+		else:
+			check(pose_of(mesh, "bolt").basis.x.length() > .4, "bolt reloaded")
+
+
+func trap_step(friendly, guard):
+	fresh()
+	var h = g.heroes[0]
+	var life = h.hp
+	h.shield = guard
+	h.plate = guard
+	g.traps[38] = {"k": 13, "s": 0 if friendly else 1}
+	m.sync()
+	var item = m.mechanisms[38]
+	m.command("walk", 37, 38)
+	advance(.16)
+	check(m.hud.visible_life(h) == life and m.trace.is_empty(), "no early harm")
+	advance(.31)
+	if friendly:
+		check(m.mechanisms.has(38) and h.hp == life, "friendly trap kept")
+		return
+	check(not m.mechanisms.has(38) and films("trigger").size() == 1, "consume trap")
+	check(h.hp == life - (0 if guard else 3), "shielded trap")
+	check(m.trace.filter(func(e): return e[0] == "hit").size() == int(not guard), "no phantom hit")
+	if gpu:
+		check(not restored(item, "pan") and not restored(item, "jaw1"), "pan and jaw move")
+	advance(.45)
+	check(m.retired.is_empty() and films("trigger").is_empty(), "trap cleanup")
+
+
+func flight_and_trap(landing):
+	fresh()
+	var bird = g.spawn(7, 0, 38)
+	bird.ap = 2
+	var dest = 39 if landing else 40
+	g.traps[39] = {"k": 13, "s": 1}
+	var hp = bird.hp
+	m.sync()
+	m.command("walk", 38, dest)
+	check(bird.z == dest and bird.hp == hp - (3 if landing else 0), "flight trap damage only on landing")
+	check(m.mechanisms.has(39) != landing, "flight pass through")
+	advance(1.)
+	check(m.retired.is_empty() and films("trigger").is_empty(), "no trap fragments")
+
+
+func lethal_trap():
+	fresh()
+	var soldier = g.spawn(4, 0, 38)
+	soldier.hp = 2
+	soldier.ap = 1
+	g.traps[39] = {"k": 13, "s": 1}
+	m.sync()
+	m.command("walk", 38, 39)
+	advance(1.)
+	check(not g.units.has(39) and not m.bodies.has(soldier.id), "lethal clamp removes its target")
+	check(m.retired.is_empty() and not m.mechanisms.has(39), "lethal clamp removed once")
+
+
+func healing(missing, banner, partners = 0):
+	fresh()
+	var target = g.spawn(4, 0, 40)
+	target.hp -= missing
+	var well = g.spawn(25, 0, 39)
+	if banner:
+		g.spawn(45, 0, 41)
+	if partners > 0:
+		g.spawn(4, 0, 48).hp -= 1
+	if partners > 1:
+		g.spawn(25, 0, 31)
+	m.sync()
+	g.side = 1
+	m.command("end")
+	var healed = g.events.filter(func(e): return e.t == "heal" and e.id == target.id)
+	var from_well = healed.filter(func(e): return e.provider_id == well.id)
+	var amount = clampi(missing - int(banner), 0, 2)
+	check(
+		(from_well[0].dmg if not from_well.is_empty() else 0) == amount,
+		"provider amount " + str([missing, banner])
+	)
+	check(
+		films("pour").size() == int(amount > 0 or partners > 0) + int(partners == 2), "once per actual source"
+	)
+	check(films("blessing").size() == int(amount > 0) + partners, "actual recipients")
+	check(m.trace.size() == g.events.filter(func(e): return e.t == "heal").size(), "no duplicate healing")
+	advance(.21)
+	if amount > 0 and gpu:
+		check(not restored(actor(well), "crystal"), "well surges")
+	advance(.46)
+	check(films("pour").is_empty() and not actor(well).has_meta("pouring"), "well returns to idle")
+
+
+func run():
+	m = load("res://main.tscn").instantiate()
+	root.add_child(m)
+	m.set_process(false)
+	m.quiet = true
+	m.profile.hero = 6
+	m.deck = 16
+	m.opponent = 10
+	m.layout = 1
+	m.animals = true
+	for fast in [false, true]:
+		m.haste = fast
+		for side in 2:
+			for offset in [1, -1, 9, -9]:
+				hero_walk(side, offset)
+			for k in [10, 32]:
+				for dz in [2, -2, 18, -18]:
+					fire(k, side, dz, false)
+				fire(k, side, 2, true)
+			await process_frame
+	m.haste = false
+	turns_and_extra_steps()
+	if gpu:
+		wheel_corner()
+	for offset in [1, -1, 9, -9]:
+		wagon(offset)
+	for args in [[true, false], [false, false], [false, true]]:
+		trap_step(args[0], args[1])
+	for landing in [false, true]:
+		flight_and_trap(landing)
+	lethal_trap()
+	for hp in 4:
+		healing(hp, true)
+	healing(2, false, 1)
+	healing(4, false, 2)
+	await process_frame
+	print("PILOT_OK ", DisplayServer.get_name(), " ", checks, " ERRORS ", failures)
+	quit(int(failures > 0))

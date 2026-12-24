@@ -10,8 +10,21 @@ func visible_decks():
 
 
 var trying = 0
-var suit = 0
+const Wardrobe = preload("res://data/wardrobe.gd")
+var outfit = Wardrobe.expand(0)
+const HeroView = preload("res://src/ui/hero_view.gd")
+var viewer = HeroView.new()
+var turntable:
+	get:
+		return viewer.angle
+	set(value):
+		viewer.angle = value
+var info_open = false
+var sample_weapon = true
+var portrait_key = []
 var hero_from = "home"
+var tiles
+var tile_key = []
 var studio
 var statue
 var section = "home"
@@ -44,6 +57,13 @@ func _ready():
 	input.add_theme_color_override("font_color", CREAM)
 	input.add_theme_color_override("caret_color", GOLD)
 	input.add_theme_color_override("selection_color", Color("32719b"))
+	for state in ["normal", "focus"]:
+		var frame = StyleBoxFlat.new()
+		frame.set_border_width_all(2)
+		frame.bg_color = Color("0c1821")
+		frame.border_color = GOLD if state == "focus" else EDGE
+		frame.set_corner_radius_all(8)
+		input.add_theme_stylebox_override(state, frame)
 	input.max_length = 12
 	input.placeholder_text = "输入牌组名称"
 	input.alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -52,13 +72,19 @@ func _ready():
 
 
 func go(next):
+	viewer.reset()
 	if section == "editor":
 		input.release_focus()
 	section = next
+	if tiles != null and section != "heroes":
+		tiles.queue_free()
+		tiles = null
+		tile_key.clear()
 	if studio != null and section != "heroes":
 		studio.queue_free()
 		studio = null
 		statue = null
+		portrait_key = []
 	input.visible = section == "editor"
 	modal = ""
 	buttons.clear()
@@ -77,10 +103,11 @@ func tip(text):
 
 
 func menu():
-	if section in ["heroes", "editor", "setup", "decks"]:
+	if section in ["heroes", "editor", "setup", "decks", "opponents"]:
 		playmat()
 	elif section != "home":
-		draw_rect(Rect2(0, 0, 1600, 900), Color("071325ba"))
+		draw_rect(Rect2(0, 0, 1600, 900), Color("071325c9"))
+		draw_texture_rect(shadow_map, Rect2(40, -220, 1520, 1300), false, Color("09101daa"))
 	match section:
 		"home":
 			home()
@@ -114,6 +141,8 @@ func menu():
 		buttons.clear()
 		draw_rect(Rect2(0, 0, 1600, 900), Color("091224c4"))
 		box(Rect2(475, 323, 650, 243), INK, GOLD)
+		Metal.seal(self, Vector2(800, 323), 34., Color("8f3128"))
+		mid("!", 770, 334, 60, 31, GOLD)
 		mid(
 			"确定删除「" + m.profile.get_deck(m.deck).name + "」？" if modal == "delete" else "放弃尚未保存的改动？",
 			475,
@@ -137,12 +166,19 @@ func home():
 			var f = fposmod(m.tick * (.031 + j % 4 * .009) + j * .618, 1.)
 			var pos = Vector2(61 + fposmod(133 * j + sin(m.tick * .7 + j) * 27., 1430.), 863 - f * 560.)
 			draw_circle(pos, 1.7 + j % 3, Color(1., .76, .33, .55 * sin(PI * f)))
-	draw_line(Vector2(90, 113), Vector2(257, 113), EDGE, 2)
-	draw_line(Vector2(339, 113), Vector2(509, 113), EDGE, 2)
+	Metal.pennant(self, Vector2(298, -24), Vector2(423, 859), Color("142539dd"))
+	for side in [-1, 1]:
+		var x = 298 + side * 201
+		draw_line(Vector2(x, 0), Vector2(x, 667), Color("9d8657"), 1.5)
+		for j in 9:
+			jewel(Vector2(x, 38 + j * 74), 5., EDGE)
+	Metal.seal(self, Vector2(298, 111), 48, Color("0e4351"))
+	draw_line(Vector2(106, 113), Vector2(245, 113), EDGE, 2)
+	draw_line(Vector2(351, 113), Vector2(490, 113), EDGE, 2)
 	draw_texture_rect(ICON, Rect2(266, 79, 64, 64), false)
-	mid("方 境 战 纪", 34, 249, 527, 91, Color("241729"), true)
-	mid("方 境 战 纪", 34, 242, 527, 91, Color("ffdb8a"), true)
-	mid("F   A   N   G   J   I   N   G", 58, 284, 480, 18, Color("dfbc7c"))
+	mid("方 境 战 纪", 34, 239, 527, 80, Color("241729"), true)
+	mid("方 境 战 纪", 34, 232, 527, 80, Color("ffdb8a"), true)
+	mid("F   A   N   G   J   I   N   G", 58, 273, 480, 18, Color("dfbc7c"))
 	var data = [
 		["modes", "开始游戏"],
 		["heroes", "英雄殿堂"],
@@ -151,15 +187,24 @@ func home():
 		["settings", "游戏设置"],
 		["help", "玩法说明"]
 	]
+	Metal.trim_line(self, 294, 134, 329, EDGE)
 	for j in data.size():
 		var r = Rect2(115, 320 + j * 74, 362, 62)
 		var hot = r.has_point(mouse)
 		if hot:
 			r = r.grow_individual(7, 2, 7, 2)
 		btn(data[j][0], r, data[j][1], j == 0, true, 26)
-		if j == 0 or hot:
-			for pos in [r.position.x + 29., r.end.x - 29.]:
-				diamond(Vector2(pos, r.get_center().y), 7, Color("67401d") if j == 0 else GOLD)
+		var p = Vector2(r.position.x + 48, r.get_center().y - 1)
+		Metal.seal(self, p, 21., Color("0e3444"))
+		home_symbol(p, j)
+		for a in [-1, 1]:
+			draw_line(
+				r.get_center() + Vector2(118, 0),
+				r.get_center() + Vector2(108, a * 9),
+				GOLD if hot else EDGE,
+				2.5,
+				true
+			)
 	btn("exit", Rect2(183, 785, 226, 52), "退出游戏", false, true, 19)
 	txt(
 		"v " + str(ProjectSettings.get_setting("application/config/version")) + "    /    八族争锋",
@@ -185,8 +230,11 @@ func title_bar(s, caption):
 	btn("prev", Rect2(55, 49, 152, 56), "‹   返回")
 	mid(s, 225, 89, 1150, 46, GOLD, true)
 	mid(caption, 110, 144, 1380, 21, CREAM)
-	draw_line(Vector2(85, 174), Vector2(1515, 174), EDGE, 1.5)
-	diamond(Vector2(800, 174), 7, GOLD)
+	Metal.trim_line(self, 174, 85, 1430, EDGE)
+	for sign0 in [-1, 1]:
+		var p = Vector2(800 + sign0 * (s.length() * 22 + 40), 72)
+		jewel(p, 11., Metal.TEAL)
+		draw_line(p + Vector2(sign0 * 17, 0), p + Vector2(sign0 * 103, 0), EDGE, 2.)
 
 
 func modes():
@@ -198,7 +246,9 @@ func modes():
 		box(r, INK2 if hot else INK, GOLD if hot else EDGE)
 		buttons["game" + str(i)] = r
 		art([0, 6, 10][i], Rect2(x + 9, 239, 412, 265))
-		draw_line(Vector2(x + 10, 504), Vector2(x + 420, 504), GOLD, 2)
+		Metal.pennant(self, Vector2(x + 62, 222), Vector2(62, 99), Color(["175584", "ae412e", "6f347f"][i]))
+		mid(["Ⅰ", "Ⅱ", "Ⅲ"][i], x + 31, 278, 62, 25, CREAM)
+		Metal.trim_line(self, 505, x + 10, 410, GOLD)
 		mid(m.g.MODES[i], x, 560, 430, 34, GOLD, true)
 		mid(["25 生命   ·   3 初始能量", "15 生命   ·   4 初始能量", "连续闯过三处不同战场"][i], x, 604, 430, 22, Color.WHITE)
 		mid(["自选棋盘与对手，按自己的节奏推进。", "固定七列五行，从第一回合抢攻。", "一套牌组迎战均衡、快攻和防御。"][i], x, 643, 430, 19, MUTED)
@@ -234,9 +284,20 @@ func collection():
 		var selected = m.deck == i
 		box(r, INK2 if selected else INK, GOLD if selected or r.has_point(mouse) else EDGE)
 		if selected:
-			draw_rect(r.grow(4), GOLD, false, 3)
+			draw_rect(r.grow(4), GOLD, false, 2)
+		for z in 3:
+			draw_line(
+				Vector2(x + 18, 206 - z * 3),
+				Vector2(x + 302, 206 - z * 3),
+				EDGE if z == 0 else Color("754a36"),
+				2
+			)
 		buttons["pick" + str(i)] = r
 		art(item.pics[0], Rect2(x + 10, 219, 300, 185))
+		Metal.trim_line(self, 404, x + 12, 296, GOLD if selected else EDGE)
+		if selected:
+			Metal.pennant(self, Vector2(x + 268, 207), Vector2(47, 73), Color("14756a"))
+			jewel(Vector2(x + 268, 237), 11., GOLD)
 		box(Rect2(x + 17, 227, 83, 37), INK, GOLD)
 		mid(item.kind, x + 17, 253, 83, 17, GOLD)
 		mid(
@@ -336,39 +397,69 @@ func collection():
 
 func settings():
 	title_bar("游戏设置", "更改会自动保存在此设备上。")
-	box(Rect2(325, 207, 950, 586), INK)
-	var labels = ["屏幕模式", "音效开关", "音效音量", "战斗动画", "棋盘格线", "天气和环境特效"]
+	box(Rect2(225, 202, 1150, 588), INK)
+	var labels = ["屏幕模式", "音效开关", "音效音量", "战斗动画", "棋盘格线", "天气和环境特效", "受击红光与低血警告", "重击震屏"]
+	var levels = ["关闭", "轻柔", "标准"]
 	var values = [
 		"全屏" if get_window().mode == Window.MODE_FULLSCREEN else "窗口",
 		"关" if m.quiet else "开",
 		str(m.profile.volume) + "%",
 		"快速  ×2" if m.haste else "标准  ×1",
 		["轻柔", "标准", "清晰"][m.grid_level],
-		"开" if m.animals else "关"
+		"开" if m.animals else "关",
+		levels[m.profile.flash],
+		levels[m.profile.shake]
 	]
 	for i in labels.size():
-		var y = 242 + i * 88
-		txt(labels[i], 395, y + 37, 24, CREAM)
+		var y = 223 + i * 69
+		jewel(Vector2(303, y + 26), 8., RED if i == 6 else GOLD)
+		txt(labels[i], 331, y + 34, 23, CREAM)
 		if i == 0 and m.handheld:
-			mid("横屏", 810, y + 37, 382, 23, GOLD)
+			mid("横屏", 800, y + 34, 452, 23, GOLD)
 		elif i == 2:
-			btn("minus", Rect2(810, y, 75, 57), "−")
-			mid(values[i], 885, y + 38, 232, 24, GOLD)
-			btn("louder", Rect2(1117, y, 75, 57), "＋")
+			btn("minus", Rect2(806, y, 72, 53), "−")
+			for n in 10:
+				draw_rect(
+					Rect2(906 + 17 * n, y + 19, 14, 17),
+					Metal.TEAL if n < m.profile.volume / 10. else Color("344152")
+				)
+			txt(values[i], 1093, y + 33, 20, GOLD)
+			btn("louder", Rect2(1177, y, 72, 53), "＋")
+		elif i in [4, 6, 7]:
+			var options = ["轻柔", "标准", "清晰"] if i == 4 else levels
+			for j in 3:
+				btn(
+					"level_%d_%d" % [i, j],
+					Rect2(806 + j * 150, y, 143, 53),
+					options[j],
+					values[i] == options[j],
+					true,
+					19
+				)
 		else:
-			btn("option" + str(i), Rect2(810, y, 382, 57), values[i] + "    ›")
-		if i < 5:
-			draw_line(Vector2(390, y + 72), Vector2(1195, y + 72), Color("455366"), 1)
-	mid("横屏游玩。若战场不够流畅，可关闭天气和环境特效。" if m.handheld else "对战中也可以用 G 切换格线，F11 切换全屏。", 0, 846, 1600, 19, MUTED)
+			var on = [
+				get_window().mode == Window.MODE_FULLSCREEN, not m.quiet, false, m.haste, false, m.animals
+			][i]
+			var r = Rect2(806, y, 442, 53)
+			buttons["option" + str(i)] = r
+			mid(values[i], 828, y + 34, 175, 22, CREAM)
+			Metal.cut(self, Rect2(1049, y + 7, 143, 42), 18, EDGE if not r.has_point(mouse) else GOLD)
+			Metal.cut(self, Rect2(1051, y + 9, 139, 38), 17, Color("137275" if on else "242533"))
+			Metal.seal(self, Vector2(1167 if on else 1074, y + 28), 21, Metal.TEAL if on else Metal.OXIDE)
+		if i < 7:
+			draw_line(Vector2(296, y + 61), Vector2(1290, y + 61), Color("4a4542"), 1)
+	mid("低血时仍可通过生命条和数字判断伤势。关闭震屏后，武器命中仍有短暂停顿。", 0, 847, 1600, 19, MUTED)
+
+
+func section_is_editor():
+	return section == "editor" and modal == ""
 
 
 func edit_deck(idx, copy = false):
 	slot = idx - D.PRESETS if idx >= D.PRESETS and not copy else -1
 	draft = []
 	category = 0
-	grade = -1
-	editor_start = 0
-	only_class = false
+	deck_filter.reset()
 	if idx >= 0:
 		var item = m.profile.get_deck(idx)
 		for k in D.LIST:
@@ -384,49 +475,32 @@ func edit_deck(idx, copy = false):
 
 
 func editor():
-	draw_rect(Rect2(28, 25, 1544, 850), Color("21091742"))
+	box(Rect2(33, 235, 1054, 483), Color("101625bf"))
+	box(Rect2(1104, 31, 442, 830), Color("191c28ee"))
+	Metal.trim_line(self, 202, 1130, 389, EDGE)
 	btn("prev", Rect2(58, 53, 122, 55), "‹  返回")
 	txt(H.ALL[m.profile.hero].race + "构筑", 198, 90, 31, GOLD, -1, false, true)
 	for j in 5:
 		btn("group" + str(j), Rect2(432 + j * 126, 54, 114, 52), D.CATEGORIES[j], category == j, true, 19)
 	txt("牌组名称", 1129, 76, 18, GOLD)
-	var source = D.LIST if category == 0 else D.GROUPS[category - 1]
-	var cards = source.filter(
-		func(k):
-			return (
-				D.allowed(k, m.profile.hero)
-				and (not only_class or C[k].race >= 0)
-				and (grade < 0 or C[k].rank == grade)
-			)
-	)
-	cards.sort_custom(
-		func(a, b):
-			return C[a].race > C[b].race if C[a].race != C[b].race else D.LIST.find(a) < D.LIST.find(b)
-	)
+	deck_filter.bar(self)
+	var cards = deck_filter.cards(category, m.profile.hero)
 	if editor_start >= cards.size():
 		editor_start = 0
 	var view = cards.slice(editor_start, editor_start + 14)
-	btn("rolecards", Rect2(62, 126, 205, 43), "仅本族职业牌" if only_class else "职业牌 ＋ 通用牌", only_class, true, 17)
-	btn(
-		"grade",
-		Rect2(285, 126, 195, 43),
-		("全部稀有度" if grade < 0 else D.RANKS[grade]) + "   ›",
-		false,
-		true,
-		17
-	)
-	mid("可选 %d 种" % cards.size(), 525, 156, 185, 18, MUTED)
-	btn("leftpage", Rect2(838, 126, 60, 43), "‹", false, editor_start > 0, 24)
-	mid("%d / %d" % [int(editor_start / 14) + 1, maxi(1, ceili(cards.size() / 14.))], 908, 155, 84, 18)
-	btn("rightpage", Rect2(1005, 126, 60, 43), "›", false, editor_start + 14 < cards.size(), 24)
-	var selected = last_pick
+	btn("clearfilters", Rect2(60, 189, 156, 43), "清空筛选", false, true, 18)
+	mid("可选 %d 种" % cards.size(), 223, 217, 150, 18, MUTED)
+	btn("leftpage", Rect2(838, 189, 60, 43), "‹", false, editor_start > 0, 24)
+	mid("%d / %d" % [int(editor_start / 14) + 1, maxi(1, ceili(cards.size() / 14.))], 908, 217, 84, 18)
+	btn("rightpage", Rect2(1005, 189, 60, 43), "›", false, editor_start + 14 < cards.size(), 24)
+	var selected = last_pick if view.is_empty() or last_pick in view else view[0]
 	if view.is_empty():
 		mid("当前筛选没有可选卡牌", 62, 415, 1014, 22, MUTED)
 	for i in view.size():
 		var k = view[i]
 		var x = 63 + i % 7 * 146
-		var y = 194 + int(i / 7) * 254
-		var r = Rect2(x, y, 130, 204)
+		var y = 251 + int(i / 7) * 232
+		var r = Rect2(x, y, 130, 181)
 		var over = r.has_point(mouse)
 		if over:
 			selected = k
@@ -436,12 +510,12 @@ func editor():
 		mid(
 			("职业" if C[k].race >= 0 else D.RANKS[C[k].rank]) + "  %d / %d" % [copies, D.cap(k)],
 			x,
-			y + 228,
+			y + 207,
 			130,
 			16,
 			frame_color(k)
 		)
-	draw_line(Vector2(1096, 60), Vector2(1096, 839), EDGE, 1)
+
 	txt("已选  %d / 15" % draft.size(), 1128, 182, 22, GOLD)
 	btn("fill", Rect2(1311, 151, 110, 42), "补满", false, draft.size() < 15, 18)
 	btn("empty", Rect2(1430, 151, 90, 42), "清空", false, not draft.is_empty(), 18)
@@ -486,7 +560,8 @@ func editor():
 		true
 	)
 	txt(D.info(selected), 650, 765, 19, BLUE)
-	paragraph(d.desc, 190, 800, 868, 18, CREAM, 2)
+	txt(d.brief, 190, 798, 18, CREAM)
+	txt(d.story, 190, 825, 16, MUTED)
 	var legal = draft.all(func(k): return D.allowed(k, m.profile.hero))
 	var warn = (
 		draft.size() == 15 and not draft.any(func(k): return C[k].c <= 3 and k not in [15, 16, 21, 23, 24])
@@ -571,6 +646,11 @@ func back():
 
 
 func handle(e):
+	if section == "heroes" and modal == "":
+		if viewer.mouse(e):
+			return
+		if e is InputEventKey and e.pressed:
+			viewer.cancel()
 	if e is InputEventKey and e.pressed:
 		if input.has_focus():
 			if e.keycode == KEY_ESCAPE:
@@ -601,21 +681,67 @@ func handle(e):
 		return
 	input.release_focus()
 	var id = button_at(e.position)
+	if section_is_editor() and deck_filter.handle(id):
+		return
 	if id == "":
 		return
 	if modal != "" and id not in ["yes", "no"]:
 		return
 	m.tone(0)
-	if id.begins_with("enemy"):
+	if id.begins_with("level_"):
+		var params = id.split("_")
+		var amount = int(params[2])
+		match params[1]:
+			"4":
+				m.grid_level = amount
+			"6":
+				m.profile.flash = amount
+			"7":
+				m.profile.shake = amount
+		m.save_options()
+	elif id.begins_with("enemy"):
 		m.opponent = int(id.substr(5)) - 1
 		go("setup")
 	elif id.begins_with("race"):
 		trying = int(id.substr(4))
-		suit = m.profile.outfits[trying]
+		viewer.reset()
+		outfit = Wardrobe.expand(m.profile.outfits[trying], trying)
+		shelf = 0
 		show_model()
+	elif id.begins_with("socket_"):
+		var previous = socket
+		socket = int(id.trim_prefix("socket_"))
+		if not viewer.manual and socket == Wardrobe.BACK:
+			turntable = 1.08
+		elif not viewer.manual and previous == Wardrobe.BACK:
+			turntable = -.42
+		shelf = 0
+		refresh_tiles()
+	elif id in ["shelf_prev", "shelf_next"]:
+		shelf += 1 if id == "shelf_next" else -1
+		refresh_tiles()
 	elif id.begins_with("look"):
-		suit = int(id.substr(4))
+		shelf = 0
+		outfit = Wardrobe.expand(int(id.substr(4)), trying)
+		info_open = false
 		show_model()
+	elif id.begins_with("wear_"):
+		var params = id.split("_")
+		var pick = int(params[2])
+		if int(params[1]) == socket and Wardrobe.items(trying, socket).has(pick):
+			outfit[socket] = pick
+			show_model()
+	elif id == "restore":
+		outfit = Wardrobe.expand(m.profile.outfits[trying], trying)
+		show_model()
+	elif id == "rotate_left" or id == "rotate_right":
+		viewer.manual = true
+		turntable += PI * .25 if id == "rotate_right" else -PI * .25
+	elif id == "sample_weapon":
+		sample_weapon = not sample_weapon
+		show_model()
+	elif id == "hero_info":
+		info_open = not info_open
 	elif id.begins_with("game"):
 		m.strategy = int(id.substr(4, 1))
 		m.normal_layout = m.layout
@@ -658,19 +784,24 @@ func handle(e):
 			"prev", "no":
 				back()
 			"heroes":
+				info_open = false
+				sample_weapon = true
+				turntable = -.42
+				shelf = 0
+				socket = Wardrobe.SHOULDERS
 				hero_from = section
 				trying = m.profile.hero
-				suit = m.profile.outfits[trying]
+				outfit = Wardrobe.expand(m.profile.outfits[trying], trying)
 				go("heroes")
 				show_model()
 			"choosehero":
 				if 4 <= m.deck and m.deck < D.PRESETS:
 					m.deck = 4 + 2 * trying + m.deck % 2
 				m.profile.hero = trying
-				m.profile.outfits[trying] = suit
+				m.profile.outfits[trying] = Wardrobe.compact(outfit)
 				var saved = m.save_options()
 				go(hero_from)
-				tip("已选用 " + H.ALL[trying].name + " · " + H.LOOKS[suit] if saved else "已选用，但本地保存失败")
+				tip("已选用 " + H.ALL[trying].name + " · 装扮已保存" if saved else "已选用，但本地保存失败")
 			"help":
 				m.help = true
 			"exit":
@@ -695,12 +826,9 @@ func handle(e):
 				edit_deck(m.deck)
 			"delete":
 				modal = "delete"
-			"rolecards":
-				only_class = not only_class
-				editor_start = 0
-			"grade":
-				grade = (grade + 2) % 6 - 1
-				editor_start = 0
+			"clearfilters":
+				category = 0
+				deck_filter.reset()
 			"leftpage":
 				editor_start = maxi(0, editor_start - 14)
 			"rightpage":
@@ -724,8 +852,6 @@ func handle(e):
 				m.quiet = false
 			"option3":
 				m.haste = not m.haste
-			"option4":
-				m.grid_level = (m.grid_level + 1) % 3
 			"option5":
 				m.animals = not m.animals
 			"map":
@@ -740,7 +866,7 @@ func handle(e):
 			m.save_options()
 
 
-func show_model():
+func show_model(unit = null):
 	if studio == null:
 		studio = SubViewport.new()
 		studio.size = Vector2i(564, 570)
@@ -751,7 +877,7 @@ func show_model():
 		var camera = Camera3D.new()
 		studio.add_child(camera)
 		camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-		camera.size = 1.85
+		camera.size = 2.02
 		camera.position = Vector3(0., 1.22, 3.)
 		camera.look_at(Vector3(0, .58, 0))
 		var env = Environment.new()
@@ -765,12 +891,149 @@ func show_model():
 		studio.add_child(lamp)
 	if is_instance_valid(statue):
 		statue.queue_free()
-	statue = m.model.actor({"k": 12, "w": 33 + trying, "s": 0, "race": trying, "look": suit})
+	var dressing = unit == null
+	if dressing:
+		refresh_tiles()
+		unit = {
+			"k": 12, "w": H.BASE + trying if sample_weapon else -1, "s": 0, "race": trying, "look": outfit
+		}
+		portrait_key = []
+	studio.render_target_update_mode = SubViewport.UPDATE_ALWAYS if dressing else SubViewport.UPDATE_ONCE
+	statue = m.model.actor(unit)
+	statue.rotation.y = -.53 if unit.s == 0 else .53
 	studio.add_child(statue)
+	if dressing:
+		studio.size = Vector2i(HeroView.RECT.size * 1.6)
+		viewer.fit(statue)
+		viewer.apply(studio.get_camera_3d(), statue)
+	else:
+		studio.size = Vector2i(564, 570)
+		var lens = studio.get_camera_3d()
+		lens.size = 2.02
+		lens.position = Vector3(0., 1.22, 3.)
+		lens.look_at(Vector3(0, .58, 0))
+
+
+func hero_portrait(unit, rect):
+	# Render only on a relevant change. A live 3D viewport is reserved for the dressing room.
+	var key = [unit.s, unit.race, unit.w, unit.look]
+	if key != portrait_key or studio == null:
+		show_model(unit)
+		portrait_key = key
+	draw_rect(rect, Color("0a162c"))
+	var tint = Color(H.ALL[unit.race].hue)
+	draw_texture_rect(shadow_map, rect, false, Color(tint, .5))
+	var span = rect.size.y * .91
+	draw_texture_rect(
+		studio.get_texture(),
+		Rect2(rect.get_center() - Vector2.ONE * span * .5 - Vector2(0, 23), Vector2.ONE * span),
+		false
+	)
+
+
+var socket = Wardrobe.SHOULDERS
+var shelf = 0
+const SHELF_SIZE = 6
+
+
+func refresh_tiles():
+	var key = [trying, socket, shelf]
+	if tile_key == key and tiles != null:
+		return
+	tile_key = key
+	if tiles != null:
+		tiles.queue_free()
+	tiles = SubViewport.new()
+	tiles.size = Vector2i(96 * SHELF_SIZE, 96)
+	tiles.own_world_3d = true
+	tiles.transparent_bg = true
+	tiles.render_target_update_mode = SubViewport.UPDATE_ONCE
+	add_child(tiles)
+	var camera = Camera3D.new()
+	tiles.add_child(camera)
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = 1.
+	camera.position = Vector3((SHELF_SIZE - 1) * .5, 0., 3.)
+	var entries = Wardrobe.items(trying, socket).values()
+	var artist = preload("res://src/world/models.gd").new()
+	for i in mini(SHELF_SIZE, entries.size() - shelf * SHELF_SIZE):
+		var part = artist.miniature(trying, socket, entries[shelf * SHELF_SIZE + i])
+		part.position.x = i
+		tiles.add_child(part)
+
+
+func dressing_room():
+	var entries = Wardrobe.items(trying, socket)
+	var current = entries[outfit[socket]]
+	var tint = Color(D.TINT[current.rank])
+	for j in Wardrobe.SLOTS.size():
+		var item = Wardrobe.items(trying, j)[outfit[j]]
+		var r = Rect2(1037 + 82 * j, 286, 76, 82)
+		buttons["socket_" + str(j)] = r
+		var active = j == socket
+		var hot = active or r.has_point(mouse)
+		var color = Color(D.TINT[item.rank])
+		box(r, Color("24504c") if active else INK, GOLD if hot else color.darkened(.34))
+		Metal.icon(
+			self, r.get_center() - Vector2(0, 10), j, Color(item.cloth), Color(item.trim), item.id, 3.4
+		)
+		mid(Wardrobe.SLOTS[j], r.position.x, r.end.y - 10, 76, 17, GOLD if active else CREAM)
+		if active:
+			jewel(Vector2(r.get_center().x, r.end.y), 6., GOLD)
+	var ids = entries.keys()
+	var start = shelf * SHELF_SIZE
+	var visible_ids = ids.slice(start, start + SHELF_SIZE)
+	for i in visible_ids.size():
+		var item = entries[visible_ids[i]]
+		var r = Rect2(1039 + (i % 3) * 163, 383 + floori(i / 3.) * 108, 153, 100)
+		var equipped = item.id == outfit[socket]
+		var hover_item = r.has_point(mouse) and not m.handheld
+		var color = Color(D.TINT[item.rank])
+		buttons["wear_%d_%d" % [socket, item.id]] = r
+		var bg = Color("111722").lerp(color, .16 if equipped or hover_item else .05)
+		box(r, bg, color if equipped or hover_item else color.darkened(.31))
+		if equipped:
+			Metal.cut(self, r.grow(-5), 6., Color("e9bf6122"))
+			draw_polyline(
+				PackedVector2Array(
+					[
+						r.position + Vector2(118, 21),
+						r.position + Vector2(124, 27),
+						r.position + Vector2(138, 13)
+					]
+				),
+				GOLD,
+				3.5,
+				true
+			)
+		jewel(r.position + Vector2(16, 17), 7., color)
+		if item.set_id >= 0:
+			draw_line(r.position + Vector2(12, 31), r.position + Vector2(20, 31), color, 2.)
+		var tile = Rect2(r.get_center() - Vector2(36, 49), Vector2(72, 72))
+		draw_texture_rect(shadow_map, tile.grow(7), false, Color(color, .31))
+		if tiles != null:
+			draw_texture_rect_region(tiles.get_texture(), tile, Rect2(i * 96, 0, 96, 96))
+		mid(item.name, r.position.x, r.end.y - 12, 153, 18, GOLD if equipped else CREAM)
+		if hover_item:
+			current = item
+			tint = color
+	var collection = Wardrobe.collection_name(trying, current.set_id)
+	if current.set_id >= 0:
+		collection += "  %d/6" % outfit.count(current.set_id)
+	txt(D.RANKS[current.rank] + "  ·  " + current.name, 1043, 629, 20, tint)
+	mid(collection, 1276, 629, 248, 18, GOLD)
+	txt(current.story, 1044, 664, 18, CREAM)
+	btn("restore", Rect2(1038, 676, 147, 46), "撤销试穿", false, true, 17)
+	if ids.size() > SHELF_SIZE:
+		btn("shelf_prev", Rect2(1200, 676, 63, 46), "‹", false, shelf > 0)
+		mid("%d / %d" % [shelf + 1, ceili(ids.size() / float(SHELF_SIZE))], 1265, 706, 143, 18)
+		btn("shelf_next", Rect2(1422, 676, 63, 46), "›", false, start + SHELF_SIZE < ids.size())
+	else:
+		mid("单品与套装可混搭  ·  仅改变外观", 1189, 706, 335, 17, MUTED)
 
 
 func hero_room():
-	title_bar("英 雄 殿 堂", "选择英雄，试穿礼装。英雄自带技能，职业牌需加入牌组。装扮只改变外观。")
+	title_bar("英 雄 殿 堂", "选部族  ·  点右侧部位试穿单品，或在英雄脚下选择整套礼装")
 	var spec = H.ALL[trying]
 	var w = H.ARMS[trying]
 	var color = Color(spec.hue)
@@ -788,41 +1051,118 @@ func hero_room():
 		if j == m.profile.hero:
 			box(Rect2(x + 8, y + 5, 59, 31), INK)
 			mid("出战", x + 8, y + 27, 59, 15, GOLD)
-	box(Rect2(467, 203, 531, 610), Color("09182cdb"), EDGE)
+	box(Rect2(467, 203, 531, 610), Color("0f1925"), EDGE)
+	var alcove = Rect2(478, 215, 509, 478)
+	draw_texture_rect(m.TEXTURES[[0, 2, 0, 2, 2, 3, 1, 3][trying]], alcove, false, Color(.38, .4, .49, .52))
+	draw_texture_rect(gradient, alcove, false)
+	for j in 3:
+		draw_arc(Vector2(734, 448), 180 + j * 10, 0, TAU, 96, Color(color, .33 if j == 1 else .14), 1.6, true)
+	for i in 16:
+		var a = i * TAU / 16. + (m.tick * .045 if m.animals else 0.)
+		jewel(Vector2(734, 448) + Vector2.from_angle(a) * 190., 5 if i % 4 else 9, Color(color, .7))
 	for j in 12:
 		draw_circle(Vector2(734, 441), 211 - j * 12, Color(color, .026))
-	mid(spec.role, 467, 257, 531, 26, color, true)
+	mid(spec.role, 467, 250, 531, 24, CREAM, true)
 	draw_set_transform(Vector2(734, 610), 0, Vector2(1, .25))
 	draw_circle(Vector2.ZERO, 151, Color(INK, .94))
 	for j in 3:
 		draw_circle(Vector2.ZERO, 135 + j * 8, Color(color, .61), false, 2.)
 	draw_set_transform(Vector2.ZERO)
 	if studio != null and is_instance_valid(statue):
-		statue.rotation.y = -.36 + sin(m.tick * .87) * .19 if m.animals else -.36
-		draw_texture_rect(studio.get_texture(), Rect2(478, 198, 510, 514), false)
-	for j in 3:
-		btn("look" + str(j), Rect2(489 + 161 * j, 715, 149, 59), H.LOOKS[j], j == suit, true, 19)
+		viewer.apply(studio.get_camera_3d(), statue)
+		if not viewer.manual and m.animals:
+			statue.rotation.y += sin(m.tick * .87) * .10
+		draw_texture_rect(studio.get_texture(), HeroView.RECT, false)
+	btn("rotate_left", Rect2(493, 633, 64, 54), "‹", false, true, 28)
+	btn("rotate_right", Rect2(905, 633, 64, 54), "›", false, true, 28)
+	btn("sample_weapon", Rect2(625, 641, 218, 49), "隐藏试穿武器" if sample_weapon else "展示职业武器", false, true, 18)
+	for j in Wardrobe.SETS:
+		btn(
+			"look" + str(j),
+			Rect2(477 + 128 * j, 716, 122, 59),
+			Wardrobe.collection_name(trying, j),
+			outfit.count(j) == 6,
+			true,
+			18
+		)
 	box(Rect2(1022, 203, 517, 610), INK, GOLD)
-	mid(spec.race + "    /    " + spec.name, 1022, 267, 517, 36, CREAM, true)
-	draw_line(Vector2(1061, 297), Vector2(1500, 297), EDGE, 1.5)
-	art(200 + trying, Rect2(1052, 321, 80, 80))
-	txt(spec.skill, 1150, 353, 25, color)
-	txt("主动技能  ·  2 能量  ·  间隔 1 回合", 1150, 389, 18, MUTED)
-	var split = spec.desc.length() if spec.desc.length() <= 24 else 16
-	mid(spec.desc.left(split), 1022, 437, 517, 19)
-	mid(spec.desc.substr(split), 1022, 462, 517, 19)
-	draw_line(Vector2(1061, 480), Vector2(1500, 480), EDGE, 1.5)
-	art(33 + trying, Rect2(1052, 506, 80, 80))
-	txt(w.n + "    " + str(w.c) + " 能量", 1150, 538, 24, GOLD)
-	txt("攻击 %d    射程 %d    耐久 %d" % [w.atk, w.r, w.dur], 1150, 575, 19, MUTED)
-	mid(w.desc, 1022, 629, 517, 19, CREAM)
-	mid("本族职业牌  ·  占用牌槽，抽到后消耗能量装备", 1022, 679, 517, 17, MUTED)
-	btn("choosehero", Rect2(1061, 712, 441, 67), "选用英雄与装扮", true, true, 24)
+	txt(spec.race + "  /  " + spec.name, 1043, 261, 27, CREAM)
+	btn("hero_info", Rect2(1352, 221, 160, 51), "返回换装" if info_open else "技能与武器", false, true, 18)
+	Metal.trim_line(self, 279, 1055, 443, EDGE)
+	if not info_open:
+		dressing_room()
+	else:
+		art(200 + trying, Rect2(1052, 321, 80, 80))
+		txt(spec.skill, 1150, 353, 25, color)
+		txt("主动技能  ·  2 能量  ·  间隔 1 回合", 1150, 389, 18, MUTED)
+		var split = spec.desc.length() if spec.desc.length() <= 24 else 16
+		mid(spec.desc.left(split), 1022, 437, 517, 19)
+		mid(spec.desc.substr(split), 1022, 462, 517, 19)
+		draw_line(Vector2(1061, 480), Vector2(1500, 480), EDGE, 1.5)
+		art(33 + trying, Rect2(1052, 506, 80, 80))
+		txt(w.n + "    " + str(w.c) + " 能量", 1150, 538, 24, GOLD)
+		txt("攻击 %d    射程 %d    耐久 %d" % [w.atk, w.r, w.dur], 1150, 575, 19, MUTED)
+		mid(C[33 + trying].brief, 1022, 629, 517, 18, CREAM)
+		mid(C[33 + trying].story, 1022, 659, 517, 16, MUTED)
+		mid("本族职业牌  ·  占用牌槽，抽到后消耗能量装备", 1022, 693, 517, 17, MUTED)
+	btn("choosehero", Rect2(1042, 738, 476, 59), "选用英雄与装扮", true, true, 24)
 	mid(
-		"开局空手，轻触左侧技能施放。可在「我的牌组」中添加职业武器。" if m.handheld else "这里展示装备后的造型。开局空手，按 Q 使用技能。可在「我的牌组」中添加职业武器。",
+		(
+			"单指拖动旋转和俯仰  ·  双指捏合缩放  ·  双点复位  ·  开局空手"
+			if m.handheld
+			else "拖动旋转和俯仰  ·  滚轮缩放  ·  双击复位  ·  职业武器需要加入牌组，开局空手"
+		),
 		0,
 		864,
 		1600,
 		18,
 		MUTED
 	)
+
+
+func home_symbol(p, j):
+	var ink = Color("ffe4a1")
+	match j:
+		0:
+			for i in [-1, 1]:
+				var d = Vector2(i, -1)
+				draw_line(p - d * 9, p + d * 9, ink, 3., true)
+				draw_line(p - d * 5 - d.orthogonal() * 3, p - d * 5 + d.orthogonal() * 3, GOLD, 3., true)
+		1:
+			draw_colored_polygon(
+				PackedVector2Array(
+					[
+						p + Vector2(-11, -7),
+						p + Vector2(-5, -2),
+						p + Vector2(0, -11),
+						p + Vector2(5, -2),
+						p + Vector2(11, -7),
+						p + Vector2(8, 6),
+						p + Vector2(-8, 6)
+					]
+				),
+				ink
+			)
+			draw_line(p + Vector2(-8, 9), p + Vector2(8, 9), GOLD, 2.)
+		2:
+			for i in 3:
+				draw_rect(Rect2(p + Vector2(-11 + 4 * i, -6 - i * 2), Vector2(13, 16)), INK)
+				draw_rect(Rect2(p + Vector2(-11 + 4 * i, -6 - i * 2), Vector2(13, 16)), ink, false, 1.5)
+			jewel(p + Vector2(3, -2), 4., GOLD)
+		3:
+			for i in [-1, 1]:
+				draw_rect(Rect2(p + Vector2(6 * i - 5, -8), Vector2(10, 16)), ink)
+				for line in 3:
+					draw_line(
+						p + Vector2(6 * i - 3, -4 + line * 4),
+						p + Vector2(6 * i + 3, -4 + line * 4),
+						Metal.OXIDE,
+						1.
+					)
+		4:
+			draw_circle(p, 8., ink, false, 4.)
+			for i in 8:
+				var a = Vector2.from_angle(i * PI * .25)
+				draw_line(p + a * 8, p + a * 12, ink, 3.)
+		5:
+			mid("?", p.x - 15, p.y + 8, 30, 23, ink)

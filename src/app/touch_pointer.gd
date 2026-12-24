@@ -3,15 +3,21 @@ extends RefCounted
 ## Convert one touch stream to the pointer events used by the board and the deck editor.
 ## Positions already use the viewport's logical coordinates, including letterboxing.
 const OUTSIDE = Vector2(-1000, -1000)
+const HOLD_MS = 440
+const SLOP = 24.
 var active := -1
 var position := OUTSIDE
 var origin := OUTSIDE
 var started_ms := 0
+var subject = {}
+var actionable = false
 
 
 func reset():
 	active = -1
 	position = OUTSIDE
+	subject = {}
+	actionable = false
 
 
 func translate(event):
@@ -48,4 +54,5 @@ func translate(event):
 
 
 func is_holding():
-	return active >= 0 and Time.get_ticks_msec() - started_ms >= 360 and position.distance_to(origin) < 24.
+	# Once held, moving the finger must never start a drag or commit a tap.
+	return active >= 0 and not subject.is_empty() and Time.get_ticks_msec() - started_ms >= HOLD_MS

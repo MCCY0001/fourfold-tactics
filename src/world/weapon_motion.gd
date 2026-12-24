@@ -1,0 +1,291 @@
+extends RefCounted
+
+# Explicit visual weapons for troops. They have no player equipment slot.
+const ARMAMENT = {
+	5: 1,
+	30: 3,
+	31: 0,
+	42: 0,
+	46: 33,
+	47: 34,
+	55: 1,
+	58: 35,
+	60: 36,
+	66: -1,
+	67: 37,
+	73: 2,
+	76: 38,
+	78: 39,
+	84: -1,
+	87: -1
+}
+# Contact (or release), then recovery, in seconds. Gameplay still resolves once.
+const BEATS = {
+	"sword": Vector2(.149, .204),
+	"axe": Vector2(.225, .258),
+	"hammer": Vector2(.233, .268),
+	"bow": Vector2(.248, .198),
+	"crossbow": Vector2(.159, .265),
+	"twin": Vector2(.143, .226),
+	"lance": Vector2(.178, .204),
+	"scythe": Vector2(.208, .235),
+	"cast": Vector2(.204, .21),
+	"bash": Vector2(.142, .18),
+	"siege": Vector2(.195, .183),
+	"tower": Vector2(.114, .183),
+	"dive": Vector2(.189, .216)
+}
+
+
+static func family(k, w):
+	match k:
+		32:
+			return "siege"
+		4, 50, 66, 12:
+			if w < 0:
+				return "bash"
+		6:
+			return "lance"
+		8, 82, 87:
+			return "cast"
+		84:
+			return "hammer"
+		7, 61:
+			return "dive"
+	match w:
+		1, 35:
+			return "bow"
+		20:
+			return "crossbow"
+		3, 37:
+			return "axe"
+		19, 34:
+			return "hammer"
+		2, 38:
+			return "twin"
+		17, 39:
+			return "lance"
+		18:
+			return "scythe"
+		40:
+			return "cast"
+		0, 33, 36:
+			return "sword"
+	return "tower"
+
+
+static func timing(style, w):
+	# The single-use siege axe has a short chop so break remains easy to follow.
+	return Vector2(.155, .225) if w == 3 else BEATS[style]
+
+
+static func pose_group(mesh, joint, rot, shift):
+	var center = joint[0]
+	var xf = Transform3D(rot, center + shift - rot * center)
+	for piece in joint[1]:
+		mesh.multimesh.set_instance_transform(piece[0], xf * piece[1])
+	return xf
+
+
+static func line_between(mesh, index, a, b, width):
+	var along = (b - a).normalized()
+	var right = along.cross(Vector3.FORWARD).normalized()
+	if right.length_squared() < .001:
+		right = Vector3.RIGHT
+	var basis = Basis(right * width, b - a, right.cross(along) * width)
+	mesh.multimesh.set_instance_transform(index, Transform3D(basis, (b + a) * .5))
+
+
+static func reach_hand(mesh, joint, palm):
+	var elbow = joint[0]
+	var link = joint[1]
+	line_between(mesh, link[0][0], elbow, palm, .117)
+	line_between(mesh, link[1][0], elbow.lerp(palm, .53), elbow.lerp(palm, .76), .146)
+
+
+static func bowstring(mesh, rig, xf, style, draw, after):
+	var crossbow = style == "crossbow"
+	var knot = rig.string[0]
+	var snap = sin(maxf(after, 0.) * PI * 5.) * exp(-after * 6.)
+	var offset = .217 * sin(PI * pow(maxf(0., after), .44)) if crossbow else -.249 * draw + .112 * snap
+	var nock = knot + Vector3.RIGHT * offset
+	for i in 2:
+		var limb = rig.string[1][i]
+		var out = float(i * 2 - 1)
+		var tip = limb[1].origin + Vector3.UP * (out * .199)
+		if crossbow:
+			tip = knot + Vector3(.206, 0, .38 * out)
+		line_between(mesh, limb[0], xf * tip, xf * nock, .021)
+	var hand = rig.string[1][2]
+	var release = sin(PI * maxf(after, 0.))
+	var grab = nock if crossbow else knot - Vector3.RIGHT * (.249 * draw + .16 * release)
+	mesh.multimesh.set_instance_transform(hand[0], xf * Transform3D(hand[1].basis, grab))
+	if rig.has("draw_hand"):
+		pose_group(mesh, rig.draw_hand, xf.basis, xf * grab - knot)
+		reach_hand(mesh, rig.off_arm, xf * grab)
+	# The loaded shaft disappears on release. A new one slides in during recovery.
+	var visible = smoothstep(.64, .94, after) if after >= 0. else 1.
+	for part in rig.ammo[1]:
+		var local = part[1]
+		local.origin += Vector3(offset, (1. - visible) * .126, 0)
+		local.basis = local.basis.scaled(Vector3.ONE * maxf(.001, visible))
+		mesh.multimesh.set_instance_transform(part[0], xf * local)
+	return mesh.to_global(xf * rig.ammo[0])
+
+
+# Trace actual blade tips independent of render FPS. Sample only the transforms,
+# leaving the rest pose and MultiMesh buffers unchanged.
+static func blade_path(model, f):
+	if f.style not in ["sword", "axe", "hammer", "twin", "scythe", "lance"]:
+		return
+	var pivot = f.body.get_child(0)
+	var mesh = pivot.get_child(0)
+	if not mesh.get_meta("parts").has("grip"):
+		return
+	var rest = pivot.transform
+	var positions = PackedVector3Array()
+	for j in 10:
+		positions.append(animate(model, f, lerpf(.55, 1., j / 9.) * f.release, true))
+	pivot.transform = rest
+	f.path_points = positions
+
+
+static func animate(model, f, elapsed, tip_only = false):
+	var pivot = f.body.get_child(0)
+	var mesh = pivot.get_child(0)
+	var rig = mesh.get_meta("parts")
+	var style = f.style
+	var side = mesh.get_meta("side_sign")
+	var aim = clampf(elapsed / f.release, 0., 1.)
+	var after = clampf((elapsed - f.release) / (f.len - f.release), 0., 1.)
+	var face = smoothstep(.0, .62, aim) * (1. - smoothstep(.23, 1., after))
+	var wind = smoothstep(.0, .61, aim) * (1. - smoothstep(.61, 1., aim))
+	var cut = smoothstep(.6, 1., aim) * (1. - smoothstep(.11, 1., after))
+	var settle = sin(PI * after)
+	var recoil = sin(PI * minf(1., after * 2.6))
+	var aim_y = wrapf(atan2(-f.dir.z * side, f.dir.x * side) + side * .26, -PI, PI)
+	var angle = 0.
+	var twist = 0.
+	var reach = 0.
+	var lift = 0.
+	var draw = 0.
+	var wrist = Vector3.ZERO
+	var lean = 0.
+	var roll = 0.
+	var stride = 0.
+	match style:
+		"sword":
+			twist = -.51 * wind + .32 * cut
+			angle = .86 * wind - 1.05 * cut - .21 * recoil
+			roll = -.56 * cut
+			wrist = Vector3(-.126 * wind, .128 * wind - .031 * cut, .064 * wind)
+			reach = .272 * cut - .093 * wind
+			lift = .043 * cut
+			stride = .51 * cut - .13 * wind
+		"axe", "hammer":
+			var mallet = style == "hammer"
+			var plunge = pow(cut, 1.55)
+			angle = (1.36 if mallet else 1.62) * wind - (.94 if mallet else 1.11) * plunge - .19 * recoil
+			twist = -.34 * wind + .21 * plunge
+			wrist = Vector3(-.14 * wind + .04 * plunge, .299 * wind - .061 * plunge, .062 * wind)
+			reach = .34 * plunge - .125 * wind
+			lift = .08 * wind - .047 * plunge + .068 * settle
+			stride = .39 * plunge - .22 * wind
+			lean = .113 * wind - .157 * plunge
+		"bow":
+			draw = smoothstep(.1, .86, aim) * (1. - smoothstep(0., .106, after))
+			angle = .104 * face + .114 * recoil
+			wrist = Vector3(.103 * draw + .04 * recoil, .146 * face, 0.)
+			twist = -.24 * draw
+			reach = -.053 * draw + .057 * recoil
+			stride = .18 * face
+		"crossbow":
+			angle = -.052 * face + .169 * recoil - .31 * settle
+			wrist = Vector3(.051 * face - .151 * recoil, .104 * face - .044 * settle, 0.)
+			reach = .038 * face - .096 * recoil
+			twist = .175 * settle
+			lean = .131 * recoil
+			stride = .12 * face
+		"lance":
+			angle = (-.51 if f.k == 6 else -1.01) * face
+			wrist = Vector3(-.137 * wind + .082 * cut, .035 * face, 0.)
+			reach = f.travel * cut - .146 * wind
+			lift = .04 * cut
+			stride = .47 * cut
+		"twin":
+			angle = .701 * wind - .93 * cut + .31 * settle
+			twist = -.4 * wind + .63 * cut - .57 * settle
+			wrist = Vector3(.073 * cut, .102 * wind, .12 * cut)
+			roll = -.62 * cut
+			reach = .311 * cut - .079 * wind + .105 * settle
+			stride = .48 * cut
+		"scythe":
+			angle = .91 * wind - 1.31 * cut
+			twist = -.84 * wind + .84 * cut
+			roll = 1.04 * cut
+			reach = .22 * cut - .06 * wind
+			wrist.y = .142 * face
+		"cast":
+			angle = .522 * wind - .41 * cut
+			wrist.y = .157 * face
+			lift = .12 * face
+			reach = .112 * cut
+		"dive":
+			lift = .257 * wind - .12 * cut
+			reach = .49 * cut - .116 * wind
+			lean = .254 * wind - .34 * cut
+		"bash":
+			reach = .36 * cut - .157 * wind
+			wrist = Vector3(.127 * cut, .04 * cut, 0.)
+			angle = .22 * wind - .168 * cut
+			stride = .44 * cut
+			twist = .24 * cut
+	if elapsed >= f.len:
+		pivot.position = Vector3.ZERO
+		pivot.rotation.y = 0.
+		pivot.rotation.z = 0.
+		for joint in ["grip", "forearm", "support", "draw_hand", "second", "off_arm", "leg-1", "leg1"]:
+			model.turn(mesh, joint, Vector3.UP, 0.)
+		return Vector3.ZERO
+	pivot.position = f.dir * reach + Vector3.UP * lift
+	pivot.rotation.y = aim_y * face + side * twist
+	pivot.rotation.z = f.dir.x * (lean - .28 * reach)
+	if rig.has("support"):
+		# Bring the haft forward and outside the cheek while winding up.
+		wrist += Vector3(.328, .018, .062) * wind
+		angle += (.66 if style == "axe" else .31) * cut - .97 * wind
+		roll += .44 * wind
+	var rot = Basis(Vector3.RIGHT, roll) * Basis(Vector3.BACK, angle)
+	if tip_only:
+		var tip = Vector3(.51, .638, .003)
+		match style:
+			"axe":
+				tip = Vector3(.453, .174, .031)
+			"hammer":
+				tip = Vector3(.42, .291, 0.)
+			"twin":
+				tip = Vector3(.421, .448, .03)
+			"lance":
+				tip = Vector3(.46, .267, 0.) if f.k == 6 else Vector3(.439, .69, 0.)
+			"scythe":
+				tip = Vector3(.518, .05, 0.)
+		if rig.grip.size() > 2:
+			tip = rig.grip[2]
+		return mesh.to_global(rig.grip[0] + wrist + rot * tip)
+	for i in [-1, 1]:
+		model.turn(mesh, "leg" + str(i), Vector3.BACK, i * stride)
+	if not rig.has("grip"):
+		return Vector3.ZERO
+	var xf = pose_group(mesh, rig.grip, rot, wrist)
+	if rig.has("forearm"):
+		reach_hand(mesh, rig.forearm, rig.grip[0] + wrist)
+	if rig.has("support"):
+		reach_hand(mesh, rig.support, xf * rig.support[2])
+	if rig.has("second"):
+		var backhand = Basis(Vector3.BACK, -.51 * wind + 1.58 * settle)
+		var swing = pose_group(mesh, rig.second, backhand, Vector3(.036 * cut, .103 * settle, -.19 * face))
+		if rig.has("off_arm"):
+			reach_hand(mesh, rig.off_arm, swing * rig.second[0])
+	if rig.has("string"):
+		return bowstring(mesh, rig, xf, style, draw, after if elapsed >= f.release else -1.)
+	return Vector3.ZERO

@@ -21,7 +21,7 @@ nav{margin:17px 0;gap:9px}
 section{display:grid;grid-template-columns:repeat(auto-fill,minmax(151px,1fr));gap:21px 16px;align-items:start}
 button.item{display:block;padding:0;border:0;background:none;border-radius:11px;outline-offset:4px;font-size:clamp(14px,1.1vw,19px)}
 .item.active{outline:1px solid var(--gold)}
-.face{isolation:isolate;position:relative;display:flex;align-items:center;justify-content:flex-end;flex-direction:column;aspect-ratio:2/3;margin:auto;width:100%;padding:0 2% 6%;border:2px solid var(--color);box-shadow:0 5px 12px #040914,0 0 8px color-mix(in srgb,var(--color) 22%,transparent);border-radius:6px;color:#fff1ce;transition:.2s;overflow:hidden}
+.face{isolation:isolate;position:relative;display:flex;align-items:center;justify-content:flex-end;flex-direction:column;aspect-ratio:3/4;margin:auto;width:100%;padding:0 2% 6%;border:2px solid var(--color);box-shadow:0 5px 12px #040914,0 0 8px color-mix(in srgb,var(--color) 22%,transparent);border-radius:6px;color:#fff1ce;transition:.2s;overflow:hidden}
 .face:before{content:'';position:absolute;inset:0;background:linear-gradient(transparent 38%,#04132944 55%,#1f0b16e6 83%,#200c17);z-index:-1}
 .art{position:absolute;inset:-1.6%;background-repeat:no-repeat;z-index:-2}
 @SHEETS@
@@ -70,10 +70,14 @@ main{border:4px double #b6864d;border-radius:12px}
 .face .stats span{isolation:isolate}
 .r3 i:after,.r4 i:after{content:none}
 @media(max-width:700px){main{padding:14px}.stats span{font-size:1.02em}}
+#mana{display:flex;gap:9px;align-items:center;margin:10px 0 18px;color:var(--gold);flex-wrap:wrap}
+#mana button{font-weight:bold;width:42px;height:42px;padding:0;border-radius:50%;border:2px solid #dab073;background:linear-gradient(#316baf,#112447)}
+#mana button[aria-pressed=true]{color:#29140b;background:linear-gradient(#ffedb0,#eca741);box-shadow:0 0 12px #ffca6470}
 </style>
 <main>
 <header><div><h1>方境战纪 · 卡牌图鉴</h1><p>88 种卡牌　/　8 个种族　/　20 套预设</p></div><input id="query" type="search" placeholder="查找牌名、种族、机制或效果" aria-label="搜索"></header>
 <nav><select id="race" aria-label="种族"><option value="-2">全部种族</option><option value="-1">通用牌</option></select><select id="level" aria-label="稀有度"><option value="-1">全部稀有度</option></select><select id="deck" aria-label="牌组"><option value="-1">全部牌组</option></select><button id="clear">重置</button><span id="counts"></span></nav>
+<div id="mana" role="group" aria-label="费用多选">费用</div>
 <div id="rule" hidden></div>
 <div class="wrap"><section aria-label="卡牌"></section><aside></aside></div>
 <footer>选择种族可查看本族 7 种职业牌。选择预设可查看构成和每张牌的数量。「王者之刃」按所选英雄携带本族武器，默认使用人族。英雄技能独立于卡组。<br>每套 15 张。传奇和荣耀同名各限 1 张，其他等级同名各限 2 张。点击牌面查看效果与机制。四邻仅含上下左右四格。</footer>
@@ -82,6 +86,14 @@ main{border:4px double #b6864d;border-radius:12px}
 const [cards,presets,groups,heroes,rules]=@DATA@,grades=['常规','精良','珍稀','传奇','荣耀'],color=['#f1f1ff','#69bdff','#d49aff','#ffae61','#ff6572'],cats=['全部','武器','法术','建筑','军队']
 const $=s=>document.querySelector(s),section=$('section'),pane=$('aside'),race=$('#race'),group=$('#level'),deck=$('#deck'),search=$('#query')
 let chosen=82,cat=0
+const prices=new Set()
+for(let fee=1;fee<=6;fee++){
+ const b=document.createElement('button')
+ b.textContent=fee
+ b.setAttribute('aria-label',fee+' 费')
+ b.onclick=()=>{if(prices.has(fee))prices.delete(fee);else prices.add(fee);render()}
+ $('#mana').append(b)
+}
 function symbols(d){
  const [l,x,r,a,y]=d.badge
  const icons={
@@ -100,11 +112,11 @@ function symbols(d){
  return '<div class="stats">'+mark(l,x)+mark(r?'range':'',r)+mark(a,y)+'</div>'
 }
 function face(k,big=false,qty=0){
- const d=cards[k],t=d.slot,j=t<8?t:(t-8)%16,n=t<8?2:4
+ const d=cards[k],t=d.slot,j=t%8,n=2
  let particles=''
  const count=big?(1+d.rank*4):Math.max(0,d.rank-1)
  for(let i=0;i<count;i++)particles+='<span style="left:'+(i%2?97:2)+'%;top:'+(15+i*37%67)+'%;animation-delay:-'+(i*.72)+'s"></span>'
- return '<div class="face r'+d.rank+'" style="--color:'+color[d.rank]+'"><div class="art a'+(t<8?0:1+Math.floor((t-8)/16))+'" style="background-position:'+(j%4*100/3)+'% '+(Math.floor(j/4)*100/(n-1))+'%"></div><i></i><b>'+d.c+'</b><strong>'+d.n+(qty?' ×'+qty:'')+'</strong><em>'+grades[d.rank]+' · '+cats[groups.findIndex(a=>a.includes(k))]+'</em>'+symbols(d)+'<div class="spark">'+particles+'</div></div>'
+ return '<div class="face r'+d.rank+'" style="--color:'+color[d.rank]+'"><div class="art a'+(Math.floor(t/8))+'" style="background-position:'+(j%4*100/3)+'% '+(Math.floor(j/4)*100/(n-1))+'%"></div><i></i><b>'+d.c+'</b><strong>'+d.n+(qty?' ×'+qty:'')+'</strong><em>'+grades[d.rank]+' · '+cats[groups.findIndex(a=>a.includes(k))]+'</em>'+symbols(d)+'<div class="spark">'+particles+'</div></div>'
 }
 function counts(j,r){
  const a=presets[j].counts.slice()
@@ -119,17 +131,19 @@ function detail(key,open=false){
  const stats=d.dur?'攻击 '+d.atk+'　射程 '+d.r+'　耐久 '+(d.dur===-1?'永久':d.dur):d.hp?'生命 '+d.hp+(d.atk?'　攻击 '+d.atk+'　射程 '+d.badge[2]+'　行动 '+d.ap:'　固定建筑'):'范围 '+d.r+' 格　一次性'
  let lists=[]
  presets.forEach((p,j)=>{const c=counts(j,d.race)[key];if(c)lists.push(p.name+' ×'+c)})
- pane.innerHTML='<button id="close" aria-label="关闭">×</button>'+face(key,true)+'<h2>'+owner+' · '+(d.race<0?'同名上限 '+(d.rank>=3?1:2)+' 张':d.trait)+'</h2><b class="basic">'+stats+'</b><p>'+d.desc+'</p><small>'+d.c+' 能量　·　同名限 '+(d.rank>=3?1:2)+' 张</small>'+(d.race<0?'':'<details><summary>种族机制</summary>'+rules[d.race][4]+'</details>')+'<details><summary>所在预设 · '+lists.length+' 套</summary>'+lists.join('、')+'</details>'
+ pane.innerHTML='<button id="close" aria-label="关闭">×</button>'+face(key,true)+'<h2>'+owner+(d.race<0?'':' · '+d.trait)+(d.ap?' · 行动 '+d.ap:'')+'</h2><p>'+d.brief+'</p><p><small>'+d.story+'</small></p><details><summary>详细规则</summary><b class="basic">'+stats+'</b><p>'+d.desc+'</p>同名限 '+(d.rank>=3?1:2)+' 张</details>'+(d.race<0?'':'<details><summary>种族机制</summary>'+rules[d.race][4]+'</details>')+'<details><summary>所在预设 · '+lists.length+' 套</summary>'+lists.join('、')+'</details>'
  pane.classList.toggle('open',open)
  $('#close').onclick=()=>pane.classList.remove('open')
  document.querySelectorAll('.item').forEach(el=>el.classList.toggle('active',+el.dataset.id===key))
 }
 function render(){
  let j=+deck.value,r=+race.value,l=+group.value,q=search.value.trim(),list=j<0?null:counts(j,r)
+ document.querySelectorAll('#mana button').forEach((b,i)=>b.setAttribute('aria-pressed',prices.has(i+1)))
  const ids=(cat?groups[cat]:groups.slice(1).flat()).filter(k=>{
- const d=cards[k];return (!list?(r===-2||d.race===r):list[k])&&(l<0||d.rank===l)&&[d.n,d.desc,d.trait,d.race<0?'通用':heroes[d.race].race,cats[groups.findIndex(a=>a.includes(k))],grades[d.rank],[13,14].includes(k)?'陷阱':[15,16].includes(k)?'炸弹':''].join(' ').includes(q)
+ const d=cards[k];return (!prices.size||prices.has(d.c))&&(!list?(r===-2||d.race===r):list[k])&&(l<0||d.rank===l)&&q.split(/\s+/).every(term=>[d.n,d.brief,d.desc,d.trait,d.race<0?'通用':heroes[d.race].race,cats[groups.findIndex(a=>a.includes(k))],grades[d.rank],[13,14].includes(k)?'陷阱':[15,16].includes(k)?'炸弹':''].join(' ').includes(term))
  })
  $('section').replaceChildren()
+ if(!ids.length)section.textContent='没有匹配的卡牌，请撤销条件或重置。'
  ids.forEach(k=>{const el=document.createElement('button');el.className='item';el.dataset.id=k;el.innerHTML=face(k,false,list?.[k]);el.onclick=()=>detail(k,true);section.append(el)})
  $('#counts').textContent=ids.length+' 种'+(list?' · '+ids.reduce((n,k)=>n+list[k],0)+' 张':'')
  document.querySelectorAll('.tab').forEach((b,i)=>b.setAttribute('aria-pressed',cat===i))
@@ -144,7 +158,7 @@ presets.forEach((p,i)=>deck.add(new Option((i<4?'基础':heroes[Math.floor((i-4)
 deck.onchange=()=>{let j=+deck.value;if(j>=4)race.value=Math.floor((j-4)/2);else if(j===0&&+race.value<0)race.value=0;else if(j!==0)race.value=-2;cat=0;group.value=-1;search.value='';render()}
 race.onchange=()=>{if(+deck.value!==0||+race.value<0)deck.value=-1;render()}
 group.onchange=search.oninput=render
-$('#clear').onclick=()=>{cat=0;deck.value=group.value=-1;race.value=-2;search.value='';render()}
+$('#clear').onclick=()=>{prices.clear();cat=0;deck.value=group.value=-1;race.value=-2;search.value='';render()}
 onkeydown=e=>{if(e.key==='Escape')pane.classList.remove('open')}
 render()
 </script></html>

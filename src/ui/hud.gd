@@ -1,4 +1,5 @@
 extends Control
+const Metal = preload("res://src/ui/ornaments.gd")
 const D = preload("res://data/cards.gd")
 const H = preload("res://data/heroes.gd")
 const PORTRAITS = preload("res://assets/heroes.png")
@@ -9,11 +10,11 @@ const ATLAS = preload("res://assets/atlas.png")
 const GADGETS = preload("res://assets/gadgets.png")
 const MORE = preload("res://assets/more.png")
 const COLORS = [Color("f1d592"), Color("ffb364"), Color("cb9aff"), Color("6ce5d5"), Color("81c9ff")]
-const INK = Color("101b30")
-const INK2 = Color("202f46")
+const INK = Color("102131")
+const INK2 = Color("1e404c")
 const CREAM = Color("fff2cc")
 const GOLD = Color("f9c969")
-const EDGE = Color("b28a4a")
+const EDGE = Color("c59458")
 const MUTED = Color("b7ccd7")
 const BLUE = Color("67dbff")
 const RED = Color("ff7e72")
@@ -25,15 +26,43 @@ var bold = FontVariation.new()
 
 
 func _ready():
+	g = m.g
 	prepare_art()
 	bold.base_font = FONT
 	bold.variation_embolden = 0.05
 	bold.variation_opentype = {2003265652: 600}
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 
+	for bar in [gallery_filter, deck_filter]:
+		add_child(bar)
+		bar.setup(bold)
+	gallery_filter.changed.connect(reset_gallery)
+	deck_filter.changed.connect(func(): editor_start = 0)
+
+
+func reset_gallery():
+	gallery_start = 0
+	explain = false
+	full_rules = false
+	m.entry = -1
+
+
+func active_filter():
+	if m.book:
+		return gallery_filter if artwork < 0 else null
+	if m.screen == "menu" and section_is_editor() and not m.help:
+		return deck_filter
+	return null
+
+
+func section_is_editor():
+	return false
+
 
 func button_at(pos):
-	for key in buttons:
+	var ids = buttons.keys()
+	ids.reverse()
+	for key in ids:
 		if buttons[key].has_point(pos):
 			return key
 	return ""
@@ -71,26 +100,12 @@ func mid(s, x, y, w, size = 21, col = CREAM, heavy = false):
 func box(r, col, rim = EDGE):
 	if fabric:
 		if col == INK:
-			col = Color("320f1b")
-		elif col == INK2 or col == Color("324766"):
-			col = Color("672234")
+			col = Color("191f2b")
+		elif col == INK2:
+			col = Color("25434b")
 		elif col == Color("101c30fa") or col == Color("09182cdb"):
-			col = Color("2b0d18f5")
-		if rim == EDGE:
-			rim = Color("af7843")
-	var bevel = 6.0
-	draw_rect(Rect2(r.position + Vector2(1, 5), r.size), Color("081221b5"))
-	for l in 3:
-		var outer = r.grow(-float(l) * 2)
-		var x = outer.position.x
-		var y = outer.position.y
-		var w = outer.size.x
-		var h = outer.size.y
-		var fill = [Color("30202a"), rim, col][l]
-		draw_rect(Rect2(x + bevel, y, w - 2 * bevel, h), fill)
-		draw_rect(Rect2(x, y + bevel, w, h - 2 * bevel), fill)
-		draw_rect(Rect2(x + 2, y + 2, w - 4, h - 4), fill)
-	draw_line(r.position + Vector2(8, 4), r.position + Vector2(r.size.x - 8, 4), rim.lightened(0.18), 2)
+			col = Color("18222cfa")
+	Metal.frame(self, r, col, rim)
 
 
 func art(k, r, fade = 1.0):
@@ -136,19 +151,47 @@ func btn(id, r, label, primary = false, enabled = true, sz = 21):
 	if enabled:
 		buttons[id] = r
 	var hot = r.has_point(mouse) and enabled
-	var color = Color("ffd878" if hot else "f4b740") if primary else (Color("324766") if hot else INK)
-	box(r, color if enabled else INK2, GOLD if hot or primary else EDGE)
-	if primary and enabled:
-		draw_rect(
-			Rect2(r.position + Vector2(6, 6), Vector2(r.size.x - 12, r.size.y * 0.35)), Color("fff8be42")
+	var tab = id.begins_with("tab") or id.begins_with("group") or id.begins_with("look")
+	var wood = id in ["modes", "heroes", "decks", "book", "settings", "help", "exit"] and r.size.x >= 200
+	if id == "next":
+		Metal.plaque(self, r, primary, hot, enabled, true, true)
+		var p = r.get_center() - Vector2(97, 0)
+		Metal.seal(self, p, 31., Color("16757c") if enabled else Color("394759"))
+		for i in [-1, 1]:
+			var a = p + Vector2(i * 6, 0)
+			draw_polyline(
+				PackedVector2Array([a + Vector2(-4, -8), a + Vector2(4, 0), a + Vector2(-4, 8)]),
+				CREAM if enabled else MUTED,
+				3.5,
+				true
+			)
+		r = r.grow_individual(-60, 0, 0, 0)
+	elif tab:
+		var c = Color("14616b") if primary else Color("34252c")
+		Metal.cut(self, r, 10, GOLD if primary or hot else EDGE.darkened(.28))
+		Metal.cut(self, r.grow(-2), 9, c.lightened(.11) if hot else c)
+		draw_line(
+			Vector2(r.position.x + 9, r.end.y - 5),
+			r.end - Vector2(9, 5),
+			Metal.TEAL if primary else EDGE.darkened(.36),
+			2.
 		)
+		if primary:
+			jewel(Vector2(r.get_center().x, r.end.y - 3), 6., Metal.TEAL)
+	else:
+		Metal.plaque(self, r, primary, hot, enabled, wood)
+	var cx = r.position.x
+	var cy = r.get_center().y + sz * .33 - 1
+	if r.size.x >= 170 and sz * label.length() > r.size.x - 18:
+		sz = mini(sz, maxi(15, floori((r.size.x - 18) / float(label.length()))))
+	mid(label, cx + 1, cy + 2, r.size.x, sz, Color("1c101ad9"), true)
 	mid(
 		label,
-		r.position.x,
-		r.get_center().y + sz * 0.34,
+		cx,
+		cy,
 		r.size.x,
 		sz,
-		(Color("3d2618") if primary else CREAM) if enabled else MUTED,
+		(Color("fff4c7") if primary or hot else CREAM) if enabled else MUTED,
 		true
 	)
 
@@ -158,24 +201,34 @@ func _draw():
 	buttons.clear()
 	mouse = m.touch.position if m.handheld else get_local_mouse_position()
 	g = m.g
+	var filters = active_filter()
+	for bar in [gallery_filter, deck_filter]:
+		bar.visible = bar == filters
+		if not bar.visible:
+			bar.menu = ""
 	if m.book:
-		gallery()
+		if artwork >= 0:
+			playmat()
+			draw_rect(Rect2(0, 0, 1600, 900), Color("080811b8"))
+			var panel = Rect2(500, 28, 600, 800)
+			box(panel.grow(6), INK, frame_color(artwork))
+			source_art(artwork, panel, 1.)
+			mid(C[artwork].n + "    ·    点击收起", 450, 875, 700, 22, CREAM)
+		else:
+			gallery()
+			gallery_filter.overlay(self)
 		return
 	if m.screen == "menu":
 		menu()
+		if filters == deck_filter:
+			deck_filter.overlay(self, m.profile.hero)
 	else:
 		battle()
-		if (
-			m.handheld
-			and m.touch.is_holding()
-			and not m.dragging
-			and not m.help
-			and not m.confirm
-			and g.winner < 0
-		):
-			var held_card = card_at(m.touch.origin)
-			if held_card >= 0:
-				inspect_hand(g.players[0].hand[held_card])
+		m.impact.edges(self)
+		if m.can_inspect():
+			m.feedback.draw_deal(self)
+			m.feedback.draw_banner(self)
+			draw_preview()
 		var age = m.tick - m.landed
 		if m.animals and age < .48:
 			draw_rect(Rect2(0, 0, 1600, 900), Color(.026, .038, .067, .8 * (1. - smoothstep(0., .48, age))))
@@ -185,23 +238,152 @@ func _draw():
 		prompt()
 
 
-func inspect_hand(k):
+const HOVER_DELAY = .5
+var pinned = {}
+var hovering = {}
+var hover_since = 0.
+var preview_since = 0.
+var showing = {}
+var dismissed = {}
+
+
+func subject_at(pos):
+	if button_at(pos) != "":
+		return {}
+	var i = card_at(pos)
+	if i >= 0:
+		return {"i": i, "k": g.players[0].hand[i]}
+	var z = m.cell(pos)
+	if z not in g.units and z in g.traps:
+		return {"z": z, "k": g.traps[z].k}
+	# The top of a model projects above its tile. Keep actual movement on the ground grid.
+	if z not in g.units:
+		for unit in g.units.values():
+			var offset = pos - m.board_c[unit.z]
+			var height = 1.02 if unit.k == 12 or unit.k in D.BUILDINGS else .82
+			if absf(offset.x) <= m.tile.x * .31 and offset.y < 0 and offset.y >= -m.tile.y * height:
+				z = unit.z
+				break
+	if z in g.units:
+		var u = g.units[z]
+		return {"z": z, "k": u.k, "id": u.id}
+	return {}
+
+
+func dismiss_preview():
+	dismissed = pinned
+	pinned = {}
+	hovering = {}
+	showing = {}
+
+
+func pin_preview(subject):
+	var close = pinned == subject
+	dismiss_preview()
+	if not close:
+		pinned = subject
+
+
+func preview_at(pos):
+	if not m.can_inspect() or m.dragging or m.pressed >= 0:
+		return {}
+	if not pinned.is_empty():
+		return pinned
+	if m.touch.active >= 0 or m.handheld:
+		if m.touch.is_holding() and m.touch.subject == subject_at(m.touch.origin):
+			return m.touch.subject
+		return {}
+	# A stationary cursor must not hide the handover when turns change.
+	if not m.feedback.banner_title(m).is_empty() and m.wait > 0:
+		return {}
+	var target = subject_at(pos)
+	if target == dismissed and not dismissed.is_empty():
+		return {}
+	dismissed = {}
+	if target.has("i") and g.side == 0 and m.feedback.progress(m.tick, target.i) < 1.:
+		return {}
+	if target != hovering:
+		hovering = target
+		hover_since = m.tick
+	if target.has("i") or m.tick - hover_since >= HOVER_DELAY:
+		return target
+	return {}
+
+
+func hero_portrait(unit, rect):
+	art(200 + unit.race, rect)
+
+
+func draw_preview():
+	var target = preview_at(mouse)
+	if target != showing:
+		showing = target
+		preview_since = m.tick
+	if target.is_empty():
+		return
+	var hand_card = target.has("i")
+	var k = target.k
+	var u = g.units.get(target.z) if target.has("id") else null
+	if target.has("id") and (u == null or u.id != target.id):
+		dismiss_preview()
+		return
+	var hero = u != null and k == 12
 	var d = C[k]
-	draw_rect(Rect2(0, 0, 1600, 900), Color("0c081486"))
-	box(Rect2(309, 104, 982, 535), Color("290d19"), GOLD)
-	full_card(k, Rect2(350, 145, 307, 454), true, 1., true)
-	txt(d.n, 705, 217, 40, CREAM)
-	txt(
-		D.RANKS[d.rank] + " · " + D.CATEGORIES[D.category(k)] + "   " + str(d.c) + " 能量",
-		705,
-		272,
-		26,
-		frame_color(k)
-	)
-	txt(D.info(k), 705, 325, 24, Color.WHITE)
-	draw_line(Vector2(705, 352), Vector2(1240, 352), EDGE, 1.5)
-	paragraph(d.desc, 705, 401, 527, 25, CREAM, 5)
-	txt("松开收起预览", 705, 587, 21, MUTED)
+	var tint = (BLUE if u.s == 0 else RED) if u else frame_color(k)
+	var brief = H.ALL[u.race].desc if hero else d.brief
+	var story = H.STORIES[u.race] if hero else d.story
+	var caption = ""
+	if u:
+		var role = H.ALL[u.race].skill if hero else D.CATEGORIES[D.category(k)]
+		if u.phantom:
+			role = "幻魂"
+			brief = "临时士兵，下一己方回合结束时消散。阵亡时不留下余魂。"
+		caption = ("我方" if u.s == 0 else "敌方") + "  ·  " + role
+		if d.ap > 0:
+			caption += "  ·  行动 %d/%d" % [u.ap, d.ap]
+	else:
+		caption = D.RANKS[d.rank] + "  ·  " + D.CATEGORIES[D.category(k)]
+		caption += "  ·  " + (H.ALL[d.race].race if d.race >= 0 else "通用")
+		if d.get("ap", 0) > 0:
+			caption += "  ·  行动 " + str(d.ap)
+	var center = Vector2(800, 385)
+	if hand_card:
+		if not m.handheld:
+			center.x = card_rect(target.i).get_center().x
+			center.y = 414
+	else:
+		var point = m.board_c[target.z]
+		center.x = point.x + (311 if point.x < 800 else -311)
+		center.y = clampf(point.y, 303, 409)
+	var zoom = 1. if m.touch.active >= 0 else lerpf(.91, 1., smoothstep(0., .105, m.tick - preview_since))
+	transform_card(center, 0, Vector2.ONE * zoom)
+	draw_texture_rect(shadow_map, Rect2(-316, -395, 632, 806), false, Color("030816ec"))
+	box(Rect2(-218, -278, 436, 556), Color("0b192f"), tint)
+	var face = Rect2(-204, -264, 408, 308)
+	if hero:
+		hero_portrait(u, face)
+		draw_texture_rect(gradient, face, false)
+		draw_rect(face, tint, false, 2)
+		badges(k, face, 1., u)
+	else:
+		full_card(k, face, true, 1., true, u)
+	mid(caption, -209, 78, 418, 18, tint)
+	card_text({"brief": brief, "story": story}, -192, 114, 384, 19)
+	var footer = ""
+	if m.touch.active >= 0:
+		footer = "松开收起"
+	elif not pinned.is_empty():
+		footer = "点击或按 Esc 收起"
+	elif hand_card:
+		footer = "点击选牌  ·  拖到目标出牌" if g.side == 0 else "对手行动中"
+		if g.side == 0 and d.c > g.players[0].energy:
+			footer = "还差 %d 点能量" % (d.c - g.players[0].energy)
+	else:
+		footer = "右键固定"
+	if hero and u.w >= 0:
+		footer = C[u.w].n + "  ·  " + footer
+	mid(footer, -201, 254, 402, 16, GOLD)
+	transform_card()
 
 
 func menu():
@@ -215,6 +397,12 @@ func portrait(s):
 	box(Rect2(x, 21, 334, 122), INK, GOLD if g.side == s else EDGE)
 	art(200 + a.race, Rect2(x + 10, 31, 100, 100))
 	draw_rect(Rect2(x + 10, 31, 100, 100), GOLD, false, 2)
+	var badge = Vector2(x + 109, 113)
+	Metal.seal(self, badge, 15., Color("155d99") if s == 0 else Color("9c2834"))
+	jewel(badge, 9., color)
+	draw_line(Vector2(x + 123, 121), Vector2(x + 313, 121), Color(color, .54 if g.side == s else .17), 2.)
+	if g.side == s:
+		jewel(Vector2(x + 218, 121), 5., color)
 	txt(H.ALL[a.race].name, x + 122, 61, 23, color, -1, false, true)
 	txt(H.ALL[a.race].race, x + 254, 58, 18, MUTED)
 	life_bar(a, Rect2(x + 126, 77, 190, 33), true)
@@ -264,6 +452,7 @@ func visible_life(u):
 
 
 func grid():
+	m.impact.sparks(self)
 	for effect in m.debris:
 		var t = (m.tick - effect[2]) / effect[3]
 		if t > .51:
@@ -393,17 +582,16 @@ func grid():
 
 func hand():
 	var p = g.players[0]
-	var over = card_at(mouse)
+	var over = -1 if m.handheld else card_at(mouse)
 	for i in p.hand.size():
+		if g.side == 0 and m.can_inspect() and m.feedback.progress(m.tick, i) < 1.:
+			continue
 		var k = p.hand[i]
 		var d = C[k]
 		var r = card_rect(i)
 		var hot = (over == i or m.chosen == i) and g.side == 0
 		if hot:
 			r.position.y -= 13
-		var x = r.position.x
-		var y = r.position.y
-		var w = r.size.x
 		var can = p.energy >= d.c
 		full_card(k, r, hot, 1. if can else .51, true)
 	if p.hand.is_empty():
@@ -415,18 +603,12 @@ func hand():
 
 
 func details():
-	var pos = m.cell(mouse)
-	var over = card_at(mouse)
-	var index = over if over >= 0 and not m.dragging else m.chosen
+	var pos = m.cell(mouse) if not m.handheld or m.dragging else -1
+	var index = m.chosen
 	var x = 1248
 	if index >= 0:
 		var k = g.players[0].hand[index]
 		var d = C[k]
-		box(Rect2(x, 202, 332, 416), INK, frame_color(k))
-		full_card(k, Rect2(x + 94, 217, 144, 185), true)
-		mid(D.RANKS[d.rank] + "  ·  " + d.trait + "  ·  " + str(d.c) + " 能量", x, 432, 332, 18, frame_color(k))
-		mid(D.info(k), x, 461, 332, 16, Color.WHITE)
-		paragraph(d.desc, x + 14, 491, 303, 16, CREAM, 5)
 		var status = "点击或拖动至目标格"
 		if d.c > g.players[0].energy:
 			status = "能量不足"
@@ -436,7 +618,24 @@ func details():
 			status = "出牌后剩余能量 " + str(g.players[0].energy - d.c)
 		if m.anchor >= 0:
 			status = "选择维修目标" if k == 47 else "再点金框选择落点"
-		mid(status, x, 602, 332, 17, BLUE)
+		if m.handheld:
+			box(Rect2(x, 202, 332, 116), INK, frame_color(k))
+			mid(d.n + "  ·  已选中", x, 237, 332, 20, CREAM)
+			mid(status, x, 270, 332, 18, BLUE)
+			mid("长按手牌查看详情", x, 300, 332, 16, MUTED)
+		else:
+			box(Rect2(x, 202, 332, 416), INK, frame_color(k))
+			full_card(k, Rect2(x + 94, 217, 144, 185), true)
+			mid(
+				D.RANKS[d.rank] + "  ·  " + D.CATEGORIES[D.category(k)] + "  ·  " + d.trait,
+				x,
+				435,
+				332,
+				18,
+				frame_color(k)
+			)
+			card_text(d, x + 14, 471, 304, 15)
+			mid(status, x, 602, 332, 17, BLUE)
 		return
 	if pos in g.traps and not g.units.has(pos):
 		var trap = g.traps[pos]
@@ -449,17 +648,26 @@ func details():
 			22,
 			BLUE if trap.s == 0 else RED
 		)
-		paragraph(C[trap.k].desc, x + 13, 245, 305, 15, CREAM, 2)
+		paragraph(C[trap.k].brief, x + 13, 245, 305, 15, CREAM, 2)
 		return
-	var z = pos if pos in g.units else m.focused
+	var z = m.focused
 	if z in g.units:
 		var u = g.units[z]
 		var d = g.weapon(u)
 		var t = C[u.k]
 		var top = 202 if g.heroes[1].w >= 0 else 149
 		box(Rect2(x, top, 332, 232), INK)
-		txt(t.n, x + 16, top + 33, 20, BLUE if u.s == 0 else RED, -1, false, true)
-		txt("生命 %d/%d   行动 %d/%d" % [u.hp, g.maxhp(u), u.ap, t.ap], x + 118, top + 33, 17)
+		txt(
+			H.ALL[u.race].name if u.k == 12 else t.n,
+			x + 16,
+			top + 33,
+			18,
+			BLUE if u.s == 0 else RED,
+			-1,
+			false,
+			true
+		)
+		txt("生命 %d/%d   行动 %d/%d" % [visible_life(u), g.maxhp(u), u.ap, t.ap], x + 126, top + 33, 16)
 		mid(
 			"攻击 %d     射程 %s     已攻击 %d 次" % [d.atk + u.bonus, "2–4" if u.k == 32 else str(d.r), u.used],
 			x,
@@ -469,16 +677,22 @@ func details():
 			CREAM,
 			true
 		)
-		var hint = (
-			("临时士兵，下一己方回合结束消散，不会产生余魂。" if u.phantom else t.desc)
-			if u.slow == 0
-			else "下回合少 " + str(u.slow) + " 行动点"
-		)
+		var hint = "长按棋子查看卡牌" if m.handheld else "右键或悬停棋子查看卡牌"
+		if u.phantom:
+			hint = "临时士兵，下一己方回合结束消散。"
+		elif u.slow:
+			hint = "下回合少 " + str(u.slow) + " 行动点"
+		elif u.k == 12:
+			hint = H.ALL[u.race].skill + "  ·  " + H.ALL[u.race].desc
+		elif u.k in D.BUILDINGS and not t.ap:
+			hint = "固定建筑  ·  " + hint
 		if pos in m.marks:
 			hint = "攻击消耗 1 行动点，伤害见目标格"
 		elif pos in m.focus_path:
 			hint = "移动 %d 格   ·   剩余 %d 行动点" % [m.focus_path[pos].size(), u.ap - m.focus_path[pos].size()]
-		paragraph(hint, x + 15, top + 101, 303, 16, GOLD, 5)
+		paragraph(hint, x + 15, top + 101, 303, 16, GOLD, 3)
+		if u.k == 12:
+			mid("长按棋子查看卡牌" if m.handheld else "右键或悬停棋子查看卡牌", x, top + 173, 332, 16, MUTED)
 		var flags = status_labels(u)
 		mid(" · ".join(flags.slice(0, 4)), x, top + 217, 332, 16, BLUE)
 
@@ -498,13 +712,12 @@ func battle():
 		+ "    ·    "
 		+ (g.MODES[m.strategy] if m.strategy != 2 else "远征 %d / 3" % (m.stage + 1))
 	)
-	box(Rect2(646, 14, 308, 48), INK)
+	Metal.plaque(self, Rect2(646, 14, 308, 48), false, false, true, true, true)
 	mid(stamp, 646, 46, 308, 19, GOLD, true)
 	portrait(0)
 	portrait(1)
 	hand()
-	var p = g.players[0]
-	box(Rect2(19, 624, 312, 69), INK)
+	Metal.plaque(self, Rect2(19, 624, 312, 69), false, false, true, false, true)
 	mid(
 		"第 %d 回合   ·   " % g.players[g.side].round + ("我方行动" if g.side == 0 else "敌方行动"),
 		19,
@@ -514,16 +727,8 @@ func battle():
 		BLUE if g.side == 0 else RED,
 		true
 	)
-	box(Rect2(19, 709, 312, 169), INK)
 	var u = g.units.get(m.focused, g.heroes[0])
-	if u.s != 0:
-		u = g.heroes[0]
-	for j in 2:
-		art(114 + j, Rect2(36, 724 + j * 54, 46, 46))
-		txt("能量" if j == 0 else "行动点", 96, 756 + j * 54, 22, CREAM, -1, false, true)
-		var spec = "%d / %d" % [p.energy, p.cap] if j == 0 else "%d / %d" % [u.ap, C[u.k].ap]
-		txt(spec, 217, 756 + j * 54, 24, BLUE if j == 0 else GOLD, -1, false, true)
-	mid("牌库 %d    ·    手牌 %d / 8" % [p.pile.size(), p.hand.size()], 20, 860, 312, 18, MUTED)
+	m.feedback.resources(self, u if u.s == 0 else g.heroes[0])
 	details()
 	abilities()
 	if g.side == 0 and g.winner < 0 and m.wait <= 0:
@@ -575,7 +780,13 @@ func battle():
 		buttons.clear()
 		draw_rect(Rect2(0, 0, 1600, 900), Color("060e20b6"))
 		box(Rect2(452, 215, 696, 469), INK, GOLD)
-		art(200 + g.heroes[g.winner].race, Rect2(730, 249, 140, 140))
+		var side_color = Color("0c676a" if g.winner == 0 else "882a30")
+		for sign0 in [-1, 1]:
+			Metal.pennant(self, Vector2(800 + sign0 * 231, 211), Vector2(84, 167), side_color)
+			jewel(Vector2(800 + sign0 * 231, 289), 18., GOLD)
+		Metal.seal(self, Vector2(800, 311), 99, side_color)
+		art(200 + g.heroes[g.winner].race, Rect2(734, 245, 132, 132))
+		draw_rect(Rect2(734, 245, 132, 132), GOLD, false, 2.)
 		mid(
 			("远征通关" if m.strategy == 2 and m.stage == 2 else "战斗胜利") if g.winner == 0 else "战斗失利",
 			452,
@@ -599,6 +810,8 @@ func prompt():
 	buttons.clear()
 	draw_rect(Rect2(0, 0, 1600, 900), Color("091123bb"))
 	box(Rect2(515, 326, 570, 248), INK, GOLD)
+	Metal.seal(self, Vector2(800, 326), 34, Color("8f3128"))
+	mid("!", 769, 337, 62, 32, GOLD)
 	mid("退出当前对战？本局进度将丢失", 515, 411, 570, 29, CREAM, true)
 	btn("leave", Rect2(561, 466, 209, 66), "主菜单")
 	btn("stay", Rect2(825, 466, 209, 66), "继续战斗", true)
@@ -608,6 +821,14 @@ func rules():
 	buttons.clear()
 	draw_rect(Rect2(0, 0, 1600, 900), Color("061021cd"))
 	box(Rect2(262, 81, 1076, 738), INK, GOLD)
+	for x in [264, 1336]:
+		draw_rect(Rect2(x - 11, 74, 22, 747), Color("683b27"))
+		draw_rect(Rect2(x - 6, 75, 6, 747), Color("a6693c"))
+		for y in [81, 816]:
+			Metal.cut(self, Rect2(x - 20, y - 18, 40, 35), 8, GOLD)
+			Metal.cut(self, Rect2(x - 17, y - 15, 34, 30), 6, Metal.OXIDE)
+			jewel(Vector2(x, y), 10., GOLD)
+	Metal.trim_line(self, 185, 336, 928, EDGE)
 	mid("战 场 手 册", 262, 161, 1076, 42, GOLD, true)
 	var lines = [
 		["目标", "蓝方在左，击败右侧红方英雄获胜。点击英雄或士兵查看可用行动。"],
@@ -618,14 +839,15 @@ func rules():
 		["行动", "新兵下回合行动，冲锋例外。点箭塔可手动射击。能量每回合回满并成长。"],
 		["补牌", "每回合抽两张，最多八张，超出的弃置。空牌库继续抽牌会受到递增伤害。"],
 		(
-			["触摸", "长按手牌看大图。点牌再点目标，或拖动出牌。再点同一张牌取消。"]
+			["触摸", "长按手牌或棋子看详情，松开收起。轻点选牌，再点目标或直接拖放。"]
 			if m.handheld
-			else ["快捷键", "E 强化 / 击退   R 回影   右键取消   空格结束回合   F11 全屏"]
+			else ["快捷键", "悬停看牌，右键棋子固定详情。Esc 取消，E 强化，R 回影，空格结束回合。"]
 		)
 	]
 	for j in lines.size():
 		var y = 235 + j * 62
-		txt(lines[j][0], 317, y, 22, BLUE, -1, false, true)
+		Metal.cut(self, Rect2(298, y - 32, 108, 44), 9, Color("195059"))
+		mid(lines[j][0], 298, y, 108, 21, CREAM)
 		txt(lines[j][1], 428, y, 21)
 	mid(
 		(
@@ -648,15 +870,21 @@ const FOLIOS = [
 	preload("res://assets/folio2.png"),
 	preload("res://assets/folio3.png"),
 	preload("res://assets/folio4.png"),
-	preload("res://assets/folio5.png")
+	preload("res://assets/folio5.png"),
+	preload("res://assets/folio6.png"),
+	preload("res://assets/folio7.png"),
+	preload("res://assets/folio8.png"),
+	preload("res://assets/folio9.png"),
+	preload("res://assets/folio10.png")
 ]
 var explain = false
-var rank_pick = -1
-var race_pick = -2
+var full_rules = false
+const FilterBar = preload("res://src/ui/card_filter.gd")
+var artwork = -1
+var gallery_filter = FilterBar.new()
+var deck_filter = FilterBar.new()
 var gallery_start = 0
-var grade = -1
 var editor_start = 0
-var only_class = false
 var gradient
 var gleam
 var shadow_map
@@ -693,10 +921,9 @@ func frame_color(k):
 
 func source_art(k, r, fade):
 	var i = D.FOLIO.find(k)
-	var first = i < 8
-	var tex = FOLIOS[0] if first else FOLIOS[1 + int((i - 8) / 16)]
-	var j = i if first else (i - 8) % 16
-	var size = tex.get_size() / Vector2(4, 2 if first else 4)
+	var tex = FOLIOS[int(i / 8)]
+	var j = i % 8
+	var size = tex.get_size() / Vector2(4, 2)
 	var cell = Rect2(Vector2(j % 4, int(j / 4)) * size, size).grow(-5)
 	var ratio = minf(cell.size.x / r.size.x, cell.size.y / r.size.y)
 	var src = Rect2(cell.position + (cell.size - r.size * ratio) * Vector2(.50, .27), r.size * ratio)
@@ -725,6 +952,33 @@ func paragraph(s, x, y, w, sz, col, lines = 4):
 		n += 1
 
 
+# Keep the second line readable when a sentence would wrap by only a few characters.
+func card_lines(s, width, font_size):
+	if bold.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x <= width:
+		return [s]
+	var limit = floori((width - 1.) / font_size)
+	var split = clampi(ceili(s.length() * .5), 1, limit)
+	for i in range(maxi(s.length() - limit, 1), mini(s.length(), limit + 1)):
+		if s[i - 1] in "。，、！？" and abs(i - s.length() * .5) <= 5:
+			split = i
+			break
+	if s[split] in "。，、！？":
+		split += 1 if split < limit else -1
+	return [s.left(split), s.substr(split)]
+
+
+func card_text(d, x, y, width, font_size):
+	var lines = card_lines(d.brief, width, font_size)
+	for i in lines.size():
+		txt(lines[i], x, y + (font_size + 6) * (i + 1 - lines.size() * .5), font_size, CREAM)
+	var line = y + 2 * font_size + 8
+	draw_line(Vector2(x + 8, line), Vector2(x + width - 8, line), EDGE)
+	jewel(Vector2(x + width * .5, line), 5, GOLD)
+	lines = card_lines(d.story, width, font_size - 1)
+	for i in lines.size():
+		txt(lines[i], x, line + (font_size + 5) * (i + 2 - lines.size() * .5) + 4, font_size - 1, MUTED)
+
+
 func jewel(p, sz, col):
 	draw_colored_polygon(
 		PackedVector2Array(
@@ -748,10 +1002,10 @@ func jewel(p, sz, col):
 		),
 		col.lightened(.22)
 	)
-	draw_line(p + Vector2.UP * sz, p + Vector2.LEFT * sz * .77, Color("fff4c9"), 1.3, true)
+	draw_line(p + Vector2.UP * sz, p + Vector2.LEFT * sz * .77, Color(Color("fff4c9"), col.a), 1.3, true)
 
 
-func full_card(k, r, focus = false, fade = 1.0, stats = false):
+func full_card(k, r, focus = false, fade = 1.0, stats = false, unit = null):
 	var d = C[k]
 	var rank = d.rank
 	var tint = frame_color(k)
@@ -875,7 +1129,7 @@ func full_card(k, r, focus = false, fade = 1.0, stats = false):
 					if absf(pt.x - center.x) < w * .5 - 6 and absf(pt.y - center.y) < h * .5 - 6:
 						continue
 					draw_circle(pt, 2.8 - n * .09, Color(tint.lightened(.5), .9 - .034 * n))
-	badges(k, r, fade)
+	badges(k, r, fade, unit)
 	if focus:
 		draw_line(Vector2(x + 12, end.y + 4), Vector2(end.x - 12, end.y + 4), GOLD, 2.5)
 
@@ -891,38 +1145,46 @@ func short_stats(k):
 
 func book_click(pos):
 	var id = button_at(pos)
+	if gallery_filter.handle(id):
+		return
 	if id == "back":
 		m.book = false
+	elif id == "artwork":
+		artwork = m.entry
 	elif id == "explain":
 		explain = not explain
+		full_rules = false
+	elif id == "full_rules":
+		full_rules = not full_rules
+		explain = false
 	elif id.begins_with("item"):
 		m.entry = int(id.substr(4))
 		explain = false
+		full_rules = false
 	elif id == "pgprev":
 		gallery_start = maxi(0, gallery_start - 18)
 	elif id == "pgnext":
 		gallery_start += 18
+	elif id == "resetbook":
+		m.group = 0
+		gallery_filter.reset()
+	elif id.begins_with("tab"):
+		m.group = int(id.substr(3))
+		reset_gallery()
 	else:
-		if id == "rank":
-			rank_pick = (rank_pick + 2) % 6 - 1
-		elif id == "racefilter":
-			race_pick = (race_pick + 3) % 10 - 2
-		elif id == "resetbook":
-			rank_pick = -1
-			race_pick = -2
-			m.group = 0
-		elif id.begins_with("tab"):
-			m.group = int(id.substr(3))
-		else:
-			return
-		gallery_start = 0
-		explain = false
-		m.entry = -1
+		return
 	m.tone(0)
 
 
 func gallery():
 	playmat()
+	# Recess the folio leaves to keep the art clear of the binding.
+	box(Rect2(34, 195, 1061, 635), Color("131721cc"), EDGE)
+	for i in 6:
+		var p = Vector2(1104, 243 + i * 104)
+		draw_line(p - Vector2(19, 0), p + Vector2(18, 0), Metal.INSET, 10)
+		draw_line(p - Vector2(19, 2), p + Vector2(18, -2), EDGE, 5)
+		draw_line(p - Vector2(19, 4), p + Vector2(18, -4), GOLD, 1)
 	txt("卡 牌 图 鉴", 55, 83, 38, GOLD)
 	txt("88 种卡牌     /     八族职业牌 56 种", 56, 123, 18, MUTED)
 	btn("back", Rect2(1398, 47, 152, 55), "返回   Esc", false, true, 19)
@@ -935,59 +1197,41 @@ func gallery():
 			true,
 			20
 		)
-	btn(
-		"racefilter",
-		Rect2(53, 143, 205, 45),
-		("全部种族" if race_pick == -2 else ("通用牌" if race_pick == -1 else H.ALL[race_pick].race)) + "    ›",
-		false,
-		true,
-		18
-	)
-	btn(
-		"rank",
-		Rect2(269, 143, 187, 45),
-		("全部稀有度" if rank_pick < 0 else D.RANKS[rank_pick]) + "    ›",
-		false,
-		true,
-		18
-	)
-	btn("resetbook", Rect2(468, 143, 112, 45), "重置", false, true, 17)
-	var src = D.LIST if m.group == 0 else D.GROUPS[m.group - 1]
-	var cards = src.filter(
-		func(k):
-			return (race_pick == -2 or C[k].race == race_pick) and (rank_pick < 0 or C[k].rank == rank_pick)
-	)
+	btn("resetbook", Rect2(1152, 47, 158, 55), "清空筛选", false, true, 19)
+	gallery_filter.bar(self)
+	var cards = gallery_filter.cards(m.group)
 	if gallery_start >= cards.size():
 		gallery_start = 0
 	var view = cards.slice(gallery_start, gallery_start + 18)
 	if view.is_empty():
-		mid("当前筛选没有卡牌，点击重置查看全部", 0, 430, 1600, 24, MUTED)
+		mid("没有匹配的卡牌，取消某一项条件或清空筛选", 0, 430, 1600, 24, MUTED)
 		return
 	if m.entry not in view:
 		m.entry = view[0]
 	var active = m.entry
 	for j in view.size():
 		var k = view[j]
-		var r = Rect2(54 + j % 6 * 176, 213 + int(j / 6) * 215, 151, 194)
+		var r = Rect2(54 + j % 6 * 176, 207 + int(j / 6) * 211, 151, 188)
 		buttons["item" + str(k)] = r
 		if r.has_point(mouse):
 			active = k
 		full_card(k, r, k == m.entry or r.has_point(mouse), 1., true)
-	btn("pgprev", Rect2(855, 143, 65, 45), "‹", false, gallery_start > 0, 26)
-	mid("%d / %d" % [int(gallery_start / 18) + 1, ceili(cards.size() / 18.)], 923, 174, 94, 20, CREAM)
-	btn("pgnext", Rect2(1021, 143, 65, 45), "›", false, gallery_start + 18 < cards.size(), 26)
+	btn("pgprev", Rect2(842, 836, 65, 45), "‹", false, gallery_start > 0, 26)
+	mid("%d / %d" % [int(gallery_start / 18) + 1, ceili(cards.size() / 18.)], 916, 865, 94, 20, CREAM)
+	btn("pgnext", Rect2(1015, 836, 65, 45), "›", false, gallery_start + 18 < cards.size(), 26)
 	mid(
-		("共 %d 种    ·    点卡牌查看详情" if m.handheld else "共 %d 种    ·    悬停预览，点击固定") % cards.size(),
+		("共 %d 种    ·    点卡牌看详情，点右侧大图看原画" if m.handheld else "共 %d 种    ·    点击固定，点右侧大图看原画") % cards.size(),
 		46,
-		875,
-		1032,
+		866,
+		728,
 		18,
 		MUTED
 	)
 	var d = C[active]
 	var col = frame_color(active)
 	box(Rect2(1114, 134, 436, 737), Color("101c30fa"), col.darkened(.24))
-	full_card(active, Rect2(1200, 171, 264, 377), true, 1., true)
+	buttons["artwork"] = Rect2(1200, 171, 264, 377)
+	full_card(active, buttons.artwork, true, 1., true)
 	var race = H.ALL[d.race].race + " · " + d.trait if d.race >= 0 else "通用"
 	mid(
 		(
@@ -996,7 +1240,8 @@ func gallery():
 			+ D.CATEGORIES[D.category(active)]
 			+ "    "
 			+ race
-			+ "    限 "
+			+ ("  行动 " + str(d.ap) if d.get("ap", 0) else "")
+			+ "  限 "
 			+ str(D.cap(active))
 			+ " 张"
 		),
@@ -1006,10 +1251,21 @@ func gallery():
 		18,
 		col
 	)
-	mid(D.info(active), 1115, 625, 434, 18, Color.WHITE)
+	if full_rules or (explain and d.race >= 0):
+		mid(D.info(active), 1115, 625, 434, 18, Color.WHITE)
+		paragraph(D.SYNERGY[d.race] if explain else d.desc, 1143, 659, 378, 17, CREAM, 5)
+	else:
+		card_text(d, 1143, 635, 378, 18)
+	btn(
+		"full_rules",
+		Rect2(1147, 767, 180 if d.race >= 0 else 368, 43),
+		"返回卡面" if full_rules else "详细规则",
+		full_rules,
+		true,
+		17
+	)
 	if d.race >= 0:
-		btn("explain", Rect2(1148, 779, 368, 37), "查看卡牌效果" if explain else "查看本族机制   ›", false, true, 16)
-	paragraph(D.SYNERGY[d.race] if explain and d.race >= 0 else d.desc, 1143, 663, 378, 17, CREAM, 5)
+		btn("explain", Rect2(1335, 767, 180, 43), "返回卡面" if explain else "本族机制", explain, true, 17)
 	var decks = []
 	for j in D.PRESETS:
 		if j >= 4 and d.race >= 0 and int((j - 4) / 2) != d.race:
@@ -1131,12 +1387,13 @@ func unit_bar(u, selected):
 	if u.slow > 0:
 		draw_circle(p + Vector2(w * .46, 0), 6, BLUE)
 	life_bar(u, r, false)
-	if u.s == g.side and u.hp > 0:
-		for i in u.ap:
+	if u.s == g.side and visible_life(u) > 0:
+		for i in C[u.k].ap:
 			var px = r.position.x + 6 + 10 * i
 			var py = r.end.y + 5
+			var light = m.feedback.brightness(u.id, i, u.ap, m.tick)
 			draw_rect(Rect2(px - 4, py - 2, 9, 6), INK)
-			draw_rect(Rect2(px - 3, py - 1, 7, 4), GOLD)
+			draw_rect(Rect2(px - 3, py - 1, 7, 4), INK2.lerp(GOLD, light))
 	if visible_life(u) > 0 and (h or selected or u.id in vitals):
 		var pos = Vector2(r.end.x, r.get_center().y)
 		draw_circle(pos, 12.4, INK)
@@ -1188,8 +1445,8 @@ func life_bar(u, r, large):
 		if dt > 0. and dt < .69:
 			var px = x + (amount if healing else pending)
 			draw_line(Vector2(px, y - 2), Vector2(px, y + h + 2), Color(Color.WHITE, 1. - dt), 3.)
-		if u.hp > 0 and u.hp <= cap * .25:
-			draw_rect(r.grow(1.), Color(RED, .56 + .32 * sin(6. * m.tick)), false, 2.)
+		if visible_life(u) > 0 and visible_life(u) <= cap * .25:
+			draw_rect(r.grow(1.), Color(RED, .56 + .16 * m.profile.flash * sin(5. * m.tick)), false, 2.)
 	var divs = ceili(cap / 5.) if gold else mini(cap, 8)
 	for j in range(1, divs):
 		draw_line(
@@ -1200,7 +1457,8 @@ func life_bar(u, r, large):
 		)
 	if large:
 		var label = str(visible_life(u)) + " / " + str(cap)
-		mid(label, x + 1, y + 26, w, 22, INK, true)
+		for d in [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, -1), Vector2(1, 1)]:
+			mid(label, x + d.x, y + 24 + d.y, w, 22, INK, true)
 		mid(label, x, y + 24, w, 22, Color.WHITE, true)
 	elif gold:
 		var p = Vector2(x - 3, y + h * .5)
@@ -1222,6 +1480,10 @@ func draw_chips(fx, r, big, cap):
 		return
 	var count = clampi(7 + absi(fx.after - fx.before) * 2, 10, 19) + (9 if big else 0)
 	var scale = 1.32 if big else 1.
+	if not fx.healing and fx.unit.k == 12:
+		var severity = pow(1. - clampf(fx.after / float(cap), 0., 1.), 2.)
+		count += roundi(18 * severity)
+		scale *= 1. + .37 * severity
 	for i in count:
 		var seed0 = fx.seed + i * 1.0
 		var a = fposmod(seed0 * .618034, 1.)
@@ -1263,9 +1525,10 @@ func abilities():
 	if g.side == 0:
 		buttons["skill"] = r
 	box(r, INK2 if hovered else INK, GOLD if hovered or m.casting == "skill" else EDGE)
-	art(200 + race, Rect2(28, r.position.y + 8, 57, 57), 1. if enabled else .64)
-	txt(spec.skill, 96, r.position.y + 33, 20, CREAM if enabled else MUTED)
-	txt("轻触施放" if m.handheld else "Q  ·  英雄技能", 96, r.position.y + 57, 15, BLUE)
+	Metal.seal(self, Vector2(60, r.position.y + 37), 42, Color(spec.hue))
+	art(200 + race, Rect2(34, r.position.y + 11, 52, 52), 1. if enabled else .64)
+	txt(spec.skill, 109, r.position.y + 33, 20, CREAM if enabled else MUTED)
+	txt("轻触施放" if m.handheld else "Q  ·  英雄技能", 109, r.position.y + 57, 15, BLUE)
 	mid(
 		"冷却 " + str(n) if n > 0 else str(H.COST) + " 能量",
 		225,
@@ -1327,11 +1590,20 @@ func legend_number(s, p, sz):
 	draw_string(bold, pt, str(s), HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color("fff8e1"))
 
 
+# Medallions use their own coordinates inside both the flying and enlarged card.
+var card_transform = Transform2D.IDENTITY
+
+
+func transform_card(pos = Vector2.ZERO, angle = 0., factor = Vector2.ONE):
+	card_transform = Transform2D(angle, factor, 0., pos)
+	draw_set_transform_matrix(card_transform)
+
+
 func medallion(kind, value, p, r):
 	if kind == "":
 		return
 	var scale0 = r / 16.
-	draw_set_transform(p, 0, Vector2.ONE * scale0)
+	draw_set_transform_matrix(card_transform * Transform2D(0., Vector2.ONE * scale0, 0., p))
 	var body = []
 	match kind:
 		"buff":
@@ -1450,12 +1722,12 @@ func medallion(kind, value, p, r):
 			draw_line(d * (10 + a), d * (15 + a), GOLD, 2, true)
 	else:
 		emblem(Vector2.ZERO, 14, Color("19489b"))
-	draw_set_transform(Vector2.ZERO)
+	draw_set_transform_matrix(card_transform)
 	var sz = roundi((18 if str(value).length() == 1 else 14) * scale0)
 	legend_number(value, p, maxi(12, sz))
 
 
-func badges(k, r, fade):
+func badges(k, r, fade, unit = null):
 	var d = C[k]
 	var big = r.size.x >= 192
 	var rad = clampf(minf(r.size.x * .119, r.size.y * .079), 11.5, 22.)
@@ -1463,13 +1735,25 @@ func badges(k, r, fade):
 	var w = r.size.x
 	var y = r.end.y - rad - 6.
 	var spec = D.insignia(k)
-	var fs = mini(27 if big else 18, int((w - 8) / maxi(4, d.n.length())))
+	var title = d.n
+	if unit:
+		var weapon = g.weapon(unit)
+		spec[1] = str(visible_life(unit))
+		if weapon.atk:
+			spec[2] = "2–4" if k == 32 else str(weapon.r)
+			spec[4] = str(weapon.atk + unit.bonus)
+		if k == 12:
+			title = H.ALL[unit.race].name
+		elif unit.phantom:
+			title = "幻魂"
+	var fs = mini(27 if big else 18, int((w - 8) / maxi(4, title.length())))
 	var name_y = y - rad - (11 if big else 6)
 	var pos = Vector2(x + rad + 5, r.position.y + rad + 5)
-	emblem(pos, rad + .6, Color("13459c"))
-	legend_number(d.c, pos, int(rad * 1.28))
-	mid(d.n, x + 1, name_y + 2, w, fs, Color("110817"))
-	mid(d.n, x, name_y, w, fs, CREAM)
+	if k != 12 and not (unit and unit.phantom):
+		emblem(pos, rad + .6, Color("13459c"))
+		legend_number(d.c, pos, int(rad * 1.28))
+	mid(title, x + 1, name_y + 2, w, fs, Color("110817"))
+	mid(title, x, name_y, w, fs, CREAM)
 	medallion(spec[0], spec[1], Vector2(x + rad + 7, y), rad)
 	if spec[2] != "":
 		medallion("range", spec[2], Vector2(x + w * .5, y), rad * .94)
@@ -1485,7 +1769,8 @@ var fabric = false
 func playmat():
 	fabric = true
 	draw_texture_rect(TABLE, Rect2(0, 0, 1600, 900), false)
-	draw_rect(Rect2(0, 0, 1600, 900), Color("26081959"))
+	draw_rect(Rect2(0, 0, 1600, 900), Color("09162197"))
+	draw_texture_rect(shadow_map, Rect2(-90, -320, 1780, 1110), false, Color("4865883a"))
 	for n in [9, 14]:
 		draw_rect(
 			Rect2(n, n, 1600 - 2 * n, 900 - 2 * n),

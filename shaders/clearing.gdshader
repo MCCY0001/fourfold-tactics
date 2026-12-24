@@ -34,7 +34,15 @@ void fragment(){
  float t=wind;
  // Use the anchored landscape UVs on the high terrace and lower riverbank.
  vec2 sampler_uv=1.0-abs(1.0-abs(uv));
- vec3 col=texture(meadow,sampler_uv).rgb;
+ vec2 edges=abs(coords)-bounds;
+ float outside=max(edges.x,edges.y);
+ float depth_haze=smoothstep(.32,2.6,outside);
+ vec3 col=texture(meadow,sampler_uv,depth_haze*1.25).rgb;
+ // Keep the distant landscape subordinate to the carved miniature.
+ col*=1.-depth_haze*.26;
+ vec3 bounce=biome==0?vec3(.12,.20,.045):(biome==1?vec3(.32,.52,.70):(biome==2?vec3(.49,.20,.06):vec3(.21,.095,.37)));
+ col=mix(col,bounce,depth_haze*.19);
+ col*=1.-.38*smoothstep(-.12,.24,outside)*(1.-smoothstep(.37,1.65,outside));
  vec2 v=vec2(uv.x,uv.y);
  // Animated specular trails, falling foam and light on the water.
  float pulse=.85+.1*sin(t*2.1);
@@ -74,28 +82,37 @@ void fragment(){
  vec2 q=coords/step_size+4.5;
  vec2 tile=floor(q);
  vec2 local=fract(q);
- float grass=smoothstep(.0,.085,col.g-col.r+.04);
+ float grain=rand2(floor(coords*24.));
+ float stone=rand2(tile);
+ float edge_fade=smoothstep(-.57,-.04,outside);
+ float edge_width=max(.006, fwidth(q.x)*.6 + fwidth(q.y)*.28);
  vec2 d=min(local,1.-local);
  float bar=min(d.x,d.y);
- float line=(1.-smoothstep(.003,.019,bar));
+ float line=1.-smoothstep(.003,edge_width+.012,bar);
+ float bevel=smoothstep(.012,.022,bar)*(1.-smoothstep(.022,.036,bar));
+ float facing=(local.x<.5 && d.x<d.y || local.y>.5 && d.y<=d.x)?1.:-1.;
  float vertex_mark=1.-smoothstep(.019,.045,length(d));
  if (abs(elevation)<.001 && grid_alpha>=0. && abs(coords.x)<bounds.x && abs(coords.y)<bounds.y) {
-  float a=grid_alpha+.13*focus;
+  float a=grid_alpha+.11*focus;
+  col=mix(col,bounce,.1+edge_fade*(.05+.07*grain));
+  col*=.97+stone*.04+grain*.017;
+  col+=vec3(.31,.28,.19)*bevel*facing*a*.44;
   bool boulder=texture(rocks,(tile+.5)/9.).r>.5;
   if (boulder){
    vec2 delta=local-vec2(.57,.59);
    col*=1.-.56*(1.-smoothstep(.23,.52,length(delta)));
   }
   col*=1.-(0.028+0.028*focus)*mod(tile.x+tile.y,2.);
-  col=mix(col,biome==3?vec3(.83,.81,1.):vec3(.095,.112,.085),line*a);
-  col=mix(col,vec3(.98,.96,.606),vertex_mark*(.56+focus*.29));
+  col=mix(col,biome==3?vec3(.83,.81,1.):vec3(.095,.112,.085),line*a*(1.-.46*edge_fade));
+  col=mix(col,vec3(.98,.96,.606),vertex_mark*(.24+focus*.32));
   vec4 flags=texture(mask,(tile+.5)/9.);
   if(flags.a>.005) {
    float rim=1.-smoothstep(.009,.029,bar);
    float corners=(1.-smoothstep(.095,.205,max(d.x,d.y)))*rim;
-   col=mix(col,flags.rgb,flags.a*(.8+.12*pulse));
+   col=mix(col,flags.rgb,flags.a*(.49+.19*pulse)*(.82+.18*smoothstep(.0,.28,bar)));
    col=mix(col,mix(flags.rgb,vec3(1.),.26),rim*.79+corners*.21);
    col+=vec3(.47,.38,.19)*corners;
+   col+=flags.rgb*.09*(1.-smoothstep(.02,.15,bar));
   }
  }
  if (abs(elevation)<.001 && grid_alpha>=0. && abs(coords.x)<bounds.x+.07 && abs(coords.y)<bounds.y+.07) {

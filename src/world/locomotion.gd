@@ -1,0 +1,300 @@
+extends RefCounted
+## Sample in continuous route time, independent of frame rate. Each segment
+## has equal cost; wheels integrate world distance instead of animation time.
+const Devices = preload("res://src/world/board_devices.gd")
+# Playback is measured in seconds per traversed cell, including diagonal
+# steps. Keep this data out of battle.gd so it cannot affect movement cost.
+const HERO_SECONDS = [.28, .34, .24, .30, .33, .22, .36, .25]
+const ARMY_SECONDS = {
+	4: .32,
+	5: .26,
+	6: .20,
+	7: .21,
+	8: .29,
+	30: .25,
+	31: .30,
+	32: .40,
+	42: .33,
+	46: .30,
+	47: .32,
+	50: .39,
+	55: .23,
+	58: .25,
+	60: .31,
+	61: .18,
+	66: .35,
+	67: .29,
+	73: .21,
+	76: .22,
+	78: .37,
+	82: .27,
+	84: .32,
+	87: .25,
+}
+const PHANTOM_SECONDS = .23
+const DISPLACEMENT_SECONDS = .186
+const SIDES = [-1, 1]
+# Each profile describes how a footfall transfers weight. Channels are
+# contact sharpness, rise, compression, lean, hip turn, foot clearance.
+const MARCH = [1.18, .054, .014, -.041, .052, .105]
+const TRUDGE = [1.93, .052, .019, -.071, .094, .093]
+const GLIDE = [.85, .041, .007, -.101, .039, .086]
+const FIEND = [.82, .081, .012, -.085, .087, .135]
+const CHARGE = [1.36, .078, .029, -.143, .15, .132]
+const BOUND = [.62, .112, .008, -.097, .073, .16]
+const DRAKE = [1.7, .06, .024, -.035, .047, .112]
+const FLOAT = [1., 0., 0., 0., 0., 0.]
+const ARMOR = [2.3, .052, .026, -.019, .054, .137]
+const HERO_GAITS = [MARCH, TRUDGE, GLIDE, FIEND, CHARGE, BOUND, DRAKE, FLOAT]
+const FOOT_GAITS = {
+	4: ARMOR,
+	5: GLIDE,
+	8: MARCH,
+	30: CHARGE,
+	31: MARCH,
+	42: ARMOR,
+	46: MARCH,
+	47: TRUDGE,
+	50: ARMOR,
+	55: GLIDE,
+	58: GLIDE,
+	60: FIEND,
+	66: CHARGE,
+	67: CHARGE,
+	73: BOUND,
+	76: BOUND,
+	78: DRAKE,
+	84: TRUDGE,
+	87: FLOAT
+}
+
+
+static func seconds_per_tile(mesh):
+	if mesh.has_meta("phantom"):
+		return PHANTOM_SECONDS
+	if mesh.has_meta("race"):
+		return HERO_SECONDS[mesh.get_meta("race")]
+	return ARMY_SECONDS[mesh.get_meta("kind")]
+
+
+static func wings(artist, mesh, phase, amount, bias = 0.):
+	var count = 3 if mesh.get_meta("kind") == 61 else 1
+	for j in count:
+		var flap = bias + amount * sin(phase + j * 1.187)
+		for s in SIDES:
+			artist.turn(mesh, "wing" + str(s * (j + 1)), Vector3.RIGHT, s * flap)
+
+
+static func route(body, points):
+	var mesh = body.get_child(0).get_child(0)
+	var side = mesh.get_meta("side_sign")
+	var wheel = mesh.get_meta("kind") == 32
+	var last = 0.
+	var distance = 0.
+	var segments = []
+	var a = body.position
+	for b in points:
+		var dir = a.direction_to(b)
+		var backwards = dir.x * side < -.8 and points.size() == 1
+		var angle = atan2(-dir.z * side, dir.x * side)
+		if backwards:
+			angle = 0.
+		elif not wheel and points.size() == 1:
+			# Keep guarding the opponent on short lateral steps.
+			angle *= .32
+		var rest = mesh.basis.x * side
+		var target = angle - atan2(-rest.z, rest.x)
+		var heading = last + wrapf(target - last, -PI, PI)
+		var length = a.distance_to(b) * (-1 if backwards else 1)
+		segments.append(
+			{"start": a, "end": b, "dir": dir, "yaw": heading, "offset": distance, "length": length}
+		)
+		distance += length
+		a = b
+		last = heading
+	return segments
+
+
+static func heading(segments, idx, t):
+	var current = segments[idx].yaw
+	if idx == 0 and t < .23:
+		return current * smoothstep(0., .23, t)
+	if idx > 0 and t < .23:
+		return lerpf(segments[idx - 1].yaw, current, smoothstep(-.23, .23, t))
+	if t > .77:
+		if idx == segments.size() - 1:
+			return current + wrapf(-current, -PI, PI) * smoothstep(.77, 1., t)
+		return lerpf(current, segments[idx + 1].yaw, smoothstep(.77, 1.23, t))
+	return current
+
+
+static func sample(artist, film, u):
+	var body = film.body
+	var pivot = body.get_child(0)
+	var mesh = pivot.get_child(0)
+	var segments = film.segments
+	var wheeled = mesh.get_meta("kind") == 32
+	var kind = mesh.get_meta("kind")
+	var race = mesh.get_meta("race", -1)
+	var stride = u * segments.size()
+	var index = mini(floori(stride), segments.size() - 1)
+	var t = stride - index
+	var seg = segments[index]
+	var yaw = heading(segments, index, t)
+	var advance = t
+	# Accelerate only at the start, brake once at the end.
+	if index == 0:
+		advance -= .15 * sin(PI * t) * (1. - t)
+	if index == segments.size() - 1:
+		advance += .15 * sin(PI * t) * t
+	body.position = seg.start.lerp(seg.end, advance)
+	if u >= 1.:
+		body.position = seg.end
+	pivot.rotation.y = yaw if u < 1. else 0.
+	var weight = smoothstep(0., .16, stride) * smoothstep(0., .16, segments.size() - stride)
+	var lift = 0.
+	if wheeled:
+		# Angular displacement of the inside and outside wheels differs
+		# through a bend. Preserve the final roll into the next command.
+		var size = maxf(.001, absf(mesh.scale.z) * pivot.scale.z)
+		var signed_distance = seg.offset + advance * seg.length
+		var roll = -signed_distance / (size * Devices.RADIUS)
+		var phases = film.initial_roll
+		for s in SIDES:
+			var index_s = int(s > 0)
+			var twist = (
+				phases[index_s]
+				+ roll
+				- s * yaw * mesh.get_meta("side_sign") * Devices.WHEEL_Z / Devices.RADIUS
+			)
+			phases[index_s] = wrapf(twist, -PI, PI)
+			for j in SIDES:
+				artist.turn(mesh, "wheel%d_%d" % [j, s], Vector3.BACK, twist)
+		if u >= 1.:
+			mesh.set_meta("roll", phases)
+		var bump = sin(roll * 6.) * weight
+		lift = .008 * absf(bump)
+		pivot.rotation.z = .012 * bump
+		var rock = .019 * bump + .06 * weight * cos(u * PI)
+		artist.turn(mesh, "arm", Vector3.BACK, rock)
+		artist.turn(mesh, "stone", Vector3.BACK, rock)
+	elif kind in [7, 61, 82]:
+		# One take-off and one landing per flight, not one per tile.
+		var flaps = [1.12, 1.83, .78][[7, 61, 82].find(kind)]
+		var pulse = sin(stride * TAU * flaps)
+		lift = sin(PI * u) * (.344 + .043 * pulse)
+		wings(artist, mesh, stride * TAU * flaps, .61 * weight, .21 * weight)
+		artist.turn(mesh, "tail", Vector3.UP, weight * .27 * cos(stride * TAU))
+		artist.turn(mesh, "skull", Vector3.BACK, -weight * .13 * pulse)
+		pivot.rotation.z = seg.dir.x * weight * (.15 * cos(PI * u) - .065 * pulse)
+	elif kind == 6:
+		var gallop = stride * TAU * signf(seg.length)
+		lift = .106 * weight * pow(.5 - .5 * cos(gallop), 1.4)
+		for i in SIDES:
+			for s in SIDES:
+				var beat = gallop + .48 * s + (.88 * PI if i < 0 else 0.)
+				artist.turn(mesh, "hoof%d_%d" % [i, s], Vector3.BACK, .79 * weight * sin(beat))
+		artist.turn(mesh, "tail", Vector3.BACK, -.51 * weight)
+		artist.turn(mesh, "skull", Vector3.BACK, .165 * weight * sin(gallop - .4))
+		artist.turn(mesh, "carry", Vector3.BACK, -.17 * weight)
+		pivot.rotation.z = .083 * weight * sin(gallop) * mesh.get_meta("side_sign")
+	elif race == 7 or kind == 87 or mesh.has_meta("phantom"):
+		var ripple = stride * PI
+		lift = weight * (.073 + .038 * sin(ripple))
+		pivot.rotation.z = seg.dir.x * weight * (-.103 + .067 * cos(ripple))
+		artist.turn(mesh, "wisps", Vector3.UP, weight * (ripple + .49))
+		artist.turn(mesh, "tail", Vector3.BACK, weight * (.23 + .161 * sin(ripple - .79)))
+		artist.turn(mesh, "cape", Vector3.BACK, -weight * (.21 + .087 * sin(ripple)))
+		artist.turn(mesh, "carry", Vector3.BACK, -.14 * weight * cos(ripple))
+		artist.turn(mesh, "skull", Vector3.UP, .14 * weight * sin(ripple))
+	else:
+		var style = HERO_GAITS[race] if race >= 0 else FOOT_GAITS[kind]
+		var heavy = style in [DRAKE, TRUDGE, CHARGE, ARMOR]
+		var phase = stride * TAU + (PI if seg.length < 0 else 0.)
+		# A broad stance, a swaying pack, alternating long/short steps
+		# and a two-beat fox bound each have a different timing curve.
+		if style == TRUDGE:
+			phase += .28 * sin(phase * 2.)
+		elif style == CHARGE:
+			phase += .42 * (1. - cos(phase))
+		elif style == BOUND:
+			phase -= .37 * sin(phase)
+		var sway = sin(phase) * weight
+		var step_up = pow(absf(sin(phase)), style[0])
+		lift = weight * (style[1] * step_up - style[2])
+		if style == BOUND:
+			lift *= .68 + .32 * sin(phase)
+		var lean = style[3] * weight + .027 * sway
+		if style == ARMOR:
+			lean += .061 * weight * cos(phase * 2.)
+		pivot.rotation.z = lean * mesh.get_meta("side_sign")
+		pivot.rotation.y += sway * style[4]
+		# Convert this path tangent back into the model's local coordinates.
+		var tangent = seg.dir
+		if index > 0 and t < .23:
+			tangent = segments[index - 1].dir.slerp(seg.dir, smoothstep(-.23, .23, t))
+		elif index + 1 < segments.size() and t > .77:
+			tangent = seg.dir.slerp(segments[index + 1].dir, smoothstep(.77, 1.23, t))
+		var direction = mesh.global_basis.inverse() * tangent
+		direction.y = 0.
+		direction = direction.normalized()
+		for s in SIDES:
+			step_foot(mesh, s, direction, phase, weight, lift, style, lean)
+			artist.turn(mesh, "hand" + str(s), Vector3.BACK, s * sway * (.32 if heavy else .46))
+			if kind == 50:
+				artist.turn(mesh, "piston" + str(s), Vector3.BACK, s * sway * .29)
+		artist.turn(mesh, "skirt", Vector3.BACK, weight * (-.072 + .09 * sin(phase - .72)))
+		artist.turn(mesh, "carry", Vector3.BACK, .101 * sway + .055 * weight * cos(phase * 2.))
+		artist.turn(mesh, "tail", Vector3.UP, (-.48 if style == BOUND else -.29) * sway)
+		artist.turn(
+			mesh,
+			"cape",
+			Vector3.BACK,
+			weight * ((-.04 if heavy else -.19) + (.04 if heavy else .121) * cos(phase - .54))
+		)
+		artist.turn(mesh, "skull", Vector3.BACK, weight * (.053 * cos(phase * 2. - .53) - lean))
+	pivot.position = Vector3.UP * lift
+	body.get_child(1).scale = Vector3.ONE * (1. - lift * .59)
+	if u >= 1.:
+		mesh.remove_meta("walking")
+		pivot.position = Vector3.ZERO
+		pivot.rotation.z = 0.
+		pivot.rotation.y = 0.
+
+
+static func step_foot(mesh, side, direction, phase, weight, lift, style, lean):
+	var group = mesh.get_meta("parts")["leg" + str(side)]
+	var heavy = style in [DRAKE, ARMOR, TRUDGE]
+	var foot = group[1]
+	var swing = phase + (PI if side < 0 else 0.)
+	var rise = maxf(0., sin(swing)) * weight
+	var travel = -cos(swing) * weight
+	# Pair the feet under the hips as the wide combat stance opens
+	# into a stride. Keep the loaded foot over its contact patch.
+	var reach = clampf(.21 / mesh.global_basis.x.length(), .16, .235)
+	var stride = direction * travel * reach
+	stride.x += -weight * group[1][0][1].origin.x * absf(direction.x)
+	# Limit inward travel on a sidestep so the planted feet do not cross.
+	stride.z = clampf(stride.z, -.069, .069)
+	var angle = rise * direction.x * (.27 if heavy else .38) * cos(swing)
+	var heel = Vector3(foot[1][1].origin.x, .09, foot[1][1].origin.z)
+	var floor_offset = lift / mesh.global_basis.y.length() + lean * (heel.x + stride.x)
+	var shift = stride + Vector3.UP * (rise * style[5] - floor_offset)
+	var rot = Basis(Vector3.BACK, angle)
+	var xf = Transform3D(rot, heel + shift - rot * heel)
+	for i in range(1, foot.size()):
+		mesh.multimesh.set_instance_transform(foot[i][0], xf * foot[i][1])
+	# Only the shin bridges the changing distance. The boot/hoof plates,
+	# toes and sole are rigidly attached to the same ankle.
+	var shin = foot[0][1]
+	var leg = shin.basis.y
+	# Transfer the hip over the supporting foot. Leaving both hips in
+	# their staggered fighting stance makes the shins cross at toe-off.
+	var socket = shin.origin + leg * .5
+	var hip = Vector3(-socket.x * .95 * weight, 0., 0.)
+	var aim = leg + hip - shift
+	if weight > 0 and aim.length_squared() > .00001:
+		shin.origin += .5 * (shift + hip)
+		shin.basis = Basis(Quaternion(leg.normalized(), aim.normalized())) * shin.basis
+		shin.basis.y = aim
+	mesh.multimesh.set_instance_transform(foot[0][0], shin)
