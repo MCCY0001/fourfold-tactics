@@ -1,4 +1,5 @@
 extends RefCounted
+const Sculpt = preload("res://src/world/sculpt.gd")
 const Structures = preload("res://src/world/structures.gd")
 const Infantry = preload("res://src/world/field_units.gd")
 const Special = preload("res://src/world/special_units.gd")
@@ -193,14 +194,18 @@ func actor(u):
 	model.rotation.y = (
 		(-.18 if u.k in [9, 11, 44, 45, 54, 56, 68, 69, 72, 74, 86] else (-.51 if device else -.26)) * f
 	)
-	var size = (
-		0.98
-		if u.k == 12
-		else {6: .81, 7: .843, 50: .928, 61: .73, 66: .84, 73: .734, 78: .838, 82: .98}.get(u.k, .79)
-	)
-	if u.get("phantom", false):
-		size = .73
+	var size = DB.FIGURE_SCALE[88 if u.get("phantom", false) else u.k]
 	model.scale = Vector3(size * f, size, size)
+	if u.k == 12 or u.k in DB.ARMY or u.get("phantom", false):
+		# Retain the old animation channels and hit anchors without drawing their boxes.
+		model.multimesh.visible_instance_count = 0
+		var figure = Sculpt.new()
+		figure.name = "Figure"
+		figure.dress(u)
+		model.add_child(figure)
+		model.set_meta("sculpt", figure)
+		if u.k != 32:
+			model.rotation.y = -.78 * f
 	return model
 
 
@@ -648,6 +653,8 @@ func record(label, first, center):
 
 
 func turn(mesh, label, axis, angle, stretch = Vector3.ONE):
+	if mesh.has_meta("sculpt"):
+		mesh.get_meta("sculpt").turn(label, axis, angle, stretch)
 	var rig = mesh.get_meta("parts", {})
 	if not rig.has(label):
 		return
@@ -862,7 +869,12 @@ func miniature(race, slot, item):
 	else:
 		KinHeroes.new(self, race, parts).wear(slot, true)
 	joints = {}
-	return center_miniature(slot, true)
+	var tile = center_miniature(slot, true)
+	tile.multimesh.visible_instance_count = 0
+	var item_mesh = Sculpt.new()
+	item_mesh.tile(race, slot, item)
+	tile.add_child(item_mesh)
+	return tile
 
 
 # Encode the slot's rank on its metalwork. A complete set shares a

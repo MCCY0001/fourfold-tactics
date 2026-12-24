@@ -48,7 +48,7 @@ func run():
 	var hud = game.hud
 	hud.buttons = {"modes": Rect2(110, 320, 360, 62)}
 	tap(Vector2(232, 360))
-	expect(hud.section == "modes", "touch main menu")
+	expect(hud.section == "setup", "touch opens combined battle setup")
 	game.system_back()
 	expect(hud.section == "home", "Android menu back")
 	game.layout = 1

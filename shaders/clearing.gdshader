@@ -37,7 +37,8 @@ void fragment(){
  vec2 edges=abs(coords)-bounds;
  float outside=max(edges.x,edges.y);
  float depth_haze=smoothstep(.32,2.6,outside);
- vec3 col=texture(meadow,sampler_uv,depth_haze*1.25).rgb;
+ float fringe=smoothstep(-.02,.15,max(abs(uv.x-.5),abs(uv.y-.5))-.5);
+ vec3 col=texture(meadow,sampler_uv,depth_haze*1.25+fringe*4.).rgb;
  // Keep the distant landscape subordinate to the carved miniature.
  col*=1.-depth_haze*.26;
  vec3 bounce=biome==0?vec3(.12,.20,.045):(biome==1?vec3(.32,.52,.70):(biome==2?vec3(.49,.20,.06):vec3(.21,.095,.37)));
@@ -121,5 +122,5 @@ void fragment(){
  }
  float r=distance(impact,coords);
  if(abs(elevation)<.001) col+=vec3(1.,.67,.28)*exp(-18.*abs(r-age*3.15))*flash*.78;
- ALBEDO=col;
+ ALBEDO=mix(col,vec3(.025,.035,.067),fringe*.68);
 }

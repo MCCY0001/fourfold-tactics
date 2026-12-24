@@ -21,7 +21,6 @@ var turntable:
 		viewer.angle = value
 var info_open = false
 var sample_weapon = true
-var portrait_key = []
 var hero_from = "home"
 var tiles
 var tile_key = []
@@ -89,14 +88,15 @@ func go(next):
 		studio.queue_free()
 		studio = null
 		statue = null
-		portrait_key = []
 	input.visible = section == "editor"
 	modal = ""
 	buttons.clear()
 	changed_at = m.tick
 	expiry = 0
 	hover = -1
-	if next in ["decks", "setup"]:
+	if next == "setup":
+		sync_setup()
+	elif next == "decks":
 		if m.deck >= 4 and m.deck < D.PRESETS and int((m.deck - 4) / 2) != m.profile.hero:
 			m.deck = 4 + 2 * m.profile.hero
 		page_start = int(maxi(0, visible_decks().find(m.deck)) / 4) * 4
@@ -110,17 +110,17 @@ func tip(text):
 func menu():
 	if section in ["heroes", "editor", "setup", "decks", "opponents"]:
 		playmat()
-	elif section not in ["home", "modes"]:
+	elif section != "home":
 		draw_rect(Rect2(0, 0, 1600, 900), Color("071325c9"))
 		draw_texture_rect(shadow_map, Rect2(40, -220, 1520, 1300), false, Color("09101daa"))
 	match section:
 		"home":
 			home()
-		"modes":
-			modes()
+		"setup":
+			setup()
 		"heroes":
 			hero_room()
-		"setup", "decks":
+		"decks":
 			collection()
 		"opponents":
 			title_bar("选择电脑对手", "随机对战时，80% 使用本族牌组，20% 使用基础预设。点选牌组可固定对手。")
@@ -277,66 +277,110 @@ func title_bar(s, caption):
 		draw_line(p + Vector2(sign0 * 17, 0), p + Vector2(sign0 * 103, 0), EDGE, 2.)
 
 
-func modes():
-	draw_rect(Rect2(0, 0, 1600, 900), Color("061225bb"))
-	wash(Rect2(0, 0, 1600, 330), Color("061225bd"), Color("06122500"), true)
-	wash(Rect2(0, 550, 1600, 350), Color("06122500"), Color("061225ea"), true)
-	buttons["prev"] = Rect2(56, 49, 148, 66)
+func ready_decks():
+	var picks = visible_decks()
+	return picks.filter(func(i): return i < D.PRESETS or D.compatible(m.profile.get_deck(i).counts, m.profile.hero))
+
+
+func sync_setup():
+	var picks = ready_decks()
+	if m.deck not in picks:
+		m.deck = picks[0]
+	page_start = int(picks.find(m.deck) / 6) * 6
+
+
+func choice_frame(id, r, selected):
+	buttons[id] = r
+	var hot = r.has_point(mouse)
+	var edge = GOLD if selected else (CREAM if hot else Color("816c55"))
+	if selected:
+		draw_texture_rect(shadow_map, r.grow(36), false, Color("eca9475a"))
+	Metal.cut(self, r.grow(3 if selected else 1), 11, edge)
+	Metal.cut(self, r, 10, Color("154354") if selected else Color("152b40" if hot else "0c1b2c"))
+
+
+func setup():
+	buttons["prev"] = Rect2(60, 25, 144, 62)
 	var back_color = GOLD if buttons.prev.has_point(mouse) else CREAM
-	arrow(Vector2(87, 82), back_color, -1)
-	txt("返回", 104, 90, 23, back_color)
-	wings(Vector2(800, 84), 144, 123, EDGE)
-	mid("选择模式", 0, 103, 1600, 51, Color("ffe2a0"))
-	mid("选择模式后，搭配英雄和牌组出战", 0, 151, 1600, 21, MUTED)
-	var active = menu_focus
+	arrow(Vector2(88, 56), back_color, -1)
+	txt("返回", 106, 64, 23, back_color)
+	wings(Vector2(800, 54), 120, 130, EDGE)
+	mid("出战准备", 0, 70, 1600, 44, GOLD)
 	for i in 3:
-		var r = Rect2(131 + i * 456, 210, 426, 561)
-		buttons["game" + str(i)] = r
-		if menu_focus < 0 and r.has_point(mouse):
-			active = i
-	for i in 3:
-		var r = buttons["game" + str(i)]
-		var x = r.position.x
-		var hot = active == i
-		var selected = hot or (active < 0 and i == m.strategy)
-		var edge = GOLD if selected else Color("917c60")
+		var x = 76 + 490 * i
+		var selected = m.strategy == i
+		choice_frame("game" + str(i), Rect2(x, 106, 468, 120), selected)
+		art([0, 6, 56][i], Rect2(x + 8, 114, 138, 104))
+		wash(Rect2(x + 90, 114, 56, 104), Color("0c1b2c00"), Color("154354" if selected else "0c1b2c"))
+		txt(g.MODES[i], x + 156, 149, 29, GOLD if selected else CREAM)
+		txt(["自选棋盘与对手", "固定 7 × 5 棋盘", "连战三关，每关回满生命"][i], x + 156, 181, 18, CREAM)
+		txt("生命 %d    ·    初始能量 %d" % ([15, 4] if i == 1 else [25, 3]), x + 156, 207, 16, MUTED)
 		if selected:
-			draw_texture_rect(shadow_map, r.grow(76), false, Color("ffd38466"))
-		Metal.cut(self, r.grow(3 if selected else 1), 16, edge)
-		Metal.cut(self, r, 14, Color("0b1c2d"))
-		var face = Rect2(x + 6, 216, 414, 381)
-		art([0, 6, 56][i], face)
-		wash(Rect2(x + 6, 394, 414, 203), Color("0b1c2d00"), Color("0b1c2d"), true)
-		Metal.pennant(self, Vector2(x + 55, 204), Vector2(53, 80), Color(["175584", "ae412e", "34705a"][i]))
-		mid(["Ⅰ", "Ⅱ", "Ⅲ"][i], x + 28, 248, 54, 22, CREAM)
-		mid(g.MODES[i], x, 554, 426, 38, CREAM)
-		mid(["自选棋盘和对手", "固定 7 × 5 棋盘，开局抢攻", "一套牌连战三关，每关回满生命"][i], x, 598, 426, 21, MUTED)
-		mid("生命 %d     ·     初始能量 %d" % ([15, 4] if i == 1 else [25, 3]), x, 642, 426, 22, GOLD)
-		var action = Rect2(x + 66, 678, 294, 63)
-		buttons["game" + str(i) + "go"] = action
+			jewel(Vector2(x + 433, 138), 12, GOLD)
+
+	var race = m.profile.hero
+	var spec = H.ALL[race]
+	txt("出战英雄", 76, 284, 25, GOLD)
+	Metal.trim_line(self, 275, 202, 431, EDGE)
+	var face = Rect2(76, 309, 318, 424)
+	draw_rect(face.grow(3), GOLD)
+	hero_portrait({"race": race}, face)
+	wash(Rect2(76, 526, 318, 207), Color("07112200"), Color("071122"), true)
+	draw_rect(Rect2(76, 654, 318, 79), Color("071122bd"))
+	txt(spec.name, 93, 635, 32, CREAM)
+	txt(spec.skill, 205, 635, 21, GOLD)
+	paragraph(spec.desc, 93, 682, 284, 17, CREAM, 2)
+	for i in 8:
+		var r = Rect2(419 + (i % 2) * 111, 309 + int(i / 2) * 109, 101, 97)
+		choice_frame("hero_" + str(i), r, i == race)
+		art(200 + i, r.grow(-5), 1. if i == race or r.has_point(mouse) else .82)
+		if i == race:
+			jewel(Vector2(r.end.x - 9, r.end.y - 9), 10, GOLD)
+
+	var picks = ready_decks()
+	txt("出战牌组", 696, 284, 25, GOLD)
+	Metal.trim_line(self, 275, 820, 704 if picks.size() <= 6 else 495, EDGE)
+	if picks.size() > 6:
+		btn("earlier", Rect2(1331, 247, 56, 46), "‹", false, page_start > 0, 28)
+		mid("%d / %d" % [int(page_start / 6) + 1, ceili(picks.size() / 6.)], 1387, 278, 81, 19)
+		btn("later", Rect2(1468, 247, 56, 46), "›", false, page_start + 6 < picks.size(), 28)
+	for j in mini(6, picks.size() - page_start):
+		var i = picks[page_start + j]
+		var item = m.profile.get_deck(i)
+		var x = 696 + j % 2 * 421
+		var y = 309 + int(j / 2) * 106
+		var selected = m.deck == i
+		choice_frame("pick" + str(i), Rect2(x, y, 407, 91), selected)
+		art(item.pics[0], Rect2(x + 8, y + 7, 82, 77))
+		txt(item.name, x + 107, y + 40, 20 if item.name.length() > 10 else 23, GOLD if selected else CREAM, 262)
+		var kind = "自组" if i >= D.PRESETS else ("基础" if i < 4 else spec.race)
+		txt(kind + "   ·   " + item.kind, x + 107, y + 70, 17, MUTED)
 		if selected:
-			menu_action(action, "出战准备", hot)
-		else:
-			Metal.cut(self, action, 12, edge)
-			Metal.cut(self, action.grow(-2), 11, Color("182e40"))
-			mid("出战准备", x, 717, 426, 24, CREAM)
-	var hint = "点击模式卡进入出战准备" if m.handheld else "←  →  切换模式      Enter  确认      Esc  返回"
-	mid(hint, 0, 844, 1600, 19, MUTED)
+			jewel(Vector2(x + 381, y + 46), 11, GOLD)
+	var d = m.profile.get_deck(m.deck)
+	txt(d.name, 696, 652, 20, CREAM, 630)
+	mid("15 张", 1440, 652, 84, 18, MUTED)
+	var index = 0
+	for k in D.LIST:
+		for copy in d.counts[k]:
+			var r = Rect2(696 + index * 55.6, 669, 49, 64)
+			art(k, r)
+			draw_rect(r, frame_color(k), false, 1.5)
+			index += 1
+
+	Metal.trim_line(self, 762, 74, 1452, EDGE)
+	btn("map", Rect2(76, 789, 270, 70), MAPS[2 if m.strategy == 1 else m.layout] + ("   ›" if m.strategy != 1 else ""), false, m.strategy != 1)
+	var foe = "三关固定对手" if m.strategy == 2 else ("对手  " + ("随机" if m.opponent < 0 else DECKS[m.opponent].name) + "  ›")
+	btn("foe", Rect2(364, 789, 308, 70), foe, false, m.strategy != 2)
+	btn("decks", Rect2(696, 789, 256, 70), "管理牌组")
+	buttons["begin"] = Rect2(1117, 784, 407, 80)
+	menu_action(buttons.begin, "进入战场", buttons.begin.has_point(mouse), true)
 
 
 func collection():
-	var manage = section == "decks"
 	var picks = visible_decks()
 	var total = picks.size()
-	var heading = "我的牌组" if manage else m.g.MODES[m.strategy] + "   ·   出战准备"
-	title_bar(
-		heading,
-		(
-			"本族 2 套 · 基础 4 套 · 自组最多保存 15 套     /     每套 15 张，同名传奇与荣耀限 1 张"
-			if manage
-			else "选择出战牌组    ·    每局随机场景    ·    " + ("每关恢复生命，失败后重新挑战" if m.strategy == 2 else "击败敌方英雄即可获胜")
-		)
-	)
+	title_bar("我的牌组", "本族 2 套 · 基础 4 套 · 自组最多保存 15 套     /     每套 15 张，同名传奇与荣耀限 1 张")
 	var d = m.profile.get_deck(m.deck)
 	for col in 4:
 		var at = page_start + col
@@ -345,7 +389,7 @@ func collection():
 		var r = Rect2(x, 209, 320, 346)
 		if i < 0:
 			box(r, Color("121d30cd"), Color("655f58"))
-			if at == total and total < 21 and manage:
+			if at == total and total < 21:
 				btn("plus", Rect2(x + 47, 345, 226, 61), "＋  新建牌组")
 			continue
 		var item = m.profile.get_deck(i)
@@ -422,45 +466,12 @@ func collection():
 			art(k, r)
 			draw_rect(r, EDGE, false, 1.5)
 			index += 1
-	if manage:
-		btn("new", Rect2(133, 755, 230, 69), "＋ 新建牌组", false, total < 21)
-		btn("copy", Rect2(385, 755, 240, 69), "复制并编辑", false, total < 21)
-		btn("edit", Rect2(647, 755, 234, 69), "编辑", false, m.deck >= D.PRESETS)
-		btn("delete", Rect2(903, 755, 222, 69), "删除", false, m.deck >= D.PRESETS)
-		btn("modes", Rect2(1147, 755, 320, 69), "带此牌组出战" if ok else "请更换英雄或改牌", ok, ok)
-	else:
-		btn(
-			"map",
-			Rect2(133, 755, 277, 69),
-			MAPS[2 if m.strategy == 1 else m.layout] + ("   ›" if m.strategy != 1 else ""),
-			false,
-			m.strategy != 1
-		)
-		btn(
-			"foe",
-			Rect2(428, 755, 298, 69),
-			(
-				"三关固定对手"
-				if m.strategy == 2
-				else ("对手  " + ("随机" if m.opponent < 0 else DECKS[m.opponent].name) + "  ›")
-			),
-			false,
-			m.strategy != 2
-		)
-		btn("decks", Rect2(745, 755, 247, 69), "管理牌组")
-		btn("begin", Rect2(1011, 755, 456, 69), "进入战场    ▶" if ok else "请更换英雄或改牌", ok, ok, 25)
-	mid(
-		(
-			"点击两侧箭头翻页，预设牌组可复制后修改。"
-			if manage
-			else ("点击棋盘或对手按钮切换选项" if m.handheld else "按 C 打开图鉴  ·  点击棋盘或对手按钮切换选项")
-		),
-		0,
-		870,
-		1600,
-		17,
-		MUTED
-	)
+	btn("new", Rect2(133, 755, 230, 69), "＋ 新建牌组", false, total < 21)
+	btn("copy", Rect2(385, 755, 240, 69), "复制并编辑", false, total < 21)
+	btn("edit", Rect2(647, 755, 234, 69), "编辑", false, m.deck >= D.PRESETS)
+	btn("delete", Rect2(903, 755, 222, 69), "删除", false, m.deck >= D.PRESETS)
+	btn("modes", Rect2(1147, 755, 320, 69), "带此牌组出战" if ok else "请更换英雄或改牌", ok, ok)
+	mid("点击两侧箭头翻页，预设牌组可复制后修改。", 0, 870, 1600, 17, MUTED)
 
 
 func settings():
@@ -704,7 +715,7 @@ func back():
 		"opponents":
 			go("setup")
 		"setup":
-			go("modes")
+			go("home")
 		"editor":
 			go("decks")
 		"decks":
@@ -737,14 +748,16 @@ func handle(e):
 				m.book = true
 			elif e.keycode == KEY_H and section != "editor":
 				m.help = true
-			elif section in ["home", "modes"]:
+			elif section in ["home", "setup"]:
 				var home_page = section == "home"
 				var index = menu_focus if menu_focus >= 0 else (0 if home_page else m.strategy)
 				if e.keycode in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN]:
 					var step = -1 if e.keycode in [KEY_LEFT, KEY_UP] else 1
 					menu_focus = clampi(index + step, 0, HOME_ITEMS.size() - 1 if home_page else 2)
+					if not home_page:
+						activate("game" + str(menu_focus))
 				elif e.keycode in [KEY_ENTER, KEY_KP_ENTER]:
-					activate(HOME_ITEMS[index][0] if home_page else "game" + str(index))
+					activate(HOME_ITEMS[index][0] if home_page else "begin")
 		return
 	if not (e is InputEventMouseButton and e.pressed):
 		return
@@ -822,10 +835,19 @@ func activate(id):
 		show_model()
 	elif id == "hero_info":
 		info_open = not info_open
+	elif id.begins_with("hero_"):
+		var race = int(id.trim_prefix("hero_"))
+		if m.deck >= 4 and m.deck < D.PRESETS:
+			m.deck = 4 + 2 * race + m.deck % 2
+		m.profile.hero = race
+		sync_setup()
+		buttons.clear()
+		m.save_options()
 	elif id.begins_with("game"):
-		m.strategy = int(id.substr(4, 1))
+		m.strategy = int(id.substr(4))
+		menu_focus = m.strategy
 		m.normal_layout = m.layout
-		go("setup")
+		buttons.clear()
 	elif id.begins_with("pick"):
 		m.deck = int(id.substr(4))
 		m.save_options()
@@ -888,16 +910,20 @@ func activate(id):
 				m.finish()
 			"book":
 				m.book = true
-			"modes", "settings":
+			"modes":
+				m.normal_layout = m.layout
+				go("setup")
+			"settings":
 				go(id)
 			"decks":
 				return_to = section
 				go("decks")
 			"earlier":
-				page_start = maxi(0, page_start - 4)
+				page_start = maxi(0, page_start - (6 if section == "setup" else 4))
 			"later":
-				if page_start + 4 < visible_decks().size():
-					page_start += 4
+				var step = 6 if section == "setup" else 4
+				if page_start + step < (ready_decks().size() if section == "setup" else visible_decks().size()):
+					page_start += step
 			"new", "plus":
 				edit_deck(-1)
 			"copy":
@@ -946,7 +972,7 @@ func activate(id):
 			m.save_options()
 
 
-func show_model(unit = null):
+func show_model():
 	if studio == null:
 		studio = SubViewport.new()
 		studio.size = Vector2i(564, 570)
@@ -971,44 +997,16 @@ func show_model(unit = null):
 		studio.add_child(lamp)
 	if is_instance_valid(statue):
 		statue.queue_free()
-	var dressing = unit == null
-	if dressing:
-		refresh_tiles()
-		unit = {
-			"k": 12, "w": H.BASE + trying if sample_weapon else -1, "s": 0, "race": trying, "look": outfit
-		}
-		portrait_key = []
-	studio.render_target_update_mode = SubViewport.UPDATE_ALWAYS if dressing else SubViewport.UPDATE_ONCE
+	refresh_tiles()
+	var unit = {
+		"k": 12, "w": H.BASE + trying if sample_weapon else -1, "s": 0, "race": trying, "look": outfit
+	}
 	statue = m.model.actor(unit)
-	statue.rotation.y = -.53 if unit.s == 0 else .53
+	statue.rotation.y = -1.06
 	studio.add_child(statue)
-	if dressing:
-		studio.size = Vector2i(HeroView.RECT.size * 1.6)
-		viewer.fit(statue)
-		viewer.apply(studio.get_camera_3d(), statue)
-	else:
-		studio.size = Vector2i(564, 570)
-		var lens = studio.get_camera_3d()
-		lens.size = 2.02
-		lens.position = Vector3(0., 1.22, 3.)
-		lens.look_at(Vector3(0, .58, 0))
-
-
-func hero_portrait(unit, rect):
-	# Render only on a relevant change. A live 3D viewport is reserved for the dressing room.
-	var key = [unit.s, unit.race, unit.w, unit.look]
-	if key != portrait_key or studio == null:
-		show_model(unit)
-		portrait_key = key
-	draw_rect(rect, Color("0a162c"))
-	var tint = Color(H.ALL[unit.race].hue)
-	draw_texture_rect(shadow_map, rect, false, Color(tint, .5))
-	var span = rect.size.y * .91
-	draw_texture_rect(
-		studio.get_texture(),
-		Rect2(rect.get_center() - Vector2.ONE * span * .5 - Vector2(0, 23), Vector2.ONE * span),
-		false
-	)
+	studio.size = Vector2i(HeroView.RECT.size * 1.6)
+	viewer.fit(statue)
+	viewer.apply(studio.get_camera_3d(), statue)
 
 
 var socket = Wardrobe.SHOULDERS
@@ -1150,6 +1148,7 @@ func hero_room():
 	draw_set_transform(Vector2.ZERO)
 	if studio != null and is_instance_valid(statue):
 		viewer.apply(studio.get_camera_3d(), statue)
+		statue.get_meta("sculpt").idle(m.tick * 2.3, m.animals)
 		if not viewer.manual and m.animals:
 			statue.rotation.y += sin(m.tick * .87) * .10
 		draw_texture_rect(studio.get_texture(), HeroView.RECT, false)

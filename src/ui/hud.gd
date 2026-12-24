@@ -73,8 +73,8 @@ func deck_rect(i):
 
 func card_rect(i):
 	var n = g.players[0].hand.size()
-	var w = minf(163.0, 910.0 / maxi(n, 1) - 9)
-	return Rect2(800 + (i - 0.5 * n) * (w + 9) + 5, 718, w, 161)
+	var w = minf(138.0, 910.0 / maxi(n, 1) - 9)
+	return Rect2(800 + (i - 0.5 * n) * (w + 9) + 5, 699, w, 184)
 
 
 func card_at(pos):
@@ -236,6 +236,7 @@ func _draw():
 		if m.can_inspect():
 			m.feedback.draw_deal(self)
 			m.feedback.draw_banner(self)
+			m.feedback.draw_empty_deck(self)
 			draw_preview()
 		var age = m.tick - m.landed
 		if m.animals and age < .48:
@@ -277,15 +278,34 @@ func durability(a):
 	return "永久" if a.dur < 0 else "%d/%d" % [a.dur, C[a.w].dur]
 
 
+func over_panel(pos):
+	if m.feedback.STRIP.has_point(pos) or weapon_at(pos) >= 0:
+		return true
+	for s in 2:
+		if Rect2(22 if s == 0 else 1244, 21, 334, 122).has_point(pos):
+			return true
+	if m.chosen >= 0:
+		return Rect2(1248, 211, 332, 96 if m.dragging else (116 if m.handheld else 416)).has_point(pos)
+	if m.focused in g.units:
+		return Rect2(1248, 211 if equipped(1).w >= 0 else 149, 332, 232).has_point(pos)
+	return false
+
+
 func subject_at(pos):
-	if button_at(pos) != "":
+	if button_at(pos) != "" or m.feedback.STRIP.has_point(pos):
 		return {}
+	for s in 2:
+		if Rect2(22 if s == 0 else 1244, 21, 334, 122).has_point(pos):
+			var hero = g.heroes[s]
+			return {"z": hero.z, "k": hero.k, "id": hero.id}
 	var side = weapon_at(pos)
 	if side >= 0:
 		return {"weapon": side, "k": equipped(side).w}
 	var i = card_at(pos)
 	if i >= 0:
 		return {"i": i, "k": g.players[0].hand[i]}
+	if over_panel(pos):
+		return {}
 	var z = m.cell(pos)
 	if z not in g.units and z in g.traps:
 		return {"z": z, "k": g.traps[z].k}
@@ -345,8 +365,16 @@ func preview_at(pos):
 	return {}
 
 
+const HERO_ART = preload("res://assets/hero_cards.png")
+
+
+func hero_region(race):
+	var size = HERO_ART.get_size() / Vector2(4, 2)
+	return Rect2(Vector2(race % 4, int(race / 4)) * size, size).grow(-3)
+
+
 func hero_portrait(unit, rect):
-	art(200 + unit.race, rect)
+	draw_texture_rect_region(HERO_ART, rect, hero_region(unit.race))
 
 
 func draw_preview():
@@ -376,22 +404,20 @@ func draw_preview():
 		brief = "临时士兵，下一己方回合结束时消散。阵亡时不留下余魂。"
 	if owner:
 		caption = "剩余耐久  " + durability(owner)
-	var center = Vector2(800, 385)
+	var center = Vector2(800, 310)
 	if hand_card:
 		if not m.handheld:
 			center.x = card_rect(target.i).get_center().x
-			center.y = 414
 	elif owner:
 		center.x = 596 if target.weapon == 0 else 1004
 	else:
 		var point = m.board_c[target.z]
-		center.x = point.x + (311 if point.x < 800 else -311)
-		center.y = clampf(point.y, 303, 409)
+		center.x = clampf(point.x + (298 if point.x < 800 else -298), 244, 1356)
 	var zoom = 1. if m.touch.active >= 0 or not pinned.is_empty() else lerpf(.91, 1., smoothstep(0., .105, m.tick - preview_since))
 	transform_card(center, 0, Vector2.ONE * zoom)
 	draw_texture_rect(shadow_map, Rect2(-316, -395, 632, 806), false, Color("030816ec"))
-	box(Rect2(-218, -278, 436, 556), Color("0b192f"), tint)
-	var face = Rect2(-204, -264, 408, 308)
+	box(Rect2(-210, -298, 420, 596), Color("0b192f"), tint)
+	var face = Rect2(-138, -282, 276, 368)
 	if hero:
 		hero_portrait(u, face)
 		draw_texture_rect(gradient, face, false)
@@ -400,11 +426,11 @@ func draw_preview():
 	else:
 		full_card(k, face, true, 1., true, u)
 	if preview_terms:
-		keyword_text(k, -192, 81, 384, 16)
+		keyword_text(k, -192, 117, 384, 16)
 	else:
 		if caption != "":
-			mid(caption, -209, 78, 418, 18, tint)
-		card_text({"brief": brief, "story": story}, -192, 114 if caption != "" else 97, 384, 19)
+			mid(caption, -209, 114, 418, 18, tint)
+		card_text({"brief": brief, "story": story}, -192, 143 if caption != "" else 129, 384, 18)
 	var footer = ""
 	if m.touch.active >= 0:
 		footer = "松开收起"
@@ -420,9 +446,9 @@ func draw_preview():
 		footer = C[u.w].n + "  ·  " + footer
 	if k in D.CARD_KEYWORDS and not pinned.is_empty() and not (u and u.phantom):
 		transform_card()
-		btn("preview_terms", Rect2(center.x - 99, center.y + 207, 198, 54), "返回卡面" if preview_terms else "机制")
+		btn("preview_terms", Rect2(center.x - 99, center.y + 240, 198, 45), "返回卡面" if preview_terms else "机制")
 	else:
-		mid(footer, -201, 254, 402, 16, GOLD)
+		mid(footer, -201, 275, 402, 16, GOLD)
 		transform_card()
 
 
@@ -506,7 +532,7 @@ func grid():
 			continue
 		var pos = m.cam.unproject_position(effect[0] + effect[1] * t - Vector3.UP * 3.6 * t * t)
 		draw_rect(Rect2(pos, Vector2.ONE * (5. - 6. * t)), Color(effect[4], 1. - 1.9 * t))
-	var z = m.cell(mouse)
+	var z = -1 if m.dragging_view else m.action_cell(mouse)
 	if g.side == 0 and g.winner < 0 and m.wait <= 0:
 		if z in m.focus_path:
 			var a = m.focused
@@ -580,7 +606,7 @@ func grid():
 				"card", m.chosen, m.anchor if m.anchor >= 0 else z, m.enhanced, z if m.anchor >= 0 else -1
 			)
 		elif z in m.marks and m.focused in g.units:
-			events = g.simulate("hit", m.focused, z, m.enhanced)
+			events = g.simulate("hit", m.focused, z, m.enhanced, -1, m.approaches.get(z, -1))
 		elif z in g.steps:
 			events = g.simulate("step", m.bonus_origin(z), z)
 	var totals = {}
@@ -593,7 +619,11 @@ func grid():
 				if actor.id == ev.id:
 					origin_cell = actor.z
 			if dst != origin_cell:
-				draw_dashed_line(m.board_c[origin_cell], m.board_c[dst], GOLD, 3, 6)
+				for step in ev.path:
+					draw_dashed_line(m.board_c[origin_cell], m.board_c[step], GOLD, 3, 6)
+					origin_cell = step
+				if z in m.approaches and dst == m.approaches[z]:
+					draw_dashed_line(m.board_c[dst], m.board_c[z], RED, 3, 6)
 			draw_circle(m.board_c[dst], 18, GOLD, false, 3)
 			if dst in g.ice:
 				mid("霜地", m.board_c[dst].x - 30, m.board_c[dst].y + 31, 60, 15, CREAM)
@@ -641,7 +671,7 @@ func hand():
 			r.position.y -= 13
 		var can = p.energy >= d.c
 		full_card(k, r, hot, 1. if can else .51, true)
-	if p.hand.is_empty():
+	if p.hand.is_empty() and not p.pile.is_empty():
 		mid("手牌用尽  ·  下回合补充", 530, 803, 540, 24, CREAM, true)
 	if m.dragging and m.chosen >= 0 and m.deployment.cell < 0:
 		var r = Rect2(mouse + (Vector2(-36, -118) if m.handheld else Vector2(14, 11)), Vector2(71, 71))
@@ -650,7 +680,7 @@ func hand():
 
 
 func details():
-	var pos = m.cell(mouse) if not m.handheld or m.dragging else -1
+	var pos = m.action_cell(mouse) if not m.handheld or m.dragging else -1
 	var index = m.chosen
 	var x = 1248
 	if index >= 0:
@@ -676,7 +706,7 @@ func details():
 			mid("长按手牌查看详情", x, 300, 332, 16, MUTED)
 		else:
 			box(Rect2(x, 211, 332, 416), INK, frame_color(k))
-			full_card(k, Rect2(x + 94, 227, 144, 179), true)
+			full_card(k, Rect2(x + 96, 227, 140, 187), true)
 			card_text(d, x + 14, 438, 304, 15)
 			mid(status, x, 604, 332, 17, BLUE)
 		if not m.dragging and k in D.CARD_KEYWORDS and pinned.is_empty():
@@ -731,10 +761,10 @@ func details():
 			hint = H.ALL[u.race].skill + "  ·  " + H.ALL[u.race].desc
 		elif u.k in D.BUILDINGS and not t.ap:
 			hint = "固定建筑  ·  " + hint
-		if pos in m.marks:
+		if pos in m.approaches:
+			hint = "点击目标，英雄将沿虚线移动后攻击"
+		elif pos in m.marks:
 			hint = "攻击消耗 1 行动点，伤害见目标格"
-		elif pos in m.focus_path:
-			hint = "移动 %d 格   ·   剩余 %d 行动点" % [m.focus_path[pos].size(), u.ap - m.focus_path[pos].size()]
 		paragraph(hint, x + 15, top + 101, 303, 16, GOLD, 3)
 		if u.k == 12:
 			mid("长按棋子查看卡牌" if m.handheld else "右键或悬停棋子查看卡牌", x, top + 173, 332, 16, MUTED)
@@ -803,7 +833,7 @@ func battle():
 			var entry = m.history[j]
 			txt(entry, 35, 438 + 27 * j, 16, BLUE if entry.begins_with("我方") else RED, 303)
 	var notice = m.message if m.tick < m.until else g.last
-	if notice not in ["", "我方回合", "敌方回合"]:
+	if notice not in ["", "我方回合", "敌方回合"] and not notice.contains(" · 移动 "):
 		var top = 211 if equipped(0).w >= 0 else 148
 		box(Rect2(23, top, 331, 45), INK)
 		mid(notice, 23, top + 29, 331, 16, CREAM, true)
@@ -970,7 +1000,7 @@ func source_art(k, r, fade):
 	var size = tex.get_size() / Vector2(4, 2)
 	var cell = Rect2(Vector2(j % 4, int(j / 4)) * size, size).grow(-5)
 	var ratio = minf(cell.size.x / r.size.x, cell.size.y / r.size.y)
-	var src = Rect2(cell.position + (cell.size - r.size * ratio) * Vector2(.50, .27), r.size * ratio)
+	var src = Rect2(cell.position + (cell.size - r.size * ratio) * Vector2(.50, .05 if m.screen == "battle" and not m.book else .27), r.size * ratio)
 	draw_texture_rect_region(tex, r, src, Color(fade, fade, fade))
 
 
@@ -1549,7 +1579,7 @@ func abilities():
 	var race = who.race
 	var spec = H.ALL[race]
 	var n = maxi(0, who.ready - g.players[0].round)
-	var r = Rect2(20, 606, 310, 74)
+	var r = Rect2(20, 784, 310, 74)
 	var enabled = g.side == 0 and n == 0 and g.players[0].energy >= H.COST
 	var hovered = r.has_point(mouse)
 	if g.side == 0:

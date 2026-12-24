@@ -1,7 +1,10 @@
 extends RefCounted
 
 ## Read settled state only. Card slots, costs and hit targets always belong to Battle.
-const DECK = Vector2(57, 850)
+const STRIP = Rect2(364, 620, 872, 54)
+const DECK = Vector2(772, 647)
+var empty_at = -10.
+var empty_announced = false
 const FLIGHT = .54
 const STAGGER = .12
 const PLAYER_BANNER = 1.32
@@ -56,15 +59,14 @@ func brightness(id, i, value, now):
 	return amount if filling else 1. - amount
 
 
-func draw_meter(h, id, y, value, capacity, forecast = 0):
+func draw_meter(h, id, x, value, capacity, forecast = 0):
 	var energy = id == 0
 	var color = h.BLUE if energy else h.GOLD
 	var base = Color("148bea") if energy else Color("ea8a24")
-	var title = "能量" if energy else "行动点"
-	h.art(114 if energy else 115, Rect2(33, y, 40, 40))
-	h.txt(title, 84, y + 17, 18, h.CREAM)
-	h.mid("%d / %d" % [value, capacity] if capacity else "固定", 226, y + 17, 88, 19, color)
-	var track = Rect2(84, y + 24, 225, 17)
+	var y = STRIP.get_center().y
+	h.art(114 if energy else 115, Rect2(x, y - 18, 36, 36))
+	h.mid("%d / %d" % [value, capacity] if capacity else "—", x + 264, y + 7, 76, 19, color)
+	var track = Rect2(x + 46, y - 9, 210, 18)
 	h.draw_rect(track.grow(2), Color("071120"))
 	h.draw_rect(track, Color("364860"))
 	if capacity <= 0:
@@ -107,15 +109,48 @@ func resources(h, u):
 		cost = h.C[p.hand[i]].c if i >= 0 else (h.H.COST if m.casting == "skill" else 0)
 		if cost > p.energy:
 			cost = 0
-	h.box(Rect2(19, 709, 312, 169), h.INK)
-	draw_meter(h, 0, 723, p.energy, p.cap, cost)
-	draw_meter(h, u.id, 776, u.ap, h.C[u.k].ap)
-	h.draw_line(Vector2(34, 828), Vector2(316, 828), Color("52617a"))
-	h.draw_set_transform(DECK, -.12, Vector2.ONE * .22)
+	h.box(STRIP, h.INK, h.EDGE)
+	draw_meter(h, 0, 381, p.energy, p.cap, cost)
+	draw_meter(h, u.id, 882, u.ap, h.C[u.k].ap)
+	for x in [735, 865]:
+		h.draw_line(Vector2(x, 632), Vector2(x, 662), h.EDGE)
+		h.jewel(Vector2(x, 647), 4, h.GOLD)
+	h.draw_set_transform(DECK, -.09, Vector2.ONE * .245)
 	card_back(h, h.BLUE)
 	h.draw_set_transform(Vector2.ZERO)
-	h.txt("牌库 %d" % p.pile.size(), 81, 858, 17, h.MUTED)
-	h.txt("手牌 %d / 8" % p.hand.size(), 205, 858, 17, h.MUTED)
+	h.mid(str(p.pile.size()), 792, 655, 50, 22, h.CREAM)
+
+
+func check_deck(m):
+	if not m.g.players[0].pile.is_empty():
+		empty_announced = false
+		empty_at = -10.
+	elif not empty_announced:
+		empty_announced = true
+		empty_at = m.tick + (1.32 * speed if not banner_title(m).is_empty() else 0.)
+
+
+func draw_empty_deck(h):
+	var m = h.m
+	var age = m.tick - empty_at
+	if age < 0. or age >= 2.8 or m.g.winner >= 0:
+		return
+	var hero = m.g.heroes[0]
+	var pt = m.board_c[hero.z]
+	var center = Vector2(clampf(pt.x, 115, 1485), pt.y - m.tile.y * 1.35 - 42)
+	if center.y < 93 or (center.y < 182 and (center.x < 451 or center.x > 1149)):
+		center.y = pt.y + 76
+	if center.y > 590 or pt.x < 0 or pt.x > 1600 or pt.y < 0:
+		center = Vector2(464, 113)
+	var scale = .8 + .2 * smoothstep(0., .14, age)
+	h.draw_set_transform(center, 0., Vector2.ONE * scale)
+	var sign_y = 1 if pt.y > center.y else -1
+	var tip = Vector2(clampf(pt.x - center.x, -72, 72), 20 * sign_y)
+	h.draw_colored_polygon(PackedVector2Array([tip - Vector2(12, 0), tip + Vector2(12, 0),
+		tip + Vector2(0, 16 * sign_y)]), h.GOLD)
+	h.box(Rect2(-102, -23, 204, 46), h.INK, h.GOLD)
+	h.mid("我已经没有牌了", -100, 7, 200, 19, h.CREAM)
+	h.draw_set_transform(Vector2.ZERO)
 
 
 func card_back(h, color):

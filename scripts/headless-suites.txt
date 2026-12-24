@@ -14,3 +14,4 @@ board_models
 horned_heroes
 roster
 playback
+sculpts

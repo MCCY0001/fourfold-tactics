@@ -3414,6 +3414,16 @@ const TIPS = [
 ]
 
 const GROUPS = [WEAPONS, SPELLS, BUILDINGS, ARMY]
+# Fixed proportions for each figure, independent of neighbors and target validity.
+const FIGURE_SCALE = {
+	12: .98, 88: .73,
+	4: .79, 5: .77, 6: .81, 7: .843, 8: .79, 30: .79, 31: .79, 32: .79,
+	42: .79, 46: .82, 47: .76, 50: .90, 55: .76, 58: .79, 60: .81, 61: .73,
+	66: .84, 67: .80, 73: .734, 76: .79, 78: .838, 82: .91, 84: .79, 87: .79,
+	9: .86, 10: .94, 11: .80, 25: .72, 26: .78, 27: .82, 28: .96, 29: .80,
+	44: .89, 45: .80, 49: .90, 51: .89, 54: .91, 56: .86, 62: .84, 63: .70,
+	68: .78, 69: .74, 72: .76, 74: .80, 80: 1.02, 81: .88, 83: .71, 86: .98
+}
 const LIST = WEAPONS + SPELLS + BUILDINGS + ARMY
 const PRESETS = 20
 

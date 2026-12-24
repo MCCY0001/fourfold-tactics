@@ -1,0 +1,60 @@
+shader_type spatial;
+render_mode unshaded, cull_disabled;
+uniform float sheen = 0.;
+uniform float team = 0.;
+void fragment(){
+    vec3 n=normalize(NORMAL);
+    if(!FRONT_FACING)n=-n;
+    vec3 v=vec3(0.,0.,1.);
+    vec3 k=normalize(vec3(-.39,.75,.73));
+    vec3 l=normalize(vec3(-.42,.74,-.55));
+    vec3 r=normalize(vec3(.77,.44,-.38));
+    vec3 surface=pow(COLOR.rgb,vec3(.505));
+    float diffuse=dot(n,k);
+    float key=smoothstep(-.7,1.,diffuse);
+    float up=n.y*.5+.5;
+    float rim=max(0.,dot(n,l));
+    float right=max(0.,dot(n,r));
+    vec3 lit=mix(vec3(.61,.54,.62),vec3(1.24,1.16,1.10),key*.82+up*.18);
+    float m=floor(UV2.y*.5+.00001);
+    float occlusion=clamp(UV2.y-2.*m,0.,1.);
+    vec3 c=surface*lit;
+    vec3 base=c;
+    vec3 high=vec3(1.,.98,.86);
+
+    if(m==0.) c*=mix(vec3(.96,.89,.87),vec3(1.08,1.05,1.05),smoothstep(.23,.79,key));
+    if(m==2.0)high=vec3(1.,.77,.22);
+    float spec=max(0.,dot(n,normalize(v+k)));
+    float x=pow(spec,24.)*.20+pow(spec,110.)*.49;
+    if(m==1.0 || m==2.0 || m==3.0){
+            c+=high*x*.86;
+            float strip=pow(max(0.,1.-abs(n.y+.15*n.x-.47)),25.);
+            c+=high*(strip*.23+pow(max(0.,dot(n,normalize(vec3(.42,.72,.45)))),46.)*.55);
+            c+=vec3(.12,.16,.25)*pow(max(0.,dot(n,normalize(vec3(-.78,-.4,.36)))),20.);
+    }else{c+=high*x*.18;}
+    c+=vec3(1.,.76,.47)*(pow(rim,3.)*.71+pow(rim,15.)*.89);
+    c+=vec3(.94,.77,.99)*pow(right,4.)*.63;
+    c+=vec3(1.,.83,.56)*pow(max(0.,dot(n,normalize(vec3(-.48,.84,-.20)))),9.)*.62;
+    c+=vec3(.44,.4,.57)*pow(1.-abs(n.z),5.)*.22;
+    c=mix(c,base*(1.-occlusion*.26),clamp(1.32*occlusion,0.,1.));
+    if(m==4.)c=surface;
+    float dist=min(min(UV.x,UV.y),UV2.x)*64.;
+    float aa=clamp(fwidth(dist),.08,1.);
+    float border=1.0-smoothstep(.18,.49+.35*aa,dist);
+    float glint=clamp(n.y*.72-n.x*.48+.22,0.,1.);
+    float value=dot(surface,vec3(.3,.5,.2));
+    float opacity=smoothstep(.08,.52,value);
+    c+=vec3(1.,.92,.81)*border*opacity*glint*(1.-occlusion*.8)*(m>0.? .53:.46);
+    c*=1.-border*(1.-glint)*.18;
+    c+=vec3(1.,.87,.65)*smoothstep(.79,.99,glint)*border*.23*(1.-occlusion);
+    if(m==2. || m==3.) c+=high*sheen*(.6+.4*sin(TIME*2.9+VERTEX.y*7.))*glint;
+    c+=mix(vec3(.02,.25,.64),vec3(.78,.045,.01),max(0.,team))*abs(team)*pow(1.-abs(n.z),2.);
+    // Portrait colors use a separate two-tone ramp. No metallic edge glints,
+    // dark ambient occlusion or side-color tint on eyes and linework.
+    if(m==5.){
+        float band=smoothstep(-.15,.34,dot(n,normalize(vec3(-.30,.34,.91))));
+        c=pow(COLOR.rgb,vec3(1./2.2))*mix(vec3(1.,.865,.875),vec3(1.,.996,.998),band);
+    }
+    if(m==6.)c=pow(COLOR.rgb,vec3(1./2.2));
+    ALBEDO=clamp(c,vec3(0.),vec3(1.));
+}

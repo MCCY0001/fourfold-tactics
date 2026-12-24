@@ -282,6 +282,8 @@ static func step_foot(mesh, side, direction, phase, weight, lift, style, lean):
 	var shift = stride + Vector3.UP * (rise * style[5] - floor_offset)
 	var rot = Basis(Vector3.BACK, angle)
 	var xf = Transform3D(rot, heel + shift - rot * heel)
+	if mesh.has_meta("sculpt"):
+		mesh.get_meta("sculpt").pose("leg" + str(side), xf)
 	for i in range(1, foot.size()):
 		mesh.multimesh.set_instance_transform(foot[i][0], xf * foot[i][1])
 	# Only the shin bridges the changing distance. The boot/hoof plates,

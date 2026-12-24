@@ -1,0 +1,150 @@
+extends SceneTree
+## Contact sheets rendered through the same actor factory as the game.
+const Models = preload("res://src/world/models.gd")
+const Cards = preload("res://data/cards.gd")
+const Heroes = preload("res://data/heroes.gd")
+const Motion = preload("res://src/world/weapon_motion.gd")
+var artist = Models.new()
+var font = load("res://assets/font.ttf")
+
+
+func _initialize():
+	call_deferred("showroom")
+
+
+func showroom():
+	for key in OS.get_cmdline_user_args():
+		await sheet(key)
+	quit()
+
+
+func sheet(key):
+	var troops = key == "army"
+	var gallery = key.begins_with("portrait")
+	var close = key.begins_with("faces") or gallery
+	var cols = 3 if close and not gallery else (5 if troops else 4)
+	var rows = 5 if troops else 2
+	var unit = 382 if troops else 540
+	var cell = 1.74 if troops else 1.69
+	var view = SubViewport.new()
+	view.own_world_3d = true
+	view.transparent_bg = true
+	view.size = Vector2i(cols * unit, rows * unit)
+	view.msaa_3d = Viewport.MSAA_4X
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(view)
+	var camera = Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = cell * rows
+	camera.position.z = 9
+	var scene = Node3D.new()
+	view.add_child(scene)
+	view.add_child(camera)
+	var bg = CanvasLayer.new()
+	bg.layer = -1
+	view.add_child(bg)
+	var panel = Shader.new()
+	panel.code = """shader_type canvas_item;
+	void fragment() {
+		vec2 p=UV-vec2(.5,.46);
+		float light=1.-smoothstep(.08,.68,length(p));
+		float shadow=1.-smoothstep(.05,.34,length((p-vec2(0.,.35))*vec2(1.,5.)));
+		vec3 hue=mix(vec3(.064,.094,.154),vec3(.175,.26,.36),light);
+		COLOR = vec4(hue*(1.-shadow*.77),1.);
+	}"""
+	var mat = ShaderMaterial.new()
+	mat.shader = panel
+	for i in cols * rows:
+		var k = (Cards.ARMY + [88])[i] if troops else 12
+		var r = (2 if i < 3 else 5) if close and not gallery else i % 8
+		var u = {"k": 4 if k == 88 else k, "phantom": k == 88, "s": 0, "w": 33 + r, "race": r, "look": 0}
+		if close:
+			u.w = -1
+		if key == "bare":
+			u.w = -1
+		if key.is_valid_int():
+			u.look = [int(key), int(key), int(key), int(key), int(key), int(key)]
+		var cell_at = Vector2(i % cols, floori(float(i) / cols))
+		var tile = ColorRect.new()
+		tile.position = cell_at * unit + Vector2.ONE
+		tile.size = Vector2.ONE * (unit - 2)
+		tile.material = mat
+		bg.add_child(tile)
+		var caption = Label.new()
+		caption.position = Vector2(tile.position.x, tile.position.y + unit * .892)
+		caption.size = Vector2(unit, unit * .074)
+		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		caption.add_theme_font_override("font", font)
+		caption.add_theme_font_size_override("font_size", roundi(unit * .049))
+		caption.modulate = Color("eee5d0")
+		caption.add_theme_constant_override("outline_size", 1)
+		caption.add_theme_color_override("font_outline_color", Color("eee5d0"))
+		caption.text = ("幻影" if k == 88 else Cards.CARDS[k].n) if troops else Heroes.ALL[r].name + "   /   " + Heroes.ALL[r].role
+		if close and not gallery:
+			caption.text = Heroes.ALL[r].name + "    /    " + ["正面", "斜侧", "侧面"][i % 3]
+		bg.add_child(caption)
+		var body = Node3D.new()
+		var pivot = Node3D.new()
+		scene.add_child(body)
+		body.add_child(pivot)
+		var model = artist.actor(u)
+		pivot.add_child(model)
+		body.position = Vector3((cell_at.x - cols * .5 + .46) * cell, (rows * .5 - cell_at.y - .816) * cell, 0)
+		body.rotation.x = .12
+		if not troops and key != "back" and r in [1, 3, 6]:
+			body.position.x -= .078
+		model.rotation.y = -.99 if key != "back" else 1.95
+		if close:
+			model.rotation.y = -PI * .5 - .122 + [0., .57, 1.28][i % 3]
+			body.rotation.x = .038
+			body.scale = Vector3.ONE * (1.98 if r == 2 else 1.84)
+			body.position.x = (cell_at.x - 1.) * cell
+			body.position.y -= (1.23 if r == 2 else 1.134)
+			if gallery:
+				var factor = [1.94, 1.85, 1.86, 1.61, 1.81, 1.84, 1.78, 1.89][r]
+				var height = [238, 214, 228, 228, 222, 233, 239, 229][r]
+				model.rotation.y = (-1.694 if key == "portrait-front" else -1.21)
+				body.rotation.x = .067
+				body.scale = Vector3.ONE * factor
+				body.position.x = (cell_at.x - (1.5 if key == "portrait-front" or r == 3 else 1.53)) * cell
+				body.position.y = (rows * .5 - cell_at.y - .435) * cell - height * factor * .00392
+		if key == "back":
+			body.position.x += .17
+			body.scale = Vector3.ONE * .94
+		if troops:
+			model.scale = Vector3.ONE * .98
+		if key == "swing" or key == "wind":
+			body.scale = Vector3.ONE * .72
+			body.position.x -= .19 if key == "swing" else 0.
+			body.position.y += .045
+			var style = Motion.family(k, u.w)
+			var timing = Motion.timing(style, u.w)
+			var f = {"body": body, "dir": Vector3(.87, 0, .49), "release": timing.x, "len": timing.x + timing.y, "k": 12, "style": style, "travel": .15}
+			Motion.animate(artist, f, timing.x * (.59 if key == "wind" else 1.))
+	scene.hide()
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var img = view.get_texture().get_image()
+	scene.show()
+	bg.hide()
+	for batch in (4 if close else 1):
+		if close:
+			for i in scene.get_child_count():
+				scene.get_child(i).visible = int(i / cols) * 2 + (i % 2) == batch
+		await process_frame
+		await RenderingServer.frame_post_draw
+		var layer = view.get_texture().get_image()
+		if close:
+			for i in scene.get_child_count():
+				if scene.get_child(i).visible:
+					var origin = Vector2i(i % cols, i / cols) * unit
+					var rect = Rect2i(origin + Vector2i(2, 2), Vector2i(unit - 4, int(unit * .864)))
+					img.blend_rect(layer, rect, rect.position)
+		else:
+			img.blend_rect(layer, Rect2i(Vector2i.ZERO, view.size), Vector2i.ZERO)
+	img.save_png("res://build/" + key + ".png")
+	img.resize(cols * 305, rows * 305, Image.INTERPOLATE_LANCZOS)
+	img.save_png("res://build/" + key + "-s.png")
+	view.queue_free()
+

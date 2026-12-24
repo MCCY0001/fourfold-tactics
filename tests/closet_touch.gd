@@ -116,7 +116,7 @@ func run():
 	m.system_back()
 	check(m.profile.outfits[7] == [4, 5, 4, 5, 4, 5], "cancel")
 	await tap("modes")
-	await tap("game0go")
+	await tap("game0")
 	await tap("begin")
 	check(m.intro.active, "duel intro")
 	touch_at(0, Vector2(800, 450), "down")
@@ -133,7 +133,7 @@ func run():
 	m.touch.started_ms -= m.touch.HOLD_MS + 1
 	await process_frame
 	await RenderingServer.frame_post_draw
-	check(h.portrait_key.size() == 4 and h.portrait_key[3] == [4, 5, 4, 5, 4, 5], "hold mirrors outfit")
+	check(h.showing.get("id") == m.g.heroes[0].id and h.studio == null, "hold shows hero illustration")
 	finger.pressed = false
 	root.push_input(finger, true)
 	print("FORGE_TOUCH ", n, " ERRORS ", errors)

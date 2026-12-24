@@ -390,6 +390,8 @@ static func around(origin, rot, offset = Vector3.ZERO):
 
 
 static func pose(mesh, name, xf):
+	if mesh.has_meta("sculpt"):
+		mesh.get_meta("sculpt").pose(name, xf)
 	for part in mesh.get_meta("parts")[name][1]:
 		mesh.multimesh.set_instance_transform(part[0], xf * part[1])
 
@@ -524,6 +526,8 @@ static func idle(mesh, phase, active):
 
 
 static func collapse(mesh, t):
+	if mesh.has_meta("sculpt"):
+		mesh.get_meta("sculpt").collapse(t)
 	if not mesh.has_meta("breaking"):
 		var pieces = []
 		for i in mesh.multimesh.instance_count:

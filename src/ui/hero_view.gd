@@ -35,7 +35,9 @@ func fit(statue):
 	spans.fill(1.57)
 	var aspect = RECT.size.x / RECT.size.y
 	var bounds = PackedVector2Array()
-	for i in statue.multimesh.instance_count:
+	if statue.has_meta("sculpt"):
+		bounds = statue.get_meta("sculpt").envelope(statue.scale)
+	for i in (0 if statue.has_meta("sculpt") else statue.multimesh.instance_count):
 		var local = statue.multimesh.get_instance_transform(i)
 		var p = local.origin * statue.scale - CENTER
 		var half = (local.basis.x.abs() + local.basis.y.abs() + local.basis.z.abs()) * statue.scale.abs() * .5
@@ -151,7 +153,7 @@ func touch(e):
 
 
 func apply(camera, statue):
-	statue.rotation.y = angle
+	statue.rotation.y = angle - (.63 if statue.has_meta("sculpt") else 0.)
 	camera.size = span / zoom
 	camera.rotation = Vector3(-pitch, 0, 0)
 	camera.position = CENTER + camera.basis * Vector3(focus.x, -focus.y, 3.6)

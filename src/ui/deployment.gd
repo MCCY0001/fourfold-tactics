@@ -52,7 +52,7 @@ func miniature(m, k):
 
 
 func update(m, pos):
-	cell = m.cell(pos)
+	cell = m.drop_cell(pos)
 	if cell < 0:
 		if ghost:
 			ghost.hide()
@@ -68,7 +68,9 @@ func update(m, pos):
 	if spell or k in D.WEAPONS or cell in m.g.units or cell in m.g.obstacles:
 		lift += .94
 	ghost.position = m.point(cell) + Vector3.UP * (lift + (.045 * sin(m.tick * 5.) if m.animals else 0.))
-	ghost.scale = Vector3.ONE * m.spacing.x * (.81 if cell in m.aim else .64)
+	ghost.scale = Vector3.ONE * (m.board_scale() if k in D.ARMY or k in D.BUILDINGS else m.spacing.x * .81)
+	if k in D.ARMY and k != 32:
+		ghost.rotation.x = -.205
 	if spell:
 		ghost.rotation.y = m.tick * 2.8 if m.animals else .4
 

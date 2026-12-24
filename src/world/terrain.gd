@@ -29,12 +29,13 @@ static func make(cam, mat, extent):
 	var vertices = PackedVector3Array()
 	var tex = PackedVector2Array()
 	var indices = PackedInt32Array()
-	var w = 184
-	var h = 124
+	# Extend the reflected scenery beyond the original frame for zoom and pan.
+	var w = 296
+	var h = 200
 	var origin = cam.global_position
 	for j in h + 1:
 		for i in w + 1:
-			var uv = Vector2(float(i) / w, float(j) / h) * 1.12 - Vector2(.06, .06)
+			var uv = Vector2(float(i) / w, float(j) / h) * 1.8 - Vector2(.4, .4)
 			var v = cam.project_ray_normal(uv * SIZE)
 			var atlas_uv = uv
 			var height = relief(atlas_uv)

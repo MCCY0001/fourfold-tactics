@@ -380,6 +380,38 @@ func strikes(u):
 	return out
 
 
+# Only the selected hero can combine movement and an attack. The existing
+# combat rules decide range, straight-line weapons and remaining attacks.
+func hero_approaches(u, paths, direct):
+	var plans = {}
+	if u.k != 12 or u.ap < 2 or u.exhaust or u.used >= (2 if u.w in [2, 38] else 1):
+		return plans
+	var costs = {}
+	for dst in paths:
+		var cost = paths[dst].size() + int(dst in ice and ice[dst].s != u.s)
+		if cost >= u.ap:
+			continue
+		var probe = u.duplicate()
+		probe.z = dst
+		probe.ap -= cost
+		var threatened = dst in traps and traps[dst].s != u.s
+		if threatened:
+			# A snare or lethal mine can prevent the promised attack.
+			var test = preview_copy()
+			if not test.act("walk", u.z, dst) or test.winner >= 0:
+				continue
+			probe = test.units[dst]
+		for target in strikes(probe):
+			if target in direct:
+				continue
+			# Prefer a safe approach. BFS breaks ties consistently.
+			var score = cost + (100 if threatened else 0)
+			if score < costs.get(target, 1000):
+				plans[target] = dst
+				costs[target] = score
+	return plans
+
+
 func damage_preview(u, z):
 	var v = units[z]
 	var hits = {z: power(u, v)}
@@ -1467,7 +1499,7 @@ func role_score(k, z, me, enemy):
 	)
 
 
-func simulate(t, a, z, plus = false, choice = -1):
+func preview_copy():
 	var test = get_script().new()
 	test.terrain = terrain
 	test.mode = mode
@@ -1485,6 +1517,17 @@ func simulate(t, a, z, plus = false, choice = -1):
 	test.traps = traps.duplicate(true)
 	test.ice = ice.duplicate(true)
 	test.steps = steps.duplicate(true)
+	return test
+
+
+func simulate(t, a, z, plus = false, choice = -1, approach = -1):
+	var test = preview_copy()
+	var movement = []
+	if approach >= 0:
+		if not test.act("walk", a, approach) or test.winner >= 0:
+			return []
+		movement = test.events
+		a = approach
 	if not test.act(t, a, z, plus, choice):
 		return []
-	return test.events
+	return movement + test.events

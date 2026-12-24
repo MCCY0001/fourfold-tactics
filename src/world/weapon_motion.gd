@@ -163,7 +163,9 @@ static func animate(model, f, elapsed, tip_only = false):
 	var cut = smoothstep(.6, 1., aim) * (1. - smoothstep(.11, 1., after))
 	var settle = sin(PI * after)
 	var recoil = sin(PI * minf(1., after * 2.6))
-	var aim_y = wrapf(atan2(-f.dir.z * side, f.dir.x * side) + side * .26, -PI, PI)
+	var figure = mesh.get_meta("sculpt") if mesh.has_meta("sculpt") else null
+	var rest_angle = .78 if figure != null else .26
+	var aim_y = wrapf(atan2(-f.dir.z * side, f.dir.x * side) + side * rest_angle, -PI, PI)
 	var angle = 0.
 	var twist = 0.
 	var reach = 0.
@@ -241,6 +243,8 @@ static func animate(model, f, elapsed, tip_only = false):
 			stride = .44 * cut
 			twist = .24 * cut
 	if elapsed >= f.len:
+		if figure != null:
+			figure.recover()
 		pivot.position = Vector3.ZERO
 		pivot.rotation.y = 0.
 		pivot.rotation.z = 0.
@@ -256,6 +260,11 @@ static func animate(model, f, elapsed, tip_only = false):
 		angle += (.66 if style == "axe" else .31) * cut - .97 * wind
 		roll += .44 * wind
 	var rot = Basis(Vector3.RIGHT, roll) * Basis(Vector3.BACK, angle)
+	var shot = Vector3.ZERO
+	if figure != null and (figure.race >= 0 or f.k in [6, 50]):
+		shot = figure.action(rot, wrist, wind, cut, settle, draw, after if elapsed >= f.release else -1., face, tip_only)
+		if tip_only:
+			return shot
 	if tip_only:
 		var tip = Vector3(.51, .638, .003)
 		match style:
@@ -287,5 +296,6 @@ static func animate(model, f, elapsed, tip_only = false):
 		if rig.has("off_arm"):
 			reach_hand(mesh, rig.off_arm, swing * rig.second[0])
 	if rig.has("string"):
-		return bowstring(mesh, rig, xf, style, draw, after if elapsed >= f.release else -1.)
+		var legacy = bowstring(mesh, rig, xf, style, draw, after if elapsed >= f.release else -1.)
+		return shot if figure != null else legacy
 	return Vector3.ZERO

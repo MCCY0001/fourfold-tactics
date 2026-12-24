@@ -28,6 +28,8 @@ var enhanced = false
 var anchor = -1
 var focus_path = {}
 var marks = []
+var approaches = {}
+var queued_hit = {}
 var aim = []
 var screen = "menu"
 var wait = 0.0
@@ -191,6 +193,10 @@ var zoom_focus = Vector3.ZERO
 var orbit = Vector2.ZERO
 var current_pan = Vector2.ZERO
 var dragging_view = false
+var pan_offset = Vector3.ZERO
+var pan_down = Vector2.ZERO
+var pan_anchor = Vector3.ZERO
+var pan_started = false
 
 
 func decorate():
@@ -218,12 +224,14 @@ func wheel_zoom(event):
 		# Keep the hovered area near the cursor while narrowing the field of view.
 		var ray = cam.project_ray_normal(event.position)
 		var ground = cam.position - ray * cam.position.y / ray.y
-		var anchor = ground - view_target
+		var anchor = ground - view_target - pan_offset
 		anchor.x = clampf(anchor.x, -4.5, 4.5)
 		anchor.z = clampf(anchor.z, -7., 1.85)
 		zoom_focus = zoom_focus.lerp(anchor, 1. - maxf(zoom_goal, 1.) / goal)
 	else:
 		zoom_focus *= (1. - 1. / goal) / (1. - 1. / zoom_goal)
+	if goal < zoom_goal:
+		pan_offset *= goal / zoom_goal
 	zoom_goal = goal
 
 
@@ -232,8 +240,9 @@ func position_view():
 	cam.fov = rad_to_deg(2.0 * atan(450.0 / (4930.0 * (1. + tilt_zoom) * zoom)))
 	var pitch = deg_to_rad(39.) + current_pan.y
 	var offset = Vector3(0, 58 * sin(pitch), 58 * cos(pitch))
-	cam.position = view_target + zoom_center + offset.rotated(Vector3.UP, current_pan.x)
-	cam.look_at(view_target + zoom_center)
+	var center = view_target + zoom_center + pan_offset
+	cam.position = center + offset.rotated(Vector3.UP, current_pan.x)
+	cam.look_at(center)
 	var shake = impact.offset(tick, profile.shake)
 	cam.translate_object_local(Vector3(shake.x, shake.y, 0))
 	for z in 81:
@@ -323,7 +332,7 @@ func _ready():
 	set_layout()
 	var args = OS.get_cmdline_user_args()
 	profile.volatile_mode = (
-		args.has("--capture") or args.has("--autoplay") or OS.get_environment("FJ_TEST") == "1"
+		args.has("--capture") or args.has("--autoplay") or args.has("--figures") or OS.get_environment("FJ_TEST") == "1"
 	)
 	profile.read_data(self)
 	normal_layout = layout
@@ -338,6 +347,9 @@ func _ready():
 	hud.size = Vector2(1600, 900)
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	world.hide()
+	if args.has("--figures"):
+		get_tree().change_scene_to_file.call_deferred("res://src/ui/figure_review.tscn")
+		return
 	for section in ["settings", "modes", "decks", "setup", "editor"]:
 		if args.has("--" + section):
 			if section == "editor":
@@ -421,12 +433,42 @@ func point(z):
 	return Vector3((z % 9 - 4) * spacing.x, 0.02, (int(z / 9) - 4) * spacing.y + 0.19)
 
 
-func cell(pos):
+func ground_at(pos):
 	var v = cam.project_ray_normal(pos)
-	var ground = cam.global_position + v * (-cam.global_position.y / v.y)
+	return cam.global_position + v * (-cam.global_position.y / v.y)
+
+
+func pan_motion(pos):
+	if not pan_started and pan_down.distance_to(pos) < 6.:
+		return
+	pan_started = true
+	var shift = pan_offset + pan_anchor - ground_at(pos)
+	var limit = Vector3(1.65, 0, 1.55) + Vector3(3.6, 0, 4.5) * maxf(zoom - 1., 0.)
+	pan_offset = (shift + zoom_center).clamp(-limit, limit) - zoom_center
+	position_view()
+	pan_anchor = ground_at(pos)
+
+
+func cell(pos):
+	var ground = ground_at(pos)
 	var x = floori(ground.x / spacing.x + 4.5)
 	var y = floori(ground.z / spacing.y + 4.5)
 	return y * 9 + x if x >= 0 and x < 9 and y >= 0 and y < 9 and g.inside(y * 9 + x) else -1
+
+
+func action_cell(pos):
+	var z = drop_cell(pos)
+	if z < 0 or z in g.units or marks.is_empty() or z in g.steps:
+		return z
+	# The head of a target can project over the empty tile immediately behind it.
+	var target = hud.subject_at(pos).get("z", -1)
+	return target if target in marks else z
+
+
+func drop_cell(pos):
+	if hud.over_panel(pos) or hud.card_at(pos) >= 0 or hud.button_at(pos) != "":
+		return -1
+	return cell(pos)
 
 
 func begin_run():
@@ -488,6 +530,9 @@ func start(number = 0, theme_id = -1, opening = false):
 	zoom_goal = 1.
 	zoom_center = Vector3.ZERO
 	zoom_focus = Vector3.ZERO
+	pan_offset = Vector3.ZERO
+	feedback.empty_announced = false
+	feedback.empty_at = -10.
 	impact_time = -5.
 	scenic = false
 	dragging_view = false
@@ -553,6 +598,7 @@ func clear_focus():
 	chosen = -1
 	focused = -1
 	focus_path = {}
+	approaches = {}
 	marks = []
 	aim = []
 	pressed = -1
@@ -567,6 +613,8 @@ func select_unit(z):
 		if u.s == 0 and g.side == 0:
 			focus_path = g.routes(u)
 			marks = g.strikes(u)
+			approaches = g.hero_approaches(u, focus_path, marks)
+			marks.append_array(approaches.keys())
 
 
 func prepare_skill():
@@ -632,6 +680,8 @@ var retired = []
 
 
 func clear_objects():
+	queued_hit = {}
+	dragging_view = false
 	intro.active = false
 	deployment.clear()
 	deployment.pulses.clear()
@@ -643,6 +693,10 @@ func clear_objects():
 			obj.queue_free()
 	retired.clear()
 	clock_reset()
+
+
+func board_scale():
+	return [0.94, 1.13, 1.19][layout]
 
 
 func sync(keep = -1):
@@ -666,7 +720,7 @@ func sync(keep = -1):
 			var pivot = Node3D.new()
 			root.add_child(pivot)
 			pivot.add_child(model.actor(u))
-			pivot.scale = Vector3.ONE * (0.94 if layout == 0 else 1.13)
+			pivot.scale = Vector3.ONE * board_scale()
 			if u.k not in DB.BUILDINGS and u.k != 32:
 				pivot.rotation.x = -0.205
 			var shadow = MeshInstance3D.new()
@@ -739,6 +793,29 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 		select_unit(g.heroes[0].z)
 
 
+func attack_target(z):
+	if z not in approaches:
+		command("hit", focused, z, enhanced)
+		return
+	var origin = focused
+	var dest = approaches[z]
+	var hero = g.heroes[0]
+	var target = g.units[z].id
+	var plus = enhanced
+	command("walk", origin, dest)
+	if hero.z == dest and g.winner < 0 and z in g.strikes(hero):
+		queued_hit = {"from": dest, "to": z, "target": target, "plus": plus}
+
+
+func finish_approach():
+	var plan = queued_hit
+	queued_hit = {}
+	var hero = g.heroes[0]
+	if (g.side == 0 and g.winner < 0 and hero.z == plan.from
+		and plan.to in g.units and g.units[plan.to].id == plan.target and plan.to in g.strikes(hero)):
+		command("hit", hero.z, plan.to, plan.plus)
+
+
 func _process(delta):
 	if closing:
 		return
@@ -759,12 +836,15 @@ func _process(delta):
 			intro.advance(self, delta)
 			update_ground(delta)
 			return
+		feedback.check_deck(self)
 		if dragging:
 			deployment.update(self, drag_position)
 		update_ground(delta)
 	if screen != "battle" or book or scenic or help or confirm or battle_settings:
 		return
 	wait = maxf(0.0, wait - delta)
+	if wait <= 0 and not queued_hit.is_empty():
+		finish_approach()
 	while floats.size() > 0 and tick - floats[0].time > 0.87:
 		floats.pop_front()
 	if g.winner < 0 and wait <= 0 and g.side == 1:
@@ -777,16 +857,13 @@ func _process(delta):
 		# Finish a lethal tower pulse while the result screen is opening.
 		if g.winner >= 0 and u.id not in g.active_structures:
 			continue
-		var node = bodies[u.id].get_child(0)
-		var crowded = g.units.has(u.z - 9)
-		var factor = [0.94, 1.13, 1.19][layout] * ([0.73, 0.76, 0.91][layout] if crowded else 1.)
-		var mesh = node.get_child(0)
-		if not mesh.has_meta("firing"):
-			node.scale = node.scale.lerp(Vector3.ONE * factor, clampf(delta * 15., 0., 1.))
+		var mesh = bodies[u.id].get_child(0).get_child(0)
 		if mesh.has_meta("walking"):
 			continue
 		var phase = tick * 3. + u.id
 		if u.k not in DB.BUILDINGS and u.k != 32:
+			if mesh.has_meta("sculpt"):
+				mesh.get_meta("sculpt").idle(phase, animals)
 			var flying = u.k in Game.FLY
 			mesh.position.y = (.084 if flying else .012) * (1 + sin(phase)) if animals else 0.
 			if mesh.has_meta("parts"):
@@ -832,6 +909,7 @@ func cancel():
 
 
 func system_back():
+	dragging_view = false
 	if intro.active:
 		intro.finish(self)
 		return
@@ -973,6 +1051,15 @@ func _input(e):
 			or (e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_ESCAPE, KEY_ENTER, KEY_SPACE])):
 			intro.finish(self)
 		return
+	# Own the gesture through release, even when crossing a card, button or unit.
+	if dragging_view:
+		if e is InputEventMouseMotion:
+			pan_motion(e.position)
+		elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_MIDDLE and not e.pressed:
+			dragging_view = false
+		elif e is InputEventKey and e.keycode == KEY_ESCAPE:
+			dragging_view = false
+		return
 	if e is InputEventScreenTouch or e is InputEventScreenDrag:
 		touch_input(e)
 		return
@@ -1042,18 +1129,27 @@ func _input(e):
 				dragging_view = false
 			return
 		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_MIDDLE:
-			dragging_view = e.pressed
-			if not dragging_view:
-				orbit = Vector2.ZERO
+			if (e.pressed and pressed < 0 and not dragging and not scenic and touch.active < 0
+				and hud.pinned.is_empty() and hud.card_at(e.position) < 0 and hud.button_at(e.position) == ""
+				and not hud.over_panel(e.position)):
+				if e.double_click:
+					pan_offset = Vector3.ZERO
+					zoom_focus = Vector3.ZERO
+					zoom_goal = 1.
+				else:
+					dragging_view = true
+					pan_started = false
+					pan_down = e.position
+					pan_anchor = ground_at(e.position)
+					hud.dismiss_preview()
 			return
 		if (
 			e is InputEventMouseMotion
-			and (dragging_view or scenic)
+			and scenic
 			and not OS.get_cmdline_user_args().has("--pan")
 		):
-			var lim = 1.0 if scenic else .22
-			orbit.x = clampf(orbit.x - e.relative.x * 0.00055, -0.061 * lim, 0.061 * lim)
-			orbit.y = clampf(orbit.y + e.relative.y * 0.00045, -0.045 * lim, 0.043 * lim)
+			orbit.x = clampf(orbit.x - e.relative.x * 0.00055, -0.061, 0.061)
+			orbit.y = clampf(orbit.y + e.relative.y * 0.00045, -0.045, 0.043)
 			return
 		if scenic:
 			return
@@ -1104,7 +1200,7 @@ func _input(e):
 	if not e.pressed:
 		if dragging:
 			deployment.clear()
-			var dest = cell(pos)
+			var dest = drop_cell(pos)
 			if not help and not confirm and g.side == 0 and g.winner < 0 and chosen >= 0 and dest in aim:
 				play_card(dest)
 			else:
@@ -1158,7 +1254,7 @@ func _input(e):
 			else:
 				begin_run()
 			return
-	if wait > 0 or g.side != 0 or g.winner >= 0 or hud.weapon_at(pos) >= 0:
+	if wait > 0 or g.side != 0 or g.winner >= 0 or (action == "" and hud.over_panel(pos)):
 		return
 	if (
 		action == ""
@@ -1199,7 +1295,7 @@ func _input(e):
 		down = pos
 		tone(0)
 		return
-	var z = cell(pos)
+	var z = action_cell(pos)
 	if casting != "":
 		if z in aim:
 			command("skill", -1, z)
@@ -1214,7 +1310,7 @@ func _input(e):
 	elif z in g.steps:
 		command("step", bonus_origin(z), z)
 	elif z in marks:
-		command("hit", focused, z, enhanced)
+		attack_target(z)
 	elif z in focus_path:
 		command("walk", focused, z)
 	else:
@@ -1678,11 +1774,9 @@ func advance_visuals():
 					o.get_child(1).scale = Vector3.ONE * (1. - .66 * fall)
 				else:
 					var drop = maxf(0., 1. - pow(u / .68, 2.))
-					var settle = sin(PI * clampf((u - .68) / .32, 0., 1.))
 					o.get_child(0).position.y = drop * .86
 					o.get_child(0).rotation.z = -.12 * drop
 					o.get_child(1).scale = Vector3.ONE * (1. - .68 * drop)
-					o.scale = Vector3(1. + .08 * settle, 1. - .13 * settle, 1. + .08 * settle)
 				o.rotation.y = .21 * wave
 			"wound":
 				var device = f.building or o.get_meta("card") == 32
@@ -1719,8 +1813,6 @@ func advance_visuals():
 					if u >= 1.:
 						part.remove_meta("firing")
 						part.remove_meta("pouring")
-				else:
-					o.scale = Vector3(1. + wave * .097, 1. - wave * .151, 1. + wave * .097)
 			"cast":
 				o.rotation.y = .282 * wave
 				o.get_child(0).position.y = wave * .16

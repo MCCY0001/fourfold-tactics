@@ -32,6 +32,97 @@ func pass_turn():
 	m.command("end")
 
 
+func check_controls():
+	m.start(67, 0)
+	m._process(2.)
+	var g = m.g
+	var h = m.hud
+	var p = g.players[0]
+	var u = g.heroes[0]
+	var target = g.spawn(4, 1, 40)
+	m.sync()
+	m.select_unit(u.z)
+	check(m.approaches.get(40) == 39 and 40 in m.marks, "two steps then strike")
+	var preview = g.simulate("hit", 37, 40, false, -1, 39)
+	check(preview.size() >= 3 and preview[0].path == [38,39] and u.z == 37 and u.ap == 3, "pure approach preview")
+	g.ice[39] = {"s": 1, "until": 99}
+	m.select_unit(u.z)
+	check(40 not in m.marks, "frost leaves no AP for the attack")
+	g.ice.clear()
+	g.traps[39] = {"s": 1, "k": 14}
+	m.select_unit(u.z)
+	check(40 not in m.marks and g.traps.has(39), "snare excludes approach")
+	g.traps[39].k = 13
+	u.hp = 1
+	m.select_unit(u.z)
+	check(40 not in m.marks and u.hp == 1, "lethal trap excluded")
+	g.traps.clear()
+	u.hp = 25
+	u.used = 1
+	m.select_unit(u.z)
+	check(40 not in m.marks, "already attacked")
+	u.used = 0
+	u.w = 1
+	m.select_unit(u.z)
+	check(40 in m.marks and 40 not in m.approaches, "ranged attack stays put")
+	u.w = -1
+	u.ap = 2
+	m.select_unit(u.z)
+	click(m.board_c[40], MOUSE_BUTTON_LEFT)
+	check(u.z == 37 and u.ap == 2 and target.hp == 7, "unreachable target costs nothing")
+	u.ap = 3
+	m.select_unit(u.z)
+	var e = InputEventMouseButton.new()
+	e.position = m.board_c[40]
+	e.button_index = MOUSE_BUTTON_MIDDLE
+	e.pressed = true
+	root.push_input(e, true)
+	var drag = InputEventMouseMotion.new()
+	drag.position = e.position + Vector2(3, 1)
+	root.push_input(drag, true)
+	check(m.dragging_view and m.pan_offset == Vector3.ZERO, "middle slop")
+	drag.position = e.position + Vector2(74, 46)
+	root.push_input(drag, true)
+	click(m.board_c[40], MOUSE_BUTTON_LEFT)
+	e.pressed = false
+	root.push_input(e, true)
+	check(not m.dragging_view and m.board_c[40].distance_to(drag.position) < 1., "pan follows cursor")
+	check(m.focused == 37 and u.ap == 3 and u.z == 37, "pan suppresses command")
+	for z in 81:
+		if g.inside(z):
+			check(m.cell(m.board_c[z]) == z, "panned picking")
+	click(m.board_c[40], MOUSE_BUTTON_LEFT)
+	check(u.z == 39 and u.ap == 1 and target.hp == 7 and not m.queued_hit.is_empty(), "walk first")
+	m._process(1.)
+	check(u.ap == 0 and u.used == 1 and target.hp == 6 and m.queued_hit.is_empty(), "automatic attack")
+	m._process(1.)
+	check(target.hp == 6, "no repeat")
+	var pivot = m.bodies[u.id].get_child(0)
+	var original = pivot.scale
+	for k in [5, 10]:
+		var neighbor = g.spawn(k, 0, u.z - 9)
+		m.sync()
+		m._process(.2)
+		check(pivot.scale.is_equal_approx(original), "adjacent deployment keeps hero size")
+		g.units.erase(neighbor.z)
+		m.bodies[neighbor.id].queue_free()
+		m.bodies.erase(neighbor.id)
+		m._process(.2)
+		check(pivot.scale.is_equal_approx(original), "vacating space keeps hero size")
+	for k in h.D.ARMY:
+		check(h.D.FIGURE_SCALE[k] < h.D.FIGURE_SCALE[12], "smaller troops")
+	for k in h.D.BUILDINGS:
+		check(h.D.FIGURE_SCALE.has(k), "building preset")
+	for race in 8:
+		check(Rect2(Vector2.ZERO, h.HERO_ART.get_size()).encloses(h.hero_region(race)), "hero illustration")
+	p.pile.clear()
+	m._process(.1)
+	var said = m.feedback.empty_at
+	m._process(3.)
+	check(m.feedback.empty_announced and said == m.feedback.empty_at, "empty deck speaks once")
+	check(h.card_rect(0).size.y > h.card_rect(0).size.x and h.card_rect(0).position.y > m.feedback.STRIP.end.y + 13, "portrait hand")
+
+
 func run():
 	m = load("res://main.tscn").instantiate()
 	root.add_child(m)
@@ -144,5 +235,6 @@ func run():
 	)
 	m._process(1.)
 	check(h.visible_life(hero) == hero.hp, "fatigue final life")
+	check_controls()
 	print("FEEDBACK_OK " if failures == 0 else "FAIL feedback ", count, " ERRORS ", failures)
 	quit(int(failures > 0))

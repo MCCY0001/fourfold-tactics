@@ -1,0 +1,42 @@
+extends SceneTree
+
+# Intermediate files are produced locally by roster.mjs. Decode data arrays only.
+func stream(f, type, width, count):
+	var bytes = PackedByteArray()
+	bytes.resize(8)
+	bytes.encode_u32(0, type)
+	bytes.encode_u32(4, count)
+	bytes.append_array(f.get_buffer(count * width * 4))
+	return bytes_to_var(bytes)
+
+
+func _initialize():
+	DirAccess.make_dir_recursive_absolute("res://assets/sculpts")
+	for path in DirAccess.get_files_at("res://build/sculpts"):
+		if not path.ends_with(".bin"):
+			continue
+		var f = FileAccess.open("res://build/sculpts/" + path, FileAccess.READ)
+		var meta = JSON.parse_string(f.get_line())
+		var library = MeshLibrary.new()
+		for item in meta:
+			var count = int(item[1])
+			var arrays = []
+			arrays.resize(Mesh.ARRAY_MAX)
+			arrays[Mesh.ARRAY_VERTEX] = stream(f, TYPE_PACKED_VECTOR3_ARRAY, 3, count)
+			arrays[Mesh.ARRAY_NORMAL] = stream(f, TYPE_PACKED_VECTOR3_ARRAY, 3, count)
+			arrays[Mesh.ARRAY_COLOR] = stream(f, TYPE_PACKED_COLOR_ARRAY, 4, count)
+			arrays[Mesh.ARRAY_TEX_UV] = stream(f, TYPE_PACKED_VECTOR2_ARRAY, 2, count)
+			arrays[Mesh.ARRAY_TEX_UV2] = stream(f, TYPE_PACKED_VECTOR2_ARRAY, 2, count)
+			var mesh = ArrayMesh.new()
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			var i = library.get_last_unused_item_id()
+			library.create_item(i)
+			library.set_item_name(i, item[0])
+			library.set_item_mesh(i, mesh)
+		assert(f.get_position() == f.get_length())
+		var result = ResourceSaver.save(library, "res://assets/sculpts/" + path.get_basename() + ".res", ResourceSaver.FLAG_COMPRESS)
+		if result != OK:
+			quit(1)
+			return
+	quit()
+
