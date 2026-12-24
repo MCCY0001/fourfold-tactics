@@ -1,0 +1,67 @@
+extends SceneTree
+var m
+var n = 0
+
+
+func _initialize():
+	call_deferred("run_cases")
+
+
+func expect(ok, tag):
+	if not ok:
+		printerr("FAIL ", tag)
+		quit(1)
+		assert(ok, tag)
+	n += 1
+
+
+func run_cases():
+	OS.set_environment("FJ_TEST", "1")
+	m = load("res://main.tscn").instantiate()
+	root.add_child(m)
+	m.start(320, 0)
+	var g = m.g
+	var h = m.hud
+	var p = g.players[0]
+	var victim = g.heroes[1]
+	g.units.erase(victim.z)
+	victim.z = 39
+	g.units[victim.z] = victim
+	m.bodies[victim.id].position = m.point(victim.z)
+	var guard = g.spawn(4, 1, 30)
+	# Put the guard one square above the target.
+	m.sync()
+	p.hand = [15, 15, 21]
+	p.energy = 10
+	m.command("card", 0, 39)
+	expect(victim.hp == 22 and guard.hp == 6, "immediate damage")
+	for u in [victim, guard]:
+		var state = h.vitals[u.id]
+		var v = h.life_sample(state, state.born + .13)
+		expect(is_equal_approx(v.x, u.hp) and v.y > v.x, "delayed loss")
+		var end = h.life_sample(state, state.born + .81)
+		expect(end.x == u.hp and end.y == u.hp, "trail completed")
+	m.wait = 0.
+	m.tick += .25
+	var at_hit = h.life_sample(h.vitals[victim.id], m.tick)
+	m.command("card", 0, 39)
+	var after = h.life_sample(h.vitals[victim.id], m.tick)
+	expect(is_equal_approx(at_hit.y, after.y) and victim.hp == 19, "follow-up")
+	var own = g.heroes[0]
+	own.hp = 23
+	m.wait = 0.
+	m.command("card", 0, own.z)
+	var healing = h.vitals[own.id]
+	expect(own.hp == 25 and healing.after - healing.before == 2, "healing cap")
+	var now = h.life_sample(healing, m.tick + .31)
+	expect(now.x > 23 and now.x < 25 and now.y < now.x, "rising heal")
+	p.hand = [15]
+	p.energy = 4
+	m.wait = 0.
+	guard.hp = 1
+	m.command("card", 0, guard.z)
+	expect(guard.z not in g.units and h.vitals[guard.id].after == 0, "death tail")
+	m.start(83, 3)
+	expect(h.vitals.is_empty() and h.bursts.is_empty(), "restart")
+	print("VITALS_OK ", n)
+	quit()

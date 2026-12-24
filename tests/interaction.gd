@@ -1,0 +1,273 @@
+extends SceneTree
+var m
+var checks = 0
+
+
+func _initialize():
+	call_deferred("exercise")
+
+
+func expect(ok, label):
+	if not ok:
+		print("FAIL ", label)
+		quit(1)
+		assert(ok, label)
+	checks += 1
+
+
+func click(pt, pressed = true, button = 1):
+	var e = InputEventMouseButton.new()
+	e.position = pt
+	e.button_index = button
+	e.pressed = pressed
+	root.push_input(e, true)
+
+
+func key(k):
+	var e = InputEventKey.new()
+	e.keycode = k
+	e.pressed = true
+	root.push_input(e, true)
+
+
+func move(pt):
+	var e = InputEventMouseMotion.new()
+	e.position = pt
+	root.push_input(e, true)
+
+
+func settle():
+	await create_timer(0.17).timeout
+	await RenderingServer.frame_post_draw
+
+
+func press(id):
+	await settle()
+	expect(m.hud.buttons.has(id), "button " + id)
+	var center = m.hud.buttons[id].get_center()
+	click(center)
+	click(center, false)
+
+
+func exercise():
+	OS.set_environment("FJ_TEST", "1")
+	m = load("res://main.tscn").instantiate()
+	root.add_child(m)
+	await settle()
+	expect(m.hud.section == "home", "home")
+	await press("heroes")
+	await press("race2")
+	await press("look1")
+	await press("choosehero")
+	expect(m.profile.hero == 2 and m.profile.outfits[2] == 1, "choose hero")
+	await press("book")
+	await settle()
+	expect(m.book, "gallery")
+	for idx in 5:
+		click(Vector2(423 + 151 * idx, 89))
+		await settle()
+		expect(m.group == idx, "category")
+		click(Vector2(110, 221))
+		expect(m.entry == ([0, 0, 13, 9, 4][idx]), "index")
+	key(KEY_ESCAPE)
+	await press("settings")
+	await press("option5")
+	expect(not m.animals, "particles")
+	await press("option5")
+	await press("minus")
+	expect(m.profile.volume == 70, "volume")
+	await press("prev")
+	await press("decks")
+	await press("new")
+	await settle()
+	expect(m.hud.buttons.has("add35") and not m.hud.buttons.has("add33"), "class filter")
+	await press("add35")
+	await press("group4")
+	await press("add4")
+	await press("add4")
+	await press("add4")
+	expect(m.hud.draft.size() == 3, "reject third copy")
+	await press("cut1")
+	await press("fill")
+	expect(m.hud.draft.size() == 15, "auto fill")
+	m.hud.input.text = "拂晓守卫"
+	var testfile = "user://test-" + str(Time.get_ticks_usec()) + ".cfg"
+	m.profile.path = testfile
+	m.profile.volatile_mode = false
+	await press("save")
+	expect(m.deck == 20 and m.profile.decks.size() == 1, "custom saved")
+	var store = m.profile
+	m.profile = preload("res://src/app/profile.gd").new()
+	m.profile.path = testfile
+	m.profile.read_data(m)
+	expect(m.profile.get_deck(m.deck).name == "拂晓守卫" and m.profile.volume == 70, "reload")
+	expect(m.profile.decks[0].counts[35] == 1, "saved elf card")
+	await press("heroes")
+	await press("race3")
+	await press("choosehero")
+	await settle()
+	expect(not m.hud.buttons.has("modes"), "incompatible class")
+	await press("heroes")
+	await press("race2")
+	await press("choosehero")
+	await press("edit")
+	await press("group4")
+	await press("cut1")
+	await press("add6")
+	await press("save")
+	await press("modes")
+	await press("game1go")
+	await press("begin")
+	await settle()
+	expect(
+		(
+			m.screen == "battle"
+			and m.layout == 2
+			and m.g.health_cap == 15
+			and m.g.heroes[0].hp == 15
+			and m.g.players[0].energy == 4
+		),
+		"blitz"
+	)
+	var custom = m.g.players[0].pile + m.g.players[0].hand
+	for k in m.DB.LIST:
+		expect(custom.count(k) == m.profile.decks[0].counts[k], "exact list")
+	await press("menu")
+	await press("leave")
+	await press("decks")
+	await press("delete")
+	await press("yes")
+	expect(m.profile.decks.is_empty(), "delete")
+	DirAccess.remove_absolute(testfile)
+	m.profile.volatile_mode = true
+	await press("prev")
+	await press("modes")
+	await press("game0go")
+	await press("earlier")
+	await press("later")
+	await press("pick2")
+	expect(m.deck == 2, "deck selection")
+	expect(m.layout == 1, "blitz kept classic size")
+	await press("map")
+	await press("map")
+	expect(m.layout == 0, "rotate map")
+	m.cycle = [0]
+	await press("begin")
+	await settle()
+	expect(m.screen == "battle", "start")
+	var p = m.g.players[0]
+	p.hand = [9, 4, 0, 6, 2, 3, 5, 11]
+	await settle()
+	for z in 81:
+		expect(m.cell(m.board_c[z]) == z, "cell")
+	key(KEY_TAB)
+	var motion = InputEventMouseMotion.new()
+	motion.relative = Vector2(-240, 210)
+	root.push_input(motion, true)
+	await settle()
+	expect(m.scenic and abs(m.current_pan.x) > 0.03, "pan")
+	for z in 81:
+		expect(m.cell(m.board_c[z]) == z, "tilted picking")
+	var up = InputEventKey.new()
+	up.keycode = KEY_TAB
+	up.pressed = false
+	root.push_input(up, true)
+	await settle()
+	await settle()
+	expect(not m.scenic and abs(m.current_pan.x) < 0.012, "recenter")
+	key(KEY_G)
+	expect(m.grid_level == 2, "lines")
+	expect(m.hud.card_rect(0).position.y > m.board_c[80].y + m.tile.y / 2, "hand safe")
+	click(m.board_c[38])
+	await settle()
+	await settle()
+	expect(m.g.heroes[0].ap == 1, "move")
+	var card = m.hud.card_rect(0).get_center()
+	click(card)
+	move(m.board_c[40])
+	key(KEY_H)
+	click(m.board_c[40], false)
+	expect(m.help and p.energy == 3 and p.hand.size() == 8 and 40 not in m.g.units, "help")
+	key(KEY_H)
+	click(card)
+	click(card, false)
+	expect(m.chosen == 0 and 40 in m.aim, "click pick")
+	click(m.board_c[40], true, 2)
+	expect(p.energy == 3 and 40 not in m.g.units and m.chosen == -1, "cancel")
+	click(card)
+	move(m.board_c[44])
+	click(m.board_c[44], false)
+	expect(p.energy == 3 and p.hand.size() == 8 and m.chosen == -1, "invalid drop")
+	click(card)
+	move(m.board_c[40])
+	click(m.board_c[40], false)
+	click(m.board_c[40])
+	await settle()
+	await settle()
+	expect(p.energy == 0 and p.hand.size() == 7 and m.g.units[40].k == 9, "valid drop once")
+	click(m.board_c[37])
+	await settle()
+	await settle()
+	expect(m.g.heroes[0].ap == 0 and m.g.heroes[0].z == 37, "retreat")
+	click(Vector2(1390, 814))
+	expect(m.g.side == 1, "end")
+	await create_timer(0.3).timeout
+	for i in 200:
+		if m.g.side == 0 and m.wait == 0:
+			break
+		await create_timer(0.08).timeout
+	expect(p.energy == 4 and m.g.side == 0, "ai pass")
+	click(m.hud.card_rect(0).get_center())
+	click(m.hud.card_rect(0).get_center(), false)
+	var deploy_z = -1
+	for z in [41, 31, 49]:
+		if z in m.aim:
+			deploy_z = z
+			break
+	expect(deploy_z != -1, "barracks range")
+	click(m.board_c[deploy_z])
+	await settle()
+	expect(p.energy == 2 and m.g.units.has(deploy_z) and m.g.units[deploy_z].ap == 0, "deploy")
+	m.g.hit(m.g.heroes[1].z, 25)
+	await settle()
+	click(Vector2(937, 599))
+	await settle()
+	expect(
+		m.g.winner == -1 and m.g.units.size() == 2 and m.g.heroes[0].hp == 25 and m.g.players[0].energy == 3,
+		"rematch"
+	)
+	click(Vector2(1523, 656))
+	await settle()
+	click(Vector2(650, 491))
+	await settle()
+	expect(m.screen == "menu", "menu")
+	await press("modes")
+	await press("game2go")
+	await press("begin")
+	var visited = []
+	for i in 3:
+		await settle()
+		expect(m.stage == i and m.scenery not in visited, "expedition stage")
+		visited.append(m.scenery)
+		m.g.hit(m.g.heroes[1].z, 25)
+		await press("start")
+	expect(m.stage == 0, "new campaign")
+	for field in 4:
+		for mode in 3:
+			m.strategy = 0
+			m.layout = mode
+			m.start(110, field)
+			await settle()
+			expect(is_equal_approx(m.spacing.x, m.spacing.y), "square cells")
+			for z in 81:
+				expect(m.cell(m.board_c[z]) == (z if m.g.inside(z) else -1), "grid transform")
+	var broken = preload("res://src/app/profile.gd").new()
+	broken.path = testfile
+	var malformed = ConfigFile.new()
+	malformed.set_value("storage", "decks", [{"counts": m.DB.DECKS[0].counts}])
+	malformed.save(testfile)
+	broken.read_data(m)
+	expect(broken.blocked and not broken.save(m), "preserve broken profile")
+	DirAccess.remove_absolute(testfile)
+	print("INPUT_OK ", checks)
+	quit()

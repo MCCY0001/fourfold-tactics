@@ -1,0 +1,1444 @@
+extends RefCounted
+const DB = preload("res://data/cards.gd")
+const H = preload("res://data/heroes.gd")
+const C = DB.CARDS
+var talents = false
+const ROCKS = [11, 15, 30, 32, 48, 50, 65, 69]
+const SIZES = [Vector2i(9, 9), Vector2i(7, 7), Vector2i(7, 5)]
+const STONES = [ROCKS, [20, 24, 56, 60], [22, 58]]
+const THEMES = ["森林遗迹", "霜雪要塞", "赤砂神殿", "星辉秘境"]
+const MODES = ["经典对战", "闪击战", "三关远征"]
+# Each terrain uses half-turn symmetry so either army can reach a flank.
+const FIELDS = [
+	STONES,
+	[[12, 68, 14, 66, 29, 51, 33, 47, 40], [21, 59, 32, 48, 40], [30, 50, 40]],
+	[[19, 61, 21, 59, 23, 57, 25, 55, 38, 42], [22, 58, 30, 50, 38, 42], [21, 59, 38, 42]],
+	[[10, 70, 16, 64, 22, 58, 28, 52, 34, 46], [13, 67, 29, 51, 33, 47], [29, 51, 33, 47]]
+]
+var terrain = 0
+var obstacles = ROCKS
+var health_cap = 25
+var blitz = false
+var mode = 0
+var traps = {}
+
+
+func inside(z):
+	var sz = SIZES[mode]
+	return z >= 0 and z < 81 and abs(z % 9 - 4) <= int(sz.x / 2) and abs(int(z / 9) - 4) <= int(sz.y / 2)
+
+
+var side = 0
+var winner = -1
+var units = {}
+var heroes = []
+var players = []
+var serial = 0
+var events = []
+var last = ""
+var rng = RandomNumberGenerator.new()
+
+
+static func dist(a, b):
+	return absi(a % 9 - b % 9) + absi(int(a / 9) - int(b / 9))
+
+
+static func adj(a, diag = false):
+	var v = []
+	for j in range(-1, 2):
+		for i in range(-1, 2):
+			if i == 0 and j == 0:
+				continue
+			if not diag and i * j != 0:
+				continue
+			var z = a + i + 9 * j
+			if z >= 0 and z < 81 and a % 9 + i >= 0 and a % 9 + i < 9:
+				v.append(z)
+	return v
+
+
+func reset(deck_a, deck_b, number, layout = 0, scene = 0, custom = [], fast = false, races = [], looks = []):
+	if (
+		not custom.is_empty()
+		and (custom.size() != C.size() or not DB.compatible(custom, races[0] if races.size() == 2 else -1))
+	):
+		return false
+	for s in 2:
+		if s == 0 and not custom.is_empty():
+			continue
+		var index = [deck_a, deck_b][s]
+		if (
+			index < 0
+			or index >= DB.PRESETS
+			or (index >= 4 and (races.size() != 2 or int((index - 4) / 2) != races[s]))
+		):
+			return false
+	turn = 0
+	fallen = [-10, -10]
+	ice = {}
+	steps = {}
+	talents = races.size() == 2
+	terrain = scene
+	obstacles = FIELDS[scene][layout]
+	blitz = fast
+	health_cap = 15 if blitz else 25
+	mode = layout
+	traps = {}
+	rng.seed = number
+	side = 0
+	winner = -1
+	serial = 0
+	players = []
+	units = {}
+	heroes = []
+	events = []
+	last = ""
+	for s in 2:
+		var deck = [deck_a, deck_b][s]
+		var counts = (
+			custom
+			if s == 0 and not custom.is_empty()
+			else DB.preset(deck, races[s] if talents else -1).counts
+		)
+		var pile = []
+		for k in DB.LIST:
+			for count in counts[k]:
+				pile.append(k)
+		for j in range(pile.size() - 1, 0, -1):
+			var h = rng.randi_range(0, j)
+			var tmp = pile[h]
+			pile[h] = pile[j]
+			pile[j] = tmp
+		var p = {"deck": deck, "hand": [], "pile": pile, "energy": 0, "cap": 0, "round": 0, "fatigue": 0}
+		players.append(p)
+		heroes.append(spawn(12, s, 40 + (2 * s - 1) * int(SIZES[mode].x / 2)))
+		heroes[s].hp = health_cap
+		heroes[s].race = races[s] if talents else s
+		heroes[s].look = looks[s] if looks.size() == 2 else 0
+		heroes[s].ready = 1
+		for j in 4:
+			draw_card(s)
+		if p.hand.all(func(k): return C[k].c > 3 or k in [15, 16, 21, 23, 24]):
+			for j in pile.size():
+				if C[pile[j]].c <= 3 and pile[j] not in [15, 16, 21, 23, 24]:
+					pile.append(p.hand.pop_back())
+					p.hand.append(pile.pop_at(j))
+					break
+	start_turn(0)
+	return true
+
+
+func spawn(k, s, z):
+	serial += 1
+	var u = {
+		"k": k,
+		"s": s,
+		"z": z,
+		"hp": C[k].hp,
+		"id": serial,
+		"ap": C[k].ap if k in [6, 12] else 0,
+		"bonus": 0,
+		"slow": 0,
+		"spent": 0,
+		"used": 0,
+		"w": -1,
+		"dur": 0
+	}
+	u.merge(
+		{
+			"guard": false,
+			"plate": false,
+			"shield": false,
+			"armor": false,
+			"proc": false,
+			"birth": turn,
+			"phantom": false,
+			"soul": false,
+			"blessed": false,
+			"mark": -1,
+			"curse": -1,
+			"shade_end": -1,
+			"shadow": -1,
+			"returning": 0,
+			"skate": 0,
+			"rest": false,
+			"exhaust": false,
+			"rage": 0,
+			"brand": 0,
+			"boost": 0,
+			"salvo": 0,
+			"flank": 0,
+			"shatter": 0,
+			"charge": 0,
+			"steal": 0
+		}
+	)
+	units[z] = u
+	return u
+
+
+func draw_card(s):
+	var p = players[s]
+	if p.pile.is_empty():
+		p.fatigue += 1
+		hit(heroes[s].z, p.fatigue, true)
+		last = "牌库耗尽 · 疲劳伤害 " + str(p.fatigue)
+	else:
+		var k = p.pile.pop_back()
+		if p.hand.size() < 8:
+			p.hand.append(k)
+		else:
+			last = "手牌已满 · 弃置 " + C[k].n
+
+
+func start_turn(s):
+	side = s
+	field_start(s)
+	var p = players[s]
+	p.round += 1
+	p.energy = mini(10, (3 if blitz else 2) + p.round)
+	for u in units.values():
+		if u.s == s:
+			u.ap = maxi(0, C[u.k].ap - u.slow)
+			u.slow = 0
+			u.used = 0
+			u.spent = 0
+			u.bonus = 0
+	for u in units.values():
+		if u.s != s:
+			continue
+		if u.k == 27:
+			p.energy = mini(p.energy + 1, 10)
+		if u.k in [25, 29]:
+			for z in adj(u.z):
+				if z not in units:
+					continue
+				var v = units[z]
+				if u.k == 25 and v.s == s and v.k not in DB.BUILDINGS:
+					heal(v, 2)
+				if u.k == 29 and v.s != s:
+					hit(z, 2)
+					if winner >= 0:
+						last = "雷纹碑击败英雄"
+						return
+	p.cap = p.energy
+	last = "我方回合" if s == 0 else "敌方回合"
+	if p.round > 1:
+		for j in 2:
+			draw_card(s)
+			if winner >= 0:
+				break
+
+
+func free_cell(z):
+	return inside(z) and not units.has(z) and z not in obstacles
+
+
+func routes(u):
+	var out = {}
+	if u.ap < 1 or u.k in DB.BUILDINGS:
+		return out
+	var q = [u.z]
+	var visited = {u.z: []}
+	while not q.is_empty():
+		var a = q.pop_front()
+		if visited[a].size() >= u.ap:
+			continue
+		if (
+			a != u.z
+			and u.k not in FLY
+			and ((a in traps and traps[a].s != u.s) or (a in ice and ice[a].s != u.s))
+		):
+			continue
+		for z in adj(a, u.k in [6, 7, 61, 73, 82]):
+			if not inside(z) or visited.has(z):
+				continue
+			if u.k not in FLY:
+				if not free_cell(z):
+					continue
+				if dist(z, a) > 1 and not free_cell(a - a % 9 + z % 9) and not free_cell(z - z % 9 + a % 9):
+					continue
+			visited[z] = visited[a] + [z]
+			q.append(z)
+			if free_cell(z):
+				out[z] = visited[z]
+	return out
+
+
+func targets(k, s):
+	if not DB.allowed(k, heroes[s].race):
+		return []
+	var hero = heroes[s].z
+	if k in DB.WEAPONS:
+		return [hero]
+	if k in NEW_MAGIC:
+		return class_targets(k, s)
+	var out = []
+	if k in [15, 16, 21, 23, 24]:
+		for v in units.values():
+			if dist(v.z, hero) > C[k].r:
+				continue
+			if v.s == s and v.k not in DB.BUILDINGS:
+				if k == 21 and v.hp < maxhp(v):
+					out.append(v.z)
+				if k == 23 and v.spent > 0 and v.ap < C[v.k].ap:
+					out.append(v.z)
+			if v.s != s and (k in [15, 16] or (k == 24 and v.k in DB.BUILDINGS)):
+				out.append(v.z)
+		return out
+	for z in 81:
+		if free_cell(z) and not traps.has(z) and dist(z, hero) <= 2:
+			out.append(z)
+	if k in DB.ARMY:
+		for u in units.values():
+			if u.k == 9 and u.s == s:
+				for z in adj(u.z):
+					if free_cell(z) and not traps.has(z) and not out.has(z):
+						out.append(z)
+	return out
+
+
+func weapon(u):
+	return C[u.w if u.w >= 0 else u.k]
+
+
+func power(u, v):
+	var atk = weapon(u).atk + u.bonus + extra_attack(u, v)
+	if u.w == 36 and u.hp * 2 <= health_cap:
+		atk += 3
+	if u.w == 37 and v.k in DB.BUILDINGS:
+		atk += 4
+	if u.w == 20 and v.hp < maxhp(v):
+		atk += 2
+	if u.k == 30 and u.hp <= 3:
+		atk += 3
+	var ally = false
+	var buff = false
+	for z in adj(u.z):
+		if z not in units or units[z].s != u.s:
+			continue
+		if units[z].k == 26:
+			buff = true
+		if units[z].k not in DB.BUILDINGS:
+			ally = true
+	if ally and u.w == 33:
+		atk += 2
+	if ally and u.k == 31:
+		atk += 2
+	if buff and u.k not in DB.BUILDINGS:
+		atk += 1
+	if (u.w == 3 or u.k == 32) and v.k in DB.BUILDINGS:
+		atk *= 2
+	return atk + (2 if v.mark >= turn else 0)
+
+
+func maxhp(u):
+	return 2 if u.phantom else (health_cap if u.k == 12 else C[u.k].hp)
+
+
+func heal(u, n):
+	if u.hp <= 0 or winner >= 0:
+		return false
+	var amount = mini(n, maxhp(u) - u.hp)
+	if amount <= 0:
+		return false
+	u.hp += amount
+	if u.k not in DB.BUILDINGS and not u.blessed and neighbors(u, 44):
+		u.shield = true
+		u.blessed = true
+	events.append(
+		{"t": "heal", "id": u.id, "z": u.z, "dmg": amount, "before": u.hp - amount, "after": u.hp, "unit": u}
+	)
+	return true
+
+
+func strikes(u):
+	var out = []
+	if u.exhaust or u.ap <= 0 or u.used >= (2 if u.w in [2, 38] else 1):
+		return out
+	for v in units.values():
+		if u.k == 32 and dist(u.z, v.z) < 2:
+			continue
+		if u.w == 17 and u.z % 9 != v.z % 9 and int(u.z / 9) != int(v.z / 9):
+			continue
+		if v.s != u.s and dist(u.z, v.z) <= weapon(u).r:
+			out.append(v.z)
+	return out
+
+
+func damage_preview(u, z):
+	var v = units[z]
+	var hits = {z: power(u, v)}
+	if u.w == 17 and not (v.k == 12 and hits[z] >= v.hp):
+		var n = z + int((z - u.z) / dist(u.z, z))
+		if n in units and dist(n, z) == 1 and units[n].s != u.s:
+			hits[n] = 2
+	if (u.k == 8 or u.w == 40) and not (v.k == 12 and hits[z] >= v.hp):
+		for n in adj(z):
+			if units.has(n) and units[n].s != u.s:
+				hits[n] = 1
+				if units[n].k == 12 and units[n].hp <= 1:
+					break
+	return hits
+
+
+func bomb_preview(k, z):
+	var dmg = {z: C[k].atk}
+	if k == 15 and not (units[z].k == 12 and units[z].hp <= 3):
+		for n in adj(z):
+			if n in units and units[n].s != side:
+				dmg[n] = 1
+				if units[n].k == 12 and units[n].hp == 1:
+					break
+	return dmg
+
+
+func hit(z, dmg, pure = false):
+	if not units.has(z) or winner >= 0:
+		return
+	var v = units[z]
+	if not pure:
+		if v.shield:
+			v.shield = false
+			dmg -= 2
+		if v.plate:
+			v.plate = false
+			dmg -= 2
+		if v.armor:
+			v.armor = false
+			dmg -= 2
+		if v.k == 42 and side != v.s and not v.guard and beside(v, false):
+			v.guard = true
+			dmg -= 1
+		if v.k == 78 and side != v.s and not v.guard and z in ice and ice[z].s == v.s:
+			dmg -= 2
+			v.guard = true
+		if dmg > 0:
+			var lamp = nearest(z, v.s, 1, "lamp")
+			if lamp and v.k not in DB.BUILDINGS:
+				lamp.soul = false
+				dmg -= 3
+		if dmg <= 0:
+			return
+	if v.k == 67:
+		v.rage = 2
+	if v.k in DB.ARMY and neighbors(v, 68):
+		v.rage = maxi(1, v.rage)
+	var before = v.hp
+	v.hp = maxi(0, v.hp - dmg)
+	events.append(
+		{
+			"t": "hit",
+			"z": z,
+			"id": v.id,
+			"dmg": before - v.hp,
+			"before": before,
+			"after": v.hp,
+			"unit": v,
+			"dead": v.hp == 0
+		}
+	)
+	if v.hp == 0:
+		units.erase(z)
+		if v.k == 12:
+			winner = 1 - v.s
+		if v.k in DB.ARMY and not v.phantom:
+			fallen[v.s] = turn
+			var collector = nearest(z, v.s, 2, "soul")
+			if collector:
+				collector.soul = true
+
+
+func skill_targets(s):
+	var result = []
+	var hero = heroes[s]
+	if not talents or winner >= 0 or players[s].round < hero.ready or players[s].energy < H.COST:
+		return result
+	var race = hero.race
+	if race == 3 and hero.hp <= 2:
+		return result
+	if race == 5 or race == 1:
+		for z in 81:
+			if free_cell(z) and z not in traps and dist(hero.z, z) <= (3 if race == 5 else 2):
+				result.append(z)
+		return result
+	for u in units.values():
+		if dist(hero.z, u.z) > [3, 2, 4, 3, 2, 3, 2, 3][race]:
+			continue
+		if race == 0 and u.s == s and u.k not in DB.BUILDINGS and u.hp < maxhp(u):
+			result.append(u.z)
+		if (
+			race == 4
+			and u.s == s
+			and u.k not in DB.BUILDINGS
+			and u.ap > 0
+			and u.used < (2 if u.w in [2, 38] else 1)
+		):
+			result.append(u.z)
+		if race in [2, 3, 6, 7] and u.s != s:
+			result.append(u.z)
+	return result
+
+
+func skill_preview(s, z):
+	var race = heroes[s].race
+	var damage = [0, 0, 2, 4, 0, 0, 2, 1][race]
+	var hits = {}
+	if damage == 0:
+		return hits
+	hits[z] = damage
+	if race == 6:
+		for n in adj(z):
+			if n in units and units[n].s != s:
+				hits[n] = damage
+	return hits
+
+
+func cast_skill(z):
+	if z not in skill_targets(side):
+		return false
+	var p = players[side]
+	var hero = heroes[side]
+	var r = hero.race
+	p.energy -= H.COST
+	hero.ready = p.round + 2
+	last = H.ALL[r].name + " · " + H.ALL[r].skill
+	events.append({"t": "skill", "z": z, "race": r})
+	match r:
+		0:
+			heal(units[z], 4)
+		1:
+			spawn(11, side, z)
+		4:
+			units[z].bonus = 3
+		5:
+			move_to(hero, z, [z])
+		_:
+			if r == 3:
+				paid = true
+				hit(hero.z, 2, true)
+			if r == 7:
+				units[z].slow = 2
+			var area = skill_preview(side, z)
+			if units[z].mark >= turn:
+				area[z] += 2
+				units[z].mark = -1
+			# Resolve collateral targets of the same breath before the final hero hit.
+			if z == heroes[1 - side].z:
+				for n in area:
+					if n != z:
+						hit(n, area[n])
+				hit(z, area[z])
+			else:
+				for n in area:
+					hit(n, area[n])
+	return true
+
+
+# All commands enter here. Previews never call this method.
+func act(t, a = -1, z = -1, plus = false, choice = -1):
+	if winner != -1:
+		return false
+	var p = players[side]
+	events = []
+	if t == "step":
+		return bonus_step(a, z)
+	if t == "return":
+		if a not in units or units[a].s != side or not can_return(units[a]):
+			return false
+		var w = units[a]
+		steps.clear()
+		move_to(w, w.shadow, [w.shadow], false, true)
+		w.shade_end = -1
+		last = "回影"
+		return true
+	if t == "end":
+		start_turn(1 - side)
+		return true
+	if t == "skill":
+		if z not in skill_targets(side):
+			return false
+		steps.clear()
+		return cast_skill(z)
+	if t == "card":
+		if a < 0 or a >= p.hand.size():
+			return false
+		var k = p.hand[a]
+		if k not in DB.LIST or C[k].c > p.energy or z not in targets(k, side):
+			return false
+		if k in [71, 75] and choice not in blink_cells(units[z]):
+			return false
+		if plus:
+			var life = 3 if k == 64 else 2
+			if k not in [59, 60, 64] or heroes[side].hp <= life:
+				return false
+			hit(heroes[side].z, life, true)
+			paid = true
+		steps.clear()
+		p.hand.remove_at(a)
+		p.energy -= C[k].c
+		if k in DB.SPELLS:
+			events.append({"t": "effect", "k": k, "z": z})
+			last = C[k].n + " · " + ("施放" if k >= 15 else "布设")
+			if k >= 41:
+				class_magic(k, z, plus, choice)
+			elif k == 21:
+				heal(units[z], 5)
+			elif k == 22:
+				var hero = heroes[side]
+				move_to(hero, z, [z])
+			elif k == 23:
+				var u = units[z]
+				var extra = mini(mini(2, u.spent), C[u.k].ap - u.ap)
+				u.spent -= extra
+				u.ap += extra
+			elif k in [15, 16, 24]:
+				var damage_map = bomb_preview(k, z)
+				if k == 16:
+					units[z].slow = 2
+				for n in damage_map:
+					hit(n, damage_map[n])
+			else:
+				traps[z] = {"s": side, "k": k}
+			return true
+		if k in DB.WEAPONS:
+			heroes[side].w = k
+			heroes[side].dur = C[k].dur
+		else:
+			after_spawn(spawn(k, side, z), plus, choice)
+		events.append({"t": "card", "z": z, "k": k})
+		last = ("我方" if side == 0 else "敌方") + ("装备" if k in DB.WEAPONS else "部署") + " · " + C[k].n
+		return true
+	if not units.has(a) or units[a].s != side:
+		return false
+	var u = units[a]
+	if t == "walk":
+		var paths = routes(u)
+		if not paths.has(z):
+			return false
+		u.ap -= paths[z].size()
+		u.spent += paths[z].size()
+		steps.clear()
+		move_to(u, z, paths[z])
+		last = C[u.k].n + " · 移动 " + str(paths[z].size()) + " 格"
+		return true
+	if t == "hit" and z in strikes(u):
+		if plus and alt_name(u) == "":
+			return false
+		steps.clear()
+		fight(u, units[z], plus)
+		return true
+	return false
+
+
+# Temporary effects live with the match, never in the saved decks.
+var ice = {}
+var steps = {}
+var paid = false
+var turn = 0
+var fallen = [-10, -10]
+const FLY = [7, 61, 82]
+const MACHINES = [32, 50]
+const NEW_MAGIC = [41, 43, 48, 52, 53, 57, 59, 64, 65, 70, 71, 75, 77, 79, 85, 88]
+
+
+func neighbors(u, k):
+	for n in adj(u.z):
+		if n in units and units[n].s == u.s and units[n].k == k:
+			return true
+	return false
+
+
+func beside(u, building):
+	for n in adj(u.z):
+		if n in units and units[n].s == u.s and (units[n].k in DB.BUILDINGS) == building:
+			return true
+	return false
+
+
+func nearest(z, s, r, kind, exclude = -1):
+	var best = null
+	var rank = 99999
+	for v in units.values():
+		if v.id == exclude or v.s != s or dist(z, v.z) > r:
+			continue
+		if kind == "lamp" and (v.k != 83 or not v.soul):
+			continue
+		if kind == "mark" and v.mark >= turn:
+			continue
+		if kind == "curse" and (v.curse >= turn or v.k in DB.BUILDINGS):
+			continue
+		if kind == "soul" and (v.k not in [83, 84, 87] or v.soul):
+			continue
+		var score = dist(z, v.z) * 4000 + v.hp * 100 + v.z
+		if score < rank:
+			best = v
+			rank = score
+	return best
+
+
+func freeze_ground(z, s):
+	if inside(z) and z not in obstacles and (z not in units or units[z].k not in DB.BUILDINGS):
+		ice[z] = {"s": s, "until": turn + 2}
+
+
+func field_start(s):
+	turn += 1
+	paid = false
+	steps.clear()
+	for z in ice.keys():
+		if ice[z].until < turn:
+			ice.erase(z)
+	for u in units.values():
+		u.guard = false
+		u.proc = false
+		u.blessed = false
+		if u.phantom and turn > u.birth + 2:
+			hit(u.z, u.hp, true)
+		if u.s == s:
+			for key in ["boost", "steal", "flank", "shatter", "charge", "salvo", "skate", "returning"]:
+				u[key] = 0
+			u.plate = false
+			u.exhaust = u.rest
+			u.rest = false
+			if u.k == 81:
+				for z in adj(u.z):
+					freeze_ground(z, s)
+	for u in units.values():
+		if u.s != s:
+			continue
+		if u.k == 45:
+			for n in adj(u.z):
+				if n in units and units[n].s == s and units[n].k not in DB.BUILDINGS:
+					var v = units[n]
+					if heal(v, 1) and beside(v, false):
+						v.shield = true
+		if u.k == 54:
+			var v = nearest(u.z, 1 - s, 3, "mark")
+			if v:
+				v.mark = turn + 2
+		if u.k == 86:
+			var v = nearest(u.z, 1 - s, 2, "curse")
+			if v:
+				v.curse = turn + 1
+
+
+func can_push(a, b):
+	return a % 9 == b % 9 or int(a / 9) == int(b / 9)
+
+
+func push_pos(a, b):
+	if a == b or not can_push(a, b):
+		return -1
+	var z = b + int((b - a) / dist(a, b))
+	return z if free_cell(z) and dist(b, z) == 1 else -1
+
+
+func push(u, origin):
+	if u.hp <= 0 or winner >= 0 or u.k in DB.BUILDINGS:
+		return
+	var z = push_pos(origin, u.z)
+	if z < 0:
+		return
+	move_to(u, z, [z], true)
+	if u.hp <= 0 or winner >= 0 or z not in ice or ice[z].s == u.s:
+		return
+	for n in adj(z):
+		if n in units:
+			var altar = units[n]
+			if altar.s != u.s and altar.k == 81 and not altar.proc:
+				altar.proc = true
+				hit(z, 2)
+				break
+
+
+func move_to(u, z, route, forced = false, returning = false):
+	var a = u.z
+	if not forced and not returning and (u.k == 76 or neighbors(u, 72)):
+		u.shadow = a
+		u.shade_end = turn + 2
+		u.returning = 2 if neighbors(u, 72) else 0
+	units.erase(a)
+	units[z] = u
+	u.z = z
+	events.append({"t": "walk", "id": u.id, "path": route})
+	if z in traps and traps[z].s != u.s:
+		var k = traps[z].k
+		traps.erase(z)
+		if k == 14:
+			u.ap = 0
+		hit(z, C[k].atk)
+	if u.hp > 0 and z in ice and ice[z].s != u.s and u.k not in FLY:
+		if forced:
+			u.slow = maxi(u.slow, 1)
+		else:
+			u.ap = maxi(u.ap - 1, 0)
+
+
+func in_shadow(z, s):
+	if z in units:
+		return false
+	for u in units.values():
+		if u.s == s and u.shade_end >= turn and u.shadow == z:
+			return true
+	return false
+
+
+func flank(u, v):
+	if dist(u.z, v.z) != 1:
+		return false
+	var n = 2 * v.z - u.z
+	return (
+		inside(n)
+		and dist(n, v.z) == 1
+		and ((n in units and units[n].s == u.s and units[n].k not in DB.BUILDINGS) or in_shadow(n, u.s))
+	)
+
+
+func class_targets(k, s):
+	var h = heroes[s].z
+	var out = []
+	if k == 77:
+		for z in 81:
+			if inside(z) and z not in obstacles and dist(h, z) <= 3:
+				out.append(z)
+		return out
+	for v in units.values():
+		if dist(h, v.z) > C[k].r:
+			continue
+		var b = v.k in DB.BUILDINGS
+		if v.s != s:
+			if k in [53, 57, 59] or (not b and (k in [85, 88] or (k == 79 and can_push(h, v.z)))):
+				out.append(v.z)
+		elif k == 48 and b:
+			out.append(v.z)
+		elif k == 52 and (v.k in MACHINES or b) and C[v.k].atk > 0 and v.ap > 0 and not v.exhaust:
+			out.append(v.z)
+		elif not b:
+			if k == 43 and v.hp < maxhp(v):
+				out.append(v.z)
+			if k in [41, 64, 65] and v.ap > 0 and v.used < (2 if v.w in [2, 38] else 1):
+				out.append(v.z)
+			if k == 70 and v.k != 12 and v.ap > 0 and v.hp > 1:
+				out.append(v.z)
+			if k in [71, 75] and not blink_cells(v).is_empty():
+				out.append(v.z)
+	return out
+
+
+func blink_cells(u):
+	var out = []
+	for z in 81:
+		if dist(z, u.z) <= 2 and free_cell(z) and z not in traps:
+			out.append(z)
+	return out
+
+
+func after_spawn(u, plus, choice):
+	var z = u.z
+	match u.k:
+		46:
+			for a in adj(z):
+				if a in units and units[a].s == side and units[a].k not in DB.BUILDINGS and heal(units[a], 2):
+					units[a].shield = true
+		47:
+			if choice in repairs(z):
+				heal(units[choice], 2)
+			elif not repairs(z).is_empty():
+				heal(units[repairs(z)[0]], 2)
+		60:
+			if plus:
+				u.brand = 2
+		78:
+			freeze_ground(z, side)
+		81:
+			for n in adj(z):
+				freeze_ground(n, side)
+
+
+func repairs(z):
+	var out = []
+	for a in adj(z):
+		if a in units and units[a].s == side and units[a].k in DB.BUILDINGS and units[a].hp < maxhp(units[a]):
+			out.append(a)
+	return out
+
+
+func class_magic(k, z, plus, choice):
+	var u = units.get(z)
+	var s = side
+	match k:
+		41:
+			u.boost = maxi(u.boost, 2 if beside(u, false) else 1)
+		43:
+			if heal(u, 3):
+				u.shield = true
+		48:
+			heal(u, 3)
+			u.plate = true
+			for n in adj(z):
+				if n in units and units[n].s == s and units[n].k in DB.ARMY:
+					units[n].plate = true
+		52:
+			u.salvo = 1
+		53:
+			if u.mark >= turn:
+				hit(z, 1)
+			u.mark = turn + 2
+		57:
+			var marked = u.mark >= turn
+			u.mark = -1 if marked else turn + 2
+			hit(z, 4 if marked else 2)
+			offer_skate(heroes[s])
+		59:
+			hit(z, 4 if plus else 2)
+		64:
+			u.boost = maxi(u.boost, 4 if plus else 2)
+			u.steal = 3 if plus else 2
+		65:
+			u.shatter = 1
+			u.boost = maxi(u.boost, 1)
+		70:
+			hit(z, 1)
+			u.rage = 2
+			u.charge = 1
+			offer_walk(u)
+		71, 75:
+			move_to(u, choice, [choice])
+			u.shadow = z
+			u.shade_end = turn + (0 if k == 71 else 2)
+			if k == 71:
+				u.returning = 1
+			else:
+				u.flank = 1
+		77:
+			for a in [z] + adj(z):
+				freeze_ground(a, s)
+		79:
+			hit(z, 2)
+			push(u, heroes[s].z)
+		85, 88:
+			u.curse = turn + 1
+			hit(z, 1 if k == 85 else 2)
+			if k == 88 and fallen[s] >= turn - 1 and winner < 0:
+				for n in adj(heroes[s].z):
+					if free_cell(n) and n not in traps:
+						steps[n] = [-1, "幻魂"]
+
+
+func can_return(u):
+	return (
+		u.shade_end >= turn
+		and free_cell(u.shadow)
+		and u.shadow not in traps
+		and (u.returning == 1 or (u.returning == 2 and u.shade_end == turn) or (u.k == 76 and u.used > 0))
+	)
+
+
+func offer_walk(u, why = "移动", dest = -1):
+	if winner >= 0 or u.hp <= 0 or u.k in DB.BUILDINGS:
+		return
+	for n in adj(u.z):
+		if (dest == -1 or n == dest) and free_cell(n):
+			if n in steps and steps[n][0] != u.z:
+				var group = steps[n]
+				if group.size() == 2:
+					group.append({})
+				if group[2] is Dictionary:
+					group[2][u.z] = why
+			else:
+				steps[n] = [u.z, why]
+
+
+func offer_skate(u, exclude = -1):
+	if not u.skate:
+		offer_walk(u, "游射")
+		for n in steps:
+			if steps[n][0] == u.z:
+				steps[n].append(exclude)
+
+
+func bonus_step(a, z):
+	if z not in steps:
+		return false
+	var info = steps[z]
+	if info[0] != a:
+		if info.size() < 3 or not info[2] is Dictionary or not info[2].has(a):
+			return false
+		info = [a, info[2][a]]
+	steps.clear()
+	if info[1] == "幻魂":
+		var w = spawn(4, side, z)
+		w.hp = 2
+		w.phantom = true
+		events.append({"t": "card", "id": w.id, "z": z, "k": 4})
+	else:
+		var u = units[a]
+		move_to(u, z, [z])
+		if info[1] == "游射":
+			u.skate = 1
+			if info.size() > 2 and info[2] is int and info[2] >= 0 and u.hp > 0:
+				var x = nearest(z, 1 - side, 3, "mark", info[2])
+				if x:
+					x.mark = turn + 2
+		if info[1] == "鼓舞" and u.hp < maxhp(u):
+			u.rage = 2
+	last = info[1] + " · " + ("幻魂入场" if a < 0 else C[units[z].k].n if z in units else "阵亡")
+	return true
+
+
+func overload(u):
+	return (
+		not u.exhaust
+		and (u.k in [49, 50] or u.salvo or ((u.k in MACHINES or u.k in DB.BUILDINGS) and neighbors(u, 51)))
+	)
+
+
+func alt_name(u):
+	if overload(u):
+		return "超载"
+	if u.k in [80, 82]:
+		return "击退"
+	return ""
+
+
+func extra_attack(u, v):
+	var b = u.boost + u.brand + u.rage
+	if u.k == 47 and beside(u, true):
+		b += 1
+	if u.k == 66 and v.k in DB.BUILDINGS:
+		b += 1
+	if u.k == 46:
+		for n in adj(u.z):
+			if n in units and units[n].s == u.s and units[n].shield:
+				b += 1
+				break
+	if u.k in [84, 87] and u.soul:
+		b += 2
+	if flank(u, v):
+		b += maxi(
+			2 if u.k == 73 else (2 if u.k == 76 else 0),
+			maxi(1 if neighbors(u, 74) else 0, 3 if u.flank else 0)
+		)
+	elif u.flank:
+		b += 1
+	return b
+
+
+func fight(u, v, plus):
+	var z = v.z
+	var armed = plus and overload(u)
+	var knock = plus and u.k in [80, 82] and v.k not in DB.BUILDINGS and can_push(u.z, z)
+	var splash = armed and u.salvo and beside(u, true)
+	var marked = v.mark >= turn
+	var skater = u.k in [55, 58] or neighbors(u, 56)
+	var pincer = flank(u, v)
+	var steal = u.steal
+	var drain = null
+	for n in adj(u.z):
+		var a = units.get(n)
+		if not a or a.s != side or u.k in DB.BUILDINGS:
+			continue
+		if a.k == 62 and not a.proc:
+			drain = a
+		if a.k == 63:
+			steal = maxi(steal, 3 if paid else 1)
+	if drain:
+		steal = maxi(2, steal)
+	var was_loaded = u.soul and u.k in [84, 87]
+	var hits = damage_preview(u, z)
+	hits[z] += 2 if armed else 0
+	if splash:
+		for n in adj(z):
+			if n in units and units[n].s != side:
+				hits[n] = 2
+	u.ap -= 1
+	u.used += 1
+	u.spent += 1
+	events.append({"t": "swing", "id": u.id, "a": u.z, "z": z, "r": weapon(u).r})
+	if armed:
+		u.rest = true
+		if neighbors(u, 51):
+			u.armor = true
+	if u.w in [19, 39] or u.k == 28:
+		v.slow = maxi(v.slow, 1)
+	var hp = v.hp
+	v.mark = -1
+	for n in hits:
+		if winner >= 0:
+			return
+		hit(n, hits[n])
+	if winner >= 0:
+		return
+	var actual = hp - v.hp
+	if u.w == 18:
+		heal(u, 2)
+	if u.w == 38:
+		heal(u, 1)
+	if u.w == 34:
+		for n in adj(u.z):
+			if n in units and units[n].s == side and units[n].k in DB.BUILDINGS:
+				heal(units[n], 3)
+	if u.w >= 0 and u.dur > 0:
+		u.dur -= 1
+		if u.dur == 0:
+			u.w = -1
+	if u.k == 61:
+		steal = maxi(steal, 2)
+	if drain:
+		drain.proc = true
+	if steal > 0:
+		heal(heroes[side], mini(steal, actual))
+	if pincer and neighbors(u, 74):
+		var a = units.get(2 * z - u.z)
+		if a and a.s == side:
+			heal(a, 1)
+	if was_loaded:
+		if u.k == 84:
+			heal(u, 1)
+		u.soul = false
+	if u.k == 87 and v.hp > 0 and v.k not in DB.BUILDINGS:
+		v.curse = turn + 1
+	if knock and v.hp > 0:
+		var n = push_pos(u.z, v.z)
+		var frozen = n in ice and ice[n].s == side
+		push(v, u.z)
+		if u.k == 82 and n >= 0:
+			freeze_ground(z, side)
+			if frozen and v.hp > 0 and winner < 0:
+				hit(n, 2)
+	if winner >= 0:
+		return
+	if v.hp <= 0 and u.k == 50 and armed and v.k in DB.BUILDINGS:
+		heal(u, 2)
+	u.brand = 0
+	u.boost = 0
+	u.steal = 0
+	u.flank = 0
+	u.rage = 0
+	u.salvo = 0
+	if u.curse >= turn:
+		u.curse = -1
+		hit(u.z, 2)
+	if winner >= 0 or u.hp <= 0:
+		return
+	if v.hp <= 0:
+		if u.shatter:
+			offer_walk(u, "突破", z)
+		if u.charge:
+			offer_walk(u)
+		if u.k == 66:
+			for n in adj(u.z):
+				if n in units and units[n].s == side and units[n].birth < turn:
+					offer_walk(units[n])
+		for a in units.values():
+			if a.s == side and a.k == 69 and dist(a.z, u.z) <= 2 and not a.proc:
+				a.proc = true
+				for other in units.values():
+					if (
+						other.s == side
+						and other.id != u.id
+						and dist(other.z, a.z) <= 2
+						and other.birth < turn
+					):
+						offer_walk(other, "鼓舞")
+				break
+	u.shatter = 0
+	if skater:
+		offer_skate(u, v.id if marked and u.k == 58 else -1)
+	last = C[u.k].n + (" · 超载" if armed else " · 攻击") + " −" + str(actual)
+
+
+# Score legal decisions from the public board and the active player's hand.
+func choose():
+	var p = players[side]
+	var me = heroes[side]
+	var enemy = heroes[1 - side]
+	if not steps.is_empty():
+		var best_step = -1
+		var gain = -99
+		for n in steps:
+			var start = steps[n][0]
+			var benefit = dist(enemy.z, start) - dist(enemy.z, n) if start >= 0 else 20
+			if n in traps and traps[n].s != side:
+				benefit -= 10
+			if benefit > gain:
+				gain = benefit
+				best_step = n
+		if gain >= 0:
+			return ["step", steps[best_step][0], best_step]
+	for w in units.values():
+		if (
+			w.s == side
+			and w.used > 0
+			and can_return(w)
+			and dist(w.shadow, enemy.z) > dist(w.z, enemy.z)
+			and w.hp <= 6
+		):
+			return ["return", w.z, w.shadow]
+	var best = ["end", -1, -1]
+	var score = 0.0
+	var danger = []
+	for v in units.values():
+		if v.s != side and weapon(v).atk >= me.hp and dist(v.z, me.z) <= weapon(v).r + C[v.k].ap - 1:
+			danger.append(v)
+	for u in units.values():
+		if u.s != side:
+			continue
+		for z in strikes(u):
+			var v = units[z]
+			var over = overload(u) and v.hp > power(u, v)
+			var dest = push_pos(u.z, z)
+			var knock = u.k in [80, 82] and v.k not in DB.BUILDINGS and dest >= 0
+			var kill = power(u, v) + (2 if over else 0) >= v.hp
+			var value = 80 + mini(v.hp, power(u, v)) * 3 + (24 if kill else 0)
+			if v.k == 12:
+				value += 10000 if kill else 42
+			if u.k == 8 and enemy.hp == 1 and enemy.z in damage_preview(u, z):
+				value += 10000
+			if v in danger and kill:
+				value += 240
+			if value > score:
+				score = value
+				best = ["hit", u.z, z, true] if over or knock else ["hit", u.z, z]
+	if score > 500:
+		return best
+	if talents:
+		for z in skill_targets(side):
+			var rank = 0.
+			match me.race:
+				0:
+					rank = 22 + mini(maxhp(units[z]) - units[z].hp, 4) * 14
+				1:
+					if danger.size() and dist(z, enemy.z) < dist(me.z, enemy.z) and dist(z, me.z) == 1:
+						rank = 40
+				4:
+					var targets_now = strikes(units[z])
+					rank = 95 if not targets_now.is_empty() else 0
+					if enemy.z in targets_now and power(units[z], enemy) + 3 >= enemy.hp:
+						rank = 10000
+				5:
+					rank = 42 if dist(z, enemy.z) < dist(me.z, enemy.z) - 1 else 0
+				_:
+					var hits = skill_preview(side, z)
+					for n in hits:
+						rank += hits[n] * 12
+						if hits[n] >= units[n].hp:
+							rank += 10000 if n == enemy.z else 35
+						if n == enemy.z:
+							rank += 20
+			if rank > score:
+				score = rank
+				best = ["skill", -1, z]
+	var seen = []
+	for i in p.hand.size():
+		var k = p.hand[i]
+		if not DB.allowed(k, me.race) or k in seen or C[k].c > p.energy:
+			continue
+		seen.append(k)
+		if (
+			k in DB.WEAPONS
+			and (k != 17 or me.z % 9 == enemy.z % 9 or int(me.z / 9) == int(enemy.z / 9))
+			and me.ap > 0
+			and me.used < (2 if k in [2, 38] else 1)
+			and dist(me.z, enemy.z) <= C[k].r
+			and C[k].atk >= enemy.hp
+		):
+			return ["card", i, me.z]
+		if k in DB.WEAPONS and me.w != -1 and (me.w == k or me.used >= 1 or weapon(me).atk >= C[k].atk):
+			continue
+		for z in targets(k, side):
+			var d = dist(z, enemy.z)
+			var value = (
+				(
+					[
+						44,
+						53,
+						46,
+						39,
+						32,
+						38,
+						49,
+						49,
+						47,
+						27,
+						33,
+						11,
+						0,
+						16,
+						14,
+						65,
+						60,
+						46,
+						49,
+						52,
+						53,
+						46,
+						0,
+						31,
+						45,
+						29,
+						27,
+						25,
+						31,
+						33,
+						40,
+						37,
+						40,
+						54,
+						48,
+						59,
+						52,
+						56,
+						55,
+						54,
+						53
+					][k]
+					- d
+				)
+				if k <= 40
+				else role_score(k, z, me, enemy)
+			)
+			var option = k in [59, 60, 64] and me.hp > (5 if k == 64 else 4)
+			var dest = -1
+			if k in [71, 75]:
+				var cells = blink_cells(units[z])
+				for n in cells:
+					if dest < 0 or dist(n, enemy.z) < dist(dest, enemy.z):
+						dest = n
+				if dist(dest, enemy.z) >= d or units[z].ap == 0:
+					continue
+			if k == 21:
+				value += mini(maxhp(units[z]) - units[z].hp, 5) * 5
+			if k == 22:
+				value = 22 if d + 1 < dist(me.z, enemy.z) else -1
+			if k in [15, 16, 24]:
+				var hits = bomb_preview(k, z)
+				for target in hits:
+					if target == enemy.z and hits[target] >= enemy.hp:
+						return ["card", i, z]
+					if units[target].hp <= hits[target]:
+						value += 40
+					value += hits[target] * 3
+				if k == 16 and units[z].slow > 0:
+					value -= 18
+			if k in [13, 14]:
+				for v in units.values():
+					if v.s != side and dist(v.z, z) == 1:
+						value += 8
+			if k in DB.WEAPONS:
+				if me.ap > 0 and me.used < 1 and d <= C[k].r and C[k].atk >= enemy.hp:
+					value = 900
+				elif me.ap > 0 and d <= C[k].r and me.used < 1:
+					value += 115
+				elif d > 4:
+					value -= 20
+			else:
+				if k in [11, 4] and dist(z, me.z) == 1:
+					for v in danger:
+						if dist(v.z, z) < dist(v.z, me.z) and weapon(v).r == 1:
+							value += 200
+				if k == 6 and d < 4:
+					value += 90
+				if k == 11 and danger.is_empty():
+					value -= 8
+			if value > score:
+				score = value
+				best = ["card", i, z, option, dest] if option or dest >= 0 else ["card", i, z]
+	for u in units.values():
+		if u.s != side or u.ap < 1 or u.used > 0:
+			continue
+		var paths = routes(u)
+		var rr = weapon(u).r
+		for z in paths:
+			var length = paths[z].size()
+			var d = dist(z, enemy.z)
+			var gain = dist(u.z, enemy.z) - d
+			var value = gain * 3.0 - length * 0.2
+			if u.k == 12 and me.hp < 9:
+				value = -length
+			if u.s == side and u.k in [55, 58] and d <= rr and length < u.ap:
+				value += 10
+			if length < u.ap and d <= rr:
+				value = 800 if power(u, enemy) >= enemy.hp else 68
+			elif length < u.ap:
+				for v in units.values():
+					if v.s != side and dist(z, v.z) <= rr:
+						value = maxf(value, 35 - length)
+			if gain > 0 and u.k in [42, 46] and beside_at(z, side, false):
+				value += 1.5
+			if gain > 0 and u.k == 47 and beside_at(z, side, true):
+				value += 1.5
+			if z in traps and traps[z].s != side:
+				value = 0.0
+			if value > score:
+				score = value
+				best = ["walk", u.z, z]
+	return best
+
+
+func beside_at(z, s, b):
+	for n in adj(z):
+		if n in units and units[n].s == s and (units[n].k in DB.BUILDINGS) == b:
+			return true
+	return false
+
+
+func role_score(k, z, me, enemy):
+	var u = units.get(z)
+	var d = dist(z, enemy.z)
+	if k in DB.ARMY:
+		var support = (k == 47 and beside_at(z, side, true)) or (k in [42, 46] and beside_at(z, side, false))
+		return 44 + C[k].c * 3 - d + (9 if support else 0)
+	if k in DB.BUILDINGS:
+		var dense = 0
+		for a in adj(z):
+			if a in units and units[a].s == side:
+				dense += 1
+		return 27 + 5 * dense - d + (21 if k in [49, 80, 86] else 0)
+	if k in [41, 52, 64, 65, 70]:
+		return 144 if not strikes(u).is_empty() else (13 if d <= u.ap + weapon(u).r - 1 else -2)
+	if k == 43:
+		return 27 + mini(3, maxhp(u) - u.hp) * 16
+	if k == 48:
+		return 6 + (maxhp(u) - u.hp) * 10
+	if k == 53:
+		return 68 - d
+	if k in [71, 75]:
+		return 48 if u.ap > 0 else -1
+	if k == 77:
+		return 19 - d * 4 if not z in ice else 0
+	var amount = C[k].atk
+	if k == 59 and me.hp > 4:
+		amount = 4
+	if k == 57 and u.mark >= turn:
+		amount = 4
+	if z == enemy.z and amount >= u.hp:
+		return 12000
+	var dest = push_pos(me.z, z)
+	return (
+		50 + amount * 7 + (20 if u.k == 12 else 0) + (15 if k == 79 and (dest in ice or dest in traps) else 0)
+	)
+
+
+func simulate(t, a, z, plus = false, choice = -1):
+	var test = get_script().new()
+	test.terrain = terrain
+	test.mode = mode
+	test.obstacles = obstacles
+	test.units = units.duplicate(true)
+	test.heroes = [test.units[heroes[0].z], test.units[heroes[1].z]]
+	test.players = players.duplicate(true)
+	test.talents = talents
+	test.health_cap = health_cap
+	test.turn = turn
+	test.paid = paid
+	test.serial = serial
+	test.side = side
+	test.fallen = fallen.duplicate()
+	test.traps = traps.duplicate(true)
+	test.ice = ice.duplicate(true)
+	test.steps = steps.duplicate(true)
+	if not test.act(t, a, z, plus, choice):
+		return []
+	return test.events

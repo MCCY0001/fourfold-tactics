@@ -1,0 +1,105 @@
+extends SceneTree
+const D = preload("res://data/cards.gd")
+const Store = preload("res://src/app/profile.gd")
+var count = 0
+var errors = 0
+
+
+func check(v, text):
+	count += 1
+	if not v:
+		printerr("FAIL ", text)
+		errors += 1
+
+
+func _initialize():
+	OS.set_environment("FJ_TEST", "1")
+	call_deferred("verify")
+
+
+func verify():
+	var m = load("res://main.tscn").instantiate()
+	root.add_child(m)
+	var path = "user://test-migration-" + str(Time.get_ticks_usec()) + ".cfg"
+	for dim in [33, 41]:
+		var old = ConfigFile.new()
+		var saved = []
+		for i in 15:
+			var cards = D.DECKS[i % 4].counts if dim == 33 else D.preset(i % 4, 6).counts
+			saved.append({"name": "旧牌" + str(i), "counts": cards.slice(0, dim)})
+		old.set_value("storage", "decks", saved)
+		old.set_value("storage", "selected", 18)
+		old.set_value("heroes", "active", 6)
+		old.set_value("heroes", "outfits", [2, 0, 1, 2, 2, 1, 2, 1])
+		old.set_value("settings", "volume", 53)
+		old.set_value("settings", "effects", false)
+		old.save(path)
+		var p = Store.new()
+		p.path = path
+		p.read_data(m)
+		check(m.deck == 34 and p.decks.size() == 15 and p.get_deck(m.deck).name == "旧牌14", "selection")
+		check(p.hero == 6 and p.outfits[6] == 2 and p.volume == 53 and not m.animals, "cosmetics")
+		check(p.save(m), "save")
+		var q = Store.new()
+		q.path = path
+		q.read_data(m)
+		for i in 15:
+			check(
+				q.decks[i].name == saved[i].name and q.decks[i].counts.slice(0, dim) == saved[i].counts,
+				"counts"
+			)
+		check(
+			q.hero == 6 and q.outfits[6] == 2 and q.volume == 53 and not m.animals and m.deck == 34, "reload"
+		)
+	var corrupt = ConfigFile.new()
+	corrupt.set_value("storage", "decks", [{"name": "异常", "counts": [1, 2]}])
+	corrupt.save(path)
+	var broken = Store.new()
+	broken.path = path
+	broken.read_data(m)
+	check(broken.blocked and not broken.save(m), "damaged")
+	DirAccess.remove_absolute(path)
+	m.profile = Store.new()
+	m.profile.volatile_mode = false
+	m.profile.path = path
+	for i in 20:
+		m.profile.hero = maxi(0, int((i - 4) / 2))
+		m.deck = i
+		m.hud.edit_deck(i, true)
+		check(m.hud.draft.size() == 15, "copied")
+		var removed = m.hud.draft.pop_back()
+		for k in D.LIST:
+			if k != removed and D.allowed(k, m.profile.hero) and m.hud.draft.count(k) < D.cap(k):
+				m.hud.draft.append(k)
+				break
+		m.hud.persist()
+		check(m.deck == 20, "saved custom")
+		m.profile = Store.new()
+		m.profile.path = path
+		m.profile.read_data(m)
+		check(m.deck == 20 and m.profile.decks.size() == 1, "reloaded")
+		m.start(i + 10, 0)
+		var cards = m.g.players[0].hand + m.g.players[0].pile
+		for k in D.LIST:
+			check(m.hud.draft.count(k) == cards.count(k), "cards")
+		m.lobby()
+		m.profile.decks.clear()
+		await process_frame
+	DirAccess.remove_absolute(path)
+	var models = {}
+	for k in D.BUILDINGS + D.ARMY:
+		if k < 41:
+			continue
+		var obj = m.model.actor({"k": k, "s": 0})
+		var data = obj.multimesh
+		# The headless rendering server discards GPU buffer writes. Check the source transforms too.
+		m.model.faction_piece(k)
+		var parts = m.model.cubes
+		check(data.instance_count > 6 and data.instance_count == parts.size(), "geometry " + str(k))
+		models[hash(parts)] = 1
+		m.model.cubes = []
+		obj.free()
+	print("UNIQUE MODELS ", models.size())
+	check(models.size() == 32, "model variation")
+	print("UPGRADE ", count, " ERRORS ", errors)
+	quit(int(errors > 0))

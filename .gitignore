@@ -1,0 +1,42 @@
+# Godot generates these from source assets and export presets.
+.godot/
+.import/
+export_credentials.cfg
+android/build/
+android/plugins/
+*.translation
+*.tmp
+*.log
+
+# Local credentials and machine-specific configuration
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.pem
+*.key
+*.mobileprovision
+*.cer
+.env
+.env.*
+local.properties
+keystore.properties
+private/
+secrets/
+
+# Artifacts and editor files
+/build/
+/dist/
+*.app/
+*.apk
+*.aab
+*.exe
+*.pck
+*.zip
+*.idsig
+.DS_Store
+Thumbs.db
+__pycache__/
+.venv/
+.idea/
+.vscode/

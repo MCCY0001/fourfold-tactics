@@ -1,0 +1,14 @@
+extends SceneTree
+## Produce the offline library from the same constants as the shipped game.
+const Cards = preload("res://data/cards.gd")
+const Heroes = preload("res://data/heroes.gd")
+
+
+func _init():
+	var cards = Cards.CARDS.duplicate(true)
+	for slot in Cards.FOLIO.size():
+		var k = Cards.FOLIO[slot]
+		cards[k].slot = slot
+		cards[k].badge = Cards.insignia(k)
+	print("CATALOGUE ", JSON.stringify([cards, Cards.DECKS, [[]] + Cards.GROUPS, Heroes.ALL]))
+	quit()
