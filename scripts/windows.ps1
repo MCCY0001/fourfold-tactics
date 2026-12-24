@@ -102,7 +102,7 @@ try {
         foreach ($name in @('Fangjing.exe','Fangjing.pck')) {
             if ((Get-Item -LiteralPath (Join-Path $Dist $name)).Length -le 0) { throw "Empty $name" }
         }
-        foreach ($license in @('assets\GODOT.txt','assets\OFL.txt','docs\Godot-COPYRIGHT.txt')) {
+        foreach ($license in @('assets\GODOT.txt','assets\OFL.txt','assets\FangjingBrush.txt','assets\FangjingRoman.txt','docs\Godot-COPYRIGHT.txt')) {
             Copy-Item -LiteralPath (Join-Path $Root $license) -Destination $Dist -Force
         }
         if ($Task -eq 'Verify') {

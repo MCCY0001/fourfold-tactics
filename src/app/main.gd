@@ -38,7 +38,6 @@ var screen = "menu"
 var wait = 0.0
 var deck = 4
 var opponent = -1
-var help = false
 var confirm = false
 var battle_settings = false
 var haste = false
@@ -81,7 +80,7 @@ var scenery = 0
 var star_bits = 0
 var cycle = []
 var sun
-var home_pic
+var poster = preload("res://src/ui/living_poster.gd").new()
 const TEXTURES = [
 	preload("res://assets/terrace.png"),
 	preload("res://assets/snow.png"),
@@ -341,10 +340,7 @@ func finish():
 func _ready():
 	get_tree().auto_accept_quit = false
 	var bg = TextureRect.new()
-	home_pic = bg
-	bg.texture = preload("res://assets/titlepic.png")
-	bg.material = ShaderMaterial.new()
-	bg.material.shader = preload("res://shaders/cover.gdshader")
+	bg.texture = poster.ART
 	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bg.size = Vector2(1600, 900)
@@ -353,6 +349,7 @@ func _ready():
 	back.layer = -1
 	add_child(back)
 	back.add_child(bg)
+	bg.add_child(poster)
 	add_child(world)
 	var env = Environment.new()
 	env.background_mode = Environment.BG_CANVAS
@@ -556,7 +553,7 @@ func start(number = 0, theme_id = -1, opening = false, starter = -1):
 	n_ai = 0
 	confirm = false
 	battle_settings = false
-	help = false
+	hud.controls_open = false
 	var options = DB.setup(
 		strategy,
 		opponent,
@@ -889,15 +886,12 @@ func _process(delta):
 	if closing:
 		return
 	# Do not resolve a concealed fatigue hit or spend the burn behind a menu.
-	if screen == "battle" and (book or help or confirm or battle_settings or scenic or dragging_view):
+	if screen == "battle" and (book or confirm or battle_settings or scenic or dragging_view):
 		if g.pending_fatigue or (not feedback.overflow.is_empty() and tick < feedback.started + feedback.deal_time()):
 			hud.queue_redraw()
 			return
 	tick += delta
-	var animate_cover = screen == "menu" and hud.section == "home" and animals
-	home_pic.material.set_shader_parameter("active", animate_cover)
-	if animate_cover:
-		home_pic.material.set_shader_parameter("clock", tick)
+	poster.advance(delta, screen == "menu" and hud.section == "home" and not book and animals)
 	var wait_delta = delta
 	if screen == "battle":
 		var casting_now = not g.pending_magic.is_empty() or g.pending_fatigue > 0
@@ -936,7 +930,7 @@ func _process(delta):
 		if dragging:
 			deployment.update(self, drag_position, delta)
 		update_ground(delta)
-	if screen != "battle" or book or scenic or help or confirm or battle_settings:
+	if screen != "battle" or book or scenic or confirm or battle_settings:
 		return
 	var was_waiting = wait > 0.
 	wait = maxf(0.0, wait - wait_delta)
@@ -988,8 +982,9 @@ func _process(delta):
 
 
 func cancel():
-	if help:
-		help = false
+	if hud.controls_open:
+		hud.controls_open = false
+		hud.buttons.clear()
 	elif confirm:
 		confirm = false
 	elif battle_settings:
@@ -1026,7 +1021,7 @@ func system_back():
 		return
 	if book:
 		book = false
-	elif help or confirm or battle_settings:
+	elif hud.controls_open or confirm or battle_settings:
 		cancel()
 	elif screen == "menu":
 		if hud.input.has_focus():
@@ -1063,11 +1058,11 @@ func _notification(what):
 
 
 func can_inspect():
-	return screen == "battle" and g.winner < 0 and blood_target < 0 and not (intro.active or opening_hand.active or book or help or confirm or battle_settings or scenic or dragging_view)
+	return screen == "battle" and g.winner < 0 and blood_target < 0 and not (intro.active or opening_hand.active or book or confirm or battle_settings or scenic or dragging_view)
 
 
 func touch_input(event):
-	if screen == "menu" and hud.section == "heroes" and not (book or help or confirm) and hud.modal == "":
+	if screen == "menu" and hud.section == "heroes" and not (book or confirm) and hud.modal == "":
 		if touch.active == -1 and hud.viewer.touch(event):
 			get_viewport().set_input_as_handled()
 			return
@@ -1123,6 +1118,8 @@ func touch_input(event):
 
 func settings_action(action):
 	match action:
+		"controls":
+			hud.controls_open = true
 		"resume":
 			battle_settings = false
 		"book":
@@ -1186,6 +1183,13 @@ func _input(e):
 	if e is InputEventScreenTouch or e is InputEventScreenDrag:
 		touch_input(e)
 		return
+	if hud.controls_open:
+		if e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_ESCAPE:
+			cancel()
+		elif e is InputEventMouseButton and e.pressed:
+			if e.button_index == MOUSE_BUTTON_RIGHT or (e.button_index == MOUSE_BUTTON_LEFT and hud.button_at(e.position) == "control_back"):
+				cancel()
+		return
 	if book and hud.artwork >= 0:
 		if (
 			(e is InputEventMouseButton and e.pressed)
@@ -1213,7 +1217,7 @@ func _input(e):
 		hud.dismiss_preview()
 		if pinned and e.keycode == KEY_ESCAPE:
 			return
-	if screen == "menu" and not book and not help:
+	if screen == "menu" and not book:
 		hud.handle(e)
 		return
 	if book:
@@ -1238,7 +1242,7 @@ func _input(e):
 			elif e.button_index == MOUSE_BUTTON_LEFT:
 				settings_action(hud.button_at(e.position))
 		return
-	if screen == "battle" and not help and not confirm and g.winner < 0:
+	if screen == "battle" and not confirm and g.winner < 0:
 		if e is InputEventKey and e.pressed and e.keycode == KEY_L:
 			history.offset = 0
 			return
@@ -1291,7 +1295,7 @@ func _input(e):
 		elif e.keycode == KEY_G and screen == "battle":
 			grid_level = (grid_level + 1) % 3
 			save_options()
-		elif not help and not confirm and screen == "battle" and g.winner < 0 and g.side == 0 and wait <= 0:
+		elif not confirm and screen == "battle" and g.winner < 0 and g.side == 0 and wait <= 0:
 			if e.keycode == KEY_E and enhancement() != "":
 				toggle_enhancement()
 			elif e.keycode == KEY_R and focused in g.units and g.can_return(g.units[focused]):
@@ -1306,7 +1310,6 @@ func _input(e):
 					play_card(g.heroes[0].z)
 	if (
 		e is InputEventMouseMotion
-		and not help
 		and not confirm
 		and pressed >= 0
 		and e.position.distance_to(down) > (touch.SLOP if handheld else 10)
@@ -1331,14 +1334,14 @@ func _input(e):
 	if not e.pressed:
 		if pressed >= 0 and crystal_selected():
 			var valid = (drop_cell(pos) >= 0 or feedback.STRIP.has_point(pos)) if dragging else hud.card_at(pos) == pressed
-			if valid and not help and not confirm and g.side == 0 and g.winner < 0 and wait <= 0.:
+			if valid and not confirm and g.side == 0 and g.winner < 0 and wait <= 0.:
 				play_card(g.heroes[0].z)
 			else:
 				clear_focus()
 		elif dragging:
 			deployment.clear()
 			var dest = drop_cell(pos)
-			if not help and not confirm and g.side == 0 and g.winner < 0 and chosen >= 0 and dest in aim:
+			if not confirm and g.side == 0 and g.winner < 0 and chosen >= 0 and dest in aim:
 				play_card(dest)
 			else:
 				clear_focus()
@@ -1352,9 +1355,6 @@ func _input(e):
 		return
 	hud.dismiss_preview()
 	if was_pinned:
-		return
-	if help:
-		help = false
 		return
 	if confirm:
 		if action == "leave":

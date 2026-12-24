@@ -43,7 +43,7 @@ var last_pick = 0
 var return_to = "home"
 const HOME_ITEMS = [
 	["modes", "开始游戏"], ["heroes", "英雄殿堂"], ["decks", "我的牌组"], ["book", "卡牌图鉴"],
-	["settings", "游戏设置"], ["help", "玩法说明"], ["exit", "退出游戏"]
+	["settings", "游戏设置"], ["exit", "退出游戏"]
 ]
 var menu_focus = -1
 const MAPS = ["大局  9 × 9", "标准  7 × 7", "窄阵  7 × 5"]
@@ -204,21 +204,39 @@ func menu_action(r, label, hot, large = false):
 	mid(label, r.position.x, p.y + (10 if large else 7), r.size.x, 34 if large else 24, ink)
 
 
+const BRUSH = preload("res://assets/FangjingBrush.ttf")
+const ROMAN = preload("res://assets/FangjingRoman.ttf")
+
+
+func wordmark():
+	var crest = Vector2(290, 80)
+	wings(crest, 40, 119, EDGE)
+	for side in [-1, 1]:
+		draw_line(crest + Vector2(0, 28), crest + Vector2(side * 25, 5), EDGE, 2., true)
+		diamond(crest + Vector2(side * 169, 0), 2.5, GOLD)
+	draw_set_transform(crest + Vector2(0, -5), 0., Vector2.ONE * 2.25)
+	home_symbol(Vector2.ZERO, 1)
+	draw_set_transform(Vector2.ZERO)
+	jewel(crest - Vector2(0, 4), 6, Color("44d9f0"))
+	var title = "方境战纪"
+	var p = Vector2(48, 220)
+	for offset in [6, 3, 0]:
+		var ink = Color(["fff3c4","edaa46","542911"][offset / 3])
+		draw_string_outline(BRUSH, p + Vector2(0, offset), title, HORIZONTAL_ALIGNMENT_CENTER, 484, 116, 3, ink)
+		draw_string(BRUSH, p + Vector2(0, offset), title, HORIZONTAL_ALIGNMENT_CENTER, 484, 116, ink)
+	var english = "FANGJING  TACTICS"
+	var x = 290. - (ROMAN.get_string_size(english, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + (english.length() - 1) * 4.) * .5
+	for letter in english:
+		draw_string(ROMAN, Vector2(x, 276), letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("ffd584"))
+		x += ROMAN.get_string_size(letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 4.
+	for side in [-1, 1]:
+		var point = Vector2(290 + side * 188, 267)
+		diamond(point, 4., GOLD)
+		draw_line(point, point + Vector2(side * 26, 0), EDGE, 1.5)
+
+
 func cover_lights():
 	var t = m.tick
-	var scale = Vector2(1600. / 1672., 900. / 941.)
-	var points = [Vector2(823,415), Vector2(1142,419), Vector2(1249,464), Vector2(1604,409),
-		Vector2(609,839), Vector2(948,671), Vector2(1300,732), Vector2(1573,657)]
-	for j in points.size():
-		var center = points[j] * scale
-		var power = pow(.5 + .5 * cos(t * (1.64 + .123 * j) + 2.76 * j), 5.)
-		var ink = Color(["ff68ff","ffc644","69dfff","ff4739","ff8922","39caff","56ffff","6eff9f"][j])
-		var r = 23. + 46. * power
-		draw_texture_rect(shadow_map, Rect2(center - Vector2.ONE * r, Vector2.ONE * 2. * r), false, Color(ink, .46 * power))
-		var pulse = 4. + power * (21. if j == 0 else 12.)
-		for i in 4:
-			var ray = Vector2.from_angle(i * PI / 2. + .27 * sin(t + j))
-			draw_colored_polygon(PackedVector2Array([center + ray * pulse, center + ray.orthogonal() * 2., center - ray.orthogonal() * 2.]), Color(CREAM, power))
 	for j in 13:
 		var fall = fposmod(j * .423 + t * (.067 + .008 * (j % 4)), 1.)
 		var phase = j + t * 2.6
@@ -240,21 +258,14 @@ func home():
 			var pos = Vector2(61 + fposmod(133 * j + sin(m.tick * .7 + j) * 27., 1430.), 863 - f * 560.)
 			draw_circle(pos, 1.7 + j % 3, Color(1., .76, .33, .55 * sin(PI * f)))
 
-	wings(Vector2(290, 103), 39, 114, EDGE)
-	draw_set_transform(Vector2(290, 103), 0., Vector2.ONE * 1.9)
-	home_symbol(Vector2.ZERO, 1)
-	draw_set_transform(Vector2.ZERO)
-	mid("方 境 战 纪", 0, 236, 580, 88, Color("452816"))
-	mid("方 境 战 纪", 0, 231, 580, 88, Color("ffe2a0"))
-	mid("F A N G J I N G     T A C T I C S", 0, 275, 580, 20, Color("e8c17d"))
-
+	wordmark()
 	for i in HOME_ITEMS.size():
 		var r = Rect2(92, 328, 396, 86)
 		if i in [1, 2, 3]:
 			r = Rect2(92, 436 + (i - 1) * 76, 396, 72)
-		elif i in [4, 5]:
-			r = Rect2(92 + (i - 4) * 202, 684, 194, 68)
-		elif i == 6:
+		elif i == 4:
+			r = Rect2(163, 686, 254, 66)
+		elif i == 5:
 			r = Rect2(193, 762, 194, 60)
 		var item = HOME_ITEMS[i]
 		buttons[item[0]] = r
@@ -269,14 +280,13 @@ func home():
 		if i <= 3:
 			home_symbol(p + Vector2(-91, 0), i)
 			mid(item[1], r.position.x + 13, p.y + 10, r.size.x, 28, GOLD if hot else CREAM)
-		elif i < 6:
+		elif i == 4:
 			home_symbol(p + Vector2(-56, 0), i)
 			mid(item[1], r.position.x + 15, p.y + 8, r.size.x, 22, GOLD if hot else CREAM)
 		else:
 			mid(item[1], r.position.x, p.y + 7, r.size.x, 20, GOLD if hot else MUTED)
 	wings(Vector2(290, 672), 12, 163, EDGE)
 	jewel(Vector2(290, 672), 7, GOLD)
-	draw_line(Vector2(290, 707), Vector2(290, 729), EDGE, 1.5)
 	mid("八族争锋    /    v" + str(ProjectSettings.get_setting("application/config/version")), 0, 867, 580, 16, Color("a2b4c5"))
 	if m.profile.last_issue != "":
 		box(Rect2(576, 814, 965, 58), INK, RED)
@@ -503,6 +513,7 @@ func collection():
 
 func settings():
 	title_bar("游戏设置", "更改会自动保存在此设备上。")
+	btn("controls", Rect2(1190, 47, 235, 61), control_label())
 	box(Rect2(225, 202, 1150, 588), INK)
 	var labels = ["屏幕模式", "声音总开关", "总音量", "战斗动画", "棋盘格线", "天气和环境特效", "受击红光与低血警告", "重击震屏"]
 	var levels = ["关闭", "轻柔", "标准"]
@@ -773,8 +784,6 @@ func handle(e):
 				m.fullscreen()
 			elif e.keycode == KEY_C and section != "editor":
 				m.book = true
-			elif e.keycode == KEY_H and section != "editor":
-				m.help = true
 			elif section in ["home", "setup"]:
 				var home_page = section == "home"
 				var index = menu_focus if menu_focus >= 0 else (0 if home_page else m.strategy)
@@ -931,8 +940,9 @@ func activate(id):
 				var saved = m.save_options()
 				go(hero_from)
 				tip("已选用 " + H.ALL[trying].name + " · 装扮已保存" if saved else "已选用，但本地保存失败")
-			"help":
-				m.help = true
+			"controls":
+				controls_open = true
+				return
 			"exit":
 				m.finish()
 			"book":
@@ -1269,5 +1279,3 @@ func home_symbol(p, j, ink = Color("ffe4a1")):
 			for i in 8:
 				var a = Vector2.from_angle(i * PI * .25)
 				draw_line(p + a * 8, p + a * 12, ink, 3.)
-		5:
-			mid("?", p.x - 15, p.y + 8, 30, 23, ink)

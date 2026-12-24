@@ -49,7 +49,7 @@ func reset_gallery():
 func active_filter():
 	if m.book:
 		return gallery_filter if artwork < 0 else null
-	if m.screen == "menu" and section_is_editor() and not m.help:
+	if m.screen == "menu" and section_is_editor():
 		return deck_filter
 	return null
 
@@ -153,7 +153,7 @@ func btn(id, r, label, primary = false, enabled = true, sz = 21):
 		buttons[id] = r
 	var hot = r.has_point(mouse) and enabled
 	var tab = id.begins_with("tab") or id.begins_with("group") or id.begins_with("look")
-	var wood = id in ["modes", "heroes", "decks", "book", "settings", "help", "exit"] and r.size.x >= 200
+	var wood = id in ["modes", "heroes", "decks", "book", "settings", "exit"] and r.size.x >= 200
 	if id == "next":
 		Metal.plaque(self, r, primary, hot, enabled, true, true)
 		var p = r.get_center() - Vector2(97, 0)
@@ -259,8 +259,8 @@ func _draw():
 		var age = m.tick - m.landed
 		if m.animals and age < .48:
 			draw_rect(Rect2(0, 0, 1600, 900), Color(.026, .038, .067, .8 * (1. - smoothstep(0., .48, age))))
-	if m.help:
-		rules()
+	if controls_open:
+		control_reference()
 	elif m.confirm:
 		prompt()
 	elif m.battle_settings:
@@ -878,14 +878,15 @@ func result_panel():
 func battle_options():
 	buttons.clear()
 	draw_rect(Rect2(0, 0, 1600, 900), Color("061021ba"))
-	box(Rect2(492, 205, 616, 490), INK, GOLD)
+	box(Rect2(492, 205, 616, 547), INK, GOLD)
 	mid("对战设置", 492, 282, 616, 36, GOLD)
 	Metal.trim_line(self, 310, 556, 488, EDGE)
 	btn("sound", Rect2(550, 347, 240, 70), "声音    " + ("关" if m.quiet else "开"))
 	btn("speed", Rect2(810, 347, 240, 70), "动画速度    " + ("×2" if m.haste else "×1"))
 	btn("book", Rect2(550, 439, 240, 70), "卡牌图鉴")
 	btn("menu", Rect2(810, 439, 240, 70), "返回主菜单")
-	btn("resume", Rect2(550, 558, 500, 78), "继续战斗", true, true, 26)
+	btn("controls", Rect2(550, 531, 500, 66), control_label())
+	btn("resume", Rect2(550, 626, 500, 78), "继续战斗", true, true, 26)
 
 
 func prompt():
@@ -899,51 +900,44 @@ func prompt():
 	btn("stay", Rect2(825, 466, 209, 66), "继续战斗", true)
 
 
-func rules():
+var controls_open = false
+
+
+func control_label():
+	return "触控操作" if m.handheld else "键位与操作"
+
+
+func control_reference():
 	buttons.clear()
-	draw_rect(Rect2(0, 0, 1600, 900), Color("061021cd"))
-	box(Rect2(262, 81, 1076, 738), INK, GOLD)
-	for x in [264, 1336]:
-		draw_rect(Rect2(x - 11, 74, 22, 747), Color("683b27"))
-		draw_rect(Rect2(x - 6, 75, 6, 747), Color("a6693c"))
-		for y in [81, 816]:
-			Metal.cut(self, Rect2(x - 20, y - 18, 40, 35), 8, GOLD)
-			Metal.cut(self, Rect2(x - 17, y - 15, 34, 30), 6, Metal.OXIDE)
-			jewel(Vector2(x, y), 10., GOLD)
-	Metal.trim_line(self, 185, 336, 928, EDGE)
-	mid("战 场 手 册", 262, 161, 1076, 42, GOLD, true)
-	var lines = [
-		["开局", "抽签后可换一次牌。先手 3 张，后手 4 张。后手另获一张 0 费幸运水晶。"],
-		["走位", "蓝格移动，红框攻击。每步或攻击花 1 行动点，通常每回合限攻击一次。"],
-		["兵种", "步兵走四向，骑兵可斜走，狮鹫能越障。射程按横纵格数之和计算。"],
-		["出牌", "点击手牌后点金框格，或直接拖放。英雄两格内可部署，兵营四邻可召兵。"],
-		["武器", "职业武器需先入组，抽到后和通用武器一样，花能量装备给英雄。"],
-		["行动", "英雄行动从 1 增至 3，能量从 1 增至 10。新兵下回合行动，冲锋例外。"],
-		["补牌", "次回合起每回合抽 1 张。手牌上限 8 张，超出的烧毁。空抽受到递增伤害。"],
-		(
-			["触摸", "长按手牌或棋子看详情，松开收起。轻点选牌，再点目标或直接拖放。"]
-			if m.handheld
-			else ["快捷键", "悬停看牌，右键棋子固定详情。Esc 取消，E 强化，R 回影，C 结束回合。"]
-		)
+	draw_rect(Rect2(0, 0, 1600, 900), Color("061021de"))
+	box(Rect2(208, 86, 1184, 728), INK, GOLD)
+	mid(control_label(), 208, 168, 1184, 39, GOLD)
+	Metal.trim_line(self, 199, 270, 1060, EDGE)
+	var bindings = [
+		["轻点手牌", "选牌后轻点目标"], ["拖动手牌", "松手出牌"],
+		["长按", "查看手牌或棋子详情"], ["松开", "收起预览"],
+		["轻点棋子", "选择单位"], ["轻点目标", "移动或攻击"],
+		["技能图标", "选择英雄技能"], ["结束回合", "交给对手行动"],
+		["拖动模型", "在殿堂旋转英雄"], ["双指开合", "在殿堂缩放模型"],
+		["双击模型", "恢复殿堂视角"], ["系统返回", "取消选择或返回上页"]
+	] if m.handheld else [
+		["点击或拖动", "选牌后点目标或拖放出牌"], ["悬停 / 右键", "查看牌面 / 固定棋子详情"],
+		["1 – 8", "选择对应手牌"], ["Q", "选择英雄技能"],
+		["E", "切换超载、血契或击退"], ["R", "回到残影"],
+		["C", "结束回合，菜单中开关图鉴"], ["Esc / 右键空地", "取消选择或返回"],
+		["G", "切换格线强度"], ["L", "查看最新战斗记录"],
+		["滚轮", "缩放战场"], ["拖动中键", "平移战场"],
+		["双击中键", "恢复战场视角"], ["按住 Tab", "移动鼠标环视战场"],
+		["方向键 / 回车", "选择菜单项 / 确认"], ["F11", "切换全屏"]
 	]
-	for j in lines.size():
-		var y = 235 + j * 62
-		Metal.cut(self, Rect2(298, y - 32, 108, 44), 9, Color("195059"))
-		mid(lines[j][0], 298, y, 108, 21, CREAM)
-		txt(lines[j][1], 428, y, 21)
-	mid(
-		(
-			"系统返回键可取消选择或关闭当前页面   ·   点击任意位置继续"
-			if m.handheld
-			else "Q 技能   ·   1–8 选牌   ·   G 格线   ·   Tab 环视   ·   金色标记可额外行动   ·   点击继续"
-		),
-		262,
-		771,
-		1076,
-		20,
-		GOLD,
-		true
-	)
+	var gap = 460. / (bindings.size() / 2)
+	for j in bindings.size():
+		var x = 262 + 552 * (j % 2)
+		var y = 216 + (int(j / 2) + .5) * gap
+		Metal.cut(self, Rect2(x, y - 21, 160, 42), 9, Color("1b4557"))
+		mid(bindings[j][0], x, y + 7, 160, 20, GOLD)
+		txt(bindings[j][1], x + 179, y + 7, 21, CREAM)
+	btn("control_back", Rect2(652, 704, 296, 68), "返回设置", true)
 
 
 const FOLIOS = [

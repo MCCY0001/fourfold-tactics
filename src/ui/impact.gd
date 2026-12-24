@@ -268,7 +268,7 @@ func sparks(h):
 func edges(h):
 	var m = h.m
 	var level = LEVEL[m.profile.flash]
-	if level == 0. or m.scenic or m.help or m.confirm or (m.g.winner >= 0 and m.wait <= 0):
+	if level == 0. or m.scenic or m.confirm or (m.g.winner >= 0 and m.wait <= 0):
 		return
 	var hit = flash_gain * (1. - smoothstep(.012, .28, m.tick - flash_at))
 	var pulse = warning * (.29 + .17 * sin((m.tick * .82) * TAU))

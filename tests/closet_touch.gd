@@ -89,6 +89,10 @@ func run():
 	m.handheld = true
 	m.quiet = true
 	await tap("settings")
+	await tap("controls")
+	check(h.controls_open and h.control_label() == "触控操作", "touch controls")
+	await tap("control_back")
+	check(h.section == "settings" and not h.controls_open, "back from touch controls")
 	await tap("level_6_0")
 	await tap("level_7_1")
 	check(m.profile.flash == 0 and m.profile.shake == 1, "effects")
