@@ -14,13 +14,6 @@ const COLORS = {
 	77: "68eaff", 79: "c0dfff", 85: "5bffe8", 88: "c88cff"
 }
 const QUAKE = {15: .82, 16: .31, 24: 1.17, 48: .33, 52: .51, 59: .32, 65: .42, 77: .65, 79: .35, 88: .48}
-const SOUNDS = {
-	13: "place", 14: "leaves", 15: "flame", 16: "ice", 21: "leaves",
-	22: "mist", 23: "brass", 24: "quake", 41: "brass", 43: "heal",
-	48: "chop", 52: "quake", 53: "arrow", 57: "arrow", 59: "flame",
-	64: "mist", 65: "chop", 70: "brass", 71: "fox", 75: "ice",
-	77: "ice", 79: "swing", 85: "mist", 88: "mist"
-}
 
 
 static func duration(k, distance = 1):

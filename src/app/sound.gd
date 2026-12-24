@@ -7,6 +7,14 @@ const EFFECTS = [
 	"fatigue", "final", "fall", "victory", "defeat", "chop", "slash",
 	"brass", "leaves", "flame", "quake", "fox", "ice", "mist"
 ]
+const Cards = preload("res://data/cards.gd")
+# Independent attack, arrival and death mixes. Use the card id, not the
+# fallback weapon shown by the animation rig (a guard is not a longsword).
+const BANKS = {
+	"deploy": Cards.ARMY, "attack": Cards.ARMY, "loss": Cards.ARMY,
+	"weapon": Cards.WEAPONS, "cast": Cards.SPELLS,
+	"hurt": [0, 1, 2, 3, 4, 5, 6, 7], "end": [0, 1, 2, 3, 4, 5, 6, 7]
+}
 var clips = {}
 var scores = {}
 var channels = []
@@ -25,6 +33,10 @@ func player():
 func _ready():
 	for key in EFFECTS:
 		clips[key] = load(ROOT + key + ".ogg")
+	for prefix in BANKS:
+		for id in BANKS[prefix]:
+			var cue = prefix + str(id)
+			clips[cue] = load(ROOT + "combat/" + cue + ".ogg")
 	for race in 8:
 		for prefix in ["intro", "skill"]:
 			var key = prefix + str(race)
@@ -37,7 +49,7 @@ func _ready():
 		set_process(false)
 		return
 	speech = player()
-	for i in 7:
+	for i in 14:
 		channels.append(player())
 	for key in ["hall", "duel"]:
 		scores[key] = player()
@@ -89,6 +101,19 @@ func fx(key, gain = 0., pitch = 1.):
 	channel.volume_db = gain
 	channel.pitch_scale = pitch
 	channel.play()
+
+
+func release(k, weapon, ranged, style):
+	if k in Cards.ARMY:
+		fx("attack" + str(k), -2.)
+	elif k == 12 and weapon in Cards.WEAPONS:
+		# Heavy melee samples start at contact. The air rush precedes them.
+		if style in ["hammer", "axe"]:
+			fx("swing", -4., .76)
+		else:
+			fx("weapon" + str(weapon), -2.)
+	else:
+		fx("arrow" if ranged else "swing", -3.)
 
 
 func reset():

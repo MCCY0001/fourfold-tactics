@@ -33,6 +33,7 @@ var hitting = false
 var wincing = false
 var expression: MeshInstance3D
 var motion_parts = []
+var plume = []
 var relaxed = {}
 var shoulder_shift = Vector3.ZERO
 var rest = Transform3D.IDENTITY
@@ -89,6 +90,9 @@ func attach(label, mesh, sheen = 0):
 		finish.set_shader_parameter("sheen", sheen * .074)
 		materials[key] = finish
 	part.material_override = materials[key]
+	if label == "tail" and race == 5:
+		part.material_override = materials[key].duplicate()
+		plume.append(part.material_override)
 	joints[label].add_child(part)
 
 
@@ -438,6 +442,7 @@ func idle(phase, moving):
 		joints.wisps.rotation.y = wave * .34
 	if race == 5 and joints.has("tail"):
 		turn("tail", Vector3.UP, .09 * wave, Vector3.ONE)
+		tail_wind(clock, .13 if moving else 0., 0.)
 	if relaxed[1]:
 		a = swing_hand(1, -.091 * lag + .05 * drift, -.19 * wave, lag * 1.62)
 	if relaxed[-1]:
@@ -449,6 +454,11 @@ func idle(phase, moving):
 
 # Wind keys are absolute rest-space offsets. Delaying the tips relative to
 # each footfall keeps e.g. the fox ears, pauldrons and tail out of phase.
+func tail_wind(phase, weight, turn_amount):
+	for paint in plume:
+		paint.set_shader_parameter("plume", Vector3(phase, weight, turn_amount))
+
+
 func flow(phase, weight):
 	for channel in motion_parts:
 		var part = channel[0]
@@ -563,18 +573,43 @@ func turn_step(twist):
 	set_hands(rest.translated(shift), free.translated(-shift))
 
 
-func defeat_pose(recoil, buckle, fall_back):
+func defeat_pose(recoil, buckle, fall_back, sway = 0.):
 	wincing = true
 	emote(buckle, 0., 0., recoil)
 	breathe(Vector3(0., 4. * recoil - 13. * buckle, -6. * recoil))
-	head_pose(.34 * buckle - .23 * recoil, -.21 * fall_back, .13 * buckle)
+	head_pose(.34 * buckle - .23 * recoil, -.21 * fall_back + .29 * sway, .13 * buckle + .12 * sway)
 	for side in [-1, 1]:
 		turn("leg" + str(side), Vector3.BACK, side * .52 * buckle, Vector3.ONE)
 		curl_fingers(side, .6 * recoil)
 	turn("cape", Vector3.RIGHT, -.35 * fall_back, Vector3.ONE)
 	turn("tail", Vector3.UP, .48 * buckle, Vector3.ONE)
-	var sink = Vector3(0., 11. * recoil - 32. * buckle, -12. * recoil)
+	var sink = Vector3(19. * sway, 11. * recoil - 32. * buckle, -12. * recoil)
 	set_hands(rest.translated(sink), free.translated(sink + Vector3.LEFT * 15. * buckle))
+
+
+func knight_fall(variant, kneel, brace, drop, shock, bounce):
+	var front = variant == 0
+	var roll = float(variant == 2)
+	var slump = kneel * (1. - drop)
+	var nod = .46 * slump + (.09 if front else -.14) * drop - .2 * shock + .11 * bounce
+	head_pose(nod, -.36 * drop + .38 * roll * brace, .14 * kneel - .38 * roll * drop)
+	breathe(Vector3(12 * roll * brace, -11 * slump, 11 * slump - 7 * shock))
+	for s in [-1, 1]:
+		var ankle = Vector3(-s * FRAME[0][4], 24, 0)
+		var tuck = (1. if s == 1 else .65) * slump
+		var kick = (24 + 12 * s) * brace + 18 * bounce
+		var offset = Vector3(0, 52 * tuck + 6 * bounce, (-68 if front else 26) * tuck + kick * (.26 if front else 1.))
+		var rot = Basis(Vector3.RIGHT, (.92 if front else -.34) * tuck + .22 * s * drop)
+		var step = Transform3D(rot, ankle + offset - rot * ankle)
+		pose("leg" + str(s), transform * step * transform.affine_inverse())
+	var reach = 87. * brace if front else -27. * brace
+	var a = rest
+	var b = free
+	a.origin = rest.origin.lerp(Vector3(86, 90 + 29 * brace, 25 + reach), kneel)
+	b.origin = free.origin.lerp(Vector3(-90 - 22 * roll, 96 + 44 * brace, 28 + reach), kneel)
+	a.basis = rest.basis.slerp(Basis(Vector3.BACK, -1.42), drop)
+	b.basis = Basis(Vector3.RIGHT, -.72 * brace) * free.basis
+	set_hands(a, b)
 
 
 func hurt(u, heavy):
@@ -683,13 +718,30 @@ func action(rot, wrist, wind, cut, settle, draw, after, face, sample):
 		# Both hands extend the halberd in line, never over the head.
 		a.origin += Vector3(-8 * cut, -14 * wind + 8 * cut, -48 * wind + 30 * cut)
 		a.basis = rest.basis.slerp(Basis(Vector3.RIGHT, 1.53), face)
-	elif weapon in HEAVY:
-		var hammer = weapon in [19, 34]
-		var overhead = Basis(Vector3.RIGHT, -.53 if hammer else -.78) * Basis(Vector3.BACK, -.49)
-		var impact = Basis(Vector3.RIGHT, 1.49 if hammer else 1.41) * Basis(Vector3.BACK, -.21)
-		a.basis = rest.basis.slerp(overhead, wind).slerp(impact, cut)
-		a.origin += Vector3(10 * wind - 13 * cut, 79 * wind - 19 * cut, -31 * wind + 28 * cut)
-		a.basis = Basis(Vector3.RIGHT, .16 * settle) * a.basis
+	elif weapon in [19, 34, 46, 3, 37]:
+		# Two-handed overhead arc. The face of the head is local +X.
+		# Raise the haft beside the cheek. Rotate the striking face down
+		# as the grip passes the brow, follow through and let it rebound.
+		var hammer = weapon in [19, 34, 46]
+		var span = FRAME[race][0]
+		var shoulder = FRAME[race][1]
+		var top = Vector3(span * .74, shoulder + (89 if hammer else 67), 55)
+		var low = Vector3(span * .37, shoulder - (9 if hammer else 1), 96 if hammer else 113)
+		var peak = Basis(Vector3.RIGHT, -.34 if hammer else -.81) * Basis(Vector3.BACK, -.62 if hammer else -.79)
+		var end = Basis(Vector3.RIGHT, 1.29 if hammer else 1.34) * Basis(Vector3.BACK, -.22) * Basis(Vector3.UP, -1.3)
+		var drive = clampf(wind + cut, 0., 1.)
+		var arc = cut / drive if drive > .0001 else 0.
+		var crest = sin(arc * PI)
+		a.origin = rest.origin.lerp(top.lerp(low, arc) + Vector3(11, 16, 17) * crest, drive)
+		a.basis = rest.basis.slerp(peak.slerp(end, arc), drive)
+		a.basis = Basis(Vector3.RIGHT, -.19 * settle) * a.basis
+		a.origin.y += 13. * settle
+		if rig_id == 47:
+			b.origin += Vector3(-12., 24., 25.) * wind + Vector3(-8., -22., -31.) * cut
+	elif weapon == 47:
+		# The branded guard grips a sword with two hands.
+		a.origin = rest.origin + Vector3(36, 41, -18) * wind + Vector3(-25, -22, 24) * cut
+		a.basis = (Basis(Vector3.RIGHT, -.49 * wind) * rest.basis).slerp(Basis(Vector3.RIGHT, 1.39), cut)
 	elif rig_id == 84:
 		# Strike with the metal end of a shovel whose handle is above the hand.
 		a.origin = rest.origin + Vector3(3 * wind, 24 * wind + 14 * cut, -13 * wind + 22 * cut)
@@ -710,7 +762,11 @@ func action(rot, wrist, wind, cut, settle, draw, after, face, sample):
 		b.basis = Basis(Vector3.UP, -.42 * wind + .78 * cut) * Basis(Vector3.RIGHT, arc * cut - .55 * wind) * free.basis
 		a.origin += Vector3(14 * wind - 48 * cut, 33 * wind + 26 * cut, -42 * wind + 33 * cut)
 		b.origin += Vector3(-9 * wind + 48 * cut, 26 * wind + 14 * cut, -38 * wind + 34 * cut)
-	elif weapon in [0, 33, 45, 46]:
+	elif weapon == 45:
+		# The standard stays upright on the guard's back as the spear thrusts.
+		a.origin += Vector3(-14, 2, -39) * wind + Vector3(-17, 4, 39) * cut
+		a.basis = rest.basis.slerp(Basis(Vector3.RIGHT, 1.42), face)
+	elif weapon in [0, 33]:
 		var diagonal = .92 if weapon == 33 else .57
 		var chop = Basis(Vector3.UP, -diagonal * .46) * Basis(Vector3.RIGHT, 1.54)
 		a.basis = (Basis(Vector3.RIGHT, -.73 * wind) * rest.basis).slerp(chop, cut)
@@ -740,7 +796,9 @@ func action(rot, wrist, wind, cut, settle, draw, after, face, sample):
 		return to_global(a * weapon_tip())
 	hitting = true
 	if not wincing:
-		breathe(Vector3(0, 2. * wind - 1.6 * cut, 2.4 * cut))
+		var drive = weapon in [19, 34, 46, 3, 37]
+		var lift = (11. if drive else 2.) * wind
+		breathe(Vector3(0, lift - (9. if drive else 1.6) * cut, (12. if drive else 2.4) * cut))
 		emote(0., wind, cut)
 		var pitch = [.094, .154, .022, .044, .126, .079, -.091, -.081][race]
 		head_pose(.063 * wind + pitch * cut, .13 * wind - .087 * cut, (.07 if race == 5 else .025) * wind)

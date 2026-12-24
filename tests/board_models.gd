@@ -79,7 +79,7 @@ func hero_walk(side, offset):
 	check(
 		(
 			f.has("segments")
-			and is_equal_approx(f.travel_time, (.36 if unit.race == 6 else .30) * (.46 if m.haste else 1.))
+			and is_equal_approx(f.travel_time, (.47 if unit.race == 6 else .41) * (.46 if m.haste else 1.))
 		),
 		"step time"
 	)
@@ -127,15 +127,15 @@ func turns_and_extra_steps():
 	h.ap = 3
 	m.command("walk", 37, 30)
 	var f = films("move")[0]
-	check(f.segments.size() == 3 and is_equal_approx(f.travel_time, 1.08), "three tile route")
+	check(f.segments.size() == 3 and is_equal_approx(f.travel_time, 1.41), "three tile route")
 	check(f.segments[0].dir != f.segments.back().dir, "path includes a turn")
 	if gpu:
 		var corner = 1 if f.segments[0].dir != f.segments[1].dir else 2
 		var mesh = actor(h)
 		var sole = mesh.get_meta("parts").leg1[1][1][0]
-		m.Gait.sample(m.model, f, (f.wind_time + (corner - .001) * .36) / f.len)
+		m.Gait.sample(m.model, f, (f.wind_time + (corner - .001) * .47) / f.len)
 		var a = mesh.to_global(mesh.multimesh.get_instance_transform(sole).origin)
-		m.Gait.sample(m.model, f, (f.wind_time + (corner + .001) * .36) / f.len)
+		m.Gait.sample(m.model, f, (f.wind_time + (corner + .001) * .47) / f.len)
 		var b = mesh.to_global(mesh.multimesh.get_instance_transform(sole).origin)
 		check(a.distance_to(b) < .02, "no foot pop on corner")
 	advance(f.len)

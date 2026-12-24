@@ -160,13 +160,20 @@ func exercise():
 		move(Vector2(110, 221))
 		click(Vector2(110, 221))
 		expect(m.entry == ([0, 0, 13, 9, 4][idx]), "index")
+	# A physical mouse over another card can override the selected card
+	# in a hidden window. Keep the inspection pointer on the tested slots.
+	m.handheld = true
+	m.touch.position = m.hud.buttons.item4.get_center()
 	await settle()
 	expect(not m.hud.buttons.has("mechanics"), "no generic rules on shield bearer")
-	move(m.hud.buttons.item6.get_center())
+	m.touch.position = m.hud.buttons.item6.get_center()
 	await press("item6")
+	m.handheld = true
 	await press("mechanics")
 	expect(m.hud.gallery_terms == 6, "charge keyword")
+	m.handheld = true
 	await press("mechanics")
+	m.handheld = false
 	expect(m.hud.gallery_terms == -1, "return to card")
 	key(KEY_ESCAPE)
 	await press("settings")
@@ -288,6 +295,9 @@ func exercise():
 	root.push_input(wheel, true)
 	m._process(1.)
 	expect(is_equal_approx(m.zoom, 1.), "zoom reset")
+	# Card input unlocks once the final opening card has arrived.
+	m._process(m.wait + .01)
+	expect(m.feedback.progress(m.tick, m.feedback.count - 1) == 1., "opening hand landed")
 	var p = m.g.players[0]
 	var saved_energy = p.energy
 	p.energy = 10
@@ -392,7 +402,8 @@ func exercise():
 	expect(p.energy == 2 and m.g.units.has(deploy_z) and m.g.units[deploy_z].ap == 0, "deploy")
 	m.g.hit(m.g.heroes[1].z, 25)
 	await settle()
-	click(Vector2(937, 599))
+	expect(m.hud.buttons.has("start"), "result actions visible")
+	click(m.hud.buttons.start.get_center())
 	await settle()
 	expect(
 		m.g.winner == -1 and m.g.units.size() == 2 and m.g.heroes[0].hp == 25 and m.g.players[0].energy == 3,
@@ -413,6 +424,7 @@ func exercise():
 		await settle()
 		expect(m.stage == i and m.scenery not in visited, "expedition stage")
 		visited.append(m.scenery)
+		m._process(m.wait + .01)
 		m.g.hit(m.g.heroes[1].z, 25)
 		await press("start")
 	expect(m.stage == 0, "new campaign")

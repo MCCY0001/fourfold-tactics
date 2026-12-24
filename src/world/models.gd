@@ -77,71 +77,10 @@ func make_device():
 
 
 func ground(rocks, space, biome = 0):
-	rng.seed = 4325
-	for z in 81:
-		var x = (z % 9 - 4) * space.x
-		var y = (int(z / 9) - 4) * space.y
-		if z in rocks:
-			if biome == 1:
-				for n in 7:
-					var a = TAU * n / 7.
-					var height = rng.randf_range(.24, .56)
-					box(
-						x + .226 * cos(a),
-						height * .5,
-						y + .20 * sin(a),
-						.183,
-						height,
-						.171,
-						["63b3f0", "4083cc", "b3e3ff"][n % 3],
-						-.18 * cos(a)
-					)
-					box(x + .255 * cos(a), height, y + .20 * sin(a), .14, .088, .145, "dbfaff")
-				box(x, .34, y, .212, .68, .219, "68ceff")
-				box(x, .7, y, .141, .108, .138, "f0ffff")
-				continue
-			if biome == 2:
-				for n in 4:
-					var w = .771 - .12 * n
-					box(x, .06 + n * .133, y, w, .136, w * .85, ["9b5129", "d88a43", "a76531", "f6bb62"][n])
-				box(x, .57, y, .22, .094, .18, "24767f")
-				for j in 6:
-					box(x + cos(j) * .37, .045, y + sin(j) * .332, .115, .094, .114, "ac6d37")
-				continue
-			if biome == 3:
-				box(x, .057, y, .73, .108, .60, "474161")
-				box(x, .126, y, .61, .064, .54, "998bb5")
-				for j in [-1, 0, 1]:
-					var h = .69 - .25 * abs(j)
-					var px = x + .22 * j
-					box(px, h * .5, y, .184, h, .25, "403359")
-					box(px, h, y, .154, .088, .23, "d787fa")
-					box(px, h - .167, y + .127, .08, .076, .04, "ffbcff", PI / 4.)
-				continue
-			for j in 17:
-				var a = j * TAU / 17
-				var px = x + cos(a) * rng.randf_range(0.24, 0.39)
-				var py = y + sin(a) * rng.randf_range(0.23, 0.34)
-				box(px, 0.025, py, 0.08, 0.068, 0.097, "709431" if j % 2 else "a4ba49")
-				if j % 5 == 1:
-					box(px, 0.077, py, 0.043, 0.05, 0.048, "ffe889")
-			for j in 14:
-				var dx = rng.randf_range(-0.28, 0.28)
-				var dy = rng.randf_range(-0.251, 0.251)
-				var height = 0.62 - abs(dx) - abs(dy)
-				box(
-					x + dx,
-					height * 0.5,
-					y + dy,
-					0.275,
-					height,
-					0.244,
-					["85796b", "968878", "c9bda6", "938875"][rng.randi() % 4]
-				)
-				if j % 4 == 0:
-					box(x + dx, height, y + dy, 0.19, 0.045, 0.146, "789639")
+	var outcrop = preload("res://src/world/outcrop.gd").new().build(rocks, space, biome)
 	if biome != 0:
-		return make()
+		return outcrop
+	rng.seed = 4325
 	# Grass and wildflowers grow across the last playable file onto the two paths.
 	for sign_x in [-1, 1]:
 		for j in 24:
@@ -161,7 +100,8 @@ func ground(rocks, space, biome = 0):
 				)
 			if j % 3 == 0:
 				box(x + 0.04, 0.098, y, 0.066, 0.061, 0.066, "ffe657" if j % 2 else "ae91ef")
-	return make()
+	outcrop.add_child(make())
+	return outcrop
 
 
 func actor(u):

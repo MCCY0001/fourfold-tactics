@@ -114,7 +114,7 @@ func run():
 	var unit = m.bodies[hero.id]
 	m.command("walk", hero.z, 38)
 	var step = m.films.filter(func(f): return f.kind == "move").front()
-	check(is_equal_approx(step.travel_time, .36), "normal pilot step duration")
+	check(is_equal_approx(step.travel_time, .47), "normal pilot step duration")
 	var mid_step = step.wind_time + step.travel_time * .25
 	m._process(mid_step)
 	check(

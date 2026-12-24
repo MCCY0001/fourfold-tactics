@@ -3,7 +3,6 @@ extends RefCounted
 # Personal last gestures. The only state that survives the impact is visual.
 const Fox = preload("res://src/world/fox_form.gd")
 const TINT = ["ffcf68", "ff9735", "b2f862", "ff4026", "ffc063", "6ff4e4", "73dcff", "d586ff"]
-const SOUND = ["fall", "brass", "leaves", "flame", "quake", "fox", "ice", "mist"]
 const CONTACT = [.61, .38, .24, .23, .49, .29, .56, .16]
 const DISSOLVE = [.8, .68, .3, .23, .74, .16, .56, .12]
 const GONE = [1., .93, .89, .87, .97, .34, .76, .85]
@@ -19,6 +18,10 @@ static func prepare(f, figure):
 				private_paint[original] = original.duplicate()
 			part.material_override = private_paint[original]
 	f.paint = private_paint.values()
+	# Independent visual randomness, chosen once per film. Never consume
+	# the battle's deck RNG or reroll when scrubbing a pose.
+	if not f.has("variant"):
+		f.variant = RandomNumberGenerator.new().randi_range(0, 2)
 	if f.race == 5:
 		f.fox = Fox.new()
 		f.body.add_child(f.fox)
@@ -37,15 +40,14 @@ static func sample(m, f, u):
 	var drop = smoothstep(.37, .7, u)
 	var fade = smoothstep(DISSOLVE[race], GONE[race], u)
 	var light = Color(TINT[race])
-	figure.defeat_pose(shock, buckle, drop)
+	var variation = float(f.variant - 1)
+	var stagger = sin(PI * smoothstep(.09, .59, u))
+	figure.defeat_pose(shock, buckle, drop, variation * stagger)
 	pivot.position = Vector3.ZERO
 	pivot.rotation = Vector3(-.205, 0., side * .18 * shock)
 	match race:
-		0: # Knight takes the hit, buckles and rolls onto his back.
-			var bounce = sin(PI * smoothstep(.7, .84, u))
-			pivot.rotation.z += side * (1.43 * drop - .08 * bounce)
-			pivot.position.x = side * (.46 * drop - .06 * shock)
-			pivot.position.y = -.12 * buckle + .33 * drop + .05 * bounce
+		0:
+			knight(figure, pivot, side, u, f.variant, shock)
 		1: # The smith drops to his knees and bows over his hands.
 			var kneel = smoothstep(.16, .41, u)
 			pivot.position.y = -.24 * kneel + .045 * sin(PI * drop)
@@ -74,6 +76,10 @@ static func sample(m, f, u):
 			pivot.position.y = .43 * fade
 			pivot.rotation.y = side * .87 * fade
 			pivot.scale = Vector3(1. - .54 * fade, 1. + .52 * fade, 1. - .54 * fade) * m.board_scale()
+	if race != 0 and race != 5:
+		pivot.rotation.y += .29 * variation * buckle
+		pivot.rotation.x += .16 * variation * stagger
+		pivot.position.z += .09 * variation * drop
 	pivot.visible = fade < 1.
 	var shadow = body.get_child(1)
 	shadow.scale = Vector3.ONE * (1. - .99 * fade)
@@ -83,11 +89,36 @@ static func sample(m, f, u):
 			mat.set_shader_parameter("crystallize", smoothstep(.1, .45, u))
 	if u >= CONTACT[race] and not f.landed:
 		f.landed = true
-		m.sound.fx(SOUND[race])
+		m.sound.fx("end" + str(race))
 		m.burst(body.position + Vector3.UP * .23, TINT[race], 24)
 	if u >= 1.:
 		m.retired.erase(body)
 		body.queue_free()
+
+
+static func knight(figure, pivot, side, u, variant, shock):
+	var kneel = smoothstep(.13, .365, u)
+	var drop = pow(smoothstep(.395 if variant == 0 else .29, .64, u), 1.5)
+	var bounce = sin(PI * smoothstep(.64, .765, u))
+	var brace = smoothstep(.3, .57, u) * (1. - smoothstep(.64, .82, u))
+	var floor_y = .235 * pivot.scale.y
+	pivot.rotation.y = side * (.29 + .2 * variant) * kneel
+	match variant:
+		0: # One knee, hands forward to catch the fall, chest settles last.
+			pivot.rotation.z += side * (-.24 * kneel - 1.28 * drop + .084 * bounce)
+			pivot.position.x = side * (.08 * kneel - .43 * drop)
+			pivot.position.y = -.217 * kneel * (1. - drop) + floor_y * drop
+		1: # Recoil opens the arms, hips give way, heels kick up on impact.
+			pivot.rotation.z += side * (.21 * kneel + 1.28 * drop - .09 * bounce)
+			pivot.position.x = side * (-.19 * kneel + .42 * drop)
+			pivot.position.y = -.095 * kneel * (1. - drop) + floor_y * drop
+		2: # Stumble sideways, land on the shoulder and roll onto the back.
+			pivot.rotation.x += -.28 * kneel - .87 * drop + .1 * bounce
+			pivot.rotation.z += side * (.28 * kneel + .61 * drop)
+			pivot.position.z = -.15 * kneel + .45 * drop
+			pivot.position.y = -.132 * kneel * (1. - drop) + floor_y * drop
+	pivot.position.y += bounce * .033
+	figure.knight_fall(variant, kneel, brace, drop, shock, bounce)
 
 
 static func particles(h, race, u, center):

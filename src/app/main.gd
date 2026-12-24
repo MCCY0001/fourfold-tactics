@@ -43,9 +43,6 @@ var floats = []
 var tick = 0.0
 var landed = -10.0
 var quiet = false
-var message = ""
-var message_at = -10.
-var until = 0.0
 var board_c = []
 var tile = Vector2(94, 72)
 var dragging = false
@@ -318,6 +315,8 @@ func _ready():
 	var bg = TextureRect.new()
 	home_pic = bg
 	bg.texture = preload("res://assets/titlepic.png")
+	bg.material = ShaderMaterial.new()
+	bg.material.shader = preload("res://shaders/cover.gdshader")
 	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bg.size = Vector2(1600, 900)
@@ -388,7 +387,6 @@ func _ready():
 		layout = clampi(int(OS.get_environment("FJ_GRID")), 0, 2) if OS.has_environment("FJ_GRID") else 1
 		start(67, which)
 		g.players[0].hand = [9, 15, 5, 17]
-		until = 0
 		g.last = "我方回合"
 		g.players[0].round = 3
 		g.players[0].energy = 5
@@ -525,7 +523,6 @@ func start(number = 0, theme_id = -1, opening = false):
 	change_time = tick
 	wait = 0
 	n_ai = 0
-	until = 0
 	confirm = false
 	battle_settings = false
 	help = false
@@ -607,7 +604,6 @@ func play_card(z):
 		anchor = z
 		aim = g.blink_cells(g.units[z]) if k != 47 else g.repairs(z)
 		mark_key = []
-		tell("再选瞬移落点" if k != 47 else "选择要修复的建筑")
 	else:
 		command("card", chosen, z, enhanced)
 
@@ -658,19 +654,14 @@ func prepare_skill():
 	var hero = g.heroes[0]
 	var p = g.players[0]
 	if p.round < hero.ready:
-		tell("技能冷却中")
 		return
 	if p.energy < Game.H.COST:
-		tell("技能需要 2 点能量")
 		return
 	if hero.race == 3 and hero.hp <= 2:
-		tell("生命不足，无法献祭")
 		return
 	aim = g.skill_targets(0)
 	if aim.is_empty():
-		tell("技能范围内没有可用目标")
 		return
-	tell("点击金色目标施放  ·  右键空地取消")
 	casting = "skill"
 	sound.fx("tap")
 
@@ -682,26 +673,9 @@ func pick_card(i):
 		return
 	var k = g.players[0].hand[i]
 	if g.players[0].energy < DB.CARDS[k].c:
-		tell("能量不足   ·   需要 " + str(DB.CARDS[k].c) + " 点")
 		return
 	chosen = i
 	aim = g.targets(k, 0)
-	if aim.is_empty():
-		tell("范围内没有合法目标")
-	elif k in DB.SPELLS:
-		tell("选择金色目标施放   ·   右键空地取消")
-	elif k in DB.WEAPONS:
-		tell("选择我方英雄装备   ·   旧武器将被替换")
-	else:
-		tell("选择金色方格部署   ·   右键空地取消")
-
-
-func tell(s, seconds = 1.8):
-	if handheld:
-		s = s.replace("右键空地取消", "点左侧取消").replace("按 E 关闭血契", "点左侧关闭血契").replace("按 Esc 跳过", "点左侧放弃")
-	message = s
-	message_at = tick
-	until = tick + seconds
 
 
 var mechanisms = {}
@@ -778,15 +752,10 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 		if not local:
 			command("end")
 			return
-		if plus and t == "card":
-			tell("生命不足 · 按 E 关闭血契")
-			return
-		tell("目标无效   ·   请查看高亮范围")
 		return
 	if g.pending_magic.is_empty():
 		history.record(g, t, before, defender)
 	clear_focus()
-	until = 0
 	var speed = 0.46 if haste else 1.0
 	wait = (0.21 if local else 0.48) * speed
 	if t == "end":
@@ -796,9 +765,9 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 		n_ai = 0
 		# Let the opponent banner clear before the first AI move.
 		wait = (feedback.OPPONENT_BANNER if g.side == 1 and g.winner < 0 else .92) * speed
-		sound.fx("fatigue" if g.fatigue_loss() else "turn")
-		if not local and g.last.begins_with("手牌已满"):
-			tell(g.last + ("   ·   牌库已空" if g.players[0].pile.is_empty() else ""), 1.8)
+		wait = maxf(wait, feedback.deal_time())
+		if not g.fatigue_loss():
+			sound.fx("turn")
 	else:
 		feedback.settle()
 		feedback.update_resources(self, resources)
@@ -853,6 +822,10 @@ func _process(delta):
 	if closing:
 		return
 	tick += delta
+	var animate_cover = screen == "menu" and hud.section == "home" and animals
+	home_pic.material.set_shader_parameter("active", animate_cover)
+	if animate_cover:
+		home_pic.material.set_shader_parameter("clock", tick)
 	var wait_delta = delta
 	if screen == "battle":
 		var casting_now = not g.pending_magic.is_empty()
@@ -876,6 +849,7 @@ func _process(delta):
 			update_ground(delta)
 			return
 		feedback.check_deck(self)
+		feedback.advance(self)
 		if dragging:
 			deployment.update(self, drag_position)
 		update_ground(delta)
@@ -893,11 +867,9 @@ func _process(delta):
 		n_ai += 1
 		var cmd = g.choose() if n_ai <= 55 else ["end", -1, -1]
 		command.callv(cmd)
-	if tick < impact.stop_until:
-		return
 	for u in g.units.values():
-		# Finish a lethal tower pulse while the result screen is opening.
-		if g.winner >= 0 and u.id not in g.active_structures:
+		# A tower that triggered the freeze must still finish its pulse.
+		if (g.winner >= 0 or tick < impact.stop_until) and u.id not in g.active_structures:
 			continue
 		var mesh = bodies[u.id].get_child(0).get_child(0)
 		if mesh.has_meta("walking"):
@@ -947,7 +919,6 @@ func cancel():
 		clear_focus()
 	elif screen == "battle":
 		confirm = true
-	until = 0
 
 
 func system_back():
@@ -1211,7 +1182,6 @@ func _input(e):
 		elif e.keycode == KEY_G and screen == "battle":
 			grid_level = (grid_level + 1) % 3
 			save_options()
-			tell("格线   ·   " + ["轻柔", "标准", "清晰"][grid_level])
 		elif not help and not confirm and screen == "battle" and g.winner < 0 and g.side == 0 and wait <= 0:
 			if e.keycode == KEY_E and enhancement() != "":
 				toggle_enhancement()
@@ -1255,7 +1225,6 @@ func _input(e):
 				play_card(dest)
 			else:
 				clear_focus()
-				tell("部署已取消   ·   资源保留")
 		pressed = -1
 		dragging = false
 		return
@@ -1333,7 +1302,6 @@ func _input(e):
 		return
 	if action == "skip":
 		g.steps.clear()
-		until = 0.
 		return
 	if action == "skill":
 		prepare_skill()
@@ -1362,7 +1330,6 @@ func _input(e):
 			play_card(z)
 		else:
 			clear_focus()
-			tell("已取消出牌")
 	elif z in g.steps:
 		command("step", bonus_origin(z), z)
 	elif z in marks:
@@ -1536,10 +1503,12 @@ func cue(task):
 		if e.has("landing"):
 			if e.landing in DB.SPELLS and not g.pending_magic.is_empty():
 				finish_spell()
-			if e.landing in DB.BUILDINGS or e.landing in DB.ARMY:
+			if e.landing in DB.ARMY:
+				sound.fx("deploy" + str(e.landing))
+			elif e.landing in DB.BUILDINGS:
 				sound.fx("place")
 			elif e.landing in DB.WEAPONS:
-				sound.fx("hit")
+				sound.fx("weapon" + str(e.landing), -6., 1.13)
 			deployment.land(self, z, e.landing, shot_speed)
 		impact_time = tick
 		ground_fx.set_shader_parameter("element", e.get("landing", -1))
@@ -1560,12 +1529,20 @@ func cue(task):
 		burst(p + Vector3.UP * .35, cl, 6)
 		return
 	impact.contact(self, task)
+	if e.get("source") == "疲劳":
+		sound.fx("fatigue")
 	if e.dead and e.unit.k == 12:
 		sound.music("")
 		sound.stop_voice()
 		sound.fx("final")
+	elif e.unit.k == 12 and e.get("source") != "疲劳":
+		sound.fx("hurt" + str(e.unit.race), -1.)
+	elif e.dead and e.unit.k in DB.ARMY:
+		sound.fx("loss" + str(e.unit.k), -1.)
+	elif e.dead and e.unit.k in DB.BUILDINGS:
+		sound.fx("quake", -4., 1.25)
 	elif e.get("source") != "疲劳" and not task.has("strike"):
-		sound.fx("hit")
+		sound.fx("hit", -4.)
 	if e.get("source", "") not in ["", "疲劳"]:
 		floats.append({"z": z, "time": tick, "text": e.source, "color": GOLD_FX, "label": true})
 	var building = e.unit.k in DB.BUILDINGS
@@ -1635,7 +1612,7 @@ func play_events(t, attacker, rate, skip = 0):
 				var swing = prepare_strike(e, attacker, rate)
 				hit_at = swing.contact
 				queue_cue({"t": "impact", "z": e.z, "strike": swing.style,
-					"weapon": swing.weapon, "tint": swing.tint}, hit_at)
+					"weapon": swing.weapon, "actor": swing.k, "tint": swing.tint}, hit_at)
 				if e.id in held:
 					if attacker.dur == 1:
 						queue_cue({"t": "break", "z": e.a, "id": e.id}, hit_at + .066 * rate)
@@ -1712,7 +1689,6 @@ func play_events(t, attacker, rate, skip = 0):
 				wait = maxf(wait, .285 * rate)
 				var landing = .109 if e.k in DB.WEAPONS else .182
 				queue_cue({"t": "impact", "z": e.z, "landing": e.k}, landing * rate)
-				floats.append({"z": e.z, "time": tick, "text": g.C[e.k].n, "color": Color("ffea91")})
 			"skill", "effect":
 				var k = e.k if e.t == "effect" else SpellFX.SKILLS[e.race]
 				if k in [13, 14] and mechanisms.has(e.z):
@@ -1720,7 +1696,7 @@ func play_events(t, attacker, rate, skip = 0):
 					enqueue("set_trap", clamp0, 0., .224 * rate, {"base": clamp0.scale})
 				if e.t == "skill":
 					sound.say("skill", g.heroes[g.side].race)
-				sound.fx("magic", -4.)
+				sound.fx("magic", -9., 1.09 if k in SpellFX.FLYING else .88)
 				show_order(e.z, true, rate)
 				hit_at = SpellFX.duration(k, g.dist(g.heroes[g.side].z, e.z)) * rate
 				if k in SpellFX.TELEPORT:
@@ -1731,12 +1707,10 @@ func play_events(t, attacker, rate, skip = 0):
 					queue_cue(
 						{"t": "impact", "z": e.z, "landing": k, "tint": deployment.tint(k).to_html(false)}, hit_at
 					)
-				if e.t == "skill":
-					tell(g.last, 1.5)
-				if k in [13, 14, 23]:
-					floats.append({"z": e.z, "time": tick, "text": g.C[k].n, "color": GOLD_FX, "label": true})
 				wait = maxf(wait, hit_at + .24 * rate)
 			"hit", "heal":
+				if e.get("source") == "疲劳" and t == "end":
+					hit_at = feedback.deal_time()
 				if e.t == "heal" and e.has("provider_id"):
 					queue_spring(e, springs, hit_at, rate)
 				queue_cue(e, hit_at)
@@ -1744,7 +1718,7 @@ func play_events(t, attacker, rate, skip = 0):
 	# Our total is on the center crest. Keep the opponent's over their hero.
 	var fatigue = g.fatigue_loss()
 	if g.side == 1 and fatigue:
-		floats.append({"z": g.heroes[g.side].z, "time": tick, "text": "疲劳 −%d" % fatigue, "color": GOLD_FX, "label": true})
+		floats.append({"z": g.heroes[g.side].z, "time": tick + hit_at, "text": "疲劳 −%d" % fatigue, "color": GOLD_FX, "label": true})
 	structure_motion(hit_at, rate)
 	impact.schedule(self, first_cue, first_film, rate)
 	if t != "arrival":
@@ -1812,7 +1786,7 @@ func advance_visuals():
 		match f.kind:
 			"swing":
 				if not f.has("swung") and elapsed >= f.release * (.93 if f.ranged else .58):
-					sound.fx("arrow" if f.ranged else "swing", -3., .78 if f.style in ["axe", "hammer"] else 1.)
+					sound.release(f.k, f.weapon, f.ranged, f.style)
 					f.swung = true
 				var mesh = o.get_child(0).get_child(0)
 				var t = elapsed / f.release

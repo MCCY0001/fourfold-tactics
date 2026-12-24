@@ -22,14 +22,14 @@ const ARMAMENT = {
 }
 # Contact (or release), then recovery, in seconds. Gameplay still resolves once.
 const BEATS = {
-	"sword": Vector2(.236, .262),
-	"axe": Vector2(.373, .287),
-	"hammer": Vector2(.351, .301),
+	"sword": Vector2(.312, .276),
+	"axe": Vector2(.478, .354),
+	"hammer": Vector2(.61, .43),
 	"bow": Vector2(.36, .253),
 	"crossbow": Vector2(.249, .346),
 	"twin": Vector2(.224, .294),
 	"lance": Vector2(.278, .269),
-	"scythe": Vector2(.316, .289),
+	"scythe": Vector2(.414, .324),
 	"cast": Vector2(.303, .273),
 	"bash": Vector2(.224, .24),
 	"siege": Vector2(.31, .248),
@@ -78,11 +78,11 @@ static func family(k, w):
 static func timing(style, w):
 	# Small differences within a family give each weapon its own windup and recovery.
 	match w:
-		3: return Vector2(.342, .287)
-		33: return Vector2(.213, .236)
-		34: return Vector2(.309, .28)
+		3: return Vector2(.463, .335)
+		33: return Vector2(.297, .249)
+		34: return Vector2(.565, .416)
 		35: return Vector2(.39, .268)
-		36: return Vector2(.28, .269)
+		36: return Vector2(.374, .302)
 		38: return Vector2(.21, .27)
 		39: return Vector2(.243, .265)
 	return BEATS[style]
@@ -212,18 +212,19 @@ static func animate(model, f, elapsed, tip_only = false):
 			lift = .043 * cut
 			stride = .51 * cut - .13 * wind
 		"axe", "hammer":
-			# Lift, hold the head overhead, then accelerate into the contact frame.
-			wind = smoothstep(.02, .47, aim) * (1. - smoothstep(.58, 1., aim))
-			cut = pow(smoothstep(.55, 1., aim), 1.36) * (1. - smoothstep(.13, 1., after))
+			# Lock the two hands to the shaft throughout the raise, pause and
+			# accelerating downswing. Don't blend back through guard mid-arc.
 			var mallet = style == "hammer"
-			var plunge = pow(cut, 1.55)
-			angle = (1.36 if mallet else 1.62) * wind - (.94 if mallet else 1.11) * plunge - .19 * recoil
-			twist = -.34 * wind + .21 * plunge
-			wrist = Vector3(-.14 * wind + .04 * plunge, .299 * wind - .061 * plunge, .062 * wind)
-			reach = .34 * plunge - .125 * wind
-			lift = .08 * wind - .047 * plunge + .068 * settle
-			stride = .39 * plunge - .22 * wind
-			lean = .113 * wind - .157 * plunge
+			var plunge = pow(smoothstep(.59 if mallet else .51, 1., aim), 1.54)
+			wind = smoothstep(.01, .48 if mallet else .44, aim) * (1. - plunge)
+			cut = plunge * (1. - smoothstep(.14, 1., after))
+			angle = (1.36 if mallet else 1.62) * wind - (.94 if mallet else 1.11) * cut - .19 * recoil
+			twist = (-.25 if mallet else -.34) * wind - (.36 if mallet else .26) * cut
+			wrist = Vector3(-.14 * wind + .04 * cut, .299 * wind - .061 * cut, .062 * wind)
+			reach = (.126 if mallet else .205) * cut - .062 * wind
+			lift = .023 * wind - .054 * cut + .022 * settle
+			stride = .48 * cut - .13 * wind
+			lean = .048 * wind - .101 * cut
 		"bow":
 			draw = smoothstep(.1, .86, aim) * (1. - smoothstep(0., .106, after))
 			angle = .104 * face + .114 * recoil
@@ -286,7 +287,7 @@ static func animate(model, f, elapsed, tip_only = false):
 		return Vector3.ZERO
 	pivot.position = f.dir * reach + Vector3.UP * lift
 	pivot.rotation.y = aim_y * face + side * twist
-	pivot.rotation.z = f.dir.x * (lean - .28 * reach)
+	pivot.rotation.z = side * (lean - .28 * reach)
 	if rig.has("support"):
 		# Bring the haft forward and outside the cheek while winding up.
 		wrist += Vector3(.328, .018, .062) * wind

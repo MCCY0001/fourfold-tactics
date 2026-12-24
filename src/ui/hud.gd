@@ -234,12 +234,13 @@ func _draw():
 		battle()
 		m.impact.edges(self)
 		if m.can_inspect():
-			m.feedback.draw_deal(self)
 			m.feedback.draw_banner(self)
+			m.feedback.draw_deal(self)
 			draw_preview()
 			if showing.is_empty() and not m.dragging:
 				m.feedback.draw_notice(self)
-		elif g.winner >= 0 and m.wait > 0 and m.feedback.fatigue_active(m):
+		elif g.winner >= 0 and m.wait > 0:
+			m.feedback.draw_deal(self)
 			m.feedback.draw_notice(self)
 		var age = m.tick - m.landed
 		if m.animals and age < .48:
@@ -350,7 +351,7 @@ func preview_at(pos):
 			return m.touch.subject
 		return {}
 	# A stationary cursor must not hide feedback. Pinned cards and holds take priority.
-	if m.feedback.fatigue_active(m) or m.tick < m.until:
+	if m.feedback.fatigue_active(m) or (m.wait > 0 and m.tick < m.feedback.started + m.feedback.deal_time()):
 		return {}
 	if not m.feedback.banner_title(m).is_empty() and m.wait > 0:
 		return {}
@@ -644,8 +645,6 @@ func hand():
 			r.position.y -= 13
 		var can = p.energy >= d.c
 		full_card(k, r, hot, 1. if can else .51, true)
-	if p.hand.is_empty() and not p.pile.is_empty():
-		mid("手牌用尽  ·  下回合补充", 530, 803, 540, 24, CREAM, true)
 	if m.dragging and m.chosen >= 0 and m.deployment.cell < 0:
 		var r = Rect2(mouse + (Vector2(-36, -118) if m.handheld else Vector2(14, 11)), Vector2(71, 71))
 		art(p.hand[m.chosen], r)
@@ -775,42 +774,7 @@ func battle():
 
 func result_panel():
 	buttons.clear()
-	var age = m.tick - m.impact.final_at - m.impact.FALL - m.impact.FREEZE - m.impact.RESULT_DELAY
-	var pop = smoothstep(0., .16, age)
-	var scale = .82 + .18 * pop + .11 * sin(PI * pop)
-	draw_rect(Rect2(0, 0, 1600, 900), Color(Color("060e20"), .71 * pop))
-	draw_set_transform(size * .5 * (1. - scale), 0., Vector2.ONE * scale)
-	box(Rect2(452, 215, 696, 469), INK, GOLD)
-	var side_color = Color("0c676a" if g.winner == 0 else "882a30")
-	for sign0 in [-1, 1]:
-		Metal.pennant(self, Vector2(800 + sign0 * 231, 211), Vector2(84, 167), side_color)
-		jewel(Vector2(800 + sign0 * 231, 289), 18., GOLD)
-	Metal.seal(self, Vector2(800, 311), 99, side_color)
-	art(200 + g.heroes[g.winner].race, Rect2(734, 245, 132, 132))
-	draw_rect(Rect2(734, 245, 132, 132), GOLD, false, 2.)
-	mid(
-		("远征通关" if m.strategy == 2 and m.stage == 2 else "战斗胜利") if g.winner == 0 else "败北",
-		452,
-		467,
-		696,
-		56,
-		GOLD if g.winner == 0 else RED,
-		true
-	)
-	var result = H.ALL[g.heroes[1 - g.winner].race].name + " 阵亡"
-	if g.fatigue_loss() > 0:
-		result = ("我方" if g.side == 0 else "敌方") + "疲劳失去 %d 点生命" % g.fatigue_loss()
-	mid("第 %d 回合    ·    " % g.players[g.side].round + result, 452, 521, 696, 21, CREAM)
-	btn("menu", Rect2(514, 563, 268, 77), "主菜单")
-	btn(
-		"start",
-		Rect2(815, 563, 268, 77),
-		"下一关" if m.strategy == 2 and m.stage < 2 and g.winner == 0 else "再来一局",
-		true
-	)
-	draw_set_transform(Vector2.ZERO)
-	if pop < 1.:
-		buttons.clear()
+	preload("res://src/ui/outcome.gd").draw(self)
 
 
 func battle_options():
@@ -940,6 +904,11 @@ func frame_color(k):
 
 
 func source_art(k, r, fade):
+	var crop = source_crop(k, r)
+	draw_texture_rect_region(crop[0], r, crop[1], Color(fade, fade, fade))
+
+
+func source_crop(k, r):
 	var i = D.FOLIO.find(k)
 	var tex = FOLIOS[int(i / 8)]
 	var j = i % 8
@@ -947,7 +916,7 @@ func source_art(k, r, fade):
 	var cell = Rect2(Vector2(j % 4, int(j / 4)) * size, size).grow(-5)
 	var ratio = minf(cell.size.x / r.size.x, cell.size.y / r.size.y)
 	var src = Rect2(cell.position + (cell.size - r.size * ratio) * Vector2(.50, .05 if m.screen == "battle" and not m.book else .27), r.size * ratio)
-	draw_texture_rect_region(tex, r, src, Color(fade, fade, fade))
+	return [tex, src]
 
 
 func paragraph(s, x, y, w, sz, col, lines = 4):

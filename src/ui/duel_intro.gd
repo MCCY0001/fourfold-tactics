@@ -63,6 +63,7 @@ func finish(m):
 		body.show()
 		body.scale = Vector3.ONE
 	m.feedback.start_turn(m, 0)
+	m.wait = m.feedback.deal_time()
 	m.change_time = m.tick
 	m.mark_key = []
 	m.touch.reset()

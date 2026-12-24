@@ -228,6 +228,43 @@ func weapons():
 			await process_frame
 
 
+func combat_audio():
+	var paths = {}
+	for bank in m.sound.BANKS:
+		for id in m.sound.BANKS[bank]:
+			var name0 = bank + str(id)
+			var clip = m.sound.clips.get(name0)
+			check(clip is AudioStreamOggVorbis and clip.get_length() > .08 and not clip.loop, name0)
+			if clip:
+				paths[clip.resource_path] = true
+	check(paths.size() == 8 * 2 + D.SPELLS.size() + D.WEAPONS.size() + D.ARMY.size() * 3, "unique combat cues")
+
+
+func heavy_arc():
+	for race in 8:
+		m.profile.hero = race
+		for k in [19, 34]:
+			restart()
+			var unit = g.heroes[0]
+			unit.w = k
+			unit.dur = 2
+			g.spawn(4, 1, 38)
+			m.sync()
+			m.command("hit", 37, 38)
+			var f = m.films[0]
+			var figure = f.body.get_child(0).get_child(0).get_meta("sculpt")
+			var top = Motion.animate(m.model, f, f.release * .57, true)
+			var low = Motion.animate(m.model, f, f.release, true)
+			check(top.y > low.y + .32 and low.x > top.x + .62, "overhead to target " + str([race,k]))
+			for at in [.42, .56, .8, 1., 1.23]:
+				Motion.animate(m.model, f, at * f.release)
+				var shaft = figure.joints.grip.transform
+				var hand = figure.joints["palm-1"].position
+				check(hand.distance_to(shaft * (Vector3.DOWN * figure.support)) < .001, "brace follows hammer")
+			m._process(1.7)
+			await process_frame
+
+
 func run():
 	m = load("res://main.tscn").instantiate()
 	root.add_child(m)
@@ -236,5 +273,7 @@ func run():
 	await closet()
 	heavy()
 	await weapons()
+	combat_audio()
+	await heavy_arc()
 	print("FORGE_OK " if not errors else "FAIL forge ", checks, " ERRORS ", errors)
 	quit(int(errors > 0))

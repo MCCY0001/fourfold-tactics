@@ -120,10 +120,12 @@ func strike(m, task):
 		"point": m.point(e.z) + Vector3.UP * .56, "tint": e.tint, "weapon": e.weapon,
 		"heavy": heavy, "at": task.time, "duration": (.36 if heavy else .28) * m.shot_speed
 	})
-	if style in ["axe", "hammer", "siege", "bash"]:
+	if style in ["axe", "hammer"] and e.actor == 12:
+		m.sound.fx("weapon" + str(e.weapon))
+	elif style in ["axe", "hammer", "siege", "bash"]:
 		m.sound.fx("chop", -2., .87 if style == "hammer" else 1.)
 	elif style in ["sword", "twin", "scythe", "lance"]:
-		m.sound.fx("slash", -3., .82 if style == "scythe" else 1.12)
+		m.sound.fx("slash", -7., .82 if style == "scythe" else 1.12)
 	else:
 		m.sound.fx("hit")
 

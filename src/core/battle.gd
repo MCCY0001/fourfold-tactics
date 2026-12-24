@@ -194,7 +194,7 @@ func draw_card(s):
 		if p.hand.size() < 8:
 			p.hand.append(k)
 		else:
-			last = "手牌已满 · 弃置 " + C[k].n
+			events.append({"t": "burn", "k": k})
 
 
 # An empty pile can cause two distinct hits on one turn. Sum actual

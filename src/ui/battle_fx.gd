@@ -10,9 +10,13 @@ var empty_turn = -1
 var fatigue = 0
 const FATIGUE_DURATION = 2.35
 const FLIGHT = .72
-const STAGGER = .17
+const STAGGER = .78
+const BURN = 1.24
+var overflow = []
+var sounded = -1
+var burned = -1
 const PLAYER_BANNER = 1.84
-const OPPONENT_BANNER = 1.58
+const OPPONENT_BANNER = 1.68
 var started = -10.
 var speed = 1.
 var first = 0
@@ -25,6 +29,12 @@ func start_turn(m, previous_size):
 	speed = .46 if m.haste else 1.
 	first = previous_size
 	count = m.g.players[m.g.side].hand.size() - first
+	overflow.clear()
+	sounded = -1
+	burned = -1
+	for event in m.g.events:
+		if event.t == "burn":
+			overflow.append(event.k)
 	changes.clear()
 	check_deck(m)
 	if m.g.side == 0:
@@ -36,6 +46,7 @@ func settle():
 	empty_at = -10.
 	started = -10.
 	count = 0
+	overflow.clear()
 
 
 func snapshot(g):
@@ -84,6 +95,10 @@ func resources(h, u):
 
 func inventory(h):
 	var n = h.g.players[0].pile.size()
+	if h.g.side == 0:
+		for j in count + overflow.size():
+			if h.m.tick < started + delay(j) * speed:
+				n += 1
 	var color = h.BLUE if n > 0 else h.RED
 	h.draw_set_transform(DECK, -.09, Vector2.ONE * .245)
 	card_back(h, color)
@@ -100,10 +115,8 @@ func check_deck(m):
 		fatigue = 0
 	elif empty_turn != g.turn:
 		empty_turn = g.turn
-		empty_at = m.tick
+		empty_at = m.tick + deal_time()
 		fatigue = g.fatigue_loss()
-		if not fatigue:
-			m.tell("牌库已空，本回合未受疲劳伤害")
 
 
 func fatigue_duration(m):
@@ -112,32 +125,20 @@ func fatigue_duration(m):
 
 func fatigue_active(m):
 	# Keep the reading time independent of fast combat animations.
-	return fatigue > 0 and m.g.side == 0 and empty_turn == m.g.turn and m.tick - empty_at < fatigue_duration(m)
+	return fatigue > 0 and m.g.side == 0 and empty_turn == m.g.turn and m.tick >= empty_at and m.tick - empty_at < fatigue_duration(m)
 
 
 func draw_notice(h):
 	var m = h.m
-	var damage = fatigue_active(m)
-	if not damage and m.tick >= m.until:
+	if not fatigue_active(m):
 		return
-	var age = m.tick - (empty_at if damage else m.message_at)
-	var remaining = fatigue_duration(m) - age if damage else m.until - m.tick
-	var enter = smoothstep(0., .12, age)
-	var alpha = smoothstep(0., .24, remaining)
+	var age = m.tick - empty_at
+	var alpha = smoothstep(0., .24, fatigue_duration(m) - age)
 	var scale = 1.
 	if m.animals:
-		if damage:
-			scale = .62 + .46 * enter - .08 * smoothstep(.12, .26, age)
-		else:
-			scale = .94 + .06 * enter
-	var center = h.size * .5
-	h.draw_set_transform(center, 0., Vector2.ONE * scale)
-	if damage:
-		draw_fatigue(h, age, alpha)
-	else:
-		var width = h.bold.get_string_size(m.message, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
-		notice_frame(h, maxf(148., ceilf(width * .5) + 54.), 33., h.INK, alpha)
-		h.mid(m.message, -width * .5 - 4, 10, width + 8, 28, Color(h.CREAM, alpha))
+		scale = .62 + .46 * smoothstep(0., .12, age) - .08 * smoothstep(.12, .26, age)
+	h.draw_set_transform(h.size * .5, 0., Vector2.ONE * scale)
+	draw_fatigue(h, age, alpha)
 	h.draw_set_transform(Vector2.ZERO)
 
 
@@ -210,13 +211,38 @@ func card_back(h, color):
 func progress(now, slot):
 	if slot < first or slot >= first + count:
 		return 1.
-	var delay = .08 + (slot - first) * STAGGER
-	return minf(1., ((now - started) / speed - delay) / FLIGHT)
+	return minf(1., ((now - started) / speed - delay(slot - first)) / FLIGHT)
+
+
+func delay(index):
+	return .08 + mini(index, count) * STAGGER + maxi(0, index - count) * BURN
+
+
+func deal_time():
+	return speed * delay(count + overflow.size()) if count or overflow else 0.
+
+
+func advance(m):
+	var age = (m.tick - started) / speed
+	for j in count + overflow.size():
+		var t = age - delay(j)
+		if t >= 0. and j > sounded:
+			sounded = j
+			if t < .18:
+				m.sound.fx("card", -4., .97 + .04 * j)
+		if j >= count and j > burned and t >= .54:
+			burned = j
+			if t < .81:
+				m.sound.fx("flame", -4., 1.24)
 
 
 func draw_deal(h):
 	var m = h.m
 	var own = m.g.side == 0
+	for j in overflow.size():
+		var age = (m.tick - started) / speed - delay(j + count)
+		if age > 0. and age < BURN:
+			draw_burn(h, overflow[j], own, age)
 	for i in range(first, first + count):
 		var t = progress(m.tick, i)
 		if t <= 0. or t >= 1.:
@@ -233,9 +259,9 @@ func draw_deal(h):
 			if i >= hand.size():
 				continue
 			var r = h.card_rect(i)
-			var pos = DECK.lerp(r.get_center(), f) + Vector2(115., -52. - 12. * (i - first)) * arc
+			var pos = DECK.lerp(r.get_center(), f) + Vector2(143., -65.) * arc
 			var flip = smoothstep(.20, .58, t)
-			var scale = lerpf(.22, 1., f) + arc * .54
+			var scale = lerpf(.22, 1., f) + arc * .89
 			var size = Vector2(maxf(.035, absf(1. - 2. * flip)), 1.) * scale
 			h.transform_card(pos, -.12 * (1. - f) + .27 * arc, size)
 			if flip < .5:
@@ -245,6 +271,47 @@ func draw_deal(h):
 				var fade = 1. if h.C[k].c <= m.g.players[0].energy else lerpf(1., .51, f)
 				h.full_card(k, Rect2(-r.size * .5, r.size), true, fade)
 		h.transform_card()
+
+
+# Reveal the actual overflow card, then consume it in strips behind an
+# uneven, rising hot edge. Ash drifts above the card without covering the hand.
+func draw_burn(h, k, own, age):
+	var f = smoothstep(0., .39, age)
+	var flip = smoothstep(.08, .31, age)
+	var t = smoothstep(.54, BURN - .056, age)
+	var pos = (DECK if own else Vector2(1460, 82)).lerp(Vector2(600 if own else 1000, 457), f)
+	var size = Vector2(170, 230)
+	var rect = Rect2(-size * .5, size)
+	var zoom = lerpf(.22, 1., f)
+	h.transform_card(pos, .19 * (1. - f), Vector2(maxf(.03, absf(2. * flip - 1.)), 1.) * zoom)
+	if flip < .5:
+		card_back(h, h.BLUE if own else h.RED)
+	elif t <= 0.:
+		h.full_card(k, rect, true, 1., true)
+	else:
+		var crop = h.source_crop(k, rect)
+		var src = crop[1]
+		for i in 34:
+			var x = rect.position.x + i * 5
+			var edge = 1. - t + sin(PI * t) * (.067 * sin(i * .63) + .036 * cos(i * 4.2) - .15 * pow((i - 16.) / 17., 4))
+			var ratio = clampf(edge, 0., 1.)
+			if ratio <= 0.:
+				continue
+			var p = Vector2(x, rect.position.y + ratio * size.y)
+			var uv = Rect2(src.position + Vector2.RIGHT * src.size.x * i / 34., src.size * Vector2(1. / 34., ratio))
+			h.draw_texture_rect_region(crop[0], Rect2(x, rect.position.y, 5.1, ratio * size.y), uv)
+			var height = (15 + 21 * absf(sin(i * 14. + age * 19.))) * sin(PI * t)
+			h.draw_rect(Rect2(x, p.y - height, 5.1, height), Color("471413a2"))
+			h.draw_line(p, p + Vector2.UP * height * .72, Color("f84309"), 6.)
+			h.draw_line(p, p + Vector2.UP * height * .4, Color("ffb519"), 5.)
+			h.draw_circle(p, 3., h.CREAM)
+			if i % 4 == 1:
+				h.draw_texture_rect(h.shadow_map, Rect2(p - Vector2.ONE * 51, Vector2.ONE * 102), false, Color("ff630767"))
+		for j in 52:
+			var u = fposmod(j * .687 + age * 2.21, 1.)
+			var p = Vector2(-83 + (j * 37) % 166 + 31 * u * sin(j), 111 - 221 * t - 112 * u)
+			h.draw_circle(p, (1 + j % 4) * (1. - u), Color(Color("ffb22a" if j % 3 else "df4432"), sin(PI * t)))
+	h.transform_card()
 
 
 func banner_title(m):
@@ -269,7 +336,8 @@ func draw_banner(h):
 	var enter = smoothstep(0., .34, age)
 	var leave = smoothstep(duration - .41, duration, age)
 	var alpha = enter * (1. - leave)
-	var center = Vector2(800, 306 + 24 * (1. - enter) - 52 * leave)
+	var y = 167. if count > 0 or not overflow.is_empty() else 306.
+	var center = Vector2(800, y + 24 * (1. - enter) - 52 * leave)
 	var size = .84 + .16 * enter + .04 * sin(PI * enter)
 	h.draw_set_transform(center, 0, Vector2.ONE * size)
 	h.draw_texture_rect(

@@ -204,7 +204,33 @@ func menu_action(r, label, hot, large = false):
 	mid(label, r.position.x, p.y + (10 if large else 7), r.size.x, 34 if large else 24, ink)
 
 
+func cover_lights():
+	var t = m.tick
+	var scale = Vector2(1600. / 1672., 900. / 941.)
+	var points = [Vector2(823,415), Vector2(1142,419), Vector2(1249,464), Vector2(1604,409),
+		Vector2(609,839), Vector2(948,671), Vector2(1300,732), Vector2(1573,657)]
+	for j in points.size():
+		var center = points[j] * scale
+		var power = pow(.5 + .5 * cos(t * (1.64 + .123 * j) + 2.76 * j), 5.)
+		var ink = Color(["ff68ff","ffc644","69dfff","ff4739","ff8922","39caff","56ffff","6eff9f"][j])
+		var r = 23. + 46. * power
+		draw_texture_rect(shadow_map, Rect2(center - Vector2.ONE * r, Vector2.ONE * 2. * r), false, Color(ink, .46 * power))
+		var pulse = 4. + power * (21. if j == 0 else 12.)
+		for i in 4:
+			var ray = Vector2.from_angle(i * PI / 2. + .27 * sin(t + j))
+			draw_colored_polygon(PackedVector2Array([center + ray * pulse, center + ray.orthogonal() * 2., center - ray.orthogonal() * 2.]), Color(CREAM, power))
+	for j in 13:
+		var fall = fposmod(j * .423 + t * (.067 + .008 * (j % 4)), 1.)
+		var phase = j + t * 2.6
+		var p = Vector2(545 + (j * 68) % 620 + 469 * fall + 51 * sin(phase), 950 * fall - 30)
+		var axis = Vector2.from_angle(.56 + .7 * sin(phase * .85)) * (5 + j % 5)
+		var side = axis.orthogonal() * maxf(.035, absf(cos(phase)) * .45)
+		draw_colored_polygon(PackedVector2Array([p + axis, p + side, p - axis, p - side]), Color(Color("ffe57b" if j % 3 else "ff992f"), .74 * sin(PI * fall)))
+
+
 func home():
+	if m.animals:
+		cover_lights()
 	wash(Rect2(0, 0, 440, 900), Color("061225ec"), Color("061225bf"))
 	wash(Rect2(440, 0, 335, 900), Color("061225bf"), Color("06122500"))
 	wash(Rect2(0, 733, 1600, 167), Color("050e1d00"), Color("050e1d75"), true)

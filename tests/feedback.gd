@@ -146,7 +146,7 @@ func check_history():
 	g.players[0].pile = [4, 5]
 	pass_turn()
 	check(m.feedback.fatigue == 0 and m.feedback.empty_turn == g.turn, "last draw does not hurt")
-	check(not m.feedback.fatigue_active(m) and "未受疲劳伤害" in m.message, "zero is informational")
+	check(not m.feedback.fatigue_active(m) and not m.has_method("tell"), "no routine popups on last draw")
 	m.wait = 0.
 	m.command("hit", 37, 38)
 	check(record.entries.back().delta == 0 and record.entries.back().verb == "攻击", "blocked hit")
@@ -261,7 +261,7 @@ func run():
 	var hero = g.heroes[0]
 	check(fx.banner_title(m) == "你的回合", "opening banner")
 	check(fx.first == 0 and fx.count == 4, "initial deal")
-	check(fx.progress(.3, 0) > fx.progress(.3, 1) and fx.progress(1.1, 3) < 1. and fx.progress(1.4, 3) == 1., "staggered flight")
+	check(fx.progress(.3, 0) > fx.progress(.3, 1) and fx.progress(1.1, 3) < 1. and fx.progress(.74, 1) < 0. and fx.progress(3.2, 3) == 1., "sequential flight")
 	check(fx.brightness(0, 0, 3, .1) > fx.brightness(0, 2, 3, .1), "fills in order")
 	m._process(1.5)
 	var enemy = g.spawn(4, 1, 38)
@@ -306,13 +306,21 @@ func run():
 	m.haste = true
 	pass_turn()
 	check(fx.banner_title(m) == "对方回合" and is_equal_approx(m.wait, fx.OPPONENT_BANNER * .46), "fast opponent banner")
-	check(fx.count == 2 and fx.progress(m.tick + .47, fx.first + 1) == 1., "opponent fast deal")
+	check(fx.count == 2 and fx.progress(m.tick + .75, fx.first + 1) == 1., "opponent fast deal")
 	p.hand = [4, 4, 4, 4, 4, 4, 4]
 	pass_turn()
-	check(p.hand.size() == 8 and fx.count == 1 and fx.first == 7, "overflow")
+	check(p.hand.size() == 8 and fx.count == 1 and fx.first == 7 and fx.overflow.size() == 1, "overflow")
 	pass_turn()
 	pass_turn()
-	check(fx.count == 0 and p.hand.size() == 8, "no phantom draw")
+	check(fx.count == 0 and p.hand.size() == 8 and fx.overflow.size() == 2 and fx.deal_time() <= m.wait, "two burns")
+	pass_turn()
+	p.pile = [16]
+	pass_turn()
+	check(fx.overflow == [16] and fx.count == 0 and fx.fatigue == 1, "last burn before fatigue")
+	check(not fx.fatigue_active(m), "no overlapping warning")
+	m._process(fx.deal_time() + .01)
+	check(fx.fatigue_active(m) and fx.burned == 0, "burn finished before actual life loss")
+	p.fatigue = 0
 	p.hand.clear()
 	p.pile.clear()
 	pass_turn()

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
+uniform vec3 plume = vec3(0.);
 uniform float sheen = 0.;
 uniform float team = 0.;
 // Set only on the defeated actor's private material instances.
@@ -8,6 +9,21 @@ uniform float crystallize = 0.;
 varying vec3 surface_point;
 
 void vertex(){
+    if (plume.y > 0. || plume.z != 0.) {
+        // Radial distance along the curled brush, pinned to the belt.
+        vec3 v = VERTEX - vec3(0.,96.,-33.);
+        float s = smoothstep(10.,214.,length(v));
+        float phase = plume.x - 2.45*s;
+        float yaw = s*(plume.y*.31*sin(phase) - .19*plume.z);
+        float lift = s*plume.y*(.19 + .24*sin(phase+.94));
+        mat2 swivel = mat2(vec2(cos(yaw),sin(yaw)),vec2(-sin(yaw),cos(yaw)));
+        mat2 bend = mat2(vec2(cos(lift),sin(lift)),vec2(-sin(lift),cos(lift)));
+        v.xz = swivel*v.xz;
+        v.yz = bend*v.yz;
+        NORMAL.xz = swivel*NORMAL.xz;
+        NORMAL.yz = bend*NORMAL.yz;
+        VERTEX = v + vec3(0.,96.,-33.);
+    }
     surface_point = (MODEL_MATRIX * vec4(VERTEX,1.)).xyz;
 }
 

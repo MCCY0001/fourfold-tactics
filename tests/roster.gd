@@ -6,7 +6,7 @@ const Gait = preload("res://src/world/locomotion.gd")
 const Buildings = preload("res://src/world/structures.gd")
 const Equipment = preload("res://data/wardrobe.gd")
 const ARMS = [33, 34, 35, 18, 37, 38, 3, 40]
-const SECONDS = [.28, .34, .24, .30, .33, .22, .36, .25]
+const SECONDS = [.405, .46, .37, .41, .435, .345, .47, .31]
 var paths_checked = 0
 
 
