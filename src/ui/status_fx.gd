@@ -1,0 +1,254 @@
+extends RefCounted
+
+const Ward = preload("res://shaders/ward.gdshader")
+const Magic = preload("res://src/ui/spell_fx.gd")
+const Spark = preload("res://src/ui/weapon_fx.gd")
+const D = preload("res://data/cards.gd")
+const GOLD = Color("ffd459")
+const BLUE = Color("83dfff")
+const ICE = Color("c6ffff")
+const VIOLET = Color("bb79ff")
+const JADE = Color("55ffb4")
+const RED = Color("ff5026")
+const SIGNS = [-1, 1]
+var shell: SphereMesh
+var material: ShaderMaterial
+
+
+func ward():
+	if not shell:
+		shell = SphereMesh.new()
+		shell.radial_segments = 32
+		shell.rings = 20
+		material = ShaderMaterial.new()
+		material.shader = Ward
+		shell.material = material
+	var bubble = MeshInstance3D.new()
+	bubble.name = "Ward"
+	bubble.mesh = shell
+	bubble.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return bubble
+
+
+# A weapon hit can spend a shield before its contact animation. Keep the
+# shell on that body until contact even when the shield blocks all damage.
+func update(m):
+	var striking = {}
+	for task in m.cues:
+		if task.event.has("strike") or task.event.t == "hit":
+			striking[task.event.z] = true
+	if material:
+		material.set_shader_parameter("phase", m.tick if m.animals else 0.)
+	for u in m.g.units.values():
+		var body = m.bodies.get(u.id)
+		if not body:
+			continue
+		var cover = body.get_node_or_null("Ward")
+		if u.shield:
+			if not cover:
+				cover = ward()
+				body.add_child(cover)
+				cover.position = Vector3(0, .53, -.126) * m.board_scale()
+				cover.scale = Vector3(1.18, 1.44, 1.18) * m.board_scale() * (1.08 if u.k == 12 else .88)
+		elif cover and not striking.has(u.z):
+			cover.queue_free()
+			m.burst(cover.global_position, "ffdf81", 13)
+
+
+static func flake(h, p, r, c):
+	for j in 6:
+		var d = Vector2.from_angle(j * PI / 3. + PI * .5)
+		h.draw_line(p, p + d * r, c, 1.64, true)
+		for s in SIGNS:
+			h.draw_line(p + d * r * .55, p + (d * .81 + d.orthogonal() * s * .22) * r, c, 1.2, true)
+
+
+static func crystal(h, p, d, r, c, power):
+	var v = d.orthogonal() * .39 * r
+	var head = p + d * r
+	var tail = p - d * r * .57
+	h.draw_colored_polygon(PackedVector2Array([tail, p - v, head]), Color(c.darkened(.32), power))
+	h.draw_colored_polygon(PackedVector2Array([tail, p + v, head]), Color(c, power))
+	h.draw_line(p + v, head, Color(c.lightened(.77), power), 1.41, true)
+
+
+static func snow(h, t):
+	var m = h.m
+	for z in m.g.ice:
+		var enemy = m.g.ice[z].s == 1
+		var c = Color("ff8a96") if enemy else BLUE
+		var r = m.tile.x
+		for i in 6:
+			var a = fposmod(i * .357 + z * .11 + t * .64, 1.)
+			var x = (.367 if i % 2 else -.367) + .041 * sin(i + a * TAU)
+			var pt = m.cam.unproject_position(m.point(z) + Vector3(x * m.spacing.x, .28 * a, .16 - .13 * i))
+			Spark.mote(h, pt, ICE, r * .017, sin(PI * a) * .78)
+			if i < 2:
+				crystal(h, pt, Vector2.UP.rotated(.21 * cos(i)), .084 * r, c, .82)
+
+
+static func echo(h, u, t, r):
+	var p = h.m.board_c[u.shadow]
+	var c = BLUE if u.s == 0 else VIOLET
+	Magic.oval(h, p, r * .33, .46, c, .72, t * .36)
+	var face = p - Vector2(0, .23 * r + .036 * r * cos(t * 3.))
+	h.draw_circle(face, .169 * r, Color("211c4fd6"), true, -1., true)
+	for s in SIGNS:
+		var ear = face + Vector2(.127 * s, -.169) * r
+		crystal(h, ear, Vector2(s * .44, -.91), .154 * r, c, .91)
+		var eye = face + Vector2(.079 * s, 0) * r
+		h.draw_line(eye, eye + Vector2(.048 * s, -.049) * r, ICE, 2.6, true)
+		Magic.halo(h, eye, r * .117, c, .74)
+
+
+static func guard(h, foot, r, t, plated):
+	for j in 3:
+		var angle = t * 2.4 + j * TAU / 3.
+		var p = foot + Vector2(cos(angle) * .398, -.124 + .136 * sin(angle)) * r
+		var c = BLUE if plated else GOLD
+		var width = r * .094
+		var alpha = .61 + .32 * sin(angle)
+		var outline = PackedVector2Array()
+		for v in [Vector2(-1,-1), Vector2(0,-1.38), Vector2(1,-1), Vector2(.87,.32), Vector2(0,1.16), Vector2(-.87,.32)]:
+			outline.append(p + v * width)
+		h.draw_colored_polygon(outline, Color("275597" if plated else "db841d", alpha))
+		outline.append(outline[0])
+		h.draw_polyline(outline, Color(c.lightened(.4), alpha), 2., true)
+		Magic.star(h, p + Vector2.UP * .13 * width, width * .78, Color.WHITE, alpha)
+
+
+static func rising(h, foot, r, t, c, count, mode):
+	for j in count:
+		var a = fposmod(t * .96 + j * .382, 1.)
+		var side = 1 if j % 2 else -1
+		var power = sin(PI * a)
+		var x = side * (.349 + .071 * cos(5. * a + j * 2.19))
+		var p = foot + Vector2(x, -.071 - .83 * a) * r
+		if mode == "fire":
+			var d = Vector2(.28 * sin(5. * t + j), -1.)
+			crystal(h, p, d, .119 * r, c, power * .89)
+		elif mode == "up":
+			for s in SIGNS:
+				h.draw_line(p, p + Vector2(s * .066, .073) * r, Color(c, power), 3., true)
+		elif mode == "wisp":
+			var q = p + Vector2(.044 * sin(t * 6. + j), .144) * r
+			h.draw_line(p, q, Color(c, power * .63), 2.3, true)
+		else:
+			Magic.star(h, p, r * .056, c, power)
+		Spark.mote(h, p, c, r * .024, power * .91)
+
+
+static func arc_charge(h, foot, r, t):
+	for side in SIGNS:
+		var last = foot + Vector2(.27 * side, -.04) * r
+		for j in 8:
+			var wobble = .049 * sin(j * 2.41 + floor(t * 14.))
+			var p = foot + Vector2(side * (.336 + wobble), -.123 * j) * r
+			h.draw_line(last, p, Color("2187e4ce"), 4., true)
+			h.draw_line(last, p, Color("fffce7"), 1.56, true)
+			last = p
+		Spark.mote(h, last, GOLD, .038 * r, .83)
+
+
+static func curse(h, center, r, t):
+	# A broken violet halo with black cores, separate from the gold ward.
+	for j in 3:
+		var a = j * TAU / 3. - t * 1.47
+		var p = center + Vector2.from_angle(a) * r * .38
+		h.draw_arc(center, r * .38, a, a + 1.24, 16, Color("59259ab2"), 3., true)
+		Magic.halo(h, p, r * .221, VIOLET, .93)
+		h.draw_circle(p, r * .064, VIOLET, true, -1., true)
+		h.draw_circle(p, r * .044, Color("271132"), true, -1., true)
+
+
+static func draw(h):
+	var m = h.m
+	var g = m.g
+	var now = m.tick if m.animals else .46
+	snow(h, now)
+	for u in g.units.values():
+		if not u.id in m.bodies:
+			continue
+		var body = m.bodies[u.id]
+		if not body.visible:
+			continue
+		var t = now + .73 * u.id
+		var r = m.tile.x * (.98 if u.k == 12 or u.k in D.BUILDINGS else .81)
+		var foot = m.cam.unproject_position(body.position - Vector3(0, .02, .19))
+		var center = foot + Vector2.UP * r * .45
+		if u.shade_end >= g.turn and u.shadow not in g.units:
+			echo(h, u, t, r)
+		if u.shield:
+			guard(h, foot, r, t, false)
+		if u.armor or u.plate:
+			guard(h, foot, r * .84, -t, true)
+		if u.slow > 0:
+			for j in 7:
+				var p = foot + Vector2((j - 3) * .103, -.046 * abs(j - 3)) * r
+				crystal(h, p, Vector2.UP.rotated((j - 3) * .21), r * (.142 + .034 * sin(t * 3. + j)), BLUE, .91)
+			flake(h, center + Vector2(.36, .07) * r, .103 * r, ICE)
+		if u.mark >= g.turn:
+			var p = center + Vector2.UP * r * .327
+			for j in 4:
+				var a = PI * j * .5
+				var v = Vector2.from_angle(a)
+				var w = r * (.156 + .012 * sin(t * 4.))
+				h.draw_arc(p, w, a + .21, a + 1.36, 12, Color("caff42"), 2.6, true)
+				h.draw_line(p + v * w * .7, p + v * w * 1.33, Color("f1ffa5"), 2., true)
+		if u.curse >= g.turn:
+			curse(h, center, r, t)
+		if m.enhanced and m.chosen >= 0 and u.id == g.heroes[0].id:
+			rising(h, foot, r, t * .86, Color("ff2553"), 12, "fire")
+			Magic.oval(h, foot, r * .371, .43, Color("ff3262"), .87, t)
+		var armed = m.enhanced and m.focused == u.z and m.chosen < 0
+		if u.salvo or (armed and g.overload(u)):
+			arc_charge(h, foot, r, t * (1.58 if armed else 1.))
+			if armed:
+				Magic.oval(h, foot, r * .414, .46, BLUE, .96, -t)
+		elif armed and u.k in [80, 82]:
+			for i in 4:
+				var a = fposmod(t * 1.52 + .25 * i, 1.)
+				for s in SIGNS:
+					var x = (1. if u.s == 0 else -1.) * r
+					var peak = center + Vector2(x * (.34 + .39 * a), 0)
+					h.draw_line(peak, peak + Vector2(-x * .104, r * .116 * s), Color(ICE, sin(PI * a)), 3., true)
+		if u.phantom or u.soul:
+			rising(h, foot, r, t, VIOLET if u.phantom else JADE, 7, "wisp")
+		if u.rage or u.brand or u.charge:
+			rising(h, foot, r, t * 1.21, RED if not u.brand else Color("ff3183"), 11, "fire")
+		if u.steal:
+			rising(h, foot, r, t, JADE, 9, "wisp")
+		elif u.shatter or u.bonus:
+			rising(h, foot, r, t, Color("ff9232") if u.shatter else RED, 8, "up")
+		elif u.boost:
+			rising(h, foot, r, t, GOLD, 9, "stars")
+		if u.flank:
+			for j in 6:
+				var a = t * 2.7 + j * PI / 3.
+				var p = foot + Vector2(cos(a) * .41, -.21 + .16 * sin(a)) * r
+				crystal(h, p, Vector2.UP.rotated(a), .094 * r, JADE, .87)
+		if u.rest or u.exhaust:
+			for i in 4:
+				var p = center + Vector2(.31, .24 - fposmod(t * .33 + i * .25, 1.) * .81) * r
+				h.draw_circle(p, (i + 1) * 1.23, Color("463e55a4"), true, -1., true)
+
+
+static func step_marker(h, pos, origin, kind):
+	var time = h.m.tick if h.m.animals else .25
+	var wave = .5 + .5 * sin(time * 5.)
+	Magic.halo(h, pos, 43., GOLD, .39 + .32 * wave)
+	h.draw_circle(pos, 19., Color("12223aeb"), true, -1., true)
+	h.draw_circle(pos, 19., GOLD, false, 2., true)
+	for i in 3:
+		var a = time + i * TAU / 3.
+		h.draw_arc(pos, 22. + wave, a, a + .69, 9, Color("fff3b2"), 1.7, true)
+	if origin < 0:
+		crystal(h, pos, Vector2.UP, 13., VIOLET, 1.)
+		Magic.star(h, pos, 7., Color.WHITE, .86)
+		return
+	var d = h.m.board_c[origin].direction_to(pos)
+	var c = {"游射": JADE, "鼓舞": RED, "突破": Color("ffac34")}.get(kind, GOLD)
+	for i in 2:
+		var tip = pos + d * (10. * i + 2. * wave)
+		for s in SIGNS:
+			h.draw_line(tip, tip - d * 7. + d.orthogonal() * 8. * s, c, 3.6, true)

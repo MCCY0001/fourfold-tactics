@@ -155,10 +155,9 @@ func turns_and_extra_steps():
 	h.returning = 1
 	h.shade_end = g.turn + 1
 	m.command("return", 31, 30)
-	check(
-		films("move").size() == 1 and films("move")[0].forced and not films("move")[0].has("segments"),
-		"magical return"
-	)
+	check(films("move").is_empty() and films("blink").size() == 1, "magical return")
+	advance(m.wait + .02)
+	check(m.bodies[h.id].position == m.point(30) and m.bodies[h.id].visible, "return complete")
 
 
 func wagon(offset):

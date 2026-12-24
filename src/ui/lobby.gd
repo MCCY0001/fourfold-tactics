@@ -478,7 +478,7 @@ func collection():
 func settings():
 	title_bar("游戏设置", "更改会自动保存在此设备上。")
 	box(Rect2(225, 202, 1150, 588), INK)
-	var labels = ["屏幕模式", "音效开关", "音效音量", "战斗动画", "棋盘格线", "天气和环境特效", "受击红光与低血警告", "重击震屏"]
+	var labels = ["屏幕模式", "声音总开关", "总音量", "战斗动画", "棋盘格线", "天气和环境特效", "受击红光与低血警告", "重击震屏"]
 	var levels = ["关闭", "轻柔", "标准"]
 	var values = [
 		"全屏" if get_window().mode == Window.MODE_FULLSCREEN else "窗口",
@@ -781,7 +781,7 @@ func handle(e):
 
 
 func activate(id):
-	m.tone(0)
+	m.sound.fx("tap")
 	if id.begins_with("level_"):
 		var params = id.split("_")
 		var amount = int(params[2])

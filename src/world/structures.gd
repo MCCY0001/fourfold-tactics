@@ -816,12 +816,16 @@ func belfry():
 
 func vines():
 	ring(.309, .037, .068, .073, 16, ["376838", IVY, LEAF])
-	ring(.249, .046, .049, .049, 14, [BRASS, flag], .62)
-	for j in 6:
-		var t = j * TAU / 6.
-		var root = Vector3(.278 * cos(t), .034, .278 * sin(t))
-		bar(Vector3(.0, .041, 0), root, .035, .047, "829e36", -.31)
-		jewelcut(root, .052, "b6f542")
+	ring(.249, .046, .043, .049, 14, [AQUA, flag], .62)
+	# The luminescent leaf seal under the brambles stays flat as the jaws rise.
+	bar(Vector3(0, .084, .22), Vector3(0, .084, -.208), .023, .023, "85ffe4", 0, .3, .95)
+	for s in SIDES:
+		for j in 3:
+			var p = Vector3(0, .082, .16 - j * .105)
+			var d = Vector3((.18 - .023 * j) * s, 0, -.128)
+			bar(p, p + d * .49, .042, .042, "14e088", .96, .3, .78)
+			bar(p + d * .48, p + d, .038, .038, "68ffc5", -1.48, .3, .92)
+			jewelcut(p + d, .026, "9bffdb")
 	for s in SIDES:
 		var start = mark()
 		for j in 17:

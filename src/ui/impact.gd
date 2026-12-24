@@ -12,9 +12,20 @@ var warning = 0.
 var stop_until = -1.
 var edge_texture
 var rings = []
+const WeaponFX = preload("res://src/ui/weapon_fx.gd")
+var contacts = []
+const Finale = preload("res://src/world/hero_finale.gd")
+const FALL = 1.68
+const FREEZE = .29
+const RESULT_DELAY = .33
+const FATIGUE_HOLD = 1.16
+var final_at = -1.
+var focus = Vector3.ZERO
+var vignette
 
 
 func reset():
+	final_at = -1.
 	shake_at = -1.
 	flash_at = -1.
 	shake_gain = 0.
@@ -22,6 +33,7 @@ func reset():
 	warning = 0.
 	stop_until = -1.
 	rings.clear()
+	contacts.clear()
 
 
 func strength(e):
@@ -37,10 +49,17 @@ func strength(e):
 # from summing across targets and keeps subsequent breaks, pushes and traps in order.
 func schedule(m, first_cue, first_film, speed):
 	var beats = {}
+	var lethal = {}
+	var strikes = {}
 	for i in range(first_cue, m.cues.size()):
 		var task = m.cues[i]
-		var gain = strength(task.event)
-		if gain > 0:
+		var e = task.event
+		if e.t == "hit" and e.dead and e.unit.k == 12:
+			lethal[task.time] = task
+		if e.has("strike"):
+			strikes[task.time] = e.strike
+		var gain = strength(e)
+		if gain > 0 or lethal.has(task.time) or strikes.has(task.time):
 			beats[task.time] = maxf(gain, beats.get(task.time, 0.))
 	var times = beats.keys()
 	times.sort()
@@ -48,16 +67,30 @@ func schedule(m, first_cue, first_film, speed):
 	for moment in times:
 		var at = moment + shift
 		var span = (.028 + .048 * beats[moment]) * speed
+		if strikes.has(moment):
+			var heavy = strikes[moment] in ["axe", "hammer", "scythe", "siege"]
+			span = maxf(span, ((.083 if heavy else .054) + .048 * beats[moment]) * speed)
+		if lethal.has(moment):
+			var last = lethal[moment]
+			span = FATIGUE_HOLD if last.event.source == "疲劳" else FREEZE
+			last.hold = span
+			final_at = at + span - FREEZE
+			focus = m.point(last.event.z) + Vector3.UP * .42
+			m.wait = maxf(m.wait, moment - m.tick + FALL + RESULT_DELAY)
 		var sent = false
 		for i in range(first_cue, m.cues.size()):
 			var task = m.cues[i]
 			if task.time > at + .00001:
 				task.time += span
-			elif absf(task.time - at) < .00001 and strength(task.event) > 0.:
-				task.hold = span
-				if not sent:
-					task.shake = beats[moment]
-					sent = true
+			elif absf(task.time - at) < .00001:
+				if strikes.has(moment):
+					task.strike = strikes[moment]
+					task.hold = span
+				if strength(task.event) > 0.:
+					task.hold = span
+					if not sent:
+						task.shake = beats[moment]
+						sent = true
 		for i in range(first_film, m.films.size()):
 			var f = m.films[i]
 			if f.at > at + .00001:
@@ -78,10 +111,32 @@ func sample(f, now):
 	return maxf(0., elapsed)
 
 
+func strike(m, task):
+	stop_until = task.time + task.hold
+	var style = task.strike
+	var e = task.event
+	var heavy = style in ["axe", "hammer", "scythe", "siege"]
+	contacts.append({
+		"point": m.point(e.z) + Vector3.UP * .56, "tint": e.tint, "weapon": e.weapon,
+		"heavy": heavy, "at": task.time, "duration": (.36 if heavy else .28) * m.shot_speed
+	})
+	if style in ["axe", "hammer", "siege", "bash"]:
+		m.sound.fx("chop", -2., .87 if style == "hammer" else 1.)
+	elif style in ["sword", "twin", "scythe", "lance"]:
+		m.sound.fx("slash", -3., .82 if style == "scythe" else 1.12)
+	else:
+		m.sound.fx("hit")
+
+
 func contact(m, task):
 	var e = task.event
 	var now = task.time
-	if task.has("shake"):
+	if e.dead and e.unit.k == 12:
+		stop_until = now + task.hold
+		if e.source == "":
+			shake_at = now
+			shake_gain = 1.25
+	elif task.has("shake"):
 		shake_at = now
 		shake_gain = task.shake
 		stop_until = now + task.hold
@@ -96,11 +151,34 @@ func contact(m, task):
 	if not m.animals:
 		return
 	var gain = strength(e)
-	if hero or gain > 0.:
+	var hard = e.get("force", e.dmg) >= THRESHOLD
+	if hero or hard:
 		var n = roundi(5. + 8. * gain + (risk * risk * 15. if hero else 0.))
 		m.burst(m.point(e.z) + Vector3.UP * .52, "ff5e38" if hero else "ffaf46", n)
-		if gain > 0.:
-			rings.append([m.point(e.z) + Vector3.UP * .52, now, gain, m.shot_speed])
+		if hard:
+			m.burst(m.point(e.z) + Vector3.UP * .49, "ffe288", 19)
+			rings.append([m.point(e.z) + Vector3.UP * .52, now, maxf(.67, gain), m.shot_speed])
+
+
+func spotlight(h):
+	var age = h.m.tick - final_at
+	var amount = smoothstep(0., .46, age)
+	if not vignette:
+		var grad = Gradient.new()
+		grad.offsets = PackedFloat32Array([0., .27, .58, 1.])
+		grad.colors = PackedColorArray([Color("090c1f00"), Color("090c1f00"), Color("090c1f84"), Color("030411e4")])
+		vignette = GradientTexture2D.new()
+		vignette.gradient = grad
+		vignette.fill = GradientTexture2D.FILL_RADIAL
+		vignette.fill_from = Vector2(.5, .5)
+		vignette.fill_to = Vector2(1., .5)
+		vignette.width = 256
+		vignette.height = 256
+	h.draw_texture_rect(vignette, Rect2(0, 0, 1600, 900), false, Color(Color.WHITE, amount))
+	if not h.m.animals:
+		return
+	var loser = h.g.heroes[1 - h.g.winner]
+	Finale.particles(h, loser.race, (age - FREEZE) / FALL, h.m.cam.unproject_position(focus))
 
 
 func update(m, delta):
@@ -108,6 +186,8 @@ func update(m, delta):
 	var hp = m.hud.visible_life(hero)
 	var danger = hp > 0 and hp * 4 <= m.g.maxhp(hero)
 	warning = move_toward(warning, 1. if danger else 0., delta * (5. if danger else 3.))
+	while not contacts.is_empty() and m.tick - contacts[0].at > contacts[0].duration:
+		contacts.pop_front()
 	while not rings.is_empty() and m.tick - rings[0][1] > .34:
 		rings.pop_front()
 
@@ -124,29 +204,39 @@ func trails(h):
 	if not h.m.animals:
 		return
 	for f in h.m.films:
-		if not f.has("path_points"):
+		if f.kind not in ["swing", "shot"] or h.m.tick < f.at:
 			continue
 		var elapsed = sample(f, h.m.tick)
+		if f.kind == "shot":
+			WeaponFX.projectile(h, f, elapsed / f.len)
+			continue
+		WeaponFX.windup(h, f, elapsed)
+		if not f.has("path_points"):
+			continue
 		var path = f.path_points
 		var amount = clampf((elapsed / f.release - .55) / .45, 0., 1.) * 9.
 		var fade = 1. - smoothstep(.0, .113 * h.m.shot_speed, elapsed - f.release)
 		if amount <= 0. or fade <= 0.:
 			continue
-		var hot = f.style in ["axe", "hammer", "scythe"] or f.weapon == 36
-		var color = Color("ffaf49" if hot else "81f2ff")
+		var hot = f.style in ["axe", "hammer", "scythe"]
+		var color = f.tint
 		var last = h.m.cam.unproject_position(path[0])
 		for j in range(1, ceili(amount) + 1):
 			var point = path[j - 1].lerp(path[j], minf(1., amount - j + 1))
 			var tip = h.m.cam.unproject_position(point)
 			var power = fade * clampf(1. - (amount - j) * .14, 0., 1.)
 			if power > .02 and tip.distance_squared_to(last) > .04:
-				h.draw_line(last, tip, Color(color, power * .44), power * (10. if hot else 7.), true)
+				h.draw_line(last, tip, Color(color, power * .44), power * (18. if hot else 8.), true)
 				h.draw_line(last, tip, Color(color.lightened(.73), power * .82), maxf(1., power * 2.8), true)
+				var wisp = Vector2.from_angle(j * 2.4) * (5. + 13. * (1. - power))
+				WeaponFX.mote(h, tip + wisp, color, 2.4, power)
 			last = tip
 
 
 func sparks(h):
 	trails(h)
+	for flash in contacts:
+		WeaponFX.contact(h, flash, h.m.tick - flash.at)
 	for ring in rings:
 		var t = clampf((h.m.tick - ring[1]) / (.264 * ring[3]), 0., 1.)
 		if t >= 1.:

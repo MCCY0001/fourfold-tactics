@@ -2,6 +2,15 @@ shader_type spatial;
 render_mode unshaded, cull_disabled;
 uniform float sheen = 0.;
 uniform float team = 0.;
+// Set only on the defeated actor's private material instances.
+uniform vec4 farewell = vec4(0.);
+uniform float crystallize = 0.;
+varying vec3 surface_point;
+
+void vertex(){
+    surface_point = (MODEL_MATRIX * vec4(VERTEX,1.)).xyz;
+}
+
 void fragment(){
     vec3 n=normalize(NORMAL);
     if(!FRONT_FACING)n=-n;
@@ -56,5 +65,13 @@ void fragment(){
         c=pow(COLOR.rgb,vec3(1./2.2))*mix(vec3(1.,.865,.875),vec3(1.,.996,.998),band);
     }
     if(m==6.)c=pow(COLOR.rgb,vec3(1./2.2));
+    if(farewell.a > 0. || crystallize > 0.){
+        vec3 block = floor(surface_point * 23.);
+        float noise = fract(sin(dot(block,vec3(17.19,71.37,5.29))) * 1734.51);
+        float edge = noise * .54 + clamp(surface_point.y * .68,0.,1.) * .46;
+        if(edge < farewell.a) discard;
+        c = mix(c,vec3(.2,.73,1.)*(.68 + noise * .72),crystallize);
+        c = mix(c,farewell.rgb,smoothstep(.0,.16,farewell.a) * (1.-smoothstep(.01,.19,edge-farewell.a)));
+    }
     ALBEDO=clamp(c,vec3(0.),vec3(1.));
 }

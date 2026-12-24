@@ -236,8 +236,11 @@ func _draw():
 		if m.can_inspect():
 			m.feedback.draw_deal(self)
 			m.feedback.draw_banner(self)
-			m.feedback.draw_empty_deck(self)
 			draw_preview()
+			if showing.is_empty() and not m.dragging:
+				m.feedback.draw_notice(self)
+		elif g.winner >= 0 and m.wait > 0 and m.feedback.fatigue_active(m):
+			m.feedback.draw_notice(self)
 		var age = m.tick - m.landed
 		if m.animals and age < .48:
 			draw_rect(Rect2(0, 0, 1600, 900), Color(.026, .038, .067, .8 * (1. - smoothstep(0., .48, age))))
@@ -346,7 +349,9 @@ func preview_at(pos):
 		if m.touch.is_holding() and m.touch.subject == subject_at(m.touch.origin):
 			return m.touch.subject
 		return {}
-	# A stationary cursor must not hide the handover when turns change.
+	# A stationary cursor must not hide feedback. Pinned cards and holds take priority.
+	if m.feedback.fatigue_active(m) or m.tick < m.until:
+		return {}
 	if not m.feedback.banner_title(m).is_empty() and m.wait > 0:
 		return {}
 	var target = subject_at(pos)
@@ -402,6 +407,10 @@ func draw_preview():
 		brief = "临时士兵，下一己方回合结束时消散。阵亡时不留下余魂。"
 	if owner:
 		caption = "剩余耐久  " + durability(owner)
+	if u:
+		var effects = status_labels(u)
+		if not effects.is_empty():
+			story = "  ·  ".join(effects)
 	var terms = k in D.CARD_KEYWORDS and not pinned.is_empty() and not (u and u.phantom)
 	var shortfall = hand_card and g.side == 0 and d.c > g.players[0].energy
 	var compact = not terms and not shortfall
@@ -522,6 +531,8 @@ func grid():
 			continue
 		var pos = m.cam.unproject_position(effect[0] + effect[1] * t - Vector3.UP * 3.6 * t * t)
 		draw_rect(Rect2(pos, Vector2.ONE * (5. - 6. * t)), Color(effect[4], 1. - 1.9 * t))
+	if m.impact.final_at >= 0. and m.tick >= m.impact.final_at:
+		return
 	var z = -1 if m.dragging_view else m.action_cell(mouse)
 	if g.side == 0 and g.winner < 0 and m.wait <= 0:
 		if z in m.focus_path:
@@ -533,30 +544,7 @@ func grid():
 			draw_circle(m.board_c[n], 22, Color("ffdfda"), false, 3)
 		if z >= 0 and z not in g.units:
 			hover_cell(z)
-	for n in g.ice:
-		var p = m.board_c[n]
-		var t = Color("70e4ff") if g.ice[n].s == 0 else Color("ff9987")
-		var poly = PackedVector2Array()
-		for corner in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
-			poly.append(
-				m.cam.unproject_position(
-					Vector3(
-						(n % 9 - 4 + corner.x * .46) * m.spacing.x,
-						.02,
-						(int(n / 9) - 4 + corner.y * .46) * m.spacing.y
-					)
-				)
-			)
-		draw_colored_polygon(poly, Color(t, .13 if n in g.units else .38))
-		poly.append(poly[0])
-		draw_polyline(poly, Color(t, .9), 2.)
-		if n not in g.units:
-			mid("霜", p.x - 20, p.y + 7, 40, 18, Color.WHITE)
-	for u in g.units.values():
-		if u.shade_end >= g.turn and u.shadow not in g.units:
-			var c = m.board_c[u.shadow]
-			draw_circle(c, 19, Color("191332cc"))
-			mid("影", c.x - 18, c.y + 6, 36, 16, BLUE if u.s == 0 else RED)
+	m.status_fx.draw(self)
 	for trap in g.traps:
 		var tr = g.traps[trap]
 		var pt = m.board_c[trap]
@@ -574,11 +562,6 @@ func grid():
 			mid(C[tr.k].n, pt.x - 49, pt.y + 54 if trap in g.units else pt.y + 31, 98, 16, Color.WHITE, true)
 	for u in g.units.values():
 		unit_bar(u, z == u.z or m.focused == u.z)
-		var ls = status_labels(u)
-		if not ls.is_empty():
-			var pt = m.board_c[u.z] + Vector2(0, -31 if g.units.has(u.z + 9) else 5)
-			box(Rect2(pt - Vector2(22, 11), Vector2(44, 22)), INK, BLUE if u.s == 0 else RED)
-			mid(ls[0], pt.x - 22, pt.y + 5, 44, 13, CREAM)
 	for item in m.cues:
 		var ev = item.event
 		if ev.t == "hit" and ev.dead:
@@ -616,7 +599,7 @@ func grid():
 					draw_dashed_line(m.board_c[dst], m.board_c[z], RED, 3, 6)
 			draw_circle(m.board_c[dst], 18, GOLD, false, 3)
 			if dst in g.ice:
-				mid("霜地", m.board_c[dst].x - 30, m.board_c[dst].y + 31, 60, 15, CREAM)
+				m.status_fx.flake(self, m.board_c[dst] + Vector2(0, 25), 10., CREAM)
 		if ev.t == "hit" or ev.t == "heal":
 			totals[ev.id] = totals.get(ev.id, 0) + (ev.dmg if ev.t == "heal" else -ev.dmg)
 			origin[ev.id] = ev.z
@@ -687,8 +670,14 @@ func details():
 			status = "选择维修目标" if k == 47 else "再点金框选择落点"
 		if m.dragging and pos >= 0:
 			box(Rect2(x, 215, 332, 92), INK, GOLD if pos in m.aim else RED)
-			mid(d.n, x, 252, 332, 22, CREAM)
-			mid(status if pos in m.aim else "无效目标，松开取消", x, 284, 332, 18, BLUE if pos in m.aim else RED)
+			var inset = 0
+			if k in D.SPELLS:
+				var thumb = Rect2(x + 17, 226, 55, 70)
+				art(k, thumb)
+				draw_rect(thumb, frame_color(k), false, 2.)
+				inset = 66
+			mid(d.n, x + inset, 252, 332 - inset, 22, CREAM)
+			mid(status if pos in m.aim else "无效目标，松开取消", x + inset, 284, 332 - inset, 18, BLUE if pos in m.aim else RED)
 		elif m.handheld:
 			box(Rect2(x, 211, 332, 116), INK, frame_color(k))
 			mid(d.n + "  ·  已选中", x, 237, 332, 20, CREAM)
@@ -728,6 +717,11 @@ func battle():
 		bursts.pop_front()
 	grid()
 	m.deployment.draw(self)
+	if m.impact.final_at >= 0. and m.tick >= m.impact.final_at:
+		m.impact.spotlight(self)
+		if m.wait <= 0.:
+			result_panel()
+		return
 	var stamp = "第 %d 回合   ·   " % g.players[g.side].round + ("我方行动" if g.side == 0 else "敌方行动")
 	Metal.plaque(self, Rect2(636, 12, 328, 56), false, false, true, false, true)
 	mid(stamp, 636, 48, 328, 24, BLUE if g.side == 0 else RED, true)
@@ -763,8 +757,7 @@ func battle():
 				var pos = m.board_c[n]
 				if g.steps[n].size() > 2 and g.steps[n][2] is Dictionary:
 					draw_dashed_line(m.board_c[m.bonus_origin(n)], pos, GOLD, 2., 5.)
-				draw_circle(pos, 21, Color("122643df"))
-				mid(g.steps[n][1], pos.x - 30, pos.y + 6, 60, 16, GOLD)
+				m.status_fx.step_marker(self, pos, m.bonus_origin(n), g.steps[n][1])
 	btn("battle_settings", Rect2(1270, 682, 304, 63), "设置", false, true, 24)
 	btn(
 		"next",
@@ -775,42 +768,49 @@ func battle():
 		31
 	)
 	var top = 217 if equipped(0).w >= 0 else 154
-	if m.tick < m.until:
-		box(Rect2(22, top, 334, 45), INK)
-		mid(m.message, 22, top + 29, 334, 16, CREAM, true)
-		top += 55
 	m.history.draw(self, top, mini(bottom - 10, 609))
 	if g.winner >= 0 and m.wait == 0:
+		result_panel()
+
+
+func result_panel():
+	buttons.clear()
+	var age = m.tick - m.impact.final_at - m.impact.FALL - m.impact.FREEZE - m.impact.RESULT_DELAY
+	var pop = smoothstep(0., .16, age)
+	var scale = .82 + .18 * pop + .11 * sin(PI * pop)
+	draw_rect(Rect2(0, 0, 1600, 900), Color(Color("060e20"), .71 * pop))
+	draw_set_transform(size * .5 * (1. - scale), 0., Vector2.ONE * scale)
+	box(Rect2(452, 215, 696, 469), INK, GOLD)
+	var side_color = Color("0c676a" if g.winner == 0 else "882a30")
+	for sign0 in [-1, 1]:
+		Metal.pennant(self, Vector2(800 + sign0 * 231, 211), Vector2(84, 167), side_color)
+		jewel(Vector2(800 + sign0 * 231, 289), 18., GOLD)
+	Metal.seal(self, Vector2(800, 311), 99, side_color)
+	art(200 + g.heroes[g.winner].race, Rect2(734, 245, 132, 132))
+	draw_rect(Rect2(734, 245, 132, 132), GOLD, false, 2.)
+	mid(
+		("远征通关" if m.strategy == 2 and m.stage == 2 else "战斗胜利") if g.winner == 0 else "败北",
+		452,
+		467,
+		696,
+		56,
+		GOLD if g.winner == 0 else RED,
+		true
+	)
+	var result = H.ALL[g.heroes[1 - g.winner].race].name + " 阵亡"
+	if g.fatigue_loss() > 0:
+		result = ("我方" if g.side == 0 else "敌方") + "疲劳失去 %d 点生命" % g.fatigue_loss()
+	mid("第 %d 回合    ·    " % g.players[g.side].round + result, 452, 521, 696, 21, CREAM)
+	btn("menu", Rect2(514, 563, 268, 77), "主菜单")
+	btn(
+		"start",
+		Rect2(815, 563, 268, 77),
+		"下一关" if m.strategy == 2 and m.stage < 2 and g.winner == 0 else "再来一局",
+		true
+	)
+	draw_set_transform(Vector2.ZERO)
+	if pop < 1.:
 		buttons.clear()
-		draw_rect(Rect2(0, 0, 1600, 900), Color("060e20b6"))
-		box(Rect2(452, 215, 696, 469), INK, GOLD)
-		var side_color = Color("0c676a" if g.winner == 0 else "882a30")
-		for sign0 in [-1, 1]:
-			Metal.pennant(self, Vector2(800 + sign0 * 231, 211), Vector2(84, 167), side_color)
-			jewel(Vector2(800 + sign0 * 231, 289), 18., GOLD)
-		Metal.seal(self, Vector2(800, 311), 99, side_color)
-		art(200 + g.heroes[g.winner].race, Rect2(734, 245, 132, 132))
-		draw_rect(Rect2(734, 245, 132, 132), GOLD, false, 2.)
-		mid(
-			("远征通关" if m.strategy == 2 and m.stage == 2 else "战斗胜利") if g.winner == 0 else "战斗失利",
-			452,
-			467,
-			696,
-			56,
-			GOLD if g.winner == 0 else RED,
-			true
-		)
-		var result = g.last
-		if g.fatigue_loss() > 0:
-			result = ("我方" if g.side == 0 else "敌方") + "疲劳失去 %d 点生命" % g.fatigue_loss()
-		mid("第 %d 回合    ·    " % g.players[g.side].round + result, 452, 521, 696, 21, CREAM)
-		btn("menu", Rect2(514, 563, 268, 77), "主菜单")
-		btn(
-			"start",
-			Rect2(815, 563, 268, 77),
-			"下一关" if m.strategy == 2 and m.stage < 2 and g.winner == 0 else "再来一局",
-			true
-		)
 
 
 func battle_options():
@@ -819,7 +819,7 @@ func battle_options():
 	box(Rect2(492, 205, 616, 490), INK, GOLD)
 	mid("对战设置", 492, 282, 616, 36, GOLD)
 	Metal.trim_line(self, 310, 556, 488, EDGE)
-	btn("sound", Rect2(550, 347, 240, 70), "音效    " + ("关" if m.quiet else "开"))
+	btn("sound", Rect2(550, 347, 240, 70), "声音    " + ("关" if m.quiet else "开"))
 	btn("speed", Rect2(810, 347, 240, 70), "动画速度    " + ("×2" if m.haste else "×1"))
 	btn("book", Rect2(550, 439, 240, 70), "卡牌图鉴")
 	btn("menu", Rect2(810, 439, 240, 70), "返回主菜单")
@@ -873,7 +873,7 @@ func rules():
 		(
 			"系统返回键可取消选择或关闭当前页面   ·   点击任意位置继续"
 			if m.handheld
-			else "Q 技能   ·   1–8 选牌   ·   G 格线   ·   Tab 环视   ·   金色文字可额外行动   ·   点击继续"
+			else "Q 技能   ·   1–8 选牌   ·   G 格线   ·   Tab 环视   ·   金色标记可额外行动   ·   点击继续"
 		),
 		262,
 		771,
@@ -1188,7 +1188,7 @@ func book_click(pos):
 		reset_gallery()
 	else:
 		return
-	m.tone(0)
+	m.sound.fx("tap")
 
 
 func gallery():
@@ -1381,8 +1381,6 @@ func unit_bar(u, selected):
 		else:
 			r.position.y = roundf(p.y - 7.)
 			r.size.y = 8. if h else 6.
-	if u.slow > 0:
-		draw_circle(p + Vector2(w * .46, 0), 6, BLUE)
 	life_bar(u, r, false)
 	if u.s == g.side and visible_life(u) > 0:
 		for i in C[u.k].ap:
@@ -1569,7 +1567,7 @@ func status_labels(u):
 	if u.phantom:
 		ls.append("幻魂")
 	if u.shield:
-		ls.append("圣盾")
+		ls.append("圣盾 −2")
 	if u.curse >= g.turn:
 		ls.append("怨咒")
 	if u.mark >= g.turn:
@@ -1578,14 +1576,30 @@ func status_labels(u):
 		ls.append("休整")
 	if u.soul:
 		ls.append("余魂")
-	if u.plate or u.armor:
-		ls.append("护甲")
+	if u.plate:
+		ls.append("护板 −2")
+	if u.armor:
+		ls.append("护甲 −2")
 	if u.rage:
-		ls.append("狂怒")
-	if u.boost or u.brand or u.bonus or u.salvo:
-		ls.append("强化")
+		ls.append("狂怒 +%d" % u.rage)
+	if u.boost:
+		ls.append("攻击 +%d" % u.boost)
+	if u.steal:
+		ls.append("汲取 ≤%d" % u.steal)
+	if u.brand:
+		ls.append("烙印 +%d" % u.brand)
+	if u.bonus:
+		ls.append("战吼 +%d" % u.bonus)
+	if u.salvo:
+		ls.append("可超载")
+	if u.flank:
+		ls.append("镜中伏击")
+	if u.shatter:
+		ls.append("破阵")
+	if u.charge:
+		ls.append("冲锋")
 	if u.slow:
-		ls.append("迟缓")
+		ls.append("迟缓 −%d" % u.slow)
 	if g.can_return(u):
 		ls.append("回影")
 	return ls

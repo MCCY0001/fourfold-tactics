@@ -44,11 +44,14 @@ var tick = 0.0
 var landed = -10.0
 var quiet = false
 var message = ""
+var message_at = -10.
 var until = 0.0
 var board_c = []
 var tile = Vector2(94, 72)
 var dragging = false
 var drag_position = Vector2.ZERO
+var status_fx = preload("res://src/ui/status_fx.gd").new()
+const SpellFX = preload("res://src/ui/spell_fx.gd")
 var deployment = preload("res://src/ui/deployment.gd").new()
 var intro = preload("res://src/ui/duel_intro.gd").new()
 var down = Vector2.ZERO
@@ -58,6 +61,9 @@ var n_ai = 0
 var ground_fx = ShaderMaterial.new()
 var mark_pixels = Image.create(9, 9, false, Image.FORMAT_RGBA8)
 var mark_tex = ImageTexture.create_from_image(mark_pixels)
+var frost_pixels = Image.create(9, 9, false, Image.FORMAT_R8)
+var frost_tex = ImageTexture.create_from_image(frost_pixels)
+var frost_key = -1
 var mark_key = []
 var impact_time = -5.0
 var change_time = 0.0
@@ -123,6 +129,7 @@ func lobby():
 		layout = normal_layout
 	strategy = 0
 	screen = "menu"
+	sound.music("hall")
 	world.hide()
 	confirm = false
 	battle_settings = false
@@ -203,6 +210,7 @@ func decorate():
 	ground_fx.shader = preload("res://shaders/clearing.gdshader")
 	ground_fx.set_shader_parameter("meadow", preload("res://assets/terrace.png"))
 	ground_fx.set_shader_parameter("mask", mark_tex)
+	ground_fx.set_shader_parameter("frost_mask", frost_tex)
 	relief = MeshInstance3D.new()
 	relief.material_override = ground_fx
 	relief.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -241,6 +249,10 @@ func position_view():
 	var pitch = deg_to_rad(39.) + current_pan.y
 	var offset = Vector3(0, 58 * sin(pitch), 58 * cos(pitch))
 	var center = view_target + zoom_center + pan_offset
+	if impact.final_at >= 0.:
+		var push = smoothstep(0., .55, tick - impact.final_at)
+		center = center.lerp(impact.focus, push)
+		cam.fov = lerpf(cam.fov, 5.15, push)
 	cam.position = center + offset.rotated(Vector3.UP, current_pan.x)
 	cam.look_at(center)
 	var shake = impact.offset(tick, profile.shake)
@@ -252,6 +264,13 @@ func position_view():
 
 func update_ground(delta):
 	rim.animate(tick, animals)
+	var frozen = hash(g.ice)
+	if frost_key != frozen:
+		frost_key = frozen
+		frost_pixels.fill(Color.BLACK)
+		for z in g.ice:
+			frost_pixels.set_pixel(z % 9, int(z / 9), Color(1. if g.ice[z].s == 0 else .5, 0, 0))
+		frost_tex.update(frost_pixels)
 	var active = not intro.active and not scenic and g.side == 0 and wait <= 0 and g.winner < 0
 	var state = [active, focused, chosen, casting, g.serial, g.side, g.players[0].round]
 	if state != mark_key:
@@ -286,7 +305,11 @@ func finish():
 	closing = true
 	sound.release_audio()
 	if DisplayServer.get_name() != "headless":
-		await get_tree().create_timer(0.22, true, false, true).timeout
+		# The audio mixer runs on its own clock, even during fixed-FPS playback.
+		# Let it retire the stopped streams before tearing down AudioServer.
+		var drain_until = Time.get_ticks_msec() + 260
+		while Time.get_ticks_msec() < drain_until:
+			await get_tree().process_frame
 	get_tree().quit()
 
 
@@ -492,6 +515,7 @@ func start(number = 0, theme_id = -1, opening = false):
 	hud.bursts.clear()
 	world.show()
 	screen = "battle"
+	sound.music("duel")
 	# A second finger press can arrive before the first draw of the battlefield.
 	# Deck and mode buttons must never intercept a long press on the hero.
 	hud.buttons.clear()
@@ -555,7 +579,7 @@ func start(number = 0, theme_id = -1, opening = false):
 		intro.begin(self)
 	else:
 		feedback.start_turn(self, 0)
-	tone(1)
+	sound.fx("card" if opening else "turn")
 
 
 func enhancement():
@@ -611,9 +635,19 @@ func select_unit(z):
 		var u = g.units[z]
 		if u.s == 0 and g.side == 0:
 			focus_path = g.routes(u)
-			marks = g.strikes(u)
-			approaches = g.hero_approaches(u, focus_path, marks)
-			marks.append_array(approaches.keys())
+			refresh_attacks(u)
+
+
+func refresh_attacks(u):
+	marks = g.strikes(u)
+	approaches = g.attack_approaches(u, focus_path, marks, enhanced)
+	marks.append_array(approaches.keys())
+
+
+func toggle_enhancement():
+	enhanced = not enhanced
+	if focused in g.units:
+		refresh_attacks(g.units[focused])
 
 
 func prepare_skill():
@@ -638,7 +672,7 @@ func prepare_skill():
 		return
 	tell("点击金色目标施放  ·  右键空地取消")
 	casting = "skill"
-	tone(0)
+	sound.fx("tap")
 
 
 func pick_card(i):
@@ -666,12 +700,8 @@ func tell(s, seconds = 1.8):
 	if handheld:
 		s = s.replace("右键空地取消", "点左侧取消").replace("按 E 关闭血契", "点左侧关闭血契").replace("按 Esc 跳过", "点左侧放弃")
 	message = s
+	message_at = tick
 	until = tick + seconds
-
-
-func tone(k):
-	if not quiet:
-		sound.play_note(k)
 
 
 var mechanisms = {}
@@ -679,6 +709,7 @@ var retired = []
 
 
 func clear_objects():
+	sound.reset()
 	queued_hit = {}
 	dragging_view = false
 	intro.active = false
@@ -743,7 +774,7 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 	var prev = focused
 	var previous_size = g.players[1 - g.side].hand.size() if t == "end" else 0
 	var resources = feedback.snapshot(g) if t != "end" else {}
-	if not g.act(t, a, z, plus, choice):
+	if not g.act(t, a, z, plus, choice, true):
 		if not local:
 			command("end")
 			return
@@ -752,7 +783,8 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 			return
 		tell("目标无效   ·   请查看高亮范围")
 		return
-	history.record(g, t, before, defender)
+	if g.pending_magic.is_empty():
+		history.record(g, t, before, defender)
 	clear_focus()
 	until = 0
 	var speed = 0.46 if haste else 1.0
@@ -763,18 +795,17 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 		change_time = tick
 		n_ai = 0
 		# Let the opponent banner clear before the first AI move.
-		wait = (feedback.OPPONENT_BANNER if g.side == 1 and g.winner < 0 else .64) * speed
-		tone(1)
+		wait = (feedback.OPPONENT_BANNER if g.side == 1 and g.winner < 0 else .92) * speed
+		sound.fx("fatigue" if g.fatigue_loss() else "turn")
 		if not local and g.last.begins_with("手牌已满"):
-			tell(g.last, 1.25)
+			tell(g.last + ("   ·   牌库已空" if g.players[0].pile.is_empty() else ""), 1.8)
 	else:
 		feedback.settle()
 		feedback.update_resources(self, resources)
 	play_events(t, before, speed)
 	if g.winner >= 0:
-		wait = maxf(wait, 0.92 * (0.7 if haste else 1.))
-		tone(4 if g.winner == 0 else 5)
-	elif local and t != "end":
+		return
+	if local and t != "end":
 		var sel = z if t == "walk" or t == "card" else a
 		if t == "card" and z in g.units and g.units[z].ap == 0 and prev in g.units:
 			sel = prev
@@ -785,8 +816,6 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 		if t in ["step", "return"]:
 			sel = z if z in g.units else g.heroes[0].z
 		select_unit(sel)
-		if not g.steps.is_empty():
-			tell("点击金色文字行动，或按 Esc 跳过", 3.)
 	elif g.side == 0:
 		select_unit(g.heroes[0].z)
 
@@ -797,30 +826,42 @@ func attack_target(z):
 		return
 	var origin = focused
 	var dest = approaches[z]
-	var hero = g.heroes[0]
-	var target = g.units[z].id
-	var plus = enhanced
+	var plan = {"from": dest, "to": z, "actor": g.units[origin].id, "target": g.units[z].id, "plus": enhanced}
 	command("walk", origin, dest)
-	if hero.z == dest and g.winner < 0 and z in g.strikes(hero):
-		queued_hit = {"from": dest, "to": z, "target": target, "plus": plus}
+	if can_finish_attack(plan):
+		queued_hit = plan
+
+
+func can_finish_attack(plan):
+	var u = g.units.get(plan.from)
+	var v = g.units.get(plan.to)
+	return (
+		g.side == 0 and g.winner < 0 and u and u.id == plan.actor and u.s == 0
+		and v and v.id == plan.target and plan.to in g.strikes(u)
+		and (not plan.plus or g.alt_name(u) != "")
+	)
 
 
 func finish_approach():
 	var plan = queued_hit
 	queued_hit = {}
-	var hero = g.heroes[0]
-	if (g.side == 0 and g.winner < 0 and hero.z == plan.from
-		and plan.to in g.units and g.units[plan.to].id == plan.target and plan.to in g.strikes(hero)):
-		command("hit", hero.z, plan.to, plan.plus)
+	if can_finish_attack(plan):
+		command("hit", plan.from, plan.to, plan.plus)
 
 
 func _process(delta):
 	if closing:
 		return
 	tick += delta
+	var wait_delta = delta
 	if screen == "battle":
+		var casting_now = not g.pending_magic.is_empty()
 		advance_visuals()
+		if casting_now and g.pending_magic.is_empty():
+			# Contact schedules a new recovery interval from this frame.
+			wait_delta = 0.
 		impact.update(self, delta)
+		status_fx.update(self)
 	hud.queue_redraw()
 	if screen == "battle":
 		var target = orbit
@@ -840,7 +881,10 @@ func _process(delta):
 		update_ground(delta)
 	if screen != "battle" or book or scenic or help or confirm or battle_settings:
 		return
-	wait = maxf(0.0, wait - delta)
+	var was_waiting = wait > 0.
+	wait = maxf(0.0, wait - wait_delta)
+	if was_waiting and wait == 0. and g.winner >= 0:
+		sound.fx("victory" if g.winner == 0 else "defeat")
 	if wait <= 0 and not queued_hit.is_empty():
 		finish_approach()
 	while floats.size() > 0 and tick - floats[0].time > 0.87:
@@ -935,7 +979,8 @@ func system_back():
 		else:
 			hud.back()
 	elif g.winner >= 0:
-		lobby()
+		if wait <= 0:
+			lobby()
 	elif chosen >= 0 or dragging or casting != "" or not g.steps.is_empty():
 		cancel()
 	else:
@@ -1031,7 +1076,7 @@ func settings_action(action):
 			quiet = not quiet
 			set_volume()
 			save_options()
-			tone(0)
+			sound.fx("tap")
 		"speed":
 			haste = not haste
 			save_options()
@@ -1041,7 +1086,7 @@ func settings_action(action):
 
 
 func _input(e):
-	if closing:
+	if closing or (screen == "battle" and g.winner >= 0 and wait > 0):
 		return
 	if intro.active:
 		if ((e is InputEventScreenTouch and e.pressed)
@@ -1169,7 +1214,7 @@ func _input(e):
 			tell("格线   ·   " + ["轻柔", "标准", "清晰"][grid_level])
 		elif not help and not confirm and screen == "battle" and g.winner < 0 and g.side == 0 and wait <= 0:
 			if e.keycode == KEY_E and enhancement() != "":
-				enhanced = not enhanced
+				toggle_enhancement()
 			elif e.keycode == KEY_R and focused in g.units and g.can_return(g.units[focused]):
 				command("return", focused)
 			elif e.keycode == KEY_Q:
@@ -1281,7 +1326,7 @@ func _input(e):
 		cancel()
 		return
 	if action == "enhance":
-		enhanced = not enhanced
+		toggle_enhancement()
 		return
 	if action == "rewind":
 		command("return", focused)
@@ -1304,7 +1349,7 @@ func _input(e):
 		pick_card(i)
 		pressed = chosen
 		down = pos
-		tone(0)
+		sound.fx("card")
 		return
 	var z = action_cell(pos)
 	if casting != "":
@@ -1326,7 +1371,7 @@ func _input(e):
 		command("walk", focused, z)
 	else:
 		select_unit(z)
-		tone(0)
+		sound.fx("tap")
 
 
 # Game state settles once in Battle. Visual cues consume the ordered events.
@@ -1341,7 +1386,7 @@ var shot_speed = 1.
 func clock_reset():
 	impact.reset()
 	for f in films:
-		if f.kind in ["shot", "blessing"] and is_instance_valid(f.body):
+		if f.kind in ["shot", "blessing", "spell", "fragments"] and is_instance_valid(f.body):
 			f.body.queue_free()
 	films.clear()
 	cues.clear()
@@ -1366,7 +1411,7 @@ func prepare_strike(e, unit, rate):
 	var ranged = e.r > 1 and style != "lance"
 	var beats = Motion.timing(style, w)
 	# Make the ballista wind-up readable before the string releases.
-	var aim_time = .27 if k == 10 else (.231 if siege else beats.x)
+	var aim_time = .34 if k == 10 else (.31 if siege else beats.x)
 	var distance = point(e.a).distance_to(point(e.z))
 	var flight = 0.
 	if ranged:
@@ -1377,6 +1422,7 @@ func prepare_strike(e, unit, rate):
 			flight *= .73
 		elif style == "bow":
 			flight += .033
+	flight *= 1.14
 	var landing = aim_time + flight
 	var dir = point(e.a).direction_to(point(e.z))
 	var swing = enqueue(
@@ -1388,6 +1434,7 @@ func prepare_strike(e, unit, rate):
 			"dir": dir,
 			"weapon": w,
 			"style": style,
+			"tint": impact.WeaponFX.tint(k, w),
 			"k": k,
 			"ranged": ranged,
 			"release": aim_time * rate,
@@ -1431,6 +1478,7 @@ func prepare_strike(e, unit, rate):
 				swing.len = (landing + .126) * rate
 			start_pt = Devices.release_position(launcher, swing.aim)
 			bolt.scale = Vector3.ONE * launcher.global_basis.x.length()
+		swing.muzzle = start_pt
 		var end_pt = point(e.z) + Vector3.UP * .46
 		enqueue(
 			"shot",
@@ -1440,17 +1488,32 @@ func prepare_strike(e, unit, rate):
 			{
 				"start": start_pt,
 				"end": end_pt,
+				"tint": swing.tint,
 				"arc": .91 if siege else (.038 if style == "crossbow" else (.21 if style == "bow" else .126)),
 				"type": kind,
 				"z": e.z
 			}
 		)
 	wait = maxf(wait, maxf(landing + .204, aim_time + beats.y + .004) * rate)
-	return landing * rate
+	swing.contact = landing * rate
+	return swing
 
 
 func queue_cue(e, when):
 	cues.append({"event": e, "time": tick + when})
+
+
+func finish_spell():
+	var cast = g.pending_magic
+	var skip = g.events.size()
+	var resources = feedback.snapshot(g)
+	g.finish_magic()
+	history.record(g, cast.t, {}, null)
+	feedback.update_resources(self, resources)
+	wait = .24 * shot_speed
+	play_events("arrival", {}, shot_speed, skip)
+	if g.side == 0 and g.winner < 0:
+		select_unit(cast.z if cast.z in g.units and g.units[cast.z].s == 0 else g.heroes[0].z)
 
 
 func cue(task):
@@ -1461,17 +1524,28 @@ func cue(task):
 	if trace.size() > 96:
 		trace.pop_front()
 	if e.t == "break":
+		sound.fx("hit", -5., .71)
 		held.erase(e.id)
 		burst(p + Vector3.UP * .6, "ffcd68", 10)
 		if g.units.has(z) and g.units[z].id == e.id:
 			sync()
 		return
 	if e.t == "impact":
+		if e.has("strike"):
+			impact.strike(self, task)
 		if e.has("landing"):
+			if e.landing in DB.SPELLS and not g.pending_magic.is_empty():
+				finish_spell()
+			if e.landing in DB.BUILDINGS or e.landing in DB.ARMY:
+				sound.fx("place")
+			elif e.landing in DB.WEAPONS:
+				sound.fx("hit")
 			deployment.land(self, z, e.landing, shot_speed)
 		impact_time = tick
+		ground_fx.set_shader_parameter("element", e.get("landing", -1))
 		ground_fx.set_shader_parameter("impact", Vector2(p.x, p.z - .19))
-		burst(p + Vector3.UP * .44, e.get("tint", "ffd47c"), 8)
+		var tint = e.tint.to_html(false) if e.has("strike") else e.get("tint", "ffd47c")
+		burst(p + Vector3.UP * .44, tint, 8)
 		return
 	if e.t == "trigger":
 		burst(p, e.tint, 11)
@@ -1482,9 +1556,16 @@ func cue(task):
 	if e.get("source") != "疲劳":
 		floats.append({"z": z, "time": tick, "text": ("+" if healing else "−") + str(e.dmg), "color": Color(cl)})
 	if healing:
+		sound.fx("spring" if e.has("provider_id") else "heal", -4.)
 		burst(p + Vector3.UP * .35, cl, 6)
 		return
 	impact.contact(self, task)
+	if e.dead and e.unit.k == 12:
+		sound.music("")
+		sound.stop_voice()
+		sound.fx("final")
+	elif e.get("source") != "疲劳" and not task.has("strike"):
+		sound.fx("hit")
 	if e.get("source", "") not in ["", "疲劳"]:
 		floats.append({"z": z, "time": tick, "text": e.source, "color": GOLD_FX, "label": true})
 	var building = e.unit.k in DB.BUILDINGS
@@ -1492,8 +1573,16 @@ func cue(task):
 	if target == null:
 		return
 	if e.dead:
+		var ward = target.get_node_or_null("Ward")
+		if ward:
+			ward.queue_free()
+			burst(ward.global_position, "ffdf81", 13)
 		retired.append(target)
 		bodies.erase(e.id)
+		if e.unit.k == 12:
+			enqueue("fall", target, task.time + task.hold - tick, impact.FALL,
+				{"side": e.unit.s, "race": e.unit.race, "landed": false})
+			return
 	enqueue(
 		"wound",
 		target,
@@ -1526,36 +1615,47 @@ func show_order(z, spell, rate):
 	wait = maxf(wait, duration)
 
 
-func play_events(t, attacker, rate):
+func play_events(t, attacker, rate, skip = 0):
 	var first_film = films.size()
 	var first_cue = cues.size()
 	var springs = {}
 	var keep = -1
 	var hit_at = 0.
+	var teleport = 71 if t == "return" else -1
 	shot_speed = rate
 	if t == "hit" and not attacker.is_empty():
 		keep = attacker.id
 		if attacker.w >= 0:
 			held[keep] = attacker
 	sync(keep)
-	for e in g.events:
+	for i in range(skip, g.events.size()):
+		var e = g.events[i]
 		match e.t:
 			"swing":
-				tone(3)
-				hit_at = prepare_strike(e, attacker, rate)
-				queue_cue({"t": "impact", "z": e.z}, hit_at)
+				var swing = prepare_strike(e, attacker, rate)
+				hit_at = swing.contact
+				queue_cue({"t": "impact", "z": e.z, "strike": swing.style,
+					"weapon": swing.weapon, "tint": swing.tint}, hit_at)
 				if e.id in held:
 					if attacker.dur == 1:
 						queue_cue({"t": "break", "z": e.a, "id": e.id}, hit_at + .066 * rate)
 					else:
 						held.erase(e.id)
 			"walk":
-				tone(0)
 				var dest = e.path.back()
-				var start_at = hit_at + .078 * rate if hit_at > 0 else 0.
+				var start_at = hit_at + .078 * rate if hit_at > 0 or t == "arrival" else 0.
 				var mover = bodies.get(e.id)
 				if mover == null:
 					continue
+				if teleport in SpellFX.TELEPORT:
+					hit_at = SpellFX.duration(teleport) * rate
+					SpellFX.transit(self, teleport, mover, dest, hit_at)
+					queue_cue({"t": "impact", "z": dest, "landing": teleport,
+						"tint": deployment.tint(teleport).to_html(false)}, hit_at)
+					wait = maxf(wait, hit_at + .24 * rate)
+					teleport = -1
+					continue
+				sound.fx("place", -9., 1.34)
 				var fly = mover.get_meta("card") in Game.FLY
 				var mesh = mover.get_child(0).get_child(0)
 				# A bonus step emits a walk event. A summoned phantom doesn't.
@@ -1600,7 +1700,7 @@ func play_events(t, attacker, rate):
 			"card":
 				if t == "card" and (e.k in DB.ARMY or e.k in DB.BUILDINGS):
 					show_order(e.z, false, rate)
-				tone(2)
+				sound.fx("card")
 				var obj = bodies.get(e.get("id", g.units[e.z].id if g.units.has(e.z) else -1))
 				if obj and e.k in DB.WEAPONS:
 					enqueue("equip", obj, 0., .265 * rate)
@@ -1614,19 +1714,26 @@ func play_events(t, attacker, rate):
 				queue_cue({"t": "impact", "z": e.z, "landing": e.k}, landing * rate)
 				floats.append({"z": e.z, "time": tick, "text": g.C[e.k].n, "color": Color("ffea91")})
 			"skill", "effect":
-				var k = e.get("k", -1)
+				var k = e.k if e.t == "effect" else SpellFX.SKILLS[e.race]
 				if k in [13, 14] and mechanisms.has(e.z):
 					var clamp0 = mechanisms[e.z]
 					enqueue("set_trap", clamp0, 0., .224 * rate, {"base": clamp0.scale})
-				tone(3 if k in [15, 16, 24] else 2)
+				if e.t == "skill":
+					sound.say("skill", g.heroes[g.side].race)
+				sound.fx("magic", -4.)
 				show_order(e.z, true, rate)
-				hit_at = .145 * rate
-				queue_cue(
-					{"t": "impact", "z": e.z, "landing": k, "tint": deployment.tint(k).to_html(false)}, hit_at
-				)
+				hit_at = SpellFX.duration(k, g.dist(g.heroes[g.side].z, e.z)) * rate
+				if k in SpellFX.TELEPORT:
+					teleport = k
+				else:
+					if k not in [13, 14]:
+						SpellFX.summon(self, k, e.z, hit_at)
+					queue_cue(
+						{"t": "impact", "z": e.z, "landing": k, "tint": deployment.tint(k).to_html(false)}, hit_at
+					)
 				if e.t == "skill":
 					tell(g.last, 1.5)
-				if k in [13, 14, 22, 23]:
+				if k in [13, 14, 23]:
 					floats.append({"z": e.z, "time": tick, "text": g.C[k].n, "color": GOLD_FX, "label": true})
 				wait = maxf(wait, hit_at + .24 * rate)
 			"hit", "heal":
@@ -1634,14 +1741,14 @@ func play_events(t, attacker, rate):
 					queue_spring(e, springs, hit_at, rate)
 				queue_cue(e, hit_at)
 				wait = maxf(wait, hit_at + (.31 if e.get("dead", false) else .183) * rate)
-	# The two draw events still play their individual health effects. Give
-	# them a single readable number, even when a healing spring also fired.
+	# Our total is on the center crest. Keep the opponent's over their hero.
 	var fatigue = g.fatigue_loss()
-	if fatigue:
+	if g.side == 1 and fatigue:
 		floats.append({"z": g.heroes[g.side].z, "time": tick, "text": "疲劳 −%d" % fatigue, "color": GOLD_FX, "label": true})
 	structure_motion(hit_at, rate)
 	impact.schedule(self, first_cue, first_film, rate)
-	advance_visuals()
+	if t != "arrival":
+		advance_visuals()
 
 
 # A trigger belongs to the actual provider, not every nearby building.
@@ -1704,6 +1811,9 @@ func advance_visuals():
 		var wave = sin(u * PI)
 		match f.kind:
 			"swing":
+				if not f.has("swung") and elapsed >= f.release * (.93 if f.ranged else .58):
+					sound.fx("arrow" if f.ranged else "swing", -3., .78 if f.style in ["axe", "hammer"] else 1.)
+					f.swung = true
 				var mesh = o.get_child(0).get_child(0)
 				var t = elapsed / f.release
 				var recoil = sin(minf(1., t / .74) * PI)
@@ -1720,6 +1830,12 @@ func advance_visuals():
 				Devices.flow(o, tick * 3. if animals else 0., wave)
 				if u >= 1.:
 					o.remove_meta("pouring")
+			"fragments":
+				SpellFX.shatter(f, u)
+			"spell":
+				SpellFX.sample(self, f, u)
+			"blink":
+				SpellFX.blink(f, u)
 			"blessing":
 				o.visible = true
 				o.position = f.start.lerp(f.end, u) + Vector3.UP * .23 * wave
@@ -1813,6 +1929,8 @@ func advance_visuals():
 					o.get_child(0).rotation.z = -.12 * drop
 					o.get_child(1).scale = Vector3.ONE * (1. - .68 * drop)
 				o.rotation.y = (0. if f.building else .21 * wave)
+			"fall":
+				impact.Finale.sample(self, f, u)
 			"wound":
 				if o.get_meta("card") == 12:
 					var struck = o.get_child(0).get_child(0)

@@ -5,6 +5,8 @@ uniform sampler2D mask : filter_nearest;
 uniform float blue_turn=1.0;
 uniform float alert=0.;
 uniform vec2 impact=vec2(-1.);
+uniform sampler2D frost_mask : filter_nearest, repeat_disable;
+uniform int element=-1;
 uniform float age=5.;
 uniform float focus=0.;
 uniform float grid_alpha=0.32;
@@ -28,6 +30,54 @@ float glow(vec2 p,vec2 c,float r) {
 }
 float rand2(vec2 p){
  return fract(sin(dot(p,vec2(47.31,139.215)))*37783.5);
+}
+// Signed distances in tile coordinates, so ice and cracks stay attached to
+// the ground while panning. The models and their shadows occlude these marks.
+float vein(vec2 p, vec2 a, vec2 b){
+ vec2 d=b-a;
+ return length(p-a-d*clamp(dot(p-a,d)/dot(d,d),0.,1.));
+}
+vec3 frost(vec3 base, vec2 p, float team, float grain, float t){
+ float sector=1.04719755;
+ float polar=mod(atan(p.y,p.x+.00001)+sector*.5,sector)-sector*.5;
+ vec2 v=length(p)*vec2(cos(polar),abs(sin(polar)));
+ float stem=vein(v,vec2(0.),vec2(.35,0.));
+ float arm=min(vein(v,vec2(.12,0.),vec2(.219,.076)),vein(v,vec2(.22,0.),vec2(.311,.082)));
+ float rune=1.-smoothstep(.006,.021,min(stem,arm));
+ float dist=max(abs(p.x),abs(p.y));
+ float edge=smoothstep(.334,.49,dist+.033*grain);
+ float gleam=pow(max(0.,sin((p.x+p.y*.64)*16.+t*2.1)),17.);
+ float facets=step(.0,sin(floor(p.x*12.)*1.73+floor(p.y*9.)*.94));
+ vec3 ice=mix(vec3(.035,.246,.56),vec3(.25,.813,.96),.36*grain+.27*facets+.37*gleam);
+ ice=mix(ice,vec3(.82,.99,1.),rune*.97+.16*edge);
+ vec3 rim=team>.75?vec3(.34,.98,1.):vec3(1.,.32,.29);
+ ice=mix(ice,rim,smoothstep(.405,.454,dist));
+ return mix(base,ice,(.71+.24*max(rune,edge))*(1.-smoothstep(.467,.49,dist)));
+}
+vec3 fracture(vec3 base, vec2 p, float time, bool frozen, bool stone){
+ float r=length(p);
+ float extent=stone?1.19:(frozen?.78:.91);
+ float fade=1.-smoothstep(.35,1.21,time);
+ float front=extent*smoothstep(-.04,.29,time);
+ if(r>front || fade<.001) return base;
+ float arc=6.2831853/(stone?10.:7.);
+ float theta=atan(p.y,p.x+.00001)+2.;
+ float ray=floor(theta/arc+.5);
+ float jitter=rand2(vec2(ray,1.));
+ float a=theta-ray*arc+(jitter-.5)*.32;
+ float x=r*cos(a);
+ float y=r*sin(a)+.04*sin(floor(x*13.)*1.56+jitter*7.);
+ float y2=y-max(0.,x-.29)*(.48+jitter*.15);
+ float cut=min(abs(y),abs(y2)*1.73);
+ float width=(stone?.043:.023)*(1.-r/extent*.72);
+ float split_line=1.-smoothstep(width*.17,width+.011,cut);
+ float alpha=fade*(1.-smoothstep(.61,1.,r/front));
+ vec3 core=frozen?vec3(.64,1.,1.):vec3(1.,.39,.052);
+ vec3 wall=frozen?vec3(.075,.36,.79):vec3(.095,.032,.021);
+ vec3 col=mix(base,wall,(stone?.41:.6)*(1.-smoothstep(.1,.75,r)));
+ col=mix(col,wall,split_line);
+ col+=core*(1.-smoothstep(.0,width*.56,cut))*(frozen?.97:exp(-time*3.5));
+ return mix(base,col,alpha);
 }
 void fragment(){
  vec2 uv=UV;
@@ -106,6 +156,11 @@ void fragment(){
   col*=1.-(0.028+0.028*focus)*mod(tile.x+tile.y,2.);
   col=mix(col,biome==3?vec3(.83,.81,1.):vec3(.095,.112,.085),line*a*(1.-.46*edge_fade));
   col=mix(col,vec3(.98,.96,.606),vertex_mark*(.24+focus*.32));
+  float ice=texture(frost_mask,(tile+.5)/9.).r;
+  if(ice>.1) col=frost(col,local-.5,ice,grain,t);
+  if(animated && age<1.22 && (element==15 || element==24 || element==16 || element==59)){
+   col=fracture(col,(coords-impact)/step_size,age,element==16,element==24);
+  }
   vec4 flags=texture(mask,(tile+.5)/9.);
   if(flags.a>.005) {
    float rim=1.-smoothstep(.009,.029,bar);
@@ -121,6 +176,7 @@ void fragment(){
   col*=1.-0.11*penumbra;
  }
  float r=distance(impact,coords);
- if(abs(elevation)<.001) col+=vec3(1.,.67,.28)*exp(-18.*abs(r-age*3.15))*flash*.78;
+ vec3 hue=(element==16 || element==77 || element==22)?vec3(.18,.8,1.):vec3(1.,.67,.28);
+ if(abs(elevation)<.001) col+=hue*exp(-18.*abs(r-age*3.15))*flash*.78;
  ALBEDO=mix(col,vec3(.025,.035,.067),fringe*.68);
 }

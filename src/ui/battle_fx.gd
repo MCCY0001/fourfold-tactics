@@ -8,10 +8,11 @@ var art = ResourceArt.new()
 var empty_at = -10.
 var empty_turn = -1
 var fatigue = 0
-const FLIGHT = .54
-const STAGGER = .12
-const PLAYER_BANNER = 1.32
-const OPPONENT_BANNER = 1.10
+const FATIGUE_DURATION = 2.35
+const FLIGHT = .72
+const STAGGER = .17
+const PLAYER_BANNER = 1.84
+const OPPONENT_BANNER = 1.58
 var started = -10.
 var speed = 1.
 var first = 0
@@ -31,6 +32,8 @@ func start_turn(m, previous_size):
 
 
 func settle():
+	# Dismiss the pop without rearming the warning for this turn.
+	empty_at = -10.
 	started = -10.
 	count = 0
 
@@ -99,25 +102,96 @@ func check_deck(m):
 		empty_turn = g.turn
 		empty_at = m.tick
 		fatigue = g.fatigue_loss()
+		if not fatigue:
+			m.tell("牌库已空，本回合未受疲劳伤害")
 
 
-func deck_warning():
-	return "牌库已空，本回合失去 %d 点生命" % fatigue if fatigue else "牌库已空，本回合未受疲劳伤害"
+func fatigue_duration(m):
+	return m.impact.FATIGUE_HOLD if m.g.winner >= 0 else FATIGUE_DURATION
 
 
-func draw_empty_deck(h):
+func fatigue_active(m):
+	# Keep the reading time independent of fast combat animations.
+	return fatigue > 0 and m.g.side == 0 and empty_turn == m.g.turn and m.tick - empty_at < fatigue_duration(m)
+
+
+func draw_notice(h):
 	var m = h.m
-	var age = m.tick - empty_at
-	if empty_turn != m.g.turn or m.g.side != 0 or age < 0. or age >= 2.8:
+	var damage = fatigue_active(m)
+	if not damage and m.tick >= m.until:
 		return
-	var color = h.RED if fatigue else h.GOLD
-	var scale = .92 + .08 * smoothstep(0., .14, age)
-	h.draw_set_transform(Vector2(800, 104), 0., Vector2.ONE * scale)
-	h.box(Rect2(-201, -24, 402, 48), Color("301826") if fatigue else h.INK, color)
-	h.jewel(Vector2(-179, 0), 6., color)
-	h.jewel(Vector2(179, 0), 6., color)
-	h.mid(deck_warning(), -170, 7, 340, 20, h.CREAM, true)
+	var age = m.tick - (empty_at if damage else m.message_at)
+	var remaining = fatigue_duration(m) - age if damage else m.until - m.tick
+	var enter = smoothstep(0., .12, age)
+	var alpha = smoothstep(0., .24, remaining)
+	var scale = 1.
+	if m.animals:
+		if damage:
+			scale = .62 + .46 * enter - .08 * smoothstep(.12, .26, age)
+		else:
+			scale = .94 + .06 * enter
+	var center = h.size * .5
+	h.draw_set_transform(center, 0., Vector2.ONE * scale)
+	if damage:
+		draw_fatigue(h, age, alpha)
+	else:
+		var width = h.bold.get_string_size(m.message, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
+		notice_frame(h, maxf(148., ceilf(width * .5) + 54.), 33., h.INK, alpha)
+		h.mid(m.message, -width * .5 - 4, 10, width + 8, 28, Color(h.CREAM, alpha))
 	h.draw_set_transform(Vector2.ZERO)
+
+
+func notice_frame(h, x, y, fill, alpha):
+	var r = Rect2(-x, -y, x * 2, y * 2)
+	h.draw_texture_rect(h.shadow_map, r.grow(115.), false, Color(Color("080913"), .92 * alpha))
+	h.Metal.cut(h, r.grow(4.), 18., Color(Color("130e1a"), alpha))
+	h.Metal.cut(h, r, 15., Color(h.GOLD, alpha))
+	h.Metal.cut(h, r.grow(-2.), 14., Color(fill, alpha))
+	for side in [-1, 1]:
+		var strip = Vector2(0, (y - 7) * side)
+		h.draw_line(strip + Vector2.LEFT * (x - 21), strip + Vector2.RIGHT * (x - 21), Color(h.GOLD, .5 * alpha))
+		h.jewel(Vector2((x - 21) * side, 0), 8., Color(h.GOLD, alpha))
+
+
+func draw_fatigue(h, age, alpha):
+	var gold = Color(h.GOLD, alpha)
+	var light = Color(h.CREAM, alpha)
+	var dark = Color(Color("270c20"), alpha)
+	var ruby = Color(Color("c52237"), alpha)
+	var burst = 1. - smoothstep(.1, .52, age) if h.m.animals else 0.
+	# Gilded ribbon tails and sparks radiate from the same point as the life loss.
+	for side in [-1, 1]:
+		var wing = PackedVector2Array()
+		for p in [Vector2(248, -31), Vector2(338, -31), Vector2(306, 0), Vector2(338, 31), Vector2(248, 31)]:
+			wing.append(Vector2(side * p.x, p.y))
+		h.draw_colored_polygon(wing, ruby.darkened(.3))
+		h.draw_polyline(wing, gold, 2., true)
+		for j in [-1, 1]:
+			h.draw_line(Vector2(270 * side, 19 * j), Vector2(307 * side, 19 * j), gold, 2.)
+	if burst > 0.:
+		for i in 26:
+			var ray = Vector2.RIGHT.rotated(i * TAU / 26.)
+			var end = ray * (74. + (1. - burst) * (80 + 18 * (i % 5)))
+			h.draw_line(end - ray * (6. + 35. * burst), end, Color(gold, burst), 3., true)
+			h.draw_circle(end, 3., Color(light, burst))
+	notice_frame(h, 272., 44., Color("4b1221"), alpha)
+	h.mid("牌库已空", -234, 12, 158, 32, light)
+	h.mid("疲劳伤害", 76, 12, 158, 32, light)
+	h.draw_texture_rect(h.shadow_map, Rect2(-142, -142, 284, 284), false, Color(ruby, alpha * .9))
+	h.draw_circle(Vector2.ZERO, 70., dark)
+	h.draw_circle(Vector2.ZERO, 66., gold)
+	h.draw_circle(Vector2.ZERO, 62., dark)
+	h.draw_circle(Vector2.ZERO, 56., ruby.darkened(.45))
+	h.draw_circle(Vector2.ZERO, 56., gold, false, 2., true)
+	var glow = minf(1., .78 + .22 * burst * h.m.profile.flash)
+	h.draw_texture_rect(h.shadow_map, Rect2(-63, -52, 126, 126), false, Color(Color("ff4132"), alpha * glow))
+	for side in [-1, 1]:
+		h.jewel(Vector2(0, 65 * side), 9., gold)
+		h.jewel(Vector2(65 * side, 0), 6., gold)
+	var label = "−%d" % fatigue
+	var point = Vector2(-56, 19)
+	h.draw_string_outline(h.bold, point, label, HORIZONTAL_ALIGNMENT_CENTER, 112, 59, 7, dark)
+	h.draw_string(h.bold, point, label, HORIZONTAL_ALIGNMENT_CENTER, 112, 59, Color(Color.WHITE, alpha))
 
 
 func card_back(h, color):
@@ -184,7 +258,7 @@ func banner_title(m):
 func draw_banner(h):
 	var m = h.m
 	var title = banner_title(m)
-	if title.is_empty():
+	if title.is_empty() or fatigue_active(m):
 		return
 	var own = m.g.side == 0
 	var color = h.BLUE if own else h.RED
@@ -192,8 +266,8 @@ func draw_banner(h):
 	var panel = Color("0c203e") if own else Color("491428")
 	var duration = PLAYER_BANNER if own else OPPONENT_BANNER
 	var age = (m.tick - started) / speed
-	var enter = smoothstep(0., .21, age)
-	var leave = smoothstep(duration - .26, duration, age)
+	var enter = smoothstep(0., .34, age)
+	var leave = smoothstep(duration - .41, duration, age)
 	var alpha = enter * (1. - leave)
 	var center = Vector2(800, 306 + 24 * (1. - enter) - 52 * leave)
 	var size = .84 + .16 * enter + .04 * sin(PI * enter)

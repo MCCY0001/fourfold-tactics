@@ -102,6 +102,7 @@ func play():
 				g.heroes[0].hp = 20
 				key(KEY_1)
 				select_at(37)
+				m._process(m.wait)
 				expect(g.heroes[0].shield, "shield")
 			1:
 				var gun = g.spawn(49, 0, 39)
@@ -125,6 +126,8 @@ func play():
 				key(KEY_1)
 				key(KEY_E)
 				select_at(38)
+				expect(g.heroes[0].hp == 23 and foe.hp == 7, "blood cost before hit")
+				m._process(m.wait)
 				expect(g.heroes[0].hp == 23 and foe.hp == 3, "paid")
 			4:
 				p.hand = [70]
@@ -133,6 +136,7 @@ func play():
 				m.sync()
 				key(KEY_1)
 				select_at(39)
+				m._process(m.wait)
 				expect(orc.rage == 2, "furious")
 			5:
 				p.hand = [71]
@@ -154,11 +158,13 @@ func play():
 					m.wait = 0
 					key(KEY_1)
 					select_at(z)
+					m._process(m.wait)
 				expect(foe.z == 39 and foe.hp == 2 and foe.slow == 1, "frost")
 			7:
 				p.hand = [85]
 				key(KEY_1)
 				select_at(38)
+				m._process(m.wait)
 				expect(foe.curse >= g.turn, "curse")
 		await process_frame
 	print("HERO_INPUT_OK ", n)

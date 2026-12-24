@@ -2,6 +2,8 @@ extends RefCounted
 
 # The miniature is visual only. Battle owns legal cells, costs and real units.
 const D = preload("res://data/cards.gd")
+const SpellFX = preload("res://src/ui/spell_fx.gd")
+const SpellModels = preload("res://src/world/spell_models.gd")
 var ghost: Node3D
 var cell = -1
 var pulses = []
@@ -16,15 +18,7 @@ func clear():
 
 
 func tint(k):
-	if k in [16, 77, 79, 82]:
-		return Color("75eaff")
-	if k in D.TREATMENT or k in [14, 43]:
-		return Color("7effbc")
-	if k in [15, 24, 59, 64]:
-		return Color("ff8953")
-	if k in [22, 71, 75, 85, 88]:
-		return Color("c099ff")
-	return Color("ffdb79")
+	return Color(SpellFX.COLORS.get(k, "ffdb79"))
 
 
 func miniature(m, k):
@@ -37,15 +31,8 @@ func miniature(m, k):
 		mesh = m.model.Sculpt.new()
 		mesh.weapon_preview(k)
 	else:
-		# Floating spell focus, with an elemental core and orbiting fragments.
-		var c = tint(k)
-		m.model.box(0, 0, 0, .31, .31, .31, c.to_html(false), PI / 4.)
-		m.model.box(0, 0, 0, .17, .17, .47, "ffffff", PI / 4.)
-		for i in 6:
-			var a = i * TAU / 6.
-			m.model.box(cos(a) * .36, .13 * sin(2 * a), sin(a) * .36, .085, .085, .085, c.to_html(false), a)
-		mesh = m.model.make()
-		mesh.rotation.x = .55
+		mesh = SpellModels.new(m.model).create(k)
+		mesh.rotation.x = -.53
 	return mesh
 
 
@@ -62,20 +49,47 @@ func update(m, pos):
 		m.world.add_child(ghost)
 	ghost.show()
 	var spell = k in D.SPELLS and k not in [13, 14]
+	var bob = .045 * sin(m.tick * 5.) if m.animals else 0.
 	var lift = .39 if m.handheld else .22
 	if spell or k in D.WEAPONS or cell in m.g.units or cell in m.g.obstacles:
 		lift += .94
-	ghost.position = m.point(cell) + Vector3.UP * (lift + (.045 * sin(m.tick * 5.) if m.animals else 0.))
+	ghost.position = m.point(cell) + Vector3.UP * (lift + bob)
 	ghost.scale = Vector3.ONE * (m.board_scale() if k in D.ARMY or k in D.BUILDINGS else m.spacing.x * .81)
 	if k in D.ARMY and k != 32:
 		ghost.rotation.x = -.205
 	if spell:
-		ghost.rotation.y = m.tick * 2.8 if m.animals else .4
+		var sway = .29 * sin(m.tick * 2.14) if m.animals else .12
+		ghost.rotation.y = m.current_pan.x + sway
+		ghost.scale = Vector3.ONE * minf(1.22, m.spacing.x * .97)
+		# Clear a standing target. On the far rank the crest occupies the
+		# top of the screen, so move the preview beside the reticle instead.
+		var height = 2.08 if cell in m.g.units else 1.27
+		var at = m.point(cell) + Vector3.UP * (height + bob)
+		var screen = m.cam.unproject_position(at)
+		if screen.y < 82. + m.tile.x * .52 or cell - 9 in m.g.units or cell - 18 in m.g.units:
+			var side = 1 if m.board_c[cell].x < 800 else -1
+			if cell + side in m.g.units or cell - 9 + side in m.g.units:
+				side = -side
+			at = m.point(cell) + m.cam.basis.x * (.91 * m.spacing.x * side)
+			at += m.cam.basis.z * 1.61 + m.cam.basis.y * (.19 if screen.y < 82. else .84)
+		ghost.position = at
 
 
 func land(m, z, k, rate):
-	if m.animals:
-		pulses.append({"z": z, "time": m.tick, "speed": rate, "color": tint(k)})
+	if k in D.SPELLS:
+		m.sound.fx(SpellFX.SOUNDS[k], -3., .89 if k in [15, 24, 88] else 1.)
+		var force = SpellFX.QUAKE.get(k, 0.)
+		if force > 0.:
+			m.impact.shake_at = m.tick
+			m.impact.shake_gain = force
+	if not m.animals:
+		return
+	if k in [15, 16, 24]:
+		SpellFX.scatter(m, SpellModels.new(m.model).fragments(k), k, z, rate)
+	var fx = {"z": z, "k": k, "time": m.tick, "speed": rate, "color": tint(k), "side": m.g.side}
+	if k == 77:
+		fx.cells = ([z] + m.g.adj(z)).filter(func(n): return n in m.g.ice)
+	pulses.append(fx)
 
 
 func draw(h):
@@ -96,11 +110,16 @@ func draw(h):
 			for sign0 in [-1, 1]:
 				var v = Vector2(10, sign0 * 10)
 				h.draw_line(p - v, p + v, ink, 4., true)
+	SpellFX.draw(h, ghost, cell)
 	for i in range(pulses.size() - 1, -1, -1):
 		var fx = pulses[i]
-		var t = (m.tick - fx.time) / (.42 * fx.speed)
+		var length = .68 if fx.k in D.SPELLS else .42
+		var t = (m.tick - fx.time) / (length * fx.speed)
 		if t >= 1.:
 			pulses.remove_at(i)
+			continue
+		if fx.k in D.SPELLS:
+			SpellFX.pulse(h, fx, t)
 			continue
 		var p = m.board_c[fx.z]
 		var r = m.tile.x * (.14 + .54 * (1. - pow(1. - t, 3.)))

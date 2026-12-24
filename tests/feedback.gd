@@ -146,6 +146,7 @@ func check_history():
 	g.players[0].pile = [4, 5]
 	pass_turn()
 	check(m.feedback.fatigue == 0 and m.feedback.empty_turn == g.turn, "last draw does not hurt")
+	check(not m.feedback.fatigue_active(m) and "未受疲劳伤害" in m.message, "zero is informational")
 	m.wait = 0.
 	m.command("hit", 37, 38)
 	check(record.entries.back().delta == 0 and record.entries.back().verb == "攻击", "blocked hit")
@@ -155,15 +156,92 @@ func check_history():
 		pass_turn()
 		check(m.feedback.fatigue == amount and m.feedback.empty_turn == g.turn, "fatigue sum per turn")
 		check(record.entries.back().delta == -amount and record.entries.back().side == 0, "one fatigue row")
+		check(m.feedback.fatigue_active(m), "fatigue takes center")
+		m._process(1.)
+		check(m.hud.preview_at(m.hud.card_rect(0).get_center()).is_empty(), "hover cannot hide fatigue")
+		m._process(1.6)
+		check(not m.feedback.fatigue_active(m), "fatigue pops once then fades")
 	pass_turn()
 	g.heroes[0].hp = 2
 	pass_turn()
 	check(g.winner == 1 and g.fatigue_loss() == 2 and record.entries.back().delta == -2, "lethal fatigue cap")
+	check(m.feedback.fatigue_active(m) and m.wait > 2., "lethal draw shows actual total before finale")
+	m._process(1.24)
+	check(not m.feedback.fatigue_active(m) and m.wait > 0. and m.retired.size() == 1, "no result during fall")
+	m._process(2.5)
+	check(m.wait == 0. and m.retired.is_empty(), "lethal fatigue reaches result")
 	m.start(67, 0)
 	for k in m.DB.WEAPONS:
 		var preview = m.deployment.miniature(m, k)
 		check(preview.joints.has("grip") and preview.transform.is_finite() and preview.basis.x.length() < .01, "3D drag preview")
 		preview.free()
+
+
+func check_auto_attacks():
+	m.start(67, 0)
+	m._process(2.)
+	var g = m.g
+	for k in m.DB.ARMY:
+		var u = g.spawn(k, 0, 38)
+		u.ap = m.DB.CARDS[k].ap
+		var z = 39 + g.weapon(u).r
+		if z != 43:
+			g.spawn(4, 1, z)
+		m.select_unit(38)
+		if u.ap >= 2:
+			check(m.approaches.get(z) == 39 and z in m.marks, "army step into range " + str(k))
+			var preview = g.simulate("hit", 38, z, false, -1, 39)
+			check(preview.size() >= 2 and preview[0].t == "walk" and u.used == 0, "army preview " + str(k))
+		else:
+			check(z not in m.marks, "reserve attack point " + str(k))
+		g.units.erase(38)
+		if z != 43:
+			g.units.erase(z)
+	for k in m.DB.BUILDINGS:
+		var structure = g.spawn(k, 0, 40)
+		structure.ap = m.DB.CARDS[k].ap
+		m.select_unit(40)
+		check(m.approaches.is_empty() and m.marks == g.strikes(structure), "fixed defense " + str(k))
+		g.units.erase(40)
+	var cat = g.spawn(32, 0, 38)
+	cat.ap = 2
+	var target = g.spawn(4, 1, 39)
+	m.select_unit(38)
+	check(39 in m.approaches and g.dist(m.approaches[39], 39) == 2, "catapult backs out of minimum range")
+	g.units.erase(38)
+	g.units.erase(39)
+	var archer = g.spawn(5, 0, 39)
+	archer.ap = 2
+	archer.hp = 1
+	g.traps[40] = {"s": 1, "k": 13}
+	m.select_unit(39)
+	check(43 not in m.marks and 40 in g.traps, "soldier survives preview of lethal mine")
+	g.traps.clear()
+	m.sync()
+	m.select_unit(39)
+	click(m.board_c[43], MOUSE_BUTTON_LEFT)
+	check(archer.z == 40 and archer.ap == 1 and m.queued_hit.get("actor") == archer.id, "click moves archer")
+	m._process(.8)
+	check(archer.used == 1 and g.heroes[1].hp == 23 and m.queued_hit.is_empty(), "automatic arrow")
+	m._process(1.)
+	check(g.heroes[1].hp == 23 and g.heroes[0].ap == 3, "archer acts once, hero untouched")
+	var tower = g.spawn(10, 0, 42)
+	tower.ap = 1
+	m.sync()
+	m.select_unit(42)
+	click(m.board_c[43], MOUSE_BUTTON_LEFT)
+	check(tower.z == 42 and tower.used == 1 and g.heroes[1].hp == 21, "one click tower shot")
+	m.start(67, 0)
+	var soldier = g.spawn(4, 0, 38)
+	soldier.ap = 2
+	target = g.spawn(4, 1, 40)
+	m.sync()
+	m.select_unit(38)
+	m.attack_target(40)
+	var replacement = g.spawn(4, 1, 40)
+	m.sync()
+	m._process(.9)
+	check(soldier.z == 39 and not soldier.used and replacement.hp == 7, "no retargeting")
 
 
 func run():
@@ -183,7 +261,7 @@ func run():
 	var hero = g.heroes[0]
 	check(fx.banner_title(m) == "你的回合", "opening banner")
 	check(fx.first == 0 and fx.count == 4, "initial deal")
-	check(fx.progress(.3, 0) > fx.progress(.3, 1) and fx.progress(1.1, 3) == 1., "staggered flight")
+	check(fx.progress(.3, 0) > fx.progress(.3, 1) and fx.progress(1.1, 3) < 1. and fx.progress(1.4, 3) == 1., "staggered flight")
 	check(fx.brightness(0, 0, 3, .1) > fx.brightness(0, 2, 3, .1), "fills in order")
 	m._process(1.5)
 	var enemy = g.spawn(4, 1, 38)
@@ -227,8 +305,8 @@ func run():
 	check(fx.brightness(hero.id, 2, hero.ap, m.tick + .6) == 1., "AP restored")
 	m.haste = true
 	pass_turn()
-	check(fx.banner_title(m) == "对方回合" and m.wait < .64, "fast opponent banner")
-	check(fx.count == 2 and fx.progress(m.tick + .4, fx.first + 1) == 1., "opponent fast deal")
+	check(fx.banner_title(m) == "对方回合" and is_equal_approx(m.wait, fx.OPPONENT_BANNER * .46), "fast opponent banner")
+	check(fx.count == 2 and fx.progress(m.tick + .47, fx.first + 1) == 1., "opponent fast deal")
 	p.hand = [4, 4, 4, 4, 4, 4, 4]
 	pass_turn()
 	check(p.hand.size() == 8 and fx.count == 1 and fx.first == 7, "overflow")
@@ -281,5 +359,6 @@ func run():
 	check(m.history.entries.size() == 3 and m.history.entries[1].delta == 2, "two heals and fatigue")
 	check_history()
 	check_controls()
+	check_auto_attacks()
 	print("FEEDBACK_OK " if failures == 0 else "FAIL feedback ", count, " ERRORS ", failures)
 	quit(int(failures > 0))

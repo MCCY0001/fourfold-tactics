@@ -563,6 +563,20 @@ func turn_step(twist):
 	set_hands(rest.translated(shift), free.translated(-shift))
 
 
+func defeat_pose(recoil, buckle, fall_back):
+	wincing = true
+	emote(buckle, 0., 0., recoil)
+	breathe(Vector3(0., 4. * recoil - 13. * buckle, -6. * recoil))
+	head_pose(.34 * buckle - .23 * recoil, -.21 * fall_back, .13 * buckle)
+	for side in [-1, 1]:
+		turn("leg" + str(side), Vector3.BACK, side * .52 * buckle, Vector3.ONE)
+		curl_fingers(side, .6 * recoil)
+	turn("cape", Vector3.RIGHT, -.35 * fall_back, Vector3.ONE)
+	turn("tail", Vector3.UP, .48 * buckle, Vector3.ONE)
+	var sink = Vector3(0., 11. * recoil - 32. * buckle, -12. * recoil)
+	set_hands(rest.translated(sink), free.translated(sink + Vector3.LEFT * 15. * buckle))
+
+
 func hurt(u, heavy):
 	if expression == null:
 		return
@@ -619,6 +633,27 @@ func set_hands(a, b, draw = 0., after = -1., aim = 0.):
 	return release
 
 
+# Model-space emitter on the fitted weapon, shared with blade trajectory sampling.
+func weapon_tip():
+	match rig_id:
+		6: return Vector3(-63, 287, 236)
+		30: return Vector3(56, 130, 0)
+		47: return Vector3(40, 99, 0)
+		67: return Vector3(51, 96, 0)
+		84: return Vector3.DOWN * 159.
+	match weapon:
+		18, 36: return Vector3(101, 103, 0)
+		17: return Vector3.UP * 214.
+		39: return Vector3.UP * 178.
+		3, 37: return Vector3(68, 137, 0)
+		19, 34: return Vector3(57, 124, 0)
+		2, 38: return Vector3(-22, 159, 0)
+		1, 35: return Vector3(0, 10, 0)
+		20: return Vector3(0, 14, 124)
+		41: return Vector3(0, 0, 20)
+	return Vector3.UP * 183.
+
+
 func action(rot, wrist, wind, cut, settle, draw, after, face, sample):
 	if rig_id == 6:
 		var socket = Vector3(-63, 209, 39)
@@ -636,23 +671,57 @@ func action(rot, wrist, wind, cut, settle, draw, after, face, sample):
 	var reach = AXES.transposed() * wrist / SCALE
 	var a = Transform3D(delta * rest.basis, rest.origin + reach)
 	var b = free
-	if weapon in HEAVY:
-		# Keep the head clear of the face and the lower hand on the haft.
-		var arc = Basis(Vector3.RIGHT, -.49 * wind + 1.21 * cut)
-		var plane = Basis(Vector3.BACK, -.29 * wind + .28 * cut)
-		a.basis = arc * plane * rest.basis
-		a.origin = rest.origin + Vector3(4 * wind, 56 * wind - 17 * cut, 14 * wind + 24 * cut)
+	if weapon in [18, 36]:
+		# Sweep the blade around the shoulder and pull the hook past the target.
+		# +Y along the haft, +Z toward the opponent in sculpt space.
+		var hook = 1. if weapon == 18 else .76
+		var yaw = hook * (1.24 * wind - .53 * cut - .82 * settle)
+		var roll = 1.17 * wind + 1.54 * cut + .41 * settle
+		a.basis = Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, roll) * rest.basis
+		a.origin += Vector3(17 * wind - 66 * cut - 17 * settle, 36 * wind - 8 * cut, -63 * wind + 36 * cut)
+	elif weapon == 39:
+		# Both hands extend the halberd in line, never over the head.
+		a.origin += Vector3(-8 * cut, -14 * wind + 8 * cut, -48 * wind + 30 * cut)
+		a.basis = rest.basis.slerp(Basis(Vector3.RIGHT, 1.53), face)
+	elif weapon in HEAVY:
+		var hammer = weapon in [19, 34]
+		var overhead = Basis(Vector3.RIGHT, -.53 if hammer else -.78) * Basis(Vector3.BACK, -.49)
+		var impact = Basis(Vector3.RIGHT, 1.49 if hammer else 1.41) * Basis(Vector3.BACK, -.21)
+		a.basis = rest.basis.slerp(overhead, wind).slerp(impact, cut)
+		a.origin += Vector3(10 * wind - 13 * cut, 79 * wind - 19 * cut, -31 * wind + 28 * cut)
+		a.basis = Basis(Vector3.RIGHT, .16 * settle) * a.basis
 	elif rig_id == 84:
 		# Strike with the metal end of a shovel whose handle is above the hand.
 		a.origin = rest.origin + Vector3(3 * wind, 24 * wind + 14 * cut, -13 * wind + 22 * cut)
 		a.basis = Basis(Vector3.RIGHT, -1.64 * wind - .43 * cut) * rest.basis
 		b.origin.z -= 13. * cut
 	elif weapon in BOW:
+		var extension = smoothstep(.0, .82, draw)
 		a.basis = rest.basis.slerp(Basis(Vector3.UP, -PI * .5), face)
-		a.origin = rest.origin.lerp(Vector3(10, 169, 132), face)
+		a.origin = rest.origin.lerp(Vector3(10, 165, 114 + 18 * extension), face)
+		a.origin += Vector3(0., 6. * settle, -8. * settle)
+	elif weapon == 20:
+		a.origin += Vector3(-17. * face, 31. * face - 19. * settle, 10. * face - 27. * settle)
+		a.basis = Basis(Vector3.RIGHT, -.12 * wind + .31 * settle) * rest.basis
 	elif weapon in TWIN:
-		b.basis = Basis(Vector3.RIGHT, -.52 * wind + .84 * settle) * free.basis
-		b.origin += Vector3(-6 * cut, 24 * settle, 17 * settle)
+		# Cross both edges through the target, then open the elbows again.
+		var arc = 1.12 if weapon == 38 else .92
+		a.basis = Basis(Vector3.UP, .51 * wind - .77 * cut) * Basis(Vector3.RIGHT, 1.16 * cut - .49 * wind) * rest.basis
+		b.basis = Basis(Vector3.UP, -.42 * wind + .78 * cut) * Basis(Vector3.RIGHT, arc * cut - .55 * wind) * free.basis
+		a.origin += Vector3(14 * wind - 48 * cut, 33 * wind + 26 * cut, -42 * wind + 33 * cut)
+		b.origin += Vector3(-9 * wind + 48 * cut, 26 * wind + 14 * cut, -38 * wind + 34 * cut)
+	elif weapon in [0, 33, 45, 46]:
+		var diagonal = .92 if weapon == 33 else .57
+		var chop = Basis(Vector3.UP, -diagonal * .46) * Basis(Vector3.RIGHT, 1.54)
+		a.basis = (Basis(Vector3.RIGHT, -.73 * wind) * rest.basis).slerp(chop, cut)
+		a.origin += Vector3(9 * wind - 38 * cut, 45 * wind - 12 * cut - 19 * settle, -41 * wind + 30 * cut)
+	elif weapon == 17:
+		a.origin += Vector3(-26 * face, 11 * wind, -47 * wind + 31 * cut)
+		a.basis = rest.basis.slerp(Basis(Vector3.RIGHT, 1.54), face)
+	elif weapon in [40, 42, 44]:
+		a.origin += Vector3(-19 * face, 46 * wind + 7 * cut, -24 * wind + 23 * cut)
+		a.basis = Basis(Vector3.RIGHT, -.47 * wind + .96 * cut) * rest.basis
+		b.origin += Vector3(-12 * wind, 31 * wind, 38 * cut)
 	elif weapon == -1:
 		# Close the fingers through wind-up, then lead with the knuckles.
 		a.origin = rest.origin.lerp(Vector3(rest.origin.x - 11., rest.origin.y + 52., 52.), wind)
@@ -668,16 +737,7 @@ func action(rot, wrist, wind, cut, settle, draw, after, face, sample):
 	if relaxed[-1] and weapon >= 0:
 		b = swing_hand(-1, .59 * wind - .68 * cut, .45 * wind - .74 * cut, 18. * wind + 13. * cut + 5. * settle)
 	if sample:
-		var end = Vector3(0, 183, 0)
-		if weapon in HEAVY:
-			end = Vector3(73, 112, 0)
-		elif weapon in TWIN:
-			end = Vector3(-22, 159, 0)
-		elif rig_id == 84:
-			end = Vector3.DOWN * 160.
-		elif weapon in [36, 18]:
-			end = Vector3(109, 100, 0)
-		return to_global(a * end)
+		return to_global(a * weapon_tip())
 	hitting = true
 	if not wincing:
 		breathe(Vector3(0, 2. * wind - 1.6 * cut, 2.4 * cut))

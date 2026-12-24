@@ -1,30 +1,47 @@
 extends RefCounted
 
 const LINES = [
-	"王旗未倒，跟我冲锋！",
-	"想过这道墙？先问问我的锤子。",
-	"风已经告诉我，你在哪里。",
-	"要赢，就得押上点什么。",
-	"都跟紧了，一个也别落下！",
-	"猜猜看，哪个才是我？",
-	"冰川以北，寸步不让。",
-	"听，风里有人喊你的名字。"
+	"跟我冲锋！",
+	"铜锤在此，谁来试试我的手艺？",
+	"我的箭不会偏。",
+	"跪下，我赐你一线生机。",
+	"跟紧我，杀出一条路！",
+	"猜猜看，哪一个才是我呀？",
+	"北境之上，唯我为王。",
+	"别怕，黑夜会记住你的名字。"
 ]
 const ARRIVAL = 3.85
 const DURATION = 4.25
 var active = false
 var age = 0.
+var speaker = -1
 
 
 func begin(m):
 	active = true
 	age = 0.
+	speaker = -1
 	m.feedback.settle()
 	for hero in m.g.heroes:
 		m.bodies[hero.id].hide()
 
 
 func advance(m, delta):
+	# Hold the portraits while each actual recording plays. A mirrored
+	# match needs only one reading. Skipping always stops the current line.
+	if age >= .65 and age < 2.65 and not m.quiet and m.profile.volume > 0 and m.sound.speech:
+		if not m.sound.speech.playing:
+			if speaker == -1:
+				speaker = 1
+				m.sound.say("intro", m.g.heroes[1].race)
+			elif speaker == 1 and m.g.heroes[0].race != m.g.heroes[1].race:
+				speaker = 0
+				m.sound.say("intro", m.g.heroes[0].race)
+			else:
+				speaker = -2
+		if speaker >= 0:
+			age = minf(2.55, age + delta)
+			return
 	age += delta * (1.5 if m.haste else 1.)
 	if age >= ARRIVAL:
 		var t = smoothstep(ARRIVAL, DURATION, age)
@@ -40,6 +57,7 @@ func finish(m):
 	if not active:
 		return
 	active = false
+	m.sound.stop_voice()
 	for hero in m.g.heroes:
 		var body = m.bodies[hero.id]
 		body.show()
@@ -83,7 +101,7 @@ func draw(h):
 			h.mid(("敌方" if enemy else "我方") + "    /    " + spec.race + "    ·    " + spec.role, text_x, -62, 510, 21, accent)
 			h.mid(spec.name, text_x, 9, 510, 54, h.CREAM)
 			var opacity = smoothstep(delay + .35, delay + .61, age)
-			h.mid("「" + LINES[hero.race] + "」", text_x, 78, 510, 26, Color(Color.WHITE, opacity))
+			h.mid("「" + LINES[hero.race] + "」", text_x, 78, 510, 26, Color(h.GOLD if side == speaker else Color.WHITE, opacity))
 			h.box(Rect2(-144, -144, 288, 288), h.INK, h.GOLD)
 			h.art(200 + hero.race, Rect2(-133, -133, 266, 266))
 			h.draw_set_transform(Vector2.ZERO)

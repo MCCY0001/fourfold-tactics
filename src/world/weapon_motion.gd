@@ -22,19 +22,19 @@ const ARMAMENT = {
 }
 # Contact (or release), then recovery, in seconds. Gameplay still resolves once.
 const BEATS = {
-	"sword": Vector2(.149, .204),
-	"axe": Vector2(.225, .258),
-	"hammer": Vector2(.233, .268),
-	"bow": Vector2(.248, .198),
-	"crossbow": Vector2(.159, .265),
-	"twin": Vector2(.143, .226),
-	"lance": Vector2(.178, .204),
-	"scythe": Vector2(.208, .235),
-	"cast": Vector2(.204, .21),
-	"bash": Vector2(.142, .18),
-	"siege": Vector2(.195, .183),
-	"tower": Vector2(.114, .183),
-	"dive": Vector2(.189, .216)
+	"sword": Vector2(.236, .262),
+	"axe": Vector2(.373, .287),
+	"hammer": Vector2(.351, .301),
+	"bow": Vector2(.36, .253),
+	"crossbow": Vector2(.249, .346),
+	"twin": Vector2(.224, .294),
+	"lance": Vector2(.278, .269),
+	"scythe": Vector2(.316, .289),
+	"cast": Vector2(.303, .273),
+	"bash": Vector2(.224, .24),
+	"siege": Vector2(.31, .248),
+	"tower": Vector2(.191, .24),
+	"dive": Vector2(.28, .273)
 }
 
 
@@ -45,7 +45,7 @@ static func family(k, w):
 		4, 50, 66, 78, 12:
 			if w < 0:
 				return "bash"
-		6:
+		6, 31:
 			return "lance"
 		8, 82, 87:
 			return "cast"
@@ -66,18 +66,26 @@ static func family(k, w):
 			return "twin"
 		17, 39:
 			return "lance"
-		18:
+		18, 36:
 			return "scythe"
 		40:
 			return "cast"
-		0, 33, 36:
+		0, 33:
 			return "sword"
 	return "tower"
 
 
 static func timing(style, w):
-	# The single-use siege axe has a short chop so break remains easy to follow.
-	return Vector2(.155, .225) if w == 3 else BEATS[style]
+	# Small differences within a family give each weapon its own windup and recovery.
+	match w:
+		3: return Vector2(.342, .287)
+		33: return Vector2(.213, .236)
+		34: return Vector2(.309, .28)
+		35: return Vector2(.39, .268)
+		36: return Vector2(.28, .269)
+		38: return Vector2(.21, .27)
+		39: return Vector2(.243, .265)
+	return BEATS[style]
 
 
 static func pose_group(mesh, joint, rot, shift):
@@ -141,7 +149,7 @@ static func blade_path(model, f):
 		return
 	var pivot = f.body.get_child(0)
 	var mesh = pivot.get_child(0)
-	if not mesh.get_meta("parts").has("grip"):
+	if not mesh.get_meta("parts").has("grip") and not mesh.has_meta("sculpt"):
 		return
 	var rest = pivot.transform
 	var positions = PackedVector3Array()
@@ -204,6 +212,9 @@ static func animate(model, f, elapsed, tip_only = false):
 			lift = .043 * cut
 			stride = .51 * cut - .13 * wind
 		"axe", "hammer":
+			# Lift, hold the head overhead, then accelerate into the contact frame.
+			wind = smoothstep(.02, .47, aim) * (1. - smoothstep(.58, 1., aim))
+			cut = pow(smoothstep(.55, 1., aim), 1.36) * (1. - smoothstep(.13, 1., after))
 			var mallet = style == "hammer"
 			var plunge = pow(cut, 1.55)
 			angle = (1.36 if mallet else 1.62) * wind - (.94 if mallet else 1.11) * plunge - .19 * recoil
@@ -241,11 +252,14 @@ static func animate(model, f, elapsed, tip_only = false):
 			reach = .311 * cut - .079 * wind + .105 * settle
 			stride = .48 * cut
 		"scythe":
-			angle = .91 * wind - 1.31 * cut
-			twist = -.84 * wind + .84 * cut
-			roll = 1.04 * cut
-			reach = .22 * cut - .06 * wind
-			wrist.y = .142 * face
+			wind = smoothstep(.0, .46, aim) * (1. - smoothstep(.54, 1., aim))
+			cut = smoothstep(.54, 1., aim) * (1. - smoothstep(.25, 1., after))
+			twist = .48 * wind - .31 * cut - .36 * settle
+			stride = .52 * cut - .21 * wind
+			angle = .52 * wind - 1.44 * cut
+			roll = 1.16 * cut
+			reach = .29 * cut - .09 * wind
+			lift = .032 * wind - .064 * cut
 		"cast":
 			angle = .522 * wind - .41 * cut
 			wrist.y = .157 * face

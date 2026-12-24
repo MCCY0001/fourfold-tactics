@@ -35,6 +35,7 @@ var heroes = []
 var players = []
 var serial = 0
 var events = []
+var pending_magic = {}
 # Display-only source IDs, never consulted by rules or predictions. Record
 # the provider before a hit, movement or turn change can remove its target.
 var active_structures = {}
@@ -95,6 +96,7 @@ func reset(deck_a, deck_b, number, layout = 0, scene = 0, custom = [], fast = fa
 	units = {}
 	heroes = []
 	events = []
+	pending_magic = {}
 	active_structures.clear()
 	last = ""
 	for s in 2:
@@ -390,27 +392,30 @@ func strikes(u):
 	return out
 
 
-# Only the selected hero can combine movement and an attack. The existing
-# combat rules decide range, straight-line weapons and remaining attacks.
-func hero_approaches(u, paths, direct):
+# Use the same movement and targeting rules as two manual commands.
+# Fixed defenses have no paths, so they only offer their direct shots.
+func attack_approaches(u, paths, direct, plus = false):
 	var plans = {}
-	if u.k != 12 or u.ap < 2 or u.exhaust or u.used >= (2 if u.w in [2, 38] else 1):
+	if paths.is_empty() or u.ap < 2 or u.exhaust or u.used >= (2 if u.w in [2, 38] else 1):
 		return plans
 	var costs = {}
 	for dst in paths:
-		var cost = paths[dst].size() + int(dst in ice and ice[dst].s != u.s)
+		var cost = paths[dst].size() + int(u.k not in FLY and dst in ice and ice[dst].s != u.s)
 		if cost >= u.ap:
 			continue
 		var probe = u.duplicate()
 		probe.z = dst
 		probe.ap -= cost
 		var threatened = dst in traps and traps[dst].s != u.s
-		if threatened:
-			# A snare or lethal mine can prevent the promised attack.
+		if threatened or plus:
+			# A mine can remove a soldier without ending the game. Moving away
+			# from a workshop can also make the requested overload unavailable.
 			var test = preview_copy()
-			if not test.act("walk", u.z, dst) or test.winner >= 0:
+			if not test.act("walk", u.z, dst) or test.winner >= 0 or dst not in test.units:
 				continue
 			probe = test.units[dst]
+			if plus and test.alt_name(probe) == "":
+				continue
 		for target in strikes(probe):
 			if target in direct:
 				continue
@@ -558,7 +563,7 @@ func skill_preview(s, z):
 	return hits
 
 
-func cast_skill(z):
+func cast_skill(z, staged = false):
 	if z not in skill_targets(side):
 		return false
 	var p = players[side]
@@ -568,6 +573,19 @@ func cast_skill(z):
 	hero.ready = p.round + 2
 	last = H.ALL[r].name + " · " + H.ALL[r].skill
 	events.append({"t": "skill", "z": z, "race": r})
+	if r == 3:
+		paid = true
+		hit(hero.z, 2, true, "血契")
+	if staged and r in [2, 3, 6, 7]:
+		pending_magic = {"t": "skill", "z": z}
+	else:
+		resolve_skill(z)
+	return true
+
+
+func resolve_skill(z):
+	var hero = heroes[side]
+	var r = hero.race
 	match r:
 		0:
 			heal(units[z], 4)
@@ -578,9 +596,6 @@ func cast_skill(z):
 		5:
 			move_to(hero, z, [z])
 		_:
-			if r == 3:
-				paid = true
-				hit(hero.z, 2, true, "血契")
 			if r == 7:
 				units[z].slow = 2
 			var area = skill_preview(side, z)
@@ -596,12 +611,45 @@ func cast_skill(z):
 			else:
 				for n in area:
 					hit(n, area[n])
-	return true
 
 
-# All commands enter here. Previews never call this method.
-func act(t, a = -1, z = -1, plus = false, choice = -1):
-	if winner != -1:
+# A live cast reserves its cost immediately. Until the contact frame no other
+# action can change the target. AI search and previews resolve in one call.
+func finish_magic():
+	var cast = pending_magic
+	pending_magic = {}
+	if cast.is_empty():
+		return
+	if cast.t == "skill":
+		resolve_skill(cast.z)
+	else:
+		resolve_spell(cast.k, cast.z, cast.plus, cast.choice)
+
+
+func resolve_spell(k, z, plus, choice):
+	if k >= 41:
+		class_magic(k, z, plus, choice)
+	elif k == 21:
+		heal(units[z], 5)
+	elif k == 22:
+		move_to(heroes[side], z, [z])
+	elif k == 23:
+		var u = units[z]
+		var extra = mini(mini(2, u.spent), C[u.k].ap - u.ap)
+		u.spent -= extra
+		u.ap += extra
+	elif k in [15, 16, 24]:
+		var damage_map = bomb_preview(k, z)
+		if k == 16:
+			units[z].slow = 2
+		for n in damage_map:
+			hit(n, damage_map[n])
+	else:
+		traps[z] = {"s": side, "k": k}
+
+
+func act(t, a = -1, z = -1, plus = false, choice = -1, staged = false):
+	if winner != -1 or not pending_magic.is_empty():
 		return false
 	var p = players[side]
 	events = []
@@ -624,7 +672,7 @@ func act(t, a = -1, z = -1, plus = false, choice = -1):
 		if z not in skill_targets(side):
 			return false
 		steps.clear()
-		return cast_skill(z)
+		return cast_skill(z, staged)
 	if t == "card":
 		if a < 0 or a >= p.hand.size():
 			return false
@@ -645,26 +693,10 @@ func act(t, a = -1, z = -1, plus = false, choice = -1):
 		if k in DB.SPELLS:
 			events.append({"t": "effect", "k": k, "z": z})
 			last = C[k].n + " · " + ("施放" if k >= 15 else "布设")
-			if k >= 41:
-				class_magic(k, z, plus, choice)
-			elif k == 21:
-				heal(units[z], 5)
-			elif k == 22:
-				var hero = heroes[side]
-				move_to(hero, z, [z])
-			elif k == 23:
-				var u = units[z]
-				var extra = mini(mini(2, u.spent), C[u.k].ap - u.ap)
-				u.spent -= extra
-				u.ap += extra
-			elif k in [15, 16, 24]:
-				var damage_map = bomb_preview(k, z)
-				if k == 16:
-					units[z].slow = 2
-				for n in damage_map:
-					hit(n, damage_map[n])
+			if staged and k not in [13, 14, 22, 71, 75]:
+				pending_magic = {"t": "card", "k": k, "z": z, "plus": plus, "choice": choice}
 			else:
-				traps[z] = {"s": side, "k": k}
+				resolve_spell(k, z, plus, choice)
 			return true
 		if k in DB.WEAPONS:
 			heroes[side].w = k

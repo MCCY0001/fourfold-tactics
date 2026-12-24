@@ -40,6 +40,93 @@ func hits():
 	return m.trace.filter(func(e): return e[0] == "hit").map(func(e): return [e[1], e[2]])
 
 
+func prepare_spell(k):
+	m.profile.hero = maxi(0, int((k - 41) / 6.))
+	m.deck = 4 + m.profile.hero * 2
+	reset()
+	if k in [15, 16, 53, 57, 59, 79, 85, 88]:
+		g.spawn(4, 1, 39)
+	elif k in [24, 48, 52]:
+		var tower = g.spawn(10, int(k == 24), 39)
+		tower.ap = 1
+		tower.hp -= 2
+	elif k not in [13, 14, 22, 77]:
+		var ally = g.spawn(4, 0, 39)
+		ally.ap = 1
+		ally.spent = 1
+		ally.hp -= 2
+	g.players[0].hand = [k]
+	m.sync()
+
+
+func spells():
+	var gpu = DisplayServer.get_name() != "headless"
+	for fast in [false, true]:
+		m.haste = fast
+		m.animals = true
+		var seen = {}
+		for k in D.SPELLS:
+			prepare_spell(k)
+			var tag = D.CARDS[k].n
+			var p = g.players[0]
+			m.pick_card(0)
+			m.drag_position = m.board_c[39]
+			m.dragging = true
+			m.deployment.update(m, m.drag_position)
+			var prop = m.deployment.ghost.get_child(0)
+			var mm = prop.multimesh
+			var count = mm.instance_count
+			check(count > 7 and prop.transform.is_finite(), "sculpt " + tag)
+			if gpu:
+				var matrices = []
+				for j in count:
+					matrices.append(mm.get_instance_transform(j))
+				seen[hash(matrices)] = true
+			check(39 in m.aim and p.hand == [k] and p.energy == 10, "drag " + tag)
+			var choice = 40 if k in [71, 75] else -1
+			var expected = g.preview_copy()
+			check(expected.act("card", 0, 39, false, choice), "preview " + tag)
+			m.command("card", 0, 39, false, choice)
+			check(not m.deployment.ghost and p.hand.is_empty(), "drop " + tag)
+			var spell = m.films.filter(func(f): return f.kind == "spell")
+			var blink = m.films.filter(func(f): return f.kind == "blink")
+			if k in [13, 14]:
+				check(m.mechanisms[39].multimesh.instance_count == count, "mechanism " + tag)
+			else:
+				check(spell.size() >= 1 and spell[0].body.multimesh.instance_count == count, "matching cast " + tag)
+			var span = m.SpellFX.duration(k, 2) * (.46 if fast else 1.)
+			if k in m.SpellFX.TELEPORT:
+				advance(span * .54)
+				check(blink.size() == 1 and not blink[0].body.visible, "disappear " + tag)
+				advance(span * .46 + .01)
+				check(blink[0].body.visible and blink[0].body.position == blink[0].end, "reappear " + tag)
+			else:
+				advance(span - .008)
+				check(hits().is_empty(), "no early damage " + tag)
+				if k in m.SpellFX.FLYING:
+					check(g.units.has(39) and not g.pending_magic.is_empty(), "in flight " + tag)
+				advance(.016)
+			check(m.deployment.pulses.any(func(f): return f.k == k), "effect " + tag)
+			check(g.units == expected.units and g.ice == expected.ice and g.traps == expected.traps, "resolution " + tag)
+			if k == 43:
+				check(m.bodies[g.units[39].id].has_node("Ward"), "shield shell")
+			if k in [15, 16, 24]:
+				check(m.films.any(func(f): return f.kind == "fragments"), "3D shatter " + tag)
+				check(m.impact.shake_at > 0. and m.impact.offset(m.tick, 0) == Vector2.ZERO, "shake option")
+			advance(1.26)
+			check(m.films.is_empty() and m.cues.is_empty() and g.pending_magic.is_empty(), "cleanup " + tag)
+			await process_frame
+		if gpu:
+			check(seen.size() == D.SPELLS.size(), "24 distinct silhouettes")
+	prepare_spell(15)
+	m.command("card", 0, 39)
+	advance(.12)
+	reset()
+	advance(1.)
+	check(m.films.is_empty() and g.pending_magic.is_empty() and hits().is_empty(), "cancel cast on restart")
+	check(m.SpellFX.duration(16, 3) > m.SpellFX.duration(16, 1), "distance changes flight time")
+
+
 func run():
 	m = load("res://main.tscn").instantiate()
 	root.add_child(m)
@@ -104,7 +191,7 @@ func run():
 		check(
 			m.bodies[h.id].get_meta("weapon") == 3 and h.w == -1 and hits().is_empty(), "last swing equipped"
 		)
-		advance(.16 * rate)
+		advance(m.Motion.timing("axe", 3).x * rate + .002)
 		check(hits().size() == 1 and m.bodies[h.id].get_meta("weapon") == 3, "strike")
 		advance(.7)
 		check(m.bodies[h.id].get_meta("weapon") == -1 and wall.hp == 0 and not m.bodies.has(wall.id), "break")
@@ -116,7 +203,7 @@ func run():
 		m.sync()
 		check(39 not in g.strikes(cat) and 41 in g.strikes(cat), "min range")
 		m.command("hit", 38, 41)
-		advance(.29 * rate)
+		advance(m.films[0].release + .055 * rate)
 		check(
 			(
 				hits().is_empty()
@@ -140,11 +227,11 @@ func run():
 		foe.hp = 8
 		m.sync()
 		play(77, 39)
-		advance(.42)
+		advance(m.wait + .02)
 		play(13, 39)
 		advance(.42)
 		play(79, 38)
-		advance(.164 * rate)
+		advance(m.SpellFX.duration(79) * rate + .018)
 		check(hits() == [[38, 2]] and m.hud.visible_life(foe) == 6, "wind hit")
 		advance(.8)
 		check(
@@ -163,7 +250,7 @@ func run():
 		g.spawn(11, 1, 39)
 		m.sync()
 		play(79, 38)
-		advance(.7)
+		advance(.85)
 		check(foe.z == 38 and hits() == [[38, 2]], "blocked")
 		reset()
 		play(14, 38)
@@ -178,7 +265,7 @@ func run():
 		advance(.4)
 		play(79, 38)
 		m.haste = not fast
-		advance(.9)
+		advance(1.46)
 		check(foe.ap == 0 and hits() == [[38, 2], [39, 1]] and m.films.is_empty(), "vine and speed")
 		reset()
 		check(
@@ -186,5 +273,6 @@ func run():
 			"clean"
 		)
 		await process_frame
+	await spells()
 	print("STAGING ", total, " ERRORS ", failed)
 	quit(int(failed > 0))

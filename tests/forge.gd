@@ -198,6 +198,8 @@ func weapons():
 			var node = m.bodies[actor.id].get_child(0)
 			m.command("hit", actor.z, z)
 			var f = m.films[0]
+			var contact = m.tick + f.contact
+			check(m.cues.any(func(c): return c.event.has("strike") and c.hold > 0.), "strike hold " + str(k))
 			check(f.style != "tower" and f.kind == "swing", "motion family " + str(k))
 			if k in [5, 55, 58, 1, 35, 20]:
 				var shot = m.films[1]
@@ -214,6 +216,9 @@ func weapons():
 				check(at.is_equal_approx(node.transform) and m.impact.stop_until > m.tick, "axe hold")
 			else:
 				m._process(f.release * .7)
+			if contact > m.tick:
+				m._process(contact - m.tick + .001)
+			check(m.impact.contacts.any(func(c): return c.tint == f.tint), "weapon particles " + str(k))
 			m._process(1.)
 			check(m.films.is_empty() and m.cues.is_empty() and m.wait == 0, "recover " + str(k))
 			if is_instance_valid(node) and not node.get_parent().is_queued_for_deletion():
