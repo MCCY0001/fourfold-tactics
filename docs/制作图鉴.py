@@ -1,0 +1,47 @@
+"""Render the self-contained, offline card library from the game's actual data."""
+import argparse
+import base64
+import json
+import os
+from pathlib import Path
+import subprocess
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def encoded(filename):
+    return base64.b64encode((ROOT / "assets" / filename).read_bytes()).decode("ascii")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output", nargs="?", type=Path, default=ROOT / "build" / "卡牌图鉴.html")
+    parser.add_argument("--godot", default=os.environ.get("GODOT", "godot"))
+    args = parser.parse_args()
+    result = subprocess.run(
+        [args.godot, "--headless", "-s", "scripts/export_catalogue.gd"],
+        cwd=ROOT, check=True, stdout=subprocess.PIPE, encoding="utf-8",
+    )
+    prefix = "CATALOGUE "
+    line = next(line for line in result.stdout.splitlines() if line.startswith(prefix))
+    data = json.loads(line[len(prefix):])
+    cards, _, groups, _ = data
+    slots = [cards[k]["slot"] for category in groups for k in category]
+    if sorted(slots) != list(range(88)):
+        raise ValueError("Expected exactly 88 unique illustration slots")
+    data.append(json.loads((ROOT / "docs/种族机制.json").read_text(encoding="utf-8")))
+    sheets = []
+    for i in range(6):
+        image = encoded(f"folio{i}.png")
+        sheets.append(f'.a{i}{{background-image:url("data:image/png;base64,{image}");'
+                      f'background-size:400% {200 if i == 0 else 400}%}}')
+    html = (ROOT / "docs/图鉴模板.html").read_text(encoding="utf-8")
+    html = html.replace("@MAT@", encoded("damask.png")).replace("@SHEETS@", "".join(sheets))
+    html = html.replace("@DATA@", json.dumps(data, ensure_ascii=False).replace("</", "<\\/"))
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(html, encoding="utf-8")
+    print(args.output)
+
+
+if __name__ == "__main__":
+    main()
