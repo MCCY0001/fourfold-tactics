@@ -3,7 +3,12 @@ extends RefCounted
 ## Read settled state only. Card slots, costs and hit targets always belong to Battle.
 const ResourceArt = preload("res://src/ui/resource_art.gd")
 const STRIP = ResourceArt.STRIP
-const DECK = Vector2(164, 94)
+const Metal = preload("res://src/ui/ornaments.gd")
+const DECK = Vector2(293, 779)
+const DECK_RECT = Rect2(247, 712, 96, 145)
+const FOE = Vector2(800, 40)
+const HEADER = Rect2(561, 12, 478, 56)
+const OPTIONS = Rect2(1045, 12, 56, 56)
 var art = ResourceArt.new()
 var empty_at = -10.
 var empty_turn = -1
@@ -17,8 +22,10 @@ const BURN = 2.94
 var overflow = []
 var sounded = -1
 var burned = -1
-const PLAYER_BANNER = 1.84
-const OPPONENT_BANNER = 1.68
+const PLAYER_BANNER = 2.38
+const OPPONENT_BANNER = 2.26
+const ENTER = .56
+const LEAVE = .62
 var started = -10.
 var speed = 1.
 var first = 0
@@ -102,11 +109,18 @@ func inventory(h):
 			if h.m.tick < started + delay(j) * speed:
 				n += 1
 	var color = h.BLUE if n > 0 else h.RED
-	h.draw_set_transform(DECK, -.09, Vector2.ONE * .245)
-	card_back(h, color)
-	h.draw_set_transform(Vector2.ZERO)
-	h.txt("牌库", 194, 101, 19, h.CREAM)
-	h.mid("%d 张" % n, 248, 103, 92, 23, color, true)
+	h.draw_texture_rect(h.shadow_map,DECK_RECT.grow(18),false,Color("030a16c0"))
+	for i in range(mini(n,3)-1,-1,-1):
+		h.draw_set_transform(DECK + Vector2(-5,4)*i,-.065 - i*.083,Vector2.ONE*.59)
+		card_back(h,color if i==0 else color.darkened(.35))
+	if n == 0:
+		h.draw_set_transform(DECK,-.065,Vector2.ONE*.59)
+		h.box(Rect2(-52,-73,104,146),h.INK,h.EDGE)
+		h.jewel(Vector2.ZERO,22.,color)
+	h.transform_card()
+	var p = DECK + Vector2(0,44)
+	Metal.seal(h,p,22.,h.INK)
+	h.mid(str(n),p.x-30,p.y+8,60,22,color)
 
 
 func check_deck(m):
@@ -121,7 +135,7 @@ func check_deck(m):
 		fatigue = mini(g.pending_fatigue, g.heroes[g.side].hp)
 	if g.side == 0 and not announced and empty_at >= 0. and m.tick >= empty_at:
 		announced = true
-		m.sound.say("empty", g.heroes[0].race)
+		m.sound.announce("empty", 0)
 
 
 func fatigue_active(m):
@@ -250,8 +264,8 @@ func draw_deal(h):
 		var arc = sin(PI * t)
 		var f = smoothstep(0., 1., t)
 		if not own:
-			var end = Vector2(1050 - (i - first) * 95, -86)
-			var pos = Vector2(1460, 82).lerp(end, f) + Vector2.DOWN * arc * 116
+			var end = Vector2(1335 - (i - first) * 95, -86)
+			var pos = Vector2(1160, 36).lerp(end, f) + Vector2.DOWN * arc * 116
 			h.draw_set_transform(pos, -.26 * arc, Vector2.ONE * (.28 + arc * .36))
 			card_back(h, h.RED)
 		else:
@@ -259,9 +273,9 @@ func draw_deal(h):
 			if i >= hand.size():
 				continue
 			var r = h.card_rect(i)
-			var pos = DECK.lerp(r.get_center(), f) + Vector2(143., -65.) * arc
+			var pos = DECK.lerp(r.get_center(), f) + Vector2(46., -199.) * arc
 			var flip = smoothstep(.20, .58, t)
-			var scale = lerpf(.22, 1., f) + arc * .89
+			var scale = lerpf(.59, 1., f) + arc * .89
 			var size = Vector2(maxf(.035, absf(1. - 2. * flip)), 1.) * scale
 			h.transform_card(pos, -.12 * (1. - f) + .27 * arc, size)
 			if flip < .5:
@@ -277,7 +291,7 @@ func draw_deal(h):
 func draw_burn(h, k, own, age):
 	var f = smoothstep(0., .58, age)
 	var flip = smoothstep(.17, .50, age)
-	var pos = (DECK if own else Vector2(1460, 82)).lerp(h.size * .5, f)
+	var pos = (DECK if own else FOE).lerp(h.size * .5, f)
 	var zoom = lerpf(.18, 1., f)
 	var scale = Vector2(maxf(.025, absf(2. * flip - 1.)), 1.) * zoom
 	h.draw_rect(Rect2(Vector2.ZERO, h.size), Color(.012, .016, .046, .39 * f * (1. - smoothstep(2.24, BURN, age))))
@@ -314,7 +328,7 @@ func banner_title(m):
 func draw_banner(h):
 	var m = h.m
 	var title = banner_title(m)
-	if title.is_empty() or fatigue_active(m):
+	if title.is_empty() or (fatigue > 0 and empty_turn == m.g.turn):
 		return
 	var own = m.g.side == 0
 	var color = h.BLUE if own else h.RED
@@ -322,18 +336,25 @@ func draw_banner(h):
 	var panel = Color("0c203e") if own else Color("491428")
 	var duration = PLAYER_BANNER if own else OPPONENT_BANNER
 	var age = (m.tick - started) / speed
-	var enter = smoothstep(0., .34, age)
-	var leave = smoothstep(duration - .41, duration, age)
+	var enter = smoothstep(0., ENTER, age)
+	var leave = smoothstep(duration - LEAVE, duration, age)
 	var alpha = enter * (1. - leave)
-	var y = 167. if count > 0 or not overflow.is_empty() else 306.
+	var y = 186. if not overflow.is_empty() else 312.
 	var center = Vector2(800, y + 24 * (1. - enter) - 52 * leave)
-	var size = .84 + .16 * enter + .04 * sin(PI * enter)
+	var size = .82 + .18 * enter + .031 * sin(PI * enter) - .11 * leave
 	h.draw_set_transform(center, 0, Vector2.ONE * size)
 	h.draw_texture_rect(
 		h.shadow_map, Rect2(-550, -204, 1100, 408), false, Color(Color("061129"), .94 * alpha)
 	)
 	var edge = Color(h.GOLD, alpha)
 	var bright = Color(h.CREAM, alpha)
+	var spread = smoothstep(.12,.75,age) * (1.-leave)
+	if m.animals:
+		for i in 34:
+			var t = fposmod(i*.618+age*.43,1.)
+			var d = Vector2.from_angle(i*2.4)
+			var at = d*Vector2(220.+t*177.,61.+t*78.)
+			h.jewel(at,1.8+3.1*t,Color(color if i%2 else h.GOLD,sin(PI*t)*alpha))
 	for side in [-1, 1]:
 		var wing = PackedVector2Array()
 		for v in [
@@ -344,12 +365,17 @@ func draw_banner(h):
 			Vector2(190, 33),
 			Vector2(190, -33)
 		]:
-			wing.append(Vector2(v.x * side, v.y))
+			wing.append(Vector2((190.+(v.x-190.)*spread) * side, v.y))
 		h.draw_colored_polygon(wing, Color(ribbon, alpha))
 		h.draw_polyline(wing, edge, 2., true)
 		for j in 3:
-			var from = Vector2(side * 227, (j - 1) * 9.)
-			h.draw_line(from, from + Vector2.RIGHT * side * (54 - 9 * j), edge, 3.)
+			var root = Vector2(side*201, -21.+j*22.)
+			var tip = root + Vector2(side*(177.-j*34.)*spread,-44.+j*9.)
+			var knee = root.lerp(tip,.41)
+			if spread > .01:
+				h.draw_colored_polygon(PackedVector2Array([root,knee+Vector2.UP*11.,tip,knee+Vector2.DOWN*10.]),edge.darkened(.36))
+				h.draw_colored_polygon(PackedVector2Array([root,knee+Vector2.UP*11.,tip,knee]),bright)
+				h.draw_line(root,tip,edge,1.6,true)
 	var rim = PackedVector2Array(
 		[
 			Vector2(-194, -58),
@@ -362,7 +388,18 @@ func draw_banner(h):
 		]
 	)
 	h.draw_colored_polygon(rim, Color(panel, alpha))
-	h.draw_polyline(rim, edge, 4., true)
+	h.draw_polyline(rim, Color(Metal.INSET,alpha), 11., true)
+	h.draw_polyline(rim, edge, 5., true)
+	h.draw_polyline(rim.slice(0,3),bright,2.,true)
+	h.draw_texture_rect(h.shadow_map,Rect2(-187,-58,374,116),false,Color(color,.26*alpha))
+	var crest = Vector2(0,-60)
+	h.draw_circle(crest,25.,Color(panel,alpha))
+	h.draw_arc(crest,23.,0.,TAU,40,edge,2.,true)
+	for i in 8:
+		var d = Vector2.from_angle(i * PI/4.)
+		var p = crest+d*(30. if i%2==0 else 15.)
+		h.draw_colored_polygon(PackedVector2Array([crest+d.orthogonal()*5.,p,crest-d.orthogonal()*5.]),edge if i%2 else bright)
+	h.jewel(crest,12.,Color(color,alpha))
 	h.draw_line(Vector2(-186, -51), Vector2(186, -51), Color(color, .55 * alpha), 1.5)
 	h.draw_line(Vector2(-186, 51), Vector2(186, 51), Color(color, .55 * alpha), 1.5)
 	for side in [-1, 1]:
@@ -370,7 +407,15 @@ func draw_banner(h):
 		h.draw_texture_rect(
 			h.shadow_map, Rect2(p - Vector2.ONE * 68, Vector2.ONE * 136), false, Color(color, .6 * alpha)
 		)
-		h.jewel(p, 17., Color(color, alpha))
+		for j in [1,2]:
+			h.draw_arc(p,21.+j*5.,0.,TAU,36,Color(edge,.66*alpha),1.4,true)
+		h.jewel(p,23.,edge)
+		h.jewel(p,19.,Color(color,alpha))
+		h.jewel(p,8.,bright)
+		var glide = smoothstep(.33,1.46,age)
+		h.jewel(Vector2(side*(184.-glide*151.),-51.),5.,bright)
+		h.draw_line(Vector2(side*49.,33),Vector2(side*103.,33),edge,1.3,true)
+	h.mid(title, -180, 13, 360, 47, Color(Metal.INSET,alpha))
 	h.mid(title, -180, 10, 360, 47, bright)
 	h.mid("第 %d 回合" % m.g.players[m.g.side].round, -150, 39, 300, 19, edge)
 	h.draw_set_transform(Vector2.ZERO)

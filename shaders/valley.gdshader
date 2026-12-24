@@ -10,6 +10,10 @@ void vertex() {
     pos = (MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
     n = normalize(MODEL_NORMAL_MATRIX*NORMAL);
     substrate = round(UV.x);
+    if (substrate == 7.) {
+        VERTEX.z += .105*sin(pos.x*4.4 + wind*4.);
+        VERTEX.y += .055*sin(pos.x*5.8 + wind*4.);
+    }
     if (substrate == 2. || substrate == 6.) {
         float sway = sin(pos.x * 1.5 + wind * 1.68 + pos.z) + .39*sin(wind*3.1+pos.z*4.);
         VERTEX.x += .022*sway;
@@ -63,6 +67,23 @@ void fragment(){
         float rim=smoothstep(.67,1.1,dist)*(1.-smoothstep(1.4,2.8,dist));
         col*=.81+.19*rim;
     }
-    col=mix(col,haze,.33*fog);
-    ALBEDO=clamp(col*(1.-.31*edge),vec3(0.),vec3(1.));
+    vec3 mist = biome == 0 ? vec3(.48,.79,.74) : biome==1 ? vec3(.62,.84,.99) : biome==2 ? vec3(1.,.75,.42) : vec3(.34,.31,.78);
+    if(substrate==0. && pos.y<-.3){
+        col *= 1.-.31*smoothstep(.0,1.2,-pos.y);
+    }
+    float north=smoothstep(depth+.82,depth+12.,-pos.z);
+    col=mix(col,haze,.19*fog);
+    col=mix(col,mist, .79*north);
+    if(substrate==8.){
+        col=mix(mist,vec3(.84,.93,.98),.13+.2*noise(pos.xy*.32+vec2(t*.027,0.)));
+    }
+    if(biome==3 && north>.18) {
+        vec2 sky = vec2(pos.x + pos.z*.09, pos.y - pos.z*.42)*2.9;
+        float id = hash(floor(sky));
+        vec2 d = abs(fract(sky)-.5);
+        float shine = .5+.5*sin(4.*t+id*93.);
+        float star = (1.-smoothstep(.0,.17,length(d)))*smoothstep(.83,.97,id);
+        col+=vec3(.77,.95,1.)*shine*star*north;
+    }
+    ALBEDO=clamp(col*(1.-.18*edge*(1.-north)),vec3(0.),vec3(1.));
 }

@@ -1350,6 +1350,14 @@ const CARDS = [
 		"r": 3
 	}
 ]
+# A generated hand card. It has no deck slot, rarity quota or gallery entry.
+const CRYSTAL = 89
+const GENERATED = [{
+	"n": "幸运水晶", "c": 0, "rank": 3, "race": -1,
+	"brief": "本回合获得 1 点能量，最多 10 点。点击打出，或拖到战场上。",
+	"story": "先行者点亮星门，后来者拾起星光。"
+}]
+const IN_PLAY = CARDS + GENERATED
 const DECKS = [
 	{
 		"name": "王者之刃",
@@ -3512,6 +3520,8 @@ const TRIBES = {
 
 
 static func type_line(k):
+	if k == CRYSTAL:
+		return "法术"
 	for tribe in TRIBES:
 		if k in TRIBES[tribe]:
 			return "兵种 · " + tribe
@@ -3538,7 +3548,7 @@ static func info(k):
 
 const SYNERGY = [
 	"结阵需要上下左右有己方角色。圣盾抵消下次伤害中的 2 点，不叠加。治疗需实际回血才能触发相关效果。",
-	"工事包括铜锤的石墙。按 E 选择超载，本次攻击加 2，下回合无法攻击。机械部队包括机甲与投石车。",
+	"工事包括铜锤的石墙。选择超载后，本次攻击加 2，下回合无法攻击。机械部队包括机甲与投石车。",
 	"标记在下次直接命中时消耗并加 2 伤害。游射让角色每回合攻击后免费走一格，不刷新攻击次数。",
 	"血契需要支付生命，至少保留 1 点。汲取按主目标实际损失的生命恢复英雄，多个来源取最高上限。",
 	"突破指击杀士兵或摧毁建筑。狂怒强化下次攻击，多个效果取最高值。免费移动仍会触发陷阱。",
@@ -3684,6 +3694,8 @@ const BONUSES = {41: 1, 64: 2, 65: 1, 70: 2, 75: 1}
 
 
 static func insignia(k):
+	if k == CRYSTAL:
+		return ["", "", "", "", ""]
 	var d = CARDS[k]
 	if k in SPELLS:
 		if k in BONUSES:

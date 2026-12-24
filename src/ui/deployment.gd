@@ -7,9 +7,11 @@ const SpellModels = preload("res://src/world/spell_models.gd")
 var ghost: Node3D
 var cell = -1
 var pulses = []
+var arrival = 0.
 
 
 func clear():
+	arrival = 0.
 	cell = -1
 	if is_instance_valid(ghost):
 		ghost.hide()
@@ -36,9 +38,10 @@ func miniature(m, k):
 	return mesh
 
 
-func update(m, pos):
+func update(m, pos, dt = 1.):
 	cell = m.drop_cell(pos)
 	if cell < 0:
+		arrival = 0.
 		if ghost:
 			ghost.hide()
 		return
@@ -47,7 +50,9 @@ func update(m, pos):
 		ghost = Node3D.new()
 		ghost.add_child(miniature(m, k))
 		m.world.add_child(ghost)
+	arrival = minf(1.,arrival + dt * 7.4)
 	ghost.show()
+	var rise = smoothstep(0., 1., arrival)
 	if k in D.WEAPONS:
 		var preview = ghost.get_child(0)
 		var hero = m.g.heroes[0]
@@ -58,9 +63,9 @@ func update(m, pos):
 		if fit:
 			var actor = m.bodies[hero.id].get_child(0).get_child(0).get_meta("sculpt")
 			ghost.transform = Transform3D.IDENTITY
-			preview.global_transform = actor.global_transform.translated(Vector3.UP * preview.DROP_HEIGHT)
+			preview.global_transform = actor.global_transform.translated(Vector3.UP * preview.DROP_HEIGHT).scaled_local(Vector3.ONE*maxf(.001,rise))
 			return
-	var spell = k in D.SPELLS and k not in [13, 14]
+	var spell = (k in D.SPELLS or k == D.CRYSTAL) and k not in [13, 14]
 	var bob = .045 * sin(m.tick * 5.) if m.animals else 0.
 	var lift = .39 if m.handheld else .22
 	if spell or k in D.WEAPONS or cell in m.g.units or cell in m.g.obstacles:
@@ -85,6 +90,7 @@ func update(m, pos):
 			at = m.point(cell) + m.cam.basis.x * (.91 * m.spacing.x * side)
 			at += m.cam.basis.z * 1.61 + m.cam.basis.y * (.19 if screen.y < 82. else .84)
 		ghost.position = at
+	ghost.scale *= maxf(.001, rise)
 
 
 func land(m, z, k, rate):
@@ -108,7 +114,7 @@ func draw(h):
 	var m = h.m
 	if cell >= 0:
 		var p = m.board_c[cell]
-		var ok = cell in m.aim
+		var ok = cell in m.aim or m.crystal_selected()
 		var ink = Color("85ffd5") if ok else Color("ff695f")
 		h.draw_set_transform(p, 0., Vector2(1., m.tile.y / m.tile.x))
 		var r = m.tile.x * .4

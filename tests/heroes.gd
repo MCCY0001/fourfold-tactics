@@ -21,6 +21,8 @@ func _init():
 		var h = g.heroes[0]
 		expect(h.race == i and h.look == 2, "identity")
 		var p = g.players[0]
+		expect(not g.act("skill", -1, 37) and p.energy == 1, "skill costs two crystals")
+		p.energy = 2
 		h.hp = 14
 		var v = g.spawn(4, 1, 38)
 		var a = g.spawn(4, 1, 39)
@@ -109,6 +111,7 @@ func _init():
 		g.reset(0, 1, 26, 1, 0, [], false, [i, 3], [0, 0])
 		g.heroes[0].ap = 1
 		g.players[0].hand = []
+		g.players[0].energy = 2
 		var v = g.heroes[1]
 		g.units.erase(v.z)
 		v.z = 38
@@ -122,6 +125,7 @@ func _init():
 			"weapon card or shout lethal"
 		)
 	g.reset(0, 1, 77, 1, 0, [], false, [6, 2])
+	g.players[0].energy = 2
 	g.units.erase(43)
 	g.heroes[1].z = 39
 	g.heroes[1].hp = 2
@@ -145,7 +149,8 @@ func _init():
 				"exact preset"
 			)
 			expect(
-				(g.players[1].pile + g.players[1].hand).all(func(k): return k < H.BASE), "no automatic card"
+				g.players[1].hand.count(D.CRYSTAL) == 1 and (g.players[1].pile + g.players[1].hand).all(
+					func(k): return k < H.BASE or k == D.CRYSTAL), "only generated card is the crystal"
 			)
 			if special in p.hand:
 				opened += 1
@@ -178,7 +183,7 @@ func _init():
 			var a = g.choose()
 			if a[0] == "skill":
 				skills += 1
-			if a[0] == "card" and g.players[g.side].hand[a[1]] >= H.BASE:
+			if a[0] == "card" and g.players[g.side].hand[a[1]] >= H.BASE and g.players[g.side].hand[a[1]] != D.CRYSTAL:
 				equips += 1
 			if not g.act.callv(a):
 				printerr("Invalid AI action ", a, " game ", i)

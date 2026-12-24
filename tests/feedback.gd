@@ -272,7 +272,7 @@ func run():
 	check(fx.banner_title(m) == "你的回合", "opening banner")
 	check(fx.first == 0 and fx.count == 3, "initial deal")
 	check(fx.progress(.3, 0) > fx.progress(.3, 1) and fx.progress(1.1, 2) < 1. and fx.progress(.74, 1) < 0. and fx.progress(3.2, 2) == 1., "sequential flight")
-	check(fx.brightness(0, 0, 2, .1) > fx.brightness(0, 1, 2, .1), "fills in order")
+	check(fx.brightness(0, 0, 1, .1) > fx.brightness(0, 1, 1, .1), "first energy lights alone")
 	m._process(1.5)
 	var enemy = g.spawn(4, 1, 38)
 	m.sync()

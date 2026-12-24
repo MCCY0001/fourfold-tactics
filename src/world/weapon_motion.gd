@@ -22,14 +22,14 @@ const ARMAMENT = {
 }
 # Contact (or release), then recovery, in seconds. Gameplay still resolves once.
 const BEATS = {
-	"sword": Vector2(.312, .276),
+	"sword": Vector2(.394, .365),
 	"axe": Vector2(.478, .354),
 	"hammer": Vector2(.79, .51),
-	"bow": Vector2(.36, .253),
-	"crossbow": Vector2(.249, .346),
-	"twin": Vector2(.224, .294),
-	"lance": Vector2(.278, .269),
-	"scythe": Vector2(.414, .324),
+	"bow": Vector2(.46, .327),
+	"crossbow": Vector2(.348, .415),
+	"twin": Vector2(.341, .342),
+	"lance": Vector2(.44, .396),
+	"scythe": Vector2(.546, .493),
 	"cast": Vector2(.303, .273),
 	"bash": Vector2(.224, .24),
 	"siege": Vector2(.31, .248),
@@ -79,12 +79,12 @@ static func timing(style, w):
 	# Small differences within a family give each weapon its own windup and recovery.
 	match w:
 		3: return Vector2(.463, .335)
-		33: return Vector2(.297, .249)
+		33: return Vector2(.435, .378)
 		34: return Vector2(.76, .50)
-		35: return Vector2(.39, .268)
-		36: return Vector2(.374, .302)
-		38: return Vector2(.21, .27)
-		39: return Vector2(.243, .265)
+		35: return Vector2(.482, .334)
+		36: return Vector2(.498, .451)
+		38: return Vector2(.317, .336)
+		39: return Vector2(.504, .442)
 	return BEATS[style]
 
 
@@ -192,6 +192,13 @@ static func animate(model, f, elapsed, tip_only = false):
 	var wind = smoothstep(.0, .61, aim) * (1. - smoothstep(.61, 1., aim))
 	var cut = smoothstep(.6, 1., aim) * (1. - smoothstep(.11, 1., after))
 	var settle = sin(PI * after)
+	# Carry through contact before returning to guard. Avoid a second swing
+	# on recovery by keeping the shoulders and blade on the same side.
+	var follow = smoothstep(0., .32, after) * (1. - smoothstep(.32, 1., after))
+	if style in ["sword", "twin", "lance", "scythe"]:
+		var drive = pow(smoothstep(.54, 1., aim), 1.16)
+		wind = smoothstep(.0, .48, aim) * (1. - drive)
+		cut = drive * (1. - smoothstep(.14, 1., after))
 	var recoil = sin(PI * minf(1., after * 2.6))
 	var figure = mesh.get_meta("sculpt") if mesh.has_meta("sculpt") else null
 	var rest_angle = .78 if figure != null else .26
@@ -209,7 +216,7 @@ static func animate(model, f, elapsed, tip_only = false):
 	var stride = 0.
 	match style:
 		"sword":
-			twist = -.51 * wind + .32 * cut
+			twist = .39 * wind - .12 * cut - .28 * follow
 			angle = .86 * wind - 1.05 * cut - .21 * recoil
 			roll = -.56 * cut
 			wrist = Vector3(-.126 * wind, .128 * wind - .031 * cut, .064 * wind)
@@ -254,22 +261,30 @@ static func animate(model, f, elapsed, tip_only = false):
 			reach = f.travel * cut - .146 * wind
 			lift = .04 * cut
 			stride = .47 * cut
+			if f.k == 12:
+				# Set the rear foot, align the prongs, then push with the hip.
+				var plant = smoothstep(.42, .88, aim) * (1. - smoothstep(.26, .94, after))
+				var lunge = clampf(f.travel, .09, 1.14)
+				reach = lunge * (.28 * plant + .72 * cut) - .10 * wind - .058 * follow
+				twist = -.58 * wind - .46 * cut
+				lift = -.044 * wind - .039 * cut + .026 * sin(plant * PI)
+				stride = .76 * plant - .21 * wind
 		"twin":
 			angle = .701 * wind - .93 * cut + .31 * settle
-			twist = -.4 * wind + .63 * cut - .57 * settle
+			twist = -.38 * wind + .18 * cut + .32 * follow
 			wrist = Vector3(.073 * cut, .102 * wind, .12 * cut)
 			roll = -.62 * cut
 			reach = .311 * cut - .079 * wind + .105 * settle
 			stride = .48 * cut
 		"scythe":
-			wind = smoothstep(.0, .46, aim) * (1. - smoothstep(.54, 1., aim))
-			cut = smoothstep(.54, 1., aim) * (1. - smoothstep(.25, 1., after))
-			twist = .48 * wind - .31 * cut - .36 * settle
-			stride = .52 * cut - .21 * wind
+			# Outside shoulder leads, hips turn through the target, elbows
+			# fold as the crescent pulls across the far side.
+			twist = .54 * wind - .26 * cut - .56 * follow
+			stride = .62 * cut - .17 * wind + .13 * follow
 			angle = .52 * wind - 1.44 * cut
 			roll = 1.16 * cut
-			reach = .29 * cut - .09 * wind
-			lift = .032 * wind - .064 * cut
+			reach = .32 * cut - .087 * wind - .069 * follow
+			lift = .046 * wind - .036 * cut - .018 * follow
 		"cast":
 			angle = .522 * wind - .41 * cut
 			wrist.y = .157 * face
@@ -296,7 +311,7 @@ static func animate(model, f, elapsed, tip_only = false):
 		return Vector3.ZERO
 	pivot.position = f.dir * reach + Vector3.UP * lift
 	pivot.rotation.y = heading + side * twist
-	pivot.rotation.z = side * (lean - .28 * reach)
+	pivot.rotation.z = side * (lean - .28 * minf(reach, .39))
 	if rig.has("support"):
 		# Bring the haft forward and outside the cheek while winding up.
 		wrist += Vector3(.328, .018, .062) * wind
@@ -326,6 +341,21 @@ static func animate(model, f, elapsed, tip_only = false):
 		return mesh.to_global(rig.grip[0] + wrist + rot * tip)
 	for i in [-1, 1]:
 		model.turn(mesh, "leg" + str(i), Vector3.BACK, i * stride)
+	if style == "lance" and f.k == 12 and figure != null:
+		# Stagger the footfalls on a long thrust. Plant the advancing boot
+		# early, let the back foot catch up, reverse the sequence on retreat.
+		var load_step = smoothstep(.42, .91, aim)
+		var retreat = smoothstep(.15, .93, after)
+		var opening = load_step * (1. - retreat)
+		for foot in [-1, 1]:
+			var sign_foot = float(foot)
+			var lead = .145 * opening * sign_foot
+			var contact = load_step if foot > 0 else smoothstep(.67, 1., aim)
+			if after > 0.:
+				contact = retreat if foot > 0 else smoothstep(.09, .69, after)
+			var height = .083 * sin(contact * PI) - lift
+			var shift = mesh.global_basis.inverse() * (f.dir * lead + Vector3.UP * height)
+			figure.pose("leg" + str(foot), Transform3D(Basis.IDENTITY, shift))
 	if not rig.has("grip"):
 		return Vector3.ZERO
 	var xf = pose_group(mesh, rig.grip, rot, wrist)

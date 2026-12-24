@@ -2,6 +2,7 @@ extends Node
 const Gait = preload("res://src/world/locomotion.gd")
 const Structures = preload("res://src/world/structures.gd")
 const Devices = preload("res://src/world/board_devices.gd")
+const WeaponBreak = preload("res://src/world/weapon_break.gd")
 const Motion = preload("res://src/world/weapon_motion.gd")
 const Game = preload("res://src/core/battle.gd")
 const Model = preload("res://src/world/models.gd")
@@ -25,6 +26,8 @@ var focused = -1
 var chosen = -1
 var casting = ""
 var enhanced = false
+var special_shots = {}
+var blood_target = -1
 var anchor = -1
 var focus_path = {}
 var marks = []
@@ -51,6 +54,7 @@ var status_fx = preload("res://src/ui/status_fx.gd").new()
 const SpellFX = preload("res://src/ui/spell_fx.gd")
 var deployment = preload("res://src/ui/deployment.gd").new()
 var intro = preload("res://src/ui/duel_intro.gd").new()
+var opening_hand = preload("res://src/ui/opening_hand.gd").new()
 var down = Vector2.ZERO
 var pressed = -1
 var history = preload("res://src/ui/battle_log.gd").new()
@@ -74,6 +78,7 @@ var normal_layout = 1
 var stage = 0
 var played = []
 var scenery = 0
+var star_bits = 0
 var cycle = []
 var sun
 var home_pic
@@ -183,10 +188,12 @@ func set_layout():
 	rim = Diorama.new()
 	world.add_child(rim)
 	rim.build(model, scenery, extent)
+	rim.gate.attune(star_bits)
 
 
 var faction_light = 1.0
 var scenic = false
+var panorama = 0.
 var view_target = Vector3(0, 0, 2.67)
 var zoom = 1.
 var zoom_goal = 1.
@@ -242,6 +249,15 @@ func position_view():
 	cam.fov = rad_to_deg(2.0 * atan(450.0 / (4930.0 * (1. + tilt_zoom) * zoom)))
 	var pitch = deg_to_rad(39.) + current_pan.y
 	var center = view_target + zoom_center + pan_offset
+	var yaw = current_pan.x
+	var sweep = smoothstep(0., 1., panorama)
+	if intro.active and intro.age < 0.:
+		sweep = 1. - smoothstep(-intro.SWEEP + .34, 0., intro.age)
+	if sweep > 0.:
+		pitch = lerpf(pitch, deg_to_rad(22.) + current_pan.y, sweep)
+		yaw -= .12 * sweep
+		center = center.lerp(Vector3(0., 1.42, -1.48), sweep)
+		cam.fov = lerpf(cam.fov, 14.2, sweep)
 	if impact.final_at >= 0.:
 		var age = tick - impact.final_at
 		var push = smoothstep(0., .7, age)
@@ -262,7 +278,7 @@ func position_view():
 		center = center.lerp(framing, push)
 		cam.fov = lerpf(cam.fov, fov, push)
 	var offset = Vector3(0, 58 * sin(pitch), 58 * cos(pitch))
-	cam.position = center + offset.rotated(Vector3.UP, current_pan.x)
+	cam.position = center + offset.rotated(Vector3.UP, yaw)
 	cam.look_at(center)
 	var shake = impact.offset(tick, profile.shake)
 	cam.translate_object_local(Vector3(shake.x, shake.y, 0))
@@ -280,7 +296,7 @@ func update_ground(delta):
 		for z in g.ice:
 			frost_pixels.set_pixel(z % 9, int(z / 9), Color(1. if g.ice[z].s == 0 else .5, 0, 0))
 		frost_tex.update(frost_pixels)
-	var active = not intro.active and not scenic and g.side == 0 and wait <= 0 and g.winner < 0
+	var active = not intro.active and not opening_hand.active and not scenic and g.side == 0 and wait <= 0 and g.winner < 0
 	var state = [active, focused, chosen, casting, g.serial, g.side, g.players[0].round]
 	if state != mark_key:
 		mark_key = state
@@ -513,7 +529,7 @@ func begin_run():
 	start(0, -1, true)
 
 
-func start(number = 0, theme_id = -1, opening = false):
+func start(number = 0, theme_id = -1, opening = false, starter = -1):
 	if not DB.compatible(profile.get_deck(deck).counts, profile.hero):
 		hud.tip("牌组含其他种族的职业牌，请更换英雄或编辑牌组")
 		return
@@ -571,6 +587,7 @@ func start(number = 0, theme_id = -1, opening = false):
 	feedback.announced = false
 	impact_time = -5.
 	scenic = false
+	panorama = 0.
 	dragging_view = false
 	history.clear()
 	set_layout()
@@ -584,13 +601,15 @@ func start(number = 0, theme_id = -1, opening = false):
 		profile.get_deck(deck).counts,
 		strategy == 1,
 		[profile.hero, rival],
-		[profile.outfits[profile.hero], 0]
+		[profile.outfits[profile.hero], 0],
+		starter if opening else 0,
+		opening
 	)
 	sync()
-	select_unit(g.heroes[0].z)
 	if opening:
 		intro.begin(self)
 	else:
+		select_unit(g.heroes[0].z)
 		feedback.start_turn(self, 0)
 	sound.fx("card" if opening else "turn")
 
@@ -614,6 +633,10 @@ func bonus_origin(z):
 
 func play_card(z):
 	var k = g.players[0].hand[chosen]
+	if k in [59,60,64] and not enhanced and g.heroes[0].hp > (3 if k==64 else 2):
+		blood_target = z
+		hud.dismiss_preview()
+		return
 	if anchor >= 0:
 		command("card", chosen, anchor, enhanced, z)
 	elif k in [71, 75] or (k == 47 and g.repairs(z).size() > 1):
@@ -628,6 +651,8 @@ func clear_focus():
 	deployment.clear()
 	hud.dismiss_preview()
 	enhanced = false
+	special_shots.clear()
+	blood_target = -1
 	anchor = -1
 	casting = ""
 	chosen = -1
@@ -653,6 +678,16 @@ func select_unit(z):
 func refresh_attacks(u):
 	marks = g.strikes(u)
 	approaches = g.attack_approaches(u, focus_path, marks, enhanced)
+	special_shots.clear()
+	if not enhanced and g.alt_name(u) != "":
+		# Preserve the normal attack at the center of each target. Each extra
+		# button has a legal path of its own (moving may lose workshop range).
+		var alternate = g.attack_approaches(u, focus_path, marks, true)
+		for z in marks:
+			alternate[z] = u.z
+		for z in alternate:
+			if g.overload(u) or (g.units[z].k not in DB.BUILDINGS and g.push_pos(alternate[z],z)>=0):
+				special_shots[z] = alternate[z]
 	marks.append_array(approaches.keys())
 
 
@@ -665,21 +700,19 @@ func toggle_enhancement():
 func prepare_skill():
 	if g.winner >= 0 or g.side != 0 or wait > 0:
 		return
+	var targets = g.skill_targets(0)
+	if targets.is_empty():
+		return
 	feedback.settle()
 	clear_focus()
-	var hero = g.heroes[0]
-	var p = g.players[0]
-	if p.round < hero.ready:
-		return
-	if p.energy < Game.H.COST:
-		return
-	if hero.race == 3 and hero.hp <= 2:
-		return
-	aim = g.skill_targets(0)
-	if aim.is_empty():
-		return
+	aim = targets
 	casting = "skill"
 	sound.fx("tap")
+
+
+func crystal_selected():
+	var hand = g.players[0].hand
+	return chosen >= 0 and chosen < hand.size() and hand[chosen] == DB.CRYSTAL
 
 
 func pick_card(i):
@@ -688,7 +721,7 @@ func pick_card(i):
 	if i < 0 or i >= g.players[0].hand.size():
 		return
 	var k = g.players[0].hand[i]
-	if g.players[0].energy < DB.CARDS[k].c:
+	if g.players[0].energy < DB.IN_PLAY[k].c or (k == DB.CRYSTAL and g.players[0].energy >= 10):
 		return
 	chosen = i
 	aim = g.targets(k, 0)
@@ -703,6 +736,7 @@ func clear_objects():
 	queued_hit = {}
 	dragging_view = false
 	intro.active = false
+	opening_hand.active = false
 	deployment.clear()
 	deployment.pulses.clear()
 	for obj in mechanisms.values():
@@ -758,13 +792,13 @@ func sync(keep = -1):
 
 
 func command(t, a = -1, z = -1, plus = false, choice = -1):
-	if wait > 0 or g.winner >= 0:
+	if wait > 0 or g.winner >= 0 or opening_hand.active:
 		return
 	var local = g.side == 0
 	var before = g.units[a].duplicate() if t == "hit" and g.units.has(a) else {}
 	var defender = g.units.get(z) if t == "hit" else null
 	var prev = focused
-	var previous_size = g.players[1 - g.side].hand.size() if t == "end" else 0
+	var previous_size = g.players[1 - g.side if t == "end" else g.side].hand.size()
 	var resources = feedback.snapshot(g) if t != "end" else {}
 	if not g.act(t, a, z, plus, choice, true):
 		if not local:
@@ -779,10 +813,12 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 	if t == "end":
 		touch.reset()
 		feedback.start_turn(self, previous_size)
+		if previous_size < Game.HAND_LIMIT and g.players[g.side].hand.size() == Game.HAND_LIMIT:
+			sound.announce("fullHand", g.side, feedback.deal_time(), Game.HAND_LIMIT)
 		change_time = tick
 		n_ai = 0
 		# Let the opponent banner clear before the first AI move.
-		wait = (feedback.OPPONENT_BANNER if g.side == 1 and g.winner < 0 else .92) * speed
+		wait = (feedback.OPPONENT_BANNER if g.side == 1 else feedback.PLAYER_BANNER) * speed
 		wait = maxf(wait, feedback.deal_time())
 		if g.pending_fatigue:
 			wait = maxf(wait, feedback.deal_time() + feedback.FATIGUE_DURATION + .38)
@@ -792,6 +828,8 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 		feedback.settle()
 		feedback.update_resources(self, resources)
 	play_events(t, before, speed)
+	if t == "card" and previous_size == 1 and g.players[g.side].hand.is_empty():
+		sound.announce("emptyHand", g.side, maxf(.28, wait), 0)
 	if g.winner >= 0:
 		return
 	if local and t != "end":
@@ -800,13 +838,22 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 			sel = prev
 		if t == "card" and (z not in g.units or g.units[z].s != 0 or g.units[z].ap == 0):
 			sel = g.heroes[0].z
-		if t == "skill":
+		if t == "skill" or (t == "card" and g.events.any(func(e): return e.t == "crystal")):
 			sel = g.heroes[0].z
 		if t in ["step", "return"]:
 			sel = z if z in g.units else g.heroes[0].z
 		select_unit(sel)
 	elif g.side == 0:
 		select_unit(g.heroes[0].z)
+
+
+func special_attack(z):
+	if z not in special_shots or z not in marks or focused not in g.units:
+		return
+	enhanced = true
+	if special_shots[z] != focused:
+		approaches[z] = special_shots[z]
+	attack_target(z)
 
 
 func attack_target(z):
@@ -874,15 +921,20 @@ func _process(delta):
 		var blend = 1. - exp(-12. * delta)
 		zoom = lerpf(zoom, zoom_goal, blend)
 		zoom_center = zoom_center.lerp(zoom_focus, blend)
+		panorama = move_toward(panorama, 1. if scenic else 0., delta * (1.18 if scenic else 3.))
 		position_view()
 		if intro.active:
 			intro.advance(self, delta)
 			update_ground(delta)
 			return
+		if opening_hand.active:
+			opening_hand.advance(self, delta)
+			update_ground(delta)
+			return
 		feedback.check_deck(self)
 		feedback.advance(self)
 		if dragging:
-			deployment.update(self, drag_position)
+			deployment.update(self, drag_position, delta)
 		update_ground(delta)
 	if screen != "battle" or book or scenic or help or confirm or battle_settings:
 		return
@@ -957,6 +1009,10 @@ func system_back():
 	if intro.active:
 		intro.finish(self)
 		return
+	if opening_hand.active:
+		if opening_hand.phase == opening_hand.LOTS:
+			opening_hand.select_cards(self)
+		return
 	var inspecting = touch.is_holding() or not hud.pinned.is_empty()
 	touch.reset()
 	hud.dismiss_preview()
@@ -1007,7 +1063,7 @@ func _notification(what):
 
 
 func can_inspect():
-	return screen == "battle" and g.winner < 0 and not (intro.active or book or help or confirm or battle_settings or scenic or dragging_view)
+	return screen == "battle" and g.winner < 0 and blood_target < 0 and not (intro.active or opening_hand.active or book or help or confirm or battle_settings or scenic or dragging_view)
 
 
 func touch_input(event):
@@ -1095,6 +1151,28 @@ func _input(e):
 			or (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT)
 			or (e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_ESCAPE, KEY_ENTER, KEY_SPACE])):
 			intro.finish(self)
+		return
+	if opening_hand.active:
+		opening_hand.input(self, e)
+		return
+	if blood_target >= 0:
+		var action = ""
+		if e is InputEventKey and e.pressed and not e.echo:
+			if e.keycode == KEY_E: action = "pay"
+			elif e.keycode == KEY_ENTER: action = "normal"
+			elif e.keycode != KEY_ESCAPE: return
+		elif e is InputEventMouseButton and e.pressed:
+			if e.button_index == MOUSE_BUTTON_LEFT: action = hud.button_at(e.position)
+			elif e.button_index != MOUSE_BUTTON_RIGHT: return
+		elif e is InputEventScreenTouch and e.index == 0 and e.pressed:
+			action = hud.button_at(e.position)
+			get_viewport().set_input_as_handled()
+		else:
+			return
+		if action in ["normal","pay"]:
+			command("card",chosen,blood_target,action=="pay")
+		else:
+			clear_focus()
 		return
 	# Own the gesture through release, even when crossing a card, button or unit.
 	if dragging_view:
@@ -1224,6 +1302,8 @@ func _input(e):
 				command("end")
 			elif e.keycode >= KEY_1 and e.keycode <= KEY_8:
 				pick_card(e.keycode - KEY_1)
+				if crystal_selected():
+					play_card(g.heroes[0].z)
 	if (
 		e is InputEventMouseMotion
 		and not help
@@ -1249,7 +1329,13 @@ func _input(e):
 	if e.button_index != MOUSE_BUTTON_LEFT:
 		return
 	if not e.pressed:
-		if dragging:
+		if pressed >= 0 and crystal_selected():
+			var valid = (drop_cell(pos) >= 0 or feedback.STRIP.has_point(pos)) if dragging else hud.card_at(pos) == pressed
+			if valid and not help and not confirm and g.side == 0 and g.winner < 0 and wait <= 0.:
+				play_card(g.heroes[0].z)
+			else:
+				clear_focus()
+		elif dragging:
 			deployment.clear()
 			var dest = drop_cell(pos)
 			if not help and not confirm and g.side == 0 and g.winner < 0 and chosen >= 0 and dest in aim:
@@ -1320,10 +1406,14 @@ func _input(e):
 		and cell(pos) < 0
 		and rim.activate(cam, pos, tick)
 	):
+		if rim.gate.awake == tick:
+			star_bits |= 1 << scenery
+			rim.gate.attune(star_bits)
+			sound.fx(["leaves", "ice", "flame", "mist"][scenery], -4.)
 		return
 	feedback.settle()
-	if action == "coin":
-		command("coin")
+	if action.begins_with("special_"):
+		special_attack(int(action.trim_prefix("special_")))
 		return
 	if action == "abort":
 		cancel()
@@ -1440,7 +1530,7 @@ func prepare_strike(e, unit, rate):
 			"k": k,
 			"ranged": ranged,
 			"release": aim_time * rate,
-			"travel": clampf(distance - 1.23, .32, 1.12)
+			"travel": clampf(distance - (1.39 if w == 17 else 1.27), .09 if k == 12 else .32, 1.14)
 		}
 	)
 	if animals and not ranged:
@@ -1459,9 +1549,12 @@ func prepare_strike(e, unit, rate):
 		var start_pt = (
 			point(e.a) + Vector3.UP * (1.13 if siege else (.93 if k in DB.BUILDINGS else .62)) + dir * .29
 		)
-		if style in ["bow", "crossbow"] and is_instance_valid(b):
-			# Sample the actual nock at release even when a fast frame skips it.
+		if (style in ["bow", "crossbow"] or w == 40) and is_instance_valid(b):
+			# Sample the actual nock or focus even when a fast frame skips it.
 			start_pt = Motion.animate(model, swing, swing.release)
+			if w == 40:
+				var figure = b.get_child(0).get_child(0).get_meta("sculpt")
+				start_pt = figure.joints.grip.to_global(figure.weapon_tip())
 			Motion.animate(model, swing, swing.len)
 			b.get_child(0).rotation.y = swing.heading
 		if k in Structures.MUZZLES and is_instance_valid(b):
@@ -1542,11 +1635,9 @@ func cue(task):
 	if trace.size() > 96:
 		trace.pop_front()
 	if e.t == "break":
-		sound.fx("hit", -5., .71)
 		held.erase(e.id)
-		burst(p + Vector3.UP * .6, "ffcd68", 10)
-		if g.units.has(z) and g.units[z].id == e.id:
-			sync()
+		if e.id in bodies and g.units.has(z) and g.units[z].id == e.id:
+			WeaponBreak.begin(self, task)
 		return
 	if e.t == "impact":
 		if e.has("strike"):
@@ -1554,10 +1645,10 @@ func cue(task):
 		if e.has("landing"):
 			if e.landing in DB.SPELLS and not g.pending_magic.is_empty():
 				finish_spell()
-			if e.landing in DB.ARMY:
+			if e.landing in DB.ARMY or e.landing in DB.BUILDINGS:
 				sound.fx("deploy" + str(e.landing))
-			elif e.landing in DB.BUILDINGS:
-				sound.fx("place")
+			elif e.get("wall", false):
+				sound.fx("deploy11")
 			elif e.landing in DB.WEAPONS:
 				sound.fx("clasp")
 				sound.fx("weapon" + str(e.landing), -9., 1.13)
@@ -1666,7 +1757,7 @@ func play_events(t, attacker, rate, skip = 0):
 	for i in range(skip, g.events.size()):
 		var e = g.events[i]
 		match e.t:
-			"coin":
+			"crystal":
 				sound.fx("turn", -3., 1.21)
 				burst(point(e.z) + Vector3.UP * .86, "ffd65d", 13)
 			"swing":
@@ -1675,8 +1766,10 @@ func play_events(t, attacker, rate, skip = 0):
 				queue_cue({"t": "impact", "z": e.z, "strike": swing.style,
 					"weapon": swing.weapon, "actor": swing.k, "tint": swing.tint}, hit_at)
 				if e.id in held:
-					if attacker.dur == 1:
-						queue_cue({"t": "break", "z": e.a, "id": e.id}, hit_at + .066 * rate)
+					if attacker.dur == 1 and g.heroes[attacker.s].w < 0:
+						var snap = hit_at + .066 * rate
+						queue_cue({"t": "break", "z": e.a, "id": e.id, "swing": swing}, snap)
+						wait = maxf(wait, snap + WeaponBreak.DURATION * rate)
 					else:
 						held.erase(e.id)
 			"walk":
@@ -1757,7 +1850,7 @@ func play_events(t, attacker, rate, skip = 0):
 					var clamp0 = mechanisms[e.z]
 					enqueue("set_trap", clamp0, 0., .224 * rate, {"base": clamp0.scale})
 				if e.t == "skill":
-					sound.say("skill", g.heroes[g.side].race)
+					sound.announce("skill", g.side)
 				sound.fx("magic", -9., 1.09 if k in SpellFX.FLYING else .88)
 				show_order(e.z, true, rate)
 				hit_at = SpellFX.duration(k, g.dist(g.heroes[g.side].z, e.z)) * rate
@@ -1767,7 +1860,8 @@ func play_events(t, attacker, rate, skip = 0):
 					if k not in [13, 14]:
 						SpellFX.summon(self, k, e.z, hit_at)
 					queue_cue(
-						{"t": "impact", "z": e.z, "landing": k, "tint": deployment.tint(k).to_html(false)}, hit_at
+						{"t": "impact", "z": e.z, "landing": k, "wall": e.t == "skill" and e.race == 1,
+						 "tint": deployment.tint(k).to_html(false)}, hit_at
 					)
 				wait = maxf(wait, hit_at + .24 * rate)
 			"hit", "heal":
@@ -1934,6 +2028,8 @@ func advance_visuals():
 				if u >= 1.:
 					retired.erase(o)
 					o.queue_free()
+			"disarm":
+				WeaponBreak.sample(f, u)
 			"equip":
 				o.get_child(0).get_child(0).get_meta("sculpt").catch_weapon(u, f.hands)
 			"deploy":

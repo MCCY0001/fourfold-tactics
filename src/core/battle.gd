@@ -1,7 +1,8 @@
 extends RefCounted
 const DB = preload("res://data/cards.gd")
 const H = preload("res://data/heroes.gd")
-const C = DB.CARDS
+const C = DB.IN_PLAY
+const HAND_LIMIT = 8
 var talents = false
 const ROCKS = [11, 15, 30, 32, 48, 50, 65, 69]
 const SIZES = [Vector2i(9, 9), Vector2i(7, 7), Vector2i(7, 5)]
@@ -62,10 +63,15 @@ static func adj(a, diag = false):
 	return v
 
 
-func reset(deck_a, deck_b, number, layout = 0, scene = 0, custom = [], fast = false, races = [], looks = []):
+var first_side = 0
+var drafting = false
+
+
+# Interactive matches draw lots. Simulations can specify either side explicitly.
+func reset(deck_a, deck_b, number, layout = 0, scene = 0, custom = [], fast = false, races = [], looks = [], starter = 0, prepare = false):
 	if (
 		not custom.is_empty()
-		and (custom.size() != C.size() or not DB.compatible(custom, races[0] if races.size() == 2 else -1))
+		and (custom.size() != DB.CARDS.size() or not DB.compatible(custom, races[0] if races.size() == 2 else -1))
 	):
 		return false
 	for s in 2:
@@ -91,7 +97,9 @@ func reset(deck_a, deck_b, number, layout = 0, scene = 0, custom = [], fast = fa
 	mode = layout
 	traps = {}
 	rng.seed = number
-	side = 0
+	first_side = rng.randi_range(0, 1) if starter < 0 else starter
+	drafting = prepare
+	side = first_side
 	winner = -1
 	serial = 0
 	players = []
@@ -117,14 +125,14 @@ func reset(deck_a, deck_b, number, layout = 0, scene = 0, custom = [], fast = fa
 			var tmp = pile[h]
 			pile[h] = pile[j]
 			pile[j] = tmp
-		var p = {"deck": deck, "hand": [], "pile": pile, "energy": 0, "cap": 0, "round": 0, "fatigue": 0, "coin": s == 1}
+		var p = {"deck": deck, "hand": [], "pile": pile, "energy": 1, "cap": 1, "round": 0, "fatigue": 0}
 		players.append(p)
 		heroes.append(spawn(12, s, 40 + (2 * s - 1) * int(SIZES[mode].x / 2)))
 		heroes[s].hp = health_cap
 		heroes[s].race = races[s] if talents else s
 		heroes[s].look = looks[s] if looks.size() == 2 else 0
 		heroes[s].ready = 1
-		for j in 3 + s:
+		for j in 3 + int(s != first_side):
 			draw_card(s)
 		if p.hand.all(func(k): return C[k].c > 2 or k in [15, 16, 21, 23, 24]):
 			for j in pile.size():
@@ -132,7 +140,47 @@ func reset(deck_a, deck_b, number, layout = 0, scene = 0, custom = [], fast = fa
 					pile.append(p.hand.pop_back())
 					p.hand.append(pile.pop_at(j))
 					break
-	start_turn(0)
+	if not drafting:
+		begin_play()
+	return true
+
+
+func begin_play():
+	players[1-first_side].hand.append(DB.CRYSTAL)
+	drafting = false
+	start_turn(first_side)
+
+
+# Set the discards aside until every replacement has arrived. Identical
+# copies in the remaining deck are legal, but no discarded copy can return.
+func redraw(player, slots):
+	var returned = []
+	for slot in slots:
+		returned.append(player.hand[slot])
+		player.hand[slot] = player.pile.pop_back()
+	for k in returned:
+		player.pile.insert(rng.randi_range(0, player.pile.size()), k)
+
+
+func confirm_opening(slots):
+	if not drafting:
+		return false
+	var used = []
+	for i in slots:
+		if not i is int or i < 0 or i >= players[0].hand.size() or i in used:
+			return false
+		used.append(i)
+	used.sort()
+	# Decide from the opponent's own hand before replacing either player's cards.
+	var cpu = players[1]
+	var replace = []
+	for i in cpu.hand.size():
+		var cost = C[cpu.hand[i]].c
+		if cost > 2 + int(first_side == 0):
+			replace.append(i)
+	redraw(players[0], used)
+	redraw(cpu, replace)
+	begin_play()
 	return true
 
 
@@ -193,7 +241,7 @@ func draw_card(s, staged = false):
 			finish_fatigue(s)
 	else:
 		var k = p.pile.pop_back()
-		if p.hand.size() < 8:
+		if p.hand.size() < HAND_LIMIT:
 			p.hand.append(k)
 		else:
 			events.append({"t": "burn", "k": k})
@@ -228,7 +276,7 @@ func start_turn(s, staged = false):
 	field_start(s)
 	var p = players[s]
 	p.round += 1
-	p.energy = mini(10, 1 + p.round)
+	p.energy = mini(10, p.round)
 	for u in units.values():
 		if u.s == s:
 			u.ap = maxi(0, action_cap(u) - u.slow)
@@ -298,6 +346,8 @@ func routes(u):
 
 
 func targets(k, s):
+	if k == DB.CRYSTAL:
+		return [heroes[s].z] if players[s].energy < 10 else []
 	if not DB.allowed(k, heroes[s].race):
 		return []
 	var hero = heroes[s].z
@@ -662,7 +712,7 @@ func resolve_spell(k, z, plus, choice):
 
 
 func act(t, a = -1, z = -1, plus = false, choice = -1, staged = false):
-	if winner != -1 or pending_fatigue or not pending_magic.is_empty():
+	if drafting or winner != -1 or pending_fatigue or not pending_magic.is_empty():
 		return false
 	var p = players[side]
 	events = []
@@ -678,14 +728,6 @@ func act(t, a = -1, z = -1, plus = false, choice = -1, staged = false):
 		w.shade_end = -1
 		last = "回影"
 		return true
-	if t == "coin":
-		if not p.coin or p.energy >= 10:
-			return false
-		p.coin = false
-		p.energy += 1
-		p.cap = maxi(p.cap, p.energy)
-		events.append({"t": "coin", "z": heroes[side].z})
-		return true
 	if t == "end":
 		start_turn(1 - side, staged)
 		return true
@@ -698,6 +740,16 @@ func act(t, a = -1, z = -1, plus = false, choice = -1, staged = false):
 		if a < 0 or a >= p.hand.size():
 			return false
 		var k = p.hand[a]
+		if k == DB.CRYSTAL:
+			if plus or z not in targets(k, side):
+				return false
+			p.hand.remove_at(a)
+			steps.clear()
+			p.energy += 1
+			p.cap = maxi(p.cap, p.energy)
+			events.append({"t": "crystal", "k": k, "z": z})
+			last = C[k].n
+			return true
 		if k not in DB.LIST or C[k].c > p.energy or z not in targets(k, side):
 			return false
 		if k in [71, 75] and choice not in blink_cells(units[z]):
@@ -1294,6 +1346,8 @@ func fight(u, v, plus):
 
 # Score legal decisions from the public board and the active player's hand.
 func choose():
+	if drafting or winner >= 0 or pending_fatigue or not pending_magic.is_empty():
+		return ["end", -1, -1]
 	var p = players[side]
 	var me = heroes[side]
 	var enemy = heroes[1 - side]
@@ -1373,13 +1427,15 @@ func choose():
 			if rank > score:
 				score = rank
 				best = ["skill", -1, z]
-	# Borrow a crystal only if the extra point unlocks a playable action.
-	if p.coin and p.energy < 10:
+	# Simulate spending the generated card before scoring the remaining hand.
+	var slot = p.hand.find(DB.CRYSTAL)
+	if slot >= 0 and p.energy < 10:
 		var probe = preview_copy()
-		probe.act("coin")
+		probe.act("card", slot, me.z)
 		var option = probe.choose()
-		if (option[0] == "card" and C[p.hand[option[1]]].c > p.energy) or (option[0] == "skill" and H.COST > p.energy):
-			return ["coin", -1, -1]
+		var after = probe.players[side].hand
+		if (option[0] == "card" and C[after[option[1]]].c > p.energy) or (option[0] == "skill" and H.COST > p.energy):
+			return ["card", slot, me.z]
 	var seen = []
 	for i in p.hand.size():
 		var k = p.hand[i]
@@ -1579,6 +1635,8 @@ func preview_copy():
 	test.units = units.duplicate(true)
 	test.heroes = [test.units[heroes[0].z], test.units[heroes[1].z]]
 	test.players = players.duplicate(true)
+	test.first_side = first_side
+	test.drafting = drafting
 	test.talents = talents
 	test.health_cap = health_cap
 	test.pending_fatigue = pending_fatigue

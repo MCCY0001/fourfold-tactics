@@ -57,6 +57,28 @@ func press(id):
 	click(center, false)
 
 
+func choose_hand():
+	var deal = m.opening_hand
+	expect(deal.active and m.g.drafting, "draw lots")
+	m._process(2.5)
+	m._process(.9)
+	expect(deal.phase == deal.SELECT, "can choose")
+	var old = m.g.players[0].hand.duplicate()
+	click(deal.center(0))
+	click(deal.center(0), false)
+	expect(deal.marked == [0] and old == m.g.players[0].hand, "mark only")
+	key(KEY_1)
+	expect(deal.marked.is_empty(), "undo redraw")
+	key(KEY_ENTER)
+	m._process(2.)
+	expect(not deal.active and m.g.turn == 1, "opening locked in")
+	for step in 180:
+		if m.g.side == 0 and m.wait <= 0.:
+			break
+		m._process(.1)
+	await settle()
+
+
 func exercise():
 	OS.set_environment("FJ_TEST", "1")
 	m = load("res://main.tscn").instantiate()
@@ -242,7 +264,7 @@ func exercise():
 			and m.layout == 2
 			and m.g.health_cap == 30
 			and m.g.heroes[0].hp == 30
-			and m.g.players[0].energy == 2
+			and m.g.players[0].energy == 1
 		),
 		"blitz"
 	)
@@ -251,8 +273,9 @@ func exercise():
 		expect(custom.count(k) == m.profile.decks[0].counts[k], "exact list")
 	expect(m.intro.active, "intro plays")
 	key(KEY_C)
-	expect(m.intro.active and m.g.side == 0, "cannot end during intro")
+	expect(m.intro.active and m.g.turn == 0, "cannot end during intro")
 	key(KEY_ESCAPE)
+	await choose_hand()
 	await press("battle_settings")
 	key(KEY_C)
 	expect(m.g.side == 0 and m.battle_settings, "no shortcut through settings")
@@ -280,7 +303,8 @@ func exercise():
 	await press("begin")
 	await settle()
 	expect(m.screen == "battle", "start")
-	m._process(m.intro.DURATION)
+	m._process(m.intro.SWEEP + m.intro.DURATION + .01)
+	await choose_hand()
 	expect(not m.intro.active and m.bodies[m.g.heroes[0].id].visible, "intro lands on board")
 	var wheel = InputEventMouseButton.new()
 	wheel.pressed = true
@@ -342,7 +366,7 @@ func exercise():
 	key(KEY_ESCAPE)
 	expect(m.hud.pinned.is_empty() and m.focused == 36, "dismiss without canceling focus")
 	expect(m.hud.card_rect(0).position.y > m.board_c[80].y + m.tile.y / 2, "hand safe")
-	p.round = 2
+	p.round = 3
 	p.energy = 3
 	m.g.heroes[0].ap = 3
 	m.select_unit(36)
@@ -410,10 +434,11 @@ func exercise():
 	click(m.hud.buttons.start.get_center())
 	await settle()
 	expect(
-		m.g.winner == -1 and m.g.units.size() == 2 and m.g.heroes[0].hp == 30 and m.g.players[0].energy == 2,
+		m.g.winner == -1 and m.g.units.size() == 2 and m.g.heroes[0].hp == 30 and m.g.players[0].energy == 1,
 		"rematch"
 	)
 	key(KEY_ESCAPE)
+	await choose_hand()
 	await press("battle_settings")
 	await press("menu")
 	await press("leave")
@@ -425,6 +450,7 @@ func exercise():
 	var visited = []
 	for i in 3:
 		key(KEY_ESCAPE)
+		await choose_hand()
 		await settle()
 		expect(m.stage == i and m.scenery not in visited, "expedition stage")
 		visited.append(m.scenery)
@@ -441,6 +467,44 @@ func exercise():
 			expect(is_equal_approx(m.spacing.x, m.spacing.y), "square cells")
 			for z in 81:
 				expect(m.cell(m.board_c[z]) == (z if m.g.inside(z) else -1), "grid transform")
+	m.layout = 1
+	m.strategy = 0
+	m.start(67, 0, true, 1)
+	key(KEY_ESCAPE)
+	await choose_hand()
+	var hand = m.g.players[0].hand
+	expect(hand.size() == 5 and hand.back() == m.DB.CRYSTAL and not m.hud.buttons.has("coin"), "extra card")
+	expect(m.hud.buttons.skill == m.feedback.ResourceArt.SKILL_RECT, "skill on energy rail")
+	var crystal = m.hud.card_rect(4).get_center()
+	click(crystal)
+	click(crystal, false)
+	expect(hand.size() == 4 and m.g.players[0].energy == 2, "one tap crystal")
+	m.start(67, 0)
+	m.g.players[0].hand = [9, 4]
+	m.g.players[0].energy = 4
+	m.feedback.settle()
+	await settle()
+	var slot = m.hud.card_rect(0).get_center()
+	click(slot)
+	move(slot + Vector2(41, 0))
+	await settle()
+	expect(m.dragging and is_equal_approx(m.hud.drag_scale(), 1.), "drag within hand")
+	move(Vector2(800, 635))
+	await settle()
+	expect(m.hud.drag_scale() > .5 and m.hud.drag_scale() < 1., "cross life globe")
+	move(m.board_c[38])
+	await settle()
+	expect(m.deployment.ghost.visible and m.hud.drag_scale() < .01, "model handoff")
+	click(m.board_c[38], false)
+	expect(m.g.units[38].k == 9, "drop building")
+	m.start(67, 0)
+	var engine = m.g.spawn(50, 0, 39)
+	engine.ap = 2
+	m.g.spawn(4, 1, 40)
+	m.sync()
+	m.select_unit(39)
+	await press("special_40")
+	expect(engine.rest and m.g.units[40].hp == 7 - m.DB.CARDS[50].atk - 2, "one tap overload")
 	var broken = preload("res://src/app/profile.gd").new()
 	broken.path = testfile
 	var malformed = ConfigFile.new()

@@ -9,6 +9,10 @@ uniform float team = 0.;
 // Set only on the defeated actor's private material instances.
 uniform vec4 farewell = vec4(0.);
 uniform float crystallize = 0.;
+// Private weapon material copies expose complementary slices of the fitted mesh.
+uniform vec4 fracture = vec4(0.);
+uniform vec4 spark : source_color = vec4(0.);
+varying vec3 local_point;
 varying vec3 surface_point;
 
 mat2 spin(float a) {
@@ -36,6 +40,7 @@ void vertex(){
         NORMAL.xy = roll*NORMAL.xy;
         VERTEX = anchor.xyz + v;
     }
+    local_point = VERTEX;
     surface_point = (MODEL_MATRIX * vec4(VERTEX,1.)).xyz;
 }
 
@@ -100,6 +105,13 @@ void fragment(){
         if(edge < farewell.a) discard;
         c = mix(c,vec3(.2,.73,1.)*(.68 + noise * .72),crystallize);
         c = mix(c,farewell.rgb,smoothstep(.0,.16,farewell.a) * (1.-smoothstep(.01,.19,edge-farewell.a)));
+    }
+    if (fracture.w > 0.) {
+        vec3 p = mix(local_point, local_point.yxz, fracture.z);
+        float plane = p.y + .18*p.x + .12*p.z + 4.*sin(.17*p.x + .11*p.z);
+        float edge = min(plane-fracture.x, fracture.y-plane);
+        if (edge < 0.) discard;
+        c = mix(c, spark.rgb, spark.a * (.16 + .84 * (1.-smoothstep(0.,8.,edge))));
     }
     ALBEDO=clamp(c,vec3(0.),vec3(1.));
 }

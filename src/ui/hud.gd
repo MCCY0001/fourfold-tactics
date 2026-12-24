@@ -3,7 +3,7 @@ const Metal = preload("res://src/ui/ornaments.gd")
 const D = preload("res://data/cards.gd")
 const H = preload("res://data/heroes.gd")
 const PORTRAITS = preload("res://assets/heroes.png")
-const C = D.CARDS
+const C = D.IN_PLAY
 const DECKS = D.DECKS
 const FONT = preload("res://assets/font.ttf")
 const ATLAS = preload("res://assets/atlas.png")
@@ -108,6 +108,9 @@ func box(r, col, rim = EDGE):
 
 
 func art(k, r, fade = 1.0):
+	if k == D.CRYSTAL:
+		m.opening_hand.crystal_face(self,r,fade)
+		return
 	if k in D.LIST:
 		source_art(k, r, fade)
 		return
@@ -236,8 +239,14 @@ func _draw():
 		if m.intro.active:
 			m.intro.draw(self)
 			return
+		if m.opening_hand.active:
+			m.opening_hand.draw(self)
+			return
 		battle()
 		m.impact.edges(self)
+		if m.blood_target >= 0:
+			blood_choice()
+			return
 		if m.can_inspect():
 			m.feedback.draw_banner(self)
 			m.feedback.draw_deal(self)
@@ -256,6 +265,8 @@ func _draw():
 		prompt()
 	elif m.battle_settings:
 		battle_options()
+	elif m.dragging and m.chosen >= 0 and m.can_inspect():
+		drag_face()
 
 
 const HOVER_DELAY = .5
@@ -268,7 +279,7 @@ var dismissed = {}
 
 
 func weapon_rect(side):
-	return Rect2(22 if side == 0 else 1244, 149, 334, 57)
+	return Rect2(22 if side == 0 else 1244, 21, 334, 57)
 
 
 func equipped(side):
@@ -290,21 +301,22 @@ func durability(a):
 func over_panel(pos):
 	if m.feedback.ResourceArt.contains(pos) or weapon_at(pos) >= 0 or m.history.panel.has_point(pos):
 		return true
-	for s in 2:
-		if Rect2(22 if s == 0 else 1244, 21, 334, 122).has_point(pos):
-			return true
+	if m.feedback.HEADER.has_point(pos) or m.feedback.DECK_RECT.has_point(pos) or m.feedback.OPTIONS.has_point(pos):
+		return true
 	if m.chosen >= 0:
 		return Rect2(1248, 211, 332, 96 if m.dragging else (116 if m.handheld else 416)).has_point(pos)
 	return false
 
 
 func subject_at(pos):
-	if button_at(pos) != "" or m.feedback.ResourceArt.contains(pos):
+	if button_at(pos) != "":
 		return {}
-	for s in 2:
-		if Rect2(22 if s == 0 else 1244, 21, 334, 122).has_point(pos):
-			var hero = g.heroes[s]
-			return {"z": hero.z, "k": hero.k, "id": hero.id}
+	if m.feedback.HEADER.has_point(pos) and pos.x < m.feedback.FOE.x + 37.:
+		var hero = g.heroes[1]
+		return {"z": hero.z, "k": hero.k, "id": hero.id}
+	if pos.distance_to(m.feedback.ResourceArt.CENTER) < 54.:
+		var hero = g.heroes[0]
+		return {"z": hero.z, "k": hero.k, "id": hero.id}
 	var side = weapon_at(pos)
 	if side >= 0:
 		return {"weapon": side, "k": equipped(side).w}
@@ -459,46 +471,51 @@ func menu():
 	pass
 
 
-func portrait(s):
-	var x = 22 if s == 0 else 1244
-	var a = g.heroes[s]
-	var color = BLUE if s == 0 else RED
-	box(Rect2(x, 21, 334, 122), INK, GOLD if g.side == s else EDGE)
-	art(200 + a.race, Rect2(x + 10, 31, 100, 100))
-	draw_rect(Rect2(x + 10, 31, 100, 100), GOLD, false, 2)
-	var badge = Vector2(x + 109, 113)
-	if g.players[s].coin:
-		Metal.seal(self, badge, 19., Color("ac5618"))
-		draw_circle(badge, 14., Color("ffca54"))
-		draw_circle(badge, 12., Color("b96722"), false, 2., true)
-		jewel(badge, 9., Color("fa9220"))
-		if s == 0:
-			buttons["coin"] = Rect2(badge - Vector2.ONE * 23., Vector2.ONE * 46.)
-	else:
-		Metal.seal(self, badge, 15., Color("155d99") if s == 0 else Color("9c2834"))
-		jewel(badge, 9., color)
-	draw_line(Vector2(x + 123, 121), Vector2(x + 313, 121), Color(color, .54 if g.side == s else .17), 2.)
-	if g.side == s:
-		jewel(Vector2(x + 218, 121), 5., color)
-	txt(H.ALL[a.race].name, x + 122, 61, 23, color, -1, false, true)
-	txt(H.ALL[a.race].race, x + 254, 58, 18, MUTED)
-	if s == 0:
-		m.feedback.inventory(self)
-	else:
-		life_bar(a, Rect2(x + 126, 77, 190, 33), true)
-	a = equipped(s)
-	if a.w >= 0:
-		var r = weapon_rect(s)
-		var hot = r.has_point(mouse) and m.can_inspect()
-		var tint = RED if a.dur == 1 else GOLD
-		box(r, INK2 if hot else INK, GOLD if hot else EDGE)
-		art(a.w, Rect2(x + 9, 156, 43, 43))
-		txt(C[a.w].n, x + 64, 185, 21, CREAM, 139)
-		mid("耐久 " + durability(a), x + 201, 182, 123, 18, tint)
-		if a.dur > 0:
-			var width = 99. / C[a.w].dur
-			for i in C[a.w].dur:
-				draw_rect(Rect2(x + 214 + i * width, 190, width - 3, 4), tint if i < a.dur else Color("465364"))
+func battle_header():
+	var a = g.heroes[1]
+	var header = m.feedback.HEADER
+	var active = BLUE if g.side == 0 else RED
+	Metal.plaque(self,header,false,false,true,false,true)
+	var face = Rect2(585,15,50,50)
+	art(200+a.race,face)
+	draw_rect(face,EDGE,false,2.)
+	mid(H.ALL[a.race].name,640,48,117,23,RED)
+	var turn = "第 %d 回合  ·  %s" % [g.players[g.side].round,"我方" if g.side == 0 else "敌方"]
+	mid(turn,840,47,178,21,active)
+	# Both globes sample the same impact clock as their unit bars.
+	var scale0 = .685
+	draw_set_transform(m.feedback.FOE - m.feedback.ResourceArt.CENTER * scale0,0.,Vector2.ONE * scale0)
+	m.feedback.art.globe(self,1)
+	transform_card()
+	var options = m.feedback.OPTIONS
+	buttons["battle_settings"] = options
+	var hot = options.has_point(mouse)
+	var p = options.get_center()
+	Metal.seal(self,p,23.,INK2 if hot else INK)
+	var color = BLUE if hot else CREAM
+	draw_arc(p,9.,0.,TAU,32,color,4.,true)
+	for i in 8:
+		var d = Vector2.from_angle(i*TAU/8.)
+		draw_line(p+d*10.,p+d*14.,color,4.,true)
+
+
+func weapon_panel(side):
+	var a = equipped(side)
+	if a.w < 0:
+		return
+	var r = weapon_rect(side)
+	var hot = r.has_point(mouse) and m.can_inspect()
+	var tint = RED if a.dur == 1 else GOLD
+	var x = r.position.x
+	var y = r.position.y
+	box(r,INK2 if hot else INK,GOLD if hot else EDGE)
+	art(a.w,Rect2(x+9,y+7,43,43))
+	txt(C[a.w].n,x+64,y+36,21,BLUE if side==0 else RED,139)
+	mid("耐久 " + durability(a),x+201,y+33,123,18,tint)
+	if a.dur > 0:
+		var width = 99. / C[a.w].dur
+		for i in C[a.w].dur:
+			draw_rect(Rect2(x+214+i*width,y+41,width-3,4),tint if i<a.dur else Color("465364"))
 
 
 func hover_cell(z):
@@ -520,7 +537,7 @@ func ambience():
 	if g.winner < 0:
 		var v = m.tick - m.change_time
 		if v < 1.65:
-			var src = Vector2(154, 320) if g.side == 0 else Vector2(1446, 320)
+			var src = m.feedback.ResourceArt.CENTER if g.side == 0 else m.feedback.FOE
 			var dst = m.board_c[g.heroes[g.side].z]
 			for i in 8:
 				var q = clampf(v * .95 - i * .037, 0, 1)
@@ -649,6 +666,8 @@ func hand():
 	var p = g.players[0]
 	var over = -1 if m.handheld else card_at(mouse)
 	for i in p.hand.size():
+		if m.dragging and m.chosen == i:
+			continue
 		if g.side == 0 and m.can_inspect() and m.feedback.progress(m.tick, i) < 1.:
 			continue
 		var k = p.hand[i]
@@ -657,12 +676,39 @@ func hand():
 		var hot = (over == i or m.chosen == i) and g.side == 0
 		if hot:
 			r.position.y -= 13
-		var can = p.energy >= d.c
+		var can = p.energy >= d.c and (k != D.CRYSTAL or p.energy < 10)
 		full_card(k, r, hot, 1. if can else .51, true)
-	if m.dragging and m.chosen >= 0 and m.deployment.cell < 0:
-		var r = Rect2(mouse + (Vector2(-36, -118) if m.handheld else Vector2(14, 11)), Vector2(71, 71))
-		art(p.hand[m.chosen], r)
-		draw_rect(r, GOLD, false, 3)
+
+
+
+# Draw after the HUD. Distance controls the face while crossing the meters,
+# time controls the last few frames even on a very fast flick to the board.
+func drag_scale():
+	var gap = card_rect(m.chosen).position.y - m.drag_position.y
+	var lift = smoothstep(0., 132., gap)
+	var handoff = smoothstep(.03, 1., m.deployment.arrival)
+	return (1. - .47*lift) * (1. - handoff)
+
+
+func drag_face():
+	var factor = drag_scale()
+	if factor < .014:
+		return
+	var r = card_rect(m.chosen)
+	var handoff = smoothstep(.0, 1., m.deployment.arrival)
+	var grip = m.down - r.get_center()
+	var center = m.drag_position - grip * factor
+	if m.handheld:
+		center.y -= 52. * smoothstep(0.,90.,r.position.y-m.drag_position.y)
+	if m.deployment.cell >= 0:
+		var model = m.deployment.ghost.get_child(0)
+		var landing = m.cam.unproject_position(model.global_position)
+		center = center.lerp(landing, handoff)
+	transform_card(center, 0., Vector2.ONE * factor)
+	var face = Rect2(-r.size * .5, r.size)
+	draw_texture_rect(shadow_map, face.grow(26),false,Color("04081aca"))
+	full_card(g.players[0].hand[m.chosen],face,true)
+	transform_card()
 
 
 func details():
@@ -672,6 +718,8 @@ func details():
 	if index >= 0:
 		var k = g.players[0].hand[index]
 		var d = C[k]
+		if k == D.CRYSTAL:
+			return
 		var status = "点击或拖动至目标格"
 		if d.c > g.players[0].energy:
 			status = "能量不足"
@@ -736,43 +784,33 @@ func battle():
 		if m.wait <= 0.:
 			result_panel()
 		return
-	var stamp = "第 %d 回合   ·   " % g.players[g.side].round + ("我方行动" if g.side == 0 else "敌方行动")
-	Metal.plaque(self, Rect2(636, 12, 328, 56), false, false, true, false, true)
-	mid(stamp, 636, 48, 328, 24, BLUE if g.side == 0 else RED, true)
-	portrait(0)
-	portrait(1)
+	battle_header()
+	weapon_panel(0)
+	weapon_panel(1)
+	m.feedback.inventory(self)
 	hand()
 	var u = g.units.get(m.focused, g.heroes[0])
 	m.feedback.resources(self, u if u.s == 0 else g.heroes[0])
 	details()
-	var bottom = abilities()
+	var show_skill = abilities()
+	var bottom = 869
 	if g.side == 0 and g.winner < 0 and m.wait <= 0:
 		if m.handheld and (m.chosen >= 0 or m.casting != ""):
 			bottom -= 71
-			btn("abort", Rect2(22, bottom, 334, 61), "取消选牌" if m.chosen >= 0 else "取消技能", false, true, 23)
-		var option = m.enhancement()
-		if option != "":
-			bottom -= 61
-			btn(
-				"enhance",
-				Rect2(22, bottom, 334, 51),
-				("✓ " if m.enhanced else "") + option + "   [E]",
-				m.enhanced,
-				true,
-				18
-			)
+			btn("abort", Rect2(22, bottom, 209, 61), "取消选牌" if m.chosen >= 0 else "取消技能", false, true, 23)
+		if not m.special_shots.is_empty() or m.enhanced:
+			special_actions()
 		if m.focused in g.units and g.units[m.focused].s == 0 and g.can_return(g.units[m.focused]):
 			bottom -= 56
-			btn("rewind", Rect2(22, bottom, 334, 46), "返回残影   [R]", false, true, 18)
+			btn("rewind", Rect2(22, bottom, 209, 46), "返回残影   [R]", false, true, 18)
 		if not g.steps.is_empty() and m.chosen < 0 and m.casting == "":
 			bottom -= 60
-			btn("skip", Rect2(22, bottom, 334, 50), "放弃额外行动   [Esc]", false, true, 18)
+			btn("skip", Rect2(22, bottom, 209, 50), "放弃额外行动   [Esc]", false, true, 18)
 			for n in g.steps:
 				var pos = m.board_c[n]
 				if g.steps[n].size() > 2 and g.steps[n][2] is Dictionary:
 					draw_dashed_line(m.board_c[m.bonus_origin(n)], pos, GOLD, 2., 5.)
 				m.status_fx.step_marker(self, pos, m.bonus_origin(n), g.steps[n][1])
-	btn("battle_settings", Rect2(1270, 682, 304, 63), "设置", false, true, 24)
 	btn(
 		"next",
 		Rect2(1270, 765, 304, 106),
@@ -781,10 +819,55 @@ func battle():
 		g.side == 0 and m.wait <= 0,
 		31
 	)
-	var top = 217 if equipped(0).w >= 0 else 154
-	m.history.draw(self, top, mini(bottom - 10, 609))
+	var top = 89 if equipped(0).w >= 0 else 21
+	var limit = mini(bottom - 10, 578)
+	if show_skill:
+		skill_description(limit)
+		limit -= 162
+	m.history.draw(self, top, limit)
 	if g.winner >= 0 and m.wait == 0:
 		result_panel()
+
+
+func special_actions():
+	var name0 = m.enhancement()
+	if name0 == "":
+		return
+	var info = "命中后将目标推开一格" if name0 == "击退" else "伤害 +2，下一回合停火"
+	if m.chosen >= 0:
+		info = "再次点击取消强化"
+	var r = Rect2(1260,388,285,87)
+	if m.chosen >= 0:
+		r.position = Vector2(1260,642)
+	buttons["enhance"] = r
+	Metal.plaque(self,r,m.enhanced,r.has_point(mouse),true)
+	mid(("已选 " if m.enhanced else "") + name0,r.position.x,r.position.y+35,r.size.x,22,GOLD)
+	mid(info,r.position.x,r.position.y+64,r.size.x,17,CREAM)
+	for z in m.special_shots:
+		var p = m.board_c[z] + Vector2(27,-37)
+		p.y = clampf(p.y,106,561)
+		var button = Rect2(p-Vector2(39,19),Vector2(78,38))
+		var id = "special_" + str(z)
+		draw_texture_rect(shadow_map,button.grow(13),false,Color(GOLD,.56))
+		btn(id,button,"超载 +2" if name0=="超载" else "击退",true,true,16)
+
+
+func blood_choice():
+	var target = m.board_c[m.blood_target]
+	var k = g.players[0].hand[m.chosen]
+	var life = 3 if k==64 else 2
+	var effects = {59:["造成 2 点伤害","造成 4 点伤害"],60:["召唤魔卫","首次攻击 +2"],64:["攻击 +2，汲取 2","攻击 +4，汲取 3"]}
+	buttons.clear()
+	draw_rect(Rect2(0,0,1600,900),Color("04072150"))
+	var p = Vector2(clampf(target.x-214.,35.,1137.),target.y + 47. if target.y < 400 else target.y-191.)
+	draw_circle(target,30.,GOLD,false,2.,true)
+	box(Rect2(p,Vector2(428,99)),INK,GOLD)
+	for i in 2:
+		var r = Rect2(p+Vector2(10+i*210,10),Vector2(198,79))
+		buttons["normal" if i==0 else "pay"] = r
+		Metal.plaque(self,r,i==1,r.has_point(mouse),true)
+		mid("普通" if i==0 else "血契  −%d 生命" % life,r.position.x,p.y+41,r.size.x,21,CREAM)
+		mid(effects[k][i],r.position.x,p.y+68,r.size.x,17,BLUE if i==0 else GOLD)
 
 
 func result_panel():
@@ -830,12 +913,12 @@ func rules():
 	Metal.trim_line(self, 185, 336, 928, EDGE)
 	mid("战 场 手 册", 262, 161, 1076, 42, GOLD, true)
 	var lines = [
-		["开局", "每组 20 张。先手 3 张，后手 4 张加幸运币，使用后本回合多 1 能量。"],
+		["开局", "抽签后可换一次牌。先手 3 张，后手 4 张。后手另获一张 0 费幸运水晶。"],
 		["走位", "蓝格移动，红框攻击。每步或攻击花 1 行动点，通常每回合限攻击一次。"],
 		["兵种", "步兵走四向，骑兵可斜走，狮鹫能越障。射程按横纵格数之和计算。"],
 		["出牌", "点击手牌后点金框格，或直接拖放。英雄两格内可部署，兵营四邻可召兵。"],
 		["武器", "职业武器需先入组，抽到后和通用武器一样，花能量装备给英雄。"],
-		["行动", "英雄行动从 1 增至 3，能量从 2 增至 10。新兵下回合行动，冲锋例外。"],
+		["行动", "英雄行动从 1 增至 3，能量从 1 增至 10。新兵下回合行动，冲锋例外。"],
 		["补牌", "次回合起每回合抽 1 张。手牌上限 8 张，超出的烧毁。空抽受到递增伤害。"],
 		(
 			["触摸", "长按手牌或棋子看详情，松开收起。轻点选牌，再点目标或直接拖放。"]
@@ -1257,7 +1340,43 @@ func open_selected_terms():
 
 
 func weather(t, biome):
-	var amounts = [46, 212, 158, 91]
+	var landscape = m.scenic or m.intro.active
+	var strength = 1. if landscape else .56
+	if biome == 0:
+		# The beams share a sun just above the canopy. Feather their edges and
+		# fade with distance so tile outlines remain clear under the light.
+		draw_texture_rect(shadow_map,Rect2(-364,-488,1510,1080),false,Color(1.,.88,.42,.41*strength))
+		for i in 10:
+			var source = Vector2(30+i*81.+33.*sin(.32*t+i),-30.)
+			var end = source+Vector2(264.+145.*sin(.24*t+i*.27),690.+110.*sin(i*2.4))
+			var spread = Vector2(45.+i%4*26.,0)
+			var c = Color(1.,.96,.59,(.082+.044*sin(t*.9+i))*strength)
+			for s in [-1,1]:
+				draw_polygon(PackedVector2Array([source,source+spread*.41*s,end+spread*s,end]),
+					PackedColorArray([c,Color(c,0),Color(c,0),Color(c,.008)]))
+	elif biome == 1:
+		for i in 8:
+			var drift = fposmod(t*.084+i*.714,1.)
+			var p = Vector2(2030.*drift-206.,114.+i*99.+40.*sin(5.*drift+i))
+			draw_texture_rect(shadow_map,Rect2(p-Vector2(247,51),Vector2(494,102)),false,
+				Color(.84,.96,1.,.17*strength*sin(PI*drift)))
+	elif biome == 2:
+		for i in 7:
+			var phase = fposmod(t*.078+i*.71,1.)
+			var p = Vector2(-310.+phase*2220.,70.+i*124.+62.*sin(phase*6.+i))
+			draw_texture_rect(shadow_map,Rect2(p-Vector2(329,64),Vector2(658,128)),false,
+				Color(1.,.73,.35,.22*strength*sin(phase*PI)))
+	else:
+		for i in 12:
+			var p = Vector2(166.+120.*sin(i*7.+t*.7),128.+i*52.+75.*sin(i*1.3+t))
+			if i%2: p.x = 1600.-p.x
+			var c = Color("64ffef" if i%3 else "ffa5ff")
+			draw_texture_rect(shadow_map,Rect2(p-Vector2.ONE*32.,Vector2.ONE*64.),false,Color(c,.61))
+			for s in [-1,1]:
+				var wing = Vector2(s*(7.+5.*sin(t*11.+i)),-7.)
+				draw_line(p,p+wing,Color(c,.78),4.,true)
+			jewel(p,4.,CREAM)
+	var amounts = [62, 240, 172, 111]
 	for i in amounts[biome]:
 		var layer = fposmod(i * 0.61803, 1.)
 		var f = fposmod(t * (.053 + .108 * layer) + .414213 * i, 1.)
@@ -1280,6 +1399,8 @@ func weather(t, biome):
 					Color(Color(["ffb823", "eb641c", "b0de38"][i % 3]), alpha),
 					3.3 + layer * 1.9
 				)
+				var width = v.orthogonal() * (.12+.34*absf(sin(i+t*3.)))
+				draw_colored_polygon(PackedVector2Array([pos-v,pos-width,pos+v,pos+width]),Color(Color("ffb73a" if i%3 else "a4db52"),alpha))
 				draw_line(pos - v * .7, pos + v * .45, Color(1, .95, .62, alpha), 1.)
 			1:
 				var pos = Vector2(x + sin(t + i) * 20. + 55. * f + sin(i * .41 + t * .22) * 66., 970 * f - 45)
@@ -1515,36 +1636,50 @@ func skill_art(race, center, radius, fade = 1.):
 
 
 func abilities():
-	var who = g.heroes[0]
-	var race = who.race
-	var spec = H.ALL[race]
-	var n = maxi(0, who.ready - g.players[0].round)
-	var r = Rect2(20, 784, 310, 74)
-	var enabled = g.side == 0 and n == 0 and g.players[0].energy >= H.COST
-	var hovered = r.has_point(mouse)
+	var hero = g.heroes[0]
+	var p = g.players[0]
+	var center = m.feedback.ResourceArt.SKILL
+	var hit = m.feedback.ResourceArt.SKILL_RECT
+	var selected = m.casting == "skill"
+	var hovered = hit.has_point(mouse) and not m.dragging and (not m.handheld or m.touch.active >= 0)
+	var ready = g.side == 0 and m.wait <= 0. and not g.skill_targets(0).is_empty()
+	var ink = Color(H.ALL[hero.race].hue)
+	var cooldown = maxi(0, hero.ready - p.round)
 	if g.side == 0:
-		buttons["skill"] = r
-	box(r, INK2 if hovered else INK, GOLD if hovered or m.casting == "skill" else EDGE)
-	Metal.seal(self, Vector2(60, r.position.y + 37), 42, Color(spec.hue))
-	skill_art(race, Vector2(60, r.position.y + 37), 35., 1. if enabled else .58)
-	txt(spec.skill, 109, r.position.y + 33, 20, CREAM if enabled else MUTED)
-	txt("轻触施放" if m.handheld else "Q  ·  英雄技能", 109, r.position.y + 57, 15, BLUE)
-	mid(
-		"冷却 " + str(n) if n > 0 else str(H.COST) + " 能量",
-		225,
-		r.position.y + 44,
-		96,
-		18,
-		BLUE if enabled else MUTED
-	)
-	if hovered or m.casting == "skill":
-		box(Rect2(22, 601, 334, 153), INK, GOLD)
-		skill_art(race, Vector2(87, 677), 50.)
-		txt(spec.skill, 154, 637, 22, GOLD)
-		paragraph(spec.desc, 154, 667, 186, 16, CREAM, 3)
-		txt("冷却 1 回合", 154, 738, 15, BLUE)
-		return 591
-	return 764
+		buttons["skill"] = hit
+	if selected or hovered or ready:
+		var glow = GOLD if selected else ink
+		var alpha = .88 if hovered or selected else .54 + .12 * sin(m.tick * 3.)
+		draw_texture_rect(shadow_map,hit.grow(33.),false,Color(glow,alpha))
+	Metal.seal(self,center,48.,ink)
+	skill_art(hero.race,center,39.,1. if ready or hovered else .72)
+	if selected or hovered or ready:
+		draw_arc(center,47.,0.,TAU,72,GOLD if selected else BLUE,3. if selected or hovered else 1.5,true)
+	if cooldown:
+		draw_circle(center,39.,Color("09162d99"))
+		mid(str(cooldown),center.x-36,center.y+11,72,33,CREAM)
+	var cost = center + Vector2(33,-34)
+	Metal.seal(self,cost,18.,Color("114393"))
+	draw_circle(cost + Vector2(0,2),13.,Color("0c3575"))
+	mid(str(H.COST),cost.x-16,cost.y+8,32,23,Color.WHITE)
+	if not m.handheld:
+		var key = center + Vector2(-34,31)
+		draw_circle(key,14.,INK)
+		draw_arc(key,14.,0.,TAU,32,EDGE,1.6,true)
+		mid("Q",key.x-14,key.y+6,28,17,CREAM)
+	return (hovered or (m.handheld and selected)) and pinned.is_empty()
+
+
+func skill_description(bottom):
+	var hero = g.heroes[0]
+	var spec = H.ALL[hero.race]
+	var cooldown = maxi(0, hero.ready - g.players[0].round)
+	var top = bottom - 151
+	box(Rect2(22,top,334,151),INK,GOLD)
+	txt(spec.skill,42,top+36,24,GOLD)
+	mid("冷却中 · %d" % cooldown if cooldown else "冷却 1 回合",208,top+34,132,16,BLUE)
+	Metal.trim_line(self,top+51,41,296,EDGE)
+	paragraph(spec.desc,42,top+81,294,19,CREAM,3)
 
 
 func status_labels(u):
@@ -1767,6 +1902,9 @@ func badges(k, r, fade, unit = null):
 		legend_number(d.c, pos, int(rad * 1.28))
 	mid(title, x + 1, name_y + 2, w, fs, Color("110817"))
 	mid(title, x, name_y, w, fs, CREAM)
+	if k == D.CRYSTAL:
+		mid("+1 能量",x,y+fs*.36,w,fs,BLUE)
+		return
 	medallion(spec[0], spec[1], Vector2(x + rad + 7, y), rad)
 	if spec[2] != "":
 		medallion("range", spec[2], Vector2(x + w * .5, y), rad * .94)

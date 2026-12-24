@@ -237,7 +237,11 @@ func combat_audio():
 			check(clip is AudioStreamOggVorbis and clip.get_length() > .08 and not clip.loop, name0)
 			if clip:
 				paths[clip.resource_path] = true
-	check(paths.size() == 8 * 2 + D.SPELLS.size() + D.WEAPONS.size() + D.ARMY.size() * 3, "unique combat cues")
+	check(paths.size() == 8 * 2 + D.SPELLS.size() + D.WEAPONS.size() + D.ARMY.size() * 3 + D.BUILDINGS.size(), "unique combat cues")
+	for key in ["fullHand", "emptyHand"]:
+		for race in 8:
+			var clip = m.sound.clips[key + str(race)]
+			check(clip.get_length() > .65 and not clip.loop, key + str(race))
 
 
 func heavy_arc():
@@ -339,6 +343,62 @@ func check_follow_through():
 		await process_frame
 
 
+func check_weapon_break():
+	for i in D.WEAPONS.size():
+		var weapon = D.WEAPONS[i]
+		var side = i % 2
+		m.haste = i >= 8
+		restart()
+		g.side = side
+		var hero = g.heroes[side]
+		hero.race = i % 8
+		hero.w = weapon
+		hero.dur = 1
+		hero.ap = 1
+		var target = hero.z + (1 if side == 0 else -1)
+		g.spawn(4, 1 - side, target)
+		m.sync()
+		m.command("hit", hero.z, target)
+		var snaps = m.cues.filter(func(c): return c.event.t == "break")
+		check(snaps.size() == 1 and hero.w == -1, "last durability " + str(weapon))
+		if snaps.is_empty():
+			continue
+		var snap = snaps[0]
+		var swing = snap.event.swing
+		check(snap.time > m.tick + swing.contact and m.held.has(hero.id), "break after contact")
+		if weapon in [17, 18, 36, 39]:
+			var old = swing.body.get_child(0).get_child(0).get_meta("sculpt")
+			var tips = []
+			for phase in [.5, .8, 1., 1.26]:
+				Motion.animate(m.model, swing, swing.release * phase)
+				var grip = old.joints.grip
+				var brace = grip.transform * (Vector3.DOWN * old.support)
+				check(brace.distance_to(old.joints["palm-1"].position) < .001, "fixed rear hand")
+				tips.append(grip.to_global(old.weapon_tip()))
+			if weapon in [17, 39]:
+				check((tips[2] - tips[0]).dot(swing.dir) > .43 and (tips[2] - tips[3]).dot(swing.dir) > .05, "thrust and retract")
+			else:
+				check(absf(tips[2].z - tips[0].z) > .65 and tips[3].y < tips[2].y, "hook follows through")
+		var rate = .46 if m.haste else 1.
+		m._process(snap.time - m.tick + .12 * rate)
+		var body = m.bodies[hero.id]
+		var rig = body.get_child(0).get_child(0).get_meta("sculpt")
+		var reaction = m.films.filter(func(f): return f.kind == "disarm")[0]
+		check(reaction.parts.size() == m.WeaponBreak.PIECES * (2 if weapon in rig.TWIN else 1), "shards")
+		check(rig.relaxed[1] and rig.relaxed[-1] and rig.hitting and not rig.joints.has("grip"), "release")
+		m._process(.48 * rate)
+		var first = rig.joints.skull.rotation.y
+		check(rig.joints.palm1.position.y > rig.joints["palm-1"].position.y, "raise first palm")
+		m._process(.61 * rate)
+		check(first * rig.joints.skull.rotation.y < -.1 and rig.joints.palm1.position.y < rig.joints["palm-1"].position.y, "turn to other palm")
+		# Don't let the AI take its next action during the final sample.
+		g.side = 0
+		m._process(m.wait + .01)
+		check(not rig.hitting and reaction.parts.is_empty() and m.held.is_empty(), "clean recovery")
+		check(body.get_child(0).get_child(0).global_basis.x.normalized().dot(swing.dir) > .97, "preserve heading")
+		await process_frame
+
+
 func check_finales():
 	var fx = m.impact
 	check(fx.FALL > 3.6, "leave room for the final gesture")
@@ -401,6 +461,7 @@ func run():
 	await heavy_arc()
 	await check_catch()
 	await check_follow_through()
+	await check_weapon_break()
 	await check_finales()
 	print("FORGE_OK " if not errors else "FAIL forge ", checks, " ERRORS ", errors)
 	quit(int(errors > 0))

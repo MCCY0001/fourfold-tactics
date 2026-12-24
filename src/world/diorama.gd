@@ -16,7 +16,8 @@ var prop
 var cloud
 var sprites = []
 var fired = -5.
-var origin = Vector3(-5.04, .43, 1.1)
+var gate
+var origin = Vector3(-5.04, .43, 1.57)
 var b
 var finish = ShaderMaterial.new()
 var motes
@@ -36,6 +37,7 @@ func build(model, biome, extent):
 		terrace()
 		valley()
 		shoreline()
+		preload("res://src/world/landmarks.gd").new().build(self)
 		landscapes[key] = b.finish()
 	add_child(instance(landscapes[key]))
 	b = Mason.new(43 + style)
@@ -56,6 +58,9 @@ func build(model, biome, extent):
 	cloud.hide()
 	add_child(cloud)
 	dust()
+	gate = preload("res://src/world/star_gate.gd").new()
+	add_child(gate)
+	gate.setup(self)
 
 
 func instance(geometry):
@@ -107,7 +112,7 @@ func terrace():
 					if j < 10:
 						b.beam(a + Vector3.UP * .18, a + Vector3(s * .92,.18,0), .029, .029, palette[3])
 	for j in 12:
-		var p = Vector3(0, -.01 - j * .107, depth + .093 + j * .184)
+		var p = Vector3(0, -.01 - j * .063, depth + .093 + j * .184)
 		stone(p, 1.42, .27, .22, 3, .018)
 		stone(p + Vector3.UP * .012, .54, .026, .19, 1, .009)
 		for s in [-1, 1]:
@@ -249,12 +254,14 @@ func valley():
 		for i in 11:
 			var p = Vector3(side * (7.95 + b.noise(.45)), -2.35, i * 1.69 - 6.)
 			var h = 1.69 + b.noise(.44)
+			if absf(p.z-1.1) < 2.56:
+				# Keep the rock shelf below the east and west approach roads.
+				p.x = 8.56*side
+				h = .63
 			b.crag(p,Vector3(1.79,h,1.97),palette[1 + i % 2])
 			p.y += h * .88
 			b.crag(p,Vector3(1.57,.38,1.55),palette[4 if style < 2 else 3])
 			p.y += .29
-			if i % 3 != 1:
-				feature(p, i)
 			for j in 6:
 				var q = p + Vector3(b.noise(.78),0,b.noise(.83))
 				b.crag(q,Vector3(.33,.39,.32),palette[2 + j%3],6)
@@ -265,7 +272,7 @@ func valley():
 			if absf(p.z-1.1) < .89:
 				continue
 			b.crag(p,Vector3(.69,.78,.77),palette[1 + j%2])
-			if j % 3 == 0:
+			if j % 3 == 0 and absf(p.z - 2.56) > 1.2:
 				p.y = -.93
 				feature(p, j, .58)
 		for j in 4:
@@ -278,6 +285,8 @@ func valley():
 		elif style == 3:
 			for j in 9:
 				var p = Vector3(side*(5.45+b.noise(.41)), -.8, depth-1.12*j)
+				if absf(p.z-1.1)<.84:
+					p.z = 2.16
 				b.kind = Mason.GEM
 				crystal(p,.69+b.noise(.45),.19,palette[4+j%2])
 				b.kind = 0
@@ -288,16 +297,13 @@ func valley():
 		b.crag(p, Vector3(1.63,h,1.4),palette[2])
 		p.y += h*.9
 		b.crag(p, Vector3(1.52,.48,1.28),palette[4 if style != 2 else 3])
-		if absf(x) > 1.9:
-			feature(p+Vector3.UP*.29,j,.88)
-		elif style==0:
-			waterfall(p+Vector3(0,.19,1.22))
-	for i in 50:
-		var p = Vector3((i%25-12)*1.48,-2.53,-depth-5.-3.*(i/25)+b.noise(.66))
-		b.crag(p,Vector3(2.,3.9+b.noise(1.31),2.),palette[1+i%3])
-	for j in 34:
-		var p = Vector3((-1 if j%2 else 1)*(10.8+b.noise(.33)),-2.25,(j/2-8)*1.7)
-		b.crag(p,Vector3(2.3,2.56+b.noise(.65),2.6),palette[2+j%3])
+		if absf(x) > 5.7:
+			feature(p+Vector3.UP*.29,j,.64)
+	# A receding range behind the monumental skyline.
+	for j in 3:
+		for i in 19:
+			var p = Vector3((i-9)*2.18,-2.11,-depth-10.-3.4*j+b.noise(.76))
+			b.crag(p,Vector3(2.6,3.7+j*1.12+b.noise(1.42),2.7),palette[1+i%3])
 
 
 # Scatter smaller rubble, pools of foam and vegetation along the waterline.
@@ -307,7 +313,7 @@ func shoreline():
 		for i in 19:
 			var bank = Vector3(s * (5.97 + b.noise(.19)), -1.57, (i - 9) * .64 + b.noise(.16))
 			if i < 7:
-				bank = Vector3(s * (1.04 + i * .54), -1.57, depth + 2.03 + b.noise(.21))
+				bank = Vector3(s * (1.42 + i * .54), -1.57, depth + 1.86 + b.noise(.18))
 			var r = .16 + b.rng.randf() * .26
 			var h = r * 1.5
 			b.crag(bank, Vector3(r, h, r * .89), palette[1 + i % 3], 7, .29)
@@ -410,6 +416,11 @@ func move_ornaments(t):
 
 
 func activate(camera, pos, now):
+	var center = camera.unproject_position(gate.global_position)
+	var radius = center.distance_to(camera.unproject_position(gate.global_position + Vector3.RIGHT * .87))
+	if center.distance_to(pos) < radius:
+		gate.awake = now
+		return true
 	if camera.unproject_position(origin).distance_to(pos) > 44.:
 		return false
 	fired = now
@@ -426,6 +437,7 @@ func animate(now, effects):
 	if effects:
 		move_ornaments(t)
 	animate_response(age)
+	gate.animate(t, now)
 
 
 func animate_response(age):

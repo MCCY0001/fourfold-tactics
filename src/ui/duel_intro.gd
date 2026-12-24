@@ -10,8 +10,10 @@ const LINES = [
 	"谁敢闯进我的领地？",
 	"你也听见了吧？"
 ]
-const ARRIVAL = 3.85
-const DURATION = 4.25
+const Arrival = preload("res://src/ui/arrival.gd")
+const ARRIVAL = 4.42
+const DURATION = 5.27
+const SWEEP = 2.75
 var active = false
 var age = 0.
 var speaker = -1
@@ -19,9 +21,10 @@ var speaker = -1
 
 func begin(m):
 	active = true
-	age = 0.
+	age = -SWEEP
 	speaker = -1
 	m.feedback.settle()
+	m.position_view()
 	for hero in m.g.heroes:
 		m.bodies[hero.id].hide()
 
@@ -57,13 +60,13 @@ func finish(m):
 	if not active:
 		return
 	active = false
+	m.position_view()
 	m.sound.stop_voice()
 	for hero in m.g.heroes:
 		var body = m.bodies[hero.id]
 		body.show()
 		body.scale = Vector3.ONE
-	m.feedback.start_turn(m, 0)
-	m.wait = m.feedback.deal_time()
+	m.opening_hand.begin(m)
 	m.change_time = m.tick
 	m.mark_key = []
 	m.touch.reset()
@@ -76,6 +79,15 @@ func path(start, end, side, t):
 
 func draw(h):
 	var m = h.m
+	if m.animals:
+		h.weather(m.tick,m.scenery)
+	if age < 0.:
+		var alpha = smoothstep(-SWEEP, -SWEEP + .42, age) * (1. - smoothstep(-1.12, -.32, age))
+		var p = Vector2(800.,747.)
+		h.draw_texture_rect(h.shadow_map, Rect2(353,601,894,284),false,Color(Color("030817"),alpha))
+		h.mid(m.g.THEMES[m.scenery], 0, p.y, 1600, 46, Color(h.CREAM,alpha))
+		h.Metal.trim_line(h, p.y+28., 606,388, Color(h.GOLD,alpha))
+		return
 	var fade = 1. - smoothstep(2.68, 3.62, age)
 	var shrink = smoothstep(2.65, 3.14, age)
 	var flight = smoothstep(3.09, ARRIVAL, age)
@@ -108,17 +120,7 @@ func draw(h):
 			h.draw_set_transform(Vector2.ZERO)
 		if shrink > 0.:
 			var dest = m.board_c[hero.z] + Vector2.UP * 26
-			var orb = path(at, dest, side, flight)
-			var arrive = smoothstep(ARRIVAL, DURATION, age)
-			var power = shrink * (1. - arrive)
-			for i in 13:
-				var q = path(at, dest, side, maxf(0., flight - i * .017))
-				h.draw_circle(q, (14. - i) * power, Color(accent, power * .48))
-			var radius = 90. + 81. * arrive
-			h.draw_texture_rect(h.shadow_map, Rect2(orb - Vector2.ONE * radius, Vector2.ONE * radius * 2), false, Color(accent, power))
-			h.draw_circle(orb, 21. * power, accent)
-			h.draw_circle(orb, 14. * power, Color.WHITE)
-			h.draw_circle(orb, 26. + arrive * 66., Color(accent, power), false, 2.5, true)
+			Arrival.draw(h, self, hero, at, dest, flight, shrink)
 	if age < 3.1:
 		var scale = smoothstep(.28, .67, age) * (1. - shrink)
 		if scale > 0.:
@@ -126,4 +128,3 @@ func draw(h):
 			h.wings(Vector2.ZERO, 78, 170, h.EDGE)
 			h.mid("VS", -100, 22, 200, 63, h.GOLD)
 			h.draw_set_transform(Vector2.ZERO)
-		h.mid("轻触跳过" if m.handheld else "点击或按 Esc 跳过", 0, 866, 1600, 18, Color(h.CREAM, fade))

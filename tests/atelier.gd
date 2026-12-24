@@ -107,6 +107,15 @@ func run():
 				m.rim.cloud.visible and [u.ap, u.hp, m.g.players[0].energy, m.g.turn] == snapshot,
 				"no battle effects"
 			)
+			var gate = m.rim.gate
+			var button = m.cam.unproject_position(gate.global_position)
+			check(m.cell(button) < 0, "gate outside board")
+			tap(button)
+			m._process(1.4)
+			check(gate.visitor.visible and gate.seals[biome].visible, "gate visitor")
+			check(m.star_bits == (1 << (biome + 1))-1 and gate.halo.visible == (biome == 3), "linked seals")
+			m._process(gate.DURATION)
+			check(not gate.visitor.visible and [u.ap, u.hp, m.g.players[0].energy, m.g.turn] == snapshot, "harmless")
 			await process_frame
 	m.layout = 1
 	m.start(67, 0)

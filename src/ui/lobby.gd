@@ -340,7 +340,7 @@ func setup():
 		wash(Rect2(x + 90, 114, 56, 104), Color("0c1b2c00"), Color("154354" if selected else "0c1b2c"))
 		txt(g.MODES[i], x + 156, 149, 29, GOLD if selected else CREAM)
 		txt(["自选棋盘与对手", "固定 7 × 5 棋盘", "连战三关，每关回满生命"][i], x + 156, 181, 18, CREAM)
-		txt("生命 %d    ·    初始能量 %d" % [C[12].hp, 2], x + 156, 207, 16, MUTED)
+		txt("生命 %d    ·    初始能量 %d" % [C[12].hp, 1], x + 156, 207, 16, MUTED)
 		if selected:
 			jewel(Vector2(x + 433, 138), 12, GOLD)
 
@@ -670,9 +670,9 @@ func editor():
 	txt(d.story, 190, 825, 16, MUTED)
 	var legal = draft.all(func(k): return D.allowed(k, m.profile.hero))
 	var warn = (
-		draft.size() == D.DECK_SIZE and not draft.any(func(k): return C[k].c <= 2 and k not in [15, 16, 21, 23, 24])
+		draft.size() == D.DECK_SIZE and not draft.any(func(k): return C[k].c <= 1 and k != 53)
 	)
-	var hint = "缺少起手可用牌，建议加入低费牌。" if warn else "点击右侧移除。传奇与荣耀同名限 1 张。"
+	var hint = "首回合只有 1 能量，可带石墙或缚藤符。" if warn else "点击右侧移除。传奇与荣耀同名限 1 张。"
 	mid(
 		hint if legal else "请点击红色牌名，移除其他种族的职业牌。",
 		1105,

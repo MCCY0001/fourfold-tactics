@@ -1,0 +1,259 @@
+extends RefCounted
+## A single roll and a single redraw. The rules own the cards and dice.
+enum { LOTS, SELECT, RETURN }
+const REVEAL = 1.12
+const LOT_TIME = 2.33
+const CARD = Vector2(234., 312.)
+const ACCEPT = Rect2(628, 743, 344, 81)
+var active = false
+var phase = LOTS
+var elapsed = 0.
+var marked = []
+var original = []
+var sounded = -1
+
+
+func begin(m):
+	active = true
+	phase = LOTS
+	elapsed = 0.
+	marked.clear()
+	original = m.g.players[0].hand.duplicate()
+	sounded = -1
+	m.clear_focus()
+	m.hud.buttons.clear()
+	m.sound.fx("rush", -7.)
+
+
+func select_cards(m):
+	phase = SELECT
+	elapsed = 0.
+	sounded = -1
+	m.sound.fx("card", -3.)
+
+
+func advance(m, dt):
+	elapsed += dt * (1.32 if m.haste else 1.)
+	match phase:
+		LOTS:
+			if sounded < 0 and elapsed >= REVEAL:
+				m.sound.fx("clasp", -3.)
+				sounded = 0
+			if elapsed >= LOT_TIME:
+				select_cards(m)
+		SELECT:
+			var arrived = mini(original.size() - 1, int(elapsed / .115))
+			if arrived > sounded:
+				m.sound.fx("deal", -6., 1. + .04 * arrived)
+				sounded = arrived
+		RETURN:
+			var delay = hold_time()
+			if elapsed >= delay + .66 + .09 * (m.g.players[0].hand.size() - 1):
+				active = false
+				m.hud.buttons.clear()
+				m.touch.reset()
+				if m.g.side == 0:
+					m.select_unit(m.g.heroes[0].z)
+				m.feedback.start_turn(m, m.g.players[m.g.side].hand.size())
+				m.wait = (m.feedback.PLAYER_BANNER if m.g.side == 0 else m.feedback.OPPONENT_BANNER) * m.feedback.speed
+				m.change_time = m.tick
+				m.mark_key = []
+				m.sound.fx("turn")
+
+
+func hold_time():
+	return .08 if marked.is_empty() else 1.37
+
+
+func center(i):
+	return Vector2(800. + (i - (original.size() - 1) * .5) * 318., 384.)
+
+
+func rect(i):
+	return Rect2(center(i) - CARD * .5, CARD).grow_individual(12., 12., 12., 125.)
+
+
+func input(m, event):
+	var key = 0
+	var p = Vector2(-1, -1)
+	if event is InputEventKey and event.pressed and not event.echo:
+		key = event.keycode
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		p = event.position
+	elif event is InputEventScreenTouch and event.index == 0 and event.pressed:
+		p = event.position
+	else:
+		return
+	if phase == LOTS:
+		if key in [0, KEY_ESCAPE, KEY_ENTER, KEY_SPACE]:
+			select_cards(m)
+		return
+	if phase != SELECT or elapsed < .49:
+		return
+	for i in original.size():
+		if rect(i).has_point(p) or key == KEY_1 + i:
+			if i in marked:
+				marked.erase(i)
+			else:
+				marked.append(i)
+			m.sound.fx("tap")
+			return
+	if ACCEPT.has_point(p) or key in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
+		if m.g.confirm_opening(marked):
+			phase = RETURN
+			elapsed = 0.
+			m.sound.fx("deal" if marked.is_empty() else "card")
+
+
+static func crystal(h, p, r):
+	var edges = [Vector2(0,-1), Vector2(.67,-.31), Vector2(.56,.42), Vector2(0,1),
+			Vector2(-.56,.42), Vector2(-.67,-.31)]
+	var colors = ["ffffcb","ffbe31","ef6e06","ffab12","fff09a","ffda53"]
+	h.draw_texture_rect(h.shadow_map, Rect2(p - Vector2.ONE * r * 2., Vector2.ONE * 4. * r), false, Color("ffbb3677"))
+	for j in 6:
+		var a = p + edges[j] * r
+		var b = p + edges[(j+1)%6] * r
+		h.draw_colored_polygon(PackedVector2Array([a,b,p + Vector2(-.15,-.17) * r]), Color(colors[j]))
+		h.draw_line(a, b, Color("fff1ad"), r * .048, true)
+	h.jewel(p + Vector2(-.16,-.23) * r, .23 * r, Color.WHITE)
+
+
+func draw_lots(h):
+	var first = h.g.first_side
+	var c = Vector2(800, 414)
+	var reveal = smoothstep(.94, REVEAL, elapsed)
+	var tint = h.BLUE if first == 0 else h.RED
+	var accent = h.GOLD.lerp(tint, reveal)
+	h.draw_rect(Rect2(0,0,1600,900), Color("050f20d9"))
+	h.mid("决 定 先 后 手", 0, 137, 1600, 43, h.CREAM)
+	h.Metal.trim_line(h, 172, 510, 580, h.GOLD)
+	for side in 2:
+		var p = Vector2(358 + 884 * side, 414)
+		var hero = h.g.heroes[side]
+		var r = Rect2(p - Vector2.ONE * 102, Vector2.ONE * 204)
+		var ink = h.BLUE if side == 0 else h.RED
+		var won = first == side and reveal > .9
+		if won:
+			h.draw_texture_rect(h.shadow_map,r.grow(130),false,Color(ink,.84))
+		h.box(r.grow(11), h.INK, h.GOLD if won else h.EDGE)
+		h.art(200 + hero.race, r)
+		h.draw_rect(r, ink, false, 2.)
+		h.mid(h.H.ALL[hero.race].name, p.x - 150, 579, 300, 30, ink)
+		if won:
+			h.mid("先 手", p.x - 150, 284, 300, 30, h.GOLD)
+	h.draw_texture_rect(h.shadow_map,Rect2(c-Vector2(320,320),Vector2(640,640)),false,Color(accent,.65))
+	h.Metal.seal(h, c, 131, Color("13223a"))
+	for rad in [155., 171.]:
+		h.draw_arc(c, rad, 0., TAU, 120, Color(accent,.68), 2., true)
+	for i in 48:
+		var dir = Vector2.from_angle(i * TAU / 48.)
+		h.draw_line(c + dir * 156., c + dir * (170 if i % 3 == 0 else 162), h.GOLD, 2.)
+	var angle = first * PI + PI + TAU * 2.75 * pow(1. - minf(elapsed / REVEAL, 1.), 2.)
+	var arrow = Vector2.from_angle(angle)
+	var perp = arrow.orthogonal()
+	for side in [1, -1]:
+		var point = c + arrow * (216. if side == 1 else -112.)
+		for edge in [-1,1]:
+			h.draw_colored_polygon(PackedVector2Array([point,c + perp * edge * 39.,c]),
+				accent if edge == 1 else accent.darkened(.42))
+	h.Metal.seal(h,c,53.,h.INK)
+	crystal(h,c,31.)
+	if elapsed >= REVEAL:
+		h.mid("你是先手" if first == 0 else "你是后手",0,718,1600,46,accent)
+		h.mid("起手 3 张" if first == 0 else "起手 4 张   ·   额外获得一张幸运水晶",0,775,1600,24,h.CREAM)
+
+
+func draw(h):
+	if phase == LOTS:
+		draw_lots(h)
+		return
+	var second = h.g.first_side == 1
+	var leaving = phase == RETURN
+	var fade = 1. - smoothstep(hold_time(), hold_time() + .62, elapsed) if leaving else 1.
+	h.draw_rect(Rect2(0,0,1600,900), Color(Color("061022"), .86 * fade))
+	if fade > 0.:
+		var label = "后手" if second else "先手"
+		h.mid(label + "    ·    选择起手牌", 0, 99, 1600, 48, Color(h.GOLD, fade))
+		h.mid("点选要换掉的牌，再点一次取消" if not leaving else "准备出战",0,153,1600,24,Color(h.CREAM,fade))
+		for s in [-1,1]:
+			var a = Vector2(800 + 260*s,83)
+			h.draw_line(a, a + Vector2.RIGHT * 228 * s, Color(h.EDGE,fade), 2.)
+			h.jewel(a,8.,Color(h.GOLD,fade))
+	if leaving and second:
+		# The crystal arrives last. It never participates in the mulligan.
+		var t = smoothstep(hold_time() + .13, hold_time() + 1.01, elapsed)
+		if t > .002:
+			var dest = h.card_rect(original.size())
+			var p = Vector2(800,410).lerp(dest.get_center(), t) + Vector2(149,-124) * sin(t*PI)
+			h.transform_card(p,-.17*sin(t*PI),Vector2.ONE * minf(1.,t*5.) * (1.+.42*sin(t*PI)))
+			h.full_card(h.D.CRYSTAL,Rect2(-dest.size*.5,dest.size),true)
+			h.transform_card()
+	if not leaving:
+		h.btn("opening_confirm", ACCEPT, "全部保留" if marked.is_empty() else "替换 %d 张" % marked.size(), true, elapsed >= .49, 30)
+		if second:
+			crystal(h,Vector2(518,860),19.)
+			h.mid("确认后额外获得一张 0 费幸运水晶牌", 545, 868, 540, 20, h.GOLD)
+		else:
+			h.mid("首回合 1 点能量   ·   建议保留低费牌",0,868,1600,20,h.MUTED)
+	for i in original.size():
+		var p = center(i)
+		var k = original[i]
+		var swap = i in marked
+		var size = Vector2.ONE
+		var spin = 0.
+		if not leaving:
+			var arrival = smoothstep(.115*i, .115*i + .38, elapsed)
+			p.y += 96. * (1. - arrival)
+			size = Vector2(maxf(.02,arrival), .82 + .18 * arrival)
+			var hot = rect(i).has_point(h.mouse) and not h.m.handheld
+			if hot:
+				p.y -= 9.
+			if hot or swap:
+				h.draw_texture_rect(h.shadow_map,Rect2(p - CARD*.5,CARD).grow(63.),false,h.RED if swap else h.BLUE)
+		else:
+			if swap:
+				var flip = smoothstep(i*.094,i*.094+.53,elapsed)
+				size.x = maxf(.02, absf(1.-2.*flip))
+				p.y -= sin(PI*flip)*38.
+				if flip >= .5:
+					k = h.g.players[0].hand[i]
+			var t = smoothstep(hold_time()+.09*i,hold_time()+.09*i+.66,elapsed)
+			var dest = h.card_rect(i)
+			p = p.lerp(dest.get_center(), t)
+			size = size.lerp(dest.size/CARD, t)
+			spin = sin(PI*t)*.12
+		h.transform_card(p,spin,size)
+		h.full_card(k, Rect2(-CARD*.5,CARD),true,1.,true)
+		h.transform_card()
+		if not leaving and swap:
+			var r = Rect2(p - CARD*.5,CARD)
+			h.draw_rect(r,Color("2a04078f"))
+			h.draw_rect(r.grow(3),h.RED,false,3.)
+			for s in [-1,1]:
+				var edge = Vector2(s,1)*34.
+				h.draw_line(p-edge,p+edge,h.RED,10.,true)
+			h.Metal.plaque(h,Rect2(p+Vector2(-79,50),Vector2(158,48)),true,false,true)
+			h.mid("替 换", p.x-79, p.y+82,158,23,h.CREAM)
+		if not leaving and elapsed >= .115*i:
+			h.mid(h.D.type_line(k),p.x-138,582,276,19,h.GOLD)
+			h.paragraph(h.C[k].brief,p.x-138,617,276,18,h.CREAM,4)
+
+
+
+static func crystal_face(h, rect0, fade):
+	var p = rect0.get_center() - Vector2(0,rect0.size.y*.087)
+	var w = minf(rect0.size.x,rect0.size.y)
+	var clock = h.m.tick if h.m.animals else 0.
+	h.draw_rect(rect0,Color("171439"))
+	h.draw_texture_rect(h.shadow_map,rect0,false,Color("a24123"))
+	for i in 32:
+		var d = Vector2.from_angle(i*TAU/32.+.14*clock)
+		var v = d.orthogonal()*w*.019
+		var q = p+d*w*(.37+.066*sin(i*4.+clock*2.))
+		h.draw_colored_polygon(PackedVector2Array([p,q+v,q-v]), Color(h.GOLD,.33 if i%2 else .6))
+		if i%2==0:
+			h.jewel(q,.017*w,h.CREAM)
+	for n in [.26,.31,.34]:
+		h.draw_arc(p,w*n,0.,TAU,64,h.GOLD,w*.008,true)
+	crystal(h,p,w*.268)
+	h.draw_rect(rect0,Color(h.INK,1.-fade))

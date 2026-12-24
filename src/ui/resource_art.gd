@@ -5,6 +5,8 @@ const CENTER = Vector2(800, 630)
 const R = 44.
 const GLASS = Rect2(CENTER - Vector2.ONE * R, Vector2.ONE * R * 2.)
 const STRIP = Rect2(364, 620, 872, 54)
+const SKILL = Vector2(STRIP.position.x - 32., STRIP.position.y + 27.)
+const SKILL_RECT = Rect2(SKILL - Vector2(50, 53), Vector2(103, 102))
 var blood = GradientTexture2D.new()
 
 
@@ -23,7 +25,7 @@ func _init():
 
 
 static func contains(p):
-	return STRIP.has_point(p) or p.distance_to(CENTER) <= 54.
+	return STRIP.has_point(p) or p.distance_to(CENTER) <= 54. or SKILL_RECT.has_point(p)
 
 
 static func facet(h, points, colors):
@@ -156,8 +158,8 @@ func liquid(h, ratio, shade, phase):
 		h.draw_polyline(wave, Color("ffc590") if shade == Color.WHITE else shade, 1.65, true)
 
 
-func globe(h):
-	var hero = h.g.heroes[0]
+func globe(h, team = 0):
+	var hero = h.g.heroes[team]
 	var cap = h.g.maxhp(hero)
 	var current = h.visible_life(hero)
 	var sample = Vector2(current, current)

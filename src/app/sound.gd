@@ -4,14 +4,14 @@ extends Node
 const ROOT = "res://assets/audio/"
 const EFFECTS = [
 	"tap", "card", "deal", "clasp", "rush", "smash", "swing", "arrow", "hit", "place", "magic", "spring", "turn", "heal",
-	"fatigue", "final", "fall", "victory", "defeat", "chop", "slash",
+	"fatigue", "final", "fall", "victory", "defeat", "chop", "slash", "fracture",
 	"brass", "leaves", "flame", "quake", "fox", "ice", "mist"
 ]
 const Cards = preload("res://data/cards.gd")
 # Independent attack, arrival and death mixes. Use the card id, not the
 # fallback weapon shown by the animation rig (a guard is not a longsword).
 const BANKS = {
-	"deploy": Cards.ARMY, "attack": Cards.ARMY, "loss": Cards.ARMY,
+	"deploy": Cards.ARMY + Cards.BUILDINGS, "attack": Cards.ARMY, "loss": Cards.ARMY,
 	"weapon": Cards.WEAPONS, "cast": Cards.SPELLS,
 	"hurt": [0, 1, 2, 3, 4, 5, 6, 7], "end": [0, 1, 2, 3, 4, 5, 6, 7]
 }
@@ -19,6 +19,7 @@ var clips = {}
 var scores = {}
 var channels = []
 var speech
+var announcements = []
 var current = 0
 var scene = ""
 var last_fx = {}
@@ -38,7 +39,7 @@ func _ready():
 			var cue = prefix + str(id)
 			clips[cue] = load(ROOT + "combat/" + cue + ".ogg")
 	for race in 8:
-		for prefix in ["intro", "skill", "empty"]:
+		for prefix in ["intro", "skill", "empty", "fullHand", "emptyHand"]:
 			var key = prefix + str(race)
 			clips[key] = load(ROOT + key + ".ogg")
 	for key in ["hall", "duel"]:
@@ -63,6 +64,16 @@ func music(key):
 
 
 func _process(delta):
+	var game = get_parent()
+	if game.quiet or game.screen != "battle" or game.g.winner >= 0:
+		announcements.clear()
+	elif not announcements.is_empty() and not speech.playing:
+		var line = announcements.front()
+		if game.tick >= line.at:
+			announcements.pop_front()
+			var size_now = game.g.players[line.side].hand.size()
+			if line.size < 0 or line.size == size_now:
+				say(line.key, game.g.heroes[line.side].race)
 	var level = .255 if speech.playing else .61
 	for key in scores:
 		var track = scores[key]
@@ -82,7 +93,16 @@ func say(key, race):
 	speech.play()
 
 
+# Do not interrupt an entrance, skill or the last draw of an empty deck.
+func announce(key, side, delay = 0., size_needed = -1):
+	var game = get_parent()
+	if game.quiet or not speech or game.g.winner >= 0:
+		return
+	announcements.append({"key": key, "side": side, "at": game.tick + delay, "size": size_needed})
+
+
 func stop_voice():
+	announcements.clear()
 	if speech:
 		speech.stop()
 

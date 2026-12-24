@@ -102,7 +102,7 @@ func _init():
 				ok(g.power(h, g.heroes[1]) == 2, "forge")
 			27:
 				g.start_turn(0)
-				ok(g.players[0].cap == 4 and g.players[0].energy == 4, "mine")
+				ok(g.players[0].cap == 3 and g.players[0].energy == 3, "mine")
 			28:
 				g.spawn(4, 1, 39)
 				g.start_turn(0)

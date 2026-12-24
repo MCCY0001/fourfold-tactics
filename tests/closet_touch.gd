@@ -121,7 +121,22 @@ func run():
 	check(m.intro.active, "duel intro")
 	touch_at(0, Vector2(800, 450), "down")
 	touch_at(0, Vector2(800, 450), "up")
-	check(not m.intro.active and m.chosen == -1, "tap skips without playing")
+	check(not m.intro.active and m.opening_hand.active and m.chosen == -1, "tap skips without playing")
+	m._process(2.5)
+	m._process(.9)
+	var slot = m.opening_hand.center(1)
+	touch_at(0, slot, "down")
+	touch_at(0, slot, "up")
+	check(m.opening_hand.marked == [1], "touch marks one card")
+	var button = m.opening_hand.ACCEPT.get_center()
+	touch_at(0, button, "down")
+	touch_at(0, button, "up")
+	m._process(2.6)
+	check(not m.opening_hand.active and m.g.turn == 1, "touch locks in")
+	for step in 180:
+		if m.g.side == 0 and m.wait <= 0.:
+			break
+		m._process(.1)
 	check(m.g.heroes[0].look == [4, 5, 4, 5, 4, 5], "battle")
 	m._process(2.)
 	var pos = m.board_c[m.g.heroes[0].z]

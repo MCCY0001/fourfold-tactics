@@ -2,6 +2,7 @@ extends "res://src/world/voxel_parts.gd"
 
 # Geometry shared by the hand preview and the cast. The illustrated face points
 # toward +Z. Projectiles are authored along +X before their display tilt.
+const Cards = preload("res://data/cards.gd")
 const GOLD = "ee9c25"
 const SUN = "ffdf71"
 const WHITE = "fff9e0"
@@ -21,6 +22,13 @@ func _init(artist):
 func create(k):
 	var tilt = 0.
 	match k:
+		Cards.CRYSTAL:
+			hoop(Vector3.ZERO,.36,.36,.033,[GOLD,SUN],.77)
+			jewelcut(Vector3.ZERO,.37,GOLD,.68)
+			jewelcut(Vector3(0,.02,.06),.31,SUN,.88)
+			for i in 8:
+				var a = i*PI/4.
+				jewelcut(Vector3(cos(a),sin(a),0)*.42,.056,WHITE)
 		15:
 			bomb()
 			tilt = -.41

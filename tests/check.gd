@@ -12,7 +12,55 @@ func check(v, msg):
 		assert(v, msg)
 
 
+func check_starts():
+	var crystal = game.DB.CRYSTAL
+	var outcomes = []
+	for i in 26:
+		var forced = i if i < 2 else -1
+		game.reset(0, 1, 53+i, 1, 0, [], false, [], [], forced, true)
+		var first = game.first_side
+		var second = 1-first
+		var local = game.players[0]
+		var old = game.players.duplicate(true)
+		if forced < 0 and first not in outcomes:
+			outcomes.append(first)
+		check((forced < 0 or first == forced) and game.turn == 0 and game.drafting, "pre-deal")
+		check(not game.act("end") and not game.act("card",0,37), "no play before selection")
+		check(not game.confirm_opening([0,0]) and not game.confirm_opening([4]) and game.players == old, "bad redraw")
+		var slots = [[2,0], [], range(local.hand.size())][i%3]
+		check(game.confirm_opening(slots) and not game.confirm_opening([]), "redraw exactly once")
+		check(game.turn == 1 and game.side == first and not game.drafting, "first action")
+		for s in 2:
+			var p = game.players[s]
+			var full = old[s].hand + old[s].pile
+			var dealt = p.hand + p.pile
+			if s == second:
+				full.append(crystal)
+			full.sort()
+			dealt.sort()
+			check(full == dealt and p.hand.size() == (5 if s == second else 3), "conserve deck")
+			check(p.energy == 1 and p.cap == 1 and p.pile.size() == (16 if s == second else 17), "one energy")
+		slots.sort()
+		for j in old[0].hand.size():
+			var expected = old[0].pile[-1-slots.find(j)] if j in slots else old[0].hand[j]
+			check(local.hand[j] == expected, "replace only selected cards from pile")
+		game.act("end")
+		var p2 = game.players[second]
+		var hero = game.heroes[second]
+		check(game.side == second and p2.hand[4] == crystal and p2.energy == 1, "second hand")
+		p2.energy = 10
+		check(not game.act("card",4,hero.z) and p2.hand.size() == 5, "no waste at cap")
+		p2.energy = 1
+		check(game.act("card",4,hero.z) and not game.act("card",4,hero.z) and p2.energy == 2, "spend crystal card once")
+		game.act("end")
+		check(game.players[first].hand.size() == 4 and game.players[first].energy == 2, "one draw on turn two")
+		game.act("end")
+		check(p2.energy == 2 and p2.cap == 2 and p2.hand.size() == 5, "temporary gain expires")
+	check(outcomes.size() == 2, "either side can start")
+
+
 func _init():
+	check_starts()
 	for quick in [false, true]:
 		game.reset(0, 1, 1, 1, 0, [], quick)
 		var troop = game.spawn(5, 0, 38)
@@ -23,16 +71,16 @@ func _init():
 			var round_no = 1 + turn / 2
 			var hero = game.heroes[side]
 			check(hero.hp == 30 and hero.ap == mini(3, round_no), "hero curve")
-			check(player.energy == mini(10, round_no + 1), "energy curve")
+			check(player.energy == mini(10, round_no), "energy curve")
 			check(player.pile.size() == 18 - side - round_no, "one draw after opening")
 			if turn >= 2:
 				check(troop.ap == game.C[5].ap and tower.ap == game.C[10].ap, "printed action points")
 			game.act("end")
 	game.reset(0, 1, 1)
 	game.act("end")
-	game.players[1].hand = [9]
-	check(game.choose()[0] == "coin", "second unlocks a play")
-	check(game.act("coin") and game.choose()[0] == "card", "coin funds a card")
+	game.players[1].hand = [game.DB.CRYSTAL,4]
+	check(game.choose() == ["card",0,44], "second unlocks a play")
+	check(game.act.callv(game.choose()) and game.choose()[0] == "card", "crystal funds a card")
 	var listed = []
 	for tribe in game.DB.TRIBES:
 		for k in game.DB.TRIBES[tribe]:
@@ -50,13 +98,14 @@ func _init():
 	game.reset(0, 1, 1)
 	var h = game.heroes[0]
 	var p = game.players[0]
-	check(h.ap == 1 and p.energy == 2 and not p.coin, "opening resources")
-	check(game.players[1].coin and game.players[1].hand.size() == 4 and game.players[1].pile.size() == 16, "second")
+	check(h.ap == 1 and p.energy == 1 and game.DB.CRYSTAL not in p.hand, "opening resources")
+	check(game.players[1].hand.back() == game.DB.CRYSTAL and game.players[1].hand.size() == 5 and game.players[1].pile.size() == 16, "second")
 	game.act("end")
-	check(game.act("coin") and not game.act("coin") and game.players[1].energy == 3, "single coin")
+	check(game.act("card",4,44) and not game.act("card",4,44) and game.players[1].energy == 2, "single crystal")
 	game.act("end")
-	check(p.round == 2 and p.energy == 3 and h.ap == 2 and p.hand.size() == 4, "second round")
-	h.ap = 3 # movement + barracks fixture
+	check(p.round == 2 and p.energy == 2 and h.ap == 2 and p.hand.size() == 4, "second round")
+	p.energy = 3 # movement + barracks fixture
+	h.ap = 3
 	p.hand = [9, 4, 0, 6]
 	check(game.act("walk", 36, 38) and h.ap == 1 and p.energy == 3, "move")
 	check(
@@ -67,7 +116,7 @@ func _init():
 	game.act("end")
 	game.act("end")
 	check(
-		p.energy == 4 and h.ap == 3 and 41 in game.targets(4, 0) and 41 not in game.targets(9, 0), "support"
+		p.energy == 3 and h.ap == 3 and 41 in game.targets(4, 0) and 41 not in game.targets(9, 0), "support"
 	)
 	var barracks = game.units[40]
 	game.units.erase(40)
@@ -104,6 +153,7 @@ func _init():
 	check(game.choose()[0] == "end", "pass")
 	game.reset(1, 2, 1)
 	game.heroes[0].hp = 1
+	game.players[0].energy = 2
 	game.spawn(4, 1, 38)
 	game.players[0].hand = [4]
 	check(game.choose() == ["card", 0, 37], "block")
@@ -111,7 +161,7 @@ func _init():
 	game.players[1].hand = [1, 2, 3]
 	check(game.choose() == action, "hidden")
 	game.reset(0, 1, 3)
-	for j in 16:
+	for j in 18:
 		game.act("end")
 	check(game.players[0].energy == 10 and game.players[0].hand.size() == 8, "cap")
 	game.players[0].fatigue = 0

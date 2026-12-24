@@ -61,8 +61,8 @@ func record(g, command, attacker, defender):
 	# Some deployment effects (repairs, healing) precede their card event.
 	for e in g.events:
 		match e.t:
-			"coin":
-				add(g, hero, "使用", {"name": "幸运币"})
+			"crystal":
+				add(g, hero, "使用", {"name": D.IN_PLAY[e.k].n})
 			"card":
 				var card = card_label(e.k, g.side)
 				var verb = "建造" if e.k in D.BUILDINGS else "部署"
