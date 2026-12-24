@@ -4,6 +4,8 @@
 
 [最新版本](https://github.com/MCCY0001/fangjing-tactics/releases/latest) · [安卓 APK](https://github.com/MCCY0001/fangjing-tactics/releases/download/v1.3.1/Fangjing-Android-1.3.1.apk) · [完整玩法](docs/试玩说明.md) · [88 张牌一览](docs/全卡牌一览.md) · [开发指南](docs/开发指南.md)
 
+**在 Windows 接着开发**请克隆 `main`。在项目根目录用 PowerShell 运行 `.\scripts\windows.ps1 Editor`，首次启动自动准备 Godot 4.5.1。资源导入后按 F5 运行。已有标准版编辑器也可以直接导入 [project.godot](project.godot)。[Windows 开发与打包步骤](docs/开发指南.md#windows-x64)
+
 ![森林遗迹上的对战、英雄武器和八张手牌](docs/screenshots/battle.png)
 
 ## 下载和安装
@@ -49,8 +51,9 @@
 
 ## 源码试玩版的新内容
 
-以下功能在当前源码和 1.5.0 本地试玩包里可以体验。上方 v1.3.1 的下载链接仍指向旧版。
+以下功能可以在当前 `main` 源码中体验。上方 v1.3.1 的下载链接仍指向旧版。
 
+- **59 款棋盘模型**。殿堂可拖动旋转、俯仰，滚轮或双指缩放，双击复位。8 位英雄、24 个兵种和幻魂按各自节奏移动。速度只影响动画。建筑与陷阱在部署、触发和受击时有对应动作。
 - **立体沙盘**。四座沙盘的边缘随棋盘尺寸变化。己方回合空手操作时，可以点森林棋盘左侧的小铜铃，看看会惊起什么。
 - **英雄换装**。在「英雄殿堂」单独更换头饰、上身、肩甲、下身、足部和背饰。每族每个部位各有六款，四套可拆分的整装加两件独立单品。全衣柜共 288 件，从第一局起就可自由搭配。保存后同步到战场棋子和棋子详情。
 - **受击反馈**。己方英雄剩余生命不超过四分之一时，屏幕边缘会缓慢泛红。双方英雄和军队单次受击经防护抵扣后还有至少 5 点伤害时，会出现短暂停顿和轻微震屏。在游戏设置里可分别调低或关闭红光与震屏。
@@ -70,7 +73,7 @@ godot --headless --import
 bash scripts/test.sh
 ```
 
-如果本机命令名不同，可用 `GODOT=/path/to/Godot bash scripts/test.sh`。在 Windows 上可用 Git Bash，或逐项运行测试脚本。运行桌面窗口时执行 `godot --path .`。
+如果本机命令名不同，可用 `GODOT=/path/to/Godot bash scripts/test.sh`。在 Windows 上可用 `.\scripts\windows.ps1 Verify` 完成测试、导出和启动验证。运行桌面窗口时执行 `godot --path .`。
 
 | 想修改的内容 | 从这里开始 |
 | --- | --- |
