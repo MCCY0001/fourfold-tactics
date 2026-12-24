@@ -91,7 +91,7 @@ static func route(body, points):
 	var side = mesh.get_meta("side_sign")
 	var wheel = mesh.get_meta("kind") == 32
 	var hero = mesh.has_meta("race")
-	var last = 0.
+	var last = body.get_child(0).rotation.y
 	var distance = 0.
 	var segments = []
 	var a = body.position
@@ -118,13 +118,14 @@ static func route(body, points):
 # guard. These short bookends never consume movement points or speed up steps.
 static func prepare(film, points, rate = 1.):
 	var mesh = film.body.get_child(0).get_child(0)
+	film.start_yaw = film.body.get_child(0).rotation.y
 	film.segments = route(film.body, points)
 	film.travel_time = seconds_per_tile(mesh) * rate * points.size()
 	film.len = film.travel_time
 	film.arrival = film.len
 	if not mesh.has_meta("race") and mesh.get_meta("kind") not in FOOT_GAITS:
 		return
-	var first = absf(film.segments.front().yaw)
+	var first = absf(film.segments.front().yaw - film.start_yaw)
 	var last = absf(wrapf(film.segments.back().yaw, -PI, PI))
 	film.wind_time = rate * (.026 + .066 * first)
 	film.arrival += film.wind_time
@@ -167,7 +168,7 @@ static func sample(artist, film, u):
 	if turning and time < film.wind_time:
 		var turn = time / film.wind_time
 		pivot_step = sin(PI * turn) * yaw
-		yaw *= smoothstep(0., 1., turn)
+		yaw = lerp_angle(film.start_yaw, yaw, smoothstep(0., 1., turn))
 	elif turning and time >= film.arrival:
 		var start = film.arrival + film.plant_time
 		var turn = clampf((time - start) / (film.len - start), 0., 1.)
@@ -290,11 +291,6 @@ static func sample(artist, film, u):
 		var motion = maxf(weight, minf(.45, absf(pivot_step) * .29))
 		var figure = mesh.get_meta("sculpt")
 		figure.flow(stride * TAU + pivot_step, motion)
-		if figure.race == 5:
-			# A travelling bend continues during braking, planting and pivot.
-			var seconds = time / film.travel_time * segments.size() * seconds_per_tile(mesh)
-			var coast = smoothstep(0., .13, stride) * (1. - smoothstep(film.arrival, film.len, time))
-			figure.tail_wind(seconds * 12.7, coast, pivot_step)
 	if turning and absf(pivot_step) > .0001 and mesh.has_meta("sculpt"):
 		var twist = clampf(pivot_step * .56, -1., 1.)
 		var figure = mesh.get_meta("sculpt")

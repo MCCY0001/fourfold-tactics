@@ -15,10 +15,9 @@ var rings = []
 const WeaponFX = preload("res://src/ui/weapon_fx.gd")
 var contacts = []
 const Finale = preload("res://src/world/hero_finale.gd")
-const FALL = 1.68
+const FALL = 3.85
 const FREEZE = .29
 const RESULT_DELAY = .33
-const FATIGUE_HOLD = 1.16
 var final_at = -1.
 var focus = Vector3.ZERO
 var vignette
@@ -72,7 +71,7 @@ func schedule(m, first_cue, first_film, speed):
 			span = maxf(span, ((.083 if heavy else .054) + .048 * beats[moment]) * speed)
 		if lethal.has(moment):
 			var last = lethal[moment]
-			span = FATIGUE_HOLD if last.event.source == "疲劳" else FREEZE
+			span = FREEZE
 			last.hold = span
 			final_at = at + span - FREEZE
 			focus = m.point(last.event.z) + Vector3.UP * .42
@@ -122,6 +121,8 @@ func strike(m, task):
 	})
 	if style in ["axe", "hammer"] and e.actor == 12:
 		m.sound.fx("weapon" + str(e.weapon))
+		if style == "hammer":
+			m.sound.fx("smash", -2., .88 if e.weapon == 34 else 1.)
 	elif style in ["axe", "hammer", "siege", "bash"]:
 		m.sound.fx("chop", -2., .87 if style == "hammer" else 1.)
 	elif style in ["sword", "twin", "scythe", "lance"]:

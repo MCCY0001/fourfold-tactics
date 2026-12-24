@@ -24,7 +24,7 @@ const ARMAMENT = {
 const BEATS = {
 	"sword": Vector2(.312, .276),
 	"axe": Vector2(.478, .354),
-	"hammer": Vector2(.61, .43),
+	"hammer": Vector2(.79, .51),
 	"bow": Vector2(.36, .253),
 	"crossbow": Vector2(.249, .346),
 	"twin": Vector2(.224, .294),
@@ -80,7 +80,7 @@ static func timing(style, w):
 	match w:
 		3: return Vector2(.463, .335)
 		33: return Vector2(.297, .249)
-		34: return Vector2(.565, .416)
+		34: return Vector2(.76, .50)
 		35: return Vector2(.39, .268)
 		36: return Vector2(.374, .302)
 		38: return Vector2(.21, .27)
@@ -164,14 +164,17 @@ static func blade_path(model, f):
 static func order_angle(body, direction):
 	if direction.is_zero_approx():
 		return 0.
-	var forward = body.get_child(0).get_child(0).basis.x
+	var forward = body.get_child(0).get_child(0).global_basis.x
 	return wrapf(atan2(-direction.z, direction.x) - atan2(-forward.z, forward.x), -PI, PI)
 
 
 static func signal_order(body, angle, spell, self_target, u):
 	var mesh = body.get_child(0).get_child(0)
-	var turn = smoothstep(0., .38, u) * (1. - smoothstep(.58, 1., u))
+	var turn = smoothstep(0., .38, u)
 	body.rotation.y = angle * turn
+	if u >= 1.:
+		body.get_child(0).rotation.y += angle
+		body.rotation.y = 0.
 	if mesh.has_meta("sculpt"):
 		var lead = sin(TAU * u) * clampf(angle, -.29, .29) * mesh.get_meta("side_sign")
 		mesh.get_meta("sculpt").cast(u, spell, self_target, lead)
@@ -193,6 +196,8 @@ static func animate(model, f, elapsed, tip_only = false):
 	var figure = mesh.get_meta("sculpt") if mesh.has_meta("sculpt") else null
 	var rest_angle = .78 if figure != null else .26
 	var aim_y = wrapf(atan2(-f.dir.z * side, f.dir.x * side) + side * rest_angle, -PI, PI)
+	var start = f.get("heading", 0.)
+	var heading = lerp_angle(start, aim_y, smoothstep(0., .53, aim)) if f.has("heading") else aim_y * face
 	var angle = 0.
 	var twist = 0.
 	var reach = 0.
@@ -215,16 +220,20 @@ static func animate(model, f, elapsed, tip_only = false):
 			# Lock the two hands to the shaft throughout the raise, pause and
 			# accelerating downswing. Don't blend back through guard mid-arc.
 			var mallet = style == "hammer"
-			var plunge = pow(smoothstep(.59 if mallet else .51, 1., aim), 1.54)
-			wind = smoothstep(.01, .48 if mallet else .44, aim) * (1. - plunge)
+			var plunge = pow(smoothstep(.61 if mallet else .51, 1., aim), 1.27)
+			wind = smoothstep(.14 if mallet else .01, .52 if mallet else .44, aim) * (1. - plunge)
 			cut = plunge * (1. - smoothstep(.14, 1., after))
 			angle = (1.36 if mallet else 1.62) * wind - (.94 if mallet else 1.11) * cut - .19 * recoil
-			twist = (-.25 if mallet else -.34) * wind - (.36 if mallet else .26) * cut
+			twist = (-.085 if mallet else -.34) * wind - (.03 if mallet else .26) * cut
 			wrist = Vector3(-.14 * wind + .04 * cut, .299 * wind - .061 * cut, .062 * wind)
 			reach = (.126 if mallet else .205) * cut - .062 * wind
 			lift = .023 * wind - .054 * cut + .022 * settle
 			stride = .48 * cut - .13 * wind
-			lean = .048 * wind - .101 * cut
+			lean = .061 * wind - .101 * cut
+			if mallet:
+				var brace = sin(PI * minf(1., aim / .32))
+				lift -= .049 * brace + .038 * recoil
+				lean -= .046 * brace + .049 * recoil
 		"bow":
 			draw = smoothstep(.1, .86, aim) * (1. - smoothstep(0., .106, after))
 			angle = .104 * face + .114 * recoil
@@ -280,13 +289,13 @@ static func animate(model, f, elapsed, tip_only = false):
 		if figure != null:
 			figure.recover()
 		pivot.position = Vector3.ZERO
-		pivot.rotation.y = 0.
+		pivot.rotation.y = heading if f.has("heading") else 0.
 		pivot.rotation.z = 0.
 		for joint in ["grip", "forearm", "support", "draw_hand", "second", "off_arm", "leg-1", "leg1"]:
 			model.turn(mesh, joint, Vector3.UP, 0.)
 		return Vector3.ZERO
 	pivot.position = f.dir * reach + Vector3.UP * lift
-	pivot.rotation.y = aim_y * face + side * twist
+	pivot.rotation.y = heading + side * twist
 	pivot.rotation.z = side * (lean - .28 * reach)
 	if rig.has("support"):
 		# Bring the haft forward and outside the cheek while winding up.
@@ -295,7 +304,7 @@ static func animate(model, f, elapsed, tip_only = false):
 		roll += .44 * wind
 	var rot = Basis(Vector3.RIGHT, roll) * Basis(Vector3.BACK, angle)
 	var shot = Vector3.ZERO
-	if figure != null and (figure.race >= 0 or f.k in [6, 50]):
+	if figure != null and (figure.race >= 0 or f.k in [6, 7, 50, 61, 82]):
 		shot = figure.action(rot, wrist, wind, cut, settle, draw, after if elapsed >= f.release else -1., face, tip_only)
 		if tip_only:
 			return shot

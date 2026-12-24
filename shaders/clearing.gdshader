@@ -1,6 +1,5 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
-uniform sampler2D meadow : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D mask : filter_nearest;
 uniform float blue_turn=1.0;
 uniform float alert=0.;
@@ -23,10 +22,6 @@ void vertex(){
  vec3 world_pos=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
  coords=world_pos.xz;
  elevation=world_pos.y;
-}
-float glow(vec2 p,vec2 c,float r) {
- vec2 d=(p-c)*vec2(1.778,1.)/r;
- return exp(-dot(d,d));
 }
 float rand2(vec2 p){
  return fract(sin(dot(p,vec2(47.31,139.215)))*37783.5);
@@ -79,57 +74,60 @@ vec3 fracture(vec3 base, vec2 p, float time, bool frozen, bool stone){
  col+=core*(1.-smoothstep(.0,width*.56,cut))*(frozen?.97:exp(-time*3.5));
  return mix(base,col,alpha);
 }
+float rock(vec2 v){
+ vec2 p=floor(v), f=fract(v);
+ f=f*f*(3.-2.*f);
+ return mix(mix(rand2(p),rand2(p+vec2(1.,0.)),f.x),mix(rand2(p+vec2(0.,1.)),rand2(p+1.),f.x),f.y);
+}
 void fragment(){
- vec2 uv=UV;
  float t=wind;
- // Use the anchored landscape UVs on the high terrace and lower riverbank.
- vec2 sampler_uv=1.0-abs(1.0-abs(uv));
  vec2 edges=abs(coords)-bounds;
  float outside=max(edges.x,edges.y);
- float depth_haze=smoothstep(.32,2.6,outside);
- float fringe=smoothstep(-.02,.15,max(abs(uv.x-.5),abs(uv.y-.5))-.5);
- vec3 col=texture(meadow,sampler_uv,depth_haze*1.25+fringe*4.).rgb;
- // Keep the distant landscape subordinate to the carved miniature.
- col*=1.-depth_haze*.26;
- vec3 bounce=biome==0?vec3(.12,.20,.045):(biome==1?vec3(.32,.52,.70):(biome==2?vec3(.49,.20,.06):vec3(.21,.095,.37)));
- col=mix(col,bounce,depth_haze*.19);
- col*=1.-.38*smoothstep(-.12,.24,outside)*(1.-smoothstep(.37,1.65,outside));
- vec2 v=vec2(uv.x,uv.y);
- // Animated specular trails, falling foam and light on the water.
  float pulse=.85+.1*sin(t*2.1);
  float flash=exp(-4.*age);
- if(animated){
-  float margin=smoothstep(.135,.52,length((uv-vec2(.50,.37))*vec2(1.34,1.2)));
-  float rim=smoothstep(.225,.401,abs(v.x-.5));
-  float shore=smoothstep(.04,.21,col.b-col.r)*smoothstep(.0,.16,col.g-col.r)*max(rim,smoothstep(.77,.94,v.y));
-  vec2 st=floor(v*vec2(580.,335.));
-  float wave=sin(st.x*.41+st.y*2.11+t*3.8+sin(st.y*.18+t)*4.);
-  float flow=sin(st.y*.58-t*12.+sin(st.x*.9)*2.);
-  float streak=sin(uv.x*15.+uv.y*6.-t*.64+sin(v.y*18.+t*.42));
-  float gust=sin(uv.y*74.+uv.x*9.+sin(uv.x*17.-t)*2.+t*.84);
-  if(biome==0){
-   col+=vec3(.31,.68,.78)*shore*(.18*smoothstep(.8,1.,wave)+.19*flow);
-   float shafts=uv.x*1.778-uv.y*.82+.021*sin(.55*t);
-   float leaves=sin(shafts*17.+.3*sin(t*.64))+sin(shafts*33.+t*.5)+cos(uv.y*29.+t*.38+sin(uv.x*49.));
-   col*=1.-.125*margin-.094*smoothstep(-1.,2.,leaves);
-   col+=vec3(1.,.81,.36)*(.14+.055*sin(shafts*108.+t*.3))*(1.-smoothstep(.01,.68,abs(shafts)))*smoothstep(.0,1.1,1.-uv.y)*smoothstep(-.6,1.6,leaves);
-  }else if(biome==1){
-   float drift=smoothstep(.26,.9,streak+.17*gust);
-   col=mix(col,vec3(.87,.96,1.),(.04+margin*.25)*drift);
-   col+=shore*vec3(.09,.09,.1)*wave;
-   col+=vec3(.1,.16,.23)*pow(max(0.,sin(v.x*91.+v.y*42.+t*.8)),32.)*smoothstep(.73,.98,col.b)*.6;
-  }else if(biome==2){
-   float gusts=sin(uv.x*5.5-t*1.55+sin(uv.y*5.1+t*.7));
-   float dust=smoothstep(.15,1.35,gusts*.75+.4*gust+.44*streak);
-   col=mix(col,vec3(1.,.83,.58),(.16+margin*.36)*dust);
-   col*=1.-.1*margin*(.5+.5*streak);
-  }else{
-   float stars=pow(max(0.,cos(uv.x*15.+sin(uv.y*15.+t)*.55+t*.52)),5.);
-   col+=vec3(.025,.14,.23)*margin*stars;
-   col+=vec3(.078,.033,.16)*smoothstep(.15,.4,col.b-col.r)*(.65+.35*streak);
-   col+=vec3(.19,.09,.26)*pow(max(0.,sin(length((uv-vec2(.5,.35))*vec2(1.65,1.))*42.-t*1.25)),11.)*.29;
-  }
+ vec3 bounce=biome==0?vec3(.33,.48,.12):(biome==1?vec3(.47,.63,.76):(biome==2?vec3(.68,.32,.12):vec3(.31,.19,.48)));
+ float broad=rock(coords*1.42);
+ float mineral=rock(coords*8.+broad*2.);
+ float vein=rock(coords*vec2(1.48,3.73)+mineral*.27);
+ float light=dot(normalize(NORMAL),normalize(vec3(-.46,.71,.52)));
+ vec3 col=COLOR.rgb*(.94+.24*light+.092*(mineral-.5)+.11*(broad-.5));
+ float granules=rock(coords*39.);
+ float shard=rock(floor(coords*19.+mineral*.9)*.4);
+ col*=.935+.055*granules+.084*shard;
+ float chip=1.-smoothstep(.008,.029,abs(vein-.51));
+ col*=1.-chip*.12*smoothstep(.43,.71,mineral);
+ col+=vec3(.14,.14,.13)*chip*.39*smoothstep(.62,.7,broad);
+ float edge=smoothstep(-1.92,.0,outside);
+ float pattern=rock(coords*.85+vec2(t*.078,.18*t));
+ if(biome==0){
+  float moss=smoothstep(.606,.721,.19*broad+.22*mineral+.19*vein+.32*edge+.14*granules+.07*shard);
+  col=mix(col,vec3(.44,.55,.19)*(.66+.42*mineral+.24*shard),moss*.77);
+  col*=.96+.12*pattern;
+  col+=vec3(1.,.79,.32)*smoothstep(.57,.96,pattern)*.14;
+ }else if(biome==1){
+  col=mix(col,vec3(.86,.94,1.),smoothstep(.74,.86,edge*.52+mineral*.32+vein*.27+shard*.16+granules*.13)*.77);
+  col+=vec3(.1,.2,.24)*pow(pattern,6.);
+ }else if(biome==2){
+  col+=vec3(.14,.095,.045)*smoothstep(.5,.9,vein+edge*.31)*pattern;
+ }else{
+  col+=vec3(.12,.036,.23)*pattern;
+  col+=vec3(.13,.24,.44)*chip*pow(pattern,4.);
  }
+ // Recessed compass inlay. An eight-point star, segmented brass rim and inner boss.
+ float r0=length(coords);
+ float a0=atan(coords.y,coords.x+.00001);
+ float a1=mod(a0+.392699,.785398)-.392699;
+ float radius=.94-.23*mod(floor(a0/.785398+.5),2.);
+ float blade=r0*(abs(sin(a1))*4.6+cos(a1)/radius);
+ float inlay=1.-smoothstep(.95,1.,blade);
+ float ring=(1.-smoothstep(.016,.029,abs(r0-.779)))*smoothstep(.022,.1,abs(sin(a0*8.)));
+ ring+=1.-smoothstep(.007,.019,abs(r0-.836));
+ ring+=1.-smoothstep(.008,.02,abs(r0-.23));
+ float line0=(1.-smoothstep(.02,.055,abs(blade-1.)));
+ vec3 brass=biome==1 || biome==3 ? vec3(.68,.88,.98) : vec3(.93,.755,.34);
+ col=mix(col,col*.52,line0*.72);
+ col=mix(col,brass*(a1>.0?1.:.62),clamp(inlay+ring,0.,1.)*.57);
+ col*=1.-.13*edge*edge;
  vec2 q=coords/step_size+4.5;
  vec2 tile=floor(q);
  vec2 local=fract(q);
@@ -139,11 +137,15 @@ void fragment(){
  float edge_width=max(.006, fwidth(q.x)*.6 + fwidth(q.y)*.28);
  vec2 d=min(local,1.-local);
  float bar=min(d.x,d.y);
- float line=1.-smoothstep(.003,edge_width+.012,bar);
+ float line=1.-smoothstep(.002,edge_width+.014,bar);
+ float lip=(1.-smoothstep(.014,.031,bar));
+ float chamfer=(1.-smoothstep(.045,.061,d.x+d.y));
+ float faceSign=(local.y<.5 && d.y<d.x || local.x<.5 && d.x<=d.y)?1.:-1.;
+ col*=1.+faceSign*(lip*.116+chamfer*.095)-line*.09;
  float bevel=smoothstep(.012,.022,bar)*(1.-smoothstep(.022,.036,bar));
  float facing=(local.x<.5 && d.x<d.y || local.y>.5 && d.y<=d.x)?1.:-1.;
  float vertex_mark=1.-smoothstep(.019,.045,length(d));
- if (abs(elevation)<.001 && grid_alpha>=0. && abs(coords.x)<bounds.x && abs(coords.y)<bounds.y) {
+ if (elevation>-.042 && grid_alpha>=0. && abs(coords.x)<bounds.x && abs(coords.y)<bounds.y) {
   float a=grid_alpha+.11*focus;
   col=mix(col,bounce,.1+edge_fade*(.05+.07*grain));
   col*=.97+stone*.04+grain*.017;
@@ -171,12 +173,12 @@ void fragment(){
    col+=flags.rgb*.09*(1.-smoothstep(.02,.15,bar));
   }
  }
- if (abs(elevation)<.001 && grid_alpha>=0. && abs(coords.x)<bounds.x+.07 && abs(coords.y)<bounds.y+.07) {
+ if (elevation>-.042 && grid_alpha>=0. && abs(coords.x)<bounds.x+.07 && abs(coords.y)<bounds.y+.07) {
   float penumbra=exp(-4.4*abs(max(abs(coords.x)-bounds.x,abs(coords.y)-bounds.y)));
   col*=1.-0.11*penumbra;
  }
  float r=distance(impact,coords);
  vec3 hue=(element==16 || element==77 || element==22)?vec3(.18,.8,1.):vec3(1.,.67,.28);
- if(abs(elevation)<.001) col+=hue*exp(-18.*abs(r-age*3.15))*flash*.78;
- ALBEDO=mix(col,vec3(.025,.035,.067),fringe*.68);
+ if(elevation>-.042) col+=hue*exp(-18.*abs(r-age*3.15))*flash*.78;
+ ALBEDO=col;
 }

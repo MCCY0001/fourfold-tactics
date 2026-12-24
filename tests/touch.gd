@@ -110,7 +110,8 @@ func run():
 	expect(game.chosen == 1 and p.energy == 7 and game.g.heroes[0].w == -1, "inspect keeps target")
 	tap(origin)
 	expect(game.g.heroes[0].w == 0 and p.energy == 4, "equip")
-	game._process(.6)
+	game._process(game.wait + .01)
+	game.g.heroes[0].ap = 2 # enough to walk and strike
 	var slot = hud.weapon_rect(0).get_center()
 	finger(slot, true)
 	game.touch.started_ms -= game.touch.HOLD_MS + 1

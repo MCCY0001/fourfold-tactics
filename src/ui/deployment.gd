@@ -48,6 +48,18 @@ func update(m, pos):
 		ghost.add_child(miniature(m, k))
 		m.world.add_child(ghost)
 	ghost.show()
+	if k in D.WEAPONS:
+		var preview = ghost.get_child(0)
+		var hero = m.g.heroes[0]
+		var fit = cell == hero.z and cell in m.aim
+		if fit != preview.get_meta("fitted", false):
+			preview.weapon_preview(k, hero.race if fit else -1)
+			preview.set_meta("fitted", fit)
+		if fit:
+			var actor = m.bodies[hero.id].get_child(0).get_child(0).get_meta("sculpt")
+			ghost.transform = Transform3D.IDENTITY
+			preview.global_transform = actor.global_transform.translated(Vector3.UP * preview.DROP_HEIGHT)
+			return
 	var spell = k in D.SPELLS and k not in [13, 14]
 	var bob = .045 * sin(m.tick * 5.) if m.animals else 0.
 	var lift = .39 if m.handheld else .22

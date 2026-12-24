@@ -26,7 +26,10 @@ func verify():
 		var saved = []
 		for i in 15:
 			var cards = D.DECKS[i % 4].counts if dim == 33 else D.preset(i % 4, 6).counts
-			saved.append({"name": "旧牌" + str(i), "counts": cards.slice(0, dim)})
+			var old_counts = cards.slice(0, dim)
+			for j in 5:
+				old_counts[old_counts.find(1)] = 0
+			saved.append({"name": "旧牌" + str(i), "counts": old_counts})
 		old.set_value("storage", "decks", saved)
 		old.set_value("storage", "selected", 18)
 		old.set_value("heroes", "active", 6)
@@ -45,7 +48,7 @@ func verify():
 		q.read_data(m)
 		for i in 15:
 			check(
-				q.decks[i].name == saved[i].name and q.decks[i].counts.slice(0, dim) == saved[i].counts,
+				q.decks[i].name == saved[i].name and D.valid(q.decks[i].counts) and range(dim).all(func(k): return q.decks[i].counts[k] >= saved[i].counts[k]),
 				"counts"
 			)
 		check(
@@ -66,7 +69,7 @@ func verify():
 		m.profile.hero = maxi(0, int((i - 4) / 2))
 		m.deck = i
 		m.hud.edit_deck(i, true)
-		check(m.hud.draft.size() == 15, "copied")
+		check(m.hud.draft.size() == D.DECK_SIZE, "copied")
 		var removed = m.hud.draft.pop_back()
 		for k in D.LIST:
 			if k != removed and D.allowed(k, m.profile.hero) and m.hud.draft.count(k) < D.cap(k):

@@ -3,7 +3,7 @@ extends Node
 # Separate voices and music so a cluster of impacts cannot steal either channel.
 const ROOT = "res://assets/audio/"
 const EFFECTS = [
-	"tap", "card", "swing", "arrow", "hit", "place", "magic", "spring", "turn", "heal",
+	"tap", "card", "deal", "clasp", "rush", "smash", "swing", "arrow", "hit", "place", "magic", "spring", "turn", "heal",
 	"fatigue", "final", "fall", "victory", "defeat", "chop", "slash",
 	"brass", "leaves", "flame", "quake", "fox", "ice", "mist"
 ]
@@ -38,7 +38,7 @@ func _ready():
 			var cue = prefix + str(id)
 			clips[cue] = load(ROOT + "combat/" + cue + ".ogg")
 	for race in 8:
-		for prefix in ["intro", "skill"]:
+		for prefix in ["intro", "skill", "empty"]:
 			var key = prefix + str(race)
 			clips[key] = load(ROOT + key + ".ogg")
 	for key in ["hall", "duel"]:
@@ -63,13 +63,13 @@ func music(key):
 
 
 func _process(delta):
-	var level = .22 if speech.playing else .58
+	var level = .255 if speech.playing else .61
 	for key in scores:
 		var track = scores[key]
 		var target = level if scene == key and not get_parent().quiet else 0.
 		if target > 0. and not track.playing:
 			track.play()
-		var ramp = 3.9 if target < track.volume_linear else .86
+		var ramp = (3.8 if speech.playing else 1.34) if target < track.volume_linear else .61
 		track.volume_linear = move_toward(track.volume_linear, target, delta * ramp)
 		if target == 0. and track.volume_linear <= .0001 and track.playing:
 			track.stop()
@@ -109,7 +109,7 @@ func release(k, weapon, ranged, style):
 	elif k == 12 and weapon in Cards.WEAPONS:
 		# Heavy melee samples start at contact. The air rush precedes them.
 		if style in ["hammer", "axe"]:
-			fx("swing", -4., .76)
+			fx("rush", -2. if style == "hammer" else -4., 1.13 if style == "hammer" else 1.43)
 		else:
 			fx("weapon" + str(weapon), -2.)
 	else:

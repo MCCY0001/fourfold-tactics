@@ -152,7 +152,7 @@ func heavy():
 	check(m.retired.is_empty() and m.cues.is_empty() and m.films.is_empty(), "dead soldiers cleared")
 	restart()
 	var hero = g.heroes[0]
-	hero.hp = 7
+	hero.hp = 8
 	m._process(.45)
 	check(fx.warning == 0., "above threshold")
 	g.events = []
@@ -160,7 +160,7 @@ func heavy():
 	m.play_events("effect", {}, 1.)
 	m._process(.33)
 	check(fx.flash_gain == 0 and fx.warning == 1., "cost updates warning only")
-	hero.hp = 7
+	hero.hp = 8
 	m._process(.4)
 	check(fx.warning == 0., "healed")
 	g.events = []
@@ -169,10 +169,10 @@ func heavy():
 	check(fx.shake_gain == 0. and fx.flash_gain == 0., "fatigue not a strike")
 	m.strategy = 1
 	restart()
-	g.heroes[0].hp = 4
+	g.heroes[0].hp = 8
 	m._process(.41)
 	check(m.impact.warning == 0., "blitz threshold")
-	g.heroes[0].hp = 3
+	g.heroes[0].hp = 7
 	m._process(.41)
 	check(m.impact.warning == 1., "blitz warning")
 	m.strategy = 0
@@ -223,7 +223,7 @@ func weapons():
 			check(m.films.is_empty() and m.cues.is_empty() and m.wait == 0, "recover " + str(k))
 			if is_instance_valid(node) and not node.get_parent().is_queued_for_deletion():
 				check(
-					node.position.length() < .001 and absf(node.rotation.y) < .001, "back to stance " + str(k)
+					node.position.length() < .001 and node.get_child(0).global_basis.x.normalized().dot(f.dir) > .97, "guard facing opponent " + str(k)
 				)
 			await process_frame
 
@@ -265,6 +265,130 @@ func heavy_arc():
 			await process_frame
 
 
+func check_catch():
+	m.haste = false
+	for k in D.WEAPONS:
+		m.profile.hero = (k - 33 if k >= 33 else k % 8)
+		restart()
+		var h = g.heroes[0]
+		var p = g.players[0]
+		p.hand = [k]
+		p.energy = 10
+		h.w = 2 if k != 2 else 1
+		h.dur = 3
+		m.sync()
+		var pivot = m.bodies[h.id].get_child(0)
+		pivot.rotation.y = -.45
+		var old = pivot.get_child(0).get_meta("sculpt")
+		var hand = old.joints.palm1.global_position
+		m.pick_card(0)
+		m.deployment.update(m, m.board_c[h.z])
+		var preview = m.deployment.ghost.get_child(0).joints.grip.global_transform
+		m.command("card", 0, h.z)
+		pivot = m.bodies[h.id].get_child(0)
+		var rig = pivot.get_child(0).get_meta("sculpt")
+		var grip = rig.joints.grip
+		check(preview.is_equal_approx(grip.global_transform), "drag to release " + str(k))
+		check(grip.global_position.y > hand.y + .86, "drop begins overhead " + str(k))
+		check(hand.distance_to(rig.joints.palm1.global_position) < .001, "wrist continuity " + str(k))
+		m._process(.82 * rig.CATCH + .001)
+		check(grip.position.distance_to(rig.joints.palm1.position) < .001, "catch " + str(k))
+		if k in rig.HEAVY:
+			var brace = grip.transform * (Vector3.DOWN * rig.support)
+			check(brace.distance_to(rig.joints["palm-1"].position) < .001, "second palm " + str(k))
+		m._process(.53)
+		check(not rig.hitting and is_equal_approx(pivot.rotation.y, -.45), "equip recovery")
+		await process_frame
+
+
+func check_follow_through():
+	m.haste = false
+	for race in [0, 5]:
+		m.profile.hero = race
+		restart()
+		var h = g.heroes[0]
+		h.w = 33 + race
+		h.dur = 3
+		h.ap = 3
+		g.spawn(4, 1, 30)
+		m.sync()
+		var piece = m.bodies[h.id].get_child(0).get_child(0)
+		var rig = piece.get_meta("sculpt")
+		var cloth = rig.cloth
+		m._process(.02)
+		m.command("walk", 37, 39)
+		var lag = 0.
+		while m.wait > 0.:
+			m._process(1. / 45.)
+			lag = maxf(lag, cloth.bends[2].distance_to(cloth.bends[0]))
+		check(not cloth.paints.is_empty() and lag > .045, "tail / cloak trails movement")
+		var peak = 0.
+		m.command("hit", 39, 30)
+		while m.wait > 0.:
+			m._process(1. / 45.)
+			peak = maxf(peak, cloth.bends[2].distance_to(cloth.bends[0]))
+		check(peak > .055, "tail / cloak follows the attack")
+		var forward = piece.global_basis.x.normalized()
+		check(forward.dot(Vector3.FORWARD) > .96, "still facing north")
+		h.ap = 1
+		h.used = 0
+		m.command("hit", 39, 30)
+		m._process(.01)
+		check(forward.dot(piece.global_basis.x.normalized()) > .99, "no snap before repeated attack")
+		m._process(2.)
+		await process_frame
+
+
+func check_finales():
+	var fx = m.impact
+	check(fx.FALL > 3.6, "leave room for the final gesture")
+	for race in 8:
+		for side in 2:
+			for variant in (3 if race in [0, 4] else 1):
+				m.haste = side == 1
+				m.profile.hero = race if side == 0 else (race + 1) % 8
+				m.opponent = 4 + race * 2
+				restart()
+				var u = g.heroes[side]
+				check(u.race == race, "defender race")
+				u.w = (33 + race) if race not in [0, 4] else [[19, 35][side], -1, 2][variant]
+				u.dur = 3
+				m.sync()
+				var body = m.bodies[u.id]
+				var pivot = body.get_child(0)
+				var rig = pivot.get_child(0).get_meta("sculpt")
+				g.events = []
+				g.hit(u.z, 30, true)
+				m.play_events("effect", {}, .46 if m.haste else 1.)
+				var f = m.films.filter(func(film): return film.kind == "fall")[0]
+				f.variant = variant
+				check(m.wait > fx.FREEZE + fx.FALL, "finish before results")
+				m._process(fx.FREEZE * .9)
+				check(not f.has("paint"), "hit stop")
+				m._process(.1 * fx.FREEZE + .4 * fx.FALL)
+				check(pivot.transform.is_finite() and body in m.retired, "mid-gesture")
+				var hand = rig.joints.palm1.position
+				if race in [0, 4]:
+					check(f.loose.size() == [1, 0, 2][variant], "only real equipment drops")
+					check(rig.relaxed[1] and rig.relaxed[-1], "unclasp")
+					if variant == 0:
+						check(pivot.position.y < -.13, "knees lower torso")
+					else:
+						check(hand.y < 95., "arms go slack")
+				m._process(.4 * fx.FALL)
+				for drop in f.loose:
+					var prop = drop[0]
+					check(prop.transform.is_finite() and prop.position.distance_to(drop[1].origin) > .33, "released object")
+					var bounds = prop.transform * prop.get_child(0).get_child(0).get_aabb()
+					check(absf(bounds.position.y - .012) < .002, "land on board")
+				check(f.landed and m.wait > 0. and not body.is_queued_for_deletion(), "contact before fade")
+				m._process(.2 * fx.FALL + .02)
+				check(m.retired.is_empty() and m.wait > 0., "pause after exit")
+				m._process(m.wait + .02)
+				check(m.wait == 0., "results unlocked")
+				await process_frame
+
+
 func run():
 	m = load("res://main.tscn").instantiate()
 	root.add_child(m)
@@ -275,5 +399,8 @@ func run():
 	await weapons()
 	combat_audio()
 	await heavy_arc()
+	await check_catch()
+	await check_follow_through()
+	await check_finales()
 	print("FORGE_OK " if not errors else "FAIL forge ", checks, " ERRORS ", errors)
 	quit(int(errors > 0))

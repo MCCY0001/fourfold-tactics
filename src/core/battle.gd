@@ -17,7 +17,8 @@ const FIELDS = [
 ]
 var terrain = 0
 var obstacles = ROCKS
-var health_cap = 25
+var health_cap = C[12].hp
+var pending_fatigue = 0
 var blitz = false
 var mode = 0
 var traps = {}
@@ -85,7 +86,8 @@ func reset(deck_a, deck_b, number, layout = 0, scene = 0, custom = [], fast = fa
 	terrain = scene
 	obstacles = FIELDS[scene][layout]
 	blitz = fast
-	health_cap = 15 if blitz else 25
+	health_cap = C[12].hp
+	pending_fatigue = 0
 	mode = layout
 	traps = {}
 	rng.seed = number
@@ -115,18 +117,18 @@ func reset(deck_a, deck_b, number, layout = 0, scene = 0, custom = [], fast = fa
 			var tmp = pile[h]
 			pile[h] = pile[j]
 			pile[j] = tmp
-		var p = {"deck": deck, "hand": [], "pile": pile, "energy": 0, "cap": 0, "round": 0, "fatigue": 0}
+		var p = {"deck": deck, "hand": [], "pile": pile, "energy": 0, "cap": 0, "round": 0, "fatigue": 0, "coin": s == 1}
 		players.append(p)
 		heroes.append(spawn(12, s, 40 + (2 * s - 1) * int(SIZES[mode].x / 2)))
 		heroes[s].hp = health_cap
 		heroes[s].race = races[s] if talents else s
 		heroes[s].look = looks[s] if looks.size() == 2 else 0
 		heroes[s].ready = 1
-		for j in 4:
+		for j in 3 + s:
 			draw_card(s)
-		if p.hand.all(func(k): return C[k].c > 3 or k in [15, 16, 21, 23, 24]):
+		if p.hand.all(func(k): return C[k].c > 2 or k in [15, 16, 21, 23, 24]):
 			for j in pile.size():
-				if C[pile[j]].c <= 3 and pile[j] not in [15, 16, 21, 23, 24]:
+				if C[pile[j]].c <= 2 and pile[j] not in [15, 16, 21, 23, 24]:
 					pile.append(p.hand.pop_back())
 					p.hand.append(pile.pop_at(j))
 					break
@@ -142,7 +144,7 @@ func spawn(k, s, z):
 		"z": z,
 		"hp": C[k].hp,
 		"id": serial,
-		"ap": C[k].ap if k in [6, 12] else 0,
+		"ap": 1 if k == 12 else (C[k].ap if k == 6 else 0),
 		"bonus": 0,
 		"slow": 0,
 		"spent": 0,
@@ -183,12 +185,12 @@ func spawn(k, s, z):
 	return u
 
 
-func draw_card(s):
+func draw_card(s, staged = false):
 	var p = players[s]
 	if p.pile.is_empty():
-		p.fatigue += 1
-		hit(heroes[s].z, p.fatigue, true, "疲劳")
-		last = "牌库耗尽 · 疲劳伤害 " + str(p.fatigue)
+		pending_fatigue = p.fatigue + 1
+		if not staged:
+			finish_fatigue(s)
 	else:
 		var k = p.pile.pop_back()
 		if p.hand.size() < 8:
@@ -197,8 +199,22 @@ func draw_card(s):
 			events.append({"t": "burn", "k": k})
 
 
-# An empty pile can cause two distinct hits on one turn. Sum actual
-# losses, including any lethal hit capped by the hero's remaining life.
+# In a live match the warning precedes the hit, including lethal damage.
+# Simulations resolve the same draw synchronously.
+func finish_fatigue(s):
+	if pending_fatigue <= 0 or s != side or winner >= 0:
+		return
+	var amount = pending_fatigue
+	pending_fatigue = 0
+	players[s].fatigue = amount
+	hit(heroes[s].z, amount, true, "疲劳")
+	last = "牌库耗尽 · 疲劳伤害 " + str(amount)
+
+
+func action_cap(u):
+	return clampi(players[u.s].round, 1, C[12].ap) if u.k == 12 else C[u.k].ap
+
+
 func fatigue_loss():
 	var loss = 0
 	for e in events:
@@ -207,15 +223,15 @@ func fatigue_loss():
 	return loss
 
 
-func start_turn(s):
+func start_turn(s, staged = false):
 	side = s
 	field_start(s)
 	var p = players[s]
 	p.round += 1
-	p.energy = mini(10, (3 if blitz else 2) + p.round)
+	p.energy = mini(10, 1 + p.round)
 	for u in units.values():
 		if u.s == s:
-			u.ap = maxi(0, C[u.k].ap - u.slow)
+			u.ap = maxi(0, action_cap(u) - u.slow)
 			u.slow = 0
 			u.used = 0
 			u.spent = 0
@@ -243,10 +259,7 @@ func start_turn(s):
 	p.cap = p.energy
 	last = "我方回合" if s == 0 else "敌方回合"
 	if p.round > 1:
-		for j in 2:
-			draw_card(s)
-			if winner >= 0:
-				break
+		draw_card(s, staged)
 
 
 func free_cell(z):
@@ -300,7 +313,7 @@ func targets(k, s):
 			if v.s == s and v.k not in DB.BUILDINGS:
 				if k == 21 and v.hp < maxhp(v):
 					out.append(v.z)
-				if k == 23 and v.spent > 0 and v.ap < C[v.k].ap:
+				if k == 23 and v.spent > 0 and v.ap < action_cap(v):
 					out.append(v.z)
 			if v.s != s and (k in [15, 16] or (k == 24 and v.k in DB.BUILDINGS)):
 				out.append(v.z)
@@ -635,7 +648,7 @@ func resolve_spell(k, z, plus, choice):
 		move_to(heroes[side], z, [z])
 	elif k == 23:
 		var u = units[z]
-		var extra = mini(mini(2, u.spent), C[u.k].ap - u.ap)
+		var extra = mini(mini(2, u.spent), action_cap(u) - u.ap)
 		u.spent -= extra
 		u.ap += extra
 	elif k in [15, 16, 24]:
@@ -649,7 +662,7 @@ func resolve_spell(k, z, plus, choice):
 
 
 func act(t, a = -1, z = -1, plus = false, choice = -1, staged = false):
-	if winner != -1 or not pending_magic.is_empty():
+	if winner != -1 or pending_fatigue or not pending_magic.is_empty():
 		return false
 	var p = players[side]
 	events = []
@@ -665,8 +678,16 @@ func act(t, a = -1, z = -1, plus = false, choice = -1, staged = false):
 		w.shade_end = -1
 		last = "回影"
 		return true
+	if t == "coin":
+		if not p.coin or p.energy >= 10:
+			return false
+		p.coin = false
+		p.energy += 1
+		p.cap = maxi(p.cap, p.energy)
+		events.append({"t": "coin", "z": heroes[side].z})
+		return true
 	if t == "end":
-		start_turn(1 - side)
+		start_turn(1 - side, staged)
 		return true
 	if t == "skill":
 		if z not in skill_targets(side):
@@ -735,7 +756,7 @@ var paid = false
 var turn = 0
 var fallen = [-10, -10]
 const FLY = [7, 61, 82]
-const MACHINES = [32, 50]
+const MACHINES = DB.MACHINES
 const NEW_MAGIC = [41, 43, 48, 52, 53, 57, 59, 64, 65, 70, 71, 75, 77, 79, 85, 88]
 
 
@@ -1352,6 +1373,13 @@ func choose():
 			if rank > score:
 				score = rank
 				best = ["skill", -1, z]
+	# Borrow a crystal only if the extra point unlocks a playable action.
+	if p.coin and p.energy < 10:
+		var probe = preview_copy()
+		probe.act("coin")
+		var option = probe.choose()
+		if (option[0] == "card" and C[p.hand[option[1]]].c > p.energy) or (option[0] == "skill" and H.COST > p.energy):
+			return ["coin", -1, -1]
 	var seen = []
 	for i in p.hand.size():
 		var k = p.hand[i]
@@ -1553,6 +1581,7 @@ func preview_copy():
 	test.players = players.duplicate(true)
 	test.talents = talents
 	test.health_cap = health_cap
+	test.pending_fatigue = pending_fatigue
 	test.turn = turn
 	test.paid = paid
 	test.serial = serial

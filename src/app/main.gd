@@ -153,7 +153,6 @@ func set_layout():
 	spacing = Vector2.ONE * (9.0 / sz.x)
 	ground_fx.set_shader_parameter("step_size", spacing)
 	ground_fx.set_shader_parameter("bounds", Vector2(sz) * spacing * .5)
-	ground_fx.set_shader_parameter("meadow", TEXTURES[scenery])
 	ground_fx.set_shader_parameter("biome", scenery)
 	var rock_map = Image.create(9, 9, false, Image.FORMAT_RGBA8)
 	var stones = Game.FIELDS[scenery][layout]
@@ -175,11 +174,10 @@ func set_layout():
 	contact_mat.set_shader_parameter("shade", Color(["251d18", "202544", "49241a", "100c26"][scenery]))
 	position_view()
 	var extent = Vector2(sz) * spacing * .5
-	if not cached_relief.has(extent):
-		var surface = preload("res://src/world/terrain.gd").make(cam, ground_fx, extent)
-		cached_relief[extent] = surface.mesh
-		surface.free()
-	relief.mesh = cached_relief[extent]
+	var map_key = Vector2i(scenery, layout)
+	if not cached_relief.has(map_key):
+		cached_relief[map_key] = preload("res://src/world/terrain.gd").make(scenery, extent, spacing)
+	relief.mesh = cached_relief[map_key]
 	if is_instance_valid(rim):
 		rim.queue_free()
 	rim = Diorama.new()
@@ -205,7 +203,6 @@ var pan_started = false
 
 func decorate():
 	ground_fx.shader = preload("res://shaders/clearing.gdshader")
-	ground_fx.set_shader_parameter("meadow", preload("res://assets/terrace.png"))
 	ground_fx.set_shader_parameter("mask", mark_tex)
 	ground_fx.set_shader_parameter("frost_mask", frost_tex)
 	relief = MeshInstance3D.new()
@@ -244,12 +241,27 @@ func position_view():
 	var tilt_zoom = maxf(0., abs(current_pan.x) - .004) * .74 + maxf(0., abs(current_pan.y) - .003) * 1.96
 	cam.fov = rad_to_deg(2.0 * atan(450.0 / (4930.0 * (1. + tilt_zoom) * zoom)))
 	var pitch = deg_to_rad(39.) + current_pan.y
-	var offset = Vector3(0, 58 * sin(pitch), 58 * cos(pitch))
 	var center = view_target + zoom_center + pan_offset
 	if impact.final_at >= 0.:
-		var push = smoothstep(0., .55, tick - impact.final_at)
-		center = center.lerp(impact.focus, push)
-		cam.fov = lerpf(cam.fov, 5.15, push)
+		var age = tick - impact.final_at
+		var push = smoothstep(0., .7, age)
+		var loser = g.heroes[1 - g.winner]
+		var framing = impact.focus
+		var fov = 4.36
+		if loser.race in [0, 1, 4]:
+			# Read the knees and the release of the weapon, then follow the chest down.
+			var descent = smoothstep(.78, 3.1, age)
+			pitch = lerpf(pitch, deg_to_rad(29. + 5. * descent), push)
+			framing.y -= .16 * descent
+			fov = 4.18 - .37 * descent
+		elif loser.race == 5:
+			# Allow space for the fox to accelerate out of frame.
+			var run = smoothstep(1.87, 3.73, age)
+			framing += Vector3(-.76 if loser.s == 0 else .76, 0., -.32) * run
+			fov += run * .95
+		center = center.lerp(framing, push)
+		cam.fov = lerpf(cam.fov, fov, push)
+	var offset = Vector3(0, 58 * sin(pitch), 58 * cos(pitch))
 	cam.position = center + offset.rotated(Vector3.UP, current_pan.x)
 	cam.look_at(center)
 	var shake = impact.offset(tick, profile.shake)
@@ -366,6 +378,9 @@ func _ready():
 	var overlay = CanvasLayer.new()
 	add_child(overlay)
 	overlay.add_child(hud)
+	hud.cinder = preload("res://src/ui/burning_card.gd").new()
+	hud.cinder.m = self
+	hud.add_child(hud.cinder)
 	hud.size = Vector2(1600, 900)
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	world.hide()
@@ -553,6 +568,7 @@ func start(number = 0, theme_id = -1, opening = false):
 	zoom_focus = Vector3.ZERO
 	pan_offset = Vector3.ZERO
 	feedback.empty_turn = -1
+	feedback.announced = false
 	impact_time = -5.
 	scenic = false
 	dragging_view = false
@@ -735,6 +751,8 @@ func sync(keep = -1):
 			root.add_child(shadow)
 			root.position = point(u.z)
 			root.set_meta("card", u.k)
+			if u.id in bodies:
+				pivot.rotation.y = bodies[u.id].get_child(0).rotation.y
 			root.set_meta("weapon", u.w)
 			bodies[u.id] = root
 
@@ -766,7 +784,9 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 		# Let the opponent banner clear before the first AI move.
 		wait = (feedback.OPPONENT_BANNER if g.side == 1 and g.winner < 0 else .92) * speed
 		wait = maxf(wait, feedback.deal_time())
-		if not g.fatigue_loss():
+		if g.pending_fatigue:
+			wait = maxf(wait, feedback.deal_time() + feedback.FATIGUE_DURATION + .38)
+		else:
 			sound.fx("turn")
 	else:
 		feedback.settle()
@@ -821,6 +841,11 @@ func finish_approach():
 func _process(delta):
 	if closing:
 		return
+	# Do not resolve a concealed fatigue hit or spend the burn behind a menu.
+	if screen == "battle" and (book or help or confirm or battle_settings or scenic or dragging_view):
+		if g.pending_fatigue or (not feedback.overflow.is_empty() and tick < feedback.started + feedback.deal_time()):
+			hud.queue_redraw()
+			return
 	tick += delta
 	var animate_cover = screen == "menu" and hud.section == "home" and animals
 	home_pic.material.set_shader_parameter("active", animate_cover)
@@ -828,12 +853,18 @@ func _process(delta):
 		home_pic.material.set_shader_parameter("clock", tick)
 	var wait_delta = delta
 	if screen == "battle":
-		var casting_now = not g.pending_magic.is_empty()
+		var casting_now = not g.pending_magic.is_empty() or g.pending_fatigue > 0
 		advance_visuals()
-		if casting_now and g.pending_magic.is_empty():
+		if casting_now and g.pending_magic.is_empty() and not g.pending_fatigue:
 			# Contact schedules a new recovery interval from this frame.
 			wait_delta = 0.
 		impact.update(self, delta)
+		if tick >= impact.stop_until and not intro.active:
+			for body in bodies.values():
+				var piece = body.get_child(0).get_child(0)
+				if piece.has_meta("sculpt"):
+					var figure = piece.get_meta("sculpt")
+					figure.cloth.update(figure, delta, animals)
 		status_fx.update(self)
 	hud.queue_redraw()
 	if screen == "battle":
@@ -881,7 +912,7 @@ func _process(delta):
 			var flying = u.k in Game.FLY
 			mesh.position.y = (.084 if flying else .012) * (1 + sin(phase)) if animals else 0.
 			if mesh.has_meta("parts"):
-				if flying:
+				if flying and not mesh.get_meta("sculpt").hitting:
 					Gait.wings(model, mesh, phase * (3.73 if u.k == 61 else 2.3), .31 if animals else 0.)
 				elif mesh.get_meta("parts").has("cape"):
 					model.turn(mesh, "cape", Vector3.BACK, -.09 * (1. + sin(phase)) if animals else .0)
@@ -1291,6 +1322,9 @@ func _input(e):
 	):
 		return
 	feedback.settle()
+	if action == "coin":
+		command("coin")
+		return
 	if action == "abort":
 		cancel()
 		return
@@ -1399,6 +1433,7 @@ func prepare_strike(e, unit, rate):
 		(aim_time + beats.y) * rate,
 		{
 			"dir": dir,
+			"heading": b.get_child(0).rotation.y,
 			"weapon": w,
 			"style": style,
 			"tint": impact.WeaponFX.tint(k, w),
@@ -1428,10 +1463,12 @@ func prepare_strike(e, unit, rate):
 			# Sample the actual nock at release even when a fast frame skips it.
 			start_pt = Motion.animate(model, swing, swing.release)
 			Motion.animate(model, swing, swing.len)
+			b.get_child(0).rotation.y = swing.heading
 		if k in Structures.MUZZLES and is_instance_valid(b):
 			var turret = b.get_child(0).get_child(0)
 			turret.set_meta("firing", true)
 			turret.remove_meta("still")
+			swing.begin_angle = turret.get_meta("bearing", 0.)
 			swing.azimuth = Devices.targeting(turret, dir)
 			start_pt = Structures.muzzle(turret, swing.azimuth)
 			bolt.scale = Vector3.ONE * turret.global_basis.x.length() * (.67 if k == 49 else .91)
@@ -1439,7 +1476,8 @@ func prepare_strike(e, unit, rate):
 			var launcher = b.get_child(0).get_child(0)
 			launcher.set_meta("firing", true)
 			launcher.set_meta("still", false)
-			swing.aim = Devices.targeting(launcher, dir)
+			swing.begin_angle = swing.heading * launcher.get_meta("side_sign") if siege else launcher.get_meta("bearing", 0.)
+			swing.aim = Devices.targeting(launcher, dir) + (swing.begin_angle if siege else 0.)
 			swing.landing = landing * rate
 			if siege:
 				swing.len = (landing + .126) * rate
@@ -1483,10 +1521,23 @@ func finish_spell():
 		select_unit(cast.z if cast.z in g.units and g.units[cast.z].s == 0 else g.heroes[0].z)
 
 
+func finish_fatigue():
+	var skip = g.events.size()
+	g.finish_fatigue(g.side)
+	var loss = g.fatigue_loss()
+	if loss:
+		history.add(g, history.unit_label(g.heroes[g.side]), "受到", {"name": "疲劳伤害"}, -loss)
+		wait = .38
+		play_events("arrival", {}, shot_speed, skip)
+
+
 func cue(task):
 	var e = task.event
 	var z = e.z
 	var p = point(z)
+	if e.t == "exhaustion":
+		finish_fatigue()
+		return
 	trace.append([e.t, z, e.get("dmg", 0), tick])
 	if trace.size() > 96:
 		trace.pop_front()
@@ -1508,7 +1559,8 @@ func cue(task):
 			elif e.landing in DB.BUILDINGS:
 				sound.fx("place")
 			elif e.landing in DB.WEAPONS:
-				sound.fx("weapon" + str(e.landing), -6., 1.13)
+				sound.fx("clasp")
+				sound.fx("weapon" + str(e.landing), -9., 1.13)
 			deployment.land(self, z, e.landing, shot_speed)
 		impact_time = tick
 		ground_fx.set_shader_parameter("element", e.get("landing", -1))
@@ -1597,6 +1649,12 @@ func play_events(t, attacker, rate, skip = 0):
 	var first_cue = cues.size()
 	var springs = {}
 	var keep = -1
+	var previous_hands = {}
+	if t == "card" and g.events.any(func(e): return e.t == "card" and e.k in DB.WEAPONS):
+		var prior = bodies[g.heroes[g.side].id].get_child(0).get_child(0).get_meta("sculpt")
+		for s in [1, -1]:
+			var palm = prior.joints["palm" + str(s)].transform
+			previous_hands[s] = palm.scaled_local(Vector3(s, 1., 1.))
 	var hit_at = 0.
 	var teleport = 71 if t == "return" else -1
 	shot_speed = rate
@@ -1608,6 +1666,9 @@ func play_events(t, attacker, rate, skip = 0):
 	for i in range(skip, g.events.size()):
 		var e = g.events[i]
 		match e.t:
+			"coin":
+				sound.fx("turn", -3., 1.21)
+				burst(point(e.z) + Vector3.UP * .86, "ffd65d", 13)
 			"swing":
 				var swing = prepare_strike(e, attacker, rate)
 				hit_at = swing.contact
@@ -1680,14 +1741,15 @@ func play_events(t, attacker, rate, skip = 0):
 				sound.fx("card")
 				var obj = bodies.get(e.get("id", g.units[e.z].id if g.units.has(e.z) else -1))
 				if obj and e.k in DB.WEAPONS:
-					enqueue("equip", obj, 0., .265 * rate)
+					enqueue("equip", obj, 0., .82 * rate, {"hands": previous_hands})
+					wait = maxf(wait, .82 * rate)
 				elif obj:
 					# Reveal the incoming piece as the hero raises a hand. The
 					# contact frame still coincides with the ground pulse.
 					obj.get_child(0).scale = Vector3.ONE * board_scale() * .01
 					enqueue("deploy", obj, 0., .267 * rate, {"building": e.k in DB.BUILDINGS})
 				wait = maxf(wait, .285 * rate)
-				var landing = .109 if e.k in DB.WEAPONS else .182
+				var landing = .82 * Model.Sculpt.CATCH if e.k in DB.WEAPONS else .182
 				queue_cue({"t": "impact", "z": e.z, "landing": e.k}, landing * rate)
 			"skill", "effect":
 				var k = e.k if e.t == "effect" else SpellFX.SKILLS[e.race]
@@ -1709,17 +1771,14 @@ func play_events(t, attacker, rate, skip = 0):
 					)
 				wait = maxf(wait, hit_at + .24 * rate)
 			"hit", "heal":
-				if e.get("source") == "疲劳" and t == "end":
-					hit_at = feedback.deal_time()
 				if e.t == "heal" and e.has("provider_id"):
 					queue_spring(e, springs, hit_at, rate)
 				queue_cue(e, hit_at)
 				wait = maxf(wait, hit_at + (.31 if e.get("dead", false) else .183) * rate)
-	# Our total is on the center crest. Keep the opponent's over their hero.
-	var fatigue = g.fatigue_loss()
-	if g.side == 1 and fatigue:
-		floats.append({"z": g.heroes[g.side].z, "time": tick + hit_at, "text": "疲劳 −%d" % fatigue, "color": GOLD_FX, "label": true})
-	structure_motion(hit_at, rate)
+	if t == "end" and g.pending_fatigue:
+		queue_cue({"t": "exhaustion", "z": g.heroes[g.side].z}, feedback.deal_time() + feedback.FATIGUE_DURATION)
+	if t != "arrival" or not g.fatigue_loss():
+		structure_motion(hit_at, rate)
 	impact.schedule(self, first_cue, first_film, rate)
 	if t != "arrival":
 		advance_visuals()
@@ -1785,6 +1844,9 @@ func advance_visuals():
 		var wave = sin(u * PI)
 		match f.kind:
 			"swing":
+				if f.style == "hammer" and f.k == 12 and not f.has("clasp"):
+					sound.fx("clasp", -2.)
+					f.clasp = true
 				if not f.has("swung") and elapsed >= f.release * (.93 if f.ranged else .58):
 					sound.release(f.k, f.weapon, f.ranged, f.style)
 					f.swung = true
@@ -1794,8 +1856,9 @@ func advance_visuals():
 				if f.has("aim"):
 					Devices.fire(mesh, f, elapsed)
 				elif f.has("azimuth"):
-					var facing = smoothstep(.0, .83, t) * (1. - smoothstep(f.release, f.len, elapsed))
-					Structures.aim(mesh, f.azimuth * facing, recoil)
+					var facing = lerp_angle(f.begin_angle, f.azimuth, smoothstep(.0, .83, t))
+					mesh.set_meta("bearing", facing)
+					Structures.aim(mesh, facing, recoil)
 					if u >= 1.:
 						mesh.remove_meta("firing")
 				else:
@@ -1853,11 +1916,13 @@ func advance_visuals():
 					var dir = a.direction_to(b)
 					pivot.position = Vector3.UP * lift
 					pivot.rotation.z = -dir.x * .19 * wave + sin(t * TAU) * .043
-					pivot.rotation.y = -dir.z * .26 * wave
+					if not f.has("heading"):
+						f.heading = pivot.rotation.y
+					pivot.rotation.y = f.heading - dir.z * .26 * wave
 					o.get_child(1).scale = Vector3.ONE * (1. - lift * .59)
 					if u >= 1.:
 						pivot.position = Vector3.ZERO
-						pivot.rotation.y = 0.
+						pivot.rotation.y = f.heading
 						pivot.rotation.z = 0.
 						o.get_child(1).scale = Vector3.ONE
 			"trigger":
@@ -1870,7 +1935,7 @@ func advance_visuals():
 					retired.erase(o)
 					o.queue_free()
 			"equip":
-				model.turn(o.get_child(0).get_child(0), "grip", Vector3.BACK, wave * .62)
+				o.get_child(0).get_child(0).get_meta("sculpt").catch_weapon(u, f.hands)
 			"deploy":
 				var growth = lerpf(.01, 1., smoothstep(.04, .59, u))
 				o.get_child(0).scale = Vector3.ONE * board_scale() * growth
@@ -1931,7 +1996,7 @@ func advance_visuals():
 					match o.get_meta("card"):
 						10:
 							part.set_meta("firing", u < 1.)
-							Devices.archery(part, 0., .57, false, wave)
+							Devices.archery(part, part.get_meta("bearing", 0.), .57, false, wave)
 						25:
 							part.set_meta("pouring", u < 1.)
 							Devices.flow(part, 0., wave * .37)

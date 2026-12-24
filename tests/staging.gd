@@ -174,7 +174,7 @@ func run():
 				play(w, h.z)
 				var mesh = m.bodies[h.id].get_child(0).get_child(0)
 				check(h.w == w and mesh.get_meta("parts").has("grip"), "equipped " + str([race, style, w]))
-				advance(.46)
+				advance(.86)
 		await process_frame
 	m.profile.hero = 6
 	m.deck = 16
@@ -184,7 +184,7 @@ func run():
 		reset()
 		var h = g.heroes[0]
 		play(3, h.z)
-		advance(.51)
+		advance(.86)
 		var wall = g.spawn(11, 1, 38)
 		m.sync()
 		m.command("hit", h.z, 38)

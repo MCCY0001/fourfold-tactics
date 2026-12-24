@@ -64,7 +64,10 @@ func exercise(mode):
 			for entry in f.motion_parts:
 				var part = entry[0]
 				var weight = part.get_blend_shape_value(0) + part.get_blend_shape_value(1)
-				expect(weight > .9 if t < 1. else is_zero_approx(weight), "wind weight")
+				if part.get_parent().name in [&"tail", &"cape"]:
+					expect(is_zero_approx(weight) and part.material_override in f.cloth.paints, "dynamic cloth")
+				else:
+					expect(weight > .9 if t < 1. else is_zero_approx(weight), "wind weight")
 			if t < 1. and f.race >= 0 and f.weapon >= 0:
 				expect(not f.rest.basis.is_equal_approx(j.grip.basis), "weapon running angle")
 		for label in j:

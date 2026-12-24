@@ -39,16 +39,16 @@ func run_cases():
 	p.hand = [15, 15, 21]
 	p.energy = 10
 	m.command("card", 0, 39)
-	expect(victim.hp == 25 and guard.hp == 7 and p.hand == [15, 21], "reserve cost only")
+	expect(victim.hp == 30 and guard.hp == 7 and p.hand == [15, 21], "reserve cost only")
 	# Rules settle on input, bars and damage flashes at the impact frame.
 	var flight = m.SpellFX.duration(15, 2)
 	advance(flight - .05)
-	expect(h.visible_life(victim) == 25 and h.visible_life(guard) == 7, "before release")
-	expect(victim.hp == 25 and guard.hp == 7 and h.vitals.is_empty(), "no premature damage")
+	expect(h.visible_life(victim) == 30 and h.visible_life(guard) == 7, "before release")
+	expect(victim.hp == 30 and guard.hp == 7 and h.vitals.is_empty(), "no premature damage")
 	expect(m.history.entries.is_empty() and not g.act("end"), "flight locks turn and hides future damage")
 	advance(.05)
-	expect(victim.hp == 22 and guard.hp == 6 and m.history.entries.size() == 3, "one damage batch")
-	expect(h.visible_life(victim) == 22 and h.visible_life(guard) == 6, "simultaneous splash")
+	expect(victim.hp == 27 and guard.hp == 6 and m.history.entries.size() == 3, "one damage batch")
+	expect(h.visible_life(victim) == 27 and h.visible_life(guard) == 6, "simultaneous splash")
 	for u in [victim, guard]:
 		var state = h.vitals[u.id]
 		var v = h.life_sample(state, state.born + .13)
@@ -61,17 +61,17 @@ func run_cases():
 	m.command("card", 0, 39)
 	advance(flight)
 	var after = h.life_sample(h.vitals[victim.id], m.tick)
-	expect(is_equal_approx(at_hit.y, after.y) and victim.hp == 19, "follow-up")
+	expect(is_equal_approx(at_hit.y, after.y) and victim.hp == 24, "follow-up")
 	var own = g.heroes[0]
-	own.hp = 23
+	own.hp = 28
 	m.wait = 0.
 	m.command("card", 0, own.z)
-	expect(h.visible_life(own) == 23, "healing wind-up")
+	expect(h.visible_life(own) == 28, "healing wind-up")
 	advance(m.SpellFX.duration(21))
 	var healing = h.vitals[own.id]
-	expect(own.hp == 25 and healing.after - healing.before == 2, "healing cap")
+	expect(own.hp == 30 and healing.after - healing.before == 2, "healing cap")
 	var now = h.life_sample(healing, m.tick + .31)
-	expect(now.x > 23 and now.x < 25 and now.y < now.x, "rising heal")
+	expect(now.x > 28 and now.x < 30 and now.y < now.x, "rising heal")
 	p.hand = [15]
 	p.energy = 4
 	m.wait = 0.

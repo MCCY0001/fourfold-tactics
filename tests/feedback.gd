@@ -39,6 +39,7 @@ func check_controls():
 	var h = m.hud
 	var p = g.players[0]
 	var u = g.heroes[0]
+	u.ap = 3
 	var target = g.spawn(4, 1, 40)
 	m.sync()
 	m.select_unit(u.z)
@@ -143,32 +144,41 @@ func check_history():
 	row = record.entries.back()
 	check(row.side == 1 and row.actor.name == "盾兵" and row.target.side == 0 and row.delta == -2, "enemy attack")
 	enemy.shield = true
-	g.players[0].pile = [4, 5]
+	g.players[0].pile = [4]
 	pass_turn()
 	check(m.feedback.fatigue == 0 and m.feedback.empty_turn == g.turn, "last draw does not hurt")
 	check(not m.feedback.fatigue_active(m) and not m.has_method("tell"), "no routine popups on last draw")
 	m.wait = 0.
 	m.command("hit", 37, 38)
 	check(record.entries.back().delta == 0 and record.entries.back().verb == "攻击", "blocked hit")
-	for amount in [3, 7]:
+	for amount in [1, 2]:
 		pass_turn()
-		check(m.feedback.empty_turn == -1, "no warning for opponent")
+		check(not m.feedback.fatigue_active(m), "no warning with cards")
 		pass_turn()
 		check(m.feedback.fatigue == amount and m.feedback.empty_turn == g.turn, "fatigue sum per turn")
-		check(record.entries.back().delta == -amount and record.entries.back().side == 0, "one fatigue row")
+		var before = g.heroes[0].hp
+		var rows = record.entries.size()
 		check(m.feedback.fatigue_active(m), "fatigue takes center")
+		m.battle_settings = true
+		m._process(2.)
+		m.battle_settings = false
+		check(m.feedback.fatigue_active(m) and g.heroes[0].hp == before, "modal preserves warning")
 		m._process(1.)
 		check(m.hud.preview_at(m.hud.card_rect(0).get_center()).is_empty(), "hover cannot hide fatigue")
+		check(before == g.heroes[0].hp and rows == record.entries.size() and not g.act("end"), "read before loss")
 		m._process(1.6)
+		check(record.entries.back().delta == -amount and record.entries.back().side == 0, "one fatigue row")
+		check(g.heroes[0].hp == before - amount, "actual fatigue hit")
 		check(not m.feedback.fatigue_active(m), "fatigue pops once then fades")
 	pass_turn()
 	g.heroes[0].hp = 2
 	pass_turn()
-	check(g.winner == 1 and g.fatigue_loss() == 2 and record.entries.back().delta == -2, "lethal fatigue cap")
+	check(g.winner == -1 and g.heroes[0].hp == 2 and m.feedback.fatigue == 2, "lethal forecast capped")
 	check(m.feedback.fatigue_active(m) and m.wait > 2., "lethal draw shows actual total before finale")
-	m._process(1.24)
+	m._process(m.feedback.FATIGUE_DURATION+.01)
+	check(g.winner == 1 and g.fatigue_loss() == 2 and record.entries.back().delta == -2, "lethal fatigue cap")
 	check(not m.feedback.fatigue_active(m) and m.wait > 0. and m.retired.size() == 1, "no result during fall")
-	m._process(2.5)
+	m._process(m.wait + .01)
 	check(m.wait == 0. and m.retired.is_empty(), "lethal fatigue reaches result")
 	m.start(67, 0)
 	for k in m.DB.WEAPONS:
@@ -222,15 +232,15 @@ func check_auto_attacks():
 	click(m.board_c[43], MOUSE_BUTTON_LEFT)
 	check(archer.z == 40 and archer.ap == 1 and m.queued_hit.get("actor") == archer.id, "click moves archer")
 	m._process(.8)
-	check(archer.used == 1 and g.heroes[1].hp == 23 and m.queued_hit.is_empty(), "automatic arrow")
+	check(archer.used == 1 and g.heroes[1].hp == 28 and m.queued_hit.is_empty(), "automatic arrow")
 	m._process(1.)
-	check(g.heroes[1].hp == 23 and g.heroes[0].ap == 3, "archer acts once, hero untouched")
+	check(g.heroes[1].hp == 28 and g.heroes[0].ap == 1, "archer acts once, hero untouched")
 	var tower = g.spawn(10, 0, 42)
 	tower.ap = 1
 	m.sync()
 	m.select_unit(42)
 	click(m.board_c[43], MOUSE_BUTTON_LEFT)
-	check(tower.z == 42 and tower.used == 1 and g.heroes[1].hp == 21, "one click tower shot")
+	check(tower.z == 42 and tower.used == 1 and g.heroes[1].hp == 26, "one click tower shot")
 	m.start(67, 0)
 	var soldier = g.spawn(4, 0, 38)
 	soldier.ap = 2
@@ -260,9 +270,9 @@ func run():
 	var p = g.players[0]
 	var hero = g.heroes[0]
 	check(fx.banner_title(m) == "你的回合", "opening banner")
-	check(fx.first == 0 and fx.count == 4, "initial deal")
-	check(fx.progress(.3, 0) > fx.progress(.3, 1) and fx.progress(1.1, 3) < 1. and fx.progress(.74, 1) < 0. and fx.progress(3.2, 3) == 1., "sequential flight")
-	check(fx.brightness(0, 0, 3, .1) > fx.brightness(0, 2, 3, .1), "fills in order")
+	check(fx.first == 0 and fx.count == 3, "initial deal")
+	check(fx.progress(.3, 0) > fx.progress(.3, 1) and fx.progress(1.1, 2) < 1. and fx.progress(.74, 1) < 0. and fx.progress(3.2, 2) == 1., "sequential flight")
+	check(fx.brightness(0, 0, 2, .1) > fx.brightness(0, 1, 2, .1), "fills in order")
 	m._process(1.5)
 	var enemy = g.spawn(4, 1, 38)
 	m.sync()
@@ -278,6 +288,7 @@ func run():
 	check(h.subject_at(pos - Vector2(0, m.tile.y * .65)).get("id") == enemy.id, "above unit feet")
 	check(h.preview_at(Vector2.ZERO).is_empty(), "exit hover")
 	check(h.preview_at(h.card_rect(1).get_center()).get("i") == 1, "instant hand preview")
+	p.energy = 3
 	p.hand = [15, 4, 9]
 	m.pick_card(0)
 	click(pos, MOUSE_BUTTON_RIGHT)
@@ -287,8 +298,8 @@ func run():
 	click(Vector2.ZERO, MOUSE_BUTTON_RIGHT)
 	check(m.chosen == -1, "empty right click still cancels")
 	m.command("hit", hero.z, enemy.z)
-	var half = fx.brightness(hero.id, 2, 2, m.tick + .09)
-	check(half > 0. and half < 1. and fx.brightness(hero.id, 2, 2, m.tick + .3) == 0., "AP dims")
+	var half = fx.brightness(hero.id, 0, 0, m.tick + .09)
+	check(half > 0. and half < 1. and fx.brightness(hero.id, 0, 0, m.tick + .3) == 0., "AP dims")
 	m._process(1.)
 	m.command("card", 1, 28)
 	check(fx.brightness(0, 1, 1, m.tick + .4) == 0. and p.energy == 1, "energy spent")
@@ -301,31 +312,27 @@ func run():
 	var old_size = p.hand.size()
 	pass_turn()
 	check(fx.banner_title(m) == "你的回合", "player handover")
-	check(g.side == 0 and fx.first == old_size and fx.count == 2, "only new cards dealt")
-	check(fx.brightness(hero.id, 2, hero.ap, m.tick + .6) == 1., "AP restored")
+	check(g.side == 0 and fx.first == old_size and fx.count == 1, "only new cards dealt")
+	check(fx.brightness(hero.id, 1, hero.ap, m.tick + .6) == 1., "AP restored")
 	m.haste = true
 	pass_turn()
 	check(fx.banner_title(m) == "对方回合" and is_equal_approx(m.wait, fx.OPPONENT_BANNER * .46), "fast opponent banner")
-	check(fx.count == 2 and fx.progress(m.tick + .75, fx.first + 1) == 1., "opponent fast deal")
+	check(fx.count == 1 and fx.progress(m.tick + .75, fx.first) == 1., "opponent fast deal")
 	p.hand = [4, 4, 4, 4, 4, 4, 4]
 	pass_turn()
-	check(p.hand.size() == 8 and fx.count == 1 and fx.first == 7 and fx.overflow.size() == 1, "overflow")
-	pass_turn()
-	pass_turn()
-	check(fx.count == 0 and p.hand.size() == 8 and fx.overflow.size() == 2 and fx.deal_time() <= m.wait, "two burns")
+	check(p.hand.size() == 8 and fx.count == 1 and fx.overflow.is_empty(), "last slot filled")
 	pass_turn()
 	p.pile = [16]
 	pass_turn()
-	check(fx.overflow == [16] and fx.count == 0 and fx.fatigue == 1, "last burn before fatigue")
-	check(not fx.fatigue_active(m), "no overlapping warning")
+	check(fx.count == 0 and fx.overflow == [16] and fx.deal_time() <= m.wait, "burn one")
+	check(not fx.fatigue_active(m), "last card burns without damage")
 	m._process(fx.deal_time() + .01)
-	check(fx.fatigue_active(m) and fx.burned == 0, "burn finished before actual life loss")
-	p.fatigue = 0
-	p.hand.clear()
-	p.pile.clear()
+	check(fx.announced and fx.burned == 0 and p.fatigue == 0, "empty voice after burn")
 	pass_turn()
 	pass_turn()
-	check(fx.count == 0 and p.fatigue == 2, "fatigue")
+	check(fx.fatigue_active(m) and p.fatigue == 0 and g.pending_fatigue == 1, "damage staged")
+	m._process(fx.FATIGUE_DURATION + .02)
+	check(fx.count == 0 and p.fatigue == 1, "single fatigue")
 	g.winner = 1
 	check(fx.banner_title(m).is_empty(), "victory takes priority")
 	for k in h.D.LIST:
@@ -357,11 +364,13 @@ func run():
 	m.command("end")
 	check(g.events[0].provider_id == banner.id and g.events[1].provider_id == pool.id, "healing source order")
 	check(g.events[0].dmg == 1 and g.events[1].dmg == 2, "actual healing")
-	check(m.trace.size() == 4 and m.trace[2][0] == "hit" and m.trace[3][0] == "hit", "fatigue after healing")
+	check(m.trace.size() == 2 and hero.hp == g.health_cap, "heal before warning")
 	check(
 		m.films.filter(func(f): return f.kind == "pour").size() == 1,
 		"essential healing without ambient effects"
 	)
+	m._process(fx.FATIGUE_DURATION + .01)
+	check(m.trace.size() == 3 and m.trace[2][0] == "hit" and hero.hp == g.health_cap - 1, "fatigue after healing")
 	m._process(1.)
 	check(h.visible_life(hero) == hero.hp, "fatigue final life")
 	check(m.history.entries.size() == 3 and m.history.entries[1].delta == 2, "two heals and fatigue")

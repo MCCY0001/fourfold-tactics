@@ -1,230 +1,412 @@
 extends Node3D
-
-## Rim scenery lives outside the playable rectangle. One static batch, one
-## animated batch and one prop keep the draw cost independent of grid size.
+## Four modeled miniature worlds. Batch static triangles per footprint, not
+## per cell, and keep the interactive landmark and airborne debris separate.
+const Mason = preload("res://src/world/stonework.gd")
 const PALETTES = [
-	["443936", "695443", "90785a", "c5ad7b", "719331", "b1c944", "60e6fc"],
-	["192e52", "325480", "537ca5", "96bddc", "c4e3f2", "f5faff", "ffc655"],
-	["54292b", "903f26", "c16131", "eb9d4b", "ffbf67", "ffe49f", "41e8dd"],
-	["191836", "33274f", "50386b", "8365a3", "6b4ab8", "d191ff", "5afbef"]
+	["3f3834","705544","867666","b49d74","658042","afc951","6bfbee","268e96"],
+	["162544","344266","516989","8caccc","99c9e0","eefaff","ffb44a","2c6794"],
+	["552b30","813921","ad5331","e7994d","f1a853","ffe391","44f6de","328283"],
+	["17102f","312246","493468","8566aa","773fbe","e689fd","66fff2","483084"]
 ]
+static var landscapes = {}
 var style
-var palette
+var palette = []
 var depth
-var dice = RandomNumberGenerator.new()
 var prop
-var ornaments
 var cloud
-var pieces = []
 var sprites = []
 var fired = -5.
-var origin
-var builder
-var frozen = false
+var origin = Vector3(-5.04, .43, 1.1)
+var b
+var finish = ShaderMaterial.new()
+var motes
 
 
 func build(model, biome, extent):
-	builder = model
 	style = biome
-	palette = PALETTES[style]
+	for color in PALETTES[style]:
+		palette.append(Color(color))
 	depth = extent.y
-	dice.seed = 860 + style
-	front()
-	for s in [-1, 1]:
-		flank(s)
-	add_child(model.make())
-	origin = Vector3(-5.04, .43, 1.1)
+	finish.shader = preload("res://shaders/valley.gdshader")
+	finish.set_shader_parameter("biome", style)
+	finish.set_shader_parameter("depth", depth)
+	var key = Vector2i(style, roundi(depth * 100.))
+	if not landscapes.has(key):
+		b = Mason.new(1097 + style * 860)
+		terrace()
+		valley()
+		shoreline()
+		landscapes[key] = b.finish()
+	add_child(instance(landscapes[key]))
+	b = Mason.new(43 + style)
 	marker()
-	prop = model.make()
+	prop = instance(b.finish())
+	b = null
 	prop.position = origin
 	add_child(prop)
-	ambient()
-	ornaments = model.make()
-	add_child(ornaments)
 	for j in 11:
 		var start = model.cubes.size()
 		if style == 0:
 			for wing in [-1, 1]:
 				model.box(wing * .051, 0., 0., .115, .032, .083, "fff7db", wing * .36)
 		else:
-			model.box(0, 0, 0, .065, .095, .065, palette[6], .78)
+			model.box(0, 0, 0, .065, .095, .065, PALETTES[style][6], .78)
 		sprites.append(Vector2i(start, model.cubes.size()))
 	cloud = model.make()
 	cloud.hide()
 	add_child(cloud)
-	builder = null
+	dust()
 
 
-func block(x, y, z, w, h, d, index, angle = 0.):
-	builder.box(x, y, z, w, h, d, palette[index], angle)
+func instance(geometry):
+	var node = MeshInstance3D.new()
+	node.mesh = geometry
+	node.material_override = finish
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return node
 
 
-func front():
-	for i in 39:
-		var x = (i - 19) * .25
-		var z = depth + .19 + dice.randf_range(-.06, .09)
-		if absf(x) < .72:
-			continue
-		var drop = dice.randf_range(.62, 1.37) if style != 3 else dice.randf_range(.46, 1.23)
-		var shade = dice.randi_range(1, 2)
-		block(x, -drop * .5, z, .266, drop, .53, shade)
-		block(x, -.104, z, .269, .15, .58, 3)
-		block(x, -.016, z, .268, .075, .54, 4 if i % 4 else 5)
-		if i % 3 != 0:
-			block(x, -drop * .48, z + .269, .181, drop * .51, .046, 0)
-			block(x, -drop * .48 + .06, z + .292, .093, drop * .32, .033, shade)
-		if i % 5 == 0:
-			block(x, -.41, z + .29, .105, .105, .035, 6, .785)
-		if style == 0:
+func stone(at, width, height, length0, tone, bevel = .032):
+	b.slab(at, Vector3(width, height, length0), palette[tone] * (1. + b.noise(.065)), bevel, bevel * 2.2)
+
+
+func terrace():
+	stone(Vector3(0, -.12, 0), 9.57, 1.78, depth * 2. + .63, 0)
+	for s in [-1, 1]:
+		for i in 16:
+			var x = (i - 7.5) * .599
+			var z = s * (depth + .19)
+			if s == 1 and absf(x) < .62:
+				continue
 			for j in 3:
-				block(x + .048 * j, -.12, z + .31, .051, dice.randf_range(.33, .81), .049, 4 + j % 2, .08)
-		elif style == 1:
-			block(x, -.28, z + .31, .064, dice.randf_range(.32, .73), .055, 5)
-		elif style == 2:
-			block(x, -drop + .086, z + .05, .27, .092, .61, 3)
-		else:
-			block(x, -.15, z + .298, .064, .07, .056, 5, .78)
-	# Split stone stairs at the front, framed by warm metal and carved posts.
-	for j in 7:
-		var y = -.03 - j * .104
-		var z = depth + .101 + j * .134
-		block(0, y - .08, z, 1.36, .156, .185, 2)
-		block(0, y, z, 1.36, .036, .185, 3)
-		block(0, y + .02, z, .65, .015, .177, 1)
-		for side in [-1, 1]:
-			block(side * .34, y + .02, z, .035, .018, .177, 5)
-			block(side * .73, y, z, .144, .24, .18, 2)
+				stone(Vector3(x + b.noise(.023), -.067 - j * .414, z + b.noise(.046)), .603, .43, .52, 2 - int(j == 2), .046)
+			stone(Vector3(x, .042, z), .595, .163, .38, 3)
+			if i % 2 == 1:
+				stone(Vector3(x, .053, z), .37, .02, .058, 5, .009)
+			if s > 0:
+				edge_detail(Vector3(x, .01, z + .21), i)
+		for i in 16:
+			var step = depth / 8.
+			var p = Vector3(s * 4.69, .04, (i - 7.5) * step)
+			stone(p - Vector3.UP * .12, .54, 1.48, step, 2)
+			stone(p, .38, .17, step - .006, 3)
+			b.slab(p + Vector3.UP * .009, Vector3(.065,.019,step * .66), palette[5], .005, .012)
+			if absf(p.z - 1.1) > .48:
+				edge_detail(p + Vector3.RIGHT * s * .15, i)
+		for j in [-1, 1]:
+			var p = Vector3(s * 4.73, .05, j * (depth + .14))
+			pillar(p, .46, .36)
+		for j in 12:
+			var p = Vector3(s * (4.83 + j * .184), .054 - .004 * (j - 5) * (j - 5), 1.1)
+			stone(p, .18, .162, .93, 2 if j % 2 else 3, .018)
+			if j in [0,5,10]:
+				for edge in [-1,1]:
+					var a = p + Vector3.BACK * edge * .43
+					b.beam(a - Vector3.UP * .45, a + Vector3.UP * .25, .066, .047, palette[1])
+					b.beam(a + Vector3.UP * .22, a + Vector3.UP * .29, .071, .063, palette[5])
+					if j < 10:
+						b.beam(a + Vector3.UP * .18, a + Vector3(s * .92,.18,0), .029, .029, palette[3])
+	for j in 12:
+		var p = Vector3(0, -.01 - j * .107, depth + .093 + j * .184)
+		stone(p, 1.42, .27, .22, 3, .018)
+		stone(p + Vector3.UP * .012, .54, .026, .19, 1, .009)
+		for s in [-1, 1]:
+			stone(p + Vector3(.73 * s,.1,0), .181, .33, .204, 2, .018)
+			stone(p + Vector3(.266 * s,.019,0), .026, .012, .195, 5, .005)
+			if j in [0, 5, 10]:
+				pillar(p + Vector3(.73 * s, .06, 0), .29, .187)
+
+
+func edge_detail(p, index):
+	match style:
+		0:
+			for i in 3:
+				var a = p + Vector3(b.noise(.088), 0., b.noise(.08))
+				var end = a - Vector3(.05, .17 + b.rng.randf() * .65, -.057)
+				b.beam(a, end, .016, .006, palette[4], 4)
+				for j in 5:
+					var tip = a.lerp(end, j / 5.)
+					b.blade(tip, tip + Vector3(.093 * (-1 if j % 2 else 1), -.12,.035), .037, palette[4 + j % 2])
+			sprig(p, index % 4 == 0)
+		1:
+			b.crag(p - Vector3.UP * .055, Vector3(.19,.099,.142), palette[5], 6)
+			for i in 3:
+				var a = p + Vector3(b.noise(.138),0,.044)
+				b.beam(a, a - Vector3.UP * (.19 + b.rng.randf() * .5), .055, .005, palette[4], 5)
+		2:
+			for s in [-1,1]:
+				b.beam(p, p+Vector3(s*.1,.069,.081),.04,.016,palette[5],5)
+		3:
+			crystal(p, .14 + .09 * (index % 3), .074, palette[4 + index % 2])
+
+
+func pillar(p, h, r):
+	b.beam(p - Vector3.UP * .31, p + Vector3.UP * h, r*.81,r*.68,palette[2],8)
+	for y in [0., h*.76, h]:
+		var at = p + Vector3.UP * y
+		b.beam(at - Vector3.UP * .061, at, r, r*.91, palette[3],8)
+		b.beam(at, at + Vector3.UP * .023, r*.94, r*.9, Color("d59847"),8)
+	b.kind = Mason.GEM
+	crystal(p + Vector3.UP * h, .14 + .37*r, r*.49, palette[6])
+	b.kind = 0
+
+
+func crystal(p, h, r, color):
+	var stem = p + Vector3.UP * h * .64
+	b.beam(p, stem, r*.84, r, color.darkened(.18), 5)
+	b.beam(stem, p + Vector3.UP*h, r, .002, color.lightened(.14), 5)
+
+
+func sprig(p, flowers):
+	b.kind = Mason.LEAF
+	for j in 8:
+		var angle = 2.4 * j
+		var v = Vector3(cos(angle), .67 + b.noise(.45), sin(angle))
+		b.blade(p, p + v * (.18 + b.noise(.073)), .048, palette[4 + j % 2])
+	if flowers:
+		var bud = p + Vector3.UP*.18
+		b.kind = Mason.PETAL
+		for j in 5:
+			var angle = j * TAU / 5.
+			b.blade(bud, bud + Vector3(cos(angle), .38, sin(angle)) * .089, .042, Color("fff4cb"))
+		b.crag(bud, Vector3(.049,.062,.049), Color("ffae23"),5)
+	b.kind = 0
+
+func tree(p, h, snowy):
+	var crown = p + Vector3(.07,h * .71,0)
+	b.beam(p, crown, h * .096, h * .041, Color("503022"))
+	if snowy:
+		for j in 4:
+			var a = p + Vector3.UP * h * (.19 + j * .18)
+			var r = h * (.29 - j * .043)
+			var peak = a + Vector3.UP * h * .39
+			b.beam(a, peak, r, .013, Color("16405a"),9)
+			b.beam(a + Vector3.UP * .105, peak + Vector3.UP*.12, r*.91, .003, palette[5],9)
+		return
+	var fall = b.rng.randf() < .37
+	var colors = ["8f361f","cf481e","fb8316","ffd84a"] if fall else ["284124","4a761f","83a92f","c3d63a"]
+	for j in 8:
+		var angle = j * 2.4
+		var branch = crown + Vector3(cos(angle)*.31, b.noise(.14), sin(angle)*.31)*h
+		b.beam(crown - Vector3.UP*h*.33, branch, h*.046,.022,Color("63412a"),5)
+		var r = (.24+b.noise(.04))*h
+		b.kind = Mason.LEAF
+		b.crag(branch - Vector3.UP*r*.28, Vector3(r,r*1.26,r), Color(colors[1+j%2]),7,.27)
+		for k in 6:
+			var a = branch + Vector3(b.noise(r*.76), r*(.72+b.noise(.26)), b.noise(r*.76))
+			b.crag(a, Vector3(.47,.46,.43)*r, Color(colors[2+k%2]),5,.33)
+		b.kind = 0
+
+
+func ruin(p, height):
+	var r = .49 + b.noise(.085)
+	for j in 4:
+		var t = j / 4.
+		b.beam(p + Vector3.UP*height*t, p + Vector3.UP*height*(t+.247), r, r*.99, palette[1 + j%2], 9)
+	var top = p + Vector3.UP*height
+	b.beam(top,top+Vector3.UP*.13,r*1.17,r*1.09,palette[3],9)
+	if style == 1:
+		for j in 8:
+			var a = j * PI / 4.
+			var q = top + Vector3(cos(a)*r,.34,sin(a)*r)
+			b.slab(q,Vector3(.203,.264,.26),palette[2],.018,.039,-a)
+			b.slab(q+Vector3.UP*.041,Vector3(.241,.063,.3),palette[5],.015,.051,-a)
+		for j in 5:
+			var a = .4+j*.6
+			var q = top + Vector3(cos(a)*r,-.55,sin(a)*r)
+			b.kind = Mason.GEM
+			b.beam(q,q+Vector3.UP*.32,.064,.056,palette[6],6)
+			b.kind = 0
+	else:
+		for j in 5:
+			var a = .4+j*.6
+			var q = top + Vector3(cos(a)*r,0,sin(a)*r)
+			b.beam(q-Vector3.UP*height,q,.068,.053,palette[3],5)
+		for j in 3:
+			b.beam(top+Vector3.UP*(.13+j*.13),top+Vector3.UP*(.26+j*.13),r*(1.22-.19*j),r*(1.2-.19*j),palette[3+j%2],8)
+		crystal(top+Vector3.UP*.49,.31,.19,palette[6])
+
+
+func waterfall(p):
+	for j in 9:
+		var a = p + Vector3(.107*j-.44, b.noise(.065),0.)
+		var end = Vector3(a.x,-1.48,a.z+.27+b.noise(.06))
+		b.kind = Mason.FALL
+		b.beam(end, a, .095, .068, Color("54c4dc"),5)
+		b.kind = Mason.FOAM
+		for k in 4:
+			b.crag(end+Vector3(b.noise(.18),0,b.noise(.32)), Vector3(.16,.23,.16), Color("ddfeff"),5)
+		b.kind = 0
+
+
+func valley():
+	b.kind = Mason.WATER
+	b.slab(Vector3.DOWN*1.43, Vector3(72.,.5,72.),palette[7])
+	b.kind = 0
+	# Staggered banks surround a receding channel. Nothing projects into
+	# the playable cells, even along the shallow five-row board.
 	for side in [-1, 1]:
-		for level in 3:
-			block(
-				side * .76,
-				.052 + level * .083,
-				depth + .206,
-				.25 - .04 * level,
-				.091,
-				.28 - .04 * level,
-				3 - level % 2
-			)
-		block(side * .76, .336, depth + .206, .123, .135, .123, 6, .785)
-	# Far parapet leaves room above the back rank for health bars.
-	for i in 27:
-		var x = .346 * (i - 13)
-		var h = .08 if absf(x) < 2.1 else .14 + .075 * (i % 2)
-		block(x, h * .5 - .09, -depth - .185, .34, h + .104, .294, 2)
-		block(x, h - .021, -depth - .185, .34, .07, .312, 4)
-
-
-func flank(side):
-	for i in 32:
-		var z = lerpf(-depth, depth, i / 31.)
-		var x = side * (4.63 + dice.randf_range(0., .078))
-		var d = 2. * depth / 31.
-		block(x, -.141, z, .362, .312, d, 2)
-		block(x, .011, z, .333, .053, d * .988, 4 if i % 3 else 3)
-		if absf(z - 1.1) < .63:
-			continue
-		for leaf in 3:
-			block(
-				x + side * .12, .065, z + leaf * .048, .104, .11 + .037 * leaf, .074, 4 + leaf % 2, .12 * side
-			)
-	for j in 3:
-		var x = side * (5.03 + .12 * (j % 2))
-		var z = [-depth + .25, -depth * .44, depth - .38][j]
-		if style == 0:
-			block(x, .32, z, .178, .89, .194, 1)
-			for l in 14:
-				var a = TAU * l / 14.
-				var r = .34 if l % 3 else .17
-				builder.box(
-					x + cos(a) * r,
-					.76 + dice.randf_range(-.18, .18),
-					z + sin(a) * r,
-					.352,
-					.269,
-					.333,
-					["416127", "62812b", "95a52c", "c69832", "efb23c"][l % 5]
-				)
-		elif style == 1:
-			for l in 5:
-				block(x, l * .155, z, .6, .15, .57, 1 + l % 2)
-			for f in [-1, 1]:
-				for k in [-1, 1]:
-					block(x + .228 * f, .794, z + .206 * k, .17, .194, .16, 3)
-					block(x + .228 * f, .91, z + .206 * k, .19, .056, .17, 5)
-			block(x, .47, z + .299, .117, .166, .021, 6)
-		elif style == 2:
-			for l in 6 - j:
-				block(x, l * .18, z, .415, .174, .402, 2 + l % 2)
-				block(x, l * .18, z + .21, .074, .166, .032, 1)
-			block(x, (6 - j) * .18 - .02, z, .566, .141, .525, 4)
-			block(x, (6 - j) * .18 - .022, z + .27, .117, .117, .028, 6, .785)
-		else:
-			for l in 5:
-				var height = .28 + .62 * sin((l + 1) * PI / 6.)
-				block(x + .106 * (l - 2), height * .5, z, .144, height, .19, 3 + l % 3, (2 - l) * .19)
-				block(x + .143 * (l - 2), height, z, .102, .099, .115, 6, .77)
-	if style == 0:
 		for i in 11:
-			var x = side * (4.76 + i * .11)
-			var y = -.029 - .0022 * (i - 4) * (i - 4)
-			block(x, y, 1.1, .102, .097, .76, 3 if i % 2 == 0 else 2)
-			if i % 5 == 0:
-				block(x, y + .12, .77, .073, .41, .075, 1)
+			var p = Vector3(side * (7.95 + b.noise(.45)), -2.35, i * 1.69 - 6.)
+			var h = 1.69 + b.noise(.44)
+			b.crag(p,Vector3(1.79,h,1.97),palette[1 + i % 2])
+			p.y += h * .88
+			b.crag(p,Vector3(1.57,.38,1.55),palette[4 if style < 2 else 3])
+			p.y += .29
+			if i % 3 != 1:
+				feature(p, i)
+			for j in 6:
+				var q = p + Vector3(b.noise(.78),0,b.noise(.83))
+				b.crag(q,Vector3(.33,.39,.32),palette[2 + j%3],6)
+				if style == 0:
+					sprig(q+Vector3.UP*.31,j%2==0)
+		for j in 9:
+			var p = Vector3(side * (5.48+b.noise(.12)), -1.64, -depth + 1.27 * j)
+			if absf(p.z-1.1) < .89:
+				continue
+			b.crag(p,Vector3(.69,.78,.77),palette[1 + j%2])
+			if j % 3 == 0:
+				p.y = -.93
+				feature(p, j, .58)
+		for j in 4:
+			var p = Vector3(side*(1.57+.86*j), -1.71, depth+1.45 + b.noise(.19))
+			b.crag(p, Vector3(.67,.92,.81),palette[2])
+			if j%2==1:
+				feature(p+Vector3.UP*.72,j,.57)
+		if style == 0:
+			waterfall(Vector3(side*2.59,-.14,depth+.55))
+		elif style == 3:
+			for j in 9:
+				var p = Vector3(side*(5.45+b.noise(.41)), -.8, depth-1.12*j)
+				b.kind = Mason.GEM
+				crystal(p,.69+b.noise(.45),.19,palette[4+j%2])
+				b.kind = 0
+	for j in 15:
+		var x = (j-7)*1.57
+		var p = Vector3(x,-2.41,-depth-2.18+b.noise(.55))
+		var h = 2.14 + b.noise(.54)
+		b.crag(p, Vector3(1.63,h,1.4),palette[2])
+		p.y += h*.9
+		b.crag(p, Vector3(1.52,.48,1.28),palette[4 if style != 2 else 3])
+		if absf(x) > 1.9:
+			feature(p+Vector3.UP*.29,j,.88)
+		elif style==0:
+			waterfall(p+Vector3(0,.19,1.22))
+	for i in 50:
+		var p = Vector3((i%25-12)*1.48,-2.53,-depth-5.-3.*(i/25)+b.noise(.66))
+		b.crag(p,Vector3(2.,3.9+b.noise(1.31),2.),palette[1+i%3])
+	for j in 34:
+		var p = Vector3((-1 if j%2 else 1)*(10.8+b.noise(.33)),-2.25,(j/2-8)*1.7)
+		b.crag(p,Vector3(2.3,2.56+b.noise(.65),2.6),palette[2+j%3])
+
+
+# Scatter smaller rubble, pools of foam and vegetation along the waterline.
+# Keep this pass last so edits here do not move the landmarks or their footprints.
+func shoreline():
+	for s in [-1, 1]:
+		for i in 19:
+			var bank = Vector3(s * (5.97 + b.noise(.19)), -1.57, (i - 9) * .64 + b.noise(.16))
+			if i < 7:
+				bank = Vector3(s * (1.04 + i * .54), -1.57, depth + 2.03 + b.noise(.21))
+			var r = .16 + b.rng.randf() * .26
+			var h = r * 1.5
+			b.crag(bank, Vector3(r, h, r * .89), palette[1 + i % 3], 7, .29)
+			var crown = bank + Vector3.UP * (h * .86)
+			if style < 2:
+				b.crag(crown, Vector3(.79, .27, .69) * r, palette[4 + i % 2], 6)
+				if style == 0 and i % 2 == 0:
+					sprig(crown + Vector3.UP * .057, i % 4 == 0)
+			elif style == 2 and i % 3 == 0:
+				for j in 9:
+					var ray = Vector3(cos(j * 2.4), .67 + b.noise(.39), sin(j * 2.4))
+					b.blade(crown, crown + ray * (.37 + b.noise(.15)), .076, Color("428979" if j % 2 else "80b863"))
+			for j in 6:
+				var t = bank + Vector3(s * r * .74, .149, b.noise(.31))
+				if i < 7:
+					t = bank + Vector3(b.noise(.35), .149, r * .69)
+				b.kind = Mason.FOAM
+				b.crag(t, Vector3(.092, .016, .04) * (1. + b.noise(.47)), Color("abdfed" if style != 3 else "b5a4ff"), 5)
+				b.kind = 0
+
+
+func feature(p, index, factor = 1.):
+	match style:
+		0:
+			tree(p, (2.01 + b.noise(.66))*factor, false)
+		1:
+			if index%3==0 and factor > .7:
+				ruin(p,2.14)
+			else:
+				tree(p, (2.3+b.noise(.64))*factor, true)
+		2:
+			if factor > .7 and index%2 == 0:
+				ruin(p,1.6+b.noise(.74))
+			else:
+				for j in 4:
+					b.crag(p + Vector3.UP*j*.39*factor, Vector3(.9-j*.121,.58,.84-j*.119)*factor,palette[1+j%3],7)
+		3:
+			for i in 5:
+				b.kind = Mason.GEM if i%3==0 else 0
+				crystal(p+Vector3(b.noise(.55),0,b.noise(.48)), factor*(1.42+b.noise(.94)),(.17+i*.046)*factor,palette[3+i%3])
+			b.kind = 0
 
 
 func marker():
-	# Bell, brazier, temple dial, and orbiting crystal.
-	match style:
-		0:
-			for side in [-1, 1]:
-				block(side * .238, -.119, 0, .055, .731, .074, 1)
-			block(0, .254, 0, .63, .072, .13, 2)
-			builder.box(0, .095, 0, .226, .236, .22, "d39131")
-			builder.box(0, -.02, 0, .326, .063, .284, "ffdc68")
-			block(0, -.1, 0, .074, .084, .074, 6)
-		1:
-			block(0, -.256, 0, .267, .42, .285, 2)
-			block(0, -.076, 0, .445, .108, .449, 1)
-			for i in 5:
-				builder.box(
-					.076 * (i - 2),
-					.077,
-					0,
-					.09,
-					.455 - .14 * abs(i - 2),
-					.183,
-					"ffd863" if i % 2 == 0 else "ff792f",
-					.086 * i
-				)
-		2, 3:
-			block(0, -.275, 0, .288, .35, .244, 1)
-			for i in 12:
-				var a = TAU * i / 12.
-				block(.261 * cos(a), .049 + .261 * sin(a), 0, .087, .085, .091, 3 + i % 3, a)
-			block(0, .05, 0, .197, .197, .172, 6, .785)
+	if style == 0:
+		for s in [-1,1]:
+			var p = Vector3(s*.24,-.46,0)
+			b.beam(p, p+Vector3.UP*.74,.045,.038,palette[1])
+		b.beam(Vector3(-.32,.26,0),Vector3(.32,.26,0),.052,.042,palette[2])
+		b.beam(Vector3(0,-.04,0),Vector3(0,.21,0),.166,.081,Color("e69225"),12)
+		b.beam(Vector3(0,-.051,0),Vector3(0,.01,0),.19,.157,Color("ffe27b"),12)
+		b.crag(Vector3(0,-.13,0),Vector3(.059,.093,.059),palette[6],7)
+	else:
+		pillar(Vector3(0,-.44,0),.29,.228)
+		b.kind = Mason.GEM
+		for j in 3:
+			crystal(Vector3((j-1)*.091,-.1,0),.46-abs(j-1)*.17,.083,palette[6])
+		b.kind = 0
 
 
-func ambient():
-	for j in 36:
-		var side = -1 if j % 2 == 0 else 1
-		var x = side * (2.54 + .043 * (j % 6))
-		var z = depth + .56
-		var y = 0.
-		if style == 0:
-			y = -1.31 * (j / 36.)
-			block(x, y, z, .067, .272, .043, 6 if j % 4 else 5)
-		elif style == 1:
-			x = side * (4.89 + .072 * (j % 5))
-			z = lerpf(-depth, depth, j / 36.)
-			block(x, y, z, .036, .041, .037, 5)
-		elif style == 2:
-			x = -4.3 + j * .24
-			block(x, y, z, .06, .034, .057, 4)
+func dust():
+	motes = MultiMeshInstance3D.new()
+	var mm = MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	var crystal_mesh = PrismMesh.new()
+	crystal_mesh.size = Vector3.ONE
+	var light = StandardMaterial3D.new()
+	light.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	light.albedo_color = Color(["ffde78","e1faff","ffbc50","87fffc"][style])
+	crystal_mesh.material = light
+	mm.mesh = crystal_mesh
+	mm.instance_count = 174
+	motes.multimesh = mm
+	motes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(motes)
+
+
+func move_ornaments(t):
+	for i in motes.multimesh.instance_count:
+		var id = i * 2.39996
+		var phase = fposmod(i*.3167 + t * (.24 if style==1 else .32), 1.)
+		var side = -1. if i%2==0 else 1.
+		var p = Vector3(side*(5.14+1.5*absf(sin(id))),-.84+phase*2.2,cos(id*.673)*6.)
+		var size0 = Vector3(.031,.039,.028)
+		if style==0 and i%3==0:
+			p = Vector3(side * (2.59+.58*sin(id)), -.18-phase*1.31,depth+.61+phase*.31)
+			size0 = Vector3(.041,.117,.041)
+		elif style==1:
+			p.y = 1.51-phase*2.7
+			p.x += phase*.65
+		elif style==2:
+			p.z += 2.*phase
+			size0.x *= 2.4
 		else:
-			x = side * (4.9 + (j % 3) * .122)
-			z = lerpf(-depth, depth, j / 36.)
-			block(x, y, z, .119, .147, .112, 5 if j % 3 else 6, .7)
-		pieces.append(builder.cubes.back()[0])
+			p.x += .24*sin(t*1.38+id)
+			p.y += .23*cos(t*1.72+id)
+		var rot = Basis(Vector3.BACK, sin(id+t*3.)*.73)
+		var shape = size0*maxf(.001,sin(PI*phase))
+		motes.multimesh.set_instance_transform(i,Transform3D(rot.scaled_local(shape),p))
 
 
 func activate(camera, pos, now):
@@ -239,27 +421,11 @@ func animate(now, effects):
 	var age = now - fired
 	var kick = exp(-age * 3.) * sin(age * 16.)
 	prop.rotation.z = kick * .52 + (.044 * sin(t * 2.4) if effects else 0.)
-	if effects or not frozen:
+	finish.set_shader_parameter("wind",t)
+	motes.visible = effects
+	if effects:
 		move_ornaments(t)
-	frozen = not effects
 	animate_response(age)
-
-
-func move_ornaments(t):
-	for j in pieces.size():
-		var xf = pieces[j]
-		var phase = t + j * .836
-		match style:
-			0:
-				xf.origin.y = -.08 - fposmod(-xf.origin.y + t * 1.93, 1.43)
-			1:
-				xf.origin.y = 1.45 - fposmod(phase * .54, 1.42)
-			2:
-				xf.origin.y = .078 + .08 * sin(phase * 1.75)
-				xf.origin.x += .21 * cos(phase * 2.)
-			3:
-				xf.origin.y = .28 + .22 * sin(phase * .89)
-		ornaments.multimesh.set_instance_transform(j, xf)
 
 
 func animate_response(age):

@@ -63,7 +63,7 @@ func _init():
 		for j in count.size():
 			count[j] = 0
 		for v in D.LIST:
-			if v < 33 and v != k and count.reduce(func(a, b): return a + b, 0) < 15 - D.cap(k):
+			if v < 33 and v != k and count.reduce(func(a, b): return a + b, 0) < D.DECK_SIZE - D.cap(k):
 				count[v] = 1
 		count[k] = D.cap(k)
 		check(D.valid(count), "cap legal")

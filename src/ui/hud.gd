@@ -199,7 +199,12 @@ func next_arrows(p, enabled):
 		)
 
 
+var cinder
+
+
 func _draw():
+	if cinder:
+		cinder.hide()
 	fabric = false
 	buttons.clear()
 	mouse = m.touch.position if m.handheld else get_local_mouse_position()
@@ -344,6 +349,8 @@ func pin_preview(subject):
 func preview_at(pos):
 	if not m.can_inspect() or m.dragging or m.pressed >= 0:
 		return {}
+	if m.feedback.fatigue_active(m) or (not m.feedback.overflow.is_empty() and m.tick < m.feedback.started + m.feedback.deal_time()):
+		return {}
 	if not pinned.is_empty():
 		return pinned
 	if m.touch.active >= 0 or m.handheld:
@@ -351,7 +358,7 @@ func preview_at(pos):
 			return m.touch.subject
 		return {}
 	# A stationary cursor must not hide feedback. Pinned cards and holds take priority.
-	if m.feedback.fatigue_active(m) or (m.wait > 0 and m.tick < m.feedback.started + m.feedback.deal_time()):
+	if m.wait > 0 and m.tick < m.feedback.started + m.feedback.deal_time():
 		return {}
 	if not m.feedback.banner_title(m).is_empty() and m.wait > 0:
 		return {}
@@ -403,11 +410,10 @@ func draw_preview():
 	var tint = (BLUE if u.s == 0 else RED) if u else frame_color(k)
 	var brief = H.ALL[u.race].desc if hero else d.brief
 	var story = H.STORIES[u.race] if hero else d.story
-	var caption = H.ALL[u.race].skill if hero else ""
+	var caption = H.ALL[u.race].skill if hero else D.type_line(k)
 	if u and u.phantom:
+		caption = "兵种 · 幽魂族"
 		brief = "临时士兵，下一己方回合结束时消散。阵亡时不留下余魂。"
-	if owner:
-		caption = "剩余耐久  " + durability(owner)
 	if u:
 		var effects = status_labels(u)
 		if not effects.is_empty():
@@ -441,7 +447,7 @@ func draw_preview():
 	else:
 		if caption != "":
 			mid(caption, -209, 114, 418, 18, tint)
-		card_text({"brief": brief, "story": story}, -192, 143 if caption != "" else 129, 384, 18)
+		card_text({"brief": brief, "story": story}, -192, 143, 384, 18)
 	if shortfall and not terms:
 		mid("还差 %d 点能量" % (d.c - g.players[0].energy), -201, 273, 402, 16, GOLD)
 	transform_card()
@@ -461,8 +467,16 @@ func portrait(s):
 	art(200 + a.race, Rect2(x + 10, 31, 100, 100))
 	draw_rect(Rect2(x + 10, 31, 100, 100), GOLD, false, 2)
 	var badge = Vector2(x + 109, 113)
-	Metal.seal(self, badge, 15., Color("155d99") if s == 0 else Color("9c2834"))
-	jewel(badge, 9., color)
+	if g.players[s].coin:
+		Metal.seal(self, badge, 19., Color("ac5618"))
+		draw_circle(badge, 14., Color("ffca54"))
+		draw_circle(badge, 12., Color("b96722"), false, 2., true)
+		jewel(badge, 9., Color("fa9220"))
+		if s == 0:
+			buttons["coin"] = Rect2(badge - Vector2.ONE * 23., Vector2.ONE * 46.)
+	else:
+		Metal.seal(self, badge, 15., Color("155d99") if s == 0 else Color("9c2834"))
+		jewel(badge, 9., color)
 	draw_line(Vector2(x + 123, 121), Vector2(x + 313, 121), Color(color, .54 if g.side == s else .17), 2.)
 	if g.side == s:
 		jewel(Vector2(x + 218, 121), 5., color)
@@ -685,7 +699,8 @@ func details():
 		else:
 			box(Rect2(x, 211, 332, 416), INK, frame_color(k))
 			full_card(k, Rect2(x + 96, 227, 140, 187), true)
-			card_text(d, x + 14, 438, 304, 15)
+			mid(D.type_line(k), x, 438, 332, 16, GOLD)
+			card_text(d, x + 14, 462, 304, 15)
 			mid(status, x, 604, 332, 17, BLUE)
 		if not m.dragging and k in D.CARD_KEYWORDS and pinned.is_empty():
 			btn("selected_terms", Rect2(x + 69, 348 if m.handheld else 542, 194, 43), "机制", false, true, 18)
@@ -815,13 +830,13 @@ func rules():
 	Metal.trim_line(self, 185, 336, 928, EDGE)
 	mid("战 场 手 册", 262, 161, 1076, 42, GOLD, true)
 	var lines = [
-		["目标", "蓝方在左，击败右侧红方英雄获胜。点击英雄或士兵查看可用行动。"],
+		["开局", "每组 20 张。先手 3 张，后手 4 张加幸运币，使用后本回合多 1 能量。"],
 		["走位", "蓝格移动，红框攻击。每步或攻击花 1 行动点，通常每回合限攻击一次。"],
 		["兵种", "步兵走四向，骑兵可斜走，狮鹫能越障。射程按横纵格数之和计算。"],
 		["出牌", "点击手牌后点金框格，或直接拖放。英雄两格内可部署，兵营四邻可召兵。"],
 		["武器", "职业武器需先入组，抽到后和通用武器一样，花能量装备给英雄。"],
-		["行动", "新兵下回合行动，冲锋例外。点箭塔可手动射击。能量每回合回满并成长。"],
-		["补牌", "每回合抽两张，最多八张，超出的弃置。空牌库继续抽牌会受到递增伤害。"],
+		["行动", "英雄行动从 1 增至 3，能量从 2 增至 10。新兵下回合行动，冲锋例外。"],
+		["补牌", "次回合起每回合抽 1 张。手牌上限 8 张，超出的烧毁。空抽受到递增伤害。"],
 		(
 			["触摸", "长按手牌或棋子看详情，松开收起。轻点选牌，再点目标或直接拖放。"]
 			if m.handheld
@@ -1212,6 +1227,7 @@ func gallery():
 	if expanded:
 		keyword_text(active, 1143, 594, 378, 17)
 	else:
+		mid(D.type_line(active), 1114, buttons.artwork.end.y + 39, 436, 20, GOLD)
 		card_text(d, 1143, 622 if active in D.CARD_KEYWORDS else 683, 378, 18)
 	if active in D.CARD_KEYWORDS:
 		btn("mechanics", Rect2(1222, 783, 220, 56), "返回卡面" if expanded else "机制")
@@ -1352,7 +1368,7 @@ func unit_bar(u, selected):
 			r.size.y = 8. if h else 6.
 	life_bar(u, r, false)
 	if u.s == g.side and visible_life(u) > 0:
-		for i in C[u.k].ap:
+		for i in g.action_cap(u):
 			var px = r.position.x + 6 + 10 * i
 			var py = r.end.y + 5
 			var light = m.feedback.brightness(u.id, i, u.ap, m.tick)

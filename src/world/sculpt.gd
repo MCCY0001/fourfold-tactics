@@ -33,12 +33,14 @@ var hitting = false
 var wincing = false
 var expression: MeshInstance3D
 var motion_parts = []
-var plume = []
+var cloth = preload("res://src/world/secondary_motion.gd").new()
 var relaxed = {}
 var shoulder_shift = Vector3.ZERO
 var rest = Transform3D.IDENTITY
 var free = Transform3D.IDENTITY
 var support = 0.
+const CATCH = .54
+const DROP_HEIGHT = 1.26
 
 
 static func library(id):
@@ -90,9 +92,8 @@ func attach(label, mesh, sheen = 0):
 		finish.set_shader_parameter("sheen", sheen * .074)
 		materials[key] = finish
 	part.material_override = materials[key]
-	if label == "tail" and race == 5:
-		part.material_override = materials[key].duplicate()
-		plume.append(part.material_override)
+	if label in ["tail", "cape"]:
+		cloth.bind(part, label == "tail", race)
 	joints[label].add_child(part)
 
 
@@ -187,9 +188,19 @@ func tile(r, slot, item):
 
 
 # Deployment uses the equipped 3D parts, including the taut string and bolt.
-func weapon_preview(k):
-	weapon = k
-	equip()
+func weapon_preview(k, hero = -1):
+	if weapon < 0:
+		weapon = k
+		equip()
+	if hero >= 0:
+		# Share the release pose with the live rig, without creating an extra hero.
+		race = hero
+		relaxed = {1: false, -1: false}
+		bind_pose()
+		race = -1
+		var lift = Vector3(0., 44., 9.)
+		set_hands(rest.translated(lift), free.translated(lift))
+		return
 	var a = Transform3D(Basis(Vector3.BACK, -.48), Vector3.ZERO)
 	var b = Transform3D(Basis(Vector3.BACK, .48), Vector3(-42, 0, 0))
 	set_hands(a, b)
@@ -221,6 +232,8 @@ func bind_pose():
 		tilt = -.05
 		yaw = -.10
 		support = 99. if race in [4, 6] else 92.
+		if weapon in [19, 34]:
+			support = 64. if race in [1, 4, 6] else 56.
 	elif weapon in [17, 18, 36, 40, 42, 44]:
 		right = Vector3(span + 22, shoulder - 14, 69)
 		roll = -.32 if weapon in [40, 44] else -.09
@@ -440,9 +453,6 @@ func idle(phase, moving):
 	var b = free.translated(Vector3(0, wave * (5. if race == 7 else 1.7), -wave))
 	if race == 7 and joints.has("wisps"):
 		joints.wisps.rotation.y = wave * .34
-	if race == 5 and joints.has("tail"):
-		turn("tail", Vector3.UP, .09 * wave, Vector3.ONE)
-		tail_wind(clock, .13 if moving else 0., 0.)
 	if relaxed[1]:
 		a = swing_hand(1, -.091 * lag + .05 * drift, -.19 * wave, lag * 1.62)
 	if relaxed[-1]:
@@ -452,16 +462,13 @@ func idle(phase, moving):
 	set_hands(a, b)
 
 
-# Wind keys are absolute rest-space offsets. Delaying the tips relative to
-# each footfall keeps e.g. the fox ears, pauldrons and tail out of phase.
-func tail_wind(phase, weight, turn_amount):
-	for paint in plume:
-		paint.set_shader_parameter("plume", Vector3(phase, weight, turn_amount))
-
-
+# Legacy shape keys still articulate earrings, crests and beards.
+# Cloth and tails use the continuous solver, not stride phase.
 func flow(phase, weight):
 	for channel in motion_parts:
 		var part = channel[0]
+		if part.get_parent().name in [&"tail", &"cape"]:
+			continue
 		var sway = sin(phase * channel[1] - channel[2])
 		part.set_blend_shape_value(0, weight * (.5 - .5 * sway))
 		part.set_blend_shape_value(1, weight * (.5 + .5 * sway))
@@ -587,19 +594,33 @@ func defeat_pose(recoil, buckle, fall_back, sway = 0.):
 	set_hands(rest.translated(sink), free.translated(sink + Vector3.LEFT * 15. * buckle))
 
 
+func unclasp():
+	# The released fingers are the same relaxed mesh as the bare-handed hero.
+	for side in [1, -1]:
+		if not relaxed[side]:
+			var palm = joints["palm" + str(side)].get_child(0)
+			palm.mesh = library("h%d" % race)["body.relaxed"]
+			relaxed[side] = true
+			curl_fingers(side, .68)
+
+
 func knight_fall(variant, kneel, brace, drop, shock, bounce):
 	var front = variant == 0
 	var roll = float(variant == 2)
 	var slump = kneel * (1. - drop)
+	# Let the fabric lag the body, then settle against the back or the floor.
+	var drape = (.47 if front else .65) * drop - .22 * brace - .18 * bounce
+	turn("cape", Vector3.BACK, drape, Vector3.ONE)
 	var nod = .46 * slump + (.09 if front else -.14) * drop - .2 * shock + .11 * bounce
 	head_pose(nod, -.36 * drop + .38 * roll * brace, .14 * kneel - .38 * roll * drop)
 	breathe(Vector3(12 * roll * brace, -11 * slump, 11 * slump - 7 * shock))
 	for s in [-1, 1]:
-		var ankle = Vector3(-s * FRAME[0][4], 24, 0)
-		var tuck = (1. if s == 1 else .65) * slump
+		var ankle = Vector3(-s * FRAME[race][4], 24, 0)
+		var tuck = (1. if front or s == 1 else .65) * slump
 		var kick = (24 + 12 * s) * brace + 18 * bounce
-		var offset = Vector3(0, 52 * tuck + 6 * bounce, (-68 if front else 26) * tuck + kick * (.26 if front else 1.))
-		var rot = Basis(Vector3.RIGHT, (.92 if front else -.34) * tuck + .22 * s * drop)
+		var trailing = (-68 if front else 26) * tuck + kick * (.26 if front else 1.)
+		var offset = Vector3(0, 52 * tuck + 6 * bounce, trailing + (15. if front else -12.) * drop)
+		var rot = Basis(Vector3.RIGHT, (1.23 if front else -.34) * tuck + .22 * s * drop)
 		var step = Transform3D(rot, ankle + offset - rot * ankle)
 		pose("leg" + str(s), transform * step * transform.affine_inverse())
 	var reach = 87. * brace if front else -27. * brace
@@ -609,6 +630,16 @@ func knight_fall(variant, kneel, brace, drop, shock, bounce):
 	b.origin = free.origin.lerp(Vector3(-90 - 22 * roll, 96 + 44 * brace, 28 + reach), kneel)
 	a.basis = rest.basis.slerp(Basis(Vector3.BACK, -1.42), drop)
 	b.basis = Basis(Vector3.RIGHT, -.72 * brace) * free.basis
+	if front:
+		# Reach to break the fall, then slide the palms apart as the elbows give.
+		a.origin = a.origin.lerp(Vector3(104, 183 + 7 * bounce, 38), drop)
+		b.origin = b.origin.lerp(Vector3(-117, 157, 41 - 9 * bounce), drop)
+		b.basis = b.basis.slerp(Basis(Vector3.BACK, 1.35), drop)
+	else:
+		var hang = smoothstep(0., .88, kneel)
+		var open = 33. * drop
+		a = a.interpolate_with(hanging(1).translated(Vector3(open, 10 * bounce, 12. * shock)), hang)
+		b = b.interpolate_with(hanging(-1).translated(Vector3(-open, 10 * bounce, -7. * shock)), hang)
 	set_hands(a, b)
 
 
@@ -632,6 +663,10 @@ func hurt(u, heavy):
 
 func set_hands(a, b, draw = 0., after = -1., aim = 0.):
 	if weapon >= 0:
+		if joints.grip.get_parent() != self:
+			arm(1, a)
+			arm(-1, b)
+			return Vector3.ZERO
 		joints.grip.transform = a
 	if weapon in HEAVY:
 		b = a.translated_local(Vector3.DOWN * support)
@@ -689,6 +724,53 @@ func weapon_tip():
 	return Vector3.UP * 183.
 
 
+# The palm sockets and the visible weapons use the same transforms. During
+# the drop only the hands move up. At contact the shaft locks to both palms.
+func catch_weapon(t, previous = {}):
+	if weapon < 0 or t >= 1.:
+		recover()
+		return
+	hitting = true
+	var raise = smoothstep(.0, .46, t)
+	var lower = smoothstep(CATCH, 1., t)
+	var impact = sin(PI * smoothstep(CATCH, .82, t))
+	var shift = Vector3(0., 44. * (1. - lower) - 18. * impact, 9. * (1. - lower))
+	var a = rest.translated(shift)
+	var b = free.translated(shift if weapon in TWIN else Vector3.ZERO)
+	breathe(Vector3(0., 5. * raise * (1. - lower) - 10. * impact, 0.))
+	head_pose(-.31 * raise * (1. - lower) + .18 * impact)
+	emote(0., .5 * raise * (1. - lower), .37 * impact)
+	set_hands(a, b)
+	if t < CATCH:
+		var fall = 1. - pow(t / CATCH, 2.)
+		for s in [1, -1]:
+			var palm = joints["palm" + str(s)].transform
+			var target = Transform3D(palm.basis.scaled_local(Vector3(s, 1, 1)), palm.origin)
+			arm(s, previous.get(s, hanging(s)).interpolate_with(target, raise))
+		for label in ["grip", "second", "string1", "string-1", "ammo"]:
+			if joints.has(label):
+				joints[label].global_position += Vector3.UP * fall * DROP_HEIGHT
+
+
+# The striking face (+X) follows a single plane about the grip midpoint.
+# The cross-body shaft narrows at the brow. The wrists never orbit the head.
+func overhead(wind, cut, settle, face):
+	var active = clampf(wind + cut, 0., 1.)
+	var arc = cut / active if active > .001 else 0.
+	var wide = FRAME[race][0] / 79.
+	var height = FRAME[race][1]
+	var base = rest * (Vector3.DOWN * support * .5)
+	var gather = face * (1. - active)
+	var turn = Basis(Vector3.RIGHT, lerpf(-.38, 1.59, arc) - .11 * settle)
+	var axe = turn * Basis(Vector3.BACK, -.53 * wide) * Basis(Vector3.UP, -PI * .5)
+	var axis = rest.basis.slerp(axe, active)
+	var lift = Vector3(12 * wide, height + 72, 93)
+	var land = Vector3(1., height - 15., 90.)
+	var mid = base.lerp(lift.lerp(land, arc) + Vector3(1, 21, 10) * sin(PI * arc), active)
+	mid += Vector3(-8, -11, 4) * gather + Vector3(0, 9., -3.) * settle
+	return Transform3D(axis, mid + axis.y * support * .5)
+
+
 func action(rot, wrist, wind, cut, settle, draw, after, face, sample):
 	if rig_id == 6:
 		var socket = Vector3(-63, 209, 39)
@@ -699,8 +781,17 @@ func action(rot, wrist, wind, cut, settle, draw, after, face, sample):
 		joints.grip.transform = swing
 		return Vector3.ZERO
 	if race < 0:
+		if sample:
+			return Vector3.ZERO
+		hitting = true
 		if rig_id == 50:
-			turn("hand-1", Vector3.BACK, -.49 * wind + 1.03 * cut, Vector3.ONE)
+			for label in ["hand-1", "piston-1"]:
+				turn(label, Vector3.BACK, -.49 * wind + 1.03 * cut, Vector3.ONE)
+		if rig_id in [7, 61, 82]:
+			turn("skull", Vector3.BACK, .37 * wind - .5 * cut, Vector3.ONE)
+			for s in [-1, 1]:
+				for j in (3 if rig_id == 61 else 1):
+					turn("wing" + str(s * (j + 1)), Vector3.RIGHT, s * (.75 * wind - .62 * cut + .22 * settle), Vector3.ONE)
 		return Vector3.ZERO
 	var delta = AXES.transposed() * rot * AXES
 	var reach = AXES.transposed() * wrist / SCALE
@@ -718,11 +809,13 @@ func action(rot, wrist, wind, cut, settle, draw, after, face, sample):
 		# Both hands extend the halberd in line, never over the head.
 		a.origin += Vector3(-8 * cut, -14 * wind + 8 * cut, -48 * wind + 30 * cut)
 		a.basis = rest.basis.slerp(Basis(Vector3.RIGHT, 1.53), face)
-	elif weapon in [19, 34, 46, 3, 37]:
+	elif weapon in [19, 34]:
+		a = overhead(wind, cut, settle, face)
+	elif weapon in [46, 3, 37]:
 		# Two-handed overhead arc. The face of the head is local +X.
 		# Raise the haft beside the cheek. Rotate the striking face down
 		# as the grip passes the brow, follow through and let it rebound.
-		var hammer = weapon in [19, 34, 46]
+		var hammer = weapon == 46
 		var span = FRAME[race][0]
 		var shoulder = FRAME[race][1]
 		var top = Vector3(span * .74, shoulder + (89 if hammer else 67), 55)
@@ -763,9 +856,9 @@ func action(rot, wrist, wind, cut, settle, draw, after, face, sample):
 		a.origin += Vector3(14 * wind - 48 * cut, 33 * wind + 26 * cut, -42 * wind + 33 * cut)
 		b.origin += Vector3(-9 * wind + 48 * cut, 26 * wind + 14 * cut, -38 * wind + 34 * cut)
 	elif weapon == 45:
-		# The standard stays upright on the guard's back as the spear thrusts.
-		a.origin += Vector3(-14, 2, -39) * wind + Vector3(-17, 4, 39) * cut
-		a.basis = rest.basis.slerp(Basis(Vector3.RIGHT, 1.42), face)
+		# Drive the ferrule and keep the cloth clear of the guard's face.
+		a.origin = rest.origin + Vector3(8, 24, -23) * wind + Vector3(-8, -8, 36) * cut
+		a.basis = Basis(Vector3.RIGHT, -.32 * wind + .79 * cut) * rest.basis
 	elif weapon in [0, 33]:
 		var diagonal = .92 if weapon == 33 else .57
 		var chop = Basis(Vector3.UP, -diagonal * .46) * Basis(Vector3.RIGHT, 1.54)
@@ -785,9 +878,14 @@ func action(rot, wrist, wind, cut, settle, draw, after, face, sample):
 		a.basis = rest.basis.slerp(Basis.from_euler(Vector3(-1.43, -.2, .22)), face)
 		b = swing_hand(-1, .68 * wind - .54 * cut, .66 * wind - .58 * cut, 31. * wind + 16. * cut)
 	elif weapon == 41:
-		a.origin += Vector3(-9, 22, 42) * cut
 		if joints.has("shield"):
-			b.origin += Vector3(15, 18, 42) * cut
+			b.origin += Vector3(-4, 7, -35) * wind + Vector3(17, 19, 24) * cut
+			b.basis = Basis(Vector3.UP, -.33 * wind + .24 * cut) * free.basis
+			a.origin += Vector3(-9, 34, -21) * cut
+		else:
+			a.origin = rest.origin + Vector3(5, 36, -29) * wind + Vector3(-27, 43, 74) * cut
+			a.basis = Basis(Vector3.RIGHT, -.68 * wind + .81 * cut) * rest.basis
+			b.origin += Vector3(12, 28, 25) * wind + Vector3(-14, 9, -31) * cut
 	else:
 		b.origin += Vector3(-5, 17, -19) * cut
 	if relaxed[-1] and weapon >= 0:
@@ -858,8 +956,10 @@ func cast(u, spell = true, self_target = false, lead = 0.):
 
 
 func recover():
-	if rig_id in [6, 50]:
-		joints["grip" if rig_id == 6 else "hand-1"].transform = Transform3D.IDENTITY
+	if race < 0:
+		for label in joints:
+			if label in ["grip", "hand-1", "piston-1", "skull"] or label.begins_with("wing"):
+				joints[label].transform = Transform3D.IDENTITY
 	hitting = false
 	idle(0., false)
 
@@ -891,6 +991,8 @@ func turn(label, axis, angle, stretch):
 	# Legacy reset calls must not overwrite the freshly solved weapon sockets.
 	if label in ["grip", "second", "forearm", "support", "draw_hand", "off_arm"]:
 		return
+	if label in ["tail", "cape"] and not wincing:
+		return
 	if label == "carry" and race >= 0:
 		return
 	if label == "skull" and race >= 0:
@@ -906,8 +1008,8 @@ func turn(label, axis, angle, stretch):
 			var bat = int(label.substr(4))
 			center = [Vector3(0, 194, 14), Vector3(-79, 100, 6), Vector3(76, 109, -10)][absi(bat) - 1]
 			center.x -= signi(bat) * 19
-	elif label.begins_with("hand"):
-		center = Vector3(-int(label.substr(4)) * 94, 171, 0)
+	elif label.begins_with("hand") or label.begins_with("piston"):
+		center = Vector3((94 if label.ends_with("-1") else -94), 171, 0)
 	elif label.begins_with("wheel") or label.begins_with("hoof"):
 		center = joints[label].get_child(0).get_aabb().get_center()
 		if label.begins_with("hoof"):

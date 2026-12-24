@@ -202,7 +202,7 @@ func exercise():
 	expect(m.hud.draft.size() == 3, "reject third copy")
 	await press("cut1")
 	await press("fill")
-	expect(m.hud.draft.size() == 15, "auto fill")
+	expect(m.hud.draft.size() == 20, "auto fill")
 	m.hud.input.text = "拂晓守卫"
 	var testfile = "user://test-" + str(Time.get_ticks_usec()) + ".cfg"
 	m.profile.path = testfile
@@ -240,9 +240,9 @@ func exercise():
 		(
 			m.screen == "battle"
 			and m.layout == 2
-			and m.g.health_cap == 15
-			and m.g.heroes[0].hp == 15
-			and m.g.players[0].energy == 4
+			and m.g.health_cap == 30
+			and m.g.heroes[0].hp == 30
+			and m.g.players[0].energy == 2
 		),
 		"blitz"
 	)
@@ -342,6 +342,10 @@ func exercise():
 	key(KEY_ESCAPE)
 	expect(m.hud.pinned.is_empty() and m.focused == 36, "dismiss without canceling focus")
 	expect(m.hud.card_rect(0).position.y > m.board_c[80].y + m.tile.y / 2, "hand safe")
+	p.round = 2
+	p.energy = 3
+	m.g.heroes[0].ap = 3
+	m.select_unit(36)
 	click(m.board_c[38])
 	var actor = m.bodies[m.g.heroes[0].id]
 	var deadline = Time.get_ticks_msec() + 2500
@@ -400,13 +404,13 @@ func exercise():
 	click(m.board_c[deploy_z])
 	await wait_for_action()
 	expect(p.energy == 2 and m.g.units.has(deploy_z) and m.g.units[deploy_z].ap == 0, "deploy")
-	m.g.hit(m.g.heroes[1].z, 25)
+	m.g.hit(m.g.heroes[1].z, 30)
 	await settle()
 	expect(m.hud.buttons.has("start"), "result actions visible")
 	click(m.hud.buttons.start.get_center())
 	await settle()
 	expect(
-		m.g.winner == -1 and m.g.units.size() == 2 and m.g.heroes[0].hp == 25 and m.g.players[0].energy == 3,
+		m.g.winner == -1 and m.g.units.size() == 2 and m.g.heroes[0].hp == 30 and m.g.players[0].energy == 2,
 		"rematch"
 	)
 	key(KEY_ESCAPE)
@@ -425,7 +429,7 @@ func exercise():
 		expect(m.stage == i and m.scenery not in visited, "expedition stage")
 		visited.append(m.scenery)
 		m._process(m.wait + .01)
-		m.g.hit(m.g.heroes[1].z, 25)
+		m.g.hit(m.g.heroes[1].z, 30)
 		await press("start")
 	expect(m.stage == 0, "new campaign")
 	for field in 4:

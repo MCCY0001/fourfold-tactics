@@ -1,0 +1,68 @@
+shader_type spatial;
+render_mode unshaded, cull_disabled;
+uniform float wind = 0.;
+uniform int biome = 0;
+uniform float depth = 4.5;
+varying vec3 pos;
+varying vec3 n;
+varying flat float substrate;
+void vertex() {
+    pos = (MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+    n = normalize(MODEL_NORMAL_MATRIX*NORMAL);
+    substrate = round(UV.x);
+    if (substrate == 2. || substrate == 6.) {
+        float sway = sin(pos.x * 1.5 + wind * 1.68 + pos.z) + .39*sin(wind*3.1+pos.z*4.);
+        VERTEX.x += .022*sway;
+        VERTEX.z += .013*cos(wind*1.3+pos.y*3.);
+    }
+}
+float hash(vec2 a){ return fract(sin(dot(a,vec2(74.17,35.49)))*41123.6); }
+float noise(vec2 a){
+    vec2 p=floor(a), f=fract(a);
+    f=f*f*(3.-2.*f);
+    return mix(mix(hash(p),hash(p+vec2(1.,0.)),f.x),mix(hash(p+vec2(0.,1.)),hash(p+1.),f.x),f.y);
+}
+void fragment(){
+    float t=wind;
+    vec2 uv=pos.xz;
+    vec3 light=normalize(vec3(-.52,.82,.28));
+    float grain=noise(uv*15.+pos.y*7.);
+    float dist=max(abs(pos.x)-4.5,abs(pos.z)-depth);
+    float fog=smoothstep(1.7,8.,dist);
+    vec3 col=COLOR.rgb;
+    float key=clamp(.39+.68*dot(n,light),0.,1.);
+    vec3 ambient=mix(vec3(.48,.52,.66),vec3(1.13,1.06,.98),key);
+    if (substrate==1.) {
+        float eddy=noise(uv*vec2(1.6,2.9)+vec2(t*.22,t*-.49));
+        float wave=noise(uv*vec2(3.2,15.)+vec2(eddy*1.7,t*.89));
+        float line=sin(uv.y*23.+eddy*10.+t*2.);
+        float caustic=smoothstep(.78,.97,line)*smoothstep(.44,.76,wave);
+        col*=.69+.42*eddy+.2*wave;
+        col+=mix(vec3(.32,.76,.83),vec3(.96,.65,.31),float(biome==2))*(caustic*.58+pow(wave,9.)*.52);
+        col*=1.-.47*(1.-smoothstep(.5,1.61,dist));
+    }else if(substrate==5.){
+        float thread=noise(pos.xz*17.+vec2(pos.y*2.2+t*5.9));
+        float white=noise(vec2(pos.x*33.+pos.z*17.,pos.y*2.+t*4.3));
+        col=mix(col,vec3(.86,.98,1.),.45*thread+.43*white);
+    }else if(substrate==4.){
+        col*=.86+.14*sin(t*6.+pos.x*16.+pos.z*18.);
+    }else{
+        col*=ambient*(.95+grain*.107);
+        col*=mix(.68,1.,smoothstep(-1.3,.2,pos.y));
+        col+=vec3(.98,.81,.54)*.17*pow(max(0.,dot(n,normalize(vec3(-.4,.74,-.58)))),10.);
+        if(substrate==2. || substrate==6.){
+            col*=1.14+.17*noise(uv*3.+vec2(.64*t,pos.y));
+        }else if(substrate==3.){
+            float flash=pow(max(0.,sin(pos.y*7.+pos.z*3.+t*2.)),6.);
+            col=COLOR.rgb*(.86+.39*key)+vec3(.36,.59,.71)*flash*.51;
+        }
+    }
+    vec3 haze=biome==0?vec3(.19,.30,.22):biome==1?vec3(.52,.69,.84):biome==2?vec3(.74,.38,.22):vec3(.18,.16,.41);
+    float edge=smoothstep(.3,5.,dist);
+    if(substrate==1.){
+        float rim=smoothstep(.67,1.1,dist)*(1.-smoothstep(1.4,2.8,dist));
+        col*=.81+.19*rim;
+    }
+    col=mix(col,haze,.33*fog);
+    ALBEDO=clamp(col*(1.-.31*edge),vec3(0.),vec3(1.));
+}

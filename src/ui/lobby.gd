@@ -340,7 +340,7 @@ func setup():
 		wash(Rect2(x + 90, 114, 56, 104), Color("0c1b2c00"), Color("154354" if selected else "0c1b2c"))
 		txt(g.MODES[i], x + 156, 149, 29, GOLD if selected else CREAM)
 		txt(["自选棋盘与对手", "固定 7 × 5 棋盘", "连战三关，每关回满生命"][i], x + 156, 181, 18, CREAM)
-		txt("生命 %d    ·    初始能量 %d" % ([15, 4] if i == 1 else [25, 3]), x + 156, 207, 16, MUTED)
+		txt("生命 %d    ·    初始能量 %d" % [C[12].hp, 2], x + 156, 207, 16, MUTED)
 		if selected:
 			jewel(Vector2(x + 433, 138), 12, GOLD)
 
@@ -386,11 +386,11 @@ func setup():
 			jewel(Vector2(x + 381, y + 46), 11, GOLD)
 	var d = m.profile.get_deck(m.deck)
 	txt(d.name, 696, 652, 20, CREAM, 630)
-	mid("15 张", 1440, 652, 84, 18, MUTED)
+	mid("%d 张" % D.DECK_SIZE, 1440, 652, 84, 18, MUTED)
 	var index = 0
 	for k in D.LIST:
 		for copy in d.counts[k]:
-			var r = Rect2(696 + index * 55.6, 669, 49, 64)
+			var r = Rect2(696 + index * 41.6, 669, 38, 56)
 			art(k, r)
 			draw_rect(r, frame_color(k), false, 1.5)
 			index += 1
@@ -407,7 +407,7 @@ func setup():
 func collection():
 	var picks = visible_decks()
 	var total = picks.size()
-	title_bar("我的牌组", "本族 2 套 · 基础 4 套 · 自组最多保存 15 套     /     每套 15 张，同名传奇与荣耀限 1 张")
+	title_bar("我的牌组", "本族 2 套 · 基础 4 套 · 自组最多保存 15 套     /     每套 20 张，同名传奇与荣耀限 1 张")
 	var d = m.profile.get_deck(m.deck)
 	for col in 4:
 		var at = page_start + col
@@ -489,7 +489,7 @@ func collection():
 	var index = 0
 	for k in D.LIST:
 		for copy in d.counts[k]:
-			var r = Rect2(924 + index * 35, 641, 40, 42)
+			var r = Rect2(924 + index * 26.4, 641, 25, 42)
 			art(k, r)
 			draw_rect(r, EDGE, false, 1.5)
 			index += 1
@@ -622,27 +622,27 @@ func editor():
 			frame_color(k)
 		)
 
-	txt("已选  %d / 15" % draft.size(), 1128, 182, 22, GOLD)
-	btn("fill", Rect2(1311, 151, 110, 42), "补满", false, draft.size() < 15, 18)
+	txt("已选  %d / %d" % [draft.size(), D.DECK_SIZE], 1128, 182, 22, GOLD)
+	btn("fill", Rect2(1311, 151, 110, 42), "补满", false, draft.size() < D.DECK_SIZE, 18)
 	btn("empty", Rect2(1430, 151, 90, 42), "清空", false, not draft.is_empty(), 18)
-	for i in 15:
-		var x = 1128 + (i % 3) * 132
-		var y = 211 + int(i / 3) * 105
-		var r = Rect2(x, y, 122, 96)
+	for i in D.DECK_SIZE:
+		var x = 1128 + (i % 4) * 99
+		var y = 211 + int(i / 4) * 105
+		var r = Rect2(x, y, 92, 96)
 		var hot = r.has_point(mouse)
 		box(r, INK2, GOLD if hot else Color("5b6677"))
 		if i >= draft.size():
-			mid("%02d" % (i + 1), x, y + 55, 122, 20, Color("69809b"))
+			mid("%02d" % (i + 1), x, y + 55, 92, 20, Color("69809b"))
 		else:
 			var k = draft[i]
 			buttons["cut" + str(i)] = r
-			art(k, Rect2(x + 6, y + 6, 110, 61))
-			draw_rect(Rect2(x + 5, y + 5, 112, 63), frame_color(k), false, 1.6)
-			mid(C[k].n, x, y + 86, 122, 16, CREAM if D.allowed(k, m.profile.hero) else RED)
+			art(k, Rect2(x + 6, y + 6, 80, 61))
+			draw_rect(Rect2(x + 5, y + 5, 82, 63), frame_color(k), false, 1.6)
+			mid(C[k].n, x, y + 86, 92, 15, CREAM if D.allowed(k, m.profile.hero) else RED)
 			if hot:
 				selected = k
-				draw_rect(Rect2(x + 6, y + 6, 110, 61), Color("5e171dbb"))
-				mid("移除", x, y + 44, 122, 19, CREAM, true)
+				draw_rect(Rect2(x + 6, y + 6, 80, 61), Color("5e171dbb"))
+				mid("移除", x, y + 44, 92, 19, CREAM, true)
 	var d = C[selected]
 	box(Rect2(62, 726, 1014, 116), INK2, EDGE)
 	art(selected, Rect2(74, 737, 94, 94))
@@ -670,7 +670,7 @@ func editor():
 	txt(d.story, 190, 825, 16, MUTED)
 	var legal = draft.all(func(k): return D.allowed(k, m.profile.hero))
 	var warn = (
-		draft.size() == 15 and not draft.any(func(k): return C[k].c <= 3 and k not in [15, 16, 21, 23, 24])
+		draft.size() == D.DECK_SIZE and not draft.any(func(k): return C[k].c <= 2 and k not in [15, 16, 21, 23, 24])
 	)
 	var hint = "缺少起手可用牌，建议加入低费牌。" if warn else "点击右侧移除。传奇与荣耀同名限 1 张。"
 	mid(
@@ -684,9 +684,9 @@ func editor():
 	btn(
 		"save",
 		Rect2(1127, 776, 394, 60),
-		"保存并选用" if draft.size() == 15 else "还需 %d 张" % (15 - draft.size()),
-		legal and draft.size() == 15,
-		legal and draft.size() == 15,
+		"保存并选用" if draft.size() == D.DECK_SIZE else "还需 %d 张" % (D.DECK_SIZE - draft.size()),
+		legal and draft.size() == D.DECK_SIZE,
+		legal and draft.size() == D.DECK_SIZE,
 		22
 	)
 
@@ -888,7 +888,7 @@ func activate(id):
 		if not D.allowed(k, m.profile.hero):
 			return
 		last_pick = k
-		if draft.size() >= 15:
+		if draft.size() >= D.DECK_SIZE:
 			tip("牌组已满，先点击右侧卡牌移除")
 		elif draft.count(k) >= D.cap(k):
 			tip("这张牌最多带 %d 张" % D.cap(k))
@@ -969,8 +969,8 @@ func activate(id):
 			"empty":
 				draft.clear()
 			"fill":
-				for k in [4, 5, 0, 9, 6, 15, 1, 21, 14, 31, 10, 8, 7, 18, 2, 17, 24, 13, 16, 32]:
-					if draft.size() == 15:
+				for k in D.FILL_ORDER:
+					if draft.size() == D.DECK_SIZE:
 						break
 					if k not in draft:
 						draft.append(k)

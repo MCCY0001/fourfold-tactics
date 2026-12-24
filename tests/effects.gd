@@ -25,7 +25,7 @@ func cast(k, z):
 
 func _init():
 	for deck in D.DECKS:
-		ok(deck.counts.reduce(func(a, b): return a + b, 0) == 15, "deck size")
+		ok(deck.counts.reduce(func(a, b): return a + b, 0) == D.DECK_SIZE, "deck size")
 	for k in D.LIST:
 		if k >= 41:
 			continue
@@ -89,9 +89,9 @@ func _init():
 			21:
 				ok(h.hp == 24, "healing")
 			22:
-				ok(h.z == 38 and h.ap == 3, "flash")
+				ok(h.z == 38 and h.ap == 1, "flash")
 			23:
-				ok(h.ap == 3, "refresh")
+				ok(h.ap == 1, "refresh")
 			24:
 				ok(g.units[38].hp == 2, "smash")
 			25:
@@ -102,7 +102,7 @@ func _init():
 				ok(g.power(h, g.heroes[1]) == 2, "forge")
 			27:
 				g.start_turn(0)
-				ok(g.players[0].cap == 5 and g.players[0].energy == 5, "mine")
+				ok(g.players[0].cap == 4 and g.players[0].energy == 4, "mine")
 			28:
 				g.spawn(4, 1, 39)
 				g.start_turn(0)

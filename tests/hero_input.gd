@@ -126,9 +126,9 @@ func play():
 				key(KEY_1)
 				key(KEY_E)
 				select_at(38)
-				expect(g.heroes[0].hp == 23 and foe.hp == 7, "blood cost before hit")
+				expect(g.heroes[0].hp == 28 and foe.hp == 7, "blood cost before hit")
 				m._process(m.wait)
-				expect(g.heroes[0].hp == 23 and foe.hp == 3, "paid")
+				expect(g.heroes[0].hp == 28 and foe.hp == 3, "paid")
 			4:
 				p.hand = [70]
 				var orc = g.spawn(67, 0, 39)

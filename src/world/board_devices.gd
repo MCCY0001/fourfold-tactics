@@ -463,7 +463,8 @@ static func release_position(mesh, angle):
 static func fire(mesh, film, elapsed):
 	var t = elapsed / film.release
 	var after = clampf((elapsed - film.release) / (film.len - film.release), 0., 1.)
-	var aim = film.aim * smoothstep(0., .71, t) * (1. - smoothstep(.26, .96, after))
+	var aim = lerp_angle(film.get("begin_angle", 0.), film.aim, smoothstep(0., .71, t))
+	mesh.set_meta("bearing", aim)
 	if film.k == 32:
 		# Swing and reload share one clock so a long frame cannot hide
 		# a stone that has been reloaded by a later action.
@@ -540,7 +541,7 @@ static func idle(mesh, phase, active):
 	mesh.set_meta("still", not active)
 	match mesh.get_meta("kind"):
 		10:
-			archery(mesh, .176 * sin(phase * .35) if active else 0., .57, false, 0.)
+			archery(mesh, mesh.get_meta("bearing", 0.), .57, false, 0.)
 		25:
 			flow(mesh, phase if active else 0.)
 

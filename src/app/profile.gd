@@ -1,7 +1,7 @@
 extends RefCounted
 const DB = preload("res://data/cards.gd")
 const Wardrobe = preload("res://data/wardrobe.gd")
-const TOTAL = 15
+const TOTAL = DB.DECK_SIZE
 const OLD = "user://fangjing-v2.cfg"
 const LIMIT = 15
 var decks = []
@@ -57,6 +57,8 @@ func read_data(m):
 			if d is Dictionary and d.get("counts") is Array and d.counts.size() in [33, 41]:
 				while d.counts.size() < DB.CARDS.size():
 					d.counts.append(0)
+			if d is Dictionary and d.get("counts") is Array:
+				DB.upgrade_counts(d.counts)
 			if (
 				d is Dictionary
 				and d.get("name") is String

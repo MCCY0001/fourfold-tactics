@@ -1,6 +1,9 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
-uniform vec3 plume = vec3(0.);
+uniform vec4 anchor = vec4(0.);
+uniform vec3 root_bend;
+uniform vec3 mid_bend;
+uniform vec3 tip_bend;
 uniform float sheen = 0.;
 uniform float team = 0.;
 // Set only on the defeated actor's private material instances.
@@ -8,21 +11,30 @@ uniform vec4 farewell = vec4(0.);
 uniform float crystallize = 0.;
 varying vec3 surface_point;
 
+mat2 spin(float a) {
+    return mat2(vec2(cos(a),sin(a)),vec2(-sin(a),cos(a)));
+}
 void vertex(){
-    if (plume.y > 0. || plume.z != 0.) {
-        // Radial distance along the curled brush, pinned to the belt.
-        vec3 v = VERTEX - vec3(0.,96.,-33.);
-        float s = smoothstep(10.,214.,length(v));
-        float phase = plume.x - 2.45*s;
-        float yaw = s*(plume.y*.31*sin(phase) - .19*plume.z);
-        float lift = s*plume.y*(.19 + .24*sin(phase+.94));
-        mat2 swivel = mat2(vec2(cos(yaw),sin(yaw)),vec2(-sin(yaw),cos(yaw)));
-        mat2 bend = mat2(vec2(cos(lift),sin(lift)),vec2(-sin(lift),cos(lift)));
+    if (anchor.w > 0.) {
+        bool tail = anchor.w < 1.5;
+        vec3 v = VERTEX - anchor.xyz;
+        // Pin the collar (including hoods and quivers) and the belt.
+        float s = tail ? smoothstep(12.,218.,length(v)) : smoothstep(4.,141.,-v.y);
+        vec3 bend = mix(mix(root_bend,mid_bend,s),mix(mid_bend,tip_bend,s),s)*s;
+        float edge = clamp(v.x/120.,-1.,1.);
+        float up = tail ? bend.x*.75 : bend.x + bend.z*edge*.62;
+        float side = tail ? bend.y : bend.y*.69;
+        float twist = tail ? bend.z : bend.z*.69;
+        mat2 lift = spin(up);
+        mat2 swivel = spin(-side);
+        mat2 roll = spin(twist);
+        v.yz = lift*v.yz;
         v.xz = swivel*v.xz;
-        v.yz = bend*v.yz;
+        v.xy = roll*v.xy;
+        NORMAL.yz = lift*NORMAL.yz;
         NORMAL.xz = swivel*NORMAL.xz;
-        NORMAL.yz = bend*NORMAL.yz;
-        VERTEX = v + vec3(0.,96.,-33.);
+        NORMAL.xy = roll*NORMAL.xy;
+        VERTEX = anchor.xyz + v;
     }
     surface_point = (MODEL_MATRIX * vec4(VERTEX,1.)).xyz;
 }

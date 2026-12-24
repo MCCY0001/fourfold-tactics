@@ -896,7 +896,7 @@ static func cycle(mesh, time, strength = 0.):
 		var y = 1. + .136 * sin(time * 2.2) + strength * .41
 		pose(mesh, "flame", around(rig.flame[0], Basis.from_scale(Vector3(1., y, 1.))))
 	if rig.has("turret"):
-		aim(mesh, .144 * sin(time * .46), 0.)
+		aim(mesh, mesh.get_meta("bearing", 0.), 0.)
 
 
 static func aim(mesh, angle, recoil):

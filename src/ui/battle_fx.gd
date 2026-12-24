@@ -8,10 +8,12 @@ var art = ResourceArt.new()
 var empty_at = -10.
 var empty_turn = -1
 var fatigue = 0
-const FATIGUE_DURATION = 2.35
+var announced = false
+const FATIGUE_DURATION = 1.83
 const FLIGHT = .72
 const STAGGER = .78
-const BURN = 1.24
+const IGNITE = 1.05
+const BURN = 2.94
 var overflow = []
 var sounded = -1
 var burned = -1
@@ -89,7 +91,7 @@ func resources(h, u):
 	for side in [-1, 1]:
 		ResourceArt.socket(h, side)
 	ResourceArt.meter(h, 0, p.energy, p.cap, cost)
-	ResourceArt.meter(h, u.id, u.ap, h.C[u.k].ap)
+	ResourceArt.meter(h, u.id, u.ap, m.g.action_cap(u))
 	art.globe(h)
 
 
@@ -109,23 +111,21 @@ func inventory(h):
 
 func check_deck(m):
 	var g = m.g
-	if g.side != 0 or not g.players[0].pile.is_empty():
+	if not g.players[g.side].pile.is_empty():
 		empty_turn = -1
 		empty_at = -10.
 		fatigue = 0
 	elif empty_turn != g.turn:
 		empty_turn = g.turn
 		empty_at = m.tick + deal_time()
-		fatigue = g.fatigue_loss()
-
-
-func fatigue_duration(m):
-	return m.impact.FATIGUE_HOLD if m.g.winner >= 0 else FATIGUE_DURATION
+		fatigue = mini(g.pending_fatigue, g.heroes[g.side].hp)
+	if g.side == 0 and not announced and empty_at >= 0. and m.tick >= empty_at:
+		announced = true
+		m.sound.say("empty", g.heroes[0].race)
 
 
 func fatigue_active(m):
-	# Keep the reading time independent of fast combat animations.
-	return fatigue > 0 and m.g.side == 0 and empty_turn == m.g.turn and m.tick >= empty_at and m.tick - empty_at < fatigue_duration(m)
+	return fatigue > 0 and empty_turn == m.g.turn and m.tick >= empty_at and m.tick - empty_at < FATIGUE_DURATION
 
 
 func draw_notice(h):
@@ -133,7 +133,7 @@ func draw_notice(h):
 	if not fatigue_active(m):
 		return
 	var age = m.tick - empty_at
-	var alpha = smoothstep(0., .24, fatigue_duration(m) - age)
+	var alpha = smoothstep(0., .24, FATIGUE_DURATION - age)
 	var scale = 1.
 	if m.animals:
 		scale = .62 + .46 * smoothstep(0., .12, age) - .08 * smoothstep(.12, .26, age)
@@ -176,7 +176,7 @@ func draw_fatigue(h, age, alpha):
 			h.draw_line(end - ray * (6. + 35. * burst), end, Color(gold, burst), 3., true)
 			h.draw_circle(end, 3., Color(light, burst))
 	notice_frame(h, 272., 44., Color("4b1221"), alpha)
-	h.mid("牌库已空", -234, 12, 158, 32, light)
+	h.mid("牌库已空" if h.m.g.side == 0 else "敌方无牌", -234, 12, 158, 32, light)
 	h.mid("疲劳伤害", 76, 12, 158, 32, light)
 	h.draw_texture_rect(h.shadow_map, Rect2(-142, -142, 284, 284), false, Color(ruby, alpha * .9))
 	h.draw_circle(Vector2.ZERO, 70., dark)
@@ -229,11 +229,11 @@ func advance(m):
 		if t >= 0. and j > sounded:
 			sounded = j
 			if t < .18:
-				m.sound.fx("card", -4., .97 + .04 * j)
-		if j >= count and j > burned and t >= .54:
+				m.sound.fx("card" if j % 2 == 0 else "deal", -3.)
+		if j >= count and j > burned and t >= IGNITE:
 			burned = j
-			if t < .81:
-				m.sound.fx("flame", -4., 1.24)
+			if t < IGNITE + .25:
+				m.sound.fx("flame", -4., .91)
 
 
 func draw_deal(h):
@@ -273,45 +273,34 @@ func draw_deal(h):
 		h.transform_card()
 
 
-# Reveal the actual overflow card, then consume it in strips behind an
-# uneven, rising hot edge. Ash drifts above the card without covering the hand.
+# Burn the complete rendered face, including its border, name and insignia.
 func draw_burn(h, k, own, age):
-	var f = smoothstep(0., .39, age)
-	var flip = smoothstep(.08, .31, age)
-	var t = smoothstep(.54, BURN - .056, age)
-	var pos = (DECK if own else Vector2(1460, 82)).lerp(Vector2(600 if own else 1000, 457), f)
-	var size = Vector2(170, 230)
-	var rect = Rect2(-size * .5, size)
-	var zoom = lerpf(.22, 1., f)
-	h.transform_card(pos, .19 * (1. - f), Vector2(maxf(.03, absf(2. * flip - 1.)), 1.) * zoom)
+	var f = smoothstep(0., .58, age)
+	var flip = smoothstep(.17, .50, age)
+	var pos = (DECK if own else Vector2(1460, 82)).lerp(h.size * .5, f)
+	var zoom = lerpf(.18, 1., f)
+	var scale = Vector2(maxf(.025, absf(2. * flip - 1.)), 1.) * zoom
+	h.draw_rect(Rect2(Vector2.ZERO, h.size), Color(.012, .016, .046, .39 * f * (1. - smoothstep(2.24, BURN, age))))
 	if flip < .5:
+		h.transform_card(pos, .19 * (1. - f), scale * 2.4)
 		card_back(h, h.BLUE if own else h.RED)
-	elif t <= 0.:
-		h.full_card(k, rect, true, 1., true)
-	else:
-		var crop = h.source_crop(k, rect)
-		var src = crop[1]
-		for i in 34:
-			var x = rect.position.x + i * 5
-			var edge = 1. - t + sin(PI * t) * (.067 * sin(i * .63) + .036 * cos(i * 4.2) - .15 * pow((i - 16.) / 17., 4))
-			var ratio = clampf(edge, 0., 1.)
-			if ratio <= 0.:
-				continue
-			var p = Vector2(x, rect.position.y + ratio * size.y)
-			var uv = Rect2(src.position + Vector2.RIGHT * src.size.x * i / 34., src.size * Vector2(1. / 34., ratio))
-			h.draw_texture_rect_region(crop[0], Rect2(x, rect.position.y, 5.1, ratio * size.y), uv)
-			var height = (15 + 21 * absf(sin(i * 14. + age * 19.))) * sin(PI * t)
-			h.draw_rect(Rect2(x, p.y - height, 5.1, height), Color("471413a2"))
-			h.draw_line(p, p + Vector2.UP * height * .72, Color("f84309"), 6.)
-			h.draw_line(p, p + Vector2.UP * height * .4, Color("ffb519"), 5.)
-			h.draw_circle(p, 3., h.CREAM)
-			if i % 4 == 1:
-				h.draw_texture_rect(h.shadow_map, Rect2(p - Vector2.ONE * 51, Vector2.ONE * 102), false, Color("ff630767"))
-		for j in 52:
-			var u = fposmod(j * .687 + age * 2.21, 1.)
-			var p = Vector2(-83 + (j * 37) % 166 + 31 * u * sin(j), 111 - 221 * t - 112 * u)
-			h.draw_circle(p, (1 + j % 4) * (1. - u), Color(Color("ffb22a" if j % 3 else "df4432"), sin(PI * t)))
-	h.transform_card()
+		h.transform_card()
+		return
+	var t = clampf((age - IGNITE) / (BURN - IGNITE - .23), 0., 1.)
+	h.cinder.reveal(k, pos, scale, .19 * (1. - f), t)
+	if age <= IGNITE or not h.m.animals:
+		return
+	var fade = 1. - smoothstep(BURN - .5, BURN, age)
+	for i in 112:
+		var birth = IGNITE + (i * 47 % 113) * .0137
+		var u = (age - birth) / (.43 + (i % 7) * .07)
+		if u < 0. or u >= 1.:
+			continue
+		var p = pos + Vector2((i * 103 % 238) - 119., 170. - 338. * (birth - IGNITE) / 1.56)
+		p += Vector2(63. * sin(i * 7. + u * 3.2) * u, -u * (88 + i % 11 * 12))
+		var tint = Color(Color("ff7523" if i % 3 else "ffd667"), fade * (1. - u))
+		h.draw_texture_rect(h.shadow_map, Rect2(p - Vector2.ONE * 18., Vector2.ONE * 36.), false, tint)
+		h.draw_line(p, p + Vector2(3 * cos(float(i)), 3 + i % 6), tint.lightened(.31), 2.4, true)
 
 
 func banner_title(m):

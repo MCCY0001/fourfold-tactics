@@ -25,8 +25,8 @@ func _init():
 		var v = g.spawn(4, 1, 38)
 		var a = g.spawn(4, 1, 39)
 		var target = [37, 28, 38, 38, 37, 28, 38, 38][i]
-		expect(not g.act("skill", -1, 44) and p.energy == 3, "invalid")
-		expect(g.act("skill", -1, target) and p.energy == 1 and h.ap == 3, "cast")
+		expect(not g.act("skill", -1, 44) and p.energy == 2, "invalid")
+		expect(g.act("skill", -1, target) and p.energy == 0 and h.ap == 1, "cast")
 		match i:
 			0:
 				expect(h.hp == 18, "heal")
@@ -79,6 +79,7 @@ func _init():
 		g.reset(0, 1, 71, 1, 0, [], false, [i, 7 - i], [0, 2])
 		h = g.heroes[0]
 		h.hp = 11
+		h.ap = 2
 		g.players[0].energy = 8
 		g.players[0].hand = [33 + i]
 		expect(g.act("card", 0, h.z), "play class weapon")
@@ -114,6 +115,7 @@ func _init():
 		v.hp = 4
 		g.units[v.z] = v
 		if i == 0:
+			g.players[0].energy = 3
 			g.players[0].hand = [33]
 		expect(
 			g.act.callv(g.choose()) and g.act.callv(g.choose()) and g.winner == 0,
@@ -136,8 +138,8 @@ func _init():
 			expect(
 				(
 					g.heroes[0].w == -1
-					and all_cards.size() == 15
-					and p.hand.size() == 4
+					and all_cards.size() == D.DECK_SIZE
+					and p.hand.size() == 3
 					and all_cards.count(special) == 1
 				),
 				"exact preset"

@@ -34,6 +34,7 @@ var held = false
 var scrub = false
 var at = 0.
 var idle_loops = 0
+var displacement = Vector3.ZERO
 var yaw = 0.
 var pitch = .13
 var zoom = 1.
@@ -116,6 +117,7 @@ func rebuild():
 		Gait.prepare(film, [Vector3.RIGHT * (-1.18 if mode == 5 else 1.18)])
 	at = 0.
 	idle_loops = 0
+	displacement = Vector3.ZERO
 	sample()
 
 
@@ -130,6 +132,7 @@ func sample():
 			film.initial_roll = [0., 0.]
 			model.set_meta("walking", true)
 			Gait.sample(artist, film, at)
+			displacement = stage.basis * body.position
 			body.position.x = 0.
 		2:
 			if film.k == 32:
@@ -153,6 +156,8 @@ func _process(delta):
 			idle_loops += floori(at)
 		at = fposmod(at, 1.)
 		sample()
+		var duration = [12., 1.85, 2.4, 1.38, 1.4, 2.65, 1.85, 1.85][mode]
+		figure.cloth.update(figure, delta * speed * (film.len / duration if mode in [1, 2, 5] else 1.), true, displacement)
 	if close_up:
 		stage.rotation.y = yaw - 1.26 - model.rotation.y - body.get_child(0).rotation.y
 		camera.size = (1.23 if actor in [3, 5, 6] else 1.08) / zoom
