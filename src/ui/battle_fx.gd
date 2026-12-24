@@ -1,10 +1,13 @@
 extends RefCounted
 
 ## Read settled state only. Card slots, costs and hit targets always belong to Battle.
-const STRIP = Rect2(364, 620, 872, 54)
-const DECK = Vector2(772, 647)
+const ResourceArt = preload("res://src/ui/resource_art.gd")
+const STRIP = ResourceArt.STRIP
+const DECK = Vector2(164, 94)
+var art = ResourceArt.new()
 var empty_at = -10.
-var empty_announced = false
+var empty_turn = -1
+var fatigue = 0
 const FLIGHT = .54
 const STAGGER = .12
 const PLAYER_BANNER = 1.32
@@ -22,6 +25,7 @@ func start_turn(m, previous_size):
 	first = previous_size
 	count = m.g.players[m.g.side].hand.size() - first
 	changes.clear()
+	check_deck(m)
 	if m.g.side == 0:
 		update_resources(m, {})
 
@@ -59,47 +63,6 @@ func brightness(id, i, value, now):
 	return amount if filling else 1. - amount
 
 
-func draw_meter(h, id, x, value, capacity, forecast = 0):
-	var energy = id == 0
-	var color = h.BLUE if energy else h.GOLD
-	var base = Color("148bea") if energy else Color("ea8a24")
-	var y = STRIP.get_center().y
-	h.art(114 if energy else 115, Rect2(x, y - 18, 36, 36))
-	h.mid("%d / %d" % [value, capacity] if capacity else "—", x + 264, y + 7, 76, 19, color)
-	var track = Rect2(x + 46, y - 9, 210, 18)
-	h.draw_rect(track.grow(2), Color("071120"))
-	h.draw_rect(track, Color("364860"))
-	if capacity <= 0:
-		return
-	var width = (track.size.x + 3) / capacity
-	for i in capacity:
-		var light = brightness(id, i, value, h.m.tick)
-		var r = Rect2(track.position + Vector2(i * width, 0), Vector2(width - 3, track.size.y))
-		h.draw_rect(r, Color("17263c").lerp(base.darkened(.42), light))
-		h.draw_rect(r.grow(-1.5), Color("263449").lerp(base, light))
-		h.draw_rect(Rect2(r.position + Vector2(2, 2), Vector2(r.size.x - 4, 5)), Color(color, .84 * light))
-		h.draw_line(r.position, r.position + Vector2.RIGHT * r.size.x, Color(h.CREAM, .75 * light), 1.)
-		var facet = Vector2(minf(7., r.size.x * .25), r.size.y - 3.)
-		var left = r.position + Vector2(1.5, 1.5)
-		var right = Vector2(r.end.x - 1.5, left.y)
-		h.draw_colored_polygon(
-			PackedVector2Array([left, left + facet, left + Vector2.DOWN * facet.y]), Color(color, .52 * light)
-		)
-		h.draw_colored_polygon(
-			PackedVector2Array([right, right + Vector2.DOWN * facet.y, right + Vector2(-facet.x, facet.y)]),
-			Color(Color.BLACK, .25 * light)
-		)
-		if light > 0.:
-			h.jewel(r.get_center(), 4., Color(h.CREAM, light))
-		var spark = sin(PI * light)
-		if spark > .01:
-			h.draw_rect(r, Color(Color.WHITE, .68 * spark))
-			h.draw_texture_rect(h.shadow_map, r.grow(15), false, Color(color, .8 * spark))
-		if i < value and i >= value - forecast:
-			h.draw_rect(r, Color("ffffff44"))
-			h.draw_rect(r, Color(Color.WHITE, .74 + .22 * sin(h.m.tick * 7.)), false, 1.5)
-
-
 func resources(h, u):
 	var m = h.m
 	var p = m.g.players[0]
@@ -109,47 +72,51 @@ func resources(h, u):
 		cost = h.C[p.hand[i]].c if i >= 0 else (h.H.COST if m.casting == "skill" else 0)
 		if cost > p.energy:
 			cost = 0
-	h.box(STRIP, h.INK, h.EDGE)
-	draw_meter(h, 0, 381, p.energy, p.cap, cost)
-	draw_meter(h, u.id, 882, u.ap, h.C[u.k].ap)
-	for x in [735, 865]:
-		h.draw_line(Vector2(x, 632), Vector2(x, 662), h.EDGE)
-		h.jewel(Vector2(x, 647), 4, h.GOLD)
+	for side in [-1, 1]:
+		ResourceArt.socket(h, side)
+	ResourceArt.meter(h, 0, p.energy, p.cap, cost)
+	ResourceArt.meter(h, u.id, u.ap, h.C[u.k].ap)
+	art.globe(h)
+
+
+func inventory(h):
+	var n = h.g.players[0].pile.size()
+	var color = h.BLUE if n > 0 else h.RED
 	h.draw_set_transform(DECK, -.09, Vector2.ONE * .245)
-	card_back(h, h.BLUE)
+	card_back(h, color)
 	h.draw_set_transform(Vector2.ZERO)
-	h.mid(str(p.pile.size()), 792, 655, 50, 22, h.CREAM)
+	h.txt("牌库", 194, 101, 19, h.CREAM)
+	h.mid("%d 张" % n, 248, 103, 92, 23, color, true)
 
 
 func check_deck(m):
-	if not m.g.players[0].pile.is_empty():
-		empty_announced = false
+	var g = m.g
+	if g.side != 0 or not g.players[0].pile.is_empty():
+		empty_turn = -1
 		empty_at = -10.
-	elif not empty_announced:
-		empty_announced = true
-		empty_at = m.tick + (1.32 * speed if not banner_title(m).is_empty() else 0.)
+		fatigue = 0
+	elif empty_turn != g.turn:
+		empty_turn = g.turn
+		empty_at = m.tick
+		fatigue = g.fatigue_loss()
+
+
+func deck_warning():
+	return "牌库已空，本回合失去 %d 点生命" % fatigue if fatigue else "牌库已空，本回合未受疲劳伤害"
 
 
 func draw_empty_deck(h):
 	var m = h.m
 	var age = m.tick - empty_at
-	if age < 0. or age >= 2.8 or m.g.winner >= 0:
+	if empty_turn != m.g.turn or m.g.side != 0 or age < 0. or age >= 2.8:
 		return
-	var hero = m.g.heroes[0]
-	var pt = m.board_c[hero.z]
-	var center = Vector2(clampf(pt.x, 115, 1485), pt.y - m.tile.y * 1.35 - 42)
-	if center.y < 93 or (center.y < 182 and (center.x < 451 or center.x > 1149)):
-		center.y = pt.y + 76
-	if center.y > 590 or pt.x < 0 or pt.x > 1600 or pt.y < 0:
-		center = Vector2(464, 113)
-	var scale = .8 + .2 * smoothstep(0., .14, age)
-	h.draw_set_transform(center, 0., Vector2.ONE * scale)
-	var sign_y = 1 if pt.y > center.y else -1
-	var tip = Vector2(clampf(pt.x - center.x, -72, 72), 20 * sign_y)
-	h.draw_colored_polygon(PackedVector2Array([tip - Vector2(12, 0), tip + Vector2(12, 0),
-		tip + Vector2(0, 16 * sign_y)]), h.GOLD)
-	h.box(Rect2(-102, -23, 204, 46), h.INK, h.GOLD)
-	h.mid("我已经没有牌了", -100, 7, 200, 19, h.CREAM)
+	var color = h.RED if fatigue else h.GOLD
+	var scale = .92 + .08 * smoothstep(0., .14, age)
+	h.draw_set_transform(Vector2(800, 104), 0., Vector2.ONE * scale)
+	h.box(Rect2(-201, -24, 402, 48), Color("301826") if fatigue else h.INK, color)
+	h.jewel(Vector2(-179, 0), 6., color)
+	h.jewel(Vector2(179, 0), 6., color)
+	h.mid(deck_warning(), -170, 7, 340, 20, h.CREAM, true)
 	h.draw_set_transform(Vector2.ZERO)
 
 
@@ -192,7 +159,7 @@ func draw_deal(h):
 			if i >= hand.size():
 				continue
 			var r = h.card_rect(i)
-			var pos = DECK.lerp(r.get_center(), f) - Vector2.DOWN * (176 + 14 * (i - first)) * arc
+			var pos = DECK.lerp(r.get_center(), f) + Vector2(115., -52. - 12. * (i - first)) * arc
 			var flip = smoothstep(.20, .58, t)
 			var scale = lerpf(.22, 1., f) + arc * .54
 			var size = Vector2(maxf(.035, absf(1. - 2. * flip)), 1.) * scale

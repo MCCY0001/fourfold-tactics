@@ -2,6 +2,7 @@ extends RefCounted
 
 # Explicit visual weapons for troops. They have no player equipment slot.
 const ARMAMENT = {
+	4: 0,
 	5: 1,
 	30: 3,
 	31: 0,
@@ -10,12 +11,12 @@ const ARMAMENT = {
 	47: 34,
 	55: 1,
 	58: 35,
-	60: 36,
+	60: 0,
 	66: -1,
-	67: 37,
-	73: 2,
+	67: 2,
+	73: 0,
 	76: 38,
-	78: 39,
+	78: -1,
 	84: -1,
 	87: -1
 }
@@ -41,7 +42,7 @@ static func family(k, w):
 	match k:
 		32:
 			return "siege"
-		4, 50, 66, 12:
+		4, 50, 66, 78, 12:
 			if w < 0:
 				return "bash"
 		6:

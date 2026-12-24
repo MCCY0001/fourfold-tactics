@@ -17,6 +17,8 @@ $engine = ".\build\tools\godot-4.5.1\Godot_v4.5.1-stable_win64_console.exe"
 
 - `tools/leon_preview/sculpt.mjs` 提供几何基元、狮心剑、部分人族护甲以及环境遮蔽计算。旧的独立莱昂样机保留初稿，仅供对照。
 - `tools/figures/roster.mjs` 负责八族造型、六部位各六件装扮、兵种与武器。局部坐标为 +Y 朝上、+Z 朝前。双手武器共用一根轴，握持点为武器局部原点，柄沿 Y 轴。
+- `tools/figures/field.mjs` 负责 18 个步兵角色的服装、头部和专属道具。骑士、狮鹫、投石车、赤铜机甲、蝠群、霜暴巨龙和额外召唤的幻影由 `roster.mjs` 的 `special` 生成。卡面以 `Cards.FOLIO` 中的实际位置为准，`sheet.gd -- compare` 会按图鉴顺序输出三页原画与战场模型对照图。
+- `roster.mjs` 的 `windShape` 生成布料、辫梢、兽尾和其他可动部件的两端形态。运行时 `sculpt.gd` 的 `flow` 按步幅混合，`run_grip` 根据武器调整手腕姿势。修改专属武器时同步检查 `TROOPS`、`bind_pose` 和 `weapon_motion.gd` 的攻击动作。
 - `tools/figures/portrait.mjs` 按头部截面投影眼睑、虹膜、眉线和面纹。龙裔和幽魂的眼窝在 roster 中单独定义。肤色和五官使用独立的明暗控制，见 `shaders/sculpt.gdshader`。
 - `tools/figures/expressions.mjs` 生成六个面部形态键。每个英雄单独控制眨眼、蓄力、攻击、受伤和左右视线。放松的手掌另有收指、指向和张掌三个形态键。表情权重写入具体实例，共享网格保持不变。
 - `roster.mjs` 的 `proportions` 调整各族腰线，双脚和头顶保持原位。修改时同步核对 `sculpt.gd` 的 `HIP_LIFT`、`ARM_DROP` 和 `ARM_SPREAD`，调整落手高度和掌心到身体的距离。注意 `leg1` 与 `palm-1` 在同一侧。
@@ -32,8 +34,8 @@ $engine = ".\build\tools\godot-4.5.1\Godot_v4.5.1-stable_win64_console.exe"
 node tools/figures/roster.mjs
 & $engine --headless --path . -s tools/figures/pack.gd
 & $engine --headless --path . -s tests/sculpts.gd
-& $engine --path . --audio-driver Dummy -s tools/figures/sheet.gd -- portraits portrait-front portrait-focus portrait-attack portrait-hit portrait-blink heroes army bare bare-front bare-side bare-punch wind swing
+& $engine --path . --audio-driver Dummy -s tools/figures/sheet.gd -- compare portraits portrait-front portrait-focus portrait-attack portrait-hit portrait-blink heroes army bare bare-front bare-side bare-punch wind swing
 ```
 
-中间数据保存在 `build/sculpts`，预览图保存在 `build`。最后运行 `scripts/windows.ps1 Verify` 完成完整回归和 Windows 导出。对话交付的独立构建在 `build/Windows-Orders`，后续默认导出在 `build/Windows`。
+中间数据保存在 `build/sculpts`，预览图保存在 `build`。最后运行 `scripts/windows.ps1 Verify` 完成完整回归和 Windows 导出。默认导出位置为 `build/Windows`。
 

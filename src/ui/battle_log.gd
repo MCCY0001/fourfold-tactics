@@ -1,0 +1,185 @@
+extends RefCounted
+## Per-match history of committed actions. Keep only display values: a unit may
+## subsequently move, switch equipment, die or disappear from the board.
+const D = preload("res://data/cards.gd")
+const H = preload("res://data/heroes.gd")
+const ROW = 43
+const DIVIDER = 29
+const HEADER = 52
+var entries = []
+var offset = 0
+var panel = Rect2()
+var can_go_back = false
+
+
+func clear():
+	entries.clear()
+	offset = 0
+	panel = Rect2()
+	can_go_back = false
+
+
+func unit_label(u):
+	if u.k == 12:
+		return {"name": H.ALL[u.race].name, "side": u.s, "art": 200 + u.race}
+	return {"name": "幻魂" if u.phantom else D.CARDS[u.k].n, "side": u.s, "art": u.k}
+
+
+func card_label(k, side):
+	return {"name": D.CARDS[k].n, "side": side, "art": k}
+
+
+func unit_by_id(g, id):
+	for u in g.units.values():
+		if u.id == id:
+			return u
+	for e in g.events:
+		if e.t == "hit" and e.id == id:
+			return e.unit
+	return null
+
+
+func add(g, actor, verb, target, delta = 0):
+	entries.append({
+		"round": g.players[g.side].round, "side": g.side, "actor": actor,
+		"verb": verb, "target": target, "delta": delta,
+	})
+	# Preserve the entry under the cursor when reviewing an older turn.
+	if offset > 0:
+		offset += 1
+
+
+func record(g, command, attacker, defender):
+	var hero = unit_label(g.heroes[g.side])
+	var source = hero
+	var fatigue = g.fatigue_loss()
+	if command == "hit":
+		source = unit_label(attacker)
+		var connects = g.events.any(func(e): return e.t == "hit" and e.id == defender.id)
+		if not connects:
+			add(g, source, "攻击", unit_label(defender), 0)
+	# Some deployment effects (repairs, healing) precede their card event.
+	for e in g.events:
+		match e.t:
+			"card":
+				var card = card_label(e.k, g.side)
+				var verb = "建造" if e.k in D.BUILDINGS else "部署"
+				if e.k in D.WEAPONS:
+					verb = "装备"
+				elif command == "step":
+					card.name = "幻魂"
+				add(g, hero, verb, card)
+				source = card
+			"effect":
+				source = card_label(e.k, g.side)
+				add(g, hero, "布设" if e.k in [13, 14] else "施放", source)
+			"skill":
+				source = hero.merged({"skill": e.race})
+				add(g, source, "施放", {"name": H.ALL[e.race].skill})
+			"walk":
+				if command in ["walk", "step", "return"]:
+					var mover = unit_by_id(g, e.id)
+					if mover:
+						var verb = "回影" if command == "return" else "移动"
+						add(g, unit_label(mover), verb, {"name": "%d 格" % e.path.size()})
+	for e in g.events:
+		if e.t not in ["hit", "heal"]:
+			continue
+		var target = unit_label(e.unit)
+		var origin = source
+		if e.t == "heal":
+			if e.has("provider_id"):
+				var provider = unit_by_id(g, e.provider_id)
+				if provider:
+					origin = unit_label(provider)
+			add(g, origin, "治疗", target, e.dmg)
+		elif e.source == "疲劳":
+			continue
+		else:
+			if e.has("source_card"):
+				origin = card_label(e.source_card, 1 - e.unit.s)
+			elif not e.source.is_empty():
+				origin = {"name": e.source, "side": -1, "art": target.art}
+			add(g, origin, "击败" if e.dead else "攻击", target, -e.dmg)
+	if fatigue > 0:
+		add(g, hero, "受到", {"name": "疲劳伤害"}, -fatigue)
+
+
+func scroll(older):
+	if older and can_go_back:
+		offset += 1
+	elif not older:
+		offset = maxi(0, offset - 1)
+
+
+func tint(h, who):
+	return [h.BLUE, h.RED][who.side] if who.get("side", -1) >= 0 else h.CREAM
+
+
+func row(h, item, x, y):
+	var icon = Rect2(x + 14, y + 5, 33, 33)
+	var color = tint(h, item.actor)
+	if item.actor.has("skill"):
+		h.skill_art(item.actor.skill, icon.get_center(), 15.)
+	else:
+		h.art(item.actor.art, icon)
+		h.draw_rect(icon, Color(color, .84), false, 1.5)
+	var change = item.delta
+	var subject = item.actor.name
+	var target = item.target.name
+	var size = 17
+	var room = 214 if change or item.verb == "攻击" else 259
+	var phrase = subject + "   " + item.verb + "   " + target
+	while size > 12 and h.bold.get_string_size(phrase, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > room:
+		size -= 1
+	var start = x + 57
+	h.txt(subject, start, y + 28, size, color)
+	start += h.bold.get_string_size(subject + "   ", HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	h.txt(item.verb, start, y + 28, size, h.GOLD if item.verb == "击败" else h.MUTED)
+	start += h.bold.get_string_size(item.verb + "   ", HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	h.txt(target, start, y + 28, size, tint(h, item.target))
+	if change:
+		h.mid("%+d" % change, x + 274, y + 28, 51, 19, h.RED if change < 0 else Color("75efb0"))
+	elif item.verb == "攻击":
+		h.mid("抵挡", x + 274, y + 28, 51, 15, h.GOLD)
+
+
+func draw(h, top, bottom):
+	panel = Rect2()
+	if entries.is_empty():
+		return
+	var x = 22
+	var height = HEADER
+	var visible = []
+	var turn = -1
+	for i in range(entries.size() - offset - 1, -1, -1):
+		var item = entries[i]
+		var key = item.round * 2 + item.side
+		var gap = DIVIDER if turn != key else 0
+		if top + height + gap + ROW + 11 > bottom:
+			break
+		visible.append([item, gap])
+		height += gap + ROW
+		turn = key
+	can_go_back = offset + visible.size() < entries.size()
+	panel = Rect2(x, top, 334, height + 11)
+	h.box(panel, Color("0d1d30ef"), h.EDGE)
+	h.txt("战斗记录", x + 17, top + 34, 21, h.GOLD)
+	if can_go_back or offset:
+		if offset:
+			h.buttons["log_latest"] = Rect2(x + 132, top + 7, 77, 39)
+			h.mid("最新", x + 132, top + 32, 77, 16, h.BLUE)
+		h.btn("log_older", Rect2(x + 216, top + 8, 48, 36), "‹", false, can_go_back, 23)
+		h.btn("log_newer", Rect2(x + 272, top + 8, 48, 36), "›", false, offset > 0, 23)
+	var y = top + HEADER
+	for pair in visible:
+		var item = pair[0]
+		if pair[1]:
+			var color = h.BLUE if item.side == 0 else h.RED
+			h.draw_rect(Rect2(x + 10, y, 314, DIVIDER - 2), Color(color, .11))
+			h.jewel(Vector2(x + 24, y + 13), 4, color)
+			var caption = "第 %d 回合  ·  %s" % [item.round, "我方" if item.side == 0 else "敌方"]
+			h.txt(caption, x + 37, y + 19, 15, color)
+			y += DIVIDER
+		row(h, item, x, y)
+		y += ROW

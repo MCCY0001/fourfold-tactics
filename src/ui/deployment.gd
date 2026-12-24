@@ -34,10 +34,8 @@ func miniature(m, k):
 	elif k in [13, 14]:
 		mesh = m.model.trap(k, 0)
 	elif k in D.WEAPONS:
-		m.model.held_item(k, 0., false)
-		mesh = m.model.make(true)
-		m.model.joints = {}
-		mesh.position = Vector3(-.45, .18, -.19)
+		mesh = m.model.Sculpt.new()
+		mesh.weapon_preview(k)
 	else:
 		# Floating spell focus, with an elemental core and orbiting fragments.
 		var c = tint(k)

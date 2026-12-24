@@ -14,18 +14,45 @@ func _initialize():
 
 func showroom():
 	for key in OS.get_cmdline_user_args():
-		await sheet(key)
+		if key == "compare":
+			for page in ceili(Cards.ARMY.size() / 8.):
+				await sheet("compare%d" % page, page)
+		else:
+			await sheet(key)
 	quit()
 
 
-func sheet(key):
-	var troops = key == "army"
+# Use the same folio mapping and inset as the battle cards.
+func source_card(bg, k, pos, unit):
+	var index = Cards.FOLIO.find(k)
+	var texture = load("res://assets/folio%d.png" % (index / 8))
+	var size = texture.get_size() / Vector2(4, 2)
+	var atlas = AtlasTexture.new()
+	atlas.atlas = texture
+	atlas.region = Rect2(Vector2(index % 4, index % 8 / 4) * size, size).grow(-5)
+	var art = TextureRect.new()
+	art.texture = atlas
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	art.position = pos + Vector2(0, 5)
+	art.size = Vector2(unit, unit - 10)
+	bg.add_child(art)
+
+
+func sheet(key, page = -1):
+	var compare = page >= 0
+	var troops = key == "army" or compare
 	var gallery = key.begins_with("portrait")
 	var close = key.begins_with("faces") or gallery
 	var cols = 3 if close and not gallery else (5 if troops else 4)
 	var rows = 5 if troops else 2
 	var unit = 382 if troops else 540
 	var cell = 1.74 if troops else 1.69
+	if compare:
+		cols = 4
+		rows = 4
+		unit = 404
+		cell = 1.62
 	var view = SubViewport.new()
 	view.own_world_3d = true
 	view.transparent_bg = true
@@ -43,6 +70,11 @@ func sheet(key):
 	var bg = CanvasLayer.new()
 	bg.layer = -1
 	view.add_child(bg)
+	if compare:
+		var fill = ColorRect.new()
+		fill.size = view.size
+		fill.color = Color("101928")
+		bg.add_child(fill)
 	var panel = Shader.new()
 	panel.code = """shader_type canvas_item;
 	void fragment() {
@@ -54,8 +86,10 @@ func sheet(key):
 	}"""
 	var mat = ShaderMaterial.new()
 	mat.shader = panel
-	for i in cols * rows:
-		var k = (Cards.ARMY + [88])[i] if troops else 12
+	var count = mini(8, Cards.ARMY.size() - page * 8) if compare else cols * rows
+	for i in count:
+		var index = page * 8 + i if compare else i
+		var k = (Cards.ARMY + [88])[index] if troops else 12
 		var r = (2 if i < 3 else 5) if close and not gallery else i % 8
 		var u = {"k": 4 if k == 88 else k, "phantom": k == 88, "s": 0, "w": 33 + r, "race": r, "look": 0}
 		if close:
@@ -65,6 +99,9 @@ func sheet(key):
 		if key.is_valid_int():
 			u.look = [int(key), int(key), int(key), int(key), int(key), int(key)]
 		var cell_at = Vector2(i % cols, floori(float(i) / cols))
+		if compare:
+			cell_at = Vector2((i % 2) * 2 + 1, i / 2)
+			source_card(bg, k, (cell_at - Vector2.RIGHT) * unit, unit)
 		var tile = ColorRect.new()
 		tile.position = cell_at * unit + Vector2.ONE
 		tile.size = Vector2.ONE * (unit - 2)
@@ -83,6 +120,8 @@ func sheet(key):
 		caption.text = ("幻影" if k == 88 else Cards.CARDS[k].n) if troops else Heroes.ALL[r].name + "   /   " + Heroes.ALL[r].role
 		if close and not gallery:
 			caption.text = Heroes.ALL[r].name + "    /    " + ["正面", "斜侧", "侧面"][i % 3]
+		if compare:
+			caption.text = "%02d    %s" % [index + 1, Cards.CARDS[k].n]
 		bg.add_child(caption)
 		var body = Node3D.new()
 		var pivot = Node3D.new()
@@ -132,6 +171,12 @@ func sheet(key):
 			body.scale = Vector3.ONE * .94
 		if troops:
 			model.scale = Vector3.ONE * .98
+		if compare:
+			if k in [6, 31, 60]:
+				body.position.y -= .05
+			if k in [30, 31, 60]:
+				body.position.x -= .12
+			model.scale = Vector3.ONE * (.78 if k == 6 else .86 if k in [7, 82, 30, 31, 60, 67] else .94)
 		if key == "swing" or key == "wind":
 			body.scale = Vector3.ONE * .72
 			body.position.x -= .19 if key == "swing" else 0.

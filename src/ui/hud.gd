@@ -279,20 +279,18 @@ func durability(a):
 
 
 func over_panel(pos):
-	if m.feedback.STRIP.has_point(pos) or weapon_at(pos) >= 0:
+	if m.feedback.ResourceArt.contains(pos) or weapon_at(pos) >= 0 or m.history.panel.has_point(pos):
 		return true
 	for s in 2:
 		if Rect2(22 if s == 0 else 1244, 21, 334, 122).has_point(pos):
 			return true
 	if m.chosen >= 0:
 		return Rect2(1248, 211, 332, 96 if m.dragging else (116 if m.handheld else 416)).has_point(pos)
-	if m.focused in g.units:
-		return Rect2(1248, 211 if equipped(1).w >= 0 else 149, 332, 232).has_point(pos)
 	return false
 
 
 func subject_at(pos):
-	if button_at(pos) != "" or m.feedback.STRIP.has_point(pos):
+	if button_at(pos) != "" or m.feedback.ResourceArt.contains(pos):
 		return {}
 	for s in 2:
 		if Rect2(22 if s == 0 else 1244, 21, 334, 122).has_point(pos):
@@ -404,7 +402,10 @@ func draw_preview():
 		brief = "临时士兵，下一己方回合结束时消散。阵亡时不留下余魂。"
 	if owner:
 		caption = "剩余耐久  " + durability(owner)
-	var center = Vector2(800, 310)
+	var terms = k in D.CARD_KEYWORDS and not pinned.is_empty() and not (u and u.phantom)
+	var shortfall = hand_card and g.side == 0 and d.c > g.players[0].energy
+	var compact = not terms and not shortfall
+	var center = Vector2(800, 319 if compact else 302)
 	if hand_card:
 		if not m.handheld:
 			center.x = card_rect(target.i).get_center().x
@@ -416,7 +417,7 @@ func draw_preview():
 	var zoom = 1. if m.touch.active >= 0 or not pinned.is_empty() else lerpf(.91, 1., smoothstep(0., .105, m.tick - preview_since))
 	transform_card(center, 0, Vector2.ONE * zoom)
 	draw_texture_rect(shadow_map, Rect2(-316, -395, 632, 806), false, Color("030816ec"))
-	box(Rect2(-210, -298, 420, 596), Color("0b192f"), tint)
+	box(Rect2(-210, -298, 420, 551 if compact else 596), Color("0b192f"), tint)
 	var face = Rect2(-138, -282, 276, 368)
 	if hero:
 		hero_portrait(u, face)
@@ -431,25 +432,11 @@ func draw_preview():
 		if caption != "":
 			mid(caption, -209, 114, 418, 18, tint)
 		card_text({"brief": brief, "story": story}, -192, 143 if caption != "" else 129, 384, 18)
-	var footer = ""
-	if m.touch.active >= 0:
-		footer = "松开收起"
-	elif not pinned.is_empty():
-		footer = "点击或按 Esc 收起"
-	elif hand_card:
-		footer = "点击选牌  ·  拖到目标出牌" if g.side == 0 else "对手行动中"
-		if g.side == 0 and d.c > g.players[0].energy:
-			footer = "还差 %d 点能量" % (d.c - g.players[0].energy)
-	else:
-		footer = "右键固定后查看机制" if k in D.CARD_KEYWORDS else "右键固定"
-	if hero and u.w >= 0:
-		footer = C[u.w].n + "  ·  " + footer
-	if k in D.CARD_KEYWORDS and not pinned.is_empty() and not (u and u.phantom):
-		transform_card()
+	if shortfall and not terms:
+		mid("还差 %d 点能量" % (d.c - g.players[0].energy), -201, 273, 402, 16, GOLD)
+	transform_card()
+	if terms:
 		btn("preview_terms", Rect2(center.x - 99, center.y + 240, 198, 45), "返回卡面" if preview_terms else "机制")
-	else:
-		mid(footer, -201, 275, 402, 16, GOLD)
-		transform_card()
 
 
 func menu():
@@ -471,7 +458,10 @@ func portrait(s):
 		jewel(Vector2(x + 218, 121), 5., color)
 	txt(H.ALL[a.race].name, x + 122, 61, 23, color, -1, false, true)
 	txt(H.ALL[a.race].race, x + 254, 58, 18, MUTED)
-	life_bar(a, Rect2(x + 126, 77, 190, 33), true)
+	if s == 0:
+		m.feedback.inventory(self)
+	else:
+		life_bar(a, Rect2(x + 126, 77, 190, 33), true)
 	a = equipped(s)
 	if a.w >= 0:
 		var r = weapon_rect(s)
@@ -725,53 +715,6 @@ func details():
 		)
 		paragraph(C[trap.k].brief, x + 13, 271, 305, 15, CREAM, 2)
 		return
-	var z = m.focused
-	if z in g.units:
-		var u = g.units[z]
-		var d = g.weapon(u)
-		var t = C[u.k]
-		var top = 211 if equipped(1).w >= 0 else 149
-		box(Rect2(x, top, 332, 232), INK)
-		txt(
-			H.ALL[u.race].name if u.k == 12 else t.n,
-			x + 16,
-			top + 33,
-			18,
-			BLUE if u.s == 0 else RED,
-			-1,
-			false,
-			true
-		)
-		txt("生命 %d/%d   行动 %d/%d" % [visible_life(u), g.maxhp(u), u.ap, t.ap], x + 126, top + 33, 16)
-		mid(
-			"攻击 %d     射程 %s     已攻击 %d 次" % [d.atk + u.bonus, "2–4" if u.k == 32 else str(d.r), u.used],
-			x,
-			top + 66,
-			332,
-			17,
-			CREAM,
-			true
-		)
-		var hint = "长按棋子查看卡牌" if m.handheld else "右键或悬停棋子查看卡牌"
-		if u.phantom:
-			hint = "临时士兵，下一己方回合结束消散。"
-		elif u.slow:
-			hint = "下回合少 " + str(u.slow) + " 行动点"
-		elif u.k == 12:
-			hint = H.ALL[u.race].skill + "  ·  " + H.ALL[u.race].desc
-		elif u.k in D.BUILDINGS and not t.ap:
-			hint = "固定建筑  ·  " + hint
-		if pos in m.approaches:
-			hint = "点击目标，英雄将沿虚线移动后攻击"
-		elif pos in m.marks:
-			hint = "攻击消耗 1 行动点，伤害见目标格"
-		paragraph(hint, x + 15, top + 101, 303, 16, GOLD, 3)
-		if u.k == 12:
-			mid("长按棋子查看卡牌" if m.handheld else "右键或悬停棋子查看卡牌", x, top + 173, 332, 16, MUTED)
-		if u.k in D.CARD_KEYWORDS and not u.phantom and pinned.is_empty():
-			btn("selected_terms", Rect2(x + 69, top + 143, 194, 48), "机制", false, true, 18)
-		var flags = status_labels(u)
-		mid(" · ".join(flags.slice(0, 4)), x, top + 217, 332, 16, BLUE)
 
 
 func battle():
@@ -794,24 +737,28 @@ func battle():
 	var u = g.units.get(m.focused, g.heroes[0])
 	m.feedback.resources(self, u if u.s == 0 else g.heroes[0])
 	details()
-	abilities()
+	var bottom = abilities()
 	if g.side == 0 and g.winner < 0 and m.wait <= 0:
 		if m.handheld and (m.chosen >= 0 or m.casting != ""):
-			btn("abort", Rect2(20, 251, 310, 66), "取消选牌" if m.chosen >= 0 else "取消技能", false, true, 23)
+			bottom -= 71
+			btn("abort", Rect2(22, bottom, 334, 61), "取消选牌" if m.chosen >= 0 else "取消技能", false, true, 23)
 		var option = m.enhancement()
 		if option != "":
+			bottom -= 61
 			btn(
 				"enhance",
-				Rect2(21, 334, 306, 51),
+				Rect2(22, bottom, 334, 51),
 				("✓ " if m.enhanced else "") + option + "   [E]",
 				m.enhanced,
 				true,
 				18
 			)
 		if m.focused in g.units and g.units[m.focused].s == 0 and g.can_return(g.units[m.focused]):
-			btn("rewind", Rect2(21, 392, 306, 46), "返回残影   [R]", false, true, 18)
+			bottom -= 56
+			btn("rewind", Rect2(22, bottom, 334, 46), "返回残影   [R]", false, true, 18)
 		if not g.steps.is_empty() and m.chosen < 0 and m.casting == "":
-			btn("skip", Rect2(21, 260, 306, 50), "放弃额外行动   [Esc]", false, true, 18)
+			bottom -= 60
+			btn("skip", Rect2(22, bottom, 334, 50), "放弃额外行动   [Esc]", false, true, 18)
 			for n in g.steps:
 				var pos = m.board_c[n]
 				if g.steps[n].size() > 2 and g.steps[n][2] is Dictionary:
@@ -827,16 +774,12 @@ func battle():
 		g.side == 0 and m.wait <= 0,
 		31
 	)
-	if m.history.size() > 1 and Input.is_key_pressed(KEY_L):
-		box(Rect2(19, 410, 336, 100), INK)
-		for j in m.history.size():
-			var entry = m.history[j]
-			txt(entry, 35, 438 + 27 * j, 16, BLUE if entry.begins_with("我方") else RED, 303)
-	var notice = m.message if m.tick < m.until else g.last
-	if notice not in ["", "我方回合", "敌方回合"] and not notice.contains(" · 移动 "):
-		var top = 211 if equipped(0).w >= 0 else 148
-		box(Rect2(23, top, 331, 45), INK)
-		mid(notice, 23, top + 29, 331, 16, CREAM, true)
+	var top = 217 if equipped(0).w >= 0 else 154
+	if m.tick < m.until:
+		box(Rect2(22, top, 334, 45), INK)
+		mid(m.message, 22, top + 29, 334, 16, CREAM, true)
+		top += 55
+	m.history.draw(self, top, mini(bottom - 10, 609))
 	if g.winner >= 0 and m.wait == 0:
 		buttons.clear()
 		draw_rect(Rect2(0, 0, 1600, 900), Color("060e20b6"))
@@ -857,7 +800,10 @@ func battle():
 			GOLD if g.winner == 0 else RED,
 			true
 		)
-		mid("第 %d 回合    ·    " % g.players[g.side].round + g.last, 452, 521, 696, 21, CREAM)
+		var result = g.last
+		if g.fatigue_loss() > 0:
+			result = ("我方" if g.side == 0 else "敌方") + "疲劳失去 %d 点生命" % g.fatigue_loss()
+		mid("第 %d 回合    ·    " % g.players[g.side].round + result, 452, 521, 696, 21, CREAM)
 		btn("menu", Rect2(514, 563, 268, 77), "主菜单")
 		btn(
 			"start",
@@ -1254,14 +1200,13 @@ func gallery():
 		draw_line(p - Vector2(19, 0), p + Vector2(18, 0), Metal.INSET, 10)
 		draw_line(p - Vector2(19, 2), p + Vector2(18, -2), EDGE, 5)
 		draw_line(p - Vector2(19, 4), p + Vector2(18, -4), GOLD, 1)
-	txt("卡 牌 图 鉴", 55, 83, 38, GOLD)
-	txt("88 种卡牌     /     八族职业牌 56 种", 56, 123, 18, MUTED)
+	txt("卡 牌 图 鉴", 55, 95, 38, GOLD)
 	btn("back", Rect2(1398, 47, 152, 55), "返回   Esc", false, true, 19)
 	for j in 5:
 		btn(
 			"tab" + str(j),
 			Rect2(377 + j * 151, 52, 137, 55),
-			D.CATEGORIES[j] + " " + str(88 if j == 0 else D.GROUPS[j - 1].size()),
+			D.CATEGORIES[j] if j == 0 else "%s %d" % [D.CATEGORIES[j], D.GROUPS[j - 1].size()],
 			j == m.group,
 			true,
 			20
@@ -1286,17 +1231,9 @@ func gallery():
 		if r.has_point(mouse):
 			active = k
 		full_card(k, r, k == m.entry or r.has_point(mouse), 1., true)
-	btn("pgprev", Rect2(842, 836, 65, 45), "‹", false, gallery_start > 0, 26)
-	mid("%d / %d" % [int(gallery_start / 18) + 1, ceili(cards.size() / 18.)], 916, 865, 94, 20, CREAM)
-	btn("pgnext", Rect2(1015, 836, 65, 45), "›", false, gallery_start + 18 < cards.size(), 26)
-	mid(
-		("共 %d 种    ·    点卡牌看详情，点右侧大图看原画" if m.handheld else "共 %d 种    ·    点击固定，点右侧大图看原画") % cards.size(),
-		46,
-		866,
-		728,
-		18,
-		MUTED
-	)
+	btn("pgprev", Rect2(441, 836, 65, 45), "‹", false, gallery_start > 0, 26)
+	mid("%d / %d" % [int(gallery_start / 18) + 1, ceili(cards.size() / 18.)], 515, 865, 94, 20, CREAM)
+	btn("pgnext", Rect2(614, 836, 65, 45), "›", false, gallery_start + 18 < cards.size(), 26)
 	var d = C[active]
 	var col = frame_color(active)
 	box(Rect2(1114, 134, 436, 737), Color("101c30fa"), col.darkened(.24))
@@ -1534,7 +1471,7 @@ func life_bar(u, r, large):
 			draw_chips(burst, r, large, cap)
 
 
-func draw_chips(fx, r, big, cap):
+func draw_chips(fx, r, big, cap, globe = false):
 	var elapsed = (m.tick - fx.born) / fx.speed
 	if elapsed < 0. or elapsed > 1.0:
 		return
@@ -1552,6 +1489,10 @@ func draw_chips(fx, r, big, cap):
 		if life <= 0. or life >= 1.:
 			continue
 		var base = r.position + Vector2(r.size.x * lerpf(fx.before, fx.after, a) / cap, r.size.y * .5)
+		if globe:
+			var y = m.feedback.ResourceArt.surface(lerpf(fx.before, fx.after, a) / cap)
+			var chord = sqrt(maxf(0., r.size.x * r.size.x * .25 - y * y))
+			base = r.get_center() + Vector2((b * 2. - 1.) * chord, y)
 		var alpha = 1. - smoothstep(.50, .995, life)
 		var p = base
 		var size = scale * (3.4 + 3.6 * b) * (1. - .35 * life)
@@ -1565,13 +1506,29 @@ func draw_chips(fx, r, big, cap):
 				draw_line(p - Vector2(0, size), p + Vector2(0, size), Color(glow, alpha), 2.)
 				draw_line(p - Vector2(size, 0), p + Vector2(size, 0), Color(glow, alpha), 2.)
 		else:
-			p.x += (b - .48) * life * 67. * scale
+			p.x += (b - .48) * life * (95. if globe else 67.) * scale
 			p.y += scale * (life * life * 112. - life * (27. + 45. * a))
 			var tint = Color("ff4f29").lerp(Color("ffeaa4"), b)
 			var v = Vector2.from_angle(life * 7. + i) * size * .68
 			var u = v.orthogonal() * .83
 			draw_colored_polygon(PackedVector2Array([p + u, p + v, p - u, p - v]), Color(tint, alpha))
 			draw_line(p, p + v, Color(1., .99, .81, alpha), 1.5)
+
+
+const SKILLS = preload("res://assets/hero_skills.png")
+
+
+func skill_art(race, center, radius, fade = 1.):
+	var points = PackedVector2Array()
+	var uvs = PackedVector2Array()
+	var tile = Vector2(.25, .5)
+	for i in 48:
+		var v = Vector2.from_angle(i * TAU / 48.)
+		points.append(center + radius * v)
+		uvs.append((Vector2(race % 4, race / 4) + Vector2(.5, .5) + v * .49) * tile)
+	draw_circle(center, radius + 4., Metal.INSET, true, -1., true)
+	draw_polygon(points, PackedColorArray([Color(fade, fade, fade)]), uvs, SKILLS)
+	draw_arc(center, radius + 1., 0., TAU, 64, GOLD, 2., true)
 
 
 func abilities():
@@ -1586,7 +1543,7 @@ func abilities():
 		buttons["skill"] = r
 	box(r, INK2 if hovered else INK, GOLD if hovered or m.casting == "skill" else EDGE)
 	Metal.seal(self, Vector2(60, r.position.y + 37), 42, Color(spec.hue))
-	art(200 + race, Rect2(34, r.position.y + 11, 52, 52), 1. if enabled else .64)
+	skill_art(race, Vector2(60, r.position.y + 37), 35., 1. if enabled else .58)
 	txt(spec.skill, 109, r.position.y + 33, 20, CREAM if enabled else MUTED)
 	txt("轻触施放" if m.handheld else "Q  ·  英雄技能", 109, r.position.y + 57, 15, BLUE)
 	mid(
@@ -1597,12 +1554,14 @@ func abilities():
 		18,
 		BLUE if enabled else MUTED
 	)
-	if (hovered or m.casting == "skill") and not Input.is_key_pressed(KEY_L):
-		box(Rect2(20, 319, 335, 153), INK, GOLD)
-		mid(spec.skill, 20, 355, 335, 22, GOLD)
-		mid(spec.desc.left(16), 20, 388, 335, 17, CREAM)
-		mid(spec.desc.substr(16), 20, 412, 335, 17, CREAM)
-		mid("施放后间隔一个己方回合", 20, 449, 335, 16, BLUE)
+	if hovered or m.casting == "skill":
+		box(Rect2(22, 601, 334, 153), INK, GOLD)
+		skill_art(race, Vector2(87, 677), 50.)
+		txt(spec.skill, 154, 637, 22, GOLD)
+		paragraph(spec.desc, 154, 667, 186, 16, CREAM, 3)
+		txt("冷却 1 回合", 154, 738, 15, BLUE)
+		return 591
+	return 764
 
 
 func status_labels(u):

@@ -7,9 +7,9 @@ const Finish = preload("res://shaders/sculpt.gdshader")
 const AXES = Basis(Vector3(0, 0, -1), Vector3.UP, Vector3.RIGHT)
 const SCALE = .004
 const TROOPS = {
-	4: [0, 41], 5: [0, 1], 8: [0, 42], 30: [0, 3], 31: [0, 0], 42: [0, 0], 46: [0, 33],
-	47: [1, 34], 55: [2, 1], 58: [2, 35], 60: [3, 36], 66: [4, 41], 67: [4, 37],
-	73: [5, 2], 76: [5, 38], 78: [6, 39], 84: [7, 43], 87: [7, 44]
+	4: [0, 0], 5: [0, 1], 8: [0, 42], 30: [0, 3], 31: [0, 45], 42: [0, 0], 46: [0, 0],
+	47: [1, 46], 55: [2, 1], 58: [2, 35], 60: [3, 47], 66: [4, 41], 67: [4, 2],
+	73: [5, 0], 76: [5, 38], 78: [6, 41], 84: [7, 43], 87: [7, 44]
 }
 # Shoulder half span, height, upper arm and forearm length, relaxed stance.
 const FRAME = [
@@ -19,7 +19,7 @@ const FRAME = [
 const HIP_LIFT = [13, 10, 15, 13, 12, 14, 12, 8]
 const ARM_DROP = [67, 58, 70, 68, 61, 64, 66, 69]
 const ARM_SPREAD = [16, 19, 16, 16, 20, 17, 18, 16]
-const HEAVY = [3, 19, 34, 37, 39, 43]
+const HEAVY = [3, 19, 34, 37, 39, 47]
 const TWIN = [2, 38]
 const BOW = [1, 35]
 static var libraries = {}
@@ -32,6 +32,7 @@ var team = 0
 var hitting = false
 var wincing = false
 var expression: MeshInstance3D
+var motion_parts = []
 var relaxed = {}
 var shoulder_shift = Vector3.ZERO
 var rest = Transform3D.IDENTITY
@@ -57,8 +58,28 @@ func attach(label, mesh, sheen = 0):
 		joints[label] = joint
 	var part = MeshInstance3D.new()
 	part.mesh = mesh
-	if label == "skull" and mesh.get_blend_shape_count() > 0:
+	var count = mesh.get_blend_shape_count()
+	if label == "skull" and count == 6:
 		expression = part
+	elif count == 2 and mesh.get_blend_shape_name(0) == &"SwayLeft":
+		var pace = 1.
+		var lag = .28
+		match label:
+			"tail":
+				pace = .67
+				lag = 1.55
+			"skull":
+				pace = 1.23 if race == 5 else .87
+				lag = .97
+			"skirt", "wisps":
+				lag = .71
+			"cape", "carry":
+				pace = .79
+				lag = 1.23
+		if label.begins_with("wing"):
+			pace = 1.4 if rig_id == 61 else 1.
+			lag = .65
+		motion_parts.append([part, pace, lag])
 	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var key = Vector2i(team, sheen)
 	if not materials.has(key):
@@ -115,27 +136,35 @@ func dress(u):
 	for s in ["1", "-1"]:
 		attach("upper" + s, parts["body.upper"])
 		attach("lower" + s, parts["body.lower"])
-		var open = s == "-1" and race == 7 and weapon in [40, 44]
-		var grasp = weapon >= 0 and (s == "1" or weapon in HEAVY or weapon in TWIN or weapon == 20)
-		relaxed[int(s)] = not (grasp or open or joints.has("shield"))
+		var open = s == "-1" and race == 7 and weapon == 40
+		var grasp = weapon >= 0 and (s == "1" or weapon in HEAVY or weapon in TWIN or weapon == 20 or joints.has("tool"))
+		relaxed[int(s)] = not (grasp or open or joints.has("shield") or rig_id == 66)
 		var hand = "relaxed" if relaxed[int(s)] else "closed"
 		if open:
 			hand = "open"
 		elif grasp:
 			hand = "fist"
 		attach("palm" + s, parts["body." + hand])
-	if weapon >= 0:
-		var rack = library("weapons")
-		var key = "w%d." % weapon
-		attach("grip", rack[key + "grip"])
-		if weapon in TWIN:
-			attach("second", rack[key + "grip"])
-		elif weapon in BOW or weapon == 20:
-			for s in ["1", "-1"]:
-				attach("string" + s, rack[key + "string"])
-			attach("ammo", rack[key + "ammo"])
+	equip()
 	bind_pose()
 	idle(0., false)
+
+
+func equip():
+	if weapon < 0:
+		return
+	# Troops bring card-specific props. Only heroes and drag previews
+	# select the shaft from the shared rack. Strings keep the same endpoints.
+	var key = "w%d." % weapon
+	if not joints.has("grip"):
+		attach("grip", library("weapons")[key + "grip"])
+	if weapon in TWIN:
+		attach("second", joints.grip.get_child(0).mesh)
+	elif weapon in BOW or weapon == 20:
+		var rack = library("weapons")
+		for s in ["1", "-1"]:
+			attach("string" + s, rack[key + "string"])
+		attach("ammo", rack[key + "ammo"])
 
 
 func tile(r, slot, item):
@@ -151,6 +180,21 @@ func tile(r, slot, item):
 			bounds = box if bounds == null else bounds.merge(box)
 	var factor = .87 / maxf(bounds.size.x, bounds.size.y)
 	transform = Transform3D(rot * factor, -bounds.get_center() * factor)
+
+
+# Deployment uses the equipped 3D parts, including the taut string and bolt.
+func weapon_preview(k):
+	weapon = k
+	equip()
+	var a = Transform3D(Basis(Vector3.BACK, -.48), Vector3.ZERO)
+	var b = Transform3D(Basis(Vector3.BACK, .48), Vector3(-42, 0, 0))
+	set_hands(a, b)
+	var rot = Basis(Vector3.RIGHT, -.46) * Basis(Vector3.UP, -.22)
+	var box = Transform3D(rot, Vector3.ZERO) * a * joints.grip.get_child(0).get_aabb()
+	if k in TWIN:
+		box = box.merge(Transform3D(rot, Vector3.ZERO) * b * joints.second.get_child(0).get_aabb())
+	var scale_by = 1.03 / maxf(box.size.x, box.size.y)
+	transform = Transform3D(rot * scale_by, -box.get_center() * scale_by)
 
 
 func bind_pose():
@@ -202,7 +246,51 @@ func bind_pose():
 	if joints.has("shield"):
 		left = Vector3(-span + 5, 107, 73)
 		left_basis = Basis(Vector3.UP, -.24)
-	if race == 7 and weapon in [40, 44]:
+	match rig_id:
+		31:
+			right = Vector3(span + 16, 137, 67)
+			tilt = -.1
+			roll = -.045
+			yaw = -.14
+		47:
+			right = Vector3(span + 8, 147, 70)
+			left = Vector3(-span, 102, 70)
+			tilt = .31
+			left_basis = Basis(Vector3.RIGHT, -.2)
+		60:
+			right = Vector3(18, 162, 85)
+			support = 61.
+			roll = -.59
+			tilt = .13
+		66:
+			right = Vector3(span + 19, 90, 44)
+			left = Vector3(-span - 12, 96, 54)
+		67:
+			right = Vector3(span - 10, 96, 68)
+			left = Vector3(-span + 10, 96, 68)
+			roll = .51
+			tilt = .26
+			left_basis = Basis(Vector3.UP, PI) * Basis(Vector3.BACK, .51) * Basis(Vector3.RIGHT, -.26)
+		73:
+			tilt = 1.31
+			right.y -= 25
+		76:
+			roll = -.18
+			tilt = .65
+			left_basis = Basis(Vector3.BACK, .27) * Basis(Vector3.RIGHT, 1.02)
+		78:
+			left = Vector3(-span + 19, 114, 95)
+		84:
+			right = Vector3(span + 13, 161, 67)
+			left = Vector3(-span - 13, 110, 57)
+			roll = .015
+			tilt = -.055
+			left_basis = Basis.IDENTITY
+		87:
+			right = Vector3(span + 13, 139, 61)
+			roll = .17
+			tilt = -.23
+	if race == 7 and weapon == 40:
 		left = Vector3(-span - 42, 135, 47)
 		left_basis = Basis.IDENTITY
 	rest = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, roll) * Basis(Vector3.RIGHT, tilt), right)
@@ -359,6 +447,73 @@ func idle(phase, moving):
 	set_hands(a, b)
 
 
+# Wind keys are absolute rest-space offsets. Delaying the tips relative to
+# each footfall keeps e.g. the fox ears, pauldrons and tail out of phase.
+func flow(phase, weight):
+	for channel in motion_parts:
+		var part = channel[0]
+		var sway = sin(phase * channel[1] - channel[2])
+		part.set_blend_shape_value(0, weight * (.5 - .5 * sway))
+		part.set_blend_shape_value(1, weight * (.5 + .5 * sway))
+
+
+# All translations are relative to the authored grip, in sculpt units.
+# Keep the loaded hand steady on a heavy haft, pumping the wrist for blades.
+func run_grip(a, phase, weight):
+	var swing = -cos(phase - .23)
+	var beat = sin(phase * 2. - .64)
+	var lag = -cos(phase - .63)
+	var offset = Vector3.ZERO
+	var angles = Vector3.ZERO
+	match weapon:
+		0, 33:
+			var long_blade = weapon == 33
+			var reach = 17. if long_blade else 26.
+			offset = Vector3(12, -19 + 9 * swing + 3 * beat, -29 + reach * swing)
+			angles = Vector3((-.57 if long_blade else -.81) + .36 * lag, -.07, -.27 + .08 * swing)
+		19, 34:
+			var mass = 1. if weapon == 34 else .76
+			offset = Vector3(2 * swing, 10 + 7 * mass + 4 * beat, -5 + 5 * swing)
+			angles = Vector3(.14 - .09 * mass + .06 * beat, -.095 * lag, -.19 * mass + .058 * swing)
+		43, 45:
+			offset = Vector3(6, 6 + 4 * beat, 4 + 11 * swing)
+			angles = Vector3((-.34 if weapon == 45 else .4) + .09 * lag, .07 * swing, -.06)
+		46:
+			offset = Vector3(7, -9 + 7 * beat, -7 + 21 * swing)
+			angles = Vector3(.27 * lag, .15, -.15)
+		47:
+			offset = Vector3(11, -5 + 4 * beat, -4 + 7 * swing)
+			angles = Vector3(.23 * lag, .06, -.37 + .09 * swing)
+		3, 37, 39:
+			var pitch = {3: .18, 37: -.16, 39: .4}[weapon]
+			offset = Vector3(4 + 6 * swing, 5 + 5 * beat, -5 + 8 * swing)
+			angles = Vector3(pitch + .11 * lag, .13 - .14 * swing, -.15 + .1 * lag)
+		17:
+			offset = Vector3(13, -21 + 6 * beat, -3 + 19 * swing)
+			angles = Vector3(1.02 + .085 * lag, .19 + .058 * swing, -.12)
+		18, 36:
+			offset = Vector3(16, -7 + 8 * swing, -18 + 18 * swing)
+			angles = Vector3((.29 if weapon == 18 else -.39) + .21 * lag, .29, -.25 - .07 * lag)
+		1, 35:
+			offset = Vector3(-6, -13 + 5 * beat, -8 + 14 * swing)
+			angles = Vector3((.59 if weapon == 35 else .42) + .095 * lag, -.13, -.22 + .036 * beat)
+		20:
+			offset = Vector3(-4 + 4 * swing, 6 + 3 * beat, -11 + 4 * swing)
+			angles = Vector3(.16 + .052 * beat, -.32 + .1 * lag, .14)
+		2, 38:
+			offset = Vector3(7, -6 + 10 * swing, -19 + 32 * swing)
+			angles = Vector3((-.84 if weapon == 38 else .32) + .5 * lag, .44, -.26)
+		40, 42, 44:
+			offset = Vector3(3, 4 + 9 * beat, 1 + 13 * swing)
+			angles = Vector3(.24 * lag, -.23 * swing, -.12 + .09 * beat)
+		41:
+			offset = Vector3(0, 17 + 14 * swing, 25 * swing)
+			angles = Vector3(-.34 * lag, 0., .07 * swing)
+	a.origin += offset * weight
+	a.basis = Basis.from_euler(angles * weight) * a.basis
+	return a
+
+
 func stride_pose(phase, weight, carry):
 	if race < 0 or hitting or wincing:
 		return
@@ -369,9 +524,24 @@ func stride_pose(phase, weight, carry):
 	var reach = [.82, .63, .79, .87, .95, 1.07, .72, .55][race]
 	breathe(Vector3(0, .95 * weight * sin(phase * 2.), 0))
 	emote(0., weight * .27)
-	var step = Vector3(0, 23, 67) * carry
-	var a = rest.translated(step)
-	var b = free.translated(-step)
+	var a = run_grip(rest, phase, weight)
+	var b = free.translated(Vector3(0, -23, -67) * carry)
+	if rig_id == 67:
+		b.origin += Vector3(-7 * weight, 7 * weight - 8 * swing, -12 * weight - 19 * swing)
+		b.basis = Basis(Vector3.RIGHT, .16 * weight - .32 * follow) * free.basis
+	elif weapon in TWIN:
+		b.origin += Vector3(-10 * weight, 11 * weight - 9 * swing, -23 * weight - 27 * swing)
+		var pitch = -.97 if weapon == 38 else -.31
+		b.basis = Basis.from_euler(Vector3(pitch * weight - .51 * follow, .41 * weight, .94 * weight)) * free.basis
+	elif joints.has("shield"):
+		b.origin += Vector3(-4, 11, 7) * weight
+		b.basis = Basis(Vector3.UP, -.16 * weight + .12 * follow) * free.basis
+	elif rig_id == 66:
+		b.origin += Vector3(0., 9. * weight, -26. * swing)
+	elif rig_id == 84:
+		b.basis = Basis(Vector3.RIGHT, .17 * follow)
+	elif race == 7 and not relaxed[-1]:
+		b.origin.y += 10. * follow
 	if relaxed[1]:
 		a = swing_hand(1, swing * reach, follow, 7. * absf(swing) + 6. * maxf(0., swing))
 	if relaxed[-1]:
@@ -422,6 +592,8 @@ func set_hands(a, b, draw = 0., after = -1., aim = 0.):
 		b = a.translated_local(Vector3(0, 4, 46))
 	if joints.has("shield"):
 		joints.shield.transform = b.translated_local(Vector3.BACK * 14.)
+	if joints.has("tool"):
+		joints.tool.transform = b
 	var release = Vector3.ZERO
 	if weapon in BOW or weapon == 20:
 		var crossbow = weapon == 20
@@ -441,8 +613,9 @@ func set_hands(a, b, draw = 0., after = -1., aim = 0.):
 		joints.ammo.transform = shaft
 		joints.ammo.visible = (crossbow or aim > .27) and after < 0.
 		release = shaft * Vector3(102, 0, 0)
-	arm(1, a)
-	arm(-1, b)
+	if race >= 0:
+		arm(1, a)
+		arm(-1, b)
 	return release
 
 
@@ -469,6 +642,11 @@ func action(rot, wrist, wind, cut, settle, draw, after, face, sample):
 		var plane = Basis(Vector3.BACK, -.29 * wind + .28 * cut)
 		a.basis = arc * plane * rest.basis
 		a.origin = rest.origin + Vector3(4 * wind, 56 * wind - 17 * cut, 14 * wind + 24 * cut)
+	elif rig_id == 84:
+		# Strike with the metal end of a shovel whose handle is above the hand.
+		a.origin = rest.origin + Vector3(3 * wind, 24 * wind + 14 * cut, -13 * wind + 22 * cut)
+		a.basis = Basis(Vector3.RIGHT, -1.64 * wind - .43 * cut) * rest.basis
+		b.origin.z -= 13. * cut
 	elif weapon in BOW:
 		a.basis = rest.basis.slerp(Basis(Vector3.UP, -PI * .5), face)
 		a.origin = rest.origin.lerp(Vector3(10, 169, 132), face)
@@ -495,6 +673,8 @@ func action(rot, wrist, wind, cut, settle, draw, after, face, sample):
 			end = Vector3(73, 112, 0)
 		elif weapon in TWIN:
 			end = Vector3(-22, 159, 0)
+		elif rig_id == 84:
+			end = Vector3.DOWN * 160.
 		elif weapon in [36, 18]:
 			end = Vector3(109, 100, 0)
 		return to_global(a * end)

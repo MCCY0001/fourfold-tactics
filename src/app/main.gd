@@ -53,7 +53,7 @@ var deployment = preload("res://src/ui/deployment.gd").new()
 var intro = preload("res://src/ui/duel_intro.gd").new()
 var down = Vector2.ZERO
 var pressed = -1
-var history = []
+var history = preload("res://src/ui/battle_log.gd").new()
 var n_ai = 0
 var ground_fx = ShaderMaterial.new()
 var mark_pixels = Image.create(9, 9, false, Image.FORMAT_RGBA8)
@@ -531,12 +531,11 @@ func start(number = 0, theme_id = -1, opening = false):
 	zoom_center = Vector3.ZERO
 	zoom_focus = Vector3.ZERO
 	pan_offset = Vector3.ZERO
-	feedback.empty_announced = false
-	feedback.empty_at = -10.
+	feedback.empty_turn = -1
 	impact_time = -5.
 	scenic = false
 	dragging_view = false
-	history = []
+	history.clear()
 	set_layout()
 	var rival = options[1]
 	g.reset(
@@ -740,6 +739,7 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 		return
 	var local = g.side == 0
 	var before = g.units[a].duplicate() if t == "hit" and g.units.has(a) else {}
+	var defender = g.units.get(z) if t == "hit" else null
 	var prev = focused
 	var previous_size = g.players[1 - g.side].hand.size() if t == "end" else 0
 	var resources = feedback.snapshot(g) if t != "end" else {}
@@ -752,6 +752,7 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 			return
 		tell("目标无效   ·   请查看高亮范围")
 		return
+	history.record(g, t, before, defender)
 	clear_focus()
 	until = 0
 	var speed = 0.46 if haste else 1.0
@@ -764,15 +765,12 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 		# Let the opponent banner clear before the first AI move.
 		wait = (feedback.OPPONENT_BANNER if g.side == 1 and g.winner < 0 else .64) * speed
 		tone(1)
-		tell(g.last, 1.25)
+		if not local and g.last.begins_with("手牌已满"):
+			tell(g.last, 1.25)
 	else:
 		feedback.settle()
 		feedback.update_resources(self, resources)
 	play_events(t, before, speed)
-	if t != "end":
-		history.push_front(("我方  " if local else "敌方  ") + g.last.trim_prefix("我方").trim_prefix("敌方"))
-		if history.size() > 3:
-			history.pop_back()
 	if g.winner >= 0:
 		wait = maxf(wait, 0.92 * (0.7 if haste else 1.))
 		tone(4 if g.winner == 0 else 5)
@@ -1116,7 +1114,14 @@ func _input(e):
 				settings_action(hud.button_at(e.position))
 		return
 	if screen == "battle" and not help and not confirm and g.winner < 0:
+		if e is InputEventKey and e.pressed and e.keycode == KEY_L:
+			history.offset = 0
+			return
 		if e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			if not scenic and history.panel.has_point(e.position):
+				if pressed < 0 and not dragging:
+					history.scroll(e.button_index == MOUSE_BUTTON_WHEEL_UP)
+				return
 			if pressed < 0 and not dragging and not scenic and hud.card_at(e.position) < 0 and hud.button_at(e.position) == "":
 				wheel_zoom(e)
 			return
@@ -1227,6 +1232,12 @@ func _input(e):
 			confirm = false
 		return
 	match action:
+		"log_older", "log_newer":
+			history.scroll(action == "log_older")
+			return
+		"log_latest":
+			history.offset = 0
+			return
 		"selected_terms":
 			hud.open_selected_terms()
 			return
@@ -1468,12 +1479,13 @@ func cue(task):
 	hud.life_change(e, 0.)
 	var healing = e.t == "heal"
 	var cl = "86ffae" if healing else "ff8566"
-	floats.append({"z": z, "time": tick, "text": ("+" if healing else "−") + str(e.dmg), "color": Color(cl)})
+	if e.get("source") != "疲劳":
+		floats.append({"z": z, "time": tick, "text": ("+" if healing else "−") + str(e.dmg), "color": Color(cl)})
 	if healing:
 		burst(p + Vector3.UP * .35, cl, 6)
 		return
 	impact.contact(self, task)
-	if e.get("source", "") != "":
+	if e.get("source", "") not in ["", "疲劳"]:
 		floats.append({"z": z, "time": tick, "text": e.source, "color": GOLD_FX, "label": true})
 	var building = e.unit.k in DB.BUILDINGS
 	var target = bodies.get(e.id)
@@ -1622,6 +1634,11 @@ func play_events(t, attacker, rate):
 					queue_spring(e, springs, hit_at, rate)
 				queue_cue(e, hit_at)
 				wait = maxf(wait, hit_at + (.31 if e.get("dead", false) else .183) * rate)
+	# The two draw events still play their individual health effects. Give
+	# them a single readable number, even when a healing spring also fired.
+	var fatigue = g.fatigue_loss()
+	if fatigue:
+		floats.append({"z": g.heroes[g.side].z, "time": tick, "text": "疲劳 −%d" % fatigue, "color": GOLD_FX, "label": true})
 	structure_motion(hit_at, rate)
 	impact.schedule(self, first_cue, first_film, rate)
 	advance_visuals()

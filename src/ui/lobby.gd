@@ -328,7 +328,8 @@ func setup():
 	wash(Rect2(76, 526, 318, 207), Color("07112200"), Color("071122"), true)
 	draw_rect(Rect2(76, 654, 318, 79), Color("071122bd"))
 	txt(spec.name, 93, 635, 32, CREAM)
-	txt(spec.skill, 205, 635, 21, GOLD)
+	skill_art(race, Vector2(211, 625), 21.)
+	txt(spec.skill, 243, 635, 21, GOLD)
 	paragraph(spec.desc, 93, 682, 284, 17, CREAM, 2)
 	for i in 8:
 		var r = Rect2(419 + (i % 2) * 111, 309 + int(i / 2) * 109, 101, 97)
@@ -1171,7 +1172,7 @@ func hero_room():
 	if not info_open:
 		dressing_room()
 	else:
-		art(200 + trying, Rect2(1052, 321, 80, 80))
+		skill_art(trying, Vector2(1092, 361), 40.)
 		txt(spec.skill, 1150, 353, 25, color)
 		txt("主动技能  ·  2 能量  ·  间隔 1 回合", 1150, 389, 18, MUTED)
 		var split = spec.desc.length() if spec.desc.length() <= 24 else 16

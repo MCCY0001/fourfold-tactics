@@ -119,8 +119,51 @@ func check_controls():
 	m._process(.1)
 	var said = m.feedback.empty_at
 	m._process(3.)
-	check(m.feedback.empty_announced and said == m.feedback.empty_at, "empty deck speaks once")
+	check(m.feedback.empty_turn == g.turn and said == m.feedback.empty_at, "one warning per turn")
 	check(h.card_rect(0).size.y > h.card_rect(0).size.x and h.card_rect(0).position.y > m.feedback.STRIP.end.y + 13, "portrait hand")
+
+
+func check_history():
+	m.start(67, 0)
+	m._process(2.)
+	var g = m.g
+	var record = m.history
+	check(record.entries.is_empty(), "clear old battle history")
+	var enemy = g.spawn(4, 1, 38)
+	m.sync()
+	m.command("hit", 37, 70)
+	check(record.entries.is_empty(), "ignore invalid attacks")
+	m.wait = 0.
+	m.command("hit", 37, 38)
+	var row = record.entries.back()
+	check(row.actor.side == 0 and row.target.name == "盾兵" and row.delta == -1, "attacker and target")
+	pass_turn()
+	m.wait = 0.
+	m.command("hit", 38, 37)
+	row = record.entries.back()
+	check(row.side == 1 and row.actor.name == "盾兵" and row.target.side == 0 and row.delta == -2, "enemy attack")
+	enemy.shield = true
+	g.players[0].pile = [4, 5]
+	pass_turn()
+	check(m.feedback.fatigue == 0 and m.feedback.empty_turn == g.turn, "last draw does not hurt")
+	m.wait = 0.
+	m.command("hit", 37, 38)
+	check(record.entries.back().delta == 0 and record.entries.back().verb == "攻击", "blocked hit")
+	for amount in [3, 7]:
+		pass_turn()
+		check(m.feedback.empty_turn == -1, "no warning for opponent")
+		pass_turn()
+		check(m.feedback.fatigue == amount and m.feedback.empty_turn == g.turn, "fatigue sum per turn")
+		check(record.entries.back().delta == -amount and record.entries.back().side == 0, "one fatigue row")
+	pass_turn()
+	g.heroes[0].hp = 2
+	pass_turn()
+	check(g.winner == 1 and g.fatigue_loss() == 2 and record.entries.back().delta == -2, "lethal fatigue cap")
+	m.start(67, 0)
+	for k in m.DB.WEAPONS:
+		var preview = m.deployment.miniature(m, k)
+		check(preview.joints.has("grip") and preview.transform.is_finite() and preview.basis.x.length() < .01, "3D drag preview")
+		preview.free()
 
 
 func run():
@@ -235,6 +278,8 @@ func run():
 	)
 	m._process(1.)
 	check(h.visible_life(hero) == hero.hp, "fatigue final life")
+	check(m.history.entries.size() == 3 and m.history.entries[1].delta == 2, "two heals and fatigue")
+	check_history()
 	check_controls()
 	print("FEEDBACK_OK " if failures == 0 else "FAIL feedback ", count, " ERRORS ", failures)
 	quit(int(failures > 0))

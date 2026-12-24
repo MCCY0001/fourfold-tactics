@@ -293,6 +293,9 @@ static func sample(artist, film, u):
 			weight * ((-.04 if heavy else -.19) + (.04 if heavy else .121) * cos(phase - .54))
 		)
 		artist.turn(mesh, "skull", Vector3.BACK, weight * (.053 * cos(phase * 2. - .53) - lean))
+	if mesh.has_meta("sculpt"):
+		var motion = maxf(weight, minf(.45, absf(pivot_step) * .29))
+		mesh.get_meta("sculpt").flow(stride * TAU + pivot_step, motion)
 	if turning and absf(pivot_step) > .0001 and mesh.has_meta("sculpt"):
 		var twist = clampf(pivot_step * .56, -1., 1.)
 		var figure = mesh.get_meta("sculpt")

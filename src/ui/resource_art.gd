@@ -1,0 +1,206 @@
+extends RefCounted
+## The life globe shares the combat HUD's health timeline and hit particles.
+const Metal = preload("res://src/ui/ornaments.gd")
+const CENTER = Vector2(800, 630)
+const R = 44.
+const GLASS = Rect2(CENTER - Vector2.ONE * R, Vector2.ONE * R * 2.)
+const STRIP = Rect2(364, 620, 872, 54)
+var blood = GradientTexture2D.new()
+
+
+func _init():
+	var gradient = Gradient.new()
+	gradient.offsets = PackedFloat32Array([0., .38, .69, .9, 1.])
+	gradient.colors = PackedColorArray([
+		Color("ff7540"), Color("ff2935"), Color("ce0839"), Color("880829"), Color("410e27")
+	])
+	blood.gradient = gradient
+	blood.fill = GradientTexture2D.FILL_RADIAL
+	blood.fill_from = Vector2(.47, .67)
+	blood.fill_to = Vector2(1.08, .67)
+	blood.width = 128
+	blood.height = 128
+
+
+static func contains(p):
+	return STRIP.has_point(p) or p.distance_to(CENTER) <= 54.
+
+
+static func facet(h, points, colors):
+	h.draw_polygon(PackedVector2Array(points), PackedColorArray(colors))
+
+
+static func socket(h, side):
+	# The two enamel wings taper into the raised boss.
+	var points = PackedVector2Array()
+	for v in [Vector2(0, 0), Vector2(28, -28), Vector2(321, -28), Vector2(370, -41),
+		Vector2(434, -21), Vector2(434, 19), Vector2(359, 27), Vector2(30, 27)]:
+		points.append(Vector2(800 + (436 - v.x) * side, 647 + v.y))
+	h.draw_colored_polygon(points, Color("0c1427"))
+	points.append(points[0])
+	h.draw_polyline(points, Color("1b101e"), 7., true)
+	h.draw_polyline(points, Color("bb7a3d"), 3., true)
+	h.draw_polyline(points.slice(0, 5), Metal.LIGHT, 1.5, true)
+	var x = 800 + side * 401
+	h.draw_line(Vector2(x, 625), Vector2(800 + side * 66, 625), Color("3a485b"), 1.)
+	for i in 3:
+		var a = Vector2(800 + side * (43 - 3 * i), 617 + i * 14)
+		var b = a + Vector2(side * (57 - i * 9), -15 + i * 4)
+		var c = a + Vector2(side * 14, 15)
+		var d = a + Vector2(0, 20)
+		facet(h, [a, b, c, d], [Metal.LIGHT, h.GOLD, Metal.BRASS, Metal.OXIDE])
+		facet(h, [a, b, c], [Color("824228"), Metal.LIGHT, Color("edab44")])
+		h.draw_line(a, b, Color("fff2b4"), 1.5, true)
+
+
+static func crystal(h, p, size, light, forecast):
+	var axis = Vector2(size, 0)
+	var tip = Vector2(0, 16)
+	var a = p - tip
+	var b = p + axis - tip * .31
+	var c = p + axis + tip * .28
+	var d = p + tip
+	var e = p - axis + tip * .28
+	var f = p - axis - tip * .31
+	var v = p - axis * .26 - tip * .14
+	var rim = PackedVector2Array([a, b, c, d, e, f, a])
+	h.draw_polyline(rim, Metal.INSET, 4., true)
+	var dark = Color("101c36").lerp(Color("142a9c"), light)
+	var mid = Color("253954").lerp(Color("1685ff"), light)
+	var cyan = Color("405372").lerp(Color("38dfff"), light)
+	var shine = Color("536487").lerp(Color("ebffff"), light)
+	facet(h, [f, a, v], [cyan, shine, shine])
+	facet(h, [a, b, v], [shine, mid, cyan])
+	facet(h, [b, c, v], [dark, mid, shine])
+	facet(h, [v, c, d], [mid, dark, cyan])
+	facet(h, [e, v, d], [cyan, dark, shine])
+	facet(h, [f, v, e], [shine, mid, dark])
+	h.draw_polyline(rim, cyan, 1., true)
+	if forecast:
+		h.draw_colored_polygon(rim.slice(0, 6), Color(1., 1., 1., .24))
+		h.draw_polyline(rim, Color(Color.WHITE, .8 + .2 * sin(h.m.tick * 7.)), 2., true)
+
+
+static func feather(h, p, light):
+	var gold = Color("586176").lerp(Color("ffb922"), light)
+	var pale = Color("737887").lerp(Color("fff8b0"), light)
+	var red = Color("212d44").lerp(Color("b83b0b"), light)
+	for i in 2:
+		var q = p + Vector2(i * 13 - 8, 0)
+		var a = q + Vector2(-14, -16)
+		var b = q + Vector2(11, 0)
+		var c = q + Vector2(-14, 16)
+		var d = q - Vector2(6, 0)
+		h.draw_polyline(PackedVector2Array([a, b, c, d, a]), Metal.INSET, 4., true)
+		facet(h, [a, b, d], [pale, gold, gold])
+		facet(h, [d, b, c], [red, gold, red])
+		h.draw_line(a, b, pale, 1.6, true)
+		h.draw_line(c, b, gold, 1., true)
+		h.draw_line(d, b, pale, 1., true)
+
+
+static func meter(h, id, value, capacity, forecast = 0):
+	var energy = id == 0
+	var x = 513. if energy else 1087.
+	var color = h.BLUE if energy else h.GOLD
+	var text = "%d / %d" % [value, capacity] if capacity else "—"
+	h.mid(text, 640 if energy else 878, 655, 82, 21, color)
+	if capacity <= 0:
+		return
+	var pitch = minf(240. / capacity, 32. if energy else 56.)
+	for i in capacity:
+		var light = h.m.feedback.brightness(id, i, value, h.m.tick)
+		var p = Vector2(x + (i - (capacity - 1) * .5) * pitch, 647)
+		var glow = sin(PI * light)
+		h.draw_texture_rect(h.shadow_map, Rect2(p - Vector2(25, 25), Vector2(50, 50)), false, Color(color, .28 * light + .62 * glow))
+		p.y -= 3. * glow
+		if energy:
+			crystal(h, p, minf(11., pitch * .39), light, i < value and i >= value - forecast)
+		else:
+			feather(h, p, light)
+		# Keep a nondegenerate facet while fading out at subpixel sizes.
+		if glow > .05:
+			h.jewel(p, maxf(2., 5. * glow), Color(Color.WHITE, glow))
+
+
+static func surface(ratio):
+	return R * (1. - 2. * clampf(ratio, 0., 1.))
+
+
+func liquid(h, ratio, shade, phase):
+	if ratio < .001:
+		return
+	ratio = 1. if ratio > .999 else ratio
+	var y = surface(ratio)
+	var x = sqrt(maxf(0., R * R - y * y))
+	var angle = asin(y / R)
+	var outline = PackedVector2Array()
+	var wave = PackedVector2Array()
+	var uv = PackedVector2Array()
+	for i in (64 if ratio == 1. else 65):
+		var p = R * Vector2.from_angle(lerpf(angle, PI - angle, i / 64.))
+		outline.append(CENTER + p)
+		uv.append(Vector2(.5, .5) + p / (2. * R))
+	if ratio < 1.:
+		wave.append(outline[-1])
+		for i in range(1, 32):
+			var t = i / 32.
+			var bend = (1.3 * sin(t * 9. + phase) + .85 * sin(t * 16. - phase)) * sin(PI * t)
+			var p = Vector2(lerpf(-x, x, t), y + bend * x * x / (R * R))
+			outline.append(CENTER + p)
+			uv.append(Vector2(.5, .5) + p / (2. * R))
+			wave.append(CENTER + p)
+		wave.append(outline[0])
+	h.draw_polygon(outline, PackedColorArray([shade]), uv, blood if shade == Color.WHITE else null)
+	if wave.size():
+		h.draw_polyline(wave, Color("ffc590") if shade == Color.WHITE else shade, 1.65, true)
+
+
+func globe(h):
+	var hero = h.g.heroes[0]
+	var cap = h.g.maxhp(hero)
+	var current = h.visible_life(hero)
+	var sample = Vector2(current, current)
+	var pulse = 0.
+	var fx = h.vitals.get(hero.id)
+	if fx:
+		var elapsed = (h.m.tick - fx.born) / fx.speed
+		sample = h.life_sample(fx, h.m.tick)
+		pulse = (1. - smoothstep(.03, .4, elapsed)) * h.m.profile.flash
+	var phase = h.m.tick * 3. if h.m.animals else 0.
+	var edge = Color("ffd171")
+	if current > 0 and current * 4 <= cap:
+		edge = edge.lerp(Color("ff3c21"), .5 + .35 * h.m.profile.flash * sin(phase * 1.7))
+	var flash = Color("7affb4") if fx and fx.healing else Color("ff9964")
+	h.draw_texture_rect(h.shadow_map, GLASS.grow(39.), false, Color(flash, .28 + .68 * pulse))
+	h.draw_circle(CENTER + Vector2.DOWN * 2., 55., Metal.INSET, true, -1., true)
+	h.draw_circle(CENTER, 53., edge.darkened(.41), true, -1., true)
+	h.draw_arc(CENTER, 51., PI * .93, TAU, 80, Metal.LIGHT, 3.5, true)
+	h.draw_circle(CENTER, 49., Color("341628"), true, -1., true)
+	h.draw_arc(CENTER, 46., 0., TAU, 96, edge.lerp(flash, pulse), 2., true)
+	h.draw_circle(CENTER, R, Color("170f26"))
+	h.draw_texture_rect(h.shadow_map, GLASS, false, Color("a728476a"))
+	if sample.y > sample.x:
+		liquid(h, sample.y / cap, Color("ffad3c"), phase)
+	liquid(h, sample.x / cap, Color.WHITE, phase)
+	if sample.x > sample.y:
+		var y = surface(sample.x / cap)
+		var x = sqrt(maxf(0., R * R - y * y))
+		h.draw_line(CENTER + Vector2(-x, y), CENTER + Vector2(x, y), Color("74ffd2"), 3., true)
+	h.draw_arc(CENTER, 42., 0., TAU, 96, Color("2b081970"), 4., true)
+	h.draw_arc(CENTER, 39., 3.55, 4.74, 28, Color("ffadb565"), 4.5, true)
+	h.draw_arc(CENTER, 39., 3.77, 4.27, 20, Color("fffde4eb"), 2.7, true)
+	h.draw_arc(CENTER, 39., .36, 1.34, 20, Color("ff976888"), 2., true)
+	for side in [-1, 1]:
+		Metal.stud(h, CENTER + Vector2(50 * side, 0), 5., edge)
+	h.jewel(CENTER - Vector2(0, 51), 7., edge)
+	for burst in h.bursts:
+		if burst.unit.id == hero.id:
+			h.draw_chips(burst, GLASS, true, cap, true)
+	# Keep the numerals on top of every impact spark.
+	var p = CENTER + Vector2(0, 3)
+	h.draw_line(p + Vector2(-23, 5), p + Vector2(23, 5), Color("ffd991"), 1.4, true)
+	for info in [[str(current), 33, p, Color.WHITE], [str(cap), 17, p + Vector2(0, 24), Color("fff1ce")]]:
+		var at = info[2] - Vector2(h.bold.get_string_size(info[0], HORIZONTAL_ALIGNMENT_LEFT, -1, info[1]).x * .5, 0)
+		h.draw_string_outline(h.bold, at, info[0], HORIZONTAL_ALIGNMENT_LEFT, -1, info[1], 5, Color("21091c"))
+		h.draw_string(h.bold, at, info[0], HORIZONTAL_ALIGNMENT_LEFT, -1, info[1], info[3])

@@ -195,6 +195,16 @@ func draw_card(s):
 			last = "手牌已满 · 弃置 " + C[k].n
 
 
+# An empty pile can cause two distinct hits on one turn. Sum actual
+# losses, including any lethal hit capped by the hero's remaining life.
+func fatigue_loss():
+	var loss = 0
+	for e in events:
+		if e.t == "hit" and e.source == "疲劳" and e.id == heroes[side].id:
+			loss += e.dmg
+	return loss
+
+
 func start_turn(s):
 	side = s
 	field_start(s)
@@ -224,7 +234,7 @@ func start_turn(s):
 					heal(v, 2, u.id)
 				if u.k == 29 and v.s != s:
 					active_structures[u.id] = true
-					hit(z, 2)
+					hit(z, 2, false, "", u.k)
 					if winner >= 0:
 						last = "雷纹碑击败英雄"
 						return
@@ -439,7 +449,7 @@ func bomb_preview(k, z):
 	return dmg
 
 
-func hit(z, dmg, pure = false, source = ""):
+func hit(z, dmg, pure = false, source = "", source_card = -1):
 	if not units.has(z) or winner >= 0:
 		return
 	var v = units[z]
@@ -488,6 +498,8 @@ func hit(z, dmg, pure = false, source = ""):
 			"dead": v.hp == 0
 		}
 	)
+	if source_card >= 0:
+		events.back().source_card = source_card
 	if v.hp == 0:
 		units.erase(z)
 		if v.k == 12:
@@ -811,7 +823,7 @@ func push(u, origin):
 			if altar.s != u.s and altar.k == 81 and not altar.proc:
 				active_structures[altar.id] = true
 				altar.proc = true
-				hit(z, 2)
+				hit(z, 2, false, "", altar.k)
 				break
 
 
@@ -831,7 +843,7 @@ func move_to(u, z, route, forced = false, returning = false):
 		traps.erase(z)
 		if k == 14:
 			u.ap = 0
-		hit(z, C[k].atk)
+		hit(z, C[k].atk, false, "", k)
 	if u.hp > 0 and z in ice and ice[z].s != u.s and u.k not in FLY:
 		if forced:
 			u.slow = maxi(u.slow, 1)

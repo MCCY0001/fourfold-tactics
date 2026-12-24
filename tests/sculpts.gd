@@ -32,6 +32,8 @@ func check_hands(f):
 		return
 	expect(j.palm1.position.distance_to(j.grip.position) < .001, "primary grip")
 	expect(j.palm1.basis.y.dot(j.grip.basis.y) > .999, "shaft axis")
+	if j.has("tool"):
+		expect(j.tool.position.distance_to(j["palm-1"].position) < .001, "off-hand tool")
 	if f.weapon in f.HEAVY:
 		expect((j.grip.transform * (Vector3.DOWN * f.support)).distance_to(j["palm-1"].position) < .001, "haft")
 	if f.weapon in f.TWIN:
@@ -48,6 +50,8 @@ func exercise(mode):
 	var f = room.figure
 	var j = f.joints
 	expect(room.model.multimesh.visible_instance_count == 0 and j.has("torso"), "visible sculpt")
+	if mode == 1:
+		expect(not f.motion_parts.is_empty(), "secondary motion")
 	var stand = {}
 	for label in j:
 		stand[label] = j[label].transform
@@ -56,6 +60,13 @@ func exercise(mode):
 	for t in [0., .13, .28, .48, .63, .89, 1.]:
 		room.at = t
 		room.sample()
+		if mode == 1 and t in [.48, 1.]:
+			for entry in f.motion_parts:
+				var part = entry[0]
+				var weight = part.get_blend_shape_value(0) + part.get_blend_shape_value(1)
+				expect(weight > .9 if t < 1. else is_zero_approx(weight), "wind weight")
+			if t < 1. and f.race >= 0 and f.weapon >= 0:
+				expect(not f.rest.basis.is_equal_approx(j.grip.basis), "weapon running angle")
 		for label in j:
 			expect(j[label].transform.is_finite(), label)
 			if mode == 2 and t == 1.:
@@ -148,12 +159,22 @@ func run():
 		exercise(5)
 		for w in [-1] + Cards.WEAPONS:
 			room.gear = w
-			for mode in [2, 6, 7]:
+			for mode in [1, 2, 5, 6, 7]:
 				exercise(mode)
 	expect(count == 288, "wardrobe")
 	for i in 25:
 		room.choose("select" + str(i + 8))
 		expect(room.figure.rig_id == (Cards.ARMY + [88])[i], "troop")
+		var f = room.figure
+		var k = f.rig_id
+		if f.race >= 0:
+			expect(f.joints.grip.get_child_count() == 1, "one troop prop")
+			expect(f.joints.grip.get_child(0).mesh == f.library("u%d" % k)["body.grip"], "card-specific gear")
+			expect(f.joints.has("shield") == (k in [4, 42, 46, 78]), "shield")
+			expect(f.joints.has("tool") == (k in [47, 84]), "nail or lantern")
+			expect(f.joints.has("tail") == (k == 73), "fox tail")
+			expect(f.joints.has("second") == (k in [67, 76]), "paired weapons")
+			expect(f.joints.has("skiff") == (k == 87), "ferryman")
 		for action in 3:
 			exercise(action)
 	room.free()
