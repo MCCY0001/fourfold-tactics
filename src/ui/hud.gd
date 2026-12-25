@@ -23,6 +23,7 @@ var g
 var mouse = Vector2.ZERO
 var buttons = {}
 var rules = preload("res://src/ui/card_rules.gd").new()
+var library = preload("res://src/ui/encyclopedia.gd").new()
 var indicator = preload("res://src/ui/action_indicator.gd").new()
 var bold = FontVariation.new()
 
@@ -38,6 +39,8 @@ func _ready():
 	for bar in [gallery_filter, deck_filter]:
 		add_child(bar)
 		bar.setup(bold)
+	gallery_filter.position.y = 173
+	library.setup(self)
 	gallery_filter.changed.connect(reset_gallery)
 	deck_filter.changed.connect(func(): editor_start = 0)
 
@@ -51,7 +54,11 @@ func reset_gallery():
 
 func active_filter():
 	if m.book:
-		return gallery_filter if artwork < 0 else null
+		if artwork >= 0:
+			return null
+		if library.page == library.TERMS:
+			return library.search
+		return gallery_filter if library.page == library.CARDS else null
 	if m.screen == "menu" and section_is_editor():
 		return deck_filter
 	return null
@@ -222,7 +229,7 @@ func _draw():
 		mouse = m.drag_position
 	g = m.g
 	var filters = active_filter()
-	for bar in [gallery_filter, deck_filter]:
+	for bar in [gallery_filter, deck_filter, library.search]:
 		bar.visible = bar == filters
 		if not bar.visible:
 			bar.menu = ""
@@ -235,8 +242,7 @@ func _draw():
 			source_art(artwork, panel, 1.)
 			mid(C[artwork].n + "    ·    点击收起", 450, 875, 700, 22, CREAM)
 		else:
-			gallery()
-			gallery_filter.overlay(self)
+			library.draw(self)
 		return
 	if m.screen == "menu":
 		menu()
@@ -438,7 +444,7 @@ func draw_preview():
 	var caption = H.ALL[u.race].skill if hero else D.type_line(k)
 	if u and u.phantom:
 		caption = "兵种 · 幽魂族"
-		description = D.KEYWORDS["幻魂"]
+		description = D.REFERENCE["幻魂"]
 	if u:
 		var effects = status_labels(u)
 		if not effects.is_empty():
@@ -1237,12 +1243,26 @@ func short_stats(k):
 	return "攻%d 血%d 距%d" % [d.atk, d.hp, d.r] if d.atk > 0 else "生命 " + str(d.hp)
 
 
+func book_back():
+	var close = library.detail < 0
+	library.back()
+	rules.ready([], m.tick)
+	gallery_terms = -1
+	if close:
+		m.book = false
+
+
 func book_click(pos):
 	var id = button_at(pos)
-	if gallery_filter.handle(id):
+	if library.page == library.CARDS and gallery_filter.handle(id):
 		return
 	if id == "back":
-		m.book = false
+		book_back()
+	elif library.select(id):
+		gallery_terms = -1
+		rules.ready([], m.tick)
+	elif library.page != library.CARDS:
+		return
 	elif id == "artwork":
 		artwork = m.entry
 	elif id == "mechanics":
@@ -1266,26 +1286,23 @@ func book_click(pos):
 
 
 func gallery():
-	playmat()
 	# Recess the folio leaves to keep the art clear of the binding.
-	box(Rect2(34, 195, 1061, 635), Color("131721cc"), EDGE)
+	box(Rect2(34, 234, 1061, 596), Color("131721cc"), EDGE)
 	for i in 6:
 		var p = Vector2(1104, 243 + i * 104)
 		draw_line(p - Vector2(19, 0), p + Vector2(18, 0), Metal.INSET, 10)
 		draw_line(p - Vector2(19, 2), p + Vector2(18, -2), EDGE, 5)
 		draw_line(p - Vector2(19, 4), p + Vector2(18, -4), GOLD, 1)
-	txt("卡 牌 图 鉴", 55, 95, 38, GOLD)
-	btn("back", Rect2(1398, 47, 152, 55), "返回   Esc", false, true, 19)
 	for j in 5:
 		btn(
 			"tab" + str(j),
-			Rect2(377 + j * 151, 52, 137, 55),
+			Rect2(55 + j * 166, 110, 154, 51),
 			D.CATEGORIES[j] if j == 0 else "%s %d" % [D.CATEGORIES[j], D.GROUPS[j - 1].size()],
 			j == m.group,
 			true,
 			20
 		)
-	btn("resetbook", Rect2(1152, 47, 158, 55), "清空筛选", false, true, 19)
+	btn("resetbook", Rect2(923, 110, 154, 51), "清空筛选", false, true, 19)
 	gallery_filter.bar(self)
 	var cards = gallery_filter.cards(m.group)
 	if gallery_start >= cards.size():
@@ -1302,7 +1319,7 @@ func gallery():
 	var inspected = -1
 	for j in view.size():
 		var k = view[j]
-		var r = Rect2(54 + j % 6 * 176, 207 + int(j / 6) * 211, 151, 188)
+		var r = Rect2(57 + j % 6 * 176, 243 + int(j / 6) * 195, 145, 181)
 		buttons["item" + str(k)] = r
 		if r.has_point(mouse):
 			active = k
@@ -1313,7 +1330,7 @@ func gallery():
 	btn("pgnext", Rect2(614, 836, 65, 45), "›", false, gallery_start + 18 < cards.size(), 26)
 	var d = C[active]
 	var col = frame_color(active)
-	box(Rect2(1114, 134, 436, 737), Color("101c30fa"), col.darkened(.24))
+	box(Rect2(1114, 112, 436, 759), Color("101c30fa"), col.darkened(.24))
 	buttons["artwork"] = Rect2(1200, 171, 264, 377) if active in D.CARD_KEYWORDS else Rect2(1180, 174, 304, 434)
 	full_card(active, buttons.artwork, true, 1., true)
 	mid(D.type_line(active), 1114, buttons.artwork.end.y + 39, 436, 20, GOLD)
@@ -1724,11 +1741,11 @@ func status_labels(u):
 	if u.shatter:
 		ls.append("破阵")
 	if u.charge:
-		ls.append("突破后可移动")
+		ls.append("击败目标可移动")
 	if u.slow:
 		ls.append("迟缓 −%d" % u.slow)
 	if g.can_return(u):
-		ls.append("回影")
+		ls.append("可返回残影")
 	return ls
 
 

@@ -82,7 +82,7 @@ func record(g, command, attacker, defender):
 				if command in ["walk", "step", "return"]:
 					var mover = unit_by_id(g, e.id)
 					if mover:
-						var verb = "回影" if command == "return" else "移动"
+						var verb = "返回残影" if command == "return" else "移动"
 						add(g, unit_label(mover), verb, {"name": "%d 格" % e.path.size()})
 	for e in g.events:
 		if e.t not in ["hit", "heal"]:

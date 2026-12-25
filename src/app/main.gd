@@ -1053,7 +1053,7 @@ func system_back():
 	if bar != null and bar.dismiss():
 		return
 	if book:
-		book = false
+		hud.book_back()
 	elif hud.controls_open or confirm or battle_settings:
 		cancel()
 	elif screen == "menu":
@@ -1286,14 +1286,14 @@ func _input(e):
 		return
 	if book:
 		if e is InputEventKey and e.pressed and (e.keycode == KEY_ESCAPE or (screen == "menu" and e.keycode == KEY_C)):
-			book = false
+			hud.book_back()
 		elif e is InputEventKey and e.pressed and e.keycode in [KEY_LEFT, KEY_RIGHT]:
 			var arrow = "pgnext" if e.keycode == KEY_RIGHT else "pgprev"
 			if arrow in hud.buttons:
 				hud.book_click(hud.buttons[arrow].get_center())
 		elif e is InputEventMouseButton and e.pressed:
 			if e.button_index == MOUSE_BUTTON_RIGHT:
-				book = false
+				hud.book_back()
 			elif e.button_index == MOUSE_BUTTON_LEFT:
 				hud.book_click(e.position)
 		return

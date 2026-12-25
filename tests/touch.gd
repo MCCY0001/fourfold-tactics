@@ -45,6 +45,64 @@ func inspect(pos):
 	finger(pos, false)
 
 
+func inspect_library(hud):
+	var library = hud.library
+	expect(library.matches.size() == 27, "blank query lists all mechanics and reference entries")
+	var visible_words = []
+	for row in library.SECTIONS.values():
+		visible_words.append_array(row)
+	expect(visible_words.size() == library.matches.size(), "all terms have a visible slot")
+	for word in library.matches:
+		var cards = library.related[word]
+		expect(word in visible_words and library.meaning(word) != "", "dictionary entry: " + word)
+		expect(cards.size() > 0 and cards.size() <= 6, "related cards fit: " + word)
+		if word in hud.D.KEYWORDS:
+			var sample = library.EXAMPLES[word]
+			expect(hud.bold.get_string_size(sample, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x <= 785, "example fits: " + word)
+		expect(hud.rules.lines(library.meaning(word), 785, 28).size() <= 3, "definition fits: " + word)
+	hud.activate("book")
+	expect(game.book and hud.active_filter() == hud.gallery_filter, "open card gallery by default")
+	hud.gallery_filter.costs = [2, 3]
+	game.group = 2
+	game.entry = 79
+	var pos = Vector2(210, 120)
+	var box = Rect2(100, 80, 230, 80)
+	hud.buttons = {"tab_book_1": box}
+	tap(pos)
+	expect(hud.active_filter() == library.search, "touch opens dictionary")
+	library.search.text = "回影"
+	library.search.text_changed.emit(library.search.text)
+	expect(library.term == "残影" and library.examples().size() == 3 and 75 not in library.examples(), "return alias")
+	library.search.text = "留影"
+	library.search.text_changed.emit(library.search.text)
+	expect(library.term == "残影" and 75 in library.examples(), "leave alias")
+	hud.buttons = {"example_72": box}
+	tap(pos)
+	expect(library.detail == 72, "open related card")
+	game.system_back()
+	expect(game.book and library.detail == -1 and library.term == "残影" and library.search.text == "留影", "return to word")
+	library.search.text = "不存在"
+	library.search.text_changed.emit(library.search.text)
+	expect(library.term.is_empty() and library.examples().is_empty(), "no dictionary results")
+	hud.buttons = {"clear_terms": box}
+	tap(pos)
+	expect(library.matches.size() == 27, "clearing shows all terms")
+	hud.buttons = {"tab_book_2": box}
+	tap(pos)
+	expect(library.page == library.BASICS and hud.active_filter() == null, "no keyboard in guide")
+	hud.buttons = {"lesson_5": box}
+	tap(pos)
+	expect(library.lesson == 5, "select a lesson")
+	hud.buttons = {"tab_book_0": box}
+	tap(pos)
+	expect(game.group == 2 and game.entry == 79 and hud.gallery_filter.costs == [2, 3], "preserve gallery")
+	game.group = 0
+	hud.gallery_filter.reset()
+	game.entry = 0
+	game.system_back()
+	expect(not game.book and hud.section == "home", "return to home")
+
+
 func inspect_lists(hud):
 	game.lobby()
 	hud.go("editor")
@@ -95,6 +153,7 @@ func run():
 	game.set_process(false)
 	await process_frame
 	var hud = game.hud
+	inspect_library(hud)
 	hud.buttons = {"modes": Rect2(110, 320, 360, 62)}
 	tap(Vector2(232, 360))
 	expect(hud.section == "setup", "touch opens combined battle setup")
@@ -211,9 +270,14 @@ func run():
 	expect(enemy.hp == old_hp - 4 and game.g.heroes[0].ap == old_ap - 1, "tap attacks exactly once")
 	game._process(1.)
 	expect(hud.durability(hud.equipped(0)) == "3/4" and hud.D.insignia(0)[1] == "4", "remaining vs printed durability")
-	game.book = true
+	game.battle_settings = true
+	game.settings_action("book")
+	expect(hud.library.page == hud.library.CARDS, "battle shortcut goes to cards")
+	hud.library.select("tab_book_1")
 	game.system_back()
-	expect(not game.book and not game.confirm, "close gallery")
+	expect(not game.book and game.battle_settings and not game.confirm, "back to battle settings")
+	game.system_back()
+	expect(not game.battle_settings, "resume after reading")
 	game.system_back()
 	expect(game.confirm, "confirm leaving")
 	game.system_back()

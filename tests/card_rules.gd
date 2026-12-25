@@ -23,7 +23,7 @@ func check_text(k):
 	for i in range(1, parts.size(), 2):
 		check(parts[i].get_slice(" ", 0) in D.KEYWORDS or parts[i] in D.TIMINGS, parts[i])
 	# Preview with an energy warning, selected card, gallery, redraw, AI and deck editor.
-	for spec in [[384,135,18], [304,92,15], [378,174,18], [276,125,18], [296,78,18], [865,54,18]]:
+	for spec in [[384,135,18], [304,92,15], [378,174,18], [276,125,18], [296,78,18], [865,54,18], [466,207,25]]:
 		var size = rules.fit(text, Vector2(spec[0], spec[1]), spec[2])
 		var rows = rules.lines(text, spec[0], size)
 		var result = ""
@@ -108,8 +108,19 @@ func check_search():
 	bar.setup(rules.emphasis)
 	for term in D.KEYWORDS:
 		bar.search(term)
-		var expected = D.LIST.filter(func(k): return term in D.CARD_KEYWORDS.get(k, []))
+		var expected = D.LIST.filter(func(k): return (term in D.CARD_KEYWORDS.get(k, []) or
+			(term == "斜走" and k in Battle.FLY)))
 		check(bar.cards(0) == expected, term + " filter")
+	var aliases = {
+		"回影": [71, 72, 76], "留影": [71, 72, 75, 76], "陷阱": [13, 14],
+		"突破": [65, 66, 69, 70], "机械": [32, 50, 51, 52], "幻魂": [88],
+		"入场": [46, 47, 60, 78, 81], "击退": [79, 80, 82], "瞬移": [22, 71, 72, 75]
+	}
+	for alias in aliases:
+		bar.search(alias)
+		var found = bar.cards(0).duplicate()
+		found.sort()
+		check(found == aliases[alias], [alias, found])
 	bar.search("背水冲锋")
 	check(bar.cards(0) == [70], "full title remains searchable")
 	bar.search("连攻 攻击后")
@@ -118,12 +129,19 @@ func check_search():
 
 
 func _init():
-	check(D.KEYWORDS.size() == 28, "28 terms")
+	check(D.KEYWORDS.size() == 21, "21 automatic terms")
 	for term in D.KEYWORDS:
 		check(not D.KEYWORDS[term].is_empty() and D.CARD_KEYWORDS.values().any(func(a): return term in a), term)
 	for k in D.LIST + [D.CRYSTAL]:
 		check_text(k)
-	check(D.CARD_KEYWORDS[46] == ["入场", "圣盾", "结阵"], "unique, ordered")
+	check(D.CARD_KEYWORDS[46] == ["圣盾", "结阵"], "timing has no note")
+	check(D.CARD_KEYWORDS[71] == ["残影"] and D.CARD_KEYWORDS[72] == ["残影"], "one shadow")
+	check(D.CARD_KEYWORDS[75] == ["残影", "夹击"] and 75 not in D.RETURN_CARDS, "no implied return")
+	check(not D.CARD_KEYWORDS.has(22) and D.CARD_KEYWORDS[82] == ["飞行", "霜地"], "context")
+	for k in D.LIST:
+		check(D.CARD_KEYWORDS.get(k, []).size() <= 2, ["too many notes", k])
+		if k in Battle.FLY:
+			check("飞行" in D.CARD_KEYWORDS[k], ["diagonal flight", k])
 	check(D.CARD_KEYWORDS[38] == ["连攻"] and "冲锋" not in D.CARD_KEYWORDS[70], "timing and title")
 	check(not rules.ready([6], 1.) and not rules.ready([6], 1.29) and rules.ready([6], 1.31), "delay")
 	check(not rules.ready([38], 1.32) and not rules.ready([], 2.) and not rules.ready([38], 2.1), "reset")

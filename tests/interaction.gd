@@ -185,6 +185,15 @@ func exercise():
 	await press("book")
 	await settle()
 	expect(m.book, "gallery")
+	await press("tab_book_1")
+	await press("word_残影")
+	await press("example_72")
+	expect(m.hud.library.detail == 72, "open mirror from shadow")
+	key(KEY_ESCAPE)
+	expect(m.book and m.hud.library.term == "残影" and m.hud.library.detail == -1, "back to term")
+	await press("tab_book_2")
+	await press("lesson_5")
+	await press("tab_book_0")
 	await press("cost_2")
 	await press("cost_3")
 	await press("tab2")
@@ -213,12 +222,12 @@ func exercise():
 	expect(m.hud.buttons.has("item82") and not m.hud.buttons.has("item0"), "race menu")
 	await press("resetbook")
 	for idx in 5:
-		click(Vector2(423 + 151 * idx, 89))
+		await press("tab" + str(idx))
 		await settle()
 		expect(m.group == idx, "category")
-		move(Vector2(110, 221))
-		click(Vector2(110, 221))
-		expect(m.entry == ([0, 0, 13, 9, 4][idx]), "index")
+		var first = [0, 0, 13, 9, 4][idx]
+		await press("item" + str(first))
+		expect(m.entry == first, "index")
 	# A physical mouse over another card can override the selected card
 	# in a hidden window. Keep the inspection pointer on the tested slots.
 	m.handheld = true

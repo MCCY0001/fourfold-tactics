@@ -42,7 +42,7 @@ var hover = -1
 var last_pick = 0
 var return_to = "home"
 const HOME_ITEMS = [
-	["modes", "开始游戏"], ["heroes", "英雄殿堂"], ["decks", "我的牌组"], ["book", "卡牌图鉴"],
+	["modes", "开始游戏"], ["heroes", "英雄殿堂"], ["decks", "我的牌组"], ["book", "游戏百科"],
 	["settings", "游戏设置"], ["exit", "退出游戏"]
 ]
 var menu_focus = -1

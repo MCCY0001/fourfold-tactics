@@ -14,7 +14,7 @@ var cached_key = []
 var results = []
 
 
-func setup(font):
+func setup(font, dictionary = false):
 	hide()
 	position = Vector2(55, 133)
 	size = Vector2(282, 50)
@@ -34,6 +34,14 @@ func setup(font):
 		frame.content_margin_left = 11
 		frame.content_margin_right = 10
 		add_theme_stylebox_override(key, frame)
+	text_changed.connect(search)
+	text_submitted.connect(func(_value): release_focus())
+	focus_entered.connect(func(): menu = "")
+	if dictionary:
+		position = Vector2(65, 151)
+		size = Vector2(467, 56)
+		placeholder_text = "搜索关键词、旧称或效果"
+		return
 	for k in D.LIST:
 		var d = D.CARDS[k]
 		var extra = "陷阱" if k in [13, 14] else ("炸弹" if k in [15, 16] else "")
@@ -49,9 +57,6 @@ func setup(font):
 				extra
 			]
 		)
-	text_changed.connect(search)
-	text_submitted.connect(func(_value): release_focus())
-	focus_entered.connect(func(): menu = "")
 
 
 func search(query):
@@ -79,8 +84,8 @@ func matches(k, hero):
 	):
 		return false
 	for term in terms:
-		if term in D.KEYWORDS:
-			if term not in D.CARD_KEYWORDS.get(k, []):
+		if term in D.KEYWORDS or term in D.REFERENCE or term in D.SHADOW_ALIASES:
+			if not D.describes(k, term):
 				return false
 		elif not search_index[k].contains(term):
 			return false
@@ -142,9 +147,10 @@ func handle(id):
 
 
 func bar(h):
-	h.mid("费用", 341, 165, 64, 18, h.MUTED)
+	var y = position.y - 1
+	h.mid("费用", 341, y + 33, 64, 18, h.MUTED)
 	for price in range(1, 7):
-		var area = Rect2(407 + (price - 1) * 54, 132, 49, 51)
+		var area = Rect2(407 + (price - 1) * 54, y, 49, 51)
 		var sel = price in costs
 		h.buttons["cost_" + str(price)] = area
 		var c = area.get_center()
@@ -154,10 +160,10 @@ func bar(h):
 		h.legend_number(price, c, 23)
 		if sel:
 			h.draw_line(c + Vector2(-12, 24), c + Vector2(12, 24), h.GOLD, 3.)
-	h.btn("filter_race", Rect2(748, 132, 163, 51), race_label(race) + "  ▾", race != -2, true, 18)
+	h.btn("filter_race", Rect2(748, y, 163, 51), race_label(race) + "  ▾", race != -2, true, 18)
 	h.btn(
 		"filter_rank",
-		Rect2(922, 132, 155, 51),
+		Rect2(922, y, 155, 51),
 		("全部品质" if rank < 0 else D.RANKS[rank]) + "  ▾",
 		rank >= 0,
 		true,
@@ -175,14 +181,15 @@ func overlay(h, hero = -1):
 	var races = menu == "filter_race"
 	var items = ([-2, -1, hero] if hero >= 0 else range(-2, 8)) if races else range(-1, 5)
 	var height = 18 + 55 * ceili(items.size() / 2.)
-	h.box(Rect2(690, 187, 390, height), h.INK, h.GOLD)
+	var y = position.y + 54
+	h.box(Rect2(690, y, 390, height), h.INK, h.GOLD)
 	for j in items.size():
 		var v = items[j]
 		var title = race_label(v) if races else ("全部品质" if v < 0 else D.RANKS[v])
 		var id = ("pick_race" if races else "pick_rank") + str(v)
 		h.btn(
 			id,
-			Rect2(701 + (j % 2) * 186, 197 + floori(j / 2.) * 55, 180, 49),
+			Rect2(701 + (j % 2) * 186, y + 10 + floori(j / 2.) * 55, 180, 49),
 			title,
 			v == (race if races else rank),
 			true,

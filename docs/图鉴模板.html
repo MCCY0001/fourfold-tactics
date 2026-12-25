@@ -93,6 +93,7 @@ const [cards,presets,groups,heroes,keywords,rules]=@DATA@,grades=['常规','精�
 const $=s=>document.querySelector(s),section=$('section'),pane=$('aside'),race=$('#race'),group=$('#level'),deck=$('#deck'),search=$('#query')
 let chosen=82,cat=0
 const prices=new Set()
+const searchWords=new Set(groups.flat().flatMap(k=>cards[k].search_terms))
 for(let fee=1;fee<=6;fee++){
  const b=document.createElement('button')
  b.textContent=fee
@@ -161,7 +162,7 @@ function render(){
  let j=+deck.value,r=+race.value,l=+group.value,q=search.value.trim(),list=j<0?null:counts(j,r)
  document.querySelectorAll('#mana button').forEach((b,i)=>b.setAttribute('aria-pressed',prices.has(i+1)))
  const ids=(cat?groups[cat]:groups.slice(1).flat()).filter(k=>{
- const d=cards[k];return (!prices.size||prices.has(d.c))&&(!list?(r===-2||d.race===r):list[k])&&(l<0||d.rank===l)&&q.split(/\s+/).every(term=>Object.hasOwn(keywords,term)?d.terms.includes(term):[d.n,d.desc,d.trait,d.race<0?'通用':heroes[d.race].race,cats[groups.findIndex(a=>a.includes(k))],grades[d.rank],[15,16].includes(k)?'炸弹':''].join(' ').includes(term))
+ const d=cards[k];return (!prices.size||prices.has(d.c))&&(!list?(r===-2||d.race===r):list[k])&&(l<0||d.rank===l)&&q.split(/\s+/).every(term=>searchWords.has(term)?d.search_terms.includes(term):[d.n,d.desc,d.trait,d.race<0?'通用':heroes[d.race].race,cats[groups.findIndex(a=>a.includes(k))],grades[d.rank],[15,16].includes(k)?'炸弹':''].join(' ').includes(term))
  })
  $('section').replaceChildren()
  if(!ids.length)section.textContent='没有匹配的卡牌，请撤销条件或重置。'

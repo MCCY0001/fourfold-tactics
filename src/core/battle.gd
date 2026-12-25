@@ -729,7 +729,7 @@ func act(t, a = -1, z = -1, plus = false, choice = -1, staged = false):
 		move_to(w, w.shadow, [w.shadow], false, true)
 		w.shade_end = -1
 		w.returning = 0
-		last = "回影"
+		last = "返回残影"
 		return true
 	if t == "end":
 		start_turn(1 - side, staged)
