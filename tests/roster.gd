@@ -109,7 +109,7 @@ func mechanisms():
 		Buildings.cycle(obj, 0., 0.)
 		D.collapse(obj, 1.)
 		obj.free()
-	for k in Buildings.MUZZLES:
+	for k in Cards.BUILDINGS.filter(func(key): return m.Model.ExpansionArt.body(key) in Buildings.MUZZLES):
 		for s in [0, 1]:
 			fresh()
 			g.side = s
@@ -255,7 +255,7 @@ func facings():
 		var left = m.model.actor({"k": k, "s": 0, "w": -1})
 		var right = m.model.actor({"k": k, "s": 1, "w": -1})
 		var ghost = m.deployment.miniature(m, k)
-		var front = Vector3.RIGHT if k in [10, 28, 49, 80] else Vector3.BACK
+		var front = Vector3.RIGHT if Buildings.firing_axis(k) else Vector3.BACK
 		var a = (left.basis * front).normalized()
 		var b = (right.basis * front).normalized()
 		check(a.x > .73 and a.z > 0., "left faces enemy " + str(k))

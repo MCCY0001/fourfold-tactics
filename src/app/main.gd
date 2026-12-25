@@ -29,6 +29,7 @@ var enhanced = false
 var special_shots = {}
 var blood_target = -1
 var card_picks = []
+var attack_payment = -1
 var anchor = -1
 var focus_path = {}
 var marks = []
@@ -672,6 +673,7 @@ func clear_focus():
 	special_shots.clear()
 	blood_target = -1
 	card_picks = []
+	attack_payment = -1
 	anchor = -1
 	casting = ""
 	chosen = -1
@@ -696,12 +698,12 @@ func select_unit(z):
 
 func refresh_attacks(u):
 	marks = g.strikes(u)
-	approaches = g.attack_approaches(u, focus_path, marks, enhanced)
+	approaches = g.attack_approaches(u, focus_path, marks, enhanced,attack_payment)
 	special_shots.clear()
 	if not enhanced and g.alt_name(u) != "":
 		# Preserve the normal attack at the center of each target. Each extra
 		# button has a legal path of its own (moving may lose workshop range).
-		var alternate = g.attack_approaches(u, focus_path, marks, true)
+		var alternate = g.attack_approaches(u, focus_path, marks, true,attack_payment)
 		for z in marks:
 			alternate[z] = u.z
 		for z in alternate:
@@ -909,11 +911,11 @@ func special_attack(z):
 
 func attack_target(z):
 	if z not in approaches:
-		command("hit", focused, z, enhanced)
+		command("hit", focused, z, enhanced, attack_payment)
 		return
 	var origin = focused
 	var dest = approaches[z]
-	var plan = {"from": dest, "to": z, "actor": g.units[origin].id, "target": g.units[z].id, "plus": enhanced}
+	var plan = {"from": dest, "to": z, "actor": g.units[origin].id, "target": g.units[z].id, "plus": enhanced, "payment": attack_payment}
 	command("walk", origin, dest)
 	if can_finish_attack(plan):
 		queued_hit = plan
@@ -933,7 +935,10 @@ func finish_approach():
 	var plan = queued_hit
 	queued_hit = {}
 	if can_finish_attack(plan):
-		command("hit", plan.from, plan.to, plan.plus)
+		var unit = g.units[plan.from]
+		var pay = plan.get("payment",-1)
+		if pay>=0 and unit.k==111: pay = plan.from
+		if g.valid_attack_choice(unit,pay): command("hit", plan.from, plan.to, plan.plus,pay)
 
 
 func _process(delta):
@@ -1495,6 +1500,12 @@ func _input(e):
 	feedback.settle()
 	if action.begins_with("special_"):
 		special_attack(int(action.trim_prefix("special_")))
+		return
+	if action.begins_with("attack_pay_") and focused in g.units:
+		var n = int(action.trim_prefix("attack_pay_"))
+		attack_payment = -1 if attack_payment==n else n
+		refresh_attacks(g.units[focused])
+		mark_key = []
 		return
 	if action == "accept_picks" and chosen >= 0 and anchor >= 0:
 		command("card",chosen,anchor,enhanced,card_picks.duplicate())

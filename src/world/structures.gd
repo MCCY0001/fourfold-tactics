@@ -14,7 +14,7 @@ const MUZZLES = {28: Vector3(.19, 1., 0), 49: Vector3(.568, .713, 0), 80: Vector
 # Doors, crests and drums are sculpted facing +Z. Ballistae and turrets
 # fire along +X, which models.gd already reflects for the opposing side.
 static func firing_axis(k):
-	return k == 10 or k in MUZZLES
+	return k == 10 or preload("res://src/world/expansion_art.gd").body(k) in MUZZLES
 
 
 static func deployment_yaw(k, side):
@@ -948,4 +948,4 @@ static func aim(mesh, angle, recoil):
 
 static func muzzle(mesh, angle):
 	var pivot = mesh.get_meta("parts").turret[0]
-	return mesh.to_global(pivot + Basis(Vector3.UP, angle) * (MUZZLES[mesh.get_meta("kind")] - pivot))
+	return mesh.to_global(pivot + Basis(Vector3.UP, angle) * (MUZZLES[preload("res://src/world/expansion_art.gd").body(mesh.get_meta("kind"))] - pivot))

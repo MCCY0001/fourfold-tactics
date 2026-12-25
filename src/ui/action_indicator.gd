@@ -39,7 +39,10 @@ func action(h, kind, a, z, choice = -1):
 			var arrows = [[source, z, TARGET]]
 			for n in g.selected_cells(choice):
 				if n != z:
-					arrows.append([z, n, MOVE])
+					if g.players[g.side].hand[a] in [119,144]:
+						arrows.append([source,n,TARGET])
+					else:
+						arrows.append([z,n,MOVE])
 			return arrows
 		"skill":
 			var source = hero

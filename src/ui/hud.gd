@@ -630,7 +630,7 @@ func grid():
 				"card", m.chosen, m.anchor if m.anchor >= 0 else z, m.enhanced, (m.card_picks + [z] if g.players[0].hand[m.chosen] >= 89 else z) if m.anchor >= 0 else -1
 			)
 		elif z in m.marks and m.focused in g.units:
-			events = g.simulate("hit", m.focused, z, m.enhanced, -1, m.approaches.get(z, -1))
+			events = g.simulate("hit", m.focused, z, m.enhanced, m.attack_payment, m.approaches.get(z, -1))
 		elif z in g.steps:
 			events = g.simulate("step", m.bonus_origin(z), z)
 	var totals = {}
@@ -829,7 +829,15 @@ func battle():
 				bottom -= 64
 				if g.choices_valid(k,m.anchor,m.card_picks):
 					var label = "确认出牌" if k in [119,144] or m.card_picks.size() else "跳过额外效果"
+					if k==109: label = "给自己加甲"
+					if k in [105,139,136]: label = "自动选择"
 					btn("accept_picks", Rect2(22,bottom,209,56),label,true,true,20)
+		if m.chosen < 0 and m.focused in g.units and g.units[m.focused].s==0:
+			var actor = g.units[m.focused]
+			for n in g.attack_options(actor):
+				var pos = Vector2(1314,492) if actor.k==111 else m.board_c[n]+Vector2(-57,-18)
+				var caption = "耗 2 甲增伤" if actor.k==111 else "拆陷阱增伤"
+				btn("attack_pay_"+str(n),Rect2(pos,Vector2(136 if actor.k==111 else 114,44)),caption,m.attack_payment==n,true,17)
 		if not m.special_shots.is_empty() or m.enhanced:
 			special_actions()
 		if m.focused in g.units and g.units[m.focused].s == 0 and g.can_return(g.units[m.focused]):
@@ -843,6 +851,8 @@ func battle():
 				if g.steps[n].size() > 2 and g.steps[n][2] is Dictionary:
 					draw_dashed_line(m.board_c[m.bonus_origin(n)], pos, GOLD, 2., 5.)
 				m.status_fx.step_marker(self, pos, m.bonus_origin(n), g.steps[n][1])
+				if g.steps[n][1] in ["维修","转甲"]:
+					mid("耗 1 甲修 2 血" if g.steps[n][1]=="维修" else "转移 2 甲",pos.x-92,pos.y+48,184,18,GOLD,true)
 	btn(
 		"next",
 		Rect2(1270, 765, 304, 106),
@@ -985,7 +995,9 @@ const FOLIOS = [
 	preload("res://assets/folio9.png"),
 	preload("res://assets/folio10.png"),
 	preload("res://assets/folio11.png"),
-	preload("res://assets/folio12.png")
+	preload("res://assets/folio12.png"),
+	preload("res://assets/folio13.png"),
+	preload("res://assets/folio14.png")
 ]
 var gallery_terms = -1
 var preview_terms = false

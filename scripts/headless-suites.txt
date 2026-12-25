@@ -18,3 +18,4 @@ roster
 playback
 sculpts
 cards_neutral
+cards_dwarf_spirit

@@ -291,8 +291,10 @@ func begin_action(u):
 
 func finish_turn():
 	turn_ending.emit(side)
+	end_effects()
+	retain_phantoms()
 	for u in units.values():
-		if u.s == side and u.phantom and turn >= u.birth + 2:
+		if due(u):
 			hit(u.z, u.hp, true, "消散")
 
 
@@ -463,7 +465,8 @@ func heal(u, n, provider_id = -1):
 	}
 	if provider_id >= 0:
 		event.provider_id = provider_id
-		active_structures[provider_id] = true
+		if units.values().any(func(a): return a.id==provider_id and a.k in DB.BUILDINGS):
+			active_structures[provider_id] = true
 	events.append(event)
 	return true
 
@@ -486,7 +489,7 @@ func strikes(u):
 
 # Use the same movement and targeting rules as two manual commands.
 # Fixed defenses have no paths, so they only offer their direct shots.
-func attack_approaches(u, paths, direct, plus = false):
+func attack_approaches(u, paths, direct, plus = false, payment = -1):
 	var plans = {}
 	if paths.is_empty() or u.ap < 2 or u.exhaust or u.used >= (2 if u.w in [2, 38, 159] or u.k in [102, 123] else 1):
 		return plans
@@ -499,13 +502,15 @@ func attack_approaches(u, paths, direct, plus = false):
 		probe.z = dst
 		probe.ap -= cost
 		var threatened = dst in traps and traps[dst].s != u.s
-		if threatened or plus:
+		if threatened or plus or payment >= 0:
 			# A mine can remove a soldier without ending the game. Moving away
 			# from a workshop can also make the requested overload unavailable.
 			var test = preview_copy()
 			if not test.act("walk", u.z, dst) or test.winner >= 0 or dst not in test.units:
 				continue
 			probe = test.units[dst]
+			if payment>=0 and not test.valid_attack_choice(probe,dst if probe.k==111 else payment):
+				continue
 			if plus and test.alt_name(probe) == "":
 				continue
 		for target in strikes(probe):
@@ -571,7 +576,9 @@ func damage_after_defence(v, dmg, spend = false):
 		return 0
 	if side != v.s and not v.guard:
 		var reduction = 0
-		if v.k == 42 and beside(v, false):
+		if v.k == 106 and beside(v,true):
+			reduction = 2
+		elif v.k == 42 and beside(v, false):
 			reduction = 1
 		elif v.k == 78 and v.z in ice and ice[v.z].s == v.s:
 			reduction = 2
@@ -857,11 +864,13 @@ func act(t, a = -1, z = -1, plus = false, choice = -1, staged = false):
 		last = C[u.k].n + " · 移动 " + str(paths[z].size()) + " 格"
 		return true
 	if t == "hit" and z in strikes(u):
+		if not valid_attack_choice(u, choice):
+			return false
 		if plus and alt_name(u) == "":
 			return false
 		steps.clear()
 		begin_action(u)
-		fight(u, units[z], plus)
+		fight(u, units[z], plus, choice)
 		return true
 	return false
 
@@ -909,7 +918,7 @@ func nearest(z, s, r, kind, exclude = -1):
 			continue
 		if kind == "curse" and (v.curse >= turn or v.k in DB.BUILDINGS):
 			continue
-		if kind == "soul" and (v.k not in [83, 84, 87] or v.soul):
+		if kind == "soul" and (v.k not in [83,84,87,113,114] or v.soul):
 			continue
 		var score = dist(z, v.z) * 4000 + v.hp * 100 + v.z
 		if score < rank:
@@ -951,6 +960,10 @@ func field_start(s):
 	for u in units.values():
 		if u.s != s:
 			continue
+		if u.k == 110:
+			for n in adj(u.z):
+				if n in units and units[n].s == s and units[n].k in MACHINES:
+					heal(units[n],3,u.id)
 		if u.k == 45:
 			for n in adj(u.z):
 				if n in units and units[n].s == s and units[n].k not in DB.BUILDINGS:
@@ -1061,7 +1074,7 @@ func class_targets(k, s):
 				out.append(v.z)
 		elif k == 48 and b:
 			out.append(v.z)
-		elif k == 52 and (v.k in MACHINES or b) and C[v.k].atk > 0 and v.ap > 0 and not v.exhaust:
+		elif k == 52 and (v.k in MACHINES or b) and C[v.k].atk > 0 and v.ap > 0 and not v.exhaust and v.overloaded!=turn and v.used<(2 if v.k==102 else 1):
 			out.append(v.z)
 		elif not b:
 			if k == 43 and v.hp < maxhp(v):
@@ -1226,6 +1239,18 @@ func bonus_step(a, z):
 			return false
 		info = [a, info[2][a]]
 	steps.clear()
+	if info[1] in ["维修","转甲"]:
+		var source = units[a]
+		var target = units[z]
+		if info[1] == "维修":
+			pay_armor(source,1)
+			heal(target,2,source.id)
+		else:
+			var temp = pay_armor(source,2)
+			target.plate += temp
+			target.armor += 2-temp
+		last = C[source.k].n + " · " + info[1]
+		return true
 	if info[1] == "幻魂":
 		var w = spawn(4, side, z)
 		w.hp = 2
@@ -1270,6 +1295,8 @@ func extra_attack(u, v):
 			b += 2
 		if u.k == 95 and v.hp == maxhp(v):
 			b += 1
+	if u.w == 116 and v.curse >= turn:
+		b += 2
 	if u.k == 47 and beside(u, true):
 		b += 1
 	if u.k == 66 and v.k in DB.BUILDINGS:
@@ -1279,7 +1306,7 @@ func extra_attack(u, v):
 			if n in units and units[n].s == u.s and units[n].shield:
 				b += 1
 				break
-	if u.k in [84, 87] and u.soul:
+	if u.k in [84,87,114] and u.soul:
 		b += 2
 	if flank(u, v):
 		b += maxi(
@@ -1291,7 +1318,7 @@ func extra_attack(u, v):
 	return b
 
 
-func fight(u, v, plus):
+func fight(u, v, plus, choice = -1):
 	var z = v.z
 	var armed = plus and overload(u)
 	var knock = plus and u.k in [80, 82] and v.k not in DB.BUILDINGS and can_push(u.z, z)
@@ -1313,9 +1340,16 @@ func fight(u, v, plus):
 			steal = maxi(steal, 3 if paid else 1)
 	if drain:
 		steal = maxi(2, steal)
-	var was_loaded = u.soul and u.k in [84, 87]
+	var was_loaded = u.soul and u.k in [84,87,114]
 	var hits = damage_preview(u, z)
 	hits[z] += 2 if armed else 0
+	if choice != -1 and u.k == 111:
+		pay_armor(u,2)
+		hits[z] += 2
+	if (armed and u.k == 108) or (was_loaded and u.k == 114):
+		for n in adj(z):
+			if n in units and units[n].s != side:
+				hits[n] = 1
 	if splash:
 		for n in adj(z):
 			if n in units and units[n].s != side:
@@ -1402,6 +1436,10 @@ func fight(u, v, plus):
 		hit(u.z, recoil, false, "怨咒")
 	if winner >= 0 or u.hp <= 0:
 		return
+	if armed and u.k == 107:
+		offer_walk(u,"撤离")
+	if u.k in [109,112]:
+		offer_service(u)
 	if v.hp <= 0:
 		if u.shatter:
 			offer_walk(u, "突破", z)
@@ -1443,6 +1481,7 @@ func choose():
 		for n in steps:
 			var start = steps[n][0]
 			var benefit = dist(enemy.z, start) - dist(enemy.z, n) if start >= 0 else 20
+			if steps[n][1] in ["维修","转甲"]: benefit = 20
 			if n in traps and traps[n].s != side:
 				benefit -= 10
 			if benefit > gain:
@@ -1486,6 +1525,9 @@ func choose():
 			if value > score:
 				score = value
 				best = ["hit", u.z, z, true] if over or knock else ["hit", u.z, z]
+				var options = attack_options(u)
+				if not options.is_empty() and not v.shield and not kill:
+					best = ["hit",u.z,z,over or knock,options[0]]
 	if score > 500:
 		return best
 	if talents:
@@ -1753,6 +1795,8 @@ func simulate(t, a, z, plus = false, choice = -1, approach = -1):
 			return []
 		movement = test.events
 		a = approach
+	if t=="hit" and choice != -1 and a in test.units and test.units[a].k==111:
+		choice = a
 	if not test.act(t, a, z, plus, choice):
 		return []
 	return movement + test.events
@@ -1770,6 +1814,9 @@ func expansion_targets(k, s):
 			continue
 		var v = units.get(z)
 		match k:
+			119:
+				if free_cell(z) and z not in traps and dist(z,heroes[1-s].z)>1:
+					out.append(z)
 			100,101:
 				if v and v.s != s and (v.k in DB.ARMY or (k == 101 and v.k in DB.BUILDINGS)):
 					out.append(z)
@@ -1780,6 +1827,9 @@ func expansion_targets(k, s):
 
 func expansion_spell(k, z, choice):
 	match k:
+		119:
+			for n in [z]+selected_cells(choice):
+				summon_phantom(n)
 		100,101:
 			var damage = bomb_preview(k,z)
 			for n in damage:
@@ -1812,7 +1862,7 @@ func pick_hint(k,picks):
 
 
 func pick_limit(k):
-	return 1
+	return 2 if k in [119,120,127,144,152] else 1
 
 
 func options_for(k, z, picks):
@@ -1820,6 +1870,24 @@ func options_for(k, z, picks):
 	if picks.size() >= pick_limit(k):
 		return cells
 	match k:
+		105:
+			for n in adj(z):
+				var a = units.get(n)
+				if a and a.s == side and (a.k in DB.BUILDINGS or DB.unit_type(a.k)=="矮人") and a.hp < maxhp(a):
+					cells.append(n)
+		109:
+			cells.append(z)
+			for n in adj(z):
+				if n in units and units[n].s == side and units[n].k in MACHINES:
+					cells.append(n)
+		115,120:
+			for a in units.values():
+				if dist(a.z,z)<=2 and ((k==115 and a.s!=side and a.k not in DB.BUILDINGS) or (k==120 and due(a))):
+					cells.append(a.z)
+		117:
+			cells = adj(z).filter(func(n): return free_cell(n) and n not in traps)
+		119:
+			cells = expansion_targets(k,side).filter(func(n): return n!=z)
 		96:
 			for n in adj(z):
 				if n in units and units[n].s == side and units[n].k in DB.ARMY:
@@ -1852,6 +1920,20 @@ func expansion_entry(u, choice):
 	var z = u.z
 	var n = picks[0] if not picks.is_empty() else -1
 	match u.k:
+		105:
+			var options = options_for(105,z,[])
+			if n>=0 or not options.is_empty():
+				heal(units[n if n>=0 else options[0]],2)
+		109:
+			units[n if n>=0 else z].armor += 2
+		111,112:
+			u.armor += 2 if u.k==111 else 4
+		115:
+			if n>=0: apply_curse(units[n],2)
+		117:
+			if n>=0: summon_phantom(n)
+		120:
+			for at in picks: extend_phantom(units[at])
 		96:
 			if n >= 0:
 				offer_walk(units[n],"调位")
@@ -1893,3 +1975,75 @@ func expansion_score(k,z):
 		98:
 			value += 15 if heroes[side].hp < health_cap else 0
 	return value
+
+
+func attack_options(u):
+	if u.k == 111 and u.armor+u.plate>=2:
+		return [u.z]
+	return []
+
+
+func valid_attack_choice(u,choice):
+	return choice == -1 or choice in attack_options(u)
+
+
+func pay_armor(u,amount):
+	var temporary = mini(amount,u.plate)
+	u.plate -= temporary
+	u.armor -= amount-temporary
+	return temporary
+
+
+func offer_service(u):
+	var repair = u.k==109
+	if u.armor+u.plate < (1 if repair else 2): return
+	for a in units.values():
+		if a.s!=side or a.id==u.id or a.k not in MACHINES: continue
+		if dist(u.z,a.z) > (1 if repair else 2): continue
+		if repair and a.hp>=maxhp(a): continue
+		steps[a.z] = [u.z, "维修" if repair else "转甲", u.plate]
+
+
+func summon_phantom(z):
+	var ghost = spawn(4,side,z)
+	ghost.hp = 2
+	ghost.phantom = true
+	events.append({"t":"card","id":ghost.id,"z":z,"k":4})
+
+
+func due(a):
+	return a.phantom and a.s==side and turn>=a.get("expires",a.birth+2)
+
+
+func extend_phantom(a):
+	a.expires = turn+2
+
+
+# Sort ghosts, not posts. An augmenting path may move an earlier ghost
+# to another post, but can never displace it from the retained set.
+func assign_post(ghost, chosen, seen):
+	for n in adj(ghost.z):
+		if n in seen or n not in units or units[n].s!=side or units[n].k!=118: continue
+		seen[n] = true
+		if n not in chosen or assign_post(chosen[n],chosen,seen):
+			chosen[n] = ghost
+			return true
+	return false
+
+
+func retain_phantoms():
+	var candidates = units.values().filter(func(a): return due(a) and a.acted_turn!=turn)
+	candidates.sort_custom(func(a,b): return a.hp<b.hp if a.hp!=b.hp else a.z<b.z)
+	var chosen = {}
+	for ghost in candidates:
+		assign_post(ghost,chosen,{})
+	for n in chosen:
+		extend_phantom(chosen[n])
+		active_structures[units[n].id] = true
+
+
+func end_effects():
+	for u in units.values():
+		if u.s!=side or u.hp<=0 or winner>=0: continue
+		if u.k==113 and u.soul and heal(heroes[side],2,u.id):
+			u.soul = false
