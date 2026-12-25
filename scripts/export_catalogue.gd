@@ -10,6 +10,7 @@ func _init():
 	for slot in Cards.FOLIO.size():
 		var k = Cards.FOLIO[slot]
 		cards[k].slot = slot
+		cards[k].purpose = Cards.PURPOSE[k]
 		cards[k].badge = Cards.insignia(k)
 		cards[k].unit_type = Cards.unit_type(k)
 		cards[k].caption = Cards.type_line(k)

@@ -165,9 +165,9 @@ func run():
 			for mode in [1, 2, 5, 6, 7]:
 				exercise(mode)
 	expect(count == 288, "wardrobe")
-	for i in 25:
+	for i in Cards.ARMY.size()+1:
 		room.choose("select" + str(i + 8))
-		expect(room.figure.rig_id == (Cards.ARMY + [88])[i], "troop")
+		expect(room.figure.rig_id == room.Models.ExpansionArt.body((Cards.ARMY + [88])[i]), "troop")
 		var f = room.figure
 		var k = f.rig_id
 		if f.race >= 0:
@@ -181,6 +181,6 @@ func run():
 		for action in 3:
 			exercise(action)
 	room.free()
-	print("SCULPTS_OK ", total, " checks, ", count, " outfits, 136 hero loadouts, 25 units, ERRORS ", failures)
+	print("SCULPTS_OK ", total, " checks, ", count, " outfits, ",8*(Cards.WEAPONS.size()+1)," hero loadouts, ",Cards.ARMY.size()+1," units, ERRORS ", failures)
 	quit(1 if failures else 0)
 

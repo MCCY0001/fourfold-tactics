@@ -4,14 +4,14 @@ extends RefCounted
 # the splash, life bars, terrain, knockback and sound, including in fast play.
 const SPARK = preload("res://src/ui/weapon_fx.gd")
 const TELEPORT = [22, 71, 75]
-const FLYING = [15, 16, 24, 57, 79, 85]
+const FLYING = [15, 16, 24, 57, 79, 85, 100, 101, 154]
 const SKILLS = [43, 48, 57, 59, 65, 71, 16, 85]
 const COLORS = {
 	13: "ffb567", 14: "51ffac", 15: "ff6324", 16: "72eeff", 21: "a2ff4f",
 	22: "469aff", 23: "ffd261", 24: "ff9532", 41: "80abff", 43: "fff392",
 	48: "ffab45", 52: "ffe266", 53: "a7ff4b", 57: "56bfff", 59: "ff4923",
 	64: "47ff9e", 65: "ff7c36", 70: "ff3d24", 71: "a9dfff", 75: "5cffe8",
-	77: "68eaff", 79: "c0dfff", 85: "5bffe8", 88: "c88cff"
+	77: "68eaff", 79: "c0dfff", 85: "5bffe8", 88: "c88cff", 100:"f6cd90",101:"ff672b",103:"fab764",119:"76ffd9",131:"f24635",144:"ffe1a0",154:"a5dcff",156:"83fff9"
 }
 const QUAKE = {15: .82, 16: .31, 24: 1.17, 48: .33, 52: .51, 59: .32, 65: .42, 77: .65, 79: .35, 88: .48}
 

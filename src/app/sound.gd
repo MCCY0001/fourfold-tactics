@@ -15,6 +15,9 @@ const BANKS = {
 	"weapon": Cards.WEAPONS, "cast": Cards.SPELLS,
 	"hurt": [0, 1, 2, 3, 4, 5, 6, 7], "end": [0, 1, 2, 3, 4, 5, 6, 7]
 }
+const Art = preload("res://src/world/expansion_art.gd")
+const SPELL_CUES = {100:57,101:15,103:24,119:88,131:64,144:41,154:75,156:79}
+var pitch_shift = {}
 var clips = {}
 var scores = {}
 var channels = []
@@ -37,7 +40,10 @@ func _ready():
 	for prefix in BANKS:
 		for id in BANKS[prefix]:
 			var cue = prefix + str(id)
-			clips[cue] = load(ROOT + "combat/" + cue + ".ogg")
+			var source = SPELL_CUES.get(id, Art.gear(Art.body(id)))
+			if id != source:
+				pitch_shift[cue] = .87 + .025 * (id % 12)
+			clips[cue] = load(ROOT + "combat/" + prefix + str(source) + ".ogg")
 	for race in 8:
 		for prefix in ["intro", "skill", "empty", "fullHand", "emptyHand"]:
 			var key = prefix + str(race)
@@ -119,7 +125,7 @@ func fx(key, gain = 0., pitch = 1.):
 	current = (current + 1) % channels.size()
 	channel.stream = clips[key]
 	channel.volume_db = gain
-	channel.pitch_scale = pitch
+	channel.pitch_scale = pitch * pitch_shift.get(key, 1.)
 	channel.play()
 
 

@@ -238,7 +238,7 @@ func combat_audio():
 			check(clip is AudioStreamOggVorbis and clip.get_length() > .08 and not clip.loop, name0)
 			if clip:
 				paths[clip.resource_path] = true
-	check(paths.size() == 8 * 2 + D.SPELLS.size() + D.WEAPONS.size() + D.ARMY.size() * 3 + D.BUILDINGS.size(), "unique combat cues")
+	check(paths.size() == 8 * 2 + 24 + 16 + 24 * 3 + 24 and m.sound.pitch_shift.size() == D.LIST.size()-88 + 2*(D.ARMY.size()-24), "unique combat cues")
 	for key in ["fullHand", "emptyHand"]:
 		for race in 8:
 			var clip = m.sound.clips[key + str(race)]
@@ -273,7 +273,7 @@ func heavy_arc():
 func check_catch():
 	m.haste = false
 	for k in D.WEAPONS:
-		m.profile.hero = (k - 33 if k >= 33 else k % 8)
+		m.profile.hero = (D.crest(k) if D.crest(k) >= 0 else k % 8)
 		restart()
 		var h = g.heroes[0]
 		var p = g.players[0]

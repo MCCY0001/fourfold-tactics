@@ -28,6 +28,7 @@ var casting = ""
 var enhanced = false
 var special_shots = {}
 var blood_target = -1
+var card_picks = []
 var anchor = -1
 var focus_path = {}
 var marks = []
@@ -640,6 +641,20 @@ func play_card(z):
 		blood_target = z
 		hud.dismiss_preview()
 		return
+	if k >= 89:
+		if anchor < 0:
+			anchor = z
+			card_picks = []
+		elif z in aim:
+			card_picks.append(z)
+		else:
+			return
+		aim = g.options_for(k,anchor,card_picks)
+		mark_key = []
+		deployment.clear()
+		if aim.is_empty():
+			command("card",chosen,anchor,enhanced,card_picks.duplicate())
+		return
 	if anchor >= 0:
 		command("card", chosen, anchor, enhanced, z)
 	elif k in [71, 75] or (k == 47 and g.repairs(z).size() > 1):
@@ -656,6 +671,7 @@ func clear_focus():
 	enhanced = false
 	special_shots.clear()
 	blood_target = -1
+	card_picks = []
 	anchor = -1
 	casting = ""
 	chosen = -1
@@ -781,7 +797,7 @@ func sync(keep = -1):
 			root.add_child(pivot)
 			pivot.add_child(model.actor(u))
 			pivot.scale = Vector3.ONE * board_scale()
-			if u.k not in DB.BUILDINGS and u.k != 32:
+			if u.k not in DB.BUILDINGS and Model.ExpansionArt.body(u.k) != 32:
 				pivot.rotation.x = -0.205
 			var shadow = MeshInstance3D.new()
 			shadow.mesh = contact
@@ -988,14 +1004,14 @@ func _process(delta):
 		if mesh.has_meta("walking"):
 			continue
 		var phase = tick * 3. + u.id
-		if u.k not in DB.BUILDINGS and u.k != 32:
+		if u.k not in DB.BUILDINGS and Model.ExpansionArt.body(u.k) != 32:
 			if mesh.has_meta("sculpt"):
 				mesh.get_meta("sculpt").idle(phase, animals)
 			var flying = u.k in Game.FLY
 			mesh.position.y = (.084 if flying else .012) * (1 + sin(phase)) if animals else 0.
 			if mesh.has_meta("parts"):
 				if flying and not mesh.get_meta("sculpt").hitting:
-					Gait.wings(model, mesh, phase * (3.73 if u.k == 61 else 2.3), .31 if animals else 0.)
+					Gait.wings(model, mesh, phase * (3.73 if Model.ExpansionArt.body(u.k) == 61 else 2.3), .31 if animals else 0.)
 				elif mesh.get_meta("parts").has("cape"):
 					model.turn(mesh, "cape", Vector3.BACK, -.09 * (1. + sin(phase)) if animals else .0)
 		elif u.k in [10, 25]:
@@ -1480,6 +1496,9 @@ func _input(e):
 	if action.begins_with("special_"):
 		special_attack(int(action.trim_prefix("special_")))
 		return
+	if action == "accept_picks" and chosen >= 0 and anchor >= 0:
+		command("card",chosen,anchor,enhanced,card_picks.duplicate())
+		return
 	if action == "abort":
 		cancel()
 		return
@@ -1560,11 +1579,11 @@ func enqueue(kind, obj, delay, duration, opts = {}):
 
 func prepare_strike(e, unit, rate):
 	var b = bodies.get(e.id)
-	var k = unit.k
-	var w = Motion.ARMAMENT.get(k, unit.w)
+	var k = Model.ExpansionArt.body(unit.k)
+	var w = Motion.ARMAMENT.get(k, Model.ExpansionArt.gear(unit.w))
 	var style = Motion.family(k, w)
 	var siege = style == "siege"
-	var ranged = e.r > 1 and style != "lance"
+	var ranged = siege or (e.r > 1 and style != "lance")
 	var beats = Motion.timing(style, w)
 	# Make the ballista wind-up readable before the string releases.
 	var aim_time = .34 if k == 10 else (.31 if siege else beats.x)
@@ -2136,7 +2155,7 @@ func advance_visuals():
 					var struck = o.get_child(0).get_child(0)
 					if struck.has_meta("sculpt"):
 						struck.get_meta("sculpt").hurt(u, f.heavy)
-				var device = f.building or o.get_meta("card") == 32
+				var device = f.building or Model.ExpansionArt.body(o.get_meta("card")) == 32
 				o.rotation.z = wave * (.027 if device else (.062 if f.building else .175 + .134 * f.heavy))
 				if device and f.dead:
 					Devices.collapse(o.get_child(0).get_child(0), u)

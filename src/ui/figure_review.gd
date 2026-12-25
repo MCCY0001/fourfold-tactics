@@ -106,10 +106,11 @@ func rebuild():
 	model = artist.actor(u)
 	pivot.add_child(model)
 	figure = model.get_meta("sculpt")
-	var arm = gear if actor < 8 else Motion.ARMAMENT.get(k, -1)
-	var style = Motion.family(u.k, arm)
+	k = Models.ExpansionArt.body(k)
+	var arm = Models.ExpansionArt.gear(gear) if actor < 8 else Motion.ARMAMENT.get(k, -1)
+	var style = Motion.family(k, arm)
 	var beats = Motion.timing(style, arm)
-	film = {"body": body, "k": u.k, "style": style, "weapon": arm, "travel": .21, "dir": Vector3.RIGHT,
+	film = {"body": body, "k": k, "style": style, "weapon": arm, "travel": .21, "dir": Vector3.RIGHT,
 		"release": beats.x, "len": beats.x + beats.y, "aim": .51, "landing": .36}
 	if k == 32:
 		film.len = .55
@@ -197,7 +198,7 @@ func paint():
 	var subtitle = Heroes.ALL[actor].race + "   /   " + Heroes.ALL[actor].role if hero else "战场单位"
 	label("方 境 战 纪", 56, 61, 26, GOLD)
 	label("角色与动作", 56, 100, 20, MUTED)
-	label("%02d   /   33" % [actor + 1], 1348, 62, 21, MUTED, 190)
+	label("%02d   /   %02d" % [actor+1,9+Cards.ARMY.size()], 1348, 62, 21, MUTED, 190)
 	label(title, 500, 74, 43, PALE, 600)
 	label(subtitle, 500, 115, 21, GOLD, 600)
 	button("prev", "‹", 520, 37, 56)
@@ -206,8 +207,8 @@ func paint():
 	for i in 8:
 		button("select%d" % i, Heroes.ALL[i].name, 56 + (i % 2) * 122, 221 + (i / 2) * 59, 112, actor == i)
 	label("兵种", 56, 507, 21, GOLD)
-	for i in 5:
-		button("group%d" % i, "%02d – %02d" % [5*i+1, 5*i+5], 56 + (i % 2)*122, 530 + (i / 2)*59, 112, actor >= 8 + i*5 and actor < 13 + i*5)
+	for i in ceili((Cards.ARMY.size()+1)/5.):
+		button("group%d" % i, "%02d – %02d" % [5*i+1, mini(5*i+5,Cards.ARMY.size()+1)], 30 + (i % 3)*96, 520 + (i / 3)*55, 91, actor >= 8 + i*5 and actor < 13 + i*5)
 	label("模型检查", 1288, 200, 21, GOLD)
 	if hero:
 		label("主手武器", 1288, 251, 19, MUTED)
@@ -223,7 +224,8 @@ func paint():
 		var start = (actor - 8) / 5 * 5
 		for i in 5:
 			var id = start + i
-			button("select%d" % (id + 8), Cards.CARDS[Cards.ARMY[id]].n if id < 24 else "幻影", 1288, 226 + i * 59, 251, actor == id + 8)
+			if id > Cards.ARMY.size(): break
+			button("select%d" % (id + 8), Cards.CARDS[Cards.ARMY[id]].n if id < Cards.ARMY.size() else "幻魂", 1288, 226 + i * 59, 251, actor == id + 8)
 	if hero:
 		button("close", "返回全身" if close_up else "面部特写", 1288, 579, 251, close_up)
 	button("reset", "复位视角", 1288, 639, 251)
@@ -259,7 +261,7 @@ func choose(id):
 			elif id.begins_with("group"):
 				actor = 8 + int(id.substr(5)) * 5
 			else:
-				actor = posmod(actor + (1 if id == "next" else -1), 33)
+				actor = posmod(actor + (1 if id == "next" else -1), 9+Cards.ARMY.size())
 			if actor >= 8:
 				close_up = false
 				if mode > 2:

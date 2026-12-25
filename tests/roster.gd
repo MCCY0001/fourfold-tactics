@@ -40,13 +40,14 @@ func travel(k, r):
 		check(is_equal_approx(sec, .40 if k == 32 else .23), tag + " cart / spirit timing")
 	var parts = mesh.get_meta("parts")
 	var main = "leg1"
-	if k == 32:
+	var rig = m.Model.ExpansionArt.body(k)
+	if rig == 32:
 		main = "wheel1_1"
-	elif k in [7, 61, 82]:
+	elif rig in [7, 61, 82]:
 		main = "wing1"
-	elif k == 6:
+	elif rig == 6:
 		main = "hoof1_-1"
-	elif k in [87, 88] or r == 7:
+	elif rig in [87, 88] or r == 7:
 		main = "wisps"
 	check(parts.has(main), tag + " main joint " + main)
 	for fast in [false, true]:
@@ -73,7 +74,7 @@ func travel(k, r):
 				unit.ap == 1 and unit.spent == spent + 1 and not mesh.has_meta("walking"), tag + " committed"
 			)
 			check(body.get_child(0).position.is_zero_approx() and films("move").is_empty(), tag + " neutral")
-			if gpu and k != 32:
+			if gpu and rig != 32:
 				check(restored(mesh, main), tag + " rest transforms")
 			paths_checked += 1
 	m.haste = false
@@ -274,8 +275,8 @@ func run():
 	m.animals = true
 	check(
 		(
-			Gait.ARMY_SECONDS.size() == Cards.ARMY.size()
-			and Cards.ARMY.all(func(k): return Gait.ARMY_SECONDS.has(k))
+			Gait.ARMY_SECONDS.size() == 24
+			and Cards.ARMY.all(func(k): return Gait.ARMY_SECONDS.has(m.Model.ExpansionArt.body(k)))
 		),
 		"all troop times"
 	)

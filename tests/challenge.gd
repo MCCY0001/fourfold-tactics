@@ -130,9 +130,9 @@ func timings():
 func _init():
 	protection()
 	timings()
-	check(D.LIST.size() == 88, "catalogue")
+	check(D.LIST.size() == 104 and D.PRESETS == 20, "catalogue")
 	for s in 8:
-		check(D.LIST.filter(func(k): return D.allowed(k, s)).size() == 39, "race")
+		check(D.LIST.filter(func(k): return D.allowed(k, s)).size() == (63 if D.ROUTES[s].size() == 3 else 55), "race")
 	for j in D.PRESETS:
 		var r = maxi(0, D.deck_race(j))
 		var page = D.preset(j, r)
@@ -212,8 +212,8 @@ func _init():
 			g.act("card", 0, z, false, choice) and p.hand.is_empty() and p.energy == 10 - D.CARDS[k].c, "paid"
 		)
 		check(preview.size() == g.events.size(), "preview")
-		if k not in D.SPELLS:
-			check(g.units[z].k == k and g.units[z].ap == 0, "sleep")
+		if k not in D.SPELLS and k not in D.WEAPONS:
+			check(g.units[z].k == k and g.units[z].ap == (D.CARDS[k].ap if k in [134,135,143] else 0), "sleep or charge")
 	reset()
 	var enemy = g.spawn(4, 1, 38)
 	enemy.hp = 8

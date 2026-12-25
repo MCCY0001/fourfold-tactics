@@ -41,16 +41,16 @@ func hits():
 
 
 func prepare_spell(k):
-	m.profile.hero = maxi(0, int((k - 41) / 6.))
+	m.profile.hero = maxi(0,D.crest(k))
 	m.deck = 4 + m.profile.hero * 2
 	reset()
-	if k in [15, 16, 53, 57, 59, 79, 85, 88]:
+	if k in [15, 16, 53, 57, 59, 79, 85, 88, 100, 101, 154, 156]:
 		g.spawn(4, 1, 39)
 	elif k in [24, 48, 52]:
 		var tower = g.spawn(10, int(k == 24), 39)
 		tower.ap = 1
 		tower.hp -= 2
-	elif k not in [13, 14, 22, 77]:
+	elif k not in [13, 14, 22, 77, 119]:
 		var ally = g.spawn(4, 0, 39)
 		ally.ap = 1
 		ally.spent = 1
@@ -117,7 +117,7 @@ func spells():
 			check(m.films.is_empty() and m.cues.is_empty() and g.pending_magic.is_empty(), "cleanup " + tag)
 			await process_frame
 		if gpu:
-			check(seen.size() == D.SPELLS.size(), "24 distinct silhouettes")
+			check(seen.size() == D.SPELLS.size(), "distinct silhouettes")
 	prepare_spell(15)
 	m.command("card", 0, 39)
 	advance(.12)
@@ -136,7 +136,7 @@ func run():
 	m.deck = 16
 	m.layout = 1
 	m.opponent = 10
-	check(D.FOLIO.size() == 88, "size")
+	check(D.FOLIO.size() == D.LIST.size(), "size")
 	var icons = {}
 	for k in D.LIST:
 		check(D.FOLIO.count(k) == 1, "unique art " + str(k))
@@ -157,7 +157,7 @@ func run():
 		shapes[hash(m.model.cubes)] = 1
 		m.model.cubes.clear()
 		m.model.joints = {}
-	check(shapes.size() == 16, "weapon variation")
+	check(shapes.size() == D.WEAPONS.size(), "weapon variation")
 	for k in D.ARMY + D.BUILDINGS:
 		for side in 2:
 			var o = m.model.actor({"k": k, "s": side, "w": -1})

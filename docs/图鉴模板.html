@@ -146,7 +146,7 @@ function detail(key,open=false,inspect=false){
  let lists=[]
  presets.forEach((p,j)=>{const c=counts(j,d.race)[key];if(c)lists.push(p.name+' ×'+c)})
  const effect=d.segments.map((part,i)=>i%2?'<strong>'+part+'</strong>':part).join('')
- pane.innerHTML='<button id="close" aria-label="关闭">×</button>'+face(key,true)+'<h2>'+d.caption+(d.ap?' · 行动 '+d.ap:'')+'</h2><p class="effect">'+effect+'</p><p><small>'+d.story+'</small></p><details><summary>详细属性</summary><b class="basic">'+stats+'</b><p>同名限 '+(d.rank>=3?1:2)+' 张</p></details>'+(d.race<0?'':'<details><summary>职业机制</summary>'+rules[d.race][4]+'</details>')+'<details><summary>所在预设 · '+lists.length+' 套</summary>'+lists.join('、')+'</details>'
+ pane.innerHTML='<button id="close" aria-label="关闭">×</button>'+face(key,true)+'<h2>'+d.purpose+" · "+d.caption+(d.ap?' · 行动 '+d.ap:'')+'</h2><p class="effect">'+effect+'</p><p><small>'+d.story+'</small></p><details><summary>详细属性</summary><b class="basic">'+stats+'</b><p>同名限 '+(d.rank>=3?1:2)+' 张</p></details>'+(d.race<0?'':'<details><summary>职业机制</summary>'+rules[d.race][4]+'</details>')+'<details><summary>所在预设 · '+lists.length+' 套</summary>'+lists.join('、')+'</details>'
  pane.classList.toggle('open',open)
  if((inspect||open)&&d.terms.length){
   noteTimer=setTimeout(()=>{

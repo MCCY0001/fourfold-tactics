@@ -145,7 +145,12 @@ func filter_terms():
 
 func examples():
 	var query = search.text.strip_edges()
-	return related.get(query if D.ALIASES.get(query) == term else term, [])
+	var cards = related.get(query if D.ALIASES.get(query) == term else term, [])
+	if term in D.NUMBERED and query.begins_with(term):
+		var value = query.trim_prefix(term).strip_edges()
+		if value.is_valid_int():
+			return cards.filter(func(k): return ("**%s %s**" % [term,value]) in D.CARDS[k].desc)
+	return cards
 
 
 func visible_examples():
@@ -302,7 +307,9 @@ func dictionary(h):
 	for i in cards.size():
 		var k = cards[i]
 		var hint = D.type_line(k)
-		if term == "残影":
+		if k >= 89:
+			hint = D.PURPOSE[k]
+		elif term == "残影":
 			hint = D.RETURN_CARDS.get(k, "只留下残影")
 		elif term == "己方回合结束时":
 			hint = "召唤的幻魂到期消散"

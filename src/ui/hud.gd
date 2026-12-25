@@ -627,7 +627,7 @@ func grid():
 			events = g.simulate("skill", -1, z)
 		elif m.chosen >= 0 and z in m.aim:
 			events = g.simulate(
-				"card", m.chosen, m.anchor if m.anchor >= 0 else z, m.enhanced, z if m.anchor >= 0 else -1
+				"card", m.chosen, m.anchor if m.anchor >= 0 else z, m.enhanced, (m.card_picks + [z] if g.players[0].hand[m.chosen] >= 89 else z) if m.anchor >= 0 else -1
 			)
 		elif z in m.marks and m.focused in g.units:
 			events = g.simulate("hit", m.focused, z, m.enhanced, -1, m.approaches.get(z, -1))
@@ -749,6 +749,8 @@ func details():
 			status = "出牌后剩余能量 " + str(g.players[0].energy - d.c)
 		if m.anchor >= 0:
 			status = "选择维修目标" if k == 47 else "再点金框选择落点"
+			if k >= 89:
+				status = g.pick_hint(k,m.card_picks)
 		if m.dragging and pos >= 0:
 			box(Rect2(x, 215, 332, 92), INK, GOLD if pos in m.aim else RED)
 			var inset = 0
@@ -763,7 +765,7 @@ func details():
 			box(Rect2(x, 211, 332, 116), INK, frame_color(k))
 			mid(d.n + "  ·  已选中", x, 237, 332, 20, CREAM)
 			mid(status, x, 270, 332, 18, BLUE)
-			mid("长按手牌查看详情", x, 300, 332, 16, MUTED)
+			mid(D.PURPOSE[k] + "  ·  长按查看详情", x, 300, 332, 16, GOLD)
 		else:
 			box(Rect2(x, 211, 332, 416), INK, frame_color(k))
 			full_card(k, Rect2(x + 96, 227, 140, 187), true)
@@ -819,6 +821,15 @@ func battle():
 		if m.handheld and (m.chosen >= 0 or m.casting != ""):
 			bottom -= 71
 			btn("abort", Rect2(22, bottom, 209, 61), "取消选牌" if m.chosen >= 0 else "取消技能", false, true, 23)
+		if m.anchor >= 0 and m.chosen >= 0:
+			var k = g.players[0].hand[m.chosen]
+			if k >= 89:
+				for n in [m.anchor]+m.card_picks:
+					draw_circle(m.board_c[n],29.,GOLD,false,3.,true)
+				bottom -= 64
+				if g.choices_valid(k,m.anchor,m.card_picks):
+					var label = "确认出牌" if k in [119,144] or m.card_picks.size() else "跳过额外效果"
+					btn("accept_picks", Rect2(22,bottom,209,56),label,true,true,20)
 		if not m.special_shots.is_empty() or m.enhanced:
 			special_actions()
 		if m.focused in g.units and g.units[m.focused].s == 0 and g.can_return(g.units[m.focused]):
@@ -972,7 +983,9 @@ const FOLIOS = [
 	preload("res://assets/folio7.png"),
 	preload("res://assets/folio8.png"),
 	preload("res://assets/folio9.png"),
-	preload("res://assets/folio10.png")
+	preload("res://assets/folio10.png"),
+	preload("res://assets/folio11.png"),
+	preload("res://assets/folio12.png")
 ]
 var gallery_terms = -1
 var preview_terms = false
@@ -1937,6 +1950,11 @@ func badges(k, r, fade, unit = null):
 			var width = clampf(w * .20, 20., 49.)
 			var inset = clampf(w * .062, 6., 16.)
 			profession_crest(race, Vector2(r.end.x - inset - width, r.position.y + inset), width, fade)
+	if big and k in D.LIST and not (unit and unit.phantom):
+		var purpose = D.PURPOSE[k]
+		var py = name_y - fs - 5
+		mid(purpose, x+1, py+1, w, 17, Color("101120"))
+		mid(purpose, x, py, w, 17, Color("ffe6a5"))
 	mid(title, x + 1, name_y + 2, w, fs, Color("110817"))
 	mid(title, x, name_y, w, fs, CREAM)
 	if k == D.CRYSTAL:

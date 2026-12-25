@@ -77,6 +77,31 @@ func create(k):
 			whisper()
 		88:
 			requiem()
+		100:
+			hoop(Vector3.ZERO,.25,.30,.023,[GOLD,SUN],.26)
+			jewelcut(Vector3(.13,.23,0),.19,WHITE,.34)
+		101:
+			bomb()
+			for i in 6:
+				jewelcut(Vector3(cos(i*PI/3),sin(i*PI/3),0)*.4,.085,SUN)
+		103:
+			for i in 10:
+				jewelcut(Vector3(sin(i*2.1)*.31,.42-i*.09,0),.12+.03*(i%3),"ae8054")
+		119:
+			for i in 3:
+				hoop(Vector3(0,.18*i-.18,0),.38,.19,.031,[WHITE,SKY],.6)
+		131:
+			scroll(false)
+			jewelcut(Vector3(0,0,.12),.16,"ff3a2b")
+		144:
+			banner()
+			hoop(Vector3.ZERO,.44,.44,.038,[GOLD,SUN])
+		154:
+			for i in 3:
+				spike(Vector3(-.27,-.3,.03),Vector3(.14*i,.43-i*.08,0),.08,SKY)
+		156:
+			moon_fox()
+			hoop(Vector3.ZERO,.4,.41,.023,[SKY,WHITE])
 		_:
 			push_error("Missing spell sculpture %s" % k)
 			return null

@@ -27,6 +27,8 @@ static func deployment_yaw(k, side):
 
 
 func build(k):
+	var original = k
+	k = preload("res://src/world/expansion_art.gd").body(k)
 	match k:
 		9:
 			barracks()
@@ -64,6 +66,41 @@ func build(k):
 			soul_lamp()
 		86:
 			belfry()
+	match original:
+		102:
+			for sign_x in [-1,1]:
+				for j in 4:
+					block(.27-j*.064,.78,sign_x*(.11+j*.09),.146,.055,.072,OAK,0,sign_x*.59)
+				block(.29,.83,sign_x*.082,.89,.029,.029,BRASS)
+		105:
+			for j in 6:
+				block(.14,.22+j*.096,.38,.08,.047,.052,BRASS)
+		106:
+			for s in [-1,1]:
+				block(0,.57,.34*s,.56,1.06,.24,IRON)
+				for n in 3:
+					block(-.2+n*.2,1.14,.34*s,.12,.14,.22,BRASS)
+		108:
+			for s in [-1,1]:
+				block(.32,.88,s*.17,.84,.16,.16,IRON)
+				block(.66,.88,s*.17,.082,.19,.19,BRASS)
+		110:
+			block(0,.98,0,.94,.07,.84,IVY)
+			block(0,1.03,0,.12,.03,.46,AQUA)
+			block(0,1.03,0,.46,.03,.12,AQUA)
+		118:
+			post(-.28,.19,0,1.08)
+			for i in 2:
+				block(-.28,.76+i*.17,.18,.63,.126,.065,IVY if i else OAK,.1-i*.22)
+		126:
+			arch(0,.34,0,.39,RUBY)
+		142:
+			for s in [-1,1]:
+				post(.33*s,0,0,.92)
+				pennant(Vector3(.33*s,.9,0),s,.26,BRASS)
+		166:
+			for i in 8:
+				block(cos(i*PI/4)*.34,.74,sin(i*PI/4)*.34,.09,.13,.36,OAK,0,-i*PI/4)
 	# Round altars need an actual entrance for their facing to be readable.
 	if k in [28, 29, 54, 62, 63, 81, 83]:
 		approach(.37 if k in [28, 29, 62, 63, 81] else .33, firing_axis(k))

@@ -17,3 +17,4 @@ horned_heroes
 roster
 playback
 sculpts
+cards_neutral

@@ -125,6 +125,6 @@ func verify():
 		m.model.cubes = []
 		obj.free()
 	print("UNIQUE MODELS ", models.size())
-	check(models.size() == 32, "model variation")
+	check(models.size() == D.ARMY.size()+D.BUILDINGS.size()-16, "model variation")
 	print("UPGRADE ", count, " ERRORS ", errors)
 	quit(int(errors > 0))

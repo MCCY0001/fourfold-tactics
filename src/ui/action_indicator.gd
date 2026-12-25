@@ -37,8 +37,9 @@ func action(h, kind, a, z, choice = -1):
 				return []
 			var source = FACE.get_center() if g.side == 1 else hand_origin(h, a)
 			var arrows = [[source, z, TARGET]]
-			if choice >= 0:
-				arrows.append([z, choice, MOVE])
+			for n in g.selected_cells(choice):
+				if n != z:
+					arrows.append([z, n, MOVE])
 			return arrows
 		"skill":
 			var source = hero
@@ -64,7 +65,7 @@ func preview(h):
 		if m.crystal_selected():
 			return []
 		if m.anchor >= 0:
-			return action(h, "card", m.chosen, m.anchor, z if z in m.aim else -1)
+			return action(h, "card", m.chosen, m.anchor, m.card_picks + ([z] if z in m.aim else []))
 		if z in m.aim:
 			return action(h, "card", m.chosen, z)
 		if m.dragging and z >= 0:

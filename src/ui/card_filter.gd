@@ -50,6 +50,7 @@ func setup(font, dictionary = false):
 		search_index[k] = " ".join(
 			[
 				d.n,
+				D.PURPOSE[k],
 				D.rule_text(k),
 				d.trait,
 				D.unit_type(k),

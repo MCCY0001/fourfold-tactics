@@ -1,4 +1,6 @@
 extends RefCounted
+const ExpansionArt = preload("res://src/world/expansion_art.gd")
+
 const Sculpt = preload("res://src/world/sculpt.gd")
 const Structures = preload("res://src/world/structures.gd")
 const Infantry = preload("res://src/world/field_units.gd")
@@ -105,10 +107,17 @@ func ground(rocks, space, biome = 0):
 
 
 func actor(u):
+	var original = u
+	if u.k in ExpansionArt.TROOPS or u.get("w",-1) in ExpansionArt.WEAPONS:
+		u = u.duplicate()
+		u.k = ExpansionArt.body(u.k)
+		u.w = ExpansionArt.gear(u.get("w",-1))
 	joints = {}
 	team = "2485fc" if u.s == 0 else "e7333b"
 	trim = "153f9d" if u.s == 0 else "a11932"
-	if u.k == 12:
+	if original.k in ExpansionArt.TROOPS:
+		faction_piece(original.k,u.s)
+	elif u.k == 12:
 		champion(u)
 	elif u.k == 32:
 		Devices.new(self, u.s).catapult()
@@ -129,13 +138,14 @@ func actor(u):
 	var f = 1 if u.s == 0 else -1
 	model.set_meta("side_sign", f)
 	model.set_meta("kind", u.k)
+	model.set_meta("card_id", original.k)
 	if u.k == 12:
 		model.set_meta("race", u.race)
 	if u.k in DB.BUILDINGS:
 		model.rotation.y = Structures.deployment_yaw(u.k, u.s)
 	else:
 		model.rotation.y = (-.51 if u.k == 32 else -.26) * f
-	var size = DB.FIGURE_SCALE[88 if u.get("phantom", false) else u.k]
+	var size = DB.FIGURE_SCALE[88 if u.get("phantom", false) else original.k]
 	model.scale = Vector3(size * f, size, size)
 	if u.k == 12 or u.k in DB.ARMY or u.get("phantom", false):
 		# Retain the old animation channels and hit anchors without drawing their boxes.
@@ -143,6 +153,9 @@ func actor(u):
 		var figure = Sculpt.new()
 		figure.name = "Figure"
 		figure.dress(u)
+		if original.k in ExpansionArt.TROOPS:
+			ExpansionArt.dress(figure, original.k)
+		ExpansionArt.embellish_weapon(figure,original.get("w",-1))
 		model.add_child(figure)
 		model.set_meta("sculpt", figure)
 		if u.k != 32:
@@ -371,6 +384,9 @@ func company(k):
 
 # Local coordinates point along +X. The wrist stays in the same place when weapons change.
 func held_item(w, h, with_forearm = true):
+	if w in ExpansionArt.WEAPONS:
+		box(.44, h+.08, .19, .06+.01*(w%7), .032, .094, "f9c55d", w*.02)
+		w = ExpansionArt.gear(w)
 	if w < 0:
 		return
 	var pivot = Vector3(.452, h + .032, .187)
@@ -619,6 +635,14 @@ func trap(kind, side):
 
 
 func faction_piece(k, side = 0):
+	if k in ExpansionArt.TROOPS:
+		var base = ExpansionArt.body(k)
+		if base == 32:
+			Devices.new(self,side).catapult()
+		else:
+			company(base)
+		box(.18,.75,.01*(k%11),.08,.1,.02,team,k*.013)
+		return
 	if k in DB.ARMY:
 		company(k)
 	else:

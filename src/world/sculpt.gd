@@ -191,8 +191,9 @@ func tile(r, slot, item):
 # Deployment uses the equipped 3D parts, including the taut string and bolt.
 func weapon_preview(k, hero = -1):
 	if weapon < 0:
-		weapon = k
+		weapon = preload("res://src/world/expansion_art.gd").gear(k)
 		equip()
+		preload("res://src/world/expansion_art.gd").embellish_weapon(self,k)
 	if hero >= 0:
 		# Share the release pose with the live rig, without creating an extra hero.
 		race = hero
@@ -207,7 +208,7 @@ func weapon_preview(k, hero = -1):
 	set_hands(a, b)
 	var rot = Basis(Vector3.RIGHT, -.46) * Basis(Vector3.UP, -.22)
 	var box = Transform3D(rot, Vector3.ZERO) * a * joints.grip.get_child(0).get_aabb()
-	if k in TWIN:
+	if weapon in TWIN:
 		box = box.merge(Transform3D(rot, Vector3.ZERO) * b * joints.second.get_child(0).get_aabb())
 	var scale_by = 1.03 / maxf(box.size.x, box.size.y)
 	transform = Transform3D(rot * scale_by, -box.get_center() * scale_by)
