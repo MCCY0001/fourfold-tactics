@@ -6,14 +6,14 @@ enum { CARDS, TERMS, UNITS, BASICS }
 const TABS = ["卡牌图鉴", "关键词词典", "单位类别", "新手入门"]
 const PAGE_SIZE = 6
 const GROUP_TIPS = {
-	"基础能力": "牌能做什么，单位能怎样移动和攻击。",
+	"基础能力": "常用的行动、站位和战斗能力。",
 	"触发时机": "效果在什么时候生效，多久触发一次。",
 	"状态效果": "单位或地格受到的影响，何时解除。",
-	"职业机制": "通过站位、选择或消耗资源获得额外效果。"
+	"职业机制": "各职业特有的选择、资源和战术。"
 }
 # Source is an aid to discovery, never a deck restriction.
 const SOURCES = {
-	"结阵": "人族", "圣盾": "人族", "超载": "矮人族",
+	"结阵": "人族", "圣盾": "人族", "超载": "矮人族", "护甲": "矮人族",
 	"标记": "精灵族", "游射": "精灵族", "血契": "恶魔族", "汲取": "恶魔族",
 	"狂怒": "兽人族", "残影": "灵狐族", "夹击": "灵狐族", "霜地": "龙裔族",
 	"击退": "龙裔族", "余魂": "幽魂族", "怨咒": "幽魂族"
@@ -23,15 +23,13 @@ const EXAMPLES = {
 	"主动移动时": "千面剑客自己走开会留下残影，被敌人推开则不会。",
 	"攻击时": "雷鸣锤在这次攻击中就会给目标施加迟缓。",
 	"攻击后": "用流光双刃攻击两次，可以给英雄恢复两次生命。",
-	"攻击建筑时": "裂山斧攻击箭塔能额外造成 4 点伤害，攻击士兵则没有。",
-	"击败主目标后": "破阵令只在直接攻击的目标倒下后提供移动机会。",
-	"将要受伤时": "相邻友军将受 2 点伤害，归魂灯可用余魂全部挡下。",
+	"击败后": "破阵令只在直接攻击的目标倒下后提供移动机会。",
+	"受伤前": "相邻友军将受 2 点伤害，归魂灯可用余魂全部挡下。",
 	"受伤后": "圣盾挡下全部伤害时，血斧斗士不会获得狂怒。",
-	"触发时": "缚藤符被踩中时，先造成伤害，再清空目标的行动点。",
+	"被消灭时": "己方士兵被消灭时，附近的守墓人可以收集余魂。",
+	"行动时": "先走 2 格再普攻，只在走格时触发一次。",
+	"己方回合结束时": "黄昏挽歌召唤的幻魂在下个己方回合结束时消散。",
 	"己方回合开始时": "刚造好的金矿要等到下个己方回合才提供能量。",
-	"每个敌方回合": "冰川守卫在己方霜地上，敌方每回合首次受伤可减伤。",
-	"每个己方回合": "猩红祭坛只强化每个己方回合四邻友军的第一次攻击。",
-	"每回合首次": "巡礼堂按每名友军分别计算本回合首次回血。",
 	"瞬移": "闪现可以越过石墙，英雄的行动点不变。",
 	"击退": "目标背后已有单位时，龙翼风暴只能造成伤害。",
 	"永久": "林地长弓可以一直用，换上长剑后就会被替换。",
@@ -43,7 +41,8 @@ const EXAMPLES = {
 	"陷阱": "敌人踩中捕兽夹后，这一格就安全了。",
 	"迟缓": "原有 3 点行动点，受迟缓 2 影响，下回合只剩 1 点。",
 	"结阵": "执旗卫身边只有友方建筑时，无法结阵。",
-	"圣盾": "受到 5 点伤害，圣盾挡下 2 点，实际失去 3 点生命。",
+	"圣盾": "受到 5 点伤害，圣盾挡下全部 5 点，护甲和生命都保留。",
+	"护甲": "护甲 2 先挡 1 点，还剩 1 点。再受 3 点伤害时掉 2 点生命。",
 	"超载": "拆塔只差 2 点伤害时，可以选择超载。",
 	"标记": "弓箭手原本造成 2 点伤害，命中标记目标时造成 4 点。",
 	"游射": "林间斥候射击后可退后 1 格，给友军让路。",
@@ -54,7 +53,7 @@ const EXAMPLES = {
 	"夹击": "从左侧贴身攻击，右侧有友军或可用的残影即可夹击。",
 	"霜地": "地面敌人被推上霜地，下回合少 1 点行动点。",
 	"余魂": "归魂灯有了余魂，就能为相邻友军挡下最多 3 点伤害。",
-	"怨咒": "敌人若一直没有攻击，怨咒到期后就会消失。"
+	"怨咒": "怨咒 2 让目标下次攻击后受到 2 点伤害，可被圣盾或护甲抵挡。"
 }
 # Topic, illustration, question, two rules and a worked example.
 const LESSONS = [
@@ -125,6 +124,12 @@ func filter_terms():
 	matches.clear()
 	var query = search.text.strip_edges()
 	var lookup = D.ALIASES.get(query, query)
+	for word in D.NUMBERED:
+		if query.begins_with(word):
+			var amount = query.trim_prefix(word).strip_edges()
+			if amount.is_valid_int() or amount.to_upper() == "X":
+				lookup = word
+				break
 	for word in word_groups:
 		if lookup.is_empty() or lookup in word or lookup in SOURCES.get(word, ""):
 			matches.append(word)
@@ -264,7 +269,7 @@ func dictionary(h):
 	if detail >= 0:
 		card_detail(h)
 		return
-	h.txt(term, 722, 204, 42, h.GOLD)
+	h.txt(term + (" X" if term in D.NUMBERED else ""), 722, 204, 42, h.GOLD)
 	var label = group
 	if group == "状态效果":
 		label += " · 地格" if term in ["陷阱", "霜地"] else " · 单位"
@@ -275,6 +280,17 @@ func dictionary(h):
 	h.paragraph(meaning(term), 722, 285, 785, 28, h.CREAM)
 	h.txt(EXAMPLES[term], 722, 391, 22, h.BLUE)
 	var total = examples().size()
+	if term == "行动时" and total == 0:
+		Metal.trim_line(h, 461, 719, 790, h.EDGE)
+		h.txt("触发示例", 722, 524, 25, h.GOLD)
+		h.txt("回合开始，尚未行动", 722, 584, 24, h.CREAM)
+		h.txt("不触发", 1256, 584, 24, h.MUTED)
+		h.txt("第一次走格、普攻或用英雄技能", 722, 645, 24, h.CREAM)
+		h.txt("触发一次", 1256, 645, 24, h.GOLD)
+		h.txt("同一角色本回合再次行动", 722, 706, 24, h.CREAM)
+		h.txt("不再触发", 1256, 706, 24, h.MUTED)
+		h.txt("当前卡池没有直接使用此时机的牌。", 722, 797, 21, h.MUTED)
+		return
 	h.txt("相关卡牌  ·  %d" % total, 722, 451, 25, h.GOLD)
 	if total > PAGE_SIZE:
 		h.btn("prev_examples", Rect2(1240, 413, 74, 52), "‹", false, offset > 0, 27)
@@ -285,7 +301,13 @@ func dictionary(h):
 	var cards = visible_examples()
 	for i in cards.size():
 		var k = cards[i]
-		var hint = D.RETURN_CARDS.get(k, "只留下残影") if term == "残影" else D.type_line(k)
+		var hint = D.type_line(k)
+		if term == "残影":
+			hint = D.RETURN_CARDS.get(k, "只留下残影")
+		elif term == "己方回合结束时":
+			hint = "召唤的幻魂到期消散"
+		elif term == "被消灭时":
+			hint = "检查士兵阵亡" if k == 88 else "收集阵亡士兵的余魂"
 		card_row(h, k, Vector2(719 + i % 2 * 406, 482 + int(i / 2) * 117), hint)
 
 
@@ -360,7 +382,7 @@ func card_detail(h):
 	if h.rules.ready(["dictionary", detail], h.m.tick):
 		var y = 655
 		for word in D.CARD_KEYWORDS.get(detail, []):
-			h.rules.draw(h, "**%s**　%s" % [word, meaning(word)], Rect2(727, y, 774, 84), 21)
+			h.rules.draw(h, "**%s**　%s" % [D.note_label(detail, word), meaning(word)], Rect2(727, y, 774, 84), 21)
 			y += 89
 
 

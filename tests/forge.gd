@@ -92,16 +92,17 @@ func heavy():
 	var hit = g.events.back()
 	check(hit.force == 5 and hit.dmg == 3 and fx.strength(hit) > 0., "overkill after defence")
 	troop = g.spawn(5, 1, 38)
-	troop.shield = true
+	troop.armor = 2
 	g.hit(38, 5)
 	var blocked = g.events.back()
 	check(blocked.force == 3 and blocked.dmg == 3 and fx.strength(blocked) == 0., "mitigated kill")
 	troop = g.spawn(5, 1, 38)
 	troop.shield = true
-	troop.plate = true
-	troop.armor = true
+	troop.plate = 2
+	troop.armor = 2
 	g.hit(38, 5)
-	check(g.events.size() == 2 and troop.hp == 3, "fully stopped")
+	check(g.events.size() == 2 and troop.hp == 3 and not troop.shield, "fully stopped")
+	check(troop.plate == 2 and troop.armor == 2, "shield preserves armor")
 	var wall = g.spawn(11, 1, 39)
 	g.hit(39, 8)
 	check(fx.strength(g.events.back()) == 0. and wall.hp == 0, "building debris only")

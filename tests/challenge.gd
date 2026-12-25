@@ -25,7 +25,111 @@ func cast(k, z, plus = false, choice = -1):
 	check(g.act("card", 0, z, plus, choice), "play " + str(k))
 
 
+func protection():
+	reset(1)
+	var machine = g.spawn(50, 0, 38)
+	var shop = g.spawn(51, 0, 29)
+	var victim = g.spawn(4, 1, 39)
+	machine.ap = 2
+	cast(48, shop.z)
+	check(shop.plate == 2 and machine.plate == 2, "plate covers adjacent soldiers")
+	check(g.act("hit", 38, 39, true) and machine.armor == 2, "overload grants lasting armor")
+	machine.shield = true
+	var hp = machine.hp
+	check(g.damage_after_defence(machine, 99) == 0 and machine.shield, "forecast spends nothing")
+	g.hit(38, 99)
+	check(machine.hp == hp and not machine.shield and machine.plate == 2 and machine.armor == 2, "block lethal")
+	g.hit(38, 1)
+	check(machine.plate == 1 and machine.armor == 2, "carry remainder, temporary first")
+	g.act("end")
+	check(machine.plate == 1, "temporary survives enemy turn")
+	g.act("end")
+	check(machine.plate == 0 and machine.armor == 2 and shop.plate == 0, "expire only temporary")
+	g.hit(38, 1)
+	check(machine.armor == 1 and machine.hp == hp, "lasting remainder")
+	g.hit(38, 3)
+	check(machine.armor == 0 and machine.hp == hp - 2, "only overflow hits health")
+	victim.shield = true
+	g.apply_curse(victim, 4)
+	g.apply_curse(victim, 1)
+	check(victim.curse_damage == 4, "stronger curse wins")
+	g.act("end")
+	check(g.act("hit", 39, 38) and not victim.shield and victim.curse < 0, "shield absorbs curse")
+	reset(7)
+	var unit = g.spawn(4, 1, 38)
+	g.apply_curse(unit, 3)
+	unit.armor = 1
+	g.act("end")
+	check(g.act("hit", 38, 37) and unit.hp == 5 and unit.curse_damage == 0, "variable recoil minus armor")
+	g.apply_curse(g.heroes[0], 3)
+	g.act("end")
+	g.act("end")
+	check(g.heroes[0].curse_damage == 0, "unused curse expires")
+	reset(0)
+	unit = g.spawn(67, 1, 38)
+	unit.shield = true
+	g.hit(38, 12)
+	check(unit.rage == 0, "blocked damage does not trigger rage")
+	g.hit(38, 1)
+	check(unit.rage == 2, "actual loss triggers rage")
+	var hero = g.heroes[1]
+	hero.hp = 1
+	hero.shield = true
+	g.spawn(4, 1, 42)
+	check(g.bomb_preview(15, hero.z).has(42), "shielded hero does not suppress splash")
+
+
+func timings():
+	reset(2)
+	var acted = []
+	var destroyed = []
+	var ends = []
+	g.first_action.connect(func(u): acted.append(u.id))
+	g.unit_destroyed.connect(func(u): destroyed.append(u.id))
+	g.turn_ending.connect(func(s): ends.append([s, g.turn, g.side]))
+	var me = g.heroes[0]
+	var a = g.spawn(4, 0, 28)
+	var enemy = g.spawn(4, 1, 40)
+	a.ap = 4
+	check(not g.act("walk", 28, 40) and acted.is_empty(), "invalid move")
+	g.simulate("walk", 28, 30)
+	check(acted.is_empty() and a.acted_turn < 0, "preview does not act")
+	check(g.act("walk", 28, 30) and acted == [a.id], "two steps one action")
+	check(g.act("walk", 30, 39) and g.act("hit", 39, 40) and acted.size() == 1, "no repeat after move")
+	check(g.act("skill", -1, 40, false, -1, true) and acted == [a.id, me.id], "skill is first action")
+	g.finish_magic()
+	check(acted.size() == 2, "spell contact is not a second action")
+	g.act("end")
+	check(ends == [[0, 1, 0]] and g.side == 1 and acted.size() == 2, "end before change of side")
+	check(g.act("hit", 40, 39) and acted.back() == enemy.id, "attack first")
+	g.act("end")
+	check(g.act("hit", 39, 40) and acted.count(a.id) == 2, "new turn new opportunity")
+	reset(5)
+	acted.clear()
+	var actor = g.spawn(4, 0, 38)
+	actor.ap = 2
+	cast(71, 38, false, 39)
+	check(g.act("return", 39) and acted.is_empty(), "blink and return are not actions")
+	g.offer_walk(actor)
+	check(g.act("step", 38, 39) and acted.is_empty(), "extra move")
+	g.push(actor, 38)
+	check(actor.z == 40 and acted.is_empty(), "forced movement")
+	check(g.act("walk", 40, 39) and acted == [actor.id], "first paid move still counts")
+	destroyed.clear()
+	var ghost = g.spawn(4, 0, 28)
+	ghost.phantom = true
+	g.hit(39, 99)
+	check(destroyed == [actor.id], "unit destroyed")
+	g.act("end")
+	g.act("end")
+	check(g.units.has(28), "phantom present until owner end")
+	g.act("end")
+	check(not g.units.has(28) and destroyed == [actor.id], "expiration is not destruction")
+
+
 func _init():
+	protection()
+	timings()
 	check(D.LIST.size() == 88, "catalogue")
 	for s in 8:
 		check(D.LIST.filter(func(k): return D.allowed(k, s)).size() == 39, "race")
@@ -133,9 +237,11 @@ func _init():
 	check(v.shield and v.hp == 5, "shield")
 	g.act("end")
 	g.hit(38, 4)
-	check(not v.shield and v.hp == 4, "formation")
+	check(not v.shield and v.hp == 5 and not v.guard, "shield before formation")
 	g.hit(38, 2)
-	check(v.hp == 2, "once")
+	check(v.hp == 4 and v.guard, "formation still available")
+	g.hit(38, 2)
+	check(v.hp == 2, "only once")
 	reset(1)
 	v = g.spawn(49, 0, 38)
 	v.ap = 1

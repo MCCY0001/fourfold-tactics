@@ -1,4 +1,9 @@
 extends RefCounted
+
+signal first_action(unit)
+signal unit_destroyed(unit)
+signal turn_ending(player)
+
 const DB = preload("res://data/cards.gd")
 const H = preload("res://data/heroes.gd")
 const C = DB.IN_PLAY
@@ -205,9 +210,9 @@ func spawn(k, s, z):
 	u.merge(
 		{
 			"guard": false,
-			"plate": false,
+			"plate": 0,
 			"shield": false,
-			"armor": false,
+			"armor": 0,
 			"proc": false,
 			"birth": turn,
 			"phantom": false,
@@ -215,6 +220,8 @@ func spawn(k, s, z):
 			"blessed": false,
 			"mark": -1,
 			"curse": -1,
+			"curse_damage": 0,
+			"acted_turn": -1,
 			"shade_end": -1,
 			"shadow": -1,
 			"returning": 0,
@@ -271,6 +278,21 @@ func fatigue_loss():
 		if e.t == "hit" and e.source == "疲劳" and e.id == heroes[side].id:
 			loss += e.dmg
 	return loss
+
+
+# Trigger at most once per actor, after validating an action and before
+# resolving it. Neither previews nor rejected commands change live state.
+func begin_action(u):
+	if u.acted_turn != turn:
+		u.acted_turn = turn
+		first_action.emit(u)
+
+
+func finish_turn():
+	turn_ending.emit(side)
+	for u in units.values():
+		if u.s == side and u.phantom and turn >= u.birth + 2:
+			hit(u.z, u.hp, true, "消散")
 
 
 func start_turn(s, staged = false):
@@ -495,57 +517,80 @@ func attack_approaches(u, paths, direct, plus = false):
 func damage_preview(u, z):
 	var v = units[z]
 	var hits = {z: power(u, v)}
-	if u.w == 17 and not (v.k == 12 and hits[z] >= v.hp):
+	var lethal = v.k == 12 and damage_after_defence(v, hits[z]) >= v.hp
+	if u.w == 17 and not lethal:
 		var n = z + int((z - u.z) / dist(u.z, z))
 		if n in units and dist(n, z) == 1 and units[n].s != u.s:
 			hits[n] = 2
-	if (u.k == 8 or u.w == 40) and not (v.k == 12 and hits[z] >= v.hp):
+	if (u.k == 8 or u.w == 40) and not lethal:
 		for n in adj(z):
 			if units.has(n) and units[n].s != u.s:
 				hits[n] = 1
-				if units[n].k == 12 and units[n].hp <= 1:
+				if units[n].k == 12 and damage_after_defence(units[n], 1) >= units[n].hp:
 					break
 	return hits
 
 
 func bomb_preview(k, z):
 	var dmg = {z: C[k].atk}
-	if k == 15 and not (units[z].k == 12 and units[z].hp <= 3):
+	if k == 15 and not (units[z].k == 12 and damage_after_defence(units[z], dmg[z]) >= units[z].hp):
 		for n in adj(z):
 			if n in units and units[n].s != side:
 				dmg[n] = 1
-				if units[n].k == 12 and units[n].hp == 1:
+				if units[n].k == 12 and damage_after_defence(units[n], 1) >= units[n].hp:
 					break
 	return dmg
 
 
+func apply_curse(u, amount):
+	u.curse_damage = maxi(u.curse_damage if u.curse >= turn else 0, amount)
+	u.curse = turn + 1
+
+
+# Evaluate defence without spending it when the AI estimates lethal damage.
+# Temporary plates expire first, so spend them before lasting armour.
+func damage_after_defence(v, dmg, spend = false):
+	if dmg <= 0:
+		return 0
+	if v.shield:
+		if spend:
+			v.shield = false
+		return 0
+	var temporary = mini(v.plate, dmg)
+	var lasting = mini(v.armor, dmg - temporary)
+	if spend:
+		v.plate -= temporary
+		v.armor -= lasting
+	dmg -= temporary + lasting
+	if dmg <= 0:
+		return 0
+	if side != v.s and not v.guard:
+		var reduction = 0
+		if v.k == 42 and beside(v, false):
+			reduction = 1
+		elif v.k == 78 and v.z in ice and ice[v.z].s == v.s:
+			reduction = 2
+		if reduction:
+			if spend:
+				v.guard = true
+			dmg -= reduction
+	if dmg > 0 and v.k not in DB.BUILDINGS:
+		var lamp = nearest(v.z, v.s, 1, "lamp")
+		if lamp:
+			if spend:
+				active_structures[lamp.id] = true
+				lamp.soul = false
+			dmg -= 3
+	return maxi(0, dmg)
+
+
 func hit(z, dmg, pure = false, source = "", source_card = -1):
-	if not units.has(z) or winner >= 0:
+	if not units.has(z) or winner >= 0 or dmg <= 0:
 		return
 	var v = units[z]
 	if not pure:
-		if v.shield:
-			v.shield = false
-			dmg -= 2
-		if v.plate:
-			v.plate = false
-			dmg -= 2
-		if v.armor:
-			v.armor = false
-			dmg -= 2
-		if v.k == 42 and side != v.s and not v.guard and beside(v, false):
-			v.guard = true
-			dmg -= 1
-		if v.k == 78 and side != v.s and not v.guard and z in ice and ice[z].s == v.s:
-			dmg -= 2
-			v.guard = true
-		if dmg > 0:
-			var lamp = nearest(z, v.s, 1, "lamp")
-			if lamp and v.k not in DB.BUILDINGS:
-				active_structures[lamp.id] = true
-				lamp.soul = false
-				dmg -= 3
-		if dmg <= 0:
+		dmg = damage_after_defence(v, dmg, true)
+		if dmg == 0:
 			return
 	if v.k == 67:
 		v.rage = 2
@@ -574,6 +619,8 @@ func hit(z, dmg, pure = false, source = "", source_card = -1):
 		units.erase(z)
 		if v.k == 12:
 			winner = 1 - v.s
+		if source != "消散":
+			unit_destroyed.emit(v)
 		if v.k in DB.ARMY and not v.phantom:
 			fallen[v.s] = turn
 			var collector = nearest(z, v.s, 2, "soul")
@@ -634,6 +681,7 @@ func cast_skill(z, staged = false):
 	var p = players[side]
 	var hero = heroes[side]
 	var r = hero.race
+	begin_action(hero)
 	p.energy -= H.COST
 	hero.ready = p.round + 2
 	last = H.ALL[r].name + " · " + H.ALL[r].skill
@@ -732,7 +780,9 @@ func act(t, a = -1, z = -1, plus = false, choice = -1, staged = false):
 		last = "返回残影"
 		return true
 	if t == "end":
-		start_turn(1 - side, staged)
+		finish_turn()
+		if winner < 0:
+			start_turn(1 - side, staged)
 		return true
 	if t == "skill":
 		if z not in skill_targets(side):
@@ -789,6 +839,7 @@ func act(t, a = -1, z = -1, plus = false, choice = -1, staged = false):
 		var paths = routes(u)
 		if not paths.has(z):
 			return false
+		begin_action(u)
 		u.ap -= paths[z].size()
 		u.spent += paths[z].size()
 		steps.clear()
@@ -799,6 +850,7 @@ func act(t, a = -1, z = -1, plus = false, choice = -1, staged = false):
 		if plus and alt_name(u) == "":
 			return false
 		steps.clear()
+		begin_action(u)
 		fight(u, units[z], plus)
 		return true
 	return false
@@ -870,16 +922,16 @@ func field_start(s):
 			ice.erase(z)
 	for u in units.values():
 		u.guard = false
+		if u.curse < turn:
+			u.curse_damage = 0
 		u.proc = false
 		u.blessed = false
-		if u.phantom and turn > u.birth + 2:
-			hit(u.z, u.hp, true, "消散")
 		if u.s == s:
 			for key in ["boost", "steal", "flank", "shatter", "charge", "salvo", "skate"]:
 				u[key] = 0
 			# The mirror opens on this turn boundary, not on the turn it was left.
 			u.returning = (u.returning & RETURN_NEXT) if u.shade_end == turn else 0
-			u.plate = false
+			u.plate = 0
 			u.exhaust = u.rest
 			u.rest = false
 			if u.k == 81:
@@ -904,7 +956,7 @@ func field_start(s):
 			var v = nearest(u.z, 1 - s, 2, "curse")
 			if v:
 				active_structures[u.id] = true
-				v.curse = turn + 1
+				apply_curse(v, C[86].curse)
 
 
 func can_push(a, b):
@@ -1064,10 +1116,10 @@ func class_magic(k, z, plus, choice):
 				u.shield = true
 		48:
 			heal(u, 3)
-			u.plate = true
+			u.plate += C[48].armor
 			for n in adj(z):
 				if n in units and units[n].s == s and units[n].k in DB.ARMY:
-					units[n].plate = true
+					units[n].plate += C[48].armor
 		52:
 			u.salvo = 1
 		53:
@@ -1110,7 +1162,7 @@ func class_magic(k, z, plus, choice):
 			hit(z, 2)
 			push(u, heroes[s].z)
 		85, 88:
-			u.curse = turn + 1
+			apply_curse(u, C[k].curse)
 			hit(z, 1 if k == 85 else 2)
 			if k == 88 and fallen[s] >= turn - 1 and winner < 0:
 				for n in adj(heroes[s].z):
@@ -1258,7 +1310,7 @@ func fight(u, v, plus):
 		u.rest = true
 		if neighbors(u, 51):
 			signal_neighbor(u, 51)
-			u.armor = true
+			u.armor += C[51].armor
 	if u.w in [19, 39] or u.k == 28:
 		v.slow = maxi(v.slow, 1)
 	var hp = v.hp
@@ -1301,7 +1353,7 @@ func fight(u, v, plus):
 			heal(u, 1)
 		u.soul = false
 	if u.k == 87 and v.hp > 0 and v.k not in DB.BUILDINGS:
-		v.curse = turn + 1
+		apply_curse(v, C[87].curse)
 	if knock and v.hp > 0:
 		var n = push_pos(u.z, v.z)
 		var frozen = n in ice and ice[n].s == side
@@ -1321,8 +1373,10 @@ func fight(u, v, plus):
 	u.rage = 0
 	u.salvo = 0
 	if u.curse >= turn:
+		var recoil = u.curse_damage
 		u.curse = -1
-		hit(u.z, 2, false, "怨咒")
+		u.curse_damage = 0
+		hit(u.z, recoil, false, "怨咒")
 	if winner >= 0 or u.hp <= 0:
 		return
 	if v.hp <= 0:
@@ -1393,14 +1447,16 @@ func choose():
 			continue
 		for z in strikes(u):
 			var v = units[z]
-			var over = overload(u) and v.hp > power(u, v)
+			var base = power(u, v)
+			var over = overload(u) and not v.shield and v.hp > damage_after_defence(v, base)
 			var dest = push_pos(u.z, z)
 			var knock = u.k in [80, 82] and v.k not in DB.BUILDINGS and dest >= 0
-			var kill = power(u, v) + (2 if over else 0) >= v.hp
-			var value = 80 + mini(v.hp, power(u, v)) * 3 + (24 if kill else 0)
+			var actual = damage_after_defence(v, base + (2 if over else 0))
+			var kill = actual >= v.hp
+			var value = 80 + mini(v.hp, actual) * 3 + (24 if kill else 0)
 			if v.k == 12:
 				value += 10000 if kill else 42
-			if u.k == 8 and enemy.hp == 1 and enemy.z in damage_preview(u, z):
+			if u.k == 8 and damage_after_defence(enemy, 1) >= enemy.hp and enemy.z in damage_preview(u, z):
 				value += 10000
 			if v in danger and kill:
 				value += 240
@@ -1421,7 +1477,7 @@ func choose():
 				4:
 					var targets_now = strikes(units[z])
 					rank = 95 if not targets_now.is_empty() else 0
-					if enemy.z in targets_now and power(units[z], enemy) + 3 >= enemy.hp:
+					if enemy.z in targets_now and damage_after_defence(enemy, power(units[z], enemy) + 3) >= enemy.hp:
 						rank = 10000
 				5:
 					rank = 42 if dist(z, enemy.z) < dist(me.z, enemy.z) - 1 else 0
@@ -1429,7 +1485,7 @@ func choose():
 					var hits = skill_preview(side, z)
 					for n in hits:
 						rank += hits[n] * 12
-						if hits[n] >= units[n].hp:
+						if damage_after_defence(units[n], hits[n]) >= units[n].hp:
 							rank += 10000 if n == enemy.z else 35
 						if n == enemy.z:
 							rank += 20
@@ -1457,7 +1513,7 @@ func choose():
 			and me.ap > 0
 			and me.used < (2 if k in [2, 38] else 1)
 			and dist(me.z, enemy.z) <= C[k].r
-			and C[k].atk >= enemy.hp
+			and damage_after_defence(enemy, C[k].atk) >= enemy.hp
 		):
 			return ["card", i, me.z]
 		if k in DB.WEAPONS and me.w != -1 and (me.w == k or me.used >= 1 or weapon(me).atk >= C[k].atk):
@@ -1530,9 +1586,10 @@ func choose():
 			if k in [15, 16, 24]:
 				var hits = bomb_preview(k, z)
 				for target in hits:
-					if target == enemy.z and hits[target] >= enemy.hp:
+					var actual = damage_after_defence(units[target], hits[target])
+					if target == enemy.z and actual >= enemy.hp:
 						return ["card", i, z]
-					if units[target].hp <= hits[target]:
+					if units[target].hp <= actual:
 						value += 40
 					value += hits[target] * 3
 				if k == 16 and units[z].slow > 0:
@@ -1542,7 +1599,7 @@ func choose():
 					if v.s != side and dist(v.z, z) == 1:
 						value += 8
 			if k in DB.WEAPONS:
-				if me.ap > 0 and me.used < 1 and d <= C[k].r and C[k].atk >= enemy.hp:
+				if me.ap > 0 and me.used < 1 and d <= C[k].r and damage_after_defence(enemy, C[k].atk) >= enemy.hp:
 					value = 900
 				elif me.ap > 0 and d <= C[k].r and me.used < 1:
 					value += 115
@@ -1628,7 +1685,7 @@ func role_score(k, z, me, enemy):
 		amount = 4
 	if k == 57 and u.mark >= turn:
 		amount = 4
-	if z == enemy.z and amount >= u.hp:
+	if z == enemy.z and damage_after_defence(u, amount) >= u.hp:
 		return 12000
 	var dest = push_pos(me.z, z)
 	return (

@@ -112,7 +112,8 @@ func check_search():
 			(term == "斜走" and k in Battle.FLY)))
 		check(bar.cards(0) == expected, term + " filter")
 	var aliases = {
-		"回影": [71, 72, 76], "留影": [71, 72, 75, 76], "陷阱": [13, 14],
+		"攻击建筑时": [37, 66], "击败后": [65, 66, 69, 70], "受伤前": [83],
+		"怨咒": [85, 86, 87, 88], "护甲": [48, 51], "回影": [71, 72, 76], "留影": [71, 72, 75, 76], "陷阱": [13, 14],
 		"突破": [65, 66, 69, 70], "机械": [32, 50, 51, 52], "幻魂": [88],
 		"入场": [46, 47, 60, 78, 81], "击退": [79, 80, 82], "瞬移": [22, 71, 72, 75]
 	}
@@ -141,7 +142,7 @@ func check_search():
 
 
 func _init():
-	check(D.KEYWORDS.size() == 21, "21 automatic terms")
+	check(D.KEYWORDS.size() == 22, "22 automatic terms")
 	var marked = 0
 	for k in D.LIST:
 		check(D.crest(k) == D.CARDS[k].race and "专属" not in D.type_line(k), ["crest", k])
@@ -149,6 +150,17 @@ func _init():
 	check(marked == 56 and D.crest(D.CRYSTAL) == -1 and D.crest(12) == -1, "only class cards have a crest")
 	check(D.unit_type(4) == "人类" and D.unit_type(4, true) == "幽魂", "phantom identity")
 	check(D.unit_type(12) == "" and D.BUILDINGS.all(func(k): return D.unit_type(k) == ""), "exclude heroes and buildings")
+	check(D.note_label(48, "护甲") == "护甲 2" and D.note_label(86, "怨咒") == "怨咒 2", "concrete amounts")
+	check(D.note_label(64, "汲取") == "汲取", "one shared explanation for two values")
+	check(D.CARD_KEYWORDS[48] == ["护甲"] and D.CARD_KEYWORDS[51] == ["超载", "护甲"], "armor notes")
+	check(D.TERM_GROUPS["基础能力"].size() == 11 and D.TERM_GROUPS["职业机制"].size() == 5, "categories")
+	check(D.TIMINGS.size() == 11 and D.TERM_GROUPS["状态效果"].size() == 8, "timing and status")
+	for word in ["结阵", "夹击", "汲取"]:
+		check(word in D.TERM_GROUPS["基础能力"], word)
+	for k in [85, 86, 87, 88]:
+		check("**怨咒 %d**" % D.CARDS[k].curse in D.CARDS[k].desc, ["curse value", k])
+	for k in [48, 51]:
+		check("**护甲 %d**" % D.CARDS[k].armor in D.CARDS[k].desc, ["armor value", k])
 	check(D.CARD_KEYWORDS[67] == ["狂怒"] and D.describes(67, "受伤后"), "bold timing without extra note")
 	for term in D.KEYWORDS:
 		check(not D.KEYWORDS[term].is_empty() and D.CARD_KEYWORDS.values().any(func(a): return term in a), term)

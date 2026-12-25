@@ -255,7 +255,7 @@ func trap_step(friendly, guard):
 	var h = g.heroes[0]
 	var life = h.hp
 	h.shield = guard
-	h.plate = guard
+	h.plate = 2 if guard else 0
 	g.traps[38] = {"k": 13, "s": 0 if friendly else 1}
 	m.sync()
 	var item = m.mechanisms[38]

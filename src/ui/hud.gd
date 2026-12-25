@@ -1712,19 +1712,18 @@ func status_labels(u):
 	if u.phantom:
 		ls.append("幻魂")
 	if u.shield:
-		ls.append("圣盾 −2")
+		ls.append("圣盾")
 	if u.curse >= g.turn:
-		ls.append("怨咒")
+		ls.append("怨咒 %d" % u.curse_damage)
 	if u.mark >= g.turn:
 		ls.append("标记")
 	if u.rest or u.exhaust:
 		ls.append("休整")
 	if u.soul:
 		ls.append("余魂")
-	if u.plate:
-		ls.append("护板 −2")
-	if u.armor:
-		ls.append("护甲 −2")
+	if u.armor + u.plate > 0:
+		var expiry = "（临时 %d）" % u.plate if u.plate else ""
+		ls.append("护甲 %d" % (u.armor + u.plate) + expiry)
 	if u.rage:
 		ls.append("狂怒 +%d" % u.rage)
 	if u.boost:

@@ -152,7 +152,7 @@ function detail(key,open=false,inspect=false){
   noteTimer=setTimeout(()=>{
    const notes=document.createElement('div')
    notes.className='notes'
-   notes.innerHTML=d.terms.map(term=>'<p><strong>'+term+'</strong>'+keywords[term]+'</p>').join('')
+   notes.innerHTML=d.terms.map(term=>'<p><strong>'+d.labels[term]+'</strong>'+keywords[term]+'</p>').join('')
    pane.querySelector('.effect').after(notes)
   },300)
  }

@@ -51,8 +51,11 @@ func inspect_library(hud):
 	var visible_words = []
 	for row in hud.D.TERM_GROUPS.values():
 		visible_words.append_array(row)
-	expect(visible_words.size() == library.matches.size() and visible_words.size() == 36, "one primary group per word")
+	expect(visible_words.size() == library.matches.size() and visible_words.size() == 35, "one primary group per word")
 	expect(library.word_groups["圣盾"] == "状态效果" and library.word_groups["残影"] == "职业机制", "state and profession")
+	expect(library.related["行动时"].is_empty(), "no invented action bonuses")
+	expect(library.related["己方回合结束时"] == [88], "phantom expires at end")
+	expect(library.related["被消灭时"].size() == 4, "destruction and soul collectors")
 	expect("机械" not in visible_words and "幻魂" not in visible_words, "units separate from keywords")
 	for word in library.matches:
 		var cards = library.related[word]
@@ -61,7 +64,7 @@ func inspect_library(hud):
 		var seen = library.visible_examples()
 		while library.select("next_examples"):
 			seen.append_array(library.visible_examples())
-		expect(not cards.is_empty() and seen == cards, "all related cards reachable: " + word)
+		expect((not cards.is_empty() or word == "行动时") and seen == cards, "all related cards reachable: " + word)
 		var sample = library.EXAMPLES[word]
 		expect(hud.bold.get_string_size(sample, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x <= 785, "example fits: " + word)
 		expect(hud.rules.lines(library.meaning(word), 785, 28).size() <= 3, "definition fits: " + word)
@@ -100,6 +103,9 @@ func inspect_library(hud):
 	library.select("example_" + str(next_card))
 	game.system_back()
 	expect(game.book and library.offset == library.PAGE_SIZE and library.visible_examples()[0] == next_card, "retain page")
+	library.search.text = "护甲 2"
+	library.search.text_changed.emit(library.search.text)
+	expect(library.matches == ["护甲"] and library.examples().size() == 2, "numeric lookup")
 	library.search.text = "人族"
 	library.search.text_changed.emit(library.search.text)
 	expect("圣盾" in library.matches and "结阵" in library.matches, "find state by profession")

@@ -117,6 +117,6 @@ func notes(h, k, anchor: Rect2, prefer_left = false, limit = 1600., area = Vecto
 		h.draw_texture_rect(h.shadow_map, rect.grow(16), false, Color("050d19ab"))
 		h.box(rect, Color("102238"), h.EDGE)
 		h.jewel(Vector2(x + 20, y + 22), 5, h.GOLD)
-		h.draw_string(emphasis, Vector2(x + 34, y + 29), term, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, h.GOLD)
+		h.draw_string(emphasis, Vector2(x + 34, y + 29), D.note_label(k, term), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, h.GOLD)
 		draw(h, D.KEYWORDS[term], Rect2(x + 16, y + 37, width - 32, heights[i] - 45), size)
 		y += heights[i] + 7
