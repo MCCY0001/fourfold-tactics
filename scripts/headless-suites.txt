@@ -9,6 +9,7 @@ staging
 touch
 feedback
 action_indicator
+card_rules
 atelier
 forge
 board_models

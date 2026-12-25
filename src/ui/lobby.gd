@@ -76,6 +76,7 @@ func _ready():
 
 func go(next):
 	viewer.reset()
+	rules.ready([], m.tick)
 	menu_focus = -1
 	if section == "editor":
 		input.release_focus()
@@ -611,6 +612,7 @@ func editor():
 	mid("%d / %d" % [int(editor_start / 14) + 1, maxi(1, ceili(cards.size() / 14.))], 908, 217, 84, 18)
 	btn("rightpage", Rect2(1005, 189, 60, 43), "›", false, editor_start + 14 < cards.size(), 24)
 	var selected = last_pick if view.is_empty() or last_pick in view else view[0]
+	var inspected = ""
 	if view.is_empty():
 		mid("当前筛选没有可选卡牌", 62, 415, 1014, 22, MUTED)
 	for i in view.size():
@@ -621,6 +623,7 @@ func editor():
 		var over = r.has_point(mouse)
 		if over:
 			selected = k
+			inspected = "add" + str(k)
 		buttons["add" + str(k)] = r
 		var copies = draft.count(k)
 		full_card(k, r, over, .49 if copies >= D.cap(k) else 1., true)
@@ -652,8 +655,10 @@ func editor():
 			mid(C[k].n, x, y + 86, 92, 15, CREAM if D.allowed(k, m.profile.hero) else RED)
 			if hot:
 				selected = k
-				draw_rect(Rect2(x + 6, y + 6, 80, 61), Color("5e171dbb"))
-				mid("移除", x, y + 44, 92, 19, CREAM, true)
+				inspected = "cut" + str(i)
+				if not m.touch.is_holding():
+					draw_rect(Rect2(x + 6, y + 6, 80, 61), Color("5e171dbb"))
+					mid("移除", x, y + 44, 92, 19, CREAM, true)
 	var d = C[selected]
 	box(Rect2(62, 726, 1014, 116), INK2, EDGE)
 	art(selected, Rect2(74, 737, 94, 94))
@@ -677,8 +682,12 @@ func editor():
 		true
 	)
 	txt(D.info(selected), 650, 765, 19, BLUE)
-	txt(d.brief, 190, 798, 18, CREAM)
-	txt(d.story, 190, 825, 16, MUTED)
+	var bottom = rules.draw(self, d.desc, Rect2(190, 776, 865, 54), 18)
+	if bottom <= 803:
+		txt(d.story, 190, 825, 16, MUTED)
+	var active_slot = inspected != "" and deck_filter.menu == "" and modal == "" and inspecting_slot()
+	if rules.ready(["deck", inspected, selected] if active_slot else [], m.tick):
+		rules.notes(self, selected, buttons[inspected], false, 1100 if inspected.begins_with("add") else 1600, Vector2(245, 724))
 	var legal = draft.all(func(k): return D.allowed(k, m.profile.hero))
 	var warn = (
 		draft.size() == D.DECK_SIZE and not draft.any(func(k): return C[k].c <= 1 and k != 53)
@@ -1218,7 +1227,7 @@ func hero_room():
 		art(33 + trying, Rect2(1052, 506, 80, 80))
 		txt(w.n + "    " + str(w.c) + " 能量", 1150, 538, 24, GOLD)
 		txt("攻击 %d    射程 %d    耐久 %d" % [w.atk, w.r, w.dur], 1150, 575, 19, MUTED)
-		mid(C[33 + trying].brief, 1022, 629, 517, 18, CREAM)
+		rules.draw(self, C[33 + trying].desc, Rect2(1050, 600, 461, 43), 18)
 		mid(C[33 + trying].story, 1022, 659, 517, 16, MUTED)
 		mid("本族职业牌  ·  占用牌槽，抽到后消耗能量装备", 1022, 693, 517, 17, MUTED)
 	btn("choosehero", Rect2(1042, 738, 476, 59), "选用英雄与装扮", true, true, 24)

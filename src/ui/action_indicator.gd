@@ -118,11 +118,7 @@ func show_card(h, k):
 	h.box(PANEL, h.INK, h.frame_color(k))
 	h.mid("对手出牌", PANEL.position.x, 181, PANEL.size.x, 20, h.GOLD, true)
 	h.full_card(k, FACE, true)
-	var card = D.IN_PLAY[k]
-	var text = card.get("desc", card.brief)
-	if text.length() > 42:
-		text = card.brief
-	h.paragraph(text, 1266, 521, 296, 18, h.CREAM, 3)
+	h.rules.draw(h, D.IN_PLAY[k].desc, Rect2(1266, 501, 296, 78), 18)
 
 
 func draw_arc_arrow(h, start: Vector2, end: Vector2, tint: Color, opacity: float):

@@ -22,6 +22,7 @@ var m
 var g
 var mouse = Vector2.ZERO
 var buttons = {}
+var rules = preload("res://src/ui/card_rules.gd").new()
 var indicator = preload("res://src/ui/action_indicator.gd").new()
 var bold = FontVariation.new()
 
@@ -42,6 +43,7 @@ func _ready():
 
 
 func reset_gallery():
+	rules.ready([], m.tick)
 	gallery_start = 0
 	gallery_terms = -1
 	m.entry = -1
@@ -57,6 +59,10 @@ func active_filter():
 
 func section_is_editor():
 	return false
+
+
+func inspecting_slot():
+	return m.touch.is_holding() if m.handheld or m.touch.active >= 0 else true
 
 
 func button_at(pos):
@@ -211,7 +217,7 @@ func _draw():
 		cinder.hide()
 	fabric = false
 	buttons.clear()
-	mouse = m.touch.position if m.handheld else get_local_mouse_position()
+	mouse = m.touch.position if m.handheld or m.touch.active >= 0 else get_local_mouse_position()
 	if m.dragging:
 		mouse = m.drag_position
 	g = m.g
@@ -349,7 +355,6 @@ func subject_at(pos):
 
 func dismiss_preview():
 	preview_terms = false
-	buttons.erase("preview_terms")
 	dismissed = pinned
 	pinned = {}
 	hovering = {}
@@ -358,9 +363,12 @@ func dismiss_preview():
 
 func pin_preview(subject):
 	var close = pinned == subject
+	var same = showing == subject
 	dismiss_preview()
 	if not close:
 		pinned = subject
+		if same:
+			showing = subject
 
 
 func preview_at(pos):
@@ -425,20 +433,19 @@ func draw_preview():
 	var hero = u != null and k == 12
 	var d = C[k]
 	var tint = (BLUE if u.s == 0 else RED) if u else frame_color(k)
-	var brief = H.ALL[u.race].desc if hero else d.brief
+	var description = H.ALL[u.race].desc if hero else d.desc
 	var story = H.STORIES[u.race] if hero else d.story
 	var caption = H.ALL[u.race].skill if hero else D.type_line(k)
 	if u and u.phantom:
 		caption = "兵种 · 幽魂族"
-		brief = "临时士兵，下一己方回合结束时消散。阵亡时不留下余魂。"
+		description = D.KEYWORDS["幻魂"]
 	if u:
 		var effects = status_labels(u)
 		if not effects.is_empty():
 			story = "  ·  ".join(effects)
-	var terms = k in D.CARD_KEYWORDS and not pinned.is_empty() and not (u and u.phantom)
+	var terms = k in D.CARD_KEYWORDS and not (u and u.phantom)
 	var shortfall = hand_card and g.side == 0 and d.c > g.players[0].energy
-	var compact = not terms and not shortfall
-	var center = Vector2(800, 319 if compact else 302)
+	var center = Vector2(800, 310)
 	if hand_card:
 		if not m.handheld:
 			center.x = card_rect(target.i).get_center().x
@@ -450,7 +457,7 @@ func draw_preview():
 	var zoom = 1. if m.touch.active >= 0 or not pinned.is_empty() else lerpf(.91, 1., smoothstep(0., .105, m.tick - preview_since))
 	transform_card(center, 0, Vector2.ONE * zoom)
 	draw_texture_rect(shadow_map, Rect2(-316, -395, 632, 806), false, Color("030816ec"))
-	box(Rect2(-210, -298, 420, 551 if compact else 596), Color("0b192f"), tint)
+	box(Rect2(-210, -298, 420, 596), Color("0b192f"), tint)
 	var face = Rect2(-138, -282, 276, 368)
 	if hero:
 		hero_portrait(u, face)
@@ -459,17 +466,16 @@ func draw_preview():
 		badges(k, face, 1., u)
 	else:
 		full_card(k, face, true, 1., true, u)
-	if preview_terms:
-		keyword_text(k, -192, 117, 384, 16)
-	else:
-		if caption != "":
-			mid(caption, -209, 114, 418, 18, tint)
-		card_text({"brief": brief, "story": story}, -192, 143, 384, 18)
-	if shortfall and not terms:
-		mid("还差 %d 点能量" % (d.c - g.players[0].energy), -201, 273, 402, 16, GOLD)
+	if caption != "":
+		mid(caption, -209, 114, 418, 18, tint)
+	card_text(description, story, Rect2(-192, 125, 384, 135 if shortfall else 160), 18)
+	if shortfall:
+		mid("还差 %d 点能量" % (d.c - g.players[0].energy), -201, 281, 402, 16, GOLD)
 	transform_card()
-	if terms:
-		btn("preview_terms", Rect2(center.x - 99, center.y + 240, 198, 45), "返回卡面" if preview_terms else "机制")
+	if terms and (preview_terms or m.tick - preview_since >= rules.DELAY):
+		var panel = Rect2(center - Vector2(210, 298), Vector2(420, 596))
+		var left = target.has("z") and m.board_c[target.z].x > center.x
+		rules.notes(self, k, panel, left)
 
 
 func menu():
@@ -754,7 +760,7 @@ func details():
 			box(Rect2(x, 211, 332, 416), INK, frame_color(k))
 			full_card(k, Rect2(x + 96, 227, 140, 187), true)
 			mid(D.type_line(k), x, 438, 332, 16, GOLD)
-			card_text(d, x + 14, 462, 304, 15)
+			card_text(d.desc, d.story, Rect2(x + 14, 448, 304, 92 if k in D.CARD_KEYWORDS else 130), 15)
 			mid(status, x, 604, 332, 17, BLUE)
 		if not m.dragging and k in D.CARD_KEYWORDS and pinned.is_empty():
 			btn("selected_terms", Rect2(x + 69, 348 if m.handheld else 542, 194, 43), "机制", false, true, 18)
@@ -770,7 +776,7 @@ func details():
 			22,
 			BLUE if trap.s == 0 else RED
 		)
-		paragraph(C[trap.k].brief, x + 13, 271, 305, 15, CREAM, 2)
+		rules.draw(self, C[trap.k].desc, Rect2(x + 13, 253, 305, 44), 15)
 		return
 
 
@@ -1055,16 +1061,16 @@ func card_lines(s, width, font_size):
 	return [s.left(split), s.substr(split)]
 
 
-func card_text(d, x, y, width, font_size):
-	var lines = card_lines(d.brief, width, font_size)
+func card_text(description, story, rect: Rect2, size):
+	var bottom = rules.draw(self, description, rect, size)
+	var lines = card_lines(story, rect.size.x, size - 1)
+	if bottom + 13 + lines.size() * (size + 4) > rect.end.y:
+		return
+	var line = bottom + 6
+	draw_line(Vector2(rect.position.x + 8, line), Vector2(rect.end.x - 8, line), EDGE)
+	jewel(Vector2(rect.get_center().x, line), 5, GOLD)
 	for i in lines.size():
-		txt(lines[i], x, y + (font_size + 6) * (i + 1 - lines.size() * .5), font_size, CREAM)
-	var line = y + 2 * font_size + 8
-	draw_line(Vector2(x + 8, line), Vector2(x + width - 8, line), EDGE)
-	jewel(Vector2(x + width * .5, line), 5, GOLD)
-	lines = card_lines(d.story, width, font_size - 1)
-	for i in lines.size():
-		txt(lines[i], x, line + (font_size + 5) * (i + 2 - lines.size() * .5) + 4, font_size - 1, MUTED)
+		txt(lines[i], rect.position.x, line + (size + 4) * (i + 1) + 3, size - 1, MUTED, rect.size.x)
 
 
 func jewel(p, sz, col):
@@ -1286,18 +1292,21 @@ func gallery():
 		gallery_start = 0
 	var view = cards.slice(gallery_start, gallery_start + 18)
 	if view.is_empty():
+		rules.ready([], m.tick)
 		mid("没有匹配的卡牌，取消某一项条件或清空筛选", 0, 430, 1600, 24, MUTED)
 		return
 	if m.entry not in view:
 		m.entry = view[0]
 		gallery_terms = -1
 	var active = m.entry
+	var inspected = -1
 	for j in view.size():
 		var k = view[j]
 		var r = Rect2(54 + j % 6 * 176, 207 + int(j / 6) * 211, 151, 188)
 		buttons["item" + str(k)] = r
 		if r.has_point(mouse):
 			active = k
+			inspected = k
 		full_card(k, r, k == m.entry or r.has_point(mouse), 1., true)
 	btn("pgprev", Rect2(441, 836, 65, 45), "‹", false, gallery_start > 0, 26)
 	mid("%d / %d" % [int(gallery_start / 18) + 1, ceili(cards.size() / 18.)], 515, 865, 94, 20, CREAM)
@@ -1307,25 +1316,22 @@ func gallery():
 	box(Rect2(1114, 134, 436, 737), Color("101c30fa"), col.darkened(.24))
 	buttons["artwork"] = Rect2(1200, 171, 264, 377) if active in D.CARD_KEYWORDS else Rect2(1180, 174, 304, 434)
 	full_card(active, buttons.artwork, true, 1., true)
+	mid(D.type_line(active), 1114, buttons.artwork.end.y + 39, 436, 20, GOLD)
+	var y = buttons.artwork.end.y + 54
+	card_text(d.desc, d.story, Rect2(1143, y, 378, 776 - y if active in D.CARD_KEYWORDS else 850 - y), 18)
+	if buttons.artwork.has_point(mouse):
+		inspected = active
 	var expanded = gallery_terms == active
-	if expanded:
-		keyword_text(active, 1143, 594, 378, 17)
-	else:
-		mid(D.type_line(active), 1114, buttons.artwork.end.y + 39, 436, 20, GOLD)
-		card_text(d, 1143, 622 if active in D.CARD_KEYWORDS else 683, 378, 18)
+	var key = ["gallery", active] if inspected >= 0 and gallery_filter.menu == "" and inspecting_slot() else []
+	var auto_show = rules.ready(key, m.tick)
 	if active in D.CARD_KEYWORDS:
-		btn("mechanics", Rect2(1222, 783, 220, 56), "返回卡面" if expanded else "机制")
-
-
-func keyword_text(k, x, y, width, size):
-	for term in D.CARD_KEYWORDS[k]:
-		txt(term, x, y, size + 1, GOLD)
-		var definition = D.KEYWORDS[term]
-		var lines = card_lines(definition, width - 52, size)
-		for line in lines:
-			txt(line, x + 52, y, size, CREAM)
-			y += size + 4
-		y += 8
+		btn("mechanics", Rect2(1222, 783, 220, 56), "收起释义" if expanded else "机制", false, true, 18)
+		if (expanded or auto_show) and gallery_filter.menu == "":
+			var slot = buttons["item" + str(active)]
+			var anchor = Rect2(1114, 134, 436, 737)
+			if slot.has_point(mouse) and mouse.x > 730:
+				anchor = slot
+			rules.notes(self, active, anchor, true, 1600., Vector2(202, 824))
 
 
 func open_selected_terms():
@@ -1718,7 +1724,7 @@ func status_labels(u):
 	if u.shatter:
 		ls.append("破阵")
 	if u.charge:
-		ls.append("冲锋")
+		ls.append("突破后可移动")
 	if u.slow:
 		ls.append("迟缓 −%d" % u.slow)
 	if g.can_return(u):

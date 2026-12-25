@@ -38,6 +38,55 @@ func drag(p):
 	root.push_input(motion, true)
 
 
+func inspect(pos):
+	finger(pos, true)
+	game.touch.started_ms -= game.touch.HOLD_MS + 1
+	expect(game.touch.is_holding(), "hold recognized")
+	finger(pos, false)
+
+
+func inspect_lists(hud):
+	game.lobby()
+	hud.go("editor")
+	hud.draft.clear()
+	var pos = Vector2(120, 315)
+	hud.buttons = {"add6": Rect2(63, 251, 130, 181)}
+	inspect(pos)
+	expect(hud.draft.is_empty(), "holding a library card cannot add it")
+	tap(pos)
+	expect(hud.draft == [6], "tap adds once")
+	hud.buttons = {"cut0": Rect2(1128, 211, 92, 96)}
+	pos = hud.buttons.cut0.get_center()
+	inspect(pos)
+	expect(hud.draft == [6], "holding a slot cannot remove it")
+	tap(pos)
+	expect(hud.draft.is_empty(), "tap removes once")
+	hud.go("home")
+	game.book = true
+	game.entry = 0
+	hud.buttons = {"item6": Rect2(54,207,151,188)}
+	pos = hud.buttons.item6.get_center()
+	inspect(pos)
+	expect(game.entry == 0, "gallery hold does not replace selection")
+	tap(pos)
+	expect(game.entry == 6, "gallery tap selects")
+	game.book = false
+	game.start(67, 0, true, 1)
+	game.intro.finish(game)
+	var opening = game.opening_hand
+	opening.select_cards(game)
+	opening.elapsed = 1.
+	pos = opening.center(2)
+	inspect(pos)
+	expect(opening.marked.is_empty(), "holding an opening card cannot mark it")
+	tap(pos)
+	expect(opening.marked == [2], "tap marks once")
+	inspect(pos)
+	expect(opening.marked == [2], "holding a marked card keeps the mark")
+	tap(opening.ACCEPT.get_center())
+	expect(opening.phase == opening.RETURN, "confirm still works")
+
+
 func run():
 	game = load("res://main.tscn").instantiate()
 	root.add_child(game)
@@ -172,5 +221,6 @@ func run():
 	hud.buttons = {"next": Rect2(1270, 765, 304, 106)}
 	tap(Vector2(1340, 820))
 	expect(game.g.side == 1, "end turn")
+	inspect_lists(hud)
 	print("TOUCH ", count, " ERRORS ", failures)
 	quit(int(failures > 0))

@@ -3,6 +3,8 @@ const DB = preload("res://data/cards.gd")
 const H = preload("res://data/heroes.gd")
 const C = DB.IN_PLAY
 const HAND_LIMIT = 8
+const RETURN_NOW = 1
+const RETURN_NEXT = 2
 var talents = false
 const ROCKS = [11, 15, 30, 32, 48, 50, 65, 69]
 const SIZES = [Vector2i(9, 9), Vector2i(7, 7), Vector2i(7, 5)]
@@ -726,6 +728,7 @@ func act(t, a = -1, z = -1, plus = false, choice = -1, staged = false):
 		steps.clear()
 		move_to(w, w.shadow, [w.shadow], false, true)
 		w.shade_end = -1
+		w.returning = 0
 		last = "回影"
 		return true
 	if t == "end":
@@ -872,8 +875,10 @@ func field_start(s):
 		if u.phantom and turn > u.birth + 2:
 			hit(u.z, u.hp, true, "消散")
 		if u.s == s:
-			for key in ["boost", "steal", "flank", "shatter", "charge", "salvo", "skate", "returning"]:
+			for key in ["boost", "steal", "flank", "shatter", "charge", "salvo", "skate"]:
 				u[key] = 0
+			# The mirror opens on this turn boundary, not on the turn it was left.
+			u.returning = (u.returning & RETURN_NEXT) if u.shade_end == turn else 0
 			u.plate = false
 			u.exhaust = u.rest
 			u.rest = false
@@ -934,11 +939,12 @@ func push(u, origin):
 
 func move_to(u, z, route, forced = false, returning = false):
 	var a = u.z
-	if not forced and not returning and (u.k == 76 or neighbors(u, 72)):
+	var mirror = not forced and not returning and neighbors(u, 72)
+	if mirror or (not forced and not returning and u.k == 76):
 		signal_neighbor(u, 72)
 		u.shadow = a
 		u.shade_end = turn + 2
-		u.returning = 2 if neighbors(u, 72) else 0
+		u.returning = RETURN_NEXT if mirror else 0
 	units.erase(a)
 	units[z] = u
 	u.z = z
@@ -1087,11 +1093,14 @@ func class_magic(k, z, plus, choice):
 			u.charge = 1
 			offer_walk(u)
 		71, 75:
+			# A new blink replaces the old shadow. The spell and an adjacent
+			# mirror can both authorize a return, but share a single shadow.
+			u.returning = 0
 			move_to(u, choice, [choice])
 			u.shadow = z
-			u.shade_end = turn + (0 if k == 71 else 2)
+			u.shade_end = turn + (2 if k == 75 or u.returning == RETURN_NEXT else 0)
 			if k == 71:
-				u.returning = 1
+				u.returning |= RETURN_NOW
 			else:
 				u.flank = 1
 		77:
@@ -1114,7 +1123,7 @@ func can_return(u):
 		u.shade_end >= turn
 		and free_cell(u.shadow)
 		and u.shadow not in traps
-		and (u.returning == 1 or (u.returning == 2 and u.shade_end == turn) or (u.k == 76 and u.used > 0))
+		and ((u.returning & RETURN_NOW) != 0 or (u.returning == RETURN_NEXT and u.shade_end == turn) or (u.k == 76 and u.used > 0))
 	)
 
 

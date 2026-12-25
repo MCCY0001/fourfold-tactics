@@ -40,8 +40,7 @@ func setup(font):
 		search_index[k] = " ".join(
 			[
 				d.n,
-				d.brief,
-				d.desc,
+				D.rule_text(k),
 				d.trait,
 				" ".join(D.CARD_KEYWORDS.get(k, [])),
 				H.ALL[d.race].race if d.race >= 0 else "通用",
@@ -80,7 +79,10 @@ func matches(k, hero):
 	):
 		return false
 	for term in terms:
-		if not search_index[k].contains(term):
+		if term in D.KEYWORDS:
+			if term not in D.CARD_KEYWORDS.get(k, []):
+				return false
+		elif not search_index[k].contains(term):
 			return false
 	return true
 

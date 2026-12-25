@@ -1037,6 +1037,7 @@ func system_back():
 		intro.finish(self)
 		return
 	if opening_hand.active:
+		touch.reset()
 		if opening_hand.phase == opening_hand.LOTS:
 			opening_hand.select_cards(self)
 		return
@@ -1093,6 +1094,18 @@ func can_inspect():
 	return screen == "battle" and g.winner < 0 and blood_target < 0 and not (intro.active or opening_hand.active or book or confirm or battle_settings or scenic or dragging_view)
 
 
+func inspection_slot(pos):
+	if opening_hand.active:
+		var index = opening_hand.card_at(pos)
+		return "opening" + str(index) if index >= 0 else ""
+	var button = hud.button_at(pos)
+	if book and hud.artwork < 0 and (button.begins_with("item") or button == "artwork"):
+		return button
+	if screen == "menu" and hud.section == "editor" and hud.modal == "" and (button.begins_with("add") or button.begins_with("cut")):
+		return button
+	return ""
+
+
 func touch_input(event):
 	if screen == "menu" and hud.section == "heroes" and not (book or confirm) and hud.modal == "":
 		if touch.active == -1 and hud.viewer.touch(event):
@@ -1110,6 +1123,22 @@ func touch_input(event):
 	if pointer is InputEventMouseButton and pointer.canceled:
 		if pressed >= 0 or dragging:
 			clear_focus()
+		return
+	# Reserve the gesture until release. Holding a card never edits the deck or redraws it.
+	if pointer is InputEventMouseButton and pointer.pressed:
+		var slot = inspection_slot(pointer.position)
+		if slot != "":
+			touch.subject = {"slot": slot}
+			return
+	if subject.has("slot"):
+		if pointer.position.distance_to(touch.origin) > touch.SLOP or inspection_slot(pointer.position) != subject.slot:
+			touch.reset()
+		elif pointer is InputEventMouseButton and not held_long:
+			var tap = pointer.duplicate()
+			tap.pressed = true
+			tap.button_mask = MOUSE_BUTTON_MASK_LEFT
+			get_viewport().push_input(tap, true)
+			get_viewport().push_input(pointer, true)
 		return
 	if pointer is InputEventMouseButton and pointer.pressed and can_inspect():
 		touch.subject = hud.subject_at(pointer.position)
@@ -1182,7 +1211,10 @@ func _input(e):
 			intro.finish(self)
 		return
 	if opening_hand.active:
-		opening_hand.input(self, e)
+		if e is InputEventScreenTouch or e is InputEventScreenDrag:
+			touch_input(e)
+		else:
+			opening_hand.input(self, e)
 		return
 	if blood_target >= 0:
 		var action = ""
@@ -1382,9 +1414,6 @@ func _input(e):
 		return
 	var was_pinned = not hud.pinned.is_empty()
 	var action = hud.button_at(pos)
-	if was_pinned and action == "preview_terms":
-		hud.preview_terms = not hud.preview_terms
-		return
 	hud.dismiss_preview()
 	if was_pinned:
 		return

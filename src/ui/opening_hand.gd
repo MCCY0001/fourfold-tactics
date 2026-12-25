@@ -14,6 +14,7 @@ var sounded = -1
 
 
 func begin(m):
+	m.hud.rules.ready([], m.tick)
 	active = true
 	phase = LOTS
 	elapsed = 0.
@@ -66,11 +67,20 @@ func hold_time():
 
 
 func center(i):
-	return Vector2(800. + (i - (original.size() - 1) * .5) * 318., 384.)
+	# Reserve a gutter for notes outside the entire row, including four-card deals.
+	return Vector2(800. + (i - (original.size() - 1) * .5) * 288., 384.)
 
 
 func rect(i):
 	return Rect2(center(i) - CARD * .5, CARD).grow_individual(12., 12., 12., 125.)
+
+
+func card_at(pos):
+	if phase == SELECT and elapsed >= .49:
+		for i in original.size():
+			if rect(i).has_point(pos):
+				return i
+	return -1
 
 
 func input(m, event):
@@ -236,7 +246,11 @@ func draw(h):
 			h.mid("替 换", p.x-79, p.y+82,158,23,h.CREAM)
 		if not leaving and elapsed >= .115*i:
 			h.mid(h.D.type_line(k),p.x-138,582,276,19,h.GOLD)
-			h.paragraph(h.C[k].brief,p.x-138,617,276,18,h.CREAM,4)
+			h.rules.draw(h, h.C[k].desc, Rect2(p.x - 138, 598, 276, 125), 18)
+	var hovered = card_at(h.mouse) if h.inspecting_slot() else -1
+	if h.rules.ready(["opening", hovered] if hovered >= 0 else [], h.m.tick):
+		var row = Rect2(center(0) - Vector2(138, 156), Vector2(276 + 288 * (original.size() - 1), 493))
+		h.rules.notes(h, original[hovered], row, center(hovered).x < 800.)
 
 
 

@@ -1,0 +1,134 @@
+extends SceneTree
+
+const D = preload("res://data/cards.gd")
+const Rules = preload("res://src/ui/card_rules.gd")
+const Battle = preload("res://src/core/battle.gd")
+var g = Battle.new()
+var rules = Rules.new()
+var checks = 0
+var failures = 0
+
+
+func check(ok, label):
+	checks += 1
+	if not ok:
+		failures += 1
+		printerr("FAIL ", label)
+
+
+func check_text(k):
+	var text = D.IN_PLAY[k].desc
+	var parts = text.split("**")
+	check(parts.size() % 2 == 1 and not text.is_empty(), k)
+	for i in range(1, parts.size(), 2):
+		check(parts[i].get_slice(" ", 0) in D.KEYWORDS or parts[i] in D.TIMINGS, parts[i])
+	# Preview with an energy warning, selected card, gallery, redraw, AI and deck editor.
+	for spec in [[384,135,18], [304,92,15], [378,174,18], [276,125,18], [296,78,18], [865,54,18]]:
+		var size = rules.fit(text, Vector2(spec[0], spec[1]), spec[2])
+		var rows = rules.lines(text, spec[0], size)
+		var result = ""
+		var fits = rows.size() * (size + 5) <= spec[1]
+		for row in rows:
+			for span in row:
+				var font = rules.emphasis if span[1] else rules.body
+				var w = font.get_string_size(span[0], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+				fits = fits and span[2] + w <= spec[0] + 1
+				result += span[0]
+		check(fits and result == D.rule_text(k), [k, spec, size, rows.size()])
+
+
+func reset():
+	g.reset(3, 2, 710, 1, 0, [], false, [5, 6])
+	g.players[0].energy = 10
+
+
+func round_trip():
+	check(g.act("end") and g.act("end"), "next friendly turn")
+
+
+func mirror():
+	for kind in ["walk", "blink", "spell", "expired"]:
+		reset()
+		var u = g.heroes[0]
+		g.spawn(72, 0, 28)
+		if kind in ["walk", "expired"]:
+			check(g.act("walk", 37, 38), "move off mirror")
+		else:
+			g.players[0].hand = [22 if kind == "blink" else 71]
+			check(g.act("card", 0, 38) if kind == "blink" else g.act("card", 0, 37, false, 38), kind)
+		check(g.can_return(u) == (kind == "spell"), "only 回影步 offers immediate return")
+		round_trip()
+		check(g.can_return(u), kind + " delayed return")
+		if kind == "expired":
+			round_trip()
+			check(not g.can_return(u), "one turn only")
+			continue
+		g.traps[37] = {"s":1, "k":13}
+		check(not g.act("return", 38), "trapped")
+		g.traps.clear()
+		g.spawn(11, 1, 37)
+		check(not g.act("return", 38), "occupied")
+		g.units.erase(37)
+		var ap = u.ap
+		check(g.act("return", 38) and u.z == 37 and u.ap == ap, "free return")
+		check(not g.can_return(u) and not g.act("return", 37), "spent")
+	reset()
+	g.players[0].hand = [71]
+	check(g.act("card", 0, 37, false, 38) and g.can_return(g.heroes[0]), "spell alone")
+	round_trip()
+	check(not g.can_return(g.heroes[0]), "spell return expired")
+	reset()
+	var sword = g.spawn(76, 0, 38)
+	sword.ap = 2
+	g.spawn(4, 1, 40)
+	check(g.act("walk", 38, 39) and not g.can_return(sword), "swordsman before attack")
+	check(g.act("hit", 39, 40) and g.act("return", 39), "swordsman after attack")
+
+
+func check_flank():
+	for position in [19, 28]:
+		reset()
+		g.spawn(74, 0, position)
+		var ally = g.spawn(4, 0, 39)
+		ally.hp = 5
+		var enemy = g.spawn(4, 1, 38)
+		check(g.act("hit", 37, 38), "flank")
+		check(enemy.hp == (5 if position == 28 else 6) and ally.hp == (6 if position == 28 else 5), "flag range")
+	reset()
+	var bow = g.spawn(5, 0, 38)
+	bow.ap = 2
+	var target = g.spawn(4, 1, 41)
+	g.players[0].hand = [75]
+	check(g.act("card", 0, 38, false, 39) and g.act("hit", 39, 41), "ranged ambush")
+	check(target.hp == 4 and not bow.flank, "one ranged bonus")
+
+
+func check_search():
+	var bar = preload("res://src/ui/card_filter.gd").new()
+	bar.setup(rules.emphasis)
+	for term in D.KEYWORDS:
+		bar.search(term)
+		var expected = D.LIST.filter(func(k): return term in D.CARD_KEYWORDS.get(k, []))
+		check(bar.cards(0) == expected, term + " filter")
+	bar.search("背水冲锋")
+	check(bar.cards(0) == [70], "full title remains searchable")
+	bar.search("连攻 攻击后")
+	check(bar.cards(0) == [38], "plain multi-word rule search")
+	bar.free()
+
+
+func _init():
+	check(D.KEYWORDS.size() == 28, "28 terms")
+	for term in D.KEYWORDS:
+		check(not D.KEYWORDS[term].is_empty() and D.CARD_KEYWORDS.values().any(func(a): return term in a), term)
+	for k in D.LIST + [D.CRYSTAL]:
+		check_text(k)
+	check(D.CARD_KEYWORDS[46] == ["入场", "圣盾", "结阵"], "unique, ordered")
+	check(D.CARD_KEYWORDS[38] == ["连攻"] and "冲锋" not in D.CARD_KEYWORDS[70], "timing and title")
+	check(not rules.ready([6], 1.) and not rules.ready([6], 1.29) and rules.ready([6], 1.31), "delay")
+	check(not rules.ready([38], 1.32) and not rules.ready([], 2.) and not rules.ready([38], 2.1), "reset")
+	check_search()
+	mirror()
+	check_flank()
+	print("CARD_RULES_OK ", checks, " ERRORS ", failures)
+	quit(int(failures > 0))

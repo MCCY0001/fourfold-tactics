@@ -10,5 +10,8 @@ func _init():
 		var k = Cards.FOLIO[slot]
 		cards[k].slot = slot
 		cards[k].badge = Cards.insignia(k)
-	print("CATALOGUE ", JSON.stringify([cards, Cards.DECKS, [[]] + Cards.GROUPS, Heroes.ALL]))
+		cards[k].terms = Cards.CARD_KEYWORDS.get(k, [])
+		cards[k].segments = cards[k].desc.split("**")
+		cards[k].desc = Cards.rule_text(k)
+	print("CATALOGUE ", JSON.stringify([cards, Cards.DECKS, [[]] + Cards.GROUPS, Heroes.ALL, Cards.KEYWORDS]))
 	quit()

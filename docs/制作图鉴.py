@@ -25,7 +25,7 @@ def main():
     prefix = "CATALOGUE "
     line = next(line for line in result.stdout.splitlines() if line.startswith(prefix))
     data = json.loads(line[len(prefix):])
-    cards, _, groups, _ = data
+    cards, _, groups, _, _ = data
     slots = [cards[k]["slot"] for category in groups for k in category]
     if sorted(slots) != list(range(88)):
         raise ValueError("Expected exactly 88 unique illustration slots")

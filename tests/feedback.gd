@@ -337,18 +337,14 @@ func run():
 	check(fx.banner_title(m).is_empty(), "victory takes priority")
 	for k in h.D.LIST:
 		var d = h.C[k]
-		for item in [d.brief, d.story]:
-			check(not item.is_empty(), d.n)
-			for layout in [[384, 19], [304, 15], [378, 18]]:
-				var size = layout[1] if item == d.brief else layout[1] - 1
-				var lines = h.card_lines(item, layout[0], size)
-				var fits = lines.size() <= 2 and "".join(lines) == item
-				for line in lines:
-					fits = (
-						fits
-						and h.bold.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x <= layout[0]
-					)
-				check(fits, d.n + " " + str(layout))
+		check(not d.desc.is_empty() and not d.story.is_empty(), d.n)
+		for layout in [[384, 19], [304, 15], [378, 18]]:
+			var size = layout[1] - 1
+			var lines = h.card_lines(d.story, layout[0], size)
+			var fits = lines.size() <= 2 and "".join(lines) == d.story
+			for line in lines:
+				fits = fits and h.bold.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x <= layout[0]
+			check(fits, d.n + " " + str(layout))
 	# Real turn order: banner, healing spring, fatigue draws. One visible
 	# life transition per event, including when the same hero is affected.
 	m.start(67, 0)
