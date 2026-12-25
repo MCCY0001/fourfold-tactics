@@ -37,6 +37,7 @@ def main():
                       f'background-size:400% 200%}}')
     html = (ROOT / "docs/图鉴模板.html").read_text(encoding="utf-8")
     html = html.replace("@MAT@", encoded("damask.png")).replace("@SHEETS@", "".join(sheets))
+    html = html.replace("@CRESTS@", encoded("professions.svg"))
     html = html.replace("@DATA@", json.dumps(data, ensure_ascii=False).replace("</", "<\\/"))
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(html, encoding="utf-8")

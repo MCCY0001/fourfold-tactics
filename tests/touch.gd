@@ -47,18 +47,23 @@ func inspect(pos):
 
 func inspect_library(hud):
 	var library = hud.library
-	expect(library.matches.size() == 27, "blank query lists all mechanics and reference entries")
+	expect(hud.D.TERM_GROUPS.size() == 4, "four keyword sections")
 	var visible_words = []
-	for row in library.SECTIONS.values():
+	for row in hud.D.TERM_GROUPS.values():
 		visible_words.append_array(row)
-	expect(visible_words.size() == library.matches.size(), "all terms have a visible slot")
+	expect(visible_words.size() == library.matches.size() and visible_words.size() == 36, "one primary group per word")
+	expect(library.word_groups["圣盾"] == "状态效果" and library.word_groups["残影"] == "职业机制", "state and profession")
+	expect("机械" not in visible_words and "幻魂" not in visible_words, "units separate from keywords")
 	for word in library.matches:
 		var cards = library.related[word]
 		expect(word in visible_words and library.meaning(word) != "", "dictionary entry: " + word)
-		expect(cards.size() > 0 and cards.size() <= 6, "related cards fit: " + word)
-		if word in hud.D.KEYWORDS:
-			var sample = library.EXAMPLES[word]
-			expect(hud.bold.get_string_size(sample, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x <= 785, "example fits: " + word)
+		library.select("word_" + word)
+		var seen = library.visible_examples()
+		while library.select("next_examples"):
+			seen.append_array(library.visible_examples())
+		expect(not cards.is_empty() and seen == cards, "all related cards reachable: " + word)
+		var sample = library.EXAMPLES[word]
+		expect(hud.bold.get_string_size(sample, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x <= 785, "example fits: " + word)
 		expect(hud.rules.lines(library.meaning(word), 785, 28).size() <= 3, "definition fits: " + word)
 	hud.activate("book")
 	expect(game.book and hud.active_filter() == hud.gallery_filter, "open card gallery by default")
@@ -86,8 +91,37 @@ func inspect_library(hud):
 	expect(library.term.is_empty() and library.examples().is_empty(), "no dictionary results")
 	hud.buttons = {"clear_terms": box}
 	tap(pos)
-	expect(library.matches.size() == 27, "clearing shows all terms")
+	expect(library.matches.size() == visible_words.size(), "clearing shows all terms")
+	library.select("word_攻击时")
+	expect(library.examples().size() > library.PAGE_SIZE, "multi-page trigger")
+	hud.buttons = {"next_examples": box}
+	tap(pos)
+	var next_card = library.visible_examples()[0]
+	library.select("example_" + str(next_card))
+	game.system_back()
+	expect(game.book and library.offset == library.PAGE_SIZE and library.visible_examples()[0] == next_card, "retain page")
+	library.search.text = "人族"
+	library.search.text_changed.emit(library.search.text)
+	expect("圣盾" in library.matches and "结阵" in library.matches, "find state by profession")
+	library.search.text = "幻魂"
+	library.search.text_changed.emit(library.search.text)
+	hud.buttons = {"lookup_unit": box}
+	tap(pos)
+	expect(library.page == library.UNITS and library.tribe == "幽魂", "summoned phantom")
+	game.system_back()
+	expect(game.book and library.page == library.TERMS and library.search.text == "幻魂", "back to query")
+	library.search.reset()
 	hud.buttons = {"tab_book_2": box}
+	tap(pos)
+	hud.buttons = {"tribe_机械": box}
+	tap(pos)
+	expect(library.page == library.UNITS and library.tribe == "机械", "unit list")
+	hud.buttons = {"example_50": box}
+	tap(pos)
+	expect(library.detail == 50, "inspect unit")
+	game.system_back()
+	expect(game.book and library.tribe == "机械" and library.detail == -1, "back to units")
+	hud.buttons = {"tab_book_3": box}
 	tap(pos)
 	expect(library.page == library.BASICS and hud.active_filter() == null, "no keyboard in guide")
 	hud.buttons = {"lesson_5": box}

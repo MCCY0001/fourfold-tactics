@@ -84,7 +84,7 @@ func _init():
 	var listed = []
 	for tribe in game.DB.TRIBES:
 		for k in game.DB.TRIBES[tribe]:
-			check(k in game.DB.ARMY and not k in listed and game.DB.type_line(k) == "兵种 · " + tribe, "troop type")
+			check(k in game.DB.ARMY and not k in listed and game.DB.type_line(k) == "士兵 · " + tribe, "troop type")
 			listed.append(k)
 	check(listed.size() == game.DB.ARMY.size(), "all troops classified")
 	for deck in 4:

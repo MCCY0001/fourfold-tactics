@@ -460,7 +460,7 @@ func collection():
 			true
 		)
 		if 4 <= i and i < D.PRESETS:
-			mid(item.tag + "  ·  专属预设", x, 544, 320, 15, BLUE)
+			mid(item.tag + "  ·  职业预设", x, 544, 320, 15, BLUE)
 		for j in 3:
 			art(item.pics[j], Rect2(x + 66 + 67 * j, 466, 55, 55))
 			draw_rect(Rect2(x + 66 + 67 * j, 466, 55, 55), EDGE, false, 2)
@@ -628,7 +628,7 @@ func editor():
 		var copies = draft.count(k)
 		full_card(k, r, over, .49 if copies >= D.cap(k) else 1., true)
 		mid(
-			("职业" if C[k].race >= 0 else D.RANKS[C[k].rank]) + "  %d / %d" % [copies, D.cap(k)],
+			D.RANKS[C[k].rank] + "  %d / %d" % [copies, D.cap(k)],
 			x,
 			y + 207,
 			130,
@@ -666,7 +666,7 @@ func editor():
 		(
 			d.n
 			+ "   ·   "
-			+ D.CATEGORIES[D.category(selected)]
+			+ D.type_line(selected)
 			+ "   ·   "
 			+ D.RANKS[d.rank]
 			+ "   ·   "
@@ -675,7 +675,7 @@ func editor():
 		),
 		190,
 		767,
-		22,
+		19,
 		GOLD,
 		455,
 		false,

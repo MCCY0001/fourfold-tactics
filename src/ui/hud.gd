@@ -3,6 +3,7 @@ const Metal = preload("res://src/ui/ornaments.gd")
 const D = preload("res://data/cards.gd")
 const H = preload("res://data/heroes.gd")
 const PORTRAITS = preload("res://assets/heroes.png")
+const CRESTS = preload("res://assets/professions.svg")
 const C = D.IN_PLAY
 const DECKS = D.DECKS
 const FONT = preload("res://assets/font.ttf")
@@ -443,8 +444,9 @@ func draw_preview():
 	var story = H.STORIES[u.race] if hero else d.story
 	var caption = H.ALL[u.race].skill if hero else D.type_line(k)
 	if u and u.phantom:
-		caption = "兵种 · 幽魂族"
-		description = D.REFERENCE["幻魂"]
+		caption = D.type_line(k, true)
+		description = D.PHANTOM_RULE
+		story = ""
 	if u:
 		var effects = status_labels(u)
 		if not effects.is_empty():
@@ -1244,8 +1246,7 @@ func short_stats(k):
 
 
 func book_back():
-	var close = library.detail < 0
-	library.back()
+	var close = library.back()
 	rules.ready([], m.tick)
 	gallery_terms = -1
 	if close:
@@ -1904,6 +1905,13 @@ func medallion(kind, value, p, r):
 	legend_number(value, p, maxi(12, sz))
 
 
+func profession_crest(race, pos, width, fade = 1.):
+	var tile = CRESTS.get_width() / 8.
+	var size = Vector2(width, width * 1.2)
+	var src = Rect2(tile * race, 0, tile, CRESTS.get_height())
+	draw_texture_rect_region(CRESTS, Rect2(pos, size), src, Color(1, 1, 1, fade))
+
+
 func badges(k, r, fade, unit = null):
 	var d = C[k]
 	var big = r.size.x >= 192
@@ -1918,12 +1926,18 @@ func badges(k, r, fade, unit = null):
 		title = H.ALL[unit.race].name
 	elif unit and unit.phantom:
 		title = "幻魂"
+		spec[1] = "2"
 	var fs = mini(27 if big else 18, int((w - 8) / maxi(4, title.length())))
 	var name_y = y - rad - (11 if big else 6)
 	var pos = Vector2(x + rad + 5, r.position.y + rad + 5)
 	if k != 12 and not (unit and unit.phantom):
 		emblem(pos, rad + .6, Color("13459c"))
 		legend_number(d.c, pos, int(rad * 1.28))
+		var race = D.crest(k)
+		if race >= 0:
+			var width = clampf(w * .20, 20., 49.)
+			var inset = clampf(w * .062, 6., 16.)
+			profession_crest(race, Vector2(r.end.x - inset - width, r.position.y + inset), width, fade)
 	mid(title, x + 1, name_y + 2, w, fs, Color("110817"))
 	mid(title, x, name_y, w, fs, CREAM)
 	if k == D.CRYSTAL:
