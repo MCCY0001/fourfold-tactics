@@ -25,17 +25,18 @@ def main():
     prefix = "CATALOGUE "
     line = next(line for line in result.stdout.splitlines() if line.startswith(prefix))
     data = json.loads(line[len(prefix):])
-    cards, _, groups, _, _ = data
+    cards, presets, groups, _, _ = data
     slots = [cards[k]["slot"] for category in groups for k in category]
-    if sorted(slots) != list(range(88)):
-        raise ValueError("Expected exactly 88 unique illustration slots")
+    if len(slots) != len(cards) - 1 or sorted(slots) != list(range(len(slots))):
+        raise ValueError("Invalid illustration slots")
     data.append(json.loads((ROOT / "docs/种族机制.json").read_text(encoding="utf-8")))
     sheets = []
-    for i in range(11):
+    for i in range((len(slots) + 7) // 8):
         image = encoded(f"folio{i}.png")
         sheets.append(f'.a{i}{{background-image:url("data:image/png;base64,{image}");'
                       f'background-size:400% 200%}}')
     html = (ROOT / "docs/图鉴模板.html").read_text(encoding="utf-8")
+    html = html.replace("@TOTAL@", str(len(slots))).replace("@SETS@", str(len(presets)))
     html = html.replace("@MAT@", encoded("damask.png")).replace("@SHEETS@", "".join(sheets))
     html = html.replace("@CRESTS@", encoded("professions.svg"))
     html = html.replace("@DATA@", json.dumps(data, ensure_ascii=False).replace("</", "<\\/"))

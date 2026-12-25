@@ -156,15 +156,16 @@ func handle(id):
 func bar(h):
 	var y = position.y - 1
 	h.mid("费用", 284, y + 33, 48, 18, h.MUTED)
-	for price in range(1, 7):
-		var area = Rect2(336 + (price - 1) * 49, y, 47, 51)
+	var pitch = mini(49, int(296 / D.MAX_COST))
+	for price in range(1, D.MAX_COST + 1):
+		var area = Rect2(336 + (price - 1) * pitch, y, pitch - 2, 51)
 		var sel = price in costs
 		h.buttons["cost_" + str(price)] = area
 		var c = area.get_center()
 		if sel:
 			h.draw_texture_rect(h.shadow_map, area.grow(13), false, Color("ffbf48c0"))
-		h.emblem(c, 22., Color("c57818") if sel else Color("235a96" if area.has_point(h.mouse) else "133566"))
-		h.legend_number(price, c, 23)
+		h.emblem(c, minf(22., pitch * .45), Color("c57818") if sel else Color("235a96" if area.has_point(h.mouse) else "133566"))
+		h.legend_number(price, c, mini(23, int(pitch * .54)))
 		if sel:
 			h.draw_line(c + Vector2(-12, 24), c + Vector2(12, 24), h.GOLD, 3.)
 	dropdown(h, "filter_race", 637, y, race_label(race), race != -2)

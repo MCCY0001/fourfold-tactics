@@ -82,7 +82,7 @@ main{border:4px double #b6864d;border-radius:12px}
 #mana button[aria-pressed=true]{color:#29140b;background:linear-gradient(#ffedb0,#eca741);box-shadow:0 0 12px #ffca6470}
 </style>
 <main>
-<header><div><h1>方境战纪 · 卡牌图鉴</h1><p>88 种卡牌　/　8 个职业　/　10 种单位类别　/　20 套预设</p></div><input id="query" type="search" placeholder="查找牌名、职业、类别或效果" aria-label="搜索"></header>
+<header><div><h1>方境战纪 · 卡牌图鉴</h1><p>@TOTAL@ 种卡牌　/　8 个职业　/　10 种单位类别　/　@SETS@ 套预设</p></div><input id="query" type="search" placeholder="查找牌名、职业、类别或效果" aria-label="搜索"></header>
 <nav><select id="race" aria-label="职业"><option value="-2">全部职业</option><option value="-1">通用牌</option></select><select id="unit" aria-label="单位类别"><option value="">单位类别</option></select><select id="level" aria-label="稀有度"><option value="-1">全部稀有度</option></select><select id="deck" aria-label="牌组"><option value="-1">全部牌组</option></select><button id="clear">重置</button><span id="counts"></span></nav>
 <div id="mana" role="group" aria-label="费用多选">费用</div>
 <div id="rule" hidden></div>
@@ -95,7 +95,7 @@ const $=s=>document.querySelector(s),section=$('section'),pane=$('aside'),race=$
 let chosen=82,cat=0
 const prices=new Set()
 const searchWords=new Set(groups.flat().flatMap(k=>cards[k].search_terms))
-for(let fee=1;fee<=6;fee++){
+for(let fee=1;fee<=Math.max(...groups.flat().map(k=>cards[k].c));fee++){
  const b=document.createElement('button')
  b.textContent=fee
  b.setAttribute('aria-label',fee+' 费')
@@ -177,16 +177,16 @@ function render(){
  })
  $('#counts').textContent=ids.length+' 种'+(list?' · '+ids.reduce((n,k)=>n+list[k],0)+' 张':'')
  document.querySelectorAll('.tab').forEach((b,i)=>b.setAttribute('aria-pressed',cat===i))
- if(j>=4)r=Math.floor((j-4)/2)
+ if(j>=4)r=presets[j].race
  $('#rule').hidden=r<0;$('#rule').textContent=r<0?'':heroes[r].name+'　/　'+rules[r][1]+' × '+rules[r][2]+'　　'+rules[r][3]
  detail(ids.includes(chosen)?chosen:ids[0])
 }
-cats.forEach((x,j)=>{let b=document.createElement('button');b.textContent=x+' '+(j?groups[j].length:88);b.className='tab';b.onclick=()=>{cat=j;render()};$('nav').insertBefore(b,race)})
+cats.forEach((x,j)=>{let b=document.createElement('button');b.textContent=x+' '+(j?groups[j].length:@TOTAL@);b.className='tab';b.onclick=()=>{cat=j;render()};$('nav').insertBefore(b,race)})
 new Set(groups[4].map(k=>cards[k].unit_type)).forEach(name=>tribe.add(new Option(name,name)))
 heroes.forEach((h,i)=>race.add(new Option(h.race,i)))
 grades.forEach((g,i)=>group.add(new Option(g,i)))
-presets.forEach((p,i)=>deck.add(new Option((i<4?'基础':heroes[Math.floor((i-4)/2)].race)+' · '+p.name,i)))
-deck.onchange=()=>{let j=+deck.value;if(j>=4)race.value=Math.floor((j-4)/2);else if(j===0&&+race.value<0)race.value=0;else if(j!==0)race.value=-2;cat=0;group.value=-1;tribe.value=search.value='';render()}
+presets.forEach((p,i)=>deck.add(new Option((i<4?'基础':heroes[p.race].race)+' · '+p.name,i)))
+deck.onchange=()=>{let j=+deck.value;if(j>=4)race.value=presets[j].race;else if(j===0&&+race.value<0)race.value=0;else if(j!==0)race.value=-2;cat=0;group.value=-1;tribe.value=search.value='';render()}
 race.onchange=()=>{if(+deck.value!==0||+race.value<0)deck.value=-1;render()}
 tribe.onchange=group.onchange=search.oninput=render
 $('#clear').onclick=()=>{prices.clear();cat=0;deck.value=group.value=-1;race.value=-2;tribe.value=search.value='';render()}

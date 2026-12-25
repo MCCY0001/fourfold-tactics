@@ -2,8 +2,7 @@ extends "res://src/ui/hud.gd"
 
 
 func visible_decks():
-	var a = 4 + 2 * m.profile.hero
-	var items = [a, a + 1, 0, 1, 2, 3]
+	var items = D.ROUTES[m.profile.hero] + [0, 1, 2, 3]
 	for j in m.profile.decks.size():
 		items.append(D.PRESETS + j)
 	return items
@@ -98,8 +97,8 @@ func go(next):
 	if next == "setup":
 		sync_setup()
 	elif next == "decks":
-		if m.deck >= 4 and m.deck < D.PRESETS and int((m.deck - 4) / 2) != m.profile.hero:
-			m.deck = 4 + 2 * m.profile.hero
+		if m.deck >= 4 and m.deck < D.PRESETS and D.deck_race(m.deck) != m.profile.hero:
+			m.deck = D.change_race(m.deck, m.profile.hero)
 		page_start = int(maxi(0, visible_decks().find(m.deck)) / 4) * 4
 
 
@@ -126,11 +125,11 @@ func menu():
 		"opponents":
 			title_bar("选择电脑对手", "随机对战时，80% 使用本族牌组，20% 使用基础预设。点选牌组可固定对手。")
 			btn("enemy0", Rect2(572, 201, 456, 49), "随机英雄与牌组", m.opponent < 0)
-			for j in 20:
-				var owner = "基础" if j < 4 else H.ALL[int((j - 4) / 2)].race
+			for j in D.PRESETS:
+				var owner = "基础" if j < 4 else H.ALL[D.deck_race(j)].race
 				btn(
 					"enemy" + str(j + 1),
-					Rect2(118 + j % 4 * 345, 280 + int(j / 4) * 104, 322, 84),
+					Rect2(118 + j % 4 * 345, 263 + int(j / 4) * 77, 322, 69),
 					owner + "   ·   " + DECKS[j].name,
 					j == m.opponent,
 					true,
@@ -418,7 +417,7 @@ func setup():
 func collection():
 	var picks = visible_decks()
 	var total = picks.size()
-	title_bar("我的牌组", "本族 2 套 · 基础 4 套 · 自组最多保存 15 套     /     每套 20 张，同名传奇与荣耀限 1 张")
+	title_bar("我的牌组", "职业 %d 套 · 基础 4 套 · 自组最多保存 15 套     /     每套 20 张，同名传奇与荣耀限 1 张" % D.ROUTES[m.profile.hero].size())
 	var d = m.profile.get_deck(m.deck)
 	for col in 4:
 		var at = page_start + col
@@ -427,7 +426,7 @@ func collection():
 		var r = Rect2(x, 209, 320, 346)
 		if i < 0:
 			box(r, Color("121d30cd"), Color("655f58"))
-			if at == total and total < 21:
+			if at == total and m.profile.decks.size() < m.profile.LIMIT:
 				btn("plus", Rect2(x + 47, 345, 226, 61), "＋  新建牌组")
 			continue
 		var item = m.profile.get_deck(i)
@@ -469,7 +468,7 @@ func collection():
 	var race = m.profile.hero
 	btn("heroes", Rect2(135, 566, 346, 47), "英雄  ·  " + H.ALL[race].name + "    更换  ›", false, true, 19)
 	mid(
-		"第 %d / %d 页    ·    已保存 %d / 15 套自组牌" % [int(page_start / 4) + 1, ceili(total / 4.), total - 6],
+		"第 %d / %d 页    ·    已保存 %d / 15 套自组牌" % [int(page_start / 4) + 1, ceili(total / 4.), m.profile.decks.size()],
 		490,
 		597,
 		620,
@@ -485,7 +484,7 @@ func collection():
 			H.ALL[owner].race
 			+ "   /   "
 			+ d.kind
-			+ "   ·   职业牌 %d 张" % (d.counts.slice(33).reduce(func(a, b): return a + b, 0))
+			+ "   ·   职业牌 %d 张" % (D.LIST.reduce(func(n, k): return n + (d.counts[k] if D.crest(k) >= 0 else 0), 0))
 		)
 	)
 	if not ok:
@@ -504,8 +503,8 @@ func collection():
 			art(k, r)
 			draw_rect(r, EDGE, false, 1.5)
 			index += 1
-	btn("new", Rect2(133, 755, 230, 69), "＋ 新建牌组", false, total < 21)
-	btn("copy", Rect2(385, 755, 240, 69), "复制并编辑", false, total < 21)
+	btn("new", Rect2(133, 755, 230, 69), "＋ 新建牌组", false, m.profile.decks.size() < m.profile.LIMIT)
+	btn("copy", Rect2(385, 755, 240, 69), "复制并编辑", false, m.profile.decks.size() < m.profile.LIMIT)
 	btn("edit", Rect2(647, 755, 234, 69), "编辑", false, m.deck >= D.PRESETS)
 	btn("delete", Rect2(903, 755, 222, 69), "删除", false, m.deck >= D.PRESETS)
 	btn("modes", Rect2(1147, 755, 320, 69), "带此牌组出战" if ok else "请更换英雄或改牌", ok, ok)
@@ -731,7 +730,7 @@ func persist():
 	var before = m.deck
 	var item = m.profile.make_deck(label, quantities)
 	if slot < 0:
-		if m.profile.decks.size() >= 15:
+		if m.profile.decks.size() >= m.profile.LIMIT:
 			return
 		m.profile.decks.append(item)
 		m.deck = m.profile.decks.size() + D.PRESETS - 1
@@ -883,7 +882,7 @@ func activate(id):
 	elif id.begins_with("hero_"):
 		var race = int(id.trim_prefix("hero_"))
 		if m.deck >= 4 and m.deck < D.PRESETS:
-			m.deck = 4 + 2 * race + m.deck % 2
+			m.deck = D.change_race(m.deck, race)
 		m.profile.hero = race
 		sync_setup()
 		buttons.clear()
@@ -943,7 +942,7 @@ func activate(id):
 				show_model()
 			"choosehero":
 				if 4 <= m.deck and m.deck < D.PRESETS:
-					m.deck = 4 + 2 * trying + m.deck % 2
+					m.deck = D.change_race(m.deck, trying)
 				m.profile.hero = trying
 				m.profile.outfits[trying] = Wardrobe.compact(outfit)
 				var saved = m.save_options()

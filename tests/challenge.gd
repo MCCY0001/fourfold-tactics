@@ -134,7 +134,7 @@ func _init():
 	for s in 8:
 		check(D.LIST.filter(func(k): return D.allowed(k, s)).size() == 39, "race")
 	for j in D.PRESETS:
-		var r = maxi(0, int((j - 4) / 2))
+		var r = maxi(0, D.deck_race(j))
 		var page = D.preset(j, r)
 		check(D.compatible(page.counts, r), "preset")
 		var saved = Profile.new().make_deck(page.name, page.counts)
@@ -143,20 +143,30 @@ func _init():
 			var cards = g.players[b].hand + g.players[b].pile
 			for k in D.LIST:
 				check(cards.count(k) == page.counts[k], "precise deck")
+	for player in 8:
+		for offset in 7:
+			var race = (player+1+offset)%8
+			var distribution = {}
+			for roll in 100:
+				var pair = D.setup(0,-1,0,player,offset,roll)
+				check(pair[1] == race and (pair[0] < 4 or pair[0] in D.ROUTES[race]), "ai deck")
+				distribution[pair[0]] = distribution.get(pair[0], 0)+1
+			for idx in D.ROUTES[race]+[0,1,2,3]:
+				check(distribution.get(idx,0) in ([5] if idx<4 else [40] if D.ROUTES[race].size()==2 else [26,27]), "weight")
 	var rng = RandomNumberGenerator.new()
 	rng.seed = 20261224
 	var total = 0
-	var picks = [0, 0, 0, 0, 0, 0]
+	var picks = [0, 0, 0, 0, 0, 0, 0]
 	for j in 10000:
 		var h = j % 8
 		var rolled = D.setup(0, -1, 0, h, rng.randi_range(0, 6), rng.randi_range(0, 99))
 		var v = rolled[0]
 		var enemy = rolled[1]
 		check(h != enemy and D.compatible(D.preset(v, enemy).counts, enemy), "roll")
-		picks[v if v < 4 else 4 + v % 2] += 1
+		picks[v if v < 4 else 4 + D.ROUTES[enemy].find(v)] += 1
 		total += int(v >= 4)
 	for j in 100:
-		check(D.foe(4, j) == (12 if j < 40 else 13 if j < 80 else int((j - 80) / 5)), "boundary")
+		check(D.foe(4, j) == (D.ROUTES[4][int(j * D.ROUTES[4].size() / 80)] if j < 80 else int((j - 80) / 5)), "boundary")
 		check(D.setup(1, 18, 0, 1, 3, j) == [18, 7], "override")
 		for idx in 3:
 			check(D.setup(2, 18, idx, 1, 3, j)[0] == [3, 1, 2][idx], "expedition")

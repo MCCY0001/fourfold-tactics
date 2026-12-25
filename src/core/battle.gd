@@ -88,7 +88,7 @@ func reset(deck_a, deck_b, number, layout = 0, scene = 0, custom = [], fast = fa
 		if (
 			index < 0
 			or index >= DB.PRESETS
-			or (index >= 4 and (races.size() != 2 or int((index - 4) / 2) != races[s]))
+			or (index >= 4 and (races.size() != 2 or DB.deck_race(index) != races[s]))
 		):
 			return false
 	turn = 0

@@ -40,7 +40,7 @@ func verify():
 		var p = Store.new()
 		p.path = path
 		p.read_data(m)
-		check(m.deck == 34 and p.decks.size() == 15 and p.get_deck(m.deck).name == "旧牌14", "selection")
+		check(m.deck == D.PRESETS + 14 and p.decks.size() == 15 and p.get_deck(m.deck).name == "旧牌14", "selection")
 		check(p.hero == 6 and p.outfits[6] == 2 and p.volume == 53 and not m.animals, "cosmetics")
 		check(p.save(m), "save")
 		var q = Store.new()
@@ -52,8 +52,30 @@ func verify():
 				"counts"
 			)
 		check(
-			q.hero == 6 and q.outfits[6] == 2 and q.volume == 53 and not m.animals and m.deck == 34, "reload"
+			q.hero == 6 and q.outfits[6] == 2 and q.volume == 53 and not m.animals and m.deck == D.PRESETS + 14, "reload"
 		)
+	# v3 raw selection 20 means the first saved deck, even after preset 20 ships.
+	for width in [89, 105, 121, 137, 153, 169]:
+		if width > D.CARDS.size():
+			continue
+		var data = ConfigFile.new()
+		var saved = []
+		for j in Store.LIMIT:
+			saved.append({"name":"备份%d" % j, "counts":D.DECKS[j%4].counts.slice(0, width)})
+		data.set_value("storage","decks",saved)
+		data.set_value("storage","slots",width)
+		data.set_value("storage","version",3 if width==89 else 4)
+		data.set_value("storage","custom",true)
+		for j in [0,14]:
+			data.set_value("storage","selected",j+20 if width==89 else j)
+			data.save(path)
+			for repeat in 2:
+				var fresh = Store.new()
+				fresh.path = path
+				fresh.read_data(m)
+				check(not fresh.blocked and m.deck == D.PRESETS+j, "selected custom")
+				check(fresh.get_deck(m.deck).counts == D.DECKS[j%4].counts, "retained recipe")
+				check(fresh.save(m), "round trip %d" % width)
 	var corrupt = ConfigFile.new()
 	corrupt.set_value("storage", "decks", [{"name": "异常", "counts": [1, 2]}])
 	corrupt.save(path)
@@ -65,8 +87,8 @@ func verify():
 	m.profile = Store.new()
 	m.profile.volatile_mode = false
 	m.profile.path = path
-	for i in 20:
-		m.profile.hero = maxi(0, int((i - 4) / 2))
+	for i in D.PRESETS:
+		m.profile.hero = maxi(0, D.deck_race(i))
 		m.deck = i
 		m.hud.edit_deck(i, true)
 		check(m.hud.draft.size() == D.DECK_SIZE, "copied")
@@ -76,11 +98,11 @@ func verify():
 				m.hud.draft.append(k)
 				break
 		m.hud.persist()
-		check(m.deck == 20, "saved custom")
+		check(m.deck == D.PRESETS, "saved custom")
 		m.profile = Store.new()
 		m.profile.path = path
 		m.profile.read_data(m)
-		check(m.deck == 20 and m.profile.decks.size() == 1, "reloaded")
+		check(m.deck == D.PRESETS and m.profile.decks.size() == 1, "reloaded")
 		m.start(i + 10, 0)
 		var cards = m.g.players[0].hand + m.g.players[0].pile
 		for k in D.LIST:

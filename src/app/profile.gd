@@ -11,7 +11,9 @@ var volume = 80
 var flash = 2
 var shake = 2
 var full = false
-var path = "user://fangjing-v3.cfg"
+const CURRENT = "user://fangjing-v4.cfg"
+const PREVIOUS = "user://fangjing-v3.cfg"
+var path = CURRENT
 var volatile_mode = false
 var last_issue = ""
 var blocked = false
@@ -38,7 +40,9 @@ func read_data(m):
 	if volatile_mode:
 		return
 	var config = ConfigFile.new()
-	var source = OLD if path == "user://fangjing-v3.cfg" and not FileAccess.file_exists(path) else path
+	var source = path
+	if path == CURRENT and not FileAccess.file_exists(path):
+		source = PREVIOUS if FileAccess.file_exists(PREVIOUS) else OLD
 	var code = config.load(source)
 	if code == ERR_FILE_NOT_FOUND:
 		return
@@ -47,6 +51,12 @@ func read_data(m):
 		last_issue = "存档读取失败，已保留原文件并暂停写入"
 		return
 	decks.clear()
+	var version = int(config.get_value("storage", "version", 2))
+	var width = int(config.get_value("storage", "slots", 0))
+	if version > 4 or (version == 4 and (width not in [89,105,121,137,153,169] or width > DB.CARDS.size())):
+		blocked = true
+		last_issue = "存档版本不兼容，已保留原文件"
+		return
 	var saved = config.get_value("storage", "decks", [])
 	if not (saved is Array) or saved.size() > LIMIT:
 		blocked = true
@@ -54,11 +64,15 @@ func read_data(m):
 		return
 	if saved is Array:
 		for d in saved:
-			if d is Dictionary and d.get("counts") is Array and d.counts.size() in [33, 41]:
+			if d is Dictionary and d.get("counts") is Array and d.counts.size() in ([width] if version == 4 else [33, 41, 89]):
 				while d.counts.size() < DB.CARDS.size():
 					d.counts.append(0)
-			if d is Dictionary and d.get("counts") is Array:
-				DB.upgrade_counts(d.counts)
+				if version < 4:
+					DB.upgrade_counts(d.counts)
+			else:
+				blocked = true
+				last_issue = "牌组长度异常，已保留存档并暂停写入"
+				continue
 			if (
 				d is Dictionary
 				and d.get("name") is String
@@ -78,8 +92,15 @@ func read_data(m):
 			else:
 				outfits[i] = 0
 	var pick = int(config.get_value("storage", "selected", 3))
-	if int(config.get_value("storage", "version", 2)) < 3 and pick >= 4:
-		pick += 16
+	if version == 4:
+		if config.get_value("storage", "custom", false):
+			pick = DB.PRESETS + pick if pick >= 0 and pick < decks.size() else 3
+		elif pick >= DB.PRESETS:
+			pick = 3
+	else:
+		var base = 4 if version < 3 else 20
+		if pick >= base:
+			pick = DB.PRESETS + pick - base
 	m.deck = pick if pick >= 0 and pick < DB.PRESETS + decks.size() else 3
 	m.layout = clampi(int(config.get_value("settings", "layout", 1)), 0, 2)
 	m.grid_level = clampi(int(config.get_value("settings", "grid", 1)), 0, 2)
@@ -99,11 +120,13 @@ func save(m):
 	if volatile_mode:
 		return true
 	var cfg = ConfigFile.new()
-	cfg.set_value("storage", "version", 3)
+	cfg.set_value("storage", "version", 4)
+	cfg.set_value("storage", "slots", DB.CARDS.size())
+	cfg.set_value("storage", "custom", m.deck >= DB.PRESETS)
 	cfg.set_value("storage", "decks", decks)
 	cfg.set_value("heroes", "active", hero)
 	cfg.set_value("heroes", "outfits", outfits)
-	cfg.set_value("storage", "selected", m.deck)
+	cfg.set_value("storage", "selected", m.deck - DB.PRESETS if m.deck >= DB.PRESETS else m.deck)
 	var opts = {
 		"layout": m.normal_layout if m.strategy == 1 else m.layout,
 		"grid": m.grid_level,
@@ -138,7 +161,9 @@ func verify_write(file, m):
 	return (
 		check.load(file) == OK
 		and check.get_value("storage", "decks", null) == decks
-		and check.get_value("storage", "selected", -1) == m.deck
+		and check.get_value("storage", "selected", -1) == (m.deck - DB.PRESETS if m.deck >= DB.PRESETS else m.deck)
+		and check.get_value("storage", "custom") == (m.deck >= DB.PRESETS)
+		and check.get_value("storage", "slots") == DB.CARDS.size()
 		and check.get_value("heroes", "outfits", null) == outfits
 		and check.get_value("heroes", "active", -1) == hero
 	)

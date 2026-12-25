@@ -288,7 +288,7 @@ func exercise():
 	m.profile.path = testfile
 	m.profile.volatile_mode = false
 	await press("save")
-	expect(m.deck == 20 and m.profile.decks.size() == 1, "custom saved")
+	expect(m.deck == preload("res://data/cards.gd").PRESETS and m.profile.decks.size() == 1, "custom saved")
 	var store = m.profile
 	m.profile = preload("res://src/app/profile.gd").new()
 	m.profile.path = testfile
@@ -313,7 +313,7 @@ func exercise():
 	await press("game1")
 	await press("earlier")
 	await press("later")
-	expect(m.hud.page_start == 6 and m.deck == 20, "custom deck page")
+	expect(m.hud.page_start == 6 and m.deck == preload("res://data/cards.gd").PRESETS, "custom deck page")
 	await press("begin")
 	await settle()
 	expect(

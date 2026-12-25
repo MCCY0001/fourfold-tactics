@@ -591,7 +591,7 @@ func start(number = 0, theme_id = -1, opening = false, starter = -1):
 	history.clear()
 	set_layout()
 	var rival = options[1]
-	g.reset(
+	if not g.reset(
 		deck,
 		foe,
 		number if number != 0 else randi(),
@@ -603,7 +603,11 @@ func start(number = 0, theme_id = -1, opening = false, starter = -1):
 		[profile.outfits[profile.hero], 0],
 		starter if opening else 0,
 		opening
-	)
+	):
+		lobby()
+		hud.go("setup")
+		hud.tip("牌组与英雄不匹配，请重新选择")
+		return
 	sync()
 	if opening:
 		intro.begin(self)

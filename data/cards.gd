@@ -3352,6 +3352,26 @@ const FIGURE_SCALE = {
 }
 const LIST = WEAPONS + SPELLS + BUILDINGS + ARMY
 const PRESETS = 20
+# A/B retain their old IDs. New routes are appended in release order.
+const ROUTES = [[4, 5], [6, 7], [8, 9], [10, 11], [12, 13], [14, 15], [16, 17], [18, 19]]
+const MAX_COST = 6
+
+
+static func deck_race(index):
+	for race in ROUTES.size():
+		if index in ROUTES[race]:
+			return race
+	return -1
+
+
+static func change_race(index, race):
+	var owner_id = deck_race(index)
+	if owner_id < 0:
+		return index
+	var lane = ROUTES[owner_id].find(index)
+	return ROUTES[race][lane if lane < ROUTES[race].size() else 0]
+
+
 const DECK_SIZE = 20
 const FILL_ORDER = [4, 5, 0, 9, 6, 15, 1, 21, 14, 31, 10, 8, 7, 18, 2, 17, 24, 13, 16, 32]
 
@@ -3404,7 +3424,8 @@ static func compatible(counts, race):
 
 
 static func foe(race, roll):
-	return (4 + race * 2 + int(roll / 40)) if roll < 80 else int((roll - 80) / 5)
+	var options = ROUTES[race]
+	return options[int(roll * options.size() / 80)] if roll < 80 else int((roll - 80) / 5)
 
 
 static func setup(s, opponent, stage, hero, rival_roll, deck_roll):
@@ -3413,7 +3434,7 @@ static func setup(s, opponent, stage, hero, rival_roll, deck_roll):
 	if index < 0:
 		index = foe(rival, deck_roll)
 	if index >= 4:
-		rival = int((index - 4) / 2)
+		rival = deck_race(index)
 	return [index, rival]
 
 

@@ -18,5 +18,8 @@ func _init():
 		cards[k].search_terms = search_words.filter(func(word): return Cards.describes(k, word))
 		cards[k].segments = cards[k].desc.split("**")
 		cards[k].desc = Cards.rule_text(k)
-	print("CATALOGUE ", JSON.stringify([cards, Cards.DECKS, [[]] + Cards.GROUPS, Heroes.ALL, Cards.KEYWORDS]))
+	var decks = Cards.DECKS.duplicate(true)
+	for i in decks.size():
+		decks[i].race = Cards.deck_race(i)
+	print("CATALOGUE ", JSON.stringify([cards, decks, [[]] + Cards.GROUPS, Heroes.ALL, Cards.KEYWORDS]))
 	quit()
