@@ -134,26 +134,47 @@ func draw_arc_arrow(h, start: Vector2, end: Vector2, tint: Color, opacity: float
 	if (absf(normal.y) < .25 and normal.x < 0.) or normal.y >= .25:
 		normal = -normal
 	var bend = (start + end) * .5 + normal * minf(length * .42, 136.)
-	var size = clampf(length * .012, .55, 1.)
-	var base = start.move_toward(bend, 12. * size)
-	var tip = end.move_toward(bend, 9. * size)
+	var size = minf(length / 58., lerpf(.68, 1., smoothstep(42., 155., length)))
+	var base = start.move_toward(bend, 7. * size)
+	var tip = end.move_toward(bend, 4. * size)
 	var forward = bend.direction_to(tip) * size
-	var wing = forward.orthogonal() * 13.
-	var neck = tip - forward * 17.
-	var curve = PackedVector2Array()
-	var control_a = base.lerp(bend, 2. / 3.)
-	var control_b = neck.lerp(bend, 2. / 3.)
-	for i in 25:
-		curve.append(base.bezier_interpolate(control_a, control_b, neck, i / 24.))
-	var head = PackedVector2Array([tip, tip - forward * 25. + wing, neck, tip - forward * 25. - wing, tip])
-	var ink = Color(Color("101526"), opacity * .94)
-	var color = Color(tint, opacity)
-	h.draw_polyline(curve, Color(tint, opacity * .24), 18. * size, true)
-	h.draw_polyline(curve, ink, 11. * size, true)
-	h.draw_polyline(curve, color, 7. * size, true)
-	h.draw_polyline(curve, Color(h.CREAM, opacity * .72), 2. * size, true)
-	h.draw_circle(base, 7. * size, ink, true, -1., true)
-	h.draw_circle(base, 4.5 * size, color, true, -1., true)
-	h.draw_polyline(head, ink, 4. * size, true)
-	h.draw_colored_polygon(head.slice(0, 4), color)
-	h.draw_arc(end, 13. * size, 0., TAU, 32, color, 2. * size, true)
+	var neck = tip - forward * 23.
+	var ridge = PackedVector2Array([base])
+	var top = PackedVector2Array([base])
+	var bottom = PackedVector2Array([base])
+	# Follow the tangent so the two faces taper together even on tight turns.
+	var side = 1. if forward.orthogonal().dot(normal) > 0. else -1.
+	for i in range(1, 25):
+		var t = i / 24.
+		var a = base.lerp(bend, t)
+		var b = bend.lerp(neck, t)
+		var center = a.lerp(b, t)
+		var width = 5.8 * size * pow(t, .65)
+		var offset = a.direction_to(b).orthogonal() * side * width
+		ridge.append(center)
+		top.append(center + offset)
+		bottom.append(center - offset)
+
+	# Carry the shaft's central fold through the two swept wings to the point.
+	var wing = forward.orthogonal() * side * 18.
+	var heel = tip - forward * 30.
+	var glint = Color(tint.lightened(.72), opacity)
+	var light = Color(tint.lightened(.18), opacity)
+	var hue = fposmod(tint.h + (.036 if tint.b > tint.r else -.025), 1.)
+	var shade = Color.from_hsv(hue, minf(1., tint.s * 1.55), .88, opacity)
+	h.draw_polyline(ridge, Color(tint, .14 * opacity), 17. * size, true)
+	var seam = ridge.slice(1)
+	seam.reverse()
+	draw_facet(h, top, seam, heel + wing, tip, light, glint)
+	draw_facet(h, bottom, seam, heel - wing, tip, shade, Color(tint, opacity))
+	ridge.append(tip)
+	h.draw_polyline(ridge, glint, 1.6 * size, true)
+
+
+func draw_facet(h, edge, seam, wing, tip, color, highlight):
+	edge.append(wing)
+	edge.append(tip)
+	h.draw_polyline(edge, color, 1., true)
+	edge.append_array(seam)
+	h.draw_colored_polygon(edge, color)
+	h.draw_line(wing, tip, highlight, 1.4, true)
