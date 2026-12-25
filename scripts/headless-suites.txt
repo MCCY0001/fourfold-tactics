@@ -8,6 +8,7 @@ upgrade
 staging
 touch
 feedback
+action_indicator
 atelier
 forge
 board_models

@@ -58,6 +58,8 @@ var down = Vector2.ZERO
 var pressed = -1
 var history = preload("res://src/ui/battle_log.gd").new()
 var n_ai = 0
+var pending_ai = []
+var revealed_card = -1
 var ground_fx = ShaderMaterial.new()
 var mark_pixels = Image.create(9, 9, false, Image.FORMAT_RGBA8)
 var mark_tex = ImageTexture.create_from_image(mark_pixels)
@@ -730,6 +732,9 @@ var retired = []
 
 func clear_objects():
 	sound.reset()
+	pending_ai = []
+	revealed_card = -1
+	hud.indicator.clear()
 	queued_hit = {}
 	dragging_view = false
 	intro.active = false
@@ -788,6 +793,31 @@ func sync(keep = -1):
 			bodies[u.id] = root
 
 
+# Only advance when the same clock that drives action recovery reaches zero.
+# Keep the chosen command intact while the hand and board are still unchanged.
+func advance_ai():
+	var arrow_time = .3 if haste else .4
+	if pending_ai.is_empty():
+		n_ai += 1
+		pending_ai = g.choose() if n_ai <= 55 else ["end", -1, -1]
+		if pending_ai[0] == "card":
+			revealed_card = g.players[1].hand[pending_ai[1]]
+			wait = .7 if haste else 1.
+			return
+		if pending_ai[0] != "end":
+			wait = arrow_time
+			return
+	elif revealed_card >= 0:
+		var needs_target = revealed_card != DB.CRYSTAL
+		revealed_card = -1
+		if needs_target:
+			wait = arrow_time
+			return
+	var cmd = pending_ai
+	pending_ai = []
+	command.callv(cmd)
+
+
 func command(t, a = -1, z = -1, plus = false, choice = -1):
 	if wait > 0 or g.winner >= 0 or opening_hand.active:
 		return
@@ -797,11 +827,15 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 	var prev = focused
 	var previous_size = g.players[1 - g.side if t == "end" else g.side].hand.size()
 	var resources = feedback.snapshot(g) if t != "end" else {}
+	# Capture hand position and movement origin before act removes or moves them.
+	var arrows = hud.indicator.action(hud, t, a, z, choice) if local else []
 	if not g.act(t, a, z, plus, choice, true):
 		if not local:
 			command("end")
 			return
 		return
+	if local:
+		hud.indicator.release(arrows, tick)
 	if g.pending_magic.is_empty():
 		history.record(g, t, before, defender)
 	clear_focus()
@@ -941,9 +975,7 @@ func _process(delta):
 	while floats.size() > 0 and tick - floats[0].time > 0.87:
 		floats.pop_front()
 	if g.winner < 0 and wait <= 0 and g.side == 1:
-		n_ai += 1
-		var cmd = g.choose() if n_ai <= 55 else ["end", -1, -1]
-		command.callv(cmd)
+		advance_ai()
 	for u in g.units.values():
 		# A tower that triggered the freeze must still finish its pulse.
 		if (g.winner >= 0 or tick < impact.stop_until) and u.id not in g.active_structures:
@@ -991,7 +1023,7 @@ func cancel():
 		battle_settings = false
 	elif casting != "" or chosen >= 0 or dragging:
 		clear_focus()
-	elif not g.steps.is_empty():
+	elif g.side == 0 and not g.steps.is_empty():
 		g.steps.clear()
 	elif focused >= 0:
 		clear_focus()

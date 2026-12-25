@@ -94,12 +94,18 @@ func run():
 	)
 	drag(game.board_c[38])
 	expect(game.dragging, "drag")
+	hud.mouse = game.drag_position
+	var guide = hud.indicator
+	var drag_arrows = guide.preview(hud)
+	expect(drag_arrows.size() == 1 and drag_arrows[0][1] == 38, "touch arrow follows drop cell")
 	finger(game.board_c[38], false, 0, true)
 	expect(not game.dragging and p.energy == 10 and not game.g.units.has(38), "interrupted touch")
+	expect(guide.preview(hud).is_empty() and guide.released.is_empty(), "interrupted touch clears arrow")
 	finger(card, true)
 	drag(game.board_c[38])
 	finger(game.board_c[38], false)
 	expect(game.g.units.has(38) and p.energy == 7 and p.hand.size() == 2, "single drag summon")
+	expect(guide.released == drag_arrows, "drop fades original arrow without delaying summon")
 	game._process(.6)
 	tap(hud.card_rect(1).get_center())
 	var origin = game.board_c[37]

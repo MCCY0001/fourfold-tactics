@@ -22,6 +22,7 @@ var m
 var g
 var mouse = Vector2.ZERO
 var buttons = {}
+var indicator = preload("res://src/ui/action_indicator.gd").new()
 var bold = FontVariation.new()
 
 
@@ -250,9 +251,13 @@ func _draw():
 		if m.can_inspect():
 			m.feedback.draw_banner(self)
 			m.feedback.draw_deal(self)
-			draw_preview()
-			if showing.is_empty() and not m.dragging:
-				m.feedback.draw_notice(self)
+			if m.pending_ai.is_empty():
+				indicator.draw(self)
+				draw_preview()
+				if showing.is_empty() and not m.dragging:
+					m.feedback.draw_notice(self)
+		if not m.pending_ai.is_empty() and not (m.confirm or m.battle_settings or m.scenic):
+			indicator.draw(self)
 		elif g.winner >= 0 and m.wait > 0:
 			m.feedback.draw_deal(self)
 			m.feedback.draw_notice(self)
@@ -636,7 +641,8 @@ func grid():
 			totals[ev.id] = totals.get(ev.id, 0) + (ev.dmg if ev.t == "heal" else -ev.dmg)
 			origin[ev.id] = ev.z
 	for id in totals:
-		var pt = m.board_c[origin[id]]
+		# Leave the center of the target clear for the tip of the arrow.
+		var pt = m.board_c[origin[id]] - Vector2(0, 30)
 		var delta = totals[id]
 		var msg = ("+" if delta >= 0 else "") + str(delta)
 		box(Rect2(pt.x - 27, pt.y - 38, 54, 33), INK, RED if delta < 0 else BLUE)
@@ -791,7 +797,8 @@ func battle():
 	hand()
 	var u = g.units.get(m.focused, g.heroes[0])
 	m.feedback.resources(self, u if u.s == 0 else g.heroes[0])
-	details()
+	if m.pending_ai.is_empty():
+		details()
 	var show_skill = abilities()
 	var bottom = 869
 	if g.side == 0 and g.winner < 0 and m.wait <= 0:
