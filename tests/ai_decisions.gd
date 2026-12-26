@@ -113,6 +113,7 @@ func _init():
 
 
 func routes():
+	dragon_spirit()
 	human_fox()
 
 
@@ -196,3 +197,78 @@ func human_fox():
 	u=put(157,43,1)
 	play()
 	check(them.hp==29,"one attack has no bonus")
+
+
+func dragon_spirit():
+	context="LA"
+	reset(6,[77],2)
+	relocate(them,39)
+	own.ap=1
+	own.w=162
+	own.dur=2
+	check(play()[0]=="card" and them.z in g.ice and g.power(own,them)==5,"freeze before shooting")
+	reset(6,[77],2)
+	own.ap=1
+	own.w=162
+	own.dur=2
+	relocate(them,39)
+	them.hp=3
+	check(play()[0]=="hit" and g.winner==team,"take lethal")
+	context="LB"
+	reset(6)
+	var a=put(163,39,1)
+	var v=put(4,40,0,true)
+	g.traps[at(41)]={"s":team,"k":13}
+	check(play()[0]=="hit" and v.z==at(41) and v.hp<5,"push into trap")
+	reset(6)
+	relocate(them,37)
+	own.ap=1
+	own.w=164
+	own.dur=2
+	put(4,38)
+	check(play()[0]=="hit" and them.hp==26 and them.z==at(37),"unit is no wall")
+	context="LC"
+	reset(6,[4],2)
+	a=put(165,38)
+	put(166,39)
+	check(play()[0]=="end" and a.armor==1 and a.shield,"keep two energy")
+	reset(6,[79],2)
+	relocate(them,38)
+	them.hp=2
+	put(165,39)
+	put(166,40)
+	check(play()[0]=="card" and g.winner==team,"win over ward")
+	context="SA"
+	for ghost in [false,true]:
+		reset(7)
+		a=put(84,43,1)
+		v=put(4,42)
+		v.phantom=ghost
+		g.hit(v.z,v.hp,true)
+		check(a.soul!=ghost,"soul source")
+		check(play()[0]=="hit" and not a.soul and them.hp==(28 if ghost else 26),"spend once")
+	context="SB"
+	reset(7,[115],2)
+	v=put(4,38,0,true)
+	check(play()[0]=="card" and v.curse>=g.turn,"curse armed unit")
+	reset(7,[115],2,true)
+	own.hp=2
+	v=put(4,38,0,true)
+	check(play()[0]=="skill" and v.slow>0,"stop lethal")
+	context="SC"
+	for lethal in [false,true]:
+		reset(7)
+		put(118,42)
+		a=put(4,43,1)
+		a.phantom=true
+		a.hp=2
+		if lethal: them.hp=2
+		else: relocate(them,36+8-9)
+		if lethal:
+			check(play()[0]=="hit" and g.winner==team,"finish before expiry")
+		else:
+			check(play()[0]=="end" and a.expires>0 and a.z in g.units,"hold at sign")
+			reset(7)
+			a=put(4,40,1)
+			a.phantom=true
+			check(choose()[0]=="walk","advance without sign")

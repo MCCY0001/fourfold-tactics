@@ -41,9 +41,32 @@ func setup(board, extra):
 			if u.k==142 and not u.proc: commander = true
 		else:
 			enemies.append(u)
+	if energy>=2 and (165 in allies or 166 in allies or 167 in allies):
+		# Evaluate only gains that will really resolve (duplicates, shields,
+		# armor, victims and tie breaks are handled by the combat rules).
+		var probe = g.preview_copy(true)
+		probe.dragon_effects()
+		for u in friends:
+			var v = probe.units.get(u.z)
+			if v and v.id==u.id:
+				keep_energy += (v.armor-u.armor)*19
+				if v.shield and not u.shield: keep_energy+=58
+		for u in enemies:
+			var v = probe.units.get(u.z)
+			keep_energy+=88 if not v else (u.hp-v.hp)*20
+	if 118 in allies:
+		var posts = {}
+		var due = friends.filter(func(a):return g.due(a) and a.acted_turn!=g.turn)
+		due.sort_custom(func(a,b):return [a.hp,a.z]<[b.hp,b.z])
+		for ghost in due:
+			if g.assign_post(ghost,posts,{}): prepared[ghost.id]=true
 
 
 func offer(cmd, score):
+	if keep_energy>0 and cmd[0] in ["card","skill"] and score<200:
+		var cost = g.H.COST if cmd[0]=="skill" else g.C[hand[cmd[1]]].c
+		if energy-cost<2 and danger(hero.z)<hero.hp:
+			score-=keep_energy
 	if score <= 0:
 		return
 	if score > best_score:
@@ -118,6 +141,15 @@ func attack(u,v,base,effects,dest):
 	if u.k in [73,76,155] and g.flank(u,v):
 		value += 36
 	if u.k==140 and u.shield: value+=24
+	if u.id in prepared and not kill and v.k!=12: return
+	if knock and not kill:
+		if hazard(dest):
+			value+=52
+		elif v.k==12 or friends.any(func(a): return a.id!=u.id and a.ap>0 and g.dist(a.z,dest)>g.weapon(a).r and v.z in g.strikes(a)):
+			knock=false
+	if u.w==162 and v.z in g.ice and g.ice[v.z].s==side: value+=35
+	if v.curse>=g.turn and u.w==116: value+=34
+	if u.soul and u.k in [84,87,114] and not v.shield: value+=29
 	var cmd = ["hit",u.z,v.z]
 	if pay!=-1 or over or knock:
 		cmd.append(over or knock)
@@ -201,9 +233,36 @@ func blink_score(u,z):
 	return value-danger(z)*3
 
 
+func hazard(z):
+	return (z in g.ice and g.ice[z].s==side) or (z in g.traps and g.traps[z].s==side)
+
+
+func frost(z):
+	if hazard(z): return 0
+	var value = 0
+	for v in enemies:
+		if v.k in g.DB.BUILDINGS: continue
+		if v.z==z and hero.w==162 and hero.ap>0 and g.dist(z,hero.z)<=g.weapon(hero).r:
+			value+=135
+		if g.dist(v.z,z)!=1: continue
+		if v.k not in g.FLY and g.dist(z,hero.z)<g.dist(v.z,hero.z): value+=19
+		for a in friends:
+			if a.ap and (a.k in [80,82,163] or a.w==164) and g.push_pos(a.z,v.z)==z and v.z in g.strikes(a):
+				value+=144
+	return value
+
+
 func choice_value(k,z,n,picks):
 	var a = g.units.get(n)
 	match k:
+		161: return frost(n)
+		115:
+			if a.curse>=g.turn: return -10
+			return 18+g.weapon(a).atk*3-g.dist(n,hero.z)
+		117,119:
+			return 15-g.dist(n,foe.z)+(18 if near(n,[118]) else 0)+mini(9,danger(n))
+		120:
+			return 42 if a.acted_turn==g.turn or not near(n,[118]) else 9
 		158,160:
 			return blink_score(hero,n)
 		154:
@@ -223,7 +282,7 @@ func choice_value(k,z,n,picks):
 
 
 func choices(k,z):
-	if k not in [158,160,139,96,141,154,144]:
+	if k not in [158,160,139,96,141,154,144,161,115,117,119,120]:
 		return g.auto_choices(k,z)
 	var picks = []
 	for i in g.pick_limit(k):
@@ -234,7 +293,7 @@ func choices(k,z):
 			if current>value:
 				selected=n
 				value=current
-		if selected<0: break
+		if selected<0 or (k==115 and value<0): break
 		if k in [158,160] and value<=0: break
 		if k==154 and (g.units[z].shield or g.units[z].hp<=g.damage_after_defence(g.units[z],3)): break
 		picks.append(selected)
@@ -248,6 +307,31 @@ func card(slot,k,z,value,plus,dest):
 	elif k in [71,75]:
 		picks = dest
 	match k:
+		77:
+			for n in [z]+g.adj(z):
+				value+=frost(n)
+		161,115,117,119,120:
+			for n in picks:
+				value+=choice_value(k,z,n,[])
+		166:
+			if near(z,g.DB.TRIBES["龙裔"]): value+=36
+		165,167,78,168:
+			if near(z,[166]): value+=30
+			if k==167:
+				for v in enemies:
+					if v.k in g.DB.ARMY and g.dist(v.z,z)<=2: value+=21
+		83,84,87,113,114:
+			for a in friends:
+				if a.k in g.DB.ARMY and not a.phantom and g.dist(z,a.z)<=2:
+					value+=21 if a.hp<=danger(a.z) else 6
+			if k==83 and g.dist(z,hero.z)==1: value+=25
+		85,88:
+			var victim=g.units[z]
+			if victim.curse>=g.turn: value-=32
+			elif victim.k not in g.DB.BUILDINGS: value+=g.weapon(victim).atk*4
+		118:
+			for a in friends:
+				if a.phantom and a.acted_turn!=g.turn and g.dist(z,a.z)==1: value+=35
 		71,75:
 			var gain = -INF
 			for n in g.blink_cells(g.units[z]):
@@ -301,8 +385,8 @@ func reposition(u):
 	return u.used<2 and (u.k in [102,123] or u.w in [2,38,159])
 
 
-func hold(_u):
-	return false
+func hold(u):
+	return u.id in prepared
 
 
 func walk(u,z,length,value):
@@ -312,6 +396,12 @@ func walk(u,z,length,value):
 		return
 	if length<u.ap and g.dist(z,foe.z)<=g.weapon(u).r and foe.hp<=g.weapon(u).atk:
 		should_search = true
+	if 166 in allies and energy>=2 and g.DB.unit_type(u.k)=="龙裔" and not u.shield:
+		value+=24*(int(near(z,[166]))-int(near(u.z,[166])))
+	if u.k==78 and hazard(z) and z in g.ice: value+=5
+	if u.k==167 and energy>=2:
+		for v in enemies:
+			if v.k in g.DB.ARMY: value+=13*(int(g.dist(v.z,z)<=2)-int(g.dist(v.z,u.z)<=2))
 	if has_rider and not g.human_moved and u.k!=143 and u.acted_turn!=g.turn and g.DB.unit_type(u.k,u.phantom)=="人类":
 		value+=130
 	if u.k in [31,137,138,42] or u.w==33:
