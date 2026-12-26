@@ -130,7 +130,7 @@ func sheet(key, page = -1):
 		caption.modulate = Color("eee5d0")
 		caption.add_theme_constant_override("outline_size", 1)
 		caption.add_theme_color_override("font_outline_color", Color("eee5d0"))
-		caption.text = ("幻影" if k == 88 else Cards.CARDS[k].n) if troops else Heroes.ALL[r].name + "   /   " + Heroes.ALL[r].role
+		caption.text = ("幻魂" if k == 88 else Cards.CARDS[k].n) if troops else Heroes.ALL[r].name + "   /   " + Heroes.ALL[r].role
 		if close and not gallery:
 			caption.text = Heroes.ALL[r].name + "    /    " + ["正面", "斜侧", "侧面"][i % 3]
 		if compare:

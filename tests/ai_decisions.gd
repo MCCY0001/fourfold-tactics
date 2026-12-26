@@ -113,6 +113,7 @@ func _init():
 
 
 func routes():
+	dwarf_elf()
 	dragon_spirit()
 	human_fox()
 
@@ -272,3 +273,72 @@ func dragon_spirit():
 			a=put(4,40,1)
 			a.phantom=true
 			check(choose()[0]=="walk","advance without sign")
+
+
+func dwarf_elf():
+	context="DA"
+	reset(1,[105],1)
+	var a=put(106,38)
+	a.hp-=2
+	var v=put(47,46)
+	v.hp-=1
+	check(play()[0]=="card" and a.hp==9 and g.beside(a,true),"heal fort and shelter")
+	reset(1,[11],2)
+	g.obstacles=[at(27),at(45)]
+	check(choose()[2]!=at(37),"leave an exit")
+	context="DB"
+	for worth in [false,true]:
+		reset(1)
+		a=put(49,42,1)
+		them.hp=4 if worth else 2
+		check(play()[0]=="hit" and g.winner==team and a.rest==worth,"only overload when needed")
+	context="DC"
+	reset(1,[109],2)
+	a=put(111,38,1)
+	v=put(4,39,0,true)
+	v.hp=6
+	check(play()[0]=="card" and a.armor==2,"arm the engine")
+	check(play()[0]=="hit" and v.hp==0 and a.armor==0,"spend armor")
+	reset(1)
+	a=put(111,38,1)
+	a.armor=2
+	a.hp=2
+	put(4,39,0,true)
+	check(play()[0]=="hit" and a.armor==2,"keep armor against counter")
+	context="EA"
+	reset(2,[53],1)
+	a=put(145,38,1)
+	v=put(4,39,0,true)
+	check(play()[0]=="card" and v.mark>=g.turn and g.power(a,v)==5,"mark then falcon")
+	check(play()[0]=="hit" and v.hp==2,"marked target")
+	reset(2,[53],2,true)
+	relocate(them,39)
+	them.mark=g.turn
+	them.hp=4
+	check(play()[0]=="skill" and g.winner==team,"marked skill finish")
+	context="EB"
+	for trapped in [false,true]:
+		reset(2)
+		a=put(55,39,1)
+		v=put(4,41,0,true)
+		g.obstacles=[at(30),at(48),at(40)]
+		if trapped: g.traps[at(38)]={"s":1-team,"k":13}
+		check(play()[0]=="hit","fire")
+		if trapped: check(choose()[0]!="step","avoid trap")
+		else: check(play()[0]=="step" and a.z==at(38) and a.skate==1,"retreat once")
+	context="EC"
+	reset(2,[152],6)
+	a=put(151,38,1)
+	g.traps[at(37)]={"s":team,"k":13}
+	v=put(4,39,0,true)
+	v.hp=g.C[151].atk+4
+	check(play()[0]=="card" and a.boost==2,"boost before dismantling")
+	check(play()[0]=="hit" and v.hp==0 and g.traps.is_empty(),"trap consumed")
+	reset(2)
+	own.hp=1
+	a=put(151,38,1)
+	g.traps[at(37)]={"s":team,"k":13}
+	v=put(4,39,0,true)
+	v.hp=g.C[151].atk+1
+	put(4,27,0,true)
+	check(play()[0]=="hit" and at(37) in g.traps,"protect hero")

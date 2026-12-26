@@ -94,7 +94,11 @@ func free_actions():
 		var item = g.steps[n]
 		var a = item[0]
 		if item[1] in ["维修","转甲"]:
-			offer(["step",a,n],161)
+			var source = g.units[a]
+			var target = g.units[n]
+			var benefit = mini(g.maxhp(target)-target.hp,2)*12 if item[1]=="维修" else (51 if target.k==111 and target.armor<2 else 14)
+			if danger(a)<source.hp+source.armor+source.plate or danger(n)>=target.hp:
+				offer(["step",a,n],144+benefit)
 			continue
 		if n in g.traps and g.traps[n].s != side:
 			continue
@@ -116,14 +120,36 @@ func attack(u,v,base,effects,dest):
 	var normal = g.damage_after_defence(v,base)
 	var pay = -1
 	var bonus = 0
-	var over = not effects.is_empty() and not v.shield and normal<v.hp
-	if over:
-		bonus = effects.get("damage",0)
+	var over = false
+	var splash = 0
+	if not effects.is_empty():
+		if effects.has("splash"):
+			for n in g.adj(v.z):
+				if n in g.units and g.units[n].s!=side:
+					var loss = g.damage_after_defence(g.units[n],effects.splash)
+					splash+=46 if loss>=g.units[n].hp else loss*11
+		var enhanced = g.damage_after_defence(v,base+effects.get("damage",0))
+		over = splash>=20 or (normal<v.hp and (enhanced>=v.hp or effects.has("armor") or effects.has("withdraw") or v.k==12))
+		if over:
+			bonus = effects.get("damage",0)
+	if not v.shield and normal<v.hp and u.k in [111,151]:
+		var extra = g.damage_after_defence(v,base+bonus+2)
+		var enough = g.damage_after_defence(v,base+bonus)>=v.hp
+		var threatened = danger(u.z)>=u.hp and u.k==111 and u.armor>=2
+		if not enough and (extra>=v.hp or (v.k==12 and not threatened)):
+			for n in g.attack_options(u):
+				if u.k==151 and g.dist(hero.z,n)<=1 and danger(hero.z)>=hero.hp and not (v.k==12 and extra>=v.hp): continue
+				pay=n
+				bonus+=2
+				break
 	var knock = u.k in [80,82,163] or u.w==164
 	knock = knock and v.k not in g.DB.BUILDINGS and dest>=0
 	var loss = g.damage_after_defence(v,base+bonus)
 	var kill = loss>=v.hp
 	var value = 80 + mini(v.hp,loss)*4 + (31 if kill else 0)
+	if over: value+=splash
+	if v.mark>=g.turn and u.k==145: value+=60
+	if u.k==151 and pay!=-1 and 152 in hand and energy>=g.C[152].c: value-=17
 	if v.k==12:
 		value += 12000 if kill else 43
 	elif kill and g.weapon(v).atk >= hero.hp and g.dist(v.z,hero.z) <= g.weapon(v).r+g.C[v.k].ap-1:
@@ -256,6 +282,25 @@ func frost(z):
 func choice_value(k,z,n,picks):
 	var a = g.units.get(n)
 	match k:
+		47,105:
+			return mini(2,g.maxhp(a)-a.hp)*15+(30 if a.hp<=danger(n) else 0)
+		109:
+			if z==n: return 5
+			if a.k==111 and a.armor+a.plate<2: return 105 if not g.strikes(a).is_empty() else 40
+			return 32 if danger(n)>=a.hp else 7
+		146,53:
+			if a.mark>=g.turn: return -20
+			var score = 0
+			for ally in friends:
+				if ally.ap and n in g.strikes(ally): score=maxi(score,156 if ally.k==145 else 86)
+			return score
+		150:
+			var value=10-g.dist(foe.z,n)
+			for v in enemies:
+				if v.k not in g.FLY and g.dist(v.z,n)==1 and g.dist(hero.z,n)<g.dist(hero.z,v.z): value+=25
+			if near(n,[151]): value+=17
+			return value
+		152: return 37 if not g.strikes(a).is_empty() else 0
 		161: return frost(n)
 		115:
 			if a.curse>=g.turn: return -10
@@ -283,7 +328,7 @@ func choice_value(k,z,n,picks):
 
 
 func choices(k,z):
-	if k not in [158,160,139,96,141,154,144,161,115,117,119,120]:
+	if k not in [158,160,139,96,141,154,144,47,105,109,146,150,152,161,115,117,119,120]:
 		return g.auto_choices(k,z)
 	var picks = []
 	for i in g.pick_limit(k):
@@ -308,6 +353,30 @@ func card(slot,k,z,value,plus,dest):
 	elif k in [71,75]:
 		picks = dest
 	match k:
+		47,105,109,146,150:
+			if not picks.is_empty(): value+=choice_value(k,z,picks[0],[])
+			if k==105 and near(z,[106]): value+=19
+		11,106,51,110:
+			for a in friends:
+				if g.dist(z,a.z)!=1: continue
+				if (k==106 and a.k in g.DB.BUILDINGS) or (k==11 and a.k==106): value+=33
+				if k==51 and (a.k in g.MACHINES or a.k in [49,102,107,108]): value+=28
+				if k==110 and a.k in g.MACHINES: value+=12+mini(3,g.maxhp(a)-a.hp)*10
+		48:
+			for a in friends:
+				if a.k in g.DB.ARMY and g.dist(z,a.z)==1: value+=18
+		52:
+			var cannon=g.units[z]
+			if cannon.overloaded==g.turn or cannon.salvo: return
+			if not g.overload_effects(cannon).is_empty() and not g.beside(cannon,true): value-=100
+		53: value+=choice_value(k,z,z,[])
+		56:
+			for a in friends:
+				if g.dist(z,a.z)==1 and not g.strikes(a).is_empty(): value+=56
+		152:
+			var enhanced = g.traps.keys().any(func(n):return g.traps[n].s==side and g.dist(z,n)<=2)
+			for n in picks:
+				value+=choice_value(k,z,n,[])*(3 if enhanced else 1)
 		77:
 			for n in [z]+g.adj(z):
 				value+=frost(n)
@@ -375,6 +444,8 @@ func card(slot,k,z,value,plus,dest):
 			var loss = g.damage_after_defence(g.units[z],damage)
 			value = loss*20+10
 			if loss>=g.units[z].hp: value += 12000 if z==foe.z else 33
+	if k in g.DB.BUILDINGS and g.dist(z,hero.z)==1 and g.adj(hero.z).filter(func(n):return g.free_cell(n)).size()==1 and danger(hero.z)<hero.hp:
+		value-=95
 	var cmd = ["card",slot,z]
 	if plus or picks is Array or picks!=-1:
 		cmd.append(plus)
