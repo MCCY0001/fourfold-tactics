@@ -6,6 +6,17 @@ const Wardrobe = preload("res://data/wardrobe.gd")
 const Finish = preload("res://shaders/sculpt.gdshader")
 const AXES = Basis(Vector3(0, 0, -1), Vector3.UP, Vector3.RIGHT)
 const SCALE = .004
+# Scale in local anatomy axes before rotating onto the board. The same basis
+# drives the hand, weapon and hit samples, including mirrored opponents.
+const BUILD = {
+	66: Vector3(1.09,.95,1.06), 67: Vector3(.96,1.04,1.),
+	95: Vector3(.91,.98,.93), 129: Vector3(1.05,.92,1.06),
+	132: Vector3(1.08,1.,1.08), 133: Vector3(.83,1.08,.86),
+	134: Vector3(1.,.92,1.), 136: Vector3(1.04,1.07,1.),
+	98: Vector3(.82,1.05,.84), 113: Vector3(.95,.89,.92),
+	114: Vector3(.89,1.04,1.), 115: Vector3(.88,1.04,.94),
+	117: Vector3(.83,1.08,.96), 120: Vector3(1.07,.97,1.),
+}
 const TROOPS = {
 	4: [0, 0], 5: [0, 1], 8: [0, 42], 30: [0, 3], 31: [0, 45], 42: [0, 0], 46: [0, 0],
 	47: [1, 46], 55: [2, 1], 58: [2, 35], 60: [3, 47], 66: [4, 41], 67: [4, 2],
@@ -137,7 +148,7 @@ func dress(u):
 	elif TROOPS.has(rig_id):
 		race = TROOPS[rig_id][0]
 		weapon = TROOPS[rig_id][1]
-	basis = AXES * SCALE
+	basis = AXES * Basis.from_scale(BUILD.get(variant if variant >= 0 else rig_id, Vector3.ONE)) * SCALE
 	wardrobe(id, slots, look)
 	if race < 0:
 		return
@@ -820,9 +831,11 @@ func pole_motion(wind, cut, follow):
 func action(rot, wrist, wind, cut, settle, draw, after, face, sample):
 	if rig_id == 6:
 		if not joints.has("grip"):
-			var lunge = Transform3D(Basis.IDENTITY, Vector3(0, 12 * wind - 5 * cut, 41 * cut - 12 * wind))
+			var height = {90:78,96:146,149:125,151:118,152:189}.get(variant,155)
+			var reach = {90:24.,96:26.,149:30.,151:48.,152:44.}.get(variant,41.)
+			var lunge = Transform3D(Basis.IDENTITY, Vector3(0, 12 * wind - 5 * cut, reach * cut - 12 * wind))
 			if sample:
-				return to_global(lunge * Vector3(0, 155, 182))
+				return to_global(lunge * Vector3(0, height, 182))
 			joints.skull.transform = lunge
 			return Vector3.ZERO
 		var socket = Vector3(-63, 209, 39)
@@ -1070,7 +1083,7 @@ func turn(label, axis, angle, stretch):
 	elif label.begins_with("wheel") or label.begins_with("hoof"):
 		center = joints[label].get_child(0).get_aabb().get_center()
 		if label.begins_with("hoof"):
-			center.y = 109
+			center.y = {90:59,96:104,149:87,151:95,152:125}.get(variant,109)
 	elif label == "skirt":
 		center.y = 92 + (HIP_LIFT[race] if race >= 0 else 0)
 	elif label == "tail":

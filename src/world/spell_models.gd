@@ -114,7 +114,7 @@ func create(k):
 			scroll(false)
 			jewelcut(Vector3(0,0,.12),.16,"ff3a2b")
 		144:
-			banner()
+			banner(true)
 			hoop(Vector3.ZERO,.44,.44,.038,[GOLD,SUN])
 		154:
 			for i in 3:
@@ -420,7 +420,7 @@ func fist():
 	jewelcut(Vector3(0, -.214, .259), .061, SUN)
 
 
-func banner():
+func banner(royal = false):
 	metal(.172, 0, 0, .054, .911, .057, "6e4125")
 	metal(.172, .411, 0, .073, .152, .06, SUN, 0, 0, -1.45)
 	for i in 10:
@@ -428,10 +428,10 @@ func banner():
 		var x = .147 - .627 * t
 		var y = .131 + .068 * sin(t * TAU)
 		var z = .064 * cos(t * TAU)
-		block(x, y, z, .086, .402 - .094 * t, .048, "d51a22" if i in range(2, 8) else "9b0c24", 0, -.24)
-		block(x, y + .178 - .047 * t, z, .084, .024, .064, "ff8332")
+		block(x, y, z, .086, .402 - .094 * t, .048, ("174391" if royal else "d51a22") if i in range(2, 8) else ("102d72" if royal else "9b0c24"), 0, -.24)
+		block(x, y + .178 - .047 * t, z, .084, .024, .064, GOLD if royal else "ff8332")
 		if i > 6:
-			bar(Vector3(x, y, z), Vector3(x - .068, y - .211 - .137 * (i % 2), z), .073, .036, "c8231c", -1.39)
+			bar(Vector3(x, y, z), Vector3(x - .068, y - .211 - .137 * (i % 2), z), .073, .036, BLUE if royal else "c8231c", -1.39)
 	for s in SIDES:
 		bar(Vector3(-.044, .014, .104), Vector3(-.061 + s * .103, .272, .104), .045, .035, SUN, -.76)
 		bar(Vector3(.165, -.393, 0), Vector3(.14 + s * .274, -.128, .043), .087, .086, "a65b27", -.87)

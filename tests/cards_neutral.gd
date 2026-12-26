@@ -48,6 +48,25 @@ func check_batch(first):
 
 func cases():
 	check_batch(89)
+	for k in [47,105,109,139]:
+		fresh(D.crest(k))
+		var unit = g.spawn(11 if k in [47,105] else 50,0,39)
+		unit.hp = 1
+		expect(not play(k,38,[]) and g.players[0].energy==10,["mandatory choice", k])
+		expect(play(k,38,[39]),["resolve required target", k])
+	for k in [119,144]:
+		fresh(D.crest(k))
+		g.spawn(4,0,39).ap = 2
+		expect(not play(k,-1,[]),["primary required",k])
+		expect(play(k, g.targets(k,0)[0], []),["additional targets optional",k])
+	fresh()
+	expect(play(96,38,[]) and g.steps.is_empty(),"hero excluded")
+	fresh()
+	var courier_ally = g.spawn(4,0,39)
+	g.traps[40]={"s":1,"k":13}
+	var hp = courier_ally.hp
+	expect(40 in g.shift_targets(96,38,39) and 40 in g.traps and 38 not in g.units,"preview leaves trap intact")
+	expect(play(96,38,[39]) and g.act("step",39,40) and courier_ally.hp<hp,"free movement triggers trap")
 	fresh()
 	expect(D.CARDS[96].hp==2 and D.describes(91,"被消灭时") and D.describes(99,"攻击建筑时"), "printed stats and search")
 	var tower = g.spawn(102,0,40)

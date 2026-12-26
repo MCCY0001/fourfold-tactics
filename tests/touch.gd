@@ -51,7 +51,7 @@ func inspect_library(hud):
 	var visible_words = []
 	for row in hud.D.TERM_GROUPS.values():
 		visible_words.append_array(row)
-	expect(visible_words.size() == library.matches.size() and visible_words.size() == 35, "one primary group per word")
+	expect(visible_words.size() == library.matches.size() and visible_words.size() == 38, "one primary group per word")
 	expect(library.word_groups["圣盾"] == "状态效果" and library.word_groups["残影"] == "职业机制", "state and profession")
 	expect(library.related["行动时"] == [142,143], "no invented action bonuses")
 	expect(88 in library.related["己方回合结束时"], "phantom expires at end")
@@ -257,7 +257,7 @@ func run():
 	hud.mouse = game.drag_position
 	var guide = hud.indicator
 	var drag_arrows = guide.preview(hud)
-	expect(drag_arrows.size() == 1 and drag_arrows[0][1] == 38, "touch arrow follows drop cell")
+	expect(drag_arrows.size() == 1 and drag_arrows[0][1] == game.drag_position, "touch arrow follows pointer")
 	finger(game.board_c[38], false, 0, true)
 	expect(not game.dragging and p.energy == 10 and not game.g.units.has(38), "interrupted touch")
 	expect(guide.preview(hud).is_empty() and guide.released.is_empty(), "interrupted touch clears arrow")
@@ -265,7 +265,7 @@ func run():
 	drag(game.board_c[38])
 	finger(game.board_c[38], false)
 	expect(game.g.units.has(38) and p.energy == 7 and p.hand.size() == 2, "single drag summon")
-	expect(guide.released == drag_arrows, "drop fades original arrow without delaying summon")
+	expect(guide.released == [[game.g.heroes[0].z,38,guide.TARGET]], "drop fades original arrow without delaying summon")
 	game._process(.6)
 	tap(hud.card_rect(1).get_center())
 	var origin = game.board_c[37]
@@ -337,6 +337,25 @@ func run():
 	hud.buttons = {"next": Rect2(1270, 765, 304, 106)}
 	tap(Vector2(1340, 820))
 	expect(game.g.side == 1, "end turn")
+	game.start(123,0)
+	game.wait = 0.
+	game.g.obstacles = []
+	game.g.players[0].hand = [96]
+	game.g.players[0].energy = 5
+	var friend = game.g.spawn(4,0,39)
+	game.sync()
+	hud.buttons = {}
+	game.pick_card(0)
+	tap(game.board_c[38])
+	expect(game.anchor == 38 and game.aim == [39], "touch pins summon")
+	tap(game.board_c[39])
+	finger(game.board_c[31],true)
+	drag(game.board_c[40])
+	expect(game.g.players[0].energy==5 and friend.z==39,"touch aim has no side effects")
+	finger(game.board_c[40],false)
+	game._process(1.)
+	game._process(1.)
+	expect(friend.z==40 and game.g.players[0].energy==3,"touch-up commits once at final point")
 	inspect_lists(hud)
 	print("TOUCH ", count, " ERRORS ", failures)
 	quit(int(failures > 0))

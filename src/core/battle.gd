@@ -834,7 +834,7 @@ func act(t, a = -1, z = -1, plus = false, choice = -1, staged = false):
 			return true
 		if k not in DB.LIST or C[k].c > p.energy or z not in targets(k, side):
 			return false
-		if k >= 89 and not choices_valid(k,z,choice):
+		if (k >= 89 or k == 47) and not choices_valid(k,z,choice):
 			return false
 		if k in [71, 75] and choice not in blink_cells(units[z]):
 			return false
@@ -1135,10 +1135,9 @@ func after_spawn(u, plus, choice):
 				if a in units and units[a].s == side and units[a].k not in DB.BUILDINGS and heal(units[a], 2):
 					units[a].shield = true
 		47:
-			if choice in repairs(z):
-				heal(units[choice], 2)
-			elif not repairs(z).is_empty():
-				heal(units[repairs(z)[0]], 2)
+			var picks = selected_cells(choice)
+			if not picks.is_empty():
+				heal(units[picks[0]], 2)
 		60:
 			if plus:
 				u.brand = 2
@@ -1735,7 +1734,7 @@ func choose():
 					value -= 8
 			if value > score:
 				score = value
-				if k >= 89:
+				if k >= 89 or k == 47:
 					best = ["card", i, z, option, auto_choices(k,z)]
 				else:
 					best = ["card", i, z, option, dest] if option or dest >= 0 else ["card", i, z]
@@ -1932,14 +1931,23 @@ func selected_cells(choice):
 
 func pick_hint(k,picks):
 	match k:
-		96,141: return "选一名友军免费走 1 格"
+		96,141: return "选择免费移动的终点" if picks else ("选择相邻己方士兵" if k == 96 else "选择己方人类")
+		47,105,139: return "选择要恢复生命的目标"
+		109: return "选择自身或相邻己方机械"
+		136: return "选择获得狂怒的兽人"
+		115: return "选择要施加怨咒的敌人"
+		117: return "选择幻魂的召唤位置"
+		129: return "选择相邻敌方建筑"
+		146: return "选择要标记的敌人"
+		161: return "选择霜地位置"
+		168: return "选择敌方士兵或建筑"
 		119: return "再选空格 · 已选 %d / 3" % (1+picks.size())
-		120: return "选要保留的幻魂 · 最多 2 个"
+		120: return "保留幻魂 · 已选 %d / 2" % picks.size()
 		127: return "选择要牺牲的恶魔" if picks.is_empty() else "选择要打击的敌军"
 		128: return "可牺牲一名恶魔提高伤害"
 		144: return "再选人类 · 已选 %d / 3" % (1+picks.size())
 		150: return "选择布设捕兽夹的位置"
-		152: return "选能攻击的野兽 · 最多 2 只"
+		152: return "强化野兽 · 已选 %d / 2" % picks.size()
 		154: return "选择一个残影，伤害改为 5"
 		158,160: return "选择英雄的落点"
 	return "点击金框选择目标"
@@ -1954,6 +1962,8 @@ func options_for(k, z, picks):
 	if picks.size() >= pick_limit(k):
 		return cells
 	match k:
+		47:
+			cells = repairs(z)
 		154:
 			for n in adj(z):
 				if in_shadow(n,side): cells.append(n)
@@ -2025,13 +2035,31 @@ func options_for(k, z, picks):
 	return cells.filter(func(n): return n not in picks)
 
 
+# The first spell target is already in z. These bounds describe further picks.
+func required_picks(k, z):
+	if k in [47,105,109,136,139] and not options_for(k, z, []).is_empty():
+		return 1
+	return 0
+
+
+func shift_targets(k, z, source):
+	if k not in [96,141] or source not in options_for(k, z, []):
+		return []
+	# Use the same step rules as a deployed unit, without spending the card.
+	var test = preview_copy()
+	test.spawn(k, side, z)
+	test.steps.clear()
+	test.offer_walk(test.units[source], "调位")
+	return test.steps.keys()
+
+
 func choices_valid(k,z,choice):
 	var accepted = []
 	for n in selected_cells(choice):
 		if not n is int or n not in options_for(k,z,accepted):
 			return false
 		accepted.append(n)
-	return k!=127 or accepted.size()!=1
+	return accepted.size() >= required_picks(k, z) and (k != 127 or accepted.size() != 1)
 
 
 func auto_choices(k, z):
@@ -2066,8 +2094,7 @@ func expansion_entry(u, choice):
 			var other = units.values().any(func(a): return a.id!=u.id and a.s==side and DB.unit_type(a.k)=="龙裔" and C[a.k].c>=5)
 			if n>=0: hit(n,5 if other else 3)
 		139:
-			var options = options_for(139,z,[])
-			if n>=0 or not options.is_empty(): heal(units[n if n>=0 else options[0]],2)
+			if n>=0: heal(units[n],2)
 		140:
 			u.shield = true
 		141:
@@ -2094,9 +2121,7 @@ func expansion_entry(u, choice):
 				var leader = units[n] if n>=0 else allies[0]
 				leader.rage = maxi(leader.rage,2)
 		105:
-			var options = options_for(105,z,[])
-			if n>=0 or not options.is_empty():
-				heal(units[n if n>=0 else options[0]],2)
+			if n>=0: heal(units[n],2)
 		109:
 			units[n if n>=0 else z].armor += 2
 		111,112:

@@ -4,6 +4,9 @@ const Models = preload("res://src/world/models.gd")
 const Cards = preload("res://data/cards.gd")
 const Heroes = preload("res://data/heroes.gd")
 const Motion = preload("res://src/world/weapon_motion.gd")
+const Deployment = preload("res://src/ui/deployment.gd")
+const LINEUP = [84,98,113,114,115,117,87,120,66,67,95,129,132,133,134,136,90,96,149,151,152,135,161,165]
+var catalogue = Cards.ARMY + Cards.BUILDINGS + Cards.WEAPONS + Cards.SPELLS
 var artist = Models.new()
 var font = load("res://assets/font.ttf")
 
@@ -14,7 +17,10 @@ func _initialize():
 
 func showroom():
 	for key in OS.get_cmdline_user_args():
-		if key == "compare":
+		if key == "audit":
+			for page in ceili(catalogue.size() / 8.):
+				await sheet("audit%02d" % page, page)
+		elif key == "compare":
 			for page in ceili(Cards.ARMY.size() / 8.):
 				await sheet("compare%d" % page, page)
 		else:
@@ -40,8 +46,9 @@ func source_card(bg, k, pos, unit):
 
 
 func sheet(key, page = -1):
+	var lineup = key == "lineup"
 	var compare = page >= 0
-	var troops = key == "army" or compare
+	var troops = key == "army" or compare or lineup
 	var gallery = key.begins_with("portrait")
 	var close = key.begins_with("faces") or gallery
 	var cols = 3 if close and not gallery else (5 if troops else 4)
@@ -53,6 +60,11 @@ func sheet(key, page = -1):
 		rows = 4
 		unit = 404
 		cell = 1.62
+	if lineup:
+		cols = 4
+		rows = 6
+		unit = 360
+		cell = 1.68
 	var view = SubViewport.new()
 	view.own_world_3d = true
 	view.transparent_bg = true
@@ -86,10 +98,11 @@ func sheet(key, page = -1):
 	}"""
 	var mat = ShaderMaterial.new()
 	mat.shader = panel
-	var count = mini(8, Cards.ARMY.size() - page * 8) if compare else cols * rows
+	var cards = catalogue if key.begins_with("audit") else Cards.ARMY
+	var count = mini(8, cards.size() - page * 8) if compare else cols * rows
 	for i in count:
 		var index = page * 8 + i if compare else i
-		var k = (Cards.ARMY + [88])[index] if troops else 12
+		var k = LINEUP[index] if lineup else cards[index] if compare else ((Cards.ARMY + [88])[index] if troops else 12)
 		var r = (2 if i < 3 else 5) if close and not gallery else i % 8
 		var u = {"k": 4 if k == 88 else k, "phantom": k == 88, "s": 0, "w": 33 + r, "race": r, "look": 0}
 		if close:
@@ -121,13 +134,13 @@ func sheet(key, page = -1):
 		if close and not gallery:
 			caption.text = Heroes.ALL[r].name + "    /    " + ["正面", "斜侧", "侧面"][i % 3]
 		if compare:
-			caption.text = "%02d    %s" % [index + 1, Cards.CARDS[k].n]
+			caption.text = "%02d    %s" % [k, Cards.CARDS[k].n]
 		bg.add_child(caption)
 		var body = Node3D.new()
 		var pivot = Node3D.new()
 		scene.add_child(body)
 		body.add_child(pivot)
-		var model = artist.actor(u)
+		var model = Deployment.new().miniature({"model": artist}, k) if compare else artist.actor(u)
 		pivot.add_child(model)
 		body.position = Vector3((cell_at.x - cols * .5 + .46) * cell, (rows * .5 - cell_at.y - .816) * cell, 0)
 		body.rotation.x = .12
@@ -148,7 +161,7 @@ func sheet(key, page = -1):
 				body.scale = Vector3.ONE * factor
 				body.position.x = (cell_at.x - (1.5 if key == "portrait-front" or r == 3 else 1.53)) * cell
 				body.position.y = (rows * .5 - cell_at.y - .435) * cell - height * factor * .00392
-		var figure = model.get_meta("sculpt")
+		var figure = model.get_meta("sculpt") if model.has_meta("sculpt") else null
 		match key:
 			"portrait-blink":
 				figure.emote(1.)
@@ -169,14 +182,25 @@ func sheet(key, page = -1):
 		if key == "back":
 			body.position.x += .17
 			body.scale = Vector3.ONE * .94
-		if troops:
+		if troops and not compare and not lineup:
 			model.scale = Vector3.ONE * .98
-		if compare:
+		if lineup:
+			body.position.y += .04
+			model.rotation.y = -.84
+		if compare and k in Cards.WEAPONS:
+			model.weapon_preview(k)
+			body.position.y += .55
+		elif compare:
 			if k in [6, 31, 60]:
 				body.position.y -= .05
 			if k in [30, 31, 60]:
 				body.position.x -= .12
-			model.scale = Vector3.ONE * (.78 if k == 6 else .86 if k in [7, 82, 30, 31, 60, 67] else .94)
+			if k in Cards.ARMY or k in Cards.BUILDINGS:
+				model.scale = Vector3.ONE * Cards.FIGURE_SCALE[k]
+			if k in Cards.SPELLS or k in Cards.WEAPONS:
+				body.position.y += .55
+				model.rotation.y = -.32
+				model.scale *= .78
 		if key == "swing" or key == "wind":
 			body.scale = Vector3.ONE * .72
 			body.position.x -= .19 if key == "swing" else 0.

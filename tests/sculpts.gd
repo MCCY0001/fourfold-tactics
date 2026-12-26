@@ -177,6 +177,10 @@ func run():
 			var label = key.get_slice(".", 1)
 			if label in ["fist", "open", "closed", "upper", "lower", "relaxed"]: continue
 			expect(f.joints.has(label) and f.joints[label].get_children().any(func(piece): return piece.mesh == meshes[key]), "source " + source + key)
+		if real_id in [90,96,149,151,152]:
+			expect(f.rig_id == 6 and not f.joints.has("grip") and f.joints.has("tail"),"four-footed creature")
+			for leg in ["hoof1_1","hoof-1_1","hoof1_-1","hoof-1_-1"]:
+				expect(f.joints.has(leg),"creature leg "+leg)
 		if f.race >= 0:
 			expect(meshes.has("body.grip") and f.joints.grip.get_child_count() == 1 and f.joints.grip.get_child(0).visible, "one troop prop")
 			if real_id in [93, 145, 146, 150]:
@@ -185,7 +189,7 @@ func run():
 			expect(f.joints.has("tool") == (k in [47, 84]), "nail or lantern")
 			expect(f.joints.has("tail") == (k == 73), "fox tail")
 			expect(f.joints.has("second") == (k in [67, 76]), "paired weapons")
-			expect(f.joints.has("skiff") == (k == 87), "ferryman")
+			expect(f.joints.has("skiff") == (real_id in [87,120]), "ferryman")
 		for action in 3:
 			exercise(action)
 	room.free()

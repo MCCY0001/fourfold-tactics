@@ -142,7 +142,10 @@ func check_search():
 
 
 func _init():
-	check(D.KEYWORDS.size() == 22, "22 automatic terms")
+	check(D.KEYWORDS.size() == 25, "25 automatic terms")
+	for k in D.LIST:
+		check(D.describes(k,"遗志") == (k in [91,125,149]), ["self loss only",k])
+	check(D.describes(125,"亡语") and D.describes(125,"被消灭时") and D.describes(96,"调位"), "keyword lookup")
 	check(D.describes(154, "残影") and not D.describes(154, "留影"), "only actual shadow creators")
 	for k in [113,114]:
 		check(D.describes(k, "被消灭时"), "soul trigger")
@@ -161,7 +164,7 @@ func _init():
 	check(D.note_label(48, "护甲") == "护甲 2" and D.note_label(86, "怨咒") == "怨咒 2", "concrete amounts")
 	check(D.note_label(64, "汲取") == "汲取", "one shared explanation for two values")
 	check(D.CARD_KEYWORDS[48] == ["护甲"] and D.CARD_KEYWORDS[51] == ["超载", "护甲"], "armor notes")
-	check(D.TERM_GROUPS["基础能力"].size() == 11 and D.TERM_GROUPS["职业机制"].size() == 5, "categories")
+	check(D.TERM_GROUPS["基础能力"].size() == 13 and D.TERM_GROUPS["职业机制"].size() == 5, "categories")
 	check(D.TIMINGS.size() == 11 and D.TERM_GROUPS["状态效果"].size() == 8, "timing and status")
 	for word in ["结阵", "夹击", "汲取"]:
 		check(word in D.TERM_GROUPS["基础能力"], word)
