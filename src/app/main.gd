@@ -83,6 +83,7 @@ var strategy = 0
 var normal_layout = 1
 var stage = 0
 var played = []
+var realm_choice = -1
 var scenery = 0
 var star_bits = 0
 var cycle = []
@@ -97,8 +98,10 @@ const TEXTURES = [
 
 
 func next_terrain():
+	if strategy == 0 and realm_choice >= 0 and realm_choice < Game.THEMES.size():
+		return realm_choice
 	if cycle.is_empty():
-		cycle = [0, 1, 2, 3]
+		cycle = range(Game.THEMES.size())
 		cycle.shuffle()
 		if cycle.back() == previous:
 			cycle.reverse()
@@ -106,7 +109,7 @@ func next_terrain():
 		for i in range(cycle.size() - 1, -1, -1):
 			if cycle[i] not in played:
 				return cycle.pop_at(i)
-		var choices = [0, 1, 2, 3].filter(func(t): return t not in played)
+		var choices = range(Game.THEMES.size()).filter(func(t): return t not in played)
 		var value = choices.pick_random()
 		cycle.clear()
 		return value
@@ -174,15 +177,16 @@ func set_layout():
 		obstacles.queue_free()
 	obstacles = model.ground(stones, spacing, scenery)
 	world.add_child(obstacles)
-	sun.light_color = Color(["fff0cd", "e2f2ff", "ffe0ae", "e2caff"][scenery])
+	sun.light_color = Color(["fff0cd", "d0eeff", "ffb489", "d9c5ff", "fff2ce", "ffca8a", "ffddaa", "ffe0e9"][scenery])
 	var key = [
-		Vector3(-.56, .84, .2), Vector3(-.45, .81, -.42), Vector3(.55, .82, .18), Vector3(-.31, .86, -.53)
+		Vector3(-.56, .84, .2), Vector3(-.45, .81, -.42), Vector3(.55, .82, .18), Vector3(-.31, .86, -.53),
+		Vector3(-.4, .86, .31), Vector3(.64, .75, -.17), Vector3(-.64, .76, -.11), Vector3(.24, .81, .54)
 	][scenery]
 	model.lacquer.set_shader_parameter(
 		"sun_tint", Vector3(sun.light_color.r, sun.light_color.g, sun.light_color.b)
 	)
 	model.lacquer.set_shader_parameter("light_axis", key)
-	contact_mat.set_shader_parameter("shade", Color(["251d18", "202544", "49241a", "100c26"][scenery]))
+	contact_mat.set_shader_parameter("shade", Color(["251d18", "202544", "49241a", "100c26", "2c3340", "301e19", "381815", "361f42"][scenery]))
 	position_view()
 	var extent = Vector2(sz) * spacing * .5
 	var map_key = Vector2i(scenery, layout)
@@ -295,6 +299,8 @@ func position_view():
 
 func update_ground(delta):
 	rim.animate(tick, animals)
+	if scenery == Game.FOREST:
+		rim.forest_floor(g.grass, g.sprouts, spacing.x, tick, animals)
 	var frozen = hash(g.ice)
 	if frost_key != frozen:
 		frost_key = frozen
@@ -494,13 +500,28 @@ func ground_at(pos):
 	return cam.global_position + v * (-cam.global_position.y / v.y)
 
 
+func gesture_view(previous_center, center, ratio):
+	var anchor = ground_at(previous_center)
+	zoom = clampf(zoom * ratio, .76, 1.84)
+	zoom_goal = zoom
+	zoom_focus = Vector3.ZERO
+	zoom_center = Vector3.ZERO
+	position_view()
+	pan_offset = bounded_pan(pan_offset + anchor - ground_at(center))
+	position_view()
+
+
+func bounded_pan(shift):
+	var limit = Vector3(1.65, 0, 1.55) + Vector3(3.6, 0, 4.5) * maxf(zoom - 1., 0.)
+	return (shift + zoom_center).clamp(-limit, limit) - zoom_center
+
+
 func pan_motion(pos):
 	if not pan_started and pan_down.distance_to(pos) < 6.:
 		return
 	pan_started = true
 	var shift = pan_offset + pan_anchor - ground_at(pos)
-	var limit = Vector3(1.65, 0, 1.55) + Vector3(3.6, 0, 4.5) * maxf(zoom - 1., 0.)
-	pan_offset = (shift + zoom_center).clamp(-limit, limit) - zoom_center
+	pan_offset = bounded_pan(shift)
 	position_view()
 	pan_anchor = ground_at(pos)
 
@@ -822,6 +843,7 @@ var retired = []
 
 
 func clear_objects():
+	touch.reset()
 	sound.reset()
 	queued_step.clear()
 	bonus_actor = -1
@@ -956,7 +978,8 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 		play_events(t,before,speed)
 		return
 	if t == "end":
-		touch.reset()
+		if not touch.pinching:
+			touch.reset()
 		feedback.start_turn(self, previous_size)
 		if previous_size < Game.HAND_LIMIT and g.players[g.side].hand.size() == Game.HAND_LIMIT:
 			sound.announce("fullHand", g.side, feedback.deal_time(), Game.HAND_LIMIT)
@@ -969,6 +992,7 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 			wait = maxf(wait, feedback.deal_time() + feedback.FATIGUE_DURATION + .38)
 		else:
 			sound.fx("turn")
+		wait = feedback.queue_forest(self, wait)
 	else:
 		feedback.settle()
 		feedback.update_resources(self, resources)
@@ -1040,7 +1064,7 @@ func _process(delta):
 		return
 	# Do not resolve a concealed fatigue hit or spend the burn behind a menu.
 	if screen == "battle" and (book or confirm or battle_settings or scenic or dragging_view):
-		if g.pending_fatigue or (not feedback.overflow.is_empty() and tick < feedback.started + feedback.deal_time()):
+		if feedback.forest_pending(self) or g.pending_fatigue or (not feedback.overflow.is_empty() and tick < feedback.started + feedback.deal_time()):
 			hud.queue_redraw()
 			return
 	tick += delta
@@ -1165,7 +1189,6 @@ func cancel():
 func system_back():
 	dragging_view = false
 	if intro.active:
-		intro.finish(self)
 		return
 	if opening_hand.active:
 		touch.reset()
@@ -1242,6 +1265,11 @@ func touch_input(event):
 		if touch.active == -1 and hud.viewer.touch(event):
 			get_viewport().set_input_as_handled()
 			return
+	var on_board = can_inspect() and not dragging and pressed < 0 and hud.pinned.is_empty() and not hud.over_panel(event.position) and hud.card_at(event.position) < 0 and hud.button_at(event.position) == ""
+	if touch.camera_gesture(event, on_board, gesture_view):
+		get_viewport().set_input_as_handled()
+		return
+	var board_press = touch.board_press
 	# translate() releases the pointer on touch-up. Decide using the original press,
 	# even when the release and the long-press threshold fall in the same frame.
 	var subject = touch.subject
@@ -1291,10 +1319,10 @@ func touch_input(event):
 			return
 	if pointer is InputEventMouseButton and pointer.pressed and can_inspect():
 		touch.subject = hud.subject_at(pointer.position)
-		if not touch.subject.is_empty():
+		if on_board or not touch.subject.is_empty():
 			touch.actionable = g.side == 0 and wait <= 0
 			return
-	if not subject.is_empty():
+	if board_press or not subject.is_empty():
 		if held_long or not actionable or not can_inspect() or g.side != 0 or wait > 0:
 			return
 		if subject != hud.subject_at(touch.origin):
@@ -1307,6 +1335,7 @@ func touch_input(event):
 			# Crossing the threshold commits to dragging a card, or cancels a board press.
 			touch.subject = {}
 			if not subject.has("i"):
+				touch.actionable = false
 				return
 			if anchor >= 0 or not g.steps.is_empty():
 				return
@@ -1356,10 +1385,8 @@ func _input(e):
 	if closing or (screen == "battle" and g.winner >= 0 and wait > 0):
 		return
 	if intro.active:
-		if ((e is InputEventScreenTouch and e.pressed)
-			or (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT)
-			or (e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_ESCAPE, KEY_ENTER, KEY_SPACE])):
-			intro.finish(self)
+		# Only the presentation clock may hand control to the opening deal.
+		get_viewport().set_input_as_handled()
 		return
 	if opening_hand.active:
 		if e is InputEventScreenTouch or e is InputEventScreenDrag:
@@ -1623,7 +1650,7 @@ func _input(e):
 		if rim.gate.awake == tick:
 			star_bits |= 1 << scenery
 			rim.gate.attune(star_bits)
-			sound.fx(["leaves", "ice", "flame", "mist"][scenery], -4.)
+			sound.fx(["leaves", "ice", "flame", "mist", "tap", "flame", "turn", "mist"][scenery], -4.)
 		return
 	feedback.settle()
 	if not g.steps.is_empty():
@@ -1859,6 +1886,8 @@ func finish_fatigue():
 		history.add(g, history.unit_label(g.heroes[g.side]), "受到", {"name": "疲劳伤害"}, -loss)
 		wait = .38
 		play_events("arrival", {}, shot_speed, skip)
+		if g.winner < 0:
+			wait = feedback.queue_forest(self, wait)
 
 
 func cue(task):
@@ -1930,6 +1959,7 @@ func cue(task):
 	if target == null:
 		return
 	if e.dead:
+		status_fx.set_veil(target.get_child(0), false)
 		var ward = target.get_node_or_null("Ward")
 		if ward:
 			ward.queue_free()

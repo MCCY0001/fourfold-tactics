@@ -14,15 +14,33 @@ var talents = false
 const ROCKS = [11, 15, 30, 32, 48, 50, 65, 69]
 const SIZES = [Vector2i(9, 9), Vector2i(7, 7), Vector2i(7, 5)]
 const STONES = [ROCKS, [20, 24, 56, 60], [22, 58]]
-const THEMES = ["森林遗迹", "霜雪要塞", "赤砂神殿", "星辉秘境"]
+# IDs 0–3 stay compatible with old preferences. Theme never grants race bonuses.
+const FOREST = 0
+const THEMES = ["森林遗迹", "霜翼冰巢", "断链祭坛", "暮钟渡口", "狮心王都", "蒸汽铸城", "战鼓峡谷", "月镜水庭"]
+const THEME_ART = [2, 6, 3, 7, 0, 1, 4, 5]
 const MODES = ["经典对战", "闪击战", "三关远征"]
 # Each terrain uses half-turn symmetry so either army can reach a flank.
 const FIELDS = [
 	STONES,
 	[[12, 68, 14, 66, 29, 51, 33, 47, 40], [21, 59, 32, 48, 40], [30, 50, 40]],
 	[[19, 61, 21, 59, 23, 57, 25, 55, 38, 42], [22, 58, 30, 50, 38, 42], [21, 59, 38, 42]],
-	[[10, 70, 16, 64, 22, 58, 28, 52, 34, 46], [13, 67, 29, 51, 33, 47], [29, 51, 33, 47]]
+	[[10, 70, 16, 64, 22, 58, 28, 52, 34, 46], [13, 67, 29, 51, 33, 47], [29, 51, 33, 47]],
+	[[19,61,25,55,21,59,23,57], [20,60,24,56,31,49], [29,51,33,47]],
+	[[12,68,22,58,28,52,33,47], [21,59,25,55,29,51], [21,59,33,47]],
+	[[11,69,15,65,20,60,24,56,40], [20,60,24,56,40], [30,50,32,48]],
+	[[13,67,19,61,25,55,30,50,32,48], [13,67,28,52,34,46], [22,58,29,51]]
 ]
+# One half of each layout. Reflect about tile 40 for the opposing side.
+# The central rank is always open, even on a narrow board.
+const GROVES = [
+	[[20,21,33], [23,24,29], [22,28,34], [12,25,31], [14,19,31]],
+	[[29,23], [33,21], [22,32], [30,34], [28,31]],
+	[[29], [33], [21], [23], [30], [32]]
+]
+var grass = []
+var sprouts = []
+var forest_seed = 0
+var forest_message = ""
 var terrain = 0
 var obstacles = ROCKS
 var health_cap = C[12].hp
@@ -99,6 +117,10 @@ func reset(deck_a, deck_b, number, layout = 0, scene = 0, custom = [], fast = fa
 	steps = {}
 	talents = races.size() == 2
 	terrain = scene
+	grass = []
+	sprouts = []
+	forest_seed = number
+	forest_message = ""
 	obstacles = FIELDS[scene][layout]
 	blitz = fast
 	health_cap = C[12].hp
@@ -407,7 +429,7 @@ func targets(k, s):
 					out.append(v.z)
 				if k == 23 and v.spent > 0 and v.ap < action_cap(v):
 					out.append(v.z)
-			if v.s != s and (k in [15, 16] or (k == 24 and v.k in DB.BUILDINGS)):
+			if v.s != s and not concealed(v) and (k in [15, 16] or (k == 24 and v.k in DB.BUILDINGS)):
 				out.append(v.z)
 		return out
 	for z in 81:
@@ -496,7 +518,7 @@ func strikes(u):
 		if u.w == 17 and u.z % 9 != v.z % 9 and int(u.z / 9) != int(v.z / 9):
 			continue
 		var reach = 2 if u.k==137 and formed(u) else weapon(u).r
-		if v.s != u.s and dist(u.z, v.z) <= reach:
+		if v.s != u.s and dist(u.z, v.z) <= reach and not concealed(v):
 			out.append(v.z)
 	return out
 
@@ -508,6 +530,7 @@ func attack_approaches(u, paths, direct, plus = false, payment = -1):
 	if paths.is_empty() or u.ap < 2 or u.exhaust or u.used >= (2 if u.w in [2, 38, 159] or u.k in [102, 123] else 1):
 		return plans
 	var costs = {}
+	var scouting = not grass.is_empty() and adj(u.z).any(func(n): return n in grass)
 	for dst in paths:
 		var cost = paths[dst].size() + int(u.k not in FLY and dst in ice and ice[dst].s != u.s)
 		if cost >= u.ap:
@@ -516,19 +539,22 @@ func attack_approaches(u, paths, direct, plus = false, payment = -1):
 		probe.z = dst
 		probe.ap -= cost
 		var threatened = dst in traps and traps[dst].s != u.s
-		if threatened or plus or payment >= 0:
+		var board = self
+		if scouting or threatened or plus or payment >= 0:
 			# A mine can remove a soldier without ending the game. Moving away
 			# from a workshop can also make the requested overload unavailable.
 			var test = preview_copy()
 			if not test.act("walk", u.z, dst) or test.winner >= 0 or dst not in test.units:
 				continue
+			# Retreating from the last scouting position can hide the target.
+			board = test
 			probe = test.units[dst]
 			if payment>=0 and not test.valid_attack_choice(probe,dst if probe.k==111 else payment):
 				continue
 			if plus and test.alt_name(probe) == "":
 				continue
-		for target in strikes(probe):
-			if target in direct:
+		for target in board.strikes(probe):
+			if target in direct or concealed(units[target]):
 				continue
 			# Prefer a safe approach. BFS breaks ties consistently.
 			var score = cost + (100 if threatened else 0)
@@ -683,7 +709,7 @@ func skill_targets(s):
 			and u.used < (2 if u.w in [2, 38, 159] or u.k in [102, 123] else 1)
 		):
 			result.append(u.z)
-		if race in [2, 3, 6, 7] and u.s != s:
+		if race in [2, 3, 6, 7] and u.s != s and not concealed(u):
 			result.append(u.z)
 	return result
 
@@ -708,6 +734,8 @@ func cast_skill(z, staged = false):
 	var p = players[side]
 	var hero = heroes[side]
 	var r = hero.race
+	if r in [2, 3, 6, 7]:
+		hero.revealed = true
 	begin_action(hero)
 	p.energy -= H.COST
 	hero.ready = p.round + 2
@@ -848,6 +876,8 @@ func act(t, a = -1, z = -1, plus = false, choice = -1, staged = false):
 		p.hand.remove_at(a)
 		p.energy -= C[k].c
 		if k in DB.SPELLS:
+			if k in [15, 16, 24, 53, 57, 59, 77, 79, 85, 88, 100, 101, 103, 154, 156]:
+				heroes[side].revealed = true
 			events.append({"t": "effect", "k": k, "z": z})
 			last = C[k].n + " · " + ("施放" if k >= 15 else "布设")
 			if staged and k not in [13, 14, 22, 71, 75]:
@@ -885,6 +915,7 @@ func act(t, a = -1, z = -1, plus = false, choice = -1, staged = false):
 		if plus and alt_name(u) == "":
 			return false
 		steps.clear()
+		u.revealed = true
 		begin_action(u)
 		fight(u, units[z], plus, choice)
 		return true
@@ -932,6 +963,8 @@ func nearest(z, s, r, kind, exclude = -1):
 			continue
 		if kind == "lamp" and (v.k != 83 or not v.soul):
 			continue
+		if kind in ["mark", "curse"] and concealed(v):
+			continue
 		if kind == "mark" and v.mark >= turn:
 			continue
 		if kind == "curse" and (v.curse >= turn or v.k in DB.BUILDINGS):
@@ -950,8 +983,45 @@ func freeze_ground(z, s):
 		ice[z] = {"s": s, "until": turn + 2}
 
 
+func grow_forest(s):
+	forest_message = ""
+	if terrain != FOREST or s != first_side:
+		return
+	# field_start precedes the player's round increment. Each side must
+	# have had exactly one turn to respond to a forecast.
+	var next_round = players[s].round + 1
+	if next_round < 2:
+		return
+	if next_round % 2 == 0:
+		var layouts = GROVES[mode].filter(func(group):
+			return not group.any(func(z): return z in grass))
+		var index = posmod(hash([forest_seed, mode, next_round]), layouts.size())
+		sprouts = []
+		for z in layouts[index]:
+			sprouts.append(z)
+			sprouts.append(80 - z)
+		forest_message = "嫩芽初现"
+	elif not sprouts.is_empty():
+		grass = sprouts
+		sprouts = []
+		forest_message = "方境开始长草了" if next_round == 3 else "草丛换位"
+
+
+func concealed(unit):
+	if grass.is_empty() or unit.z not in grass or unit.k in DB.BUILDINGS or unit.get("revealed", false):
+		return false
+	# Derive from occupancy: death, displacement and multiple scouts require
+	# no separate bookkeeping and departures cannot end attack exposure.
+	for z in adj(unit.z):
+		var scout = units.get(z)
+		if scout and scout.s != unit.s and scout.k not in DB.BUILDINGS:
+			return false
+	return true
+
+
 func field_start(s):
 	turn += 1
+	grow_forest(s)
 	paid = false
 	drained = false
 	human_moved = false
@@ -966,6 +1036,7 @@ func field_start(s):
 		u.proc = false
 		u.blessed = false
 		if u.s == s:
+			u.revealed = false
 			for key in ["boost", "steal", "flank", "shatter", "charge", "salvo", "skate"]:
 				u[key] = 0
 			# The mirror opens on this turn boundary, not on the turn it was left.
@@ -1096,6 +1167,8 @@ func class_targets(k, s):
 			continue
 		var b = v.k in DB.BUILDINGS
 		if v.s != s:
+			if concealed(v):
+				continue
 			if k in [53, 57, 59] or (not b and (k in [85, 88] or (k == 79 and can_push(h, v.z)))):
 				out.append(v.z)
 		elif k == 48 and b:
@@ -1628,6 +1701,7 @@ func choose():
 			and (k != 17 or me.z % 9 == enemy.z % 9 or int(me.z / 9) == int(enemy.z / 9))
 			and me.ap > 0
 			and me.used < (2 if k in [2, 38, 159] else 1)
+			and not concealed(enemy)
 			and dist(me.z, enemy.z) <= C[k].r
 			and damage_after_defence(enemy, C[k].atk) >= enemy.hp
 		):
@@ -1688,7 +1762,7 @@ func choose():
 			)
 			var option = k in [59,60,64,121,122] and me.hp > blood_price(k)+2
 			if k==122:
-				option = option and me.used==0 and me.ap>0 and not me.exhaust and units.values().any(func(v): return v.s!=side and dist(v.z,me.z)<=C[k].r and not v.shield)
+				option = option and me.used==0 and me.ap>0 and not me.exhaust and units.values().any(func(v): return v.s!=side and dist(v.z,me.z)<=C[k].r and not concealed(v) and not v.shield)
 			var dest = -1
 			if k in [71, 75]:
 				var cells = blink_cells(units[z])
@@ -1717,9 +1791,10 @@ func choose():
 					if v.s != side and dist(v.z, z) == 1:
 						value += 8
 			if k in DB.WEAPONS:
-				if me.ap > 0 and me.used < 1 and d <= C[k].r and damage_after_defence(enemy, C[k].atk) >= enemy.hp:
+				var can_reach = me.ap > 0 and me.used < 1 and d <= C[k].r and not concealed(enemy)
+				if can_reach and damage_after_defence(enemy, C[k].atk) >= enemy.hp:
 					value = 900
-				elif me.ap > 0 and d <= C[k].r and me.used < 1:
+				elif can_reach:
 					value += 115
 				elif d > 4:
 					value -= 20
@@ -1752,16 +1827,24 @@ func choose():
 				value = -length
 			if u.s == side and (u.k in [55,58,148] or u.w==147) and d <= rr and length < u.ap:
 				value += 10
-			if length < u.ap and d <= rr:
+			if length < u.ap and d <= rr and (not concealed(enemy) or d == 1):
 				value = 800 if power(u, enemy) >= enemy.hp else 68
 			elif length < u.ap:
 				for v in units.values():
-					if v.s != side and dist(z, v.z) <= rr:
+					if v.s != side and dist(z, v.z) <= rr and (not concealed(v) or dist(z, v.z) == 1):
 						value = maxf(value, 35 - length)
 			if gain > 0 and u.k in [42, 46] and beside_at(z, side, false):
 				value += 1.5
 			if gain > 0 and u.k == 47 and beside_at(z, side, true):
 				value += 1.5
+			if z in grass and u.z not in grass and not u.get("revealed", false):
+				value += 2.5
+			if z in sprouts and u.z not in sprouts:
+				value += 1.
+			if not grass.is_empty():
+				for n in adj(z):
+					if n in units and units[n].s != side and concealed(units[n]):
+						value = maxf(value, 32. - length)
 			if z in traps and traps[z].s != side:
 				value = 0.0
 			if value > score:
@@ -1819,6 +1902,10 @@ func role_score(k, z, me, enemy):
 func preview_copy():
 	var test = get_script().new()
 	test.terrain = terrain
+	test.grass = grass.duplicate()
+	test.sprouts = sprouts.duplicate()
+	test.forest_seed = forest_seed
+	test.forest_message = forest_message
 	test.mode = mode
 	test.obstacles = obstacles
 	test.units = units.duplicate(true)
@@ -1870,7 +1957,7 @@ func expansion_targets(k, s):
 		var v = units.get(z)
 		match k:
 			154,156:
-				if v and v.s!=s: out.append(z)
+				if v and v.s!=s and not concealed(v): out.append(z)
 			144:
 				if ready_kind(v,s,"人类"): out.append(z)
 			131:
@@ -1880,7 +1967,7 @@ func expansion_targets(k, s):
 				if free_cell(z) and z not in traps and dist(z,heroes[1-s].z)>1:
 					out.append(z)
 			100,101:
-				if v and v.s != s and (v.k in DB.ARMY or (k == 101 and v.k in DB.BUILDINGS)):
+				if v and v.s != s and not concealed(v) and (v.k in DB.ARMY or (k == 101 and v.k in DB.BUILDINGS)):
 					out.append(z)
 			103:
 				out.append(z)
@@ -1978,7 +2065,7 @@ func options_for(k, z, picks):
 					cells.append(n)
 		168:
 			for a in units.values():
-				if a.s!=side and a.k!=12 and dist(a.z,z)<=2: cells.append(a.z)
+				if a.s!=side and a.k!=12 and dist(a.z,z)<=2 and not concealed(a): cells.append(a.z)
 		139,141,146,152:
 			for a in units.values():
 				var d = dist(z,a.z)
@@ -1986,7 +2073,7 @@ func options_for(k, z, picks):
 				if k==139 and d==1 and a.s==side and a.k not in DB.BUILDINGS and a.hp<maxhp(a): cells.append(a.z)
 				if k==141 and d<=2 and a.s==side and DB.unit_type(a.k,a.phantom)=="人类":
 					if adj(a.z).any(func(pos): return pos!=z and free_cell(pos)): cells.append(a.z)
-				if k==146 and d<=3 and a.s!=side: cells.append(a.z)
+				if k==146 and d<=3 and a.s!=side and not concealed(a): cells.append(a.z)
 				if k==152 and d<=2 and ready_kind(a,side,"野兽"): cells.append(a.z)
 		144:
 			cells = expansion_targets(k,side).filter(func(n): return n!=z)
@@ -1994,7 +2081,7 @@ func options_for(k, z, picks):
 			for n in 81:
 				if n!=z and dist(n,z)<=2 and free_cell(n) and n not in traps: cells.append(n)
 		127,128:
-			var enemies = units.values().filter(func(a): return a.s!=side and a.k in DB.ARMY and dist(a.z,z)<=2)
+			var enemies = units.values().filter(func(a): return a.s!=side and a.k in DB.ARMY and dist(a.z,z)<=2 and not concealed(a))
 			if picks.is_empty():
 				if k==128 or not enemies.is_empty():
 					for n in adj(z):
@@ -2021,7 +2108,7 @@ func options_for(k, z, picks):
 					cells.append(n)
 		115,120:
 			for a in units.values():
-				if dist(a.z,z)<=2 and ((k==115 and a.s!=side and a.k not in DB.BUILDINGS) or (k==120 and due(a))):
+				if dist(a.z,z)<=2 and ((k==115 and a.s!=side and a.k not in DB.BUILDINGS and not concealed(a)) or (k==120 and due(a))):
 					cells.append(a.z)
 		117:
 			cells = adj(z).filter(func(n): return free_cell(n) and n not in traps)
@@ -2342,7 +2429,7 @@ func dragon_effects():
 		if u.k==167:
 			for v in units.values():
 				var d = dist(u.z,v.z)
-				if v.s==side or v.k not in DB.ARMY or d>2: continue
+				if v.s==side or v.k not in DB.ARMY or d>2 or concealed(v): continue
 				if d<nearest_range or (d==nearest_range and [v.hp,v.z]<[target.hp,target.z]):
 					target = v
 					nearest_range = d

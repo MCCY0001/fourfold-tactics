@@ -92,7 +92,7 @@ func run():
 	m.profile.hero = 6
 	m.deck = 16
 	m.profile.outfits = restored.outfits.duplicate(true)
-	for biome in 4:
+	for biome in m.g.THEMES.size():
 		for layout in 3:
 			m.layout = layout
 			m.start(67, biome)
@@ -114,7 +114,7 @@ func run():
 			tap(button)
 			m._process(1.4)
 			check(gate.visitor.visible and gate.seals[biome].visible, "gate visitor")
-			check(m.star_bits == (1 << (biome + 1))-1 and gate.halo.visible == (biome == 3), "linked seals")
+			check(m.star_bits == (1 << (biome + 1))-1 and gate.halo.visible == (biome >= 3), "linked seals")
 			m._process(gate.DURATION)
 			check(not gate.visitor.visible and [u.ap, u.hp, m.g.players[0].energy, m.g.turn] == snapshot, "harmless")
 			await process_frame

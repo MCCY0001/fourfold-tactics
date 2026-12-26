@@ -31,7 +31,7 @@ func begin(m):
 
 func advance(m, delta):
 	# Hold the portraits while each actual recording plays. A mirrored
-	# match needs only one reading. Skipping always stops the current line.
+	# match needs only one reading.
 	if age >= .65 and age < 2.65 and not m.quiet and m.profile.volume > 0 and m.sound.speech:
 		if not m.sound.speech.playing:
 			if speaker == -1:

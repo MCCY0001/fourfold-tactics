@@ -22,3 +22,5 @@ cards_dwarf_spirit
 cards_demon_orc
 cards_human_elf
 cards_fox_dragon
+realm_selection
+forest_rules

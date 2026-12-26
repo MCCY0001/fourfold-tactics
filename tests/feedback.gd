@@ -32,6 +32,49 @@ func pass_turn():
 	m.command("end")
 
 
+func check_forest_notice():
+	m.start(123,0)
+	var g = m.g
+	var fx = m.feedback
+	for i in 4:
+		pass_turn()
+		if i % 2 == 0:
+			check(fx.forest_label.is_empty(), "only one forest notice per round")
+			continue
+		check(fx.banner_title(m) == "你的回合", "handover first")
+		var expected = "嫩芽初现" if i == 1 else "方境开始长草了"
+		check(fx.forest_at >= m.tick + fx.deal_time(), "no deal overlap")
+		var before = m.tick
+		m.battle_settings = true
+		m._process(5.)
+		check(m.tick == before, "menu preserves pending announcement")
+		m.battle_settings = false
+		m.tick = fx.forest_at + .1
+		check(fx.banner_title(m) == expected and m.wait > fx.FOREST_DURATION*fx.speed, "scheduled forest banner")
+	m.animals = false
+	var u = g.spawn(5,0,g.grass[0])
+	m.sync()
+	m._process(.01)
+	var actor = m.bodies[u.id].get_child(0)
+	check(actor.get_meta("veiled",false) and m.rim.undergrowth.visible, "concealment visible without weather")
+	u.revealed = true
+	m._process(.01)
+	check(not actor.get_meta("veiled",false), "normal material restored")
+	m.start(123,1)
+	check(g.grass.is_empty() and fx.forest_label.is_empty(), "realm change clears notice and cover")
+	m.start(233,0,true,1)
+	m.intro.advance(m, m.intro.SWEEP + m.intro.DURATION + .1)
+	m.opening_hand.active = false
+	g.confirm_opening([])
+	g.players[1].pile.clear()
+	pass_turn()
+	pass_turn()
+	m._process(fx.FATIGUE_DURATION + .03)
+	check(g.pending_fatigue == 0 and g.winner < 0 and m.wait > fx.FOREST_DURATION*fx.speed, "fatigue preserves AI forest warning")
+	m._process(.44)
+	check(fx.banner_title(m) == "嫩芽初现" and m.pending_ai.is_empty(), "AI waits until event ends")
+
+
 func check_controls():
 	m.start(67, 0)
 	m._process(2.)
@@ -377,6 +420,7 @@ func run():
 	check(h.visible_life(hero) == hero.hp, "fatigue final life")
 	check(m.history.entries.size() == 3 and m.history.entries[1].delta == 2, "two heals and fatigue")
 	check_history()
+	check_forest_notice()
 	check_controls()
 	check_auto_attacks()
 	print("FEEDBACK_OK " if failures == 0 else "FAIL feedback ", count, " ERRORS ", failures)

@@ -1,11 +1,11 @@
 extends Node3D
-## Four waystones keep the same compass. Their visitors never enter the board.
+## Eight waystones keep the same compass. Their visitors never enter the board.
 const Mason = preload("res://src/world/stonework.gd")
 const GOLD = Color("ffbd51")
 const IVORY = Color("fff0c5")
 const INK = Color("17223d")
 const RIM = Color("9d522b")
-const GEMS = [Color("72ff99"),Color("69edff"),Color("ff7243"),Color("e384ff")]
+const GEMS = [Color("72ff99"),Color("69edff"),Color("ff7243"),Color("e384ff"), Color("ffe07a"), Color("ffc04b"), Color("ff5741"), Color("ff9aca")]
 const DURATION = 5.3
 var style
 var dial
@@ -71,9 +71,9 @@ func setup(world):
 			b.beam(d*.59,d*.59+Vector3.BACK*.12,.147,.11,INK,8)
 	dial = part(self)
 	dial.rotation.x = -.52
-	for i in 4:
-		jewel(Vector3.ZERO,.095,GEMS[i])
-		seals.append(part(dial,ray(i,4)*.59+Vector3.BACK*.146))
+	for i in GEMS.size():
+		jewel(Vector3.ZERO,.079,GEMS[i])
+		seals.append(part(dial,ray(i,GEMS.size())*.59+Vector3.BACK*.146))
 	jewel(Vector3.ZERO,.205,GEMS[style])
 	heart = part(dial)
 	b.kind = Mason.FOAM
@@ -84,9 +84,13 @@ func setup(world):
 	halo = part(dial)
 	match style:
 		0: stag()
-		1: airship()
+		1: ice_drake()
 		2: phoenix()
 		3: whale()
+		4: crown()
+		5: airship()
+		6: war_mask()
+		7: fox_lantern()
 	visitor.hide()
 	jewel(Vector3.ZERO,.037,IVORY)
 	var spark = part(self)
@@ -99,9 +103,55 @@ func setup(world):
 
 
 func attune(bits):
-	for i in 4:
+	var lit = 0
+	for i in seals.size():
 		seals[i].visible = (bits & (1 << i)) != 0
-	halo.visible = bits == 15
+		lit += int(seals[i].visible)
+	halo.visible = lit >= 4
+
+
+func ice_drake():
+	b.crag(Vector3.ZERO, Vector3(.26,.34,.3),Color("3787bb"))
+	for s in [-1,1]:
+		var horn = Vector3(.16*s,.17,0)
+		b.beam(horn, horn+Vector3(.26*s,.38,-.13),.095,.008,IVORY)
+		for i in 4:
+			var end = Vector3(s*(.97-i*.12),.47-i*.17,-.22)
+			b.blade(horn,end,.126,Color("95ebff"))
+		jewel(horn+Vector3(0,-.045,.21),.047,GEMS[1])
+	visitor = part(self)
+
+
+func crown():
+	for y in [0.,.08]:
+		b.beam(Vector3(0,y,0),Vector3(0,y+.064,0),.41,.43,GOLD,12)
+	for i in 8:
+		var p = Vector3(cos(i*PI/4.),0,sin(i*PI/4.))*.39
+		var q = p*1.24+Vector3.UP*(.37 if i%2 else .52)
+		b.beam(p,q,.16,.022,GOLD,6)
+		jewel(q,.062,Color("66dfff"))
+	visitor = part(self)
+
+
+func war_mask():
+	b.crag(Vector3.ZERO,Vector3(.37,.52,.23),Color("af3322"))
+	for s in [-1,1]:
+		var p = Vector3(s*.23,.1,.16)
+		b.beam(p,p+Vector3(s*.28,.32,0),.12,.01,IVORY,6)
+		b.beam(p,p+Vector3(-s*.17,-.048,.06),.045,.015,GOLD)
+		b.beam(p+Vector3.DOWN*.26,p+Vector3(-s*.07,-.61,0),.092,.006,IVORY)
+	visitor = part(self)
+
+
+func fox_lantern():
+	b.crag(Vector3.ZERO, Vector3(.34,.39,.29),IVORY)
+	for s in [-1,1]:
+		b.beam(Vector3(s*.18,.16,0),Vector3(s*.34,.58,-.04),.15,.004,Color("ff85a7"))
+		b.beam(Vector3(s*.19,.14,.25),Vector3(s*.06,.06,.29),.038,.014,INK)
+	for i in range(-2,3):
+		b.beam(Vector3(0,-.15,-.09),Vector3(i*.34,.71-abs(i)*.13,-.31),.14,.022,Color("ffadbd"))
+	jewel(Vector3(0,0,.28),.048,INK)
+	visitor = part(self)
 
 
 func stag():
@@ -211,7 +261,7 @@ func animate(t, now):
 		0:
 			for i in 4:
 				fins[i].rotation.z = .46*sin(age*7.+i*1.54)
-		1:
+		5:
 			fins[0].rotation.x = 16.*age
 		2:
 			for i in 2:

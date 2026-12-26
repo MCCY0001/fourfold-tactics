@@ -10,6 +10,8 @@ void vertex() {
     pos = (MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
     n = normalize(MODEL_NORMAL_MATRIX*NORMAL);
     substrate = round(UV.x);
+    if (substrate == 9.) { VERTEX.z += 2.1+2.1*sin(wind*.52); }
+    if (substrate == 10.) { VERTEX.y += .82*sin(wind*.92); }
     if (substrate == 7.) {
         VERTEX.z += .105*sin(pos.x*4.4 + wind*4.);
         VERTEX.y += .055*sin(pos.x*5.8 + wind*4.);
@@ -68,6 +70,14 @@ void fragment(){
         col*=.81+.19*rim;
     }
     vec3 mist = biome == 0 ? vec3(.48,.79,.74) : biome==1 ? vec3(.62,.84,.99) : biome==2 ? vec3(1.,.75,.42) : vec3(.34,.31,.78);
+    if(biome==2) {
+        haze=vec3(.52,.16,.19); mist=vec3(.78,.28,.16);
+        if(substrate==1.) col=mix(vec3(.28,.045,.055),vec3(1.,.59,.07),smoothstep(.2,.82,grain*.28+noise(uv*2.8+t*.21)));
+    }
+    if(biome==4){ haze=vec3(.4,.51,.66);mist=vec3(.73,.8,.95); }
+    if(biome==5){ haze=vec3(.41,.25,.16);mist=vec3(.81,.54,.32); }
+    if(biome==6){ haze=vec3(.57,.31,.17);mist=vec3(.88,.63,.43); }
+    if(biome==7){ haze=vec3(.43,.27,.54);mist=vec3(.81,.52,.7); }
     if(substrate==0. && pos.y<-.3){
         col *= 1.-.31*smoothstep(.0,1.2,-pos.y);
     }

@@ -108,7 +108,7 @@ func tip(text):
 
 
 func menu():
-	if section in ["heroes", "editor", "setup", "decks", "opponents"]:
+	if section in ["heroes", "editor", "setup", "decks", "opponents", "realms"]:
 		playmat()
 	elif section != "home":
 		draw_rect(Rect2(0, 0, 1600, 900), Color("071325c9"))
@@ -118,6 +118,8 @@ func menu():
 			home()
 		"setup":
 			setup()
+		"realms":
+			realm_picker()
 		"heroes":
 			hero_room()
 		"decks":
@@ -335,6 +337,38 @@ func choice_frame(id, r, selected):
 	Metal.cut(self, r, 10, Color("154354") if selected else Color("152b40" if hot else "0c1b2c"))
 
 
+func realm_picker():
+	title_bar("选择方境", "所有种族均可进入    ·    " + MAPS[m.layout] + "    ·    浅色方块为障碍")
+	var notes = ["第 3 轮起 · 侧翼长草", "冰拱与悬崖龙巢", "熔谷与断链神坛", "钟楼与渡魂船",
+		"王宫与旗楼大道", "高炉与山崖矿轨", "兽骨看台与战鼓", "月河与双镜门"]
+	for j in g.THEMES.size() + 1:
+		var theme = j - 1
+		var r = Rect2(85 + (j % 3) * 484, 210 + int(j / 3) * 211, 460, 182)
+		var p = r.position
+		var selected = theme == m.realm_choice
+		choice_frame("realm_" + str(theme), r, selected)
+		if theme < 0:
+			mid("随机方境", p.x, p.y+81, r.size.x, 34, GOLD, true)
+			mid("八境轮换  ·  每轮不重复", p.x, p.y+124, r.size.x, 21, CREAM)
+		else:
+			var race = g.THEME_ART[theme]
+			var ink = Color(H.ALL[race].hue)
+			art(200 + race, Rect2(p.x+12, p.y+15, 108, 150))
+			txt(H.ALL[race].race, p.x+138, p.y+47, 20, ink.lightened(.27))
+			txt(g.THEMES[theme], p.x+136, p.y+94, 32, GOLD, 176, false, true)
+			txt(notes[theme], p.x+137, p.y+139, 18, CREAM)
+			var size0 = g.SIZES[m.layout]
+			var step = 13. if size0.x == 9 else 16.
+			for z in 81:
+				var d = Vector2(z%9-4, int(z/9)-4)
+				if abs(d.x)*2 >= size0.x or abs(d.y)*2 >= size0.y:
+					continue
+				var at = p + Vector2(382,91) + d*step
+				draw_rect(Rect2(at-Vector2.ONE*(step-2)*.5,Vector2.ONE*(step-2)), ink.lightened(.5) if z in g.FIELDS[theme][m.layout] else Color(ink,.21))
+		if selected:
+			jewel(r.end-Vector2(19,17),8,GOLD)
+
+
 func setup():
 	buttons["prev"] = Rect2(60, 25, 144, 62)
 	var back_color = GOLD if buttons.prev.has_point(mouse) else CREAM
@@ -349,7 +383,7 @@ func setup():
 		art([0, 6, 56][i], Rect2(x + 8, 114, 138, 104))
 		wash(Rect2(x + 90, 114, 56, 104), Color("0c1b2c00"), Color("154354" if selected else "0c1b2c"))
 		txt(g.MODES[i], x + 156, 149, 29, GOLD if selected else CREAM)
-		txt(["自选棋盘与对手", "固定 7 × 5 棋盘", "连战三关，每关回满生命"][i], x + 156, 181, 18, CREAM)
+		txt(["自选方境、尺寸与对手", "随机方境 · 固定 7 × 5", "连战三关，每关回满生命"][i], x + 156, 181, 18, CREAM)
 		txt("生命 %d    ·    初始能量 %d" % [C[12].hp, 1], x + 156, 207, 16, MUTED)
 		if selected:
 			jewel(Vector2(x + 433, 138), 12, GOLD)
@@ -406,12 +440,14 @@ func setup():
 			index += 1
 
 	Metal.trim_line(self, 762, 74, 1452, EDGE)
-	btn("map", Rect2(76, 789, 270, 70), MAPS[2 if m.strategy == 1 else m.layout] + ("   ›" if m.strategy != 1 else ""), false, m.strategy != 1)
+	btn("map", Rect2(76, 789, 205, 70), MAPS[2 if m.strategy == 1 else m.layout] + ("   ›" if m.strategy != 1 else ""), false, m.strategy != 1)
 	var foe = "三关固定对手" if m.strategy == 2 else ("对手  " + ("随机" if m.opponent < 0 else DECKS[m.opponent].name) + "  ›")
-	btn("foe", Rect2(364, 789, 308, 70), foe, false, m.strategy != 2)
-	btn("decks", Rect2(696, 789, 256, 70), "管理牌组")
+	btn("foe", Rect2(575, 789, 284, 70), foe, false, m.strategy != 2)
+	btn("decks", Rect2(875, 789, 212, 70), "管理牌组")
+	var realm = "随机方境" if m.strategy != 0 or m.realm_choice < 0 else g.THEMES[m.realm_choice]
+	btn("realms", Rect2(297, 789, 262, 70), realm + ("   ›" if m.strategy == 0 else ""), false, m.strategy == 0)
 	buttons["begin"] = Rect2(1117, 784, 407, 80)
-	menu_action(buttons.begin, "进入战场", buttons.begin.has_point(mouse), true)
+	menu_action(buttons.begin, "进入方境", buttons.begin.has_point(mouse), true)
 
 
 func collection():
@@ -515,7 +551,7 @@ func settings():
 	title_bar("游戏设置", "更改会自动保存在此设备上。")
 	btn("controls", Rect2(1190, 47, 235, 61), control_label())
 	box(Rect2(225, 202, 1150, 588), INK)
-	var labels = ["屏幕模式", "声音总开关", "总音量", "战斗动画", "棋盘格线", "天气和环境特效", "受击红光与低血警告", "重击震屏"]
+	var labels = ["屏幕模式", "声音总开关", "总音量", "战斗动画", "方境格线", "天气和环境特效", "受击红光与低血警告", "重击震屏"]
 	var levels = ["关闭", "轻柔", "标准"]
 	var values = [
 		"全屏" if get_window().mode == Window.MODE_FULLSCREEN else "窗口",
@@ -758,7 +794,7 @@ func back():
 	match section:
 		"heroes":
 			go(hero_from)
-		"opponents":
+		"opponents", "realms":
 			go("setup")
 		"setup":
 			go("home")
@@ -836,6 +872,9 @@ func activate(id):
 			"7":
 				m.profile.shake = amount
 		m.save_options()
+	elif id.begins_with("realm_"):
+		m.realm_choice = int(id.trim_prefix("realm_"))
+		go("setup")
 	elif id.begins_with("enemy"):
 		m.opponent = int(id.substr(5)) - 1
 		go("setup")
@@ -1008,6 +1047,8 @@ func activate(id):
 			"map":
 				m.layout = (m.layout + 1) % 3
 				m.save_options()
+			"realms":
+				go("realms")
 			"foe":
 				go("opponents")
 			"begin":
