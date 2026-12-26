@@ -101,7 +101,7 @@ func run_game(i,j,layout,terrain,swap,starter):
 		if i>=24 or j!=i+1 or layout or terrain or swap or (starter and j!=23):
 			return true
 		trace_ids[number] = true
-	if number%workers != worker: return true
+	if number%workers != worker or (replay_ids and number not in replay_ids): return true
 	var a = j if swap else i
 	var b = i if swap else j
 	var seed_no = initial_seed + layout*(9 if g.live_fields else 5) + terrain
@@ -126,7 +126,7 @@ func run_game(i,j,layout,terrain,swap,starter):
 			return false
 	if detailed: g.observe([samples[a][0],samples[b][0]],openings)
 	var trace = {}
-	var record = tracing or record_all
+	var record = tracing or record_all or number in replay_ids
 	if record:
 		trace = {"key":key,"roles":roles,"initial":g.players.duplicate(true),
 			"replace":[g.opening_discards(0),g.opening_discards(1)],"commands":[]}
@@ -178,6 +178,10 @@ var pairs = []
 var original = {}
 var openings = {}
 var record_all = false
+var focus = ""
+var swap_out = -1
+var swap_in = -1
+var replay_ids = []
 
 
 func _init():
@@ -208,6 +212,13 @@ func _init():
 	depth = -1 if args.has("--legacy") else int(args.has("--deep"))
 	for arg in args:
 		if arg.begins_with("--job="): job = arg.get_slice("=",1)
+		if arg.begins_with("--focus="): focus=arg.get_slice("=",1)
+		if arg.begins_with("--replace="):
+			var change=arg.get_slice("=",1)
+			swap_out=int(change.get_slice(",",0))
+			swap_in=int(change.get_slice(",",1))
+		if arg.begins_with("--replay="):
+			for number in arg.get_slice("=",1).split(","): replay_ids.append(int(number))
 		if arg.begins_with("--mask="): skill_mask = int(arg.get_slice("=",1))
 	if args.has("--control"): job="control"
 	if args.has("--coverage"): job="coverage"
@@ -220,6 +231,13 @@ func _init():
 		printerr("FAIL configuration ",job)
 		quit(1)
 		return
+	if not focus.is_empty():
+		pairs=pairs.filter(func(pair):
+			return samples[pair[0]][0].trim_prefix("~").begins_with(focus) or samples[pair[1]][0].trim_prefix("~").begins_with(focus))
+		if pairs.is_empty():
+			printerr("FAIL no matching pair")
+			quit(2)
+			return
 	for pair in pairs:
 		modes = pair.slice(2,4) if pair.size()>2 else [depth,depth]
 		if not play_pair(pair[0],pair[1]):
@@ -228,7 +246,7 @@ func _init():
 	log_file.close()
 	var expected = 0
 	for n in range(worker,games,workers):
-		if not tracing or trace_ids.has(n):
+		if (not tracing or trace_ids.has(n)) and (not replay_ids or n in replay_ids):
 			expected+=1
 	if completed!=expected or (tracing and trace_ids.size()!=24):
 		printerr("FAIL incomplete ",completed,"/",expected)
@@ -255,6 +273,12 @@ func register(row):
 	var pile=g.deck_pile(0,counts)
 	if row[0].begins_with('~'):
 		pile=Battle.paired(orders[variants.find_custom(func(d):return d.id==row[0].substr(1,2))],pile)
+	if swap_out>=0 and row[0]=="~"+focus:
+		if swap_out not in pile or swap_in not in D.LIST or D.CARDS[swap_out].c!=D.CARDS[swap_in].c: return false
+		pile[pile.find(swap_out)] = swap_in
+		counts[swap_out]-=1
+		counts[swap_in]+=1
+		if not D.compatible(counts,row[1]): return false
 	orders.append(pile)
 	return true
 
@@ -281,7 +305,7 @@ func prepare_pairs():
 		if not register(["~"+row.id,i/3,cards]): return false
 		openings["~"+row.id] = row.opening
 	if job=="pilot":
-		pairs = [[2,17],[23,20]]
+		pairs = [[2,17],[23,20],[66,81],[87,84]] if g.live_fields else [[2,17],[23,20]]
 	elif job=="control":
 		return false
 	elif job=="coverage":
