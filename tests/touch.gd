@@ -51,8 +51,10 @@ func inspect_library(hud):
 	var visible_words = []
 	for row in hud.D.TERM_GROUPS.values():
 		visible_words.append_array(row)
-	expect(visible_words.size() == library.matches.size() and visible_words.size() == 35, "one primary group per word")
+	expect(visible_words.size() == library.matches.size() and visible_words.size() == 37, "one primary group per word")
 	expect(library.word_groups["圣盾"] == "状态效果" and library.word_groups["残影"] == "职业机制", "state and profession")
+	expect(library.related["遗志"].size()==3 and 92 not in library.related["遗志"], "own destruction only")
+	expect("遗志" not in visible_words and "献祭" in visible_words and "调位" in visible_words, "37 terms")
 	expect(library.related["行动时"] == [142,143], "no invented action bonuses")
 	expect(88 in library.related["己方回合结束时"], "phantom expires at end")
 	expect(library.related["被消灭时"].has(91) and library.related["被消灭时"].has(92) and library.related["被消灭时"].size() >= 6, "destruction and soul collectors")

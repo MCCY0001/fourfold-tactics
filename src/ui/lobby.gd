@@ -495,7 +495,7 @@ func collection():
 	var counts = [0, 0, 0, 0]
 	for k in D.LIST:
 		counts[D.category(k) - 1] += d.counts[k]
-	mid("武器 %d    法术 %d    建筑 %d    军队 %d" % counts, 461, 670, 453, 20)
+	mid("武器 %d    法术 %d    建筑 %d    士兵 %d" % counts, 461, 670, 453, 20)
 	var index = 0
 	for k in D.LIST:
 		for copy in d.counts[k]:
@@ -693,7 +693,7 @@ func editor():
 	)
 	var hint = "首回合只有 1 能量，可带石墙或缚藤符。" if warn else "点击右侧移除。传奇与荣耀同名限 1 张。"
 	mid(
-		hint if legal else "请点击红色牌名，移除其他种族的职业牌。",
+		hint if legal else "点击红色牌名，移除其他职业的牌。",
 		1105,
 		755,
 		439,

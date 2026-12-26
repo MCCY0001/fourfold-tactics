@@ -4,6 +4,49 @@ extends "res://tests/cards_neutral.gd"
 func cases():
 	check_batch(105)
 	fresh(1)
+	var dwarf = g.spawn(107,0,40)
+	g.spawn(51,0,31)
+	g.spawn(11,1,41)
+	dwarf.ap = 1
+	expect(g.act("hit",40,41,true) and dwarf.armor==2 and g.steps.size()>0, "native gunner receives workshop armor")
+	fresh(1)
+	dwarf = g.spawn(107,0,40)
+	dwarf.ap = 2
+	g.spawn(51,0,31)
+	expect(g.overload_from(dwarf,40).get("armor")==2 and not g.overload_from(dwarf,41).has("armor"),"leaving the workshop")
+	fresh(1)
+	var regular = g.spawn(111,0,38)
+	regular.ap = 2
+	g.spawn(11,1,39)
+	expect(play(52,38) and regular.salvo and g.act("hit",38,39) and not regular.salvo, "normal shot spends the spell")
+	fresh(1)
+	var gun = g.spawn(108,0,40)
+	gun.ap = 1
+	gun.over = {"splash":2}
+	var primary = g.spawn(11,1,41)
+	var secondary = g.spawn(11,1,42)
+	var before = primary.hp
+	var hits = g.simulate("hit",40,41,true)
+	expect(not hits.is_empty() and gun.ap == 1 and primary.hp == before, "preview is pure")
+	expect(g.act("hit",40,41,true) and primary.hp == before-3 and secondary.hp == before-2, "no implicit damage")
+	g.act("end")
+	g.act("end")
+	expect(gun.exhaust and g.strikes(gun).is_empty(), "rest without bonus damage")
+	fresh(1)
+	gun = g.spawn(108,0,40)
+	gun.ap = 1
+	g.spawn(51,0,31)
+	gun.salvo = 1
+	primary = g.spawn(11,1,41)
+	secondary = g.spawn(11,1,42)
+	expect(g.act("hit",40,41,true) and primary.hp == before-5 and secondary.hp == before-2 and gun.armor == 2,"combine each source once")
+	fresh(1)
+	gun = g.spawn(108,0,40)
+	gun.ap = 1
+	gun.over = {"armor":3}
+	primary = g.spawn(11,1,41)
+	expect(g.act("hit",40,41,true) and gun.armor==3 and primary.hp==before-3, "protection only")
+	fresh(1)
 	var mech = g.spawn(109,0,40)
 	mech.ap = 2
 	g.spawn(51,0,31)

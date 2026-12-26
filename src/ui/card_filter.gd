@@ -171,7 +171,7 @@ func bar(h):
 			h.draw_line(c + Vector2(-12, 24), c + Vector2(12, 24), h.GOLD, 3.)
 	dropdown(h, "filter_race", 637, y, race_label(race), race != -2)
 	dropdown(h, "filter_unit", 786, y, "单位类别" if tribe == "" else "单位·" + tribe, tribe != "")
-	dropdown(h, "filter_rank", 935, y, "全部品质" if rank < 0 else D.RANKS[rank], rank >= 0)
+	dropdown(h, "filter_rank", 935, y, "全部稀有度" if rank < 0 else D.RANKS[rank], rank >= 0)
 
 
 func dropdown(h, id, x, y, label, active):
@@ -199,7 +199,7 @@ func overlay(h, hero = -1):
 		var v = items[j]
 		var title = "不限类别" if units and v == "" else str(v)
 		if not units:
-			title = race_label(v) if races else ("全部品质" if v < 0 else D.RANKS[v])
+			title = race_label(v) if races else ("全部稀有度" if v < 0 else D.RANKS[v])
 		var id = ("pick_unit_" if units else "pick_race" if races else "pick_rank") + str(v)
 		h.btn(
 			id,

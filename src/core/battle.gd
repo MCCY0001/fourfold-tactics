@@ -1298,11 +1298,24 @@ func bonus_step(a, z):
 	return true
 
 
+const AttackEffects = preload("res://src/core/attack_effects.gd")
+
+
+func overload_effects(u):
+	return AttackEffects.resolve(self, u)
+
+
+func overload_from(u, cell):
+	if cell < 0 or cell == u.z:
+		return overload_effects(u)
+	var test = preview_copy()
+	if not test.act("walk", u.z, cell) or not test.units.has(cell) or test.winner >= 0:
+		return {}
+	return test.overload_effects(test.units[cell])
+
+
 func overload(u):
-	return (
-		not u.exhaust and u.overloaded != turn
-		and (u.k in [49, 50, 107, 108] or u.salvo or ((u.k in MACHINES or u.k in DB.BUILDINGS) and neighbors(u, 51)))
-	)
+	return not overload_effects(u).is_empty()
 
 
 func alt_name(u):
@@ -1358,9 +1371,10 @@ func extra_attack(u, v):
 
 func fight(u, v, plus, choice = -1):
 	var z = v.z
-	var armed = plus and overload(u)
+	var effects = overload_effects(u) if plus else {}
+	var armed = not effects.is_empty()
 	var knock = plus and (u.k in [80,82,163] or u.w==164) and v.k not in DB.BUILDINGS and can_push(u.z, z)
-	var splash = armed and u.salvo and beside(u, true)
+	var splash = effects.get("splash", 0)
 	var marked = v.mark >= turn
 	var skater = u.w==147 or u.k in [55,58,148] or neighbors(u, 56)
 	var pincer = flank(u, v)
@@ -1380,21 +1394,19 @@ func fight(u, v, plus, choice = -1):
 		steal = maxi(2, steal)
 	var was_loaded = u.soul and u.k in [84,87,114]
 	var hits = damage_preview(u, z)
-	hits[z] += 2 if armed else 0
+	hits[z] += effects.get("damage", 0)
 	if choice!=-1 and u.k==151:
 		traps.erase(choice)
 		hits[z]+=2
 	if choice != -1 and u.k == 111:
 		pay_armor(u,2)
 		hits[z] += 2
-	if (armed and u.k == 108) or (was_loaded and u.k == 114):
-		for n in adj(z):
-			if n in units and units[n].s != side:
-				hits[n] = 1
+	if was_loaded and u.k == 114:
+		splash = maxi(1, splash)
 	if splash:
 		for n in adj(z):
 			if n in units and units[n].s != side:
-				hits[n] = 2
+				hits[n] = maxi(hits.get(n, 0), splash)
 	u.ap -= 1
 	u.used += 1
 	u.spent += 1
@@ -1404,9 +1416,9 @@ func fight(u, v, plus, choice = -1):
 	if armed:
 		u.rest = true
 		u.overloaded = turn
-		if neighbors(u, 51):
+		if effects.has("armor"):
 			signal_neighbor(u, 51)
-			u.armor += C[51].armor
+			u.armor += effects.armor
 	u.blood_bolt = -1
 	if u.w in [19, 39] or u.k == 28 or (u.k==135 and far(u)):
 		v.slow = maxi(v.slow, 1)
@@ -1469,8 +1481,8 @@ func fight(u, v, plus, choice = -1):
 				hit(n, 2)
 	if winner >= 0:
 		return
-	if v.hp <= 0 and u.k == 50 and armed and v.k in DB.BUILDINGS:
-		heal(u, 2)
+	if v.hp <= 0 and effects.has("repair") and v.k in DB.BUILDINGS:
+		heal(u, effects.repair)
 	u.brand = 0
 	u.boost = 0
 	u.steal = 0
@@ -1485,7 +1497,7 @@ func fight(u, v, plus, choice = -1):
 		hit(u.z, recoil, false, "怨咒")
 	if winner >= 0 or u.hp <= 0:
 		return
-	if armed and u.k == 107:
+	if effects.has("withdraw"):
 		offer_walk(u,"撤离")
 	if u.k in [109,112]:
 		offer_service(u)
@@ -1559,10 +1571,11 @@ func choose():
 		for z in strikes(u):
 			var v = units[z]
 			var base = power(u, v)
-			var over = overload(u) and not v.shield and v.hp > damage_after_defence(v, base)
+			var effects = overload_effects(u)
+			var over = not effects.is_empty() and not v.shield and v.hp > damage_after_defence(v, base)
 			var dest = push_pos(u.z, z)
 			var knock = (u.k in [80,82,163] or u.w==164) and v.k not in DB.BUILDINGS and dest >= 0
-			var actual = damage_after_defence(v, base + (2 if over else 0))
+			var actual = damage_after_defence(v, base + (effects.get("damage", 0) if over else 0))
 			var kill = actual >= v.hp
 			if kill and DB.unit_type(v.k)=="恶魔" and neighbors(v,126):
 				var probe = preview_copy()

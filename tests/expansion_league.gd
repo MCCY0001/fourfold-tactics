@@ -80,6 +80,7 @@ var worker = 0
 var initial_seed = 43129
 var played = {}
 var g = Battle.new()
+var completed = 0
 var tracing = false
 var trace_dir = "res://build/logs"
 
@@ -144,6 +145,7 @@ func run_game(i,j,layout,terrain,swap,starter):
 	if g.winner<0:
 		printerr("FAIL stalled ",key," ",commands)
 		return false
+	completed += 1
 	log_file.store_line(JSON.stringify(key+[g.winner,g.turn,commands.size()]))
 	return true
 
@@ -158,6 +160,9 @@ func _init():
 	if args.size()>=2:
 		worker = int(args[0])
 		workers = int(args[1])
+	if tracing and (args.has("--coverage") or args.has("--control")):
+		quit(2)
+		return
 	if D.LIST.size()!=168 or workers<=0 or worker<0 or worker>=workers:
 		quit(2)
 		return
@@ -231,5 +236,8 @@ func play_pair(i,j):
 func finish_league(expected):
 	log_file.close()
 	print("PLAYED ",JSON.stringify(played))
-	print("LEAGUE_OK ",worker,"/",workers, " matrix ",games)
-	quit(0 if games==expected else 1)
+	if games != expected or (workers==1 and tracing and completed!=24):
+		quit(1)
+		return
+	print("LEAGUE_OK ",worker,"/",workers, " completed ",completed)
+	quit(0)

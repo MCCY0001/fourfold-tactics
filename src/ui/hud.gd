@@ -585,6 +585,9 @@ func grid():
 	if m.impact.final_at >= 0. and m.tick >= m.impact.final_at:
 		return
 	var z = -1 if m.dragging_view else m.action_cell(mouse)
+	var special = special_under_mouse()
+	if special >= 0:
+		z = special
 	if g.side == 0 and g.winner < 0 and m.wait <= 0:
 		if z in m.focus_path:
 			var a = m.focused
@@ -630,7 +633,8 @@ func grid():
 				"card", m.chosen, m.anchor if m.anchor >= 0 else z, m.enhanced, (m.card_picks + [z] if g.players[0].hand[m.chosen] >= 89 else z) if m.anchor >= 0 else -1
 			)
 		elif z in m.marks and m.focused in g.units:
-			events = g.simulate("hit", m.focused, z, m.enhanced, m.attack_payment, m.approaches.get(z, -1))
+			var origin = m.special_shots[z] if special >= 0 else m.approaches.get(z, m.focused)
+			events = g.simulate("hit", m.focused, z, m.enhanced or special >= 0, m.attack_payment, -1 if origin == m.focused else origin)
 		elif z in g.steps:
 			events = g.simulate("step", m.bonus_origin(z), z)
 	var totals = {}
@@ -646,7 +650,7 @@ func grid():
 				for step in ev.path:
 					draw_dashed_line(m.board_c[origin_cell], m.board_c[step], GOLD, 3, 6)
 					origin_cell = step
-				if z in m.approaches and dst == m.approaches[z]:
+				if dst == (m.special_shots if special >= 0 else m.approaches).get(z, -1):
 					draw_dashed_line(m.board_c[dst], m.board_c[z], RED, 3, 6)
 			draw_circle(m.board_c[dst], 18, GOLD, false, 3)
 			if dst in g.ice:
@@ -876,11 +880,29 @@ func battle():
 		result_panel()
 
 
+func shot_rect(z):
+	var p = m.board_c[z] + Vector2(27,-37)
+	p.y = clampf(p.y,106,561)
+	return Rect2(p-Vector2(39,19),Vector2(78,38))
+
+
+func special_under_mouse():
+	if m.dragging_view or g.side != 0 or m.wait > 0:
+		return -1
+	for z in m.special_shots:
+		if shot_rect(z).has_point(mouse):
+			return z
+	return -1
+
+
 func special_actions():
 	var name0 = m.enhancement()
 	if name0 == "":
 		return
-	var info = "命中后将目标推开一格" if name0 == "击退" else "伤害 +2，下一回合停火"
+	var special = special_under_mouse()
+	var origin = m.special_shots.get(special, m.approaches.get(m.action_cell(mouse), m.focused))
+	var effects = g.overload_from(g.units[m.focused], origin) if name0 == "超载" and m.focused in g.units else {}
+	var info = "命中后将目标推开一格" if name0 == "击退" else g.AttackEffects.summary(effects)
 	if m.chosen >= 0:
 		info = "再次点击取消强化"
 	var r = Rect2(1260,388,285,87)
@@ -889,14 +911,15 @@ func special_actions():
 	buttons["enhance"] = r
 	Metal.plaque(self,r,m.enhanced,r.has_point(mouse),true)
 	mid(("已选 " if m.enhanced else "") + name0,r.position.x,r.position.y+35,r.size.x,22,GOLD)
-	mid(info,r.position.x,r.position.y+64,r.size.x,17,CREAM)
+	mid(info,r.position.x,r.position.y+(57 if effects else 64),r.size.x,13 if info.length()>18 else 16,CREAM)
+	if effects:
+		mid("下个己方回合不能攻击",r.position.x,r.position.y+78,r.size.x,14,MUTED)
 	for z in m.special_shots:
-		var p = m.board_c[z] + Vector2(27,-37)
-		p.y = clampf(p.y,106,561)
-		var button = Rect2(p-Vector2(39,19),Vector2(78,38))
+		var button = shot_rect(z)
+		var shot = g.overload_from(g.units[m.focused], m.special_shots[z]) if name0 == "超载" else {}
 		var id = "special_" + str(z)
 		draw_texture_rect(shadow_map,button.grow(13),false,Color(GOLD,.56))
-		btn(id,button,"超载 +2" if name0=="超载" else "击退",true,true,16)
+		btn(id,button,g.AttackEffects.short_label(shot) if name0=="超载" else "击退",true,true,16)
 
 
 func blood_choice():
@@ -1769,7 +1792,7 @@ func status_labels(u):
 	if u.brand:
 		ls.append("烙印 +%d" % u.brand)
 	if u.bonus:
-		ls.append("战吼 +%d" % u.bonus)
+		ls.append("狂怒战吼 +%d" % u.bonus)
 	if u.salvo:
 		ls.append("可超载")
 	if u.flank:

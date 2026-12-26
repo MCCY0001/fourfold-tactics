@@ -122,6 +122,8 @@ func check_search():
 		var found = bar.cards(0).duplicate()
 		found.sort()
 		check(found.filter(func(k): return k <= 88) == aliases[alias], [alias, found])
+	bar.search("士兵")
+	check(bar.cards(0).size() >= D.ARMY.size() and bar.cards(4).size() == 79, "all soldiers searchable")
 	bar.search("背水冲锋")
 	check(bar.cards(0) == [70], "full title remains searchable")
 	bar.search("连攻 攻击后")
@@ -142,12 +144,20 @@ func check_search():
 
 
 func _init():
-	check(D.KEYWORDS.size() == 22, "22 automatic terms")
+	check(D.KEYWORDS.size() == 24, "24 automatic terms")
 	check(D.describes(154, "残影") and not D.describes(154, "留影"), "only actual shadow creators")
 	for k in [113,114]:
 		check(D.describes(k, "被消灭时"), "soul trigger")
+	check(D.CATEGORIES[4] == "士兵", "soldier category")
+	for word in ["遗志","亡语"]:
+		var matches = D.LIST.filter(func(k):return D.describes(k,word))
+		matches.sort()
+		check(matches == [91,125,149], "self destruction search")
+	check(D.describes(96,"调位") and D.describes(127,"献祭"), "cost and motion")
 	var marked = 0
 	for k in D.LIST:
+		if k in D.ARMY:
+			check(D.type_line(k).begins_with("士兵 · "), ["soldier", k])
 		check(D.crest(k) == D.CARDS[k].race and "专属" not in D.type_line(k), ["crest", k])
 		marked += int(D.crest(k) >= 0)
 		for word in D.ACTIONS:
@@ -161,7 +171,7 @@ func _init():
 	check(D.note_label(48, "护甲") == "护甲 2" and D.note_label(86, "怨咒") == "怨咒 2", "concrete amounts")
 	check(D.note_label(64, "汲取") == "汲取", "one shared explanation for two values")
 	check(D.CARD_KEYWORDS[48] == ["护甲"] and D.CARD_KEYWORDS[51] == ["超载", "护甲"], "armor notes")
-	check(D.TERM_GROUPS["基础能力"].size() == 11 and D.TERM_GROUPS["职业机制"].size() == 5, "categories")
+	check(D.TERM_GROUPS["基础能力"].size() == 13 and D.TERM_GROUPS["职业机制"].size() == 5, "categories")
 	check(D.TIMINGS.size() == 11 and D.TERM_GROUPS["状态效果"].size() == 8, "timing and status")
 	for word in ["结阵", "夹击", "汲取"]:
 		check(word in D.TERM_GROUPS["基础能力"], word)

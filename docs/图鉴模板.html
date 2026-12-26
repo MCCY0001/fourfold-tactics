@@ -87,10 +87,10 @@ main{border:4px double #b6864d;border-radius:12px}
 <div id="mana" role="group" aria-label="费用多选">费用</div>
 <div id="rule" hidden></div>
 <div class="wrap"><section aria-label="卡牌"></section><aside></aside></div>
-<footer>右上角有盾徽的是职业牌，通用牌没有盾徽。按单位类别筛选，只列出该类士兵。选择预设可查看构成和每张牌的数量。「王者之刃」按所选英雄携带本族武器，默认使用人族。英雄技能独立于卡组。<br>每套 20 张。传奇和荣耀同名各限 1 张，其他等级同名各限 2 张。悬停或点选卡牌可查看效果与词义。四邻仅含上下左右四格。</footer>
+<footer>右上角有盾徽的是职业牌，通用牌没有盾徽。按单位类别筛选，只列出该类士兵。选择预设可查看构成和每张牌的数量。「王者之刃」按所选英雄携带本族武器，默认使用人族。英雄技能独立于牌组。<br>每套 20 张。传奇和荣耀同名各限 1 张，其他稀有度同名各限 2 张。悬停或点选卡牌可查看效果与词义。四邻仅含上下左右四格。</footer>
 </main>
 <script>
-const [cards,presets,groups,heroes,keywords,rules]=@DATA@,grades=['常规','精良','珍稀','传奇','荣耀'],color=['#f1f1ff','#69bdff','#d49aff','#ffae61','#ff6572'],cats=['全部','武器','法术','建筑','军队']
+const [cards,presets,groups,heroes,keywords,rules]=@DATA@,grades=['常规','精良','珍稀','传奇','荣耀'],color=['#f1f1ff','#69bdff','#d49aff','#ffae61','#ff6572'],cats=['全部','武器','法术','建筑','士兵']
 const $=s=>document.querySelector(s),section=$('section'),pane=$('aside'),race=$('#race'),tribe=$('#unit'),group=$('#level'),deck=$('#deck'),search=$('#query')
 let chosen=82,cat=0
 const prices=new Set()

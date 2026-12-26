@@ -194,7 +194,7 @@ func paint():
 		panel.draw_texture_rect(fade, Rect2(0, 622, 1600, 278), false)
 	var hero = actor < 8
 	var k = figure.rig_id
-	var title = Heroes.ALL[actor].name if hero else ("幻影" if k == 88 else Cards.CARDS[k].n)
+	var title = Heroes.ALL[actor].name if hero else ("幻魂" if k == 88 else Cards.CARDS[k].n)
 	var subtitle = Heroes.ALL[actor].race + "   /   " + Heroes.ALL[actor].role if hero else "战场单位"
 	label("方 境 战 纪", 56, 61, 26, GOLD)
 	label("角色与动作", 56, 100, 20, MUTED)
@@ -206,7 +206,7 @@ func paint():
 	label("英雄", 56, 200, 21, GOLD)
 	for i in 8:
 		button("select%d" % i, Heroes.ALL[i].name, 56 + (i % 2) * 122, 221 + (i / 2) * 59, 112, actor == i)
-	label("兵种", 56, 507, 21, GOLD)
+	label("士兵", 56, 507, 21, GOLD)
 	for i in ceili((Cards.ARMY.size()+1)/5.):
 		button("group%d" % i, "%02d – %02d" % [5*i+1, mini(5*i+5,Cards.ARMY.size()+1)], 30 + (i % 3)*96, 520 + (i / 3)*55, 91, actor >= 8 + i*5 and actor < 13 + i*5)
 	label("模型检查", 1288, 200, 21, GOLD)
