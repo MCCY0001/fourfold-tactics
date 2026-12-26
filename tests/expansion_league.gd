@@ -127,6 +127,7 @@ func run_game(i,j,layout,terrain,swap,starter):
 	if detailed: g.observe([samples[a][0],samples[b][0]],openings)
 	var trace = {}
 	var record = tracing or record_all or number in replay_ids
+	g.explain=record and detailed
 	if record:
 		trace = {"key":key,"roles":roles,"initial":g.players.duplicate(true),
 			"replace":[g.opening_discards(0),g.opening_discards(1)],"commands":[]}
@@ -135,6 +136,9 @@ func run_game(i,j,layout,terrain,swap,starter):
 		return false
 	if record:
 		trace.opening = g.players.duplicate(true)
+		if detailed:
+			trace.frames=[g.frame()]
+			trace.obstacles=g.obstacles
 	var commands = []
 	var per_turn = 0
 	while g.winner<0 and commands.size()<600:
@@ -151,7 +155,11 @@ func run_game(i,j,layout,terrain,swap,starter):
 			return false
 		if record:
 			trace.commands.append([cmd,digest(g)]+([g.ai_stats] if detailed else []))
+			if detailed: trace.frames.append(g.frame())
 	if record:
+		if detailed:
+			trace.outcome=[g.winner,g.turn,commands.size()]
+			trace.route_metrics=g.audit
 		var path = trace_dir + "/trace-%02d.json" % ((j if starter==1 else i) if tracing else number)
 		var dest = FileAccess.open(path,FileAccess.WRITE)
 		dest.store_string(JSON.stringify(trace))

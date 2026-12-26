@@ -4,12 +4,37 @@ extends "res://src/core/battle.gd"
 # Reproduce the original four fields without activating the later forest
 # update. --live-fields exercises the actual map rules and all eight fields.
 var live_fields = false
+var explain = false
 var orders = [[],[]]
 var audit = []
 var tags = []
 var setup_cards = []
 var entries = []
 var opening_protection = [false,false]
+
+
+func choose(depth=0):
+	if not explain or depth<0: return super.choose(depth)
+	var policy=Policy.new()
+	var cmd=policy.decide(self,depth)
+	ai_stats.families=policy.by_kind
+	ai_stats.reserve=policy.keep_energy
+	ai_stats.waiting=policy.prepared.keys()
+	ai_stats.scored=policy.best
+	ai_stats.chosen=cmd
+	ai_stats.reason="direct" if policy.best_score>=10000 else ("lookahead" if ai_stats.nodes>0 else "ranking")
+	ai_stats.active=side
+	ai_stats.energy=players[side].energy
+	ai_stats.round=players[side].round
+	if cmd[0]=="card": ai_stats.card=players[side].hand[cmd[1]]
+	return cmd
+
+
+func frame():
+	var troops=[]
+	for u in units.values():
+		troops.append([u.z,u.s,u.k,u.hp,u.armor+u.plate,int(u.shield),int(u.phantom),u.ap,u.w,int(u.soul),u.rage,int(u.mark>=turn),int(u.curse>=turn)])
+	return [troops,traps.keys(),ice.keys(),audit[0][5],audit[1][5],players[0].hand.duplicate(),players[1].hand.duplicate(),players[0].energy,players[1].energy]
 
 
 func grow_forest(s):

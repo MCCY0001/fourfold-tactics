@@ -1,0 +1,125 @@
+<!doctype html><html lang="zh-Hans"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>方境战纪 · 流派复盘</title>
+<style>
+:root{color-scheme:dark;--bg:#0c161e;--thin:#30404b;--ink:#e6eced;--sub:#abbaC4;--gold:#ffd78b;--cool:#8bd7db;--hot:#ffb29b;font:16px system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink)}
+header,main,footer{max-width:1380px;margin:auto;padding:18px 28px}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid var(--thin)}
+h1,h2,p{margin:0}h1{font-size:1.35rem;letter-spacing:.12em;color:var(--gold)}h1 small{font-weight:400;font-size:1rem;color:var(--sub)}
+header nav, .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+button,select,input{font:inherit;accent-color:var(--gold);cursor:pointer}
+button,select{background:#172735;border:1px solid #47606d;border-radius:7px;color:var(--ink);padding:.54em .85em}
+button[aria-pressed=true],button:hover{color:var(--gold);border-color:var(--gold);background:#2a3034}button:disabled{opacity:.4}
+select{min-width:220px}main{display:grid;grid-template-columns:minmax(420px,1.23fr) minmax(350px,1fr);gap:36px}
+#board{display:grid;gap:3px;margin:auto;width:min(100%,65vh,680px);aspect-ratio:var(--ratio);padding:7px;border:1px solid var(--thin);background:#131e26;border-radius:12px;container-type:inline-size}
+.cell{background:#20303c;color:#7792a0;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border-radius:4px;line-height:1.12;font-size:clamp(10px,2.15cqw,16px);overflow:hidden}
+.rock{background:repeating-linear-gradient(-48deg,#273036,#273036 6px,#15212b 6px,#15212b 10px)}
+.frost{background:#315873}.trap:after{content:"夹";position:absolute;bottom:0;right:0;font-size:.9em;color:#ffd897}
+.mine{color:var(--cool);background:#174353}.theirs{color:var(--hot);background:#533339}
+.hero{font-weight:700;box-shadow:inset 0 0 0 2px currentColor}
+.source{outline:2px dashed #b4c3cb;outline-offset:-3px}.dest{outline:3px solid var(--gold);outline-offset:-3px}
+.cell small{display:block;color:white;line-height:1.35;font-size:.88em}.muted,footer,.kicker{color:var(--sub);font-size:.9rem}.kicker{letter-spacing:.09em}
+.legend{display:flex;flex-wrap:wrap;justify-content:center;gap:.95em;color:var(--sub);font-size:.82rem;margin:14px 0}.ally{color:var(--cool)}.foe{color:var(--hot)}
+.controls{display:grid;grid-template-columns:auto 1fr auto;gap:10px}.controls input{width:100%}
+h2{font-size:1.75rem;line-height:1.4;margin:6px 0 0}h3{font-size:1rem;color:var(--gold);margin:16px 0 7px}
+#goal{line-height:1.75;margin:.6em 0}.gold{color:var(--gold)}
+section+section{border-top:1px solid var(--thin);margin-top:18px;padding-top:14px}
+.metric{display:grid;grid-template-columns:repeat(3,1fr);margin-top:16px;gap:8px}
+.metric div{border-left:2px solid #527b88;padding-left:10px;color:var(--sub);font-size:.86rem}.metric strong{display:block;color:white;font-size:1.5rem;font-weight:550;letter-spacing:-.03em}
+#action{margin-top:7px;font-size:1.2em;line-height:1.5}
+#hand{display:flex;flex-wrap:wrap;gap:5px}#hand span{padding:4px 7px;border:1px solid var(--thin);border-radius:5px;font-size:.86em}
+#hand .used{border-color:var(--gold);color:var(--gold)}
+#rule,#cards,#impact{line-height:1.75}#rule{font-size:.92em}#impact{color:var(--gold);margin:8px 0;font-weight:580}
+#tableArea{overflow:auto}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:.9em}
+tr{border-bottom:1px solid var(--thin)}th,td{padding:7px;text-align:right;white-space:nowrap}td:first-child,th:first-child{text-align:left}td button{border:0;color:var(--cool);background:transparent;padding:.3em}tr.current{background:#182934}
+details{max-width:1324px;margin:auto;padding:12px 16px}summary{cursor:pointer;color:var(--gold);font-weight:600}
+footer{line-height:1.8;border-top:1px solid var(--thin)}a{color:var(--cool)}
+@media(max-width:860px){main{grid-template-columns:1fr;gap:15px}main,header,footer{padding:14px}#board{width:100%}.legend{font-size:.72rem}header nav{gap:6px}button,select{padding:.5em}select{min-width:0;max-width:100%}}
+</style>
+<header><h1>方境战纪 <small>流派复盘</small></h1><nav><select id="route" aria-label="流派"></select><button id="win">胜局</button><button id="loss">败局</button><button id="jump">首次配合</button></nav></header>
+<main><div><div id="board" role="group" aria-label="结算后棋盘"></div>
+<div class="legend"><span class="ally" id="left"></span><span class="foe" id="right"></span><span class="gold">金框为目标</span><span>虚线为起点</span></div>
+<div class="controls"><button id="prev">上一步</button><input aria-label="行动进度" type="range" id="progress" min="0" step="1"><button id="next">下一步</button></div>
+<div id="step" class="legend"></div></div>
+<div><section><div class="kicker" id="label"></div><h2 id="title"></h2>
+<p id="goal"></p><p class="gold" id="cards"></p>
+<div class="metric" id="metrics"></div><p class="muted" style="margin-top:10px">两组开局合计 2,016 场跨职业对局。回合按己方计。</p>
+</section><section aria-live="polite"><div class="kicker" id="turn"></div><div id="action"></div><div id="impact"></div><p id="rule"></p>
+<h3 id="energy"></h3><div id="hand"></div></section>
+<section><div id="start"></div><p class="muted" id="caution" style="margin-top:8px;line-height:1.6"></p></section></div></main>
+<details open><summary>全部 24 套新版职业配方</summary><div id="tableArea"><table><thead><tr><th>流派</th><th>原种子胜率</th><th>新种子胜率</th><th>3 回合内准备</th><th>6 回合内收益</th><th>初筛</th></tr></thead><tbody></tbody></table></div></details>
+<footer>每套选一胜一负，优先展示在第 4 回合附近打出配合的局面。示例用于看操作，胜率由完整分组计算。棋盘显示当前动作结算后的状态，手牌显示出手前的状态。♥ 是生命，◆ 是护甲，盾是圣盾。可用左右键单步查看。<br>验收参考为 3 回合内打出准备牌达到 75%，6 回合内触发效果达到 60%，两组开局都达标才记为通过。触发只代表出现了相关效果，不能证明玩家已理解玩法。采用原四种地形，未计入新增方境和森林事件。</footer>
+<script>
+const {decks,names,records,index,metrics,labels,skills}=__DATA__;
+const $=id=>document.getElementById(id),pct=v=>Number(v).toFixed(1)+'%',put=(id,value)=>$(id).textContent=value;
+let id='HA',which=0,side=0,current,at=0,first=0;
+const coord=z=>'ABCDEFGHI'[z%9]+(1+Math.floor(z/9));
+const card=k=>k===169?'幸运水晶':names[k][0];
+const unit=u=>!u?'空格':u[6]?'幻魂':card(u[2]);
+const header=key=>decks[key].name;
+function load(route=id,ex=which){
+ id=route; which=ex; $('route').value=id;
+ const [num,s]=index[id][which]; side=s; current=records[num];
+ first=current.frames.findIndex(f=>f[3+side]>0);
+ const d=decks[id], m=metrics[id], opp=current.key[2-side].slice(1);
+ put('label',d.race+'　/　'+d.name+'　·　'+(which?'败局':'胜局'));
+ put('title',d.tag); put('goal',d.goal); put('cards',d.pics.map(card).join('　·　'));
+ put('start','起手建议　'+d.start);put('caution','取舍　'+d.cost);
+ put('left',header(id));put('right',header(opp));
+ $('win').setAttribute('aria-pressed',which===0);$('loss').setAttribute('aria-pressed',which===1);
+ $('metrics').innerHTML=['跨职业胜率','3 回合内准备','6 回合内收益'].map((t,i)=>'<div>'+t+'<strong>'+pct((m[0][i]+m[1][i])/2)+'</strong></div>').join('');
+ $('progress').max=current.commands.length;
+ document.querySelectorAll('tbody tr').forEach(r=>r.classList.toggle('current',r.dataset.id===id));
+ show(first);
+}
+function show(n){
+ at=Math.min(current.commands.length,Math.max(0,n));$('progress').value=at;
+ const f=current.frames[at], before=current.frames[Math.max(0,at-1)], c=at?current.commands[at-1]:null;
+ const [kind,a,z,plus,picks]=c?c[0]:['start',-1,-1], info=c?c[2]:{}, actor=c?info.active:current.key[6];
+ const own=actor===side, actorName=header(current.key[1+actor].slice(1));
+ const w=[9,7,7][current.key[4]],h=[9,7,5][current.key[4]],b=$('board');
+ b.style.gridTemplateColumns='repeat('+w+',1fr)';b.style.gridTemplateRows='repeat('+h+',1fr)';b.style.setProperty('--ratio',w+' / '+h);b.replaceChildren();
+ const target=[z,...(Array.isArray(picks)?picks:[])];
+ for(let r=(9-h)/2;r<(9+h)/2;r++)for(let col=(9-w)/2;col<(9+w)/2;col++){
+   const pos=r*9+col, u=f[0].find(x=>x[0]===pos), el=document.createElement('div');
+   el.className='cell';let title=coord(pos);
+   if(u){
+     el.classList.add(u[1]===side?'mine':'theirs');if(u[2]===12)el.classList.add('hero');
+     const flags=[u[5]?'盾':'',u[9]?'魂':'',u[10]?'怒':'',u[11]?'印':'',u[12]?'咒':''].join('');
+     el.innerHTML='<div>'+unit(u)+'</div><small>♥'+u[3]+(u[4]?' ◆'+u[4]:'')+flags+'</small>';
+     title+=' '+unit(u)+'　行动点 '+u[7]+(u[8]>=0?'　'+card(u[8]):'');
+   }else if(current.obstacles.includes(pos))el.classList.add('rock');
+   else el.textContent=coord(pos);
+   if(f[1].includes(pos))el.classList.add('trap'); if(f[2].includes(pos))el.classList.add('frost');
+   if(target.includes(pos))el.classList.add('dest');else if(pos===a&&kind!=='card')el.classList.add('source');
+   el.title=title;b.append(el);
+ }
+ const prev=z=>before[0].find(u=>u[0]===z), from=unit(prev(a)), to=z<0?'':coord(z)+(prev(z)?' '+unit(prev(z)):'');
+ let move='换牌结束',text='';
+ if(kind==='card'){move='打出「'+card(info.card)+'」　'+to;text=names[info.card]?.[1]||'本回合获得 1 点能量。';if(Array.isArray(picks)&&picks.length)move+='　选中 '+picks.map(coord).join('、');}
+ else if(kind==='skill')move='使用「'+skills[decks[current.key[1+actor].slice(1)].race]+'」　'+to;
+ else if(kind==='end')move='结束回合';
+ else if(kind==='hit')move=from+' 攻击 '+to+(plus?'　发动额外效果':'');
+ else if(kind!=='start')move=(a<0?'召唤幻魂':from+' '+coord(a))+' '+({walk:'移动至',step:'额外行动',return:'返回'}[kind]||kind)+' '+to;
+ put('turn',actorName+'　·　第 '+(info.round||1)+' 回合');put('action',move);
+ $('action').className=own?'ally':'foe';
+ put('impact',f[3+side]>before[3+side]?(at===first?'首次收益　':'流派收益　')+labels[id]:'');
+ put('rule',text);put('energy',actorName+'的手牌　·　出手前 '+before[7+actor]+' 能量');
+ $('hand').innerHTML=before[5+actor].map((k,i)=>'<span class="'+(kind==='card'&&i===a?'used':'')+'">'+card(k)+'</span>').join('');
+ put('step','第 '+at+' / '+current.commands.length+' 步　·　'+w+' × '+h+'　·　种子 '+current.key[3]+'　·　对局 '+current.key[0]);
+ $('prev').disabled=at===0;$('next').disabled=at===current.commands.length;
+}
+for(const [k,d] of Object.entries(decks)){
+ const m=metrics[k], tr=document.createElement('tr');tr.dataset.id=k;
+ $('route').add(new Option(d.race+' · '+d.name,k));
+ const values=[m[0][0],m[1][0],(m[0][1]+m[1][1])/2,(m[0][2]+m[1][2])/2];
+ tr.innerHTML='<td><button>'+d.name+'</button></td>'+values.map(x=>'<td>'+pct(x)+'</td>').join('')+'<td>'+(m.every(x=>x[1]>=75&&x[2]>=60)?'通过':'待改')+'</td>';
+ tr.querySelector('button').onclick=()=>{load(k);window.scrollTo(0,0)};
+ document.querySelector('tbody').append(tr);
+}
+$('route').onchange=e=>load(e.target.value);$('win').onclick=()=>load(id,0);$('loss').onclick=()=>load(id,1);
+$('progress').oninput=e=>show(+e.target.value);$('prev').onclick=()=>show(at-1);$('next').onclick=()=>show(at+1);$('jump').onclick=()=>show(first);
+document.addEventListener('keydown',e=>{if(['INPUT','SELECT'].includes(e.target.tagName))return;if(e.key==='ArrowRight')show(at+1);if(e.key==='ArrowLeft')show(at-1)});
+load();
+</script></html>
