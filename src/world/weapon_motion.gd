@@ -149,8 +149,10 @@ static func blade_path(model, f):
 		return
 	var pivot = f.body.get_child(0)
 	var mesh = pivot.get_child(0)
-	if not mesh.get_meta("parts").has("grip") and not mesh.has_meta("sculpt"):
-		return
+	if not mesh.get_meta("parts").has("grip"):
+		if not mesh.has_meta("sculpt"): return
+		var figure=mesh.get_meta("sculpt")
+		if figure.race<0 and figure.rig_id!=6: return
 	var rest = pivot.transform
 	var positions = PackedVector3Array()
 	for j in 10:

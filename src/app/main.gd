@@ -1774,7 +1774,8 @@ func enqueue(kind, obj, delay, duration, opts = {}):
 func prepare_strike(e, unit, rate):
 	var b = bodies.get(e.id)
 	var k = Model.ExpansionArt.body(unit.k)
-	var w = Motion.ARMAMENT.get(k, Model.ExpansionArt.gear(unit.w))
+	# Summoned ghosts use the shield bearer's stats, but have no sword grip.
+	var w = -1 if unit.get("phantom",false) else Motion.ARMAMENT.get(k, Model.ExpansionArt.gear(unit.w))
 	var style = Motion.family(k, w)
 	var siege = style == "siege"
 	var ranged = siege or (e.r > 1 and (style != "lance" or unit.k==148))

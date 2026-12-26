@@ -12,7 +12,7 @@ func advance_reference(cmd):
 func check_settled():
 	var live = m.g
 	if live.pending_magic.is_empty() and not live.pending_fatigue:
-		for name in ["players","units","heroes","traps","ice","steps","winner","turn","side","serial","fallen","paid","drained","human_moved"]:
+		for name in ["players","units","heroes","traps","ice","steps","winner","turn","side","serial","fallen","paid","drained","human_moved","grass","sprouts","forest_message"]:
 			if live.get(name)!=reference.get(name):
 				if not divergence: printerr("FAIL staged mismatch ",name, " turn ",live.turn)
 				divergence += 1
@@ -33,7 +33,7 @@ func go():
 	var outcomes = {}
 	var total = 0
 	var spells = {}
-	for map in 4:
+	for map in m.g.THEMES.size():
 		for shape in 3:
 			for alt in 2:
 				var key = map * 6 + shape * 2 + alt
@@ -42,8 +42,9 @@ func go():
 					m.strategy = 0
 					m.layout = shape
 					m.profile.hero = (key * 3) % 8
-					m.deck = 4 + m.profile.hero * 2 + alt
-					m.opponent = 4 + ((key * 3 + 3) % 8) * 2 + 1 - alt
+					m.profile.trial_routes = map>=4 or (map==0 and alt==1)
+					m.deck = m.DB.ROUTES[m.profile.hero][(map+alt)%3]
+					m.opponent = m.DB.ROUTES[(key*3+3)%8][(map+1-alt)%3]
 					m.start(732 + key, map)
 					reference = m.g.preview_copy()
 					reference.rng.state = m.g.rng.state
@@ -80,6 +81,6 @@ func go():
 		outcomes.size(),
 		" matched pairs, ",
 		spells.size(),
-		" card ids, all 12 terrain and size combinations"
+		" card ids, all 24 terrain and size combinations"
 	)
 	quit()
