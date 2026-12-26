@@ -75,14 +75,16 @@ var drafting = false
 
 
 # Interactive matches draw lots. Simulations can specify either side explicitly.
-func reset(deck_a, deck_b, number, layout = 0, scene = 0, custom = [], fast = false, races = [], looks = [], starter = 0, prepare = false):
+func reset(deck_a, deck_b, number, layout = 0, scene = 0, custom = [], fast = false, races = [], looks = [], starter = 0, prepare = false, opposing_counts = []):
+	if not opposing_counts.is_empty() and (races.size()!=2 or not DB.compatible(opposing_counts,races[1])):
+		return false
 	if (
 		not custom.is_empty()
 		and (custom.size() != DB.CARDS.size() or not DB.compatible(custom, races[0] if races.size() == 2 else -1))
 	):
 		return false
 	for s in 2:
-		if s == 0 and not custom.is_empty():
+		if (s==0 and not custom.is_empty()) or (s==1 and not opposing_counts.is_empty()):
 			continue
 		var index = [deck_a, deck_b][s]
 		if (
@@ -118,11 +120,9 @@ func reset(deck_a, deck_b, number, layout = 0, scene = 0, custom = [], fast = fa
 	last = ""
 	for s in 2:
 		var deck = [deck_a, deck_b][s]
-		var counts = (
-			custom
-			if s == 0 and not custom.is_empty()
-			else DB.preset(deck, races[s] if talents else -1).counts
-		)
+		var counts = custom if s == 0 else opposing_counts
+		if counts.is_empty():
+			counts = DB.preset(deck, races[s] if talents else -1).counts
 		var pile = []
 		for k in DB.LIST:
 			for count in counts[k]:
@@ -169,6 +169,14 @@ func redraw(player, slots):
 		player.pile.insert(rng.randi_range(0, player.pile.size()), k)
 
 
+func opening_discards(s):
+	var out = []
+	for i in players[s].hand.size():
+		if C[players[s].hand[i]].c > 2 + int(first_side != s):
+			out.append(i)
+	return out
+
+
 func confirm_opening(slots):
 	if not drafting:
 		return false
@@ -179,14 +187,9 @@ func confirm_opening(slots):
 		used.append(i)
 	used.sort()
 	# Decide from the opponent's own hand before replacing either player's cards.
-	var cpu = players[1]
-	var replace = []
-	for i in cpu.hand.size():
-		var cost = C[cpu.hand[i]].c
-		if cost > 2 + int(first_side == 0):
-			replace.append(i)
+	var replace = opening_discards(1)
 	redraw(players[0], used)
-	redraw(cpu, replace)
+	redraw(players[1], replace)
 	begin_play()
 	return true
 
@@ -1032,7 +1035,12 @@ func push(u, origin):
 func move_to(u, z, route, forced = false, returning = false):
 	var a = u.z
 	var mirror = not forced and not returning and neighbors(u, 72)
-	if mirror or (not forced and not returning and u.k == 76):
+	if not forced and not returning and u.k==153:
+		u.shadow = a
+		u.shade_end = turn+2 if mirror else turn
+		u.returning = RETURN_NOW | (RETURN_NEXT if mirror else 0)
+		if mirror: signal_neighbor(u,72)
+	elif mirror or (not forced and not returning and u.k == 76):
 		signal_neighbor(u, 72)
 		u.shadow = a
 		u.shade_end = turn + 2
@@ -1194,7 +1202,7 @@ func class_magic(k, z, plus, choice):
 			u.returning = 0
 			move_to(u, choice, [choice])
 			u.shadow = z
-			u.shade_end = turn + (2 if k == 75 or u.returning == RETURN_NEXT else 0)
+			u.shade_end = turn + (2 if k == 75 or (u.returning & RETURN_NEXT) != 0 else 0)
 			if k == 71:
 				u.returning |= RETURN_NOW
 			else:
@@ -1300,7 +1308,7 @@ func overload(u):
 func alt_name(u):
 	if overload(u):
 		return "超载"
-	if u.k in [80, 82]:
+	if u.k in [80,82,163] or u.w==164:
 		return "击退"
 	return ""
 
@@ -1314,6 +1322,10 @@ func extra_attack(u, v):
 			b += 2
 		if u.k == 95 and v.hp == maxhp(v):
 			b += 1
+	if u.w==162 and v.z in ice and ice[v.z].s==u.s: b+=2
+	if u.w==164 and v.k not in DB.BUILDINGS and hard_backstop(u.z,v.z): b+=2
+	if u.k==157 and heroes[u.s].used>=2: b+=2
+	if u.w==159 and u.used==1 and adj(v.z).any(func(n): return n in units and units[n].s==u.s and DB.unit_type(units[n].k)=="灵狐"): b+=2
 	if u.k==138 and formed(u): b+=2
 	if u.k==140 and u.shield: b+=2
 	if u.k==145 and v.mark>=turn: b+=2
@@ -1347,7 +1359,7 @@ func extra_attack(u, v):
 func fight(u, v, plus, choice = -1):
 	var z = v.z
 	var armed = plus and overload(u)
-	var knock = plus and u.k in [80, 82] and v.k not in DB.BUILDINGS and can_push(u.z, z)
+	var knock = plus and (u.k in [80,82,163] or u.w==164) and v.k not in DB.BUILDINGS and can_push(u.z, z)
 	var splash = armed and u.salvo and beside(u, true)
 	var marked = v.mark >= turn
 	var skater = u.w==147 or u.k in [55,58,148] or neighbors(u, 56)
@@ -1432,6 +1444,10 @@ func fight(u, v, plus, choice = -1):
 			drained = true
 		if restored and pool:
 			active_structures[pool.id] = true
+	if pincer and u.k==155:
+		var ally = units.get(2*z-u.z)
+		if ally and ally.s==side and ally.k in DB.ARMY:
+			ally.rage = maxi(ally.rage,2)
 	if pincer and neighbors(u, 74):
 		signal_neighbor(u, 74)
 		var a = units.get(2 * z - u.z)
@@ -1545,7 +1561,7 @@ func choose():
 			var base = power(u, v)
 			var over = overload(u) and not v.shield and v.hp > damage_after_defence(v, base)
 			var dest = push_pos(u.z, z)
-			var knock = u.k in [80, 82] and v.k not in DB.BUILDINGS and dest >= 0
+			var knock = (u.k in [80,82,163] or u.w==164) and v.k not in DB.BUILDINGS and dest >= 0
 			var actual = damage_after_defence(v, base + (2 if over else 0))
 			var kill = actual >= v.hp
 			if kill and DB.unit_type(v.k)=="恶魔" and neighbors(v,126):
@@ -1735,7 +1751,7 @@ func choose():
 			var value = gain * 3.0 - length * 0.2
 			if u.k == 12 and me.hp < 9:
 				value = -length
-			if u.s == side and u.k in [55, 58] and d <= rr and length < u.ap:
+			if u.s == side and (u.k in [55,58,148] or u.w==147) and d <= rr and length < u.ap:
 				value += 10
 			if length < u.ap and d <= rr:
 				value = 800 if power(u, enemy) >= enemy.hp else 68
@@ -1854,6 +1870,8 @@ func expansion_targets(k, s):
 			continue
 		var v = units.get(z)
 		match k:
+			154,156:
+				if v and v.s!=s: out.append(z)
 			144:
 				if ready_kind(v,s,"人类"): out.append(z)
 			131:
@@ -1872,6 +1890,18 @@ func expansion_targets(k, s):
 
 func expansion_spell(k, z, choice):
 	match k:
+		154:
+			var shadows = selected_cells(choice)
+			if not shadows.is_empty():
+				for a in units.values():
+					if a.s==side and a.shadow==shadows[0] and a.shade_end>=turn:
+						a.shadow = -1
+						a.shade_end = -1
+						a.returning = 0
+						break
+			hit(z,3 if shadows.is_empty() else 5)
+		156:
+			hit(z,hunt_damage(z))
 		144:
 			var group = [z]+selected_cells(choice)
 			for n in group:
@@ -1924,6 +1954,21 @@ func options_for(k, z, picks):
 	if picks.size() >= pick_limit(k):
 		return cells
 	match k:
+		154:
+			for n in adj(z):
+				if in_shadow(n,side): cells.append(n)
+		158,160:
+			if k==158 or heroes[side].used>=2:
+				for n in 81:
+					if n==z or not free_cell(n) or n in traps or dist(n,heroes[side].z)>2: continue
+					if k==160 or dist(n,z)==1: cells.append(n)
+		161:
+			for n in adj(z):
+				if inside(n) and n not in obstacles and (n not in units or units[n].k not in DB.BUILDINGS):
+					cells.append(n)
+		168:
+			for a in units.values():
+				if a.s!=side and a.k!=12 and dist(a.z,z)<=2: cells.append(a.z)
 		139,141,146,152:
 			for a in units.values():
 				var d = dist(z,a.z)
@@ -2009,6 +2054,17 @@ func expansion_entry(u, choice):
 	var z = u.z
 	var n = picks[0] if not picks.is_empty() else -1
 	match u.k:
+		158,160:
+			if u.k==160 and heroes[side].used>=2: heal(heroes[side],3)
+			if n>=0:
+				var event_index = events.size()
+				move_to(heroes[side],n,[n])
+				events[event_index].blink = true
+		161:
+			if n>=0: freeze_ground(n,side)
+		168:
+			var other = units.values().any(func(a): return a.id!=u.id and a.s==side and DB.unit_type(a.k)=="龙裔" and C[a.k].c>=5)
+			if n>=0: hit(n,5 if other else 3)
 		139:
 			var options = options_for(139,z,[])
 			if n>=0 or not options.is_empty(): heal(units[n if n>=0 else options[0]],2)
@@ -2093,6 +2149,11 @@ func expansion_score(k,z):
 				var v = units[n]
 				var loss = damage_after_defence(v,damage[n])
 				value += (mini(loss,v.hp)*16 + (50 if loss >= v.hp else 0)) * (-1 if v.s == side else 1)
+		154,156:
+			var amount = hunt_damage(z) if k==156 else 3 if options_for(154,z,[]).is_empty() else 5
+			value = amount*17 + (10000 if z==enemy.z and damage_after_defence(enemy,amount)>=enemy.hp else 0)
+		168:
+			if not options_for(k,z,[]).is_empty(): value+=40
 		144:
 			value = 46*mini(3,expansion_targets(k,side).size())
 		139,146,152:
@@ -2180,6 +2241,8 @@ func retain_phantoms():
 
 
 func end_effects():
+	if players[side].energy>=2:
+		dragon_effects()
 	for u in units.values():
 		if u.s!=side or u.hp<=0 or winner>=0: continue
 		if u.k==124 and drained:
@@ -2216,3 +2279,50 @@ func ready_kind(a,s,kind):
 
 func formed(u):
 	return adj(u.z).any(func(n): return n in units and units[n].s==u.s and units[n].id!=u.id and units[n].k not in DB.BUILDINGS)
+
+
+func hard_backstop(a,z):
+	if a==z or not can_push(a,z): return false
+	var dest = z+int((z-a)/dist(a,z))
+	return not inside(dest) or dist(z,dest)!=1 or dest in obstacles
+
+
+func hunt_damage(z):
+	for axis in [1,9]:
+		var a=units.get(z-axis)
+		var b=units.get(z+axis)
+		if a and b and a.k not in DB.BUILDINGS and b.k not in DB.BUILDINGS and a.s==side and b.s==side and dist(z,a.z)==1 and dist(z,b.z)==1:
+			return 4 if units[z].k==12 else 6
+	return 3
+
+
+# Gather all eligible targets before applying the once-per-name bonuses.
+func dragon_effects():
+	var baby = null
+	var ward = null
+	var nest = null
+	var target = null
+	var nearest_range = 3
+	for u in units.values():
+		if u.s!=side: continue
+		if u.k==165 and (not baby or [u.hp,u.z]<[baby.hp,baby.z]):
+			baby = u
+		if u.k==166:
+			for n in adj(u.z):
+				var ally = units.get(n)
+				if not ally or ally.s!=side or DB.unit_type(ally.k)!="龙裔": continue
+				if not ward or [-C[ally.k].c,ally.hp,n]<[-C[ward.k].c,ward.hp,ward.z]:
+					ward = ally
+					nest = u
+		if u.k==167:
+			for v in units.values():
+				var d = dist(u.z,v.z)
+				if v.s==side or v.k not in DB.ARMY or d>2: continue
+				if d<nearest_range or (d==nearest_range and [v.hp,v.z]<[target.hp,target.z]):
+					target = v
+					nearest_range = d
+	if baby: baby.armor += 1
+	if ward:
+		ward.shield = true
+		active_structures[nest.id] = true
+	if target: hit(target.z,2,false,"鸣雷翼龙",167)

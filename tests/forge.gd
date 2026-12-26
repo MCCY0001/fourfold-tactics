@@ -388,7 +388,7 @@ func check_weapon_break():
 		var body = m.bodies[hero.id]
 		var rig = body.get_child(0).get_child(0).get_meta("sculpt")
 		var reaction = m.films.filter(func(f): return f.kind == "disarm")[0]
-		check(reaction.parts.size() == m.WeaponBreak.PIECES * (2 if weapon in rig.TWIN else 1), "shards")
+		check(reaction.parts.size() == m.WeaponBreak.PIECES * (2 if m.Model.ExpansionArt.gear(weapon) in rig.TWIN else 1), "shards")
 		check(rig.relaxed[1] and rig.relaxed[-1] and rig.hitting and not rig.joints.has("grip"), "release")
 		m._process(.48 * rate)
 		var first = rig.joints.skull.rotation.y

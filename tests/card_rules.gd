@@ -21,7 +21,7 @@ func check_text(k):
 	var parts = text.split("**")
 	check(parts.size() % 2 == 1 and not text.is_empty(), k)
 	for i in range(1, parts.size(), 2):
-		check(parts[i].get_slice(" ", 0) in D.KEYWORDS or parts[i] in D.TIMINGS, parts[i])
+		check(parts[i].get_slice(" ", 0) in D.KEYWORDS or parts[i] in D.TIMINGS or parts[i] in D.ACTIONS, parts[i])
 	# Preview with an energy warning, selected card, gallery, redraw, AI and deck editor.
 	for spec in [[384,135,18], [304,92,15], [378,174,18], [276,125,18], [296,78,18], [865,54,18], [466,207,25]]:
 		var size = rules.fit(text, Vector2(spec[0], spec[1]), spec[2])
@@ -137,16 +137,24 @@ func check_search():
 	bar.tribe = "野兽"
 	check(bar.cards(0) == D.TRIBES["野兽"] and bar.cards(0, 1) == [7,90], "cross-class beast and deck limits")
 	bar.reset()
-	check(bar.cards(0).size() == 152, "clear unit restriction")
+	check(bar.cards(0).size() == 168, "clear unit restriction")
 	bar.free()
 
 
 func _init():
 	check(D.KEYWORDS.size() == 22, "22 automatic terms")
+	check(D.describes(154, "残影") and not D.describes(154, "留影"), "only actual shadow creators")
+	for k in [113,114]:
+		check(D.describes(k, "被消灭时"), "soul trigger")
 	var marked = 0
 	for k in D.LIST:
 		check(D.crest(k) == D.CARDS[k].race and "专属" not in D.type_line(k), ["crest", k])
 		marked += int(D.crest(k) >= 0)
+		for word in D.ACTIONS:
+			if word in D.rule_text(k):
+				check(("**" + word + "**") in D.CARDS[k].desc, ["action", k, word])
+		if k in D.SPELLS:
+			check(("%d 格" % D.CARDS[k].r) in D.rule_text(k), ["range", k])
 	check(marked == D.LIST.size()-48 and D.crest(D.CRYSTAL) == -1 and D.crest(12) == -1, "only class cards have a crest")
 	check(D.unit_type(4) == "人类" and D.unit_type(4, true) == "幽魂", "phantom identity")
 	check(D.unit_type(12) == "" and D.BUILDINGS.all(func(k): return D.unit_type(k) == ""), "exclude heroes and buildings")

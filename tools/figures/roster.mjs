@@ -1,6 +1,7 @@
 // +Z faces forward, +X is the wielder's left. Each socket is authored separately.
 // All joints use Leon sculpt units. The root node converts them to board scale.
 import fs from 'node:fs'
+import {expansion} from './expansion.mjs'
 import {infantry,gloves,lion} from './field.mjs'
 import {portrait} from './portrait.mjs'
 import {channels,targets,eyeRig,morph,mouth} from './expressions.mjs'
@@ -1340,12 +1341,18 @@ function windShape(id,r,k){
 const destination='build/sculpts/'
 fs.mkdirSync(destination,{recursive:true})
 const linear=v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4
+// Parse the same rig ids used for gait, aiming, and hit reactions at runtime.
+const table=key=>Object.fromEntries([...fs.readFileSync('src/world/expansion_art.gd','utf8')
+ .split('const '+key+' = {')[1].split('}')[0].matchAll(/(\d+):\s*(\d+)/g)].map(m=>[+m[1],+m[2]]))
+const variants=table('TROOPS')
 function pack(name,build){
+ if(process.argv.includes('--expansion')&&name[0]!=='v'&&name!=='rack')return
+ const source=name[0]==='v'?variants[+name.slice(1)]:+name.slice(1)
  if(process.argv.includes('--sample')&&!['h0','h1','h2','weapons'].includes(name))return
  const chunks=[],meta=[]
  function flush(prefix=''){
   const groups=new Map(),moving=[]
-  const race=name[0]==='h'?+name.slice(1):role[+name.slice(1)]
+  const race=name[0]==='h'?+name.slice(1):role[source]
   if(race!==undefined)proportions(pieces,race)
   for(const p of pieces.splice(0)){
    if(name[0]==='h'&&p.name==='body.skull'){
@@ -1377,7 +1384,7 @@ function pack(name,build){
      colors.push(...rgb.map((c,k)=>linear(c*min(1,q+(1-q)*[.01,.015,.15][k]))),1)
     }
    }
-   const bend=windShape(id,race,name[0]==='u'?+name.slice(1):0)
+   const bend=windShape(id,race,'uv'.includes(name[0])?source:0)
    const keys=id==='body.expression'?channels:id==='body.relaxed'?['Clench','Point','Spread']:bend?['SwayLeft','SwayRight']:[]
    meta.push([id.replace('weapon.',prefix+'.'),pos.length/3,keys])
    for(const [k] of keys.entries()){
@@ -1411,3 +1418,5 @@ for(let r=0;r<8;r++)pack('h'+r,flush=>{
 for(let [id,r] of Object.entries(role))pack('u'+id,flush=>{actor(r,+id);flush()})
 for(let k of [6,7,32,50,61,82,88])pack('u'+k,flush=>{special(k);flush()})
 
+expansion({pack,variants,rack:table('WEAPONS'),actor,special,weapon,role,part,
+ sphere,spike,ring,brooch,leaf,feather,haft,axeBlade,tint,scale,specs})

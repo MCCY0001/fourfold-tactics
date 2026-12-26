@@ -121,7 +121,15 @@ func verify():
 		m.model.faction_piece(k)
 		var parts = m.model.cubes
 		check(data.instance_count > 6 and data.instance_count == parts.size(), "geometry " + str(k))
-		models[hash(parts)] = 1
+		if k in D.ARMY:
+			# The animation proxy is hidden. Check the visible rig, including its held gear.
+			var signature = []
+			for joint in obj.get_meta("sculpt").joints.values():
+				for part in joint.get_children():
+					signature.append(part.mesh.get_rid())
+			models[hash(signature)] = 1
+		else:
+			models[hash(parts)] = 1
 		m.model.cubes = []
 		obj.free()
 	print("UNIQUE MODELS ", models.size())

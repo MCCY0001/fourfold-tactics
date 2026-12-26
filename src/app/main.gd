@@ -1891,6 +1891,7 @@ func play_events(t, attacker, rate, skip = 0):
 				var mover = bodies.get(e.id)
 				if mover == null:
 					continue
+				if e.get("blink",false): teleport = 71
 				if teleport in SpellFX.TELEPORT:
 					hit_at = SpellFX.duration(teleport) * rate
 					SpellFX.transit(self, teleport, mover, dest, hit_at)

@@ -53,7 +53,7 @@ func inspect_library(hud):
 		visible_words.append_array(row)
 	expect(visible_words.size() == library.matches.size() and visible_words.size() == 35, "one primary group per word")
 	expect(library.word_groups["圣盾"] == "状态效果" and library.word_groups["残影"] == "职业机制", "state and profession")
-	expect(library.related["行动时"].is_empty() == (game.DB.PRESETS < 26), "no invented action bonuses")
+	expect(library.related["行动时"] == [142,143], "no invented action bonuses")
 	expect(88 in library.related["己方回合结束时"], "phantom expires at end")
 	expect(library.related["被消灭时"].has(91) and library.related["被消灭时"].has(92) and library.related["被消灭时"].size() >= 6, "destruction and soul collectors")
 	expect("机械" not in visible_words and "幻魂" not in visible_words, "units separate from keywords")
@@ -64,7 +64,7 @@ func inspect_library(hud):
 		var seen = library.visible_examples()
 		while library.select("next_examples"):
 			seen.append_array(library.visible_examples())
-		expect((not cards.is_empty() or word == "行动时") and seen == cards, "all related cards reachable: " + word)
+		expect((not cards.is_empty()) and seen == cards, "all related cards reachable: " + word)
 		var sample = library.EXAMPLES[word]
 		expect(hud.bold.get_string_size(sample, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x <= 785, "example fits: " + word)
 		expect(hud.rules.lines(library.meaning(word), 785, 28).size() <= 3, "definition fits: " + word)
@@ -80,10 +80,10 @@ func inspect_library(hud):
 	expect(hud.active_filter() == library.search, "touch opens dictionary")
 	library.search.text = "回影"
 	library.search.text_changed.emit(library.search.text)
-	expect(library.term == "残影" and library.examples().size() == 3 and 75 not in library.examples(), "return alias")
+	expect(library.term == "残影" and library.examples().size() == 4 and 153 in library.examples() and 75 not in library.examples(), "return alias")
 	library.search.text = "留影"
 	library.search.text_changed.emit(library.search.text)
-	expect(library.term == "残影" and 75 in library.examples(), "leave alias")
+	expect(library.term == "残影" and 75 in library.examples() and 153 in library.examples() and 154 not in library.examples(), "leave alias")
 	hud.buttons = {"example_72": box}
 	tap(pos)
 	expect(library.detail == 72, "open related card")
@@ -122,6 +122,18 @@ func inspect_library(hud):
 	hud.buttons = {"tribe_机械": box}
 	tap(pos)
 	expect(library.page == library.UNITS and library.tribe == "机械", "unit list")
+	for tribe in game.DB.TRIBES:
+		library.select("tribe_" + tribe)
+		var displayed = library.visible_units()
+		while library.select("next_units"):
+			var page = library.visible_units()
+			expect(page.size() <= library.UNITS_PER_PAGE, "unit page fits")
+			library.select("example_" + str(page[0]))
+			library.back()
+			expect(library.visible_units() == page, "unit detail preserves page")
+			displayed.append_array(page)
+		expect(displayed == game.DB.TRIBES[tribe] + game.DB.UNIT_LINKS.get(tribe,[]), "all category cards reachable")
+	library.select("tribe_机械")
 	hud.buttons = {"example_50": box}
 	tap(pos)
 	expect(library.detail == 50, "inspect unit")

@@ -78,18 +78,38 @@ func create(k):
 		88:
 			requiem()
 		100:
-			hoop(Vector3.ZERO,.25,.30,.023,[GOLD,SUN],.26)
-			jewelcut(Vector3(.13,.23,0),.19,WHITE,.34)
+			for side in SIDES:
+				var end = Vector3(.23,.26+side*.09,0)
+				bar(Vector3(-.35,-.31,0),end,.025,.023,"a56535")
+				bar(end,Vector3(.33,.29,0),.046,.052,"713621")
+			hoop(Vector3(-.38,-.34,0),.076,.079,.019,[SUN,GOLD])
+			jewelcut(Vector3(.217,.26,.06),.159,STEEL,.11)
+			for j in 3:
+				spike(Vector3(.188,.23,0),Vector3(.04-j*.08,.4-j*.07,0),.021,SUN)
 		101:
 			bomb()
 			for i in 6:
 				jewelcut(Vector3(cos(i*PI/3),sin(i*PI/3),0)*.4,.085,SUN)
 		103:
-			for i in 10:
-				jewelcut(Vector3(sin(i*2.1)*.31,.42-i*.09,0),.12+.03*(i%3),"ae8054")
+			for i in 8:
+				var p = Vector3(.37*cos(i*2.39),.26*sin(i*2.39)-.051,-.07)
+				var size = .059 + .026*(i%3)
+				spike(p,p+Vector3(.12,.23,0),size*.55,SUN)
+				block(p.x,p.y,p.z,size,size*1.29,size,"be8451",i*.43,.33,-.4)
+			for i in 5:
+				block(-.074+.06*sin(i),-.071+.055*cos(i),.047,.216,.193,.178,
+					["805036","c18851","d5a76b","78503a","9e603b"][i],i*.88,.34,-.37)
+			for side in SIDES:
+				spike(Vector3(-.2,-.33,0),Vector3(side*.35,-.27,.06),.06,WHITE)
 		119:
 			for i in 3:
-				hoop(Vector3(0,.18*i-.18,0),.38,.19,.031,[WHITE,SKY],.6)
+				var p = Vector3((i-1)*.26,.22 if i == 1 else .044,.04)
+				hoop(Vector3(p.x,-.25+.041*i,0),.195,.096,.023,[SKY,BLUE],.6)
+				spike(p,p+Vector3(.09,-.33,0),.118,SKY)
+				hoop(p,.095,.109,.036,[SKY,ICE])
+				block(p.x,p.y,.024,.158,.165,.088,NIGHT,.13)
+				for side in SIDES:
+					jewelcut(p+Vector3(side*.035,.02,.085),.034,WHITE,.71)
 		131:
 			scroll(false)
 			jewelcut(Vector3(0,0,.12),.16,"ff3a2b")
@@ -100,8 +120,16 @@ func create(k):
 			for i in 3:
 				spike(Vector3(-.27,-.3,.03),Vector3(.14*i,.43-i*.08,0),.08,SKY)
 		156:
-			moon_fox()
-			hoop(Vector3.ZERO,.4,.41,.023,[SKY,WHITE])
+			hoop(Vector3.ZERO,.36,.37,.023,[SKY,WHITE])
+			for side in SIDES:
+				var a = Vector3(side*.301,-.31,.062)
+				var b = Vector3(side*-.362,.331,.062)
+				bar(a.lerp(b,.19),b,.083,.041,STEEL,-.71,.84)
+				bar(a.lerp(b,.57),b,.048,.046,WHITE,-1.32)
+				bar(a.lerp(b,.16),a.lerp(b,.29),.118,.075,GOLD)
+				bar(a,a.lerp(b,.18),.046,.049,"813c21")
+				jewelcut(a,.057,SUN)
+			glint(Vector3(.012,.051,.13),.11,WHITE)
 		_:
 			push_error("Missing spell sculpture %s" % k)
 			return null

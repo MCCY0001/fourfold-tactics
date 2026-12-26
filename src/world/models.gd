@@ -110,6 +110,8 @@ func actor(u):
 	var original = u
 	if u.k in ExpansionArt.TROOPS or u.get("w",-1) in ExpansionArt.WEAPONS:
 		u = u.duplicate()
+		if u.k in ExpansionArt.TROOPS:
+			u.variant = u.k
 		u.k = ExpansionArt.body(u.k)
 		u.w = ExpansionArt.gear(u.get("w",-1))
 	joints = {}
@@ -153,8 +155,6 @@ func actor(u):
 		var figure = Sculpt.new()
 		figure.name = "Figure"
 		figure.dress(u)
-		if original.k in ExpansionArt.TROOPS:
-			ExpansionArt.dress(figure, original.k)
 		ExpansionArt.embellish_weapon(figure,original.get("w",-1))
 		model.add_child(figure)
 		model.set_meta("sculpt", figure)
@@ -641,7 +641,6 @@ func faction_piece(k, side = 0):
 			Devices.new(self,side).catapult()
 		else:
 			company(base)
-		box(.18,.75,.01*(k%11),.08,.1,.02,team,k*.013)
 		return
 	if k in DB.ARMY:
 		company(k)

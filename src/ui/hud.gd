@@ -1006,7 +1006,9 @@ const FOLIOS = [
 	preload("res://assets/folio15.png"),
 	preload("res://assets/folio16.png"),
 	preload("res://assets/folio17.png"),
-	preload("res://assets/folio18.png")
+	preload("res://assets/folio18.png"),
+	preload("res://assets/folio19.png"),
+	preload("res://assets/folio20.png")
 ]
 var gallery_terms = -1
 var preview_terms = false

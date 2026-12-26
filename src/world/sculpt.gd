@@ -27,6 +27,8 @@ static var libraries = {}
 static var materials = {}
 var joints = {}
 var rig_id = -1
+var variant = -1
+const BOW_SUBSTITUTES = [93, 145, 146, 150]
 var race = -1
 var weapon = -1
 var team = 0
@@ -124,7 +126,8 @@ func dress(u):
 	team = -1 if u.s == 0 else 1
 	var slots = [0, 0, 0, 0, 0, 0]
 	var look = slots
-	var id = "u%d" % rig_id
+	variant = u.get("variant", -1)
+	var id = "v%d" % variant if variant >= 0 else "u%d" % rig_id
 	if rig_id == 12:
 		race = u.race
 		weapon = u.w
@@ -152,6 +155,9 @@ func dress(u):
 			hand = "fist"
 		attach("palm" + s, parts["body." + hand])
 	equip()
+	if variant in BOW_SUBSTITUTES:
+		for label in ["ammo", "string1", "string-1"]:
+			joints[label].hide()
 	bind_pose()
 	idle(0., false)
 
@@ -703,7 +709,7 @@ func set_hands(a, b, draw = 0., after = -1., aim = 0.):
 			shaft.basis *= Basis(Vector3.UP, -PI * .5)
 		shaft.origin += shaft.basis.x * 63. + shaft.basis.z * 9.
 		joints.ammo.transform = shaft
-		joints.ammo.visible = (crossbow or aim > .27) and after < 0.
+		joints.ammo.visible = variant not in BOW_SUBSTITUTES and (crossbow or aim > .27) and after < 0.
 		release = shaft * Vector3(102, 0, 0)
 	if race >= 0:
 		arm(1, a)
@@ -813,6 +819,12 @@ func pole_motion(wind, cut, follow):
 
 func action(rot, wrist, wind, cut, settle, draw, after, face, sample):
 	if rig_id == 6:
+		if not joints.has("grip"):
+			var lunge = Transform3D(Basis.IDENTITY, Vector3(0, 12 * wind - 5 * cut, 41 * cut - 12 * wind))
+			if sample:
+				return to_global(lunge * Vector3(0, 155, 182))
+			joints.skull.transform = lunge
+			return Vector3.ZERO
 		var socket = Vector3(-63, 209, 39)
 		var lance = Basis(Vector3.RIGHT, -.32 * wind + .39 * cut)
 		var swing = Transform3D(lance, socket - lance * socket)
@@ -1080,7 +1092,7 @@ func turn(label, axis, angle, stretch):
 	var rot = AXES.transposed() * Basis(axis, angle) * Basis.from_scale(stretch) * AXES
 	var xf = Transform3D(rot, center - rot * center)
 	joints[label].transform = xf
-	if label == "carry" and rig_id == 6:
+	if label == "carry" and rig_id == 6 and joints.has("grip"):
 		joints.grip.transform = xf
 
 
