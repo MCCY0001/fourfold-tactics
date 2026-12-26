@@ -28,3 +28,4 @@ realm_selection
 forest_rules
 realm_events
 battle_presentation
+weapon_badges

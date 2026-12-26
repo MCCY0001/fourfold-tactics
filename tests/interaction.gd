@@ -81,6 +81,17 @@ func choose_hand():
 	await settle()
 
 
+func finish_for_ui():
+	# Matchmaking is random and the opponent can earn armour or a ward.
+	# Confirm the result state explicitly before inspecting rematch controls.
+	var g = m.g
+	var target = g.heroes[1]
+	g.hit(target.z,target.hp,true)
+	expect(g.winner==0 and target.hp==0,"result fixture reached victory")
+	m.hud.queue_redraw()
+	await process_frame
+
+
 func exercise():
 	OS.set_environment("FJ_TEST", "1")
 	m = load("res://main.tscn").instantiate()
@@ -505,7 +516,7 @@ func exercise():
 	click(m.board_c[deploy_z])
 	await wait_for_action()
 	expect(p.energy == 2 and m.g.units.has(deploy_z) and m.g.units[deploy_z].ap == 0, "deploy")
-	m.g.hit(m.g.heroes[1].z, 30)
+	await finish_for_ui()
 	await settle()
 	expect(m.hud.buttons.has("start"), "result actions visible")
 	click(m.hud.buttons.start.get_center())
@@ -532,7 +543,7 @@ func exercise():
 		expect(m.stage == i and m.scenery not in visited, "expedition stage")
 		visited.append(m.scenery)
 		m._process(m.wait + .01)
-		m.g.hit(m.g.heroes[1].z, 30)
+		await finish_for_ui()
 		await press("start")
 	expect(m.stage == 0, "new campaign")
 	for field in m.g.THEMES.size():

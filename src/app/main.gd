@@ -590,6 +590,9 @@ func start(number = 0, theme_id = -1, opening = false, starter = -1):
 	bodies.clear()
 	floats.clear()
 	hud.vitals.clear()
+	hud.armour_hits.clear()
+	hud.prior_units.clear()
+	hud.gear.reset()
 	hud.bursts.clear()
 	world.show()
 	screen = "battle"
@@ -1058,6 +1061,18 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 	var resources = feedback.snapshot(g) if t != "end" else {}
 	# Capture hand position and movement origin before act removes or moves them.
 	var arrows = hud.indicator.action(hud, t, a, z, choice) if local else []
+	var old_gear = {}
+	var origin = Vector2.ZERO
+	var user_drop = false
+	if t=="card" and a>=0 and a<g.players[g.side].hand.size() and g.players[g.side].hand[a] in DB.WEAPONS:
+		old_gear=g.heroes[g.side].duplicate()
+		origin=hud.card_rect(a).get_center() if local else hud.indicator.FACE.get_center()
+		user_drop=local and deployment.ghost!=null and deployment.ghost.visible and deployment.cell==z
+	hud.prior_units.clear()
+	if t in ["hit","walk","step","return","travel"]:
+		for u in g.units.values():
+			if not g.hidden_at(u.z,0):
+				hud.prior_units[u.id]=u.duplicate()
 	if not g.act(t, a, z, plus, choice, true):
 		if not local:
 			ai_failures += 1
@@ -1072,6 +1087,8 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 	clear_focus()
 	var speed = 0.46 if haste else 1.0
 	wait = (0.21 if local else 0.48) * speed
+	if not old_gear.is_empty() and not g.hidden_at(z,0):
+		hud.gear.change(g.heroes[g.side],old_gear,tick,.82*Model.Sculpt.CATCH*speed,origin,not user_drop)
 	if t=="end" and g.winner>=0:
 		play_events(t,before,speed)
 		return
@@ -2082,6 +2099,7 @@ func cue(task):
 		if e.flag:
 			realm_effect("flag",z)
 		if e.amount:
+			hud.armour_change(e)
 			burst(p+Vector3.UP*.47,"91dfff",6)
 		return
 	if e.t == "exhaustion":
@@ -2091,12 +2109,15 @@ func cue(task):
 	if trace.size() > 96:
 		trace.pop_front()
 	if e.t == "break":
+		hud.gear.fracture(e.id,e.swing.weapon_id,tick,shot_speed)
 		held.erase(e.id)
 		if e.id in bodies and g.units.has(z) and g.units[z].id == e.id:
 			WeaponBreak.begin(self, task)
 		return
 	if e.t == "impact":
 		if e.has("strike"):
+			if e.has("attacker_id") and e.attacker_id in held and held[e.attacker_id].dur!=1:
+				held.erase(e.attacker_id)
 			if e.get("drum",false): realm_effect("drum",e.origin,z)
 			impact.strike(self, task)
 		if e.has("landing"):
@@ -2257,14 +2278,13 @@ func play_events(t, attacker, rate, skip = 0):
 				hit_at = swing.contact
 				queue_cue({"t": "impact", "z": e.z, "strike": swing.style,
 					"weapon": swing.weapon, "actor": swing.k, "tint": swing.tint,
-					"weapon_id":attacker.w, "origin":e.a, "drum":e.drum}, hit_at)
+					"weapon_id":attacker.w, "attacker_id":e.id, "origin":e.a, "drum":e.drum}, hit_at)
 				if e.id in held:
+					hud.gear.swing(attacker,tick,hit_at)
 					if attacker.dur == 1 and g.heroes[attacker.s].w < 0:
 						var snap = hit_at + .066 * rate
 						queue_cue({"t": "break", "z": e.a, "id": e.id, "swing": swing}, snap)
 						wait = maxf(wait, snap + WeaponBreak.DURATION * rate)
-					else:
-						held.erase(e.id)
 			"walk":
 				var dest = e.path.back()
 				var start_at = hit_at + .078 * rate if hit_at > 0 or t == "arrival" else 0.
@@ -2342,7 +2362,9 @@ func play_events(t, attacker, rate, skip = 0):
 				sound.fx("card")
 				var obj = bodies.get(e.get("id", g.units[e.z].id if g.units.has(e.z) else -1))
 				if obj and e.k in DB.WEAPONS:
-					enqueue("equip", obj, 0., .82 * rate, {"hands": previous_hands})
+					var transition=hud.gear.transitions.get(g.heroes[g.side].id,{})
+					var origin=transition.origin if transition.get("fly",false) else Vector2.INF
+					enqueue("equip",obj,0.,.82*rate,{"hands":previous_hands,"origin":origin})
 					wait = maxf(wait, .82 * rate)
 				elif obj:
 					# Reveal the incoming piece as the hero raises a hand. The
@@ -2550,7 +2572,16 @@ func advance_visuals():
 			"disarm":
 				WeaponBreak.sample(f, u)
 			"equip":
-				o.get_child(0).get_child(0).get_meta("sculpt").catch_weapon(u, f.hands)
+				var rig=o.get_child(0).get_child(0).get_meta("sculpt")
+				rig.catch_weapon(u,f.hands)
+				if f.origin!=Vector2.INF and u<rig.CATCH:
+					var grip=rig.joints.grip.global_position
+					var source=Plane(Vector3.UP,grip.y).intersects_ray(cam.project_ray_origin(f.origin),cam.project_ray_normal(f.origin))
+					if source==null: source=grip
+					var k=u/rig.CATCH
+					var shift=(source-grip)*(1.-smoothstep(0.,1.,k))
+					for joint in ["grip","second","string1","string-1","ammo"]:
+						if joint in rig.joints: rig.joints[joint].global_position+=shift
 			"deploy":
 				var growth = lerpf(.01, 1., smoothstep(.04, .59, u))
 				o.get_child(0).scale = Vector3.ONE * board_scale() * growth

@@ -299,28 +299,19 @@ var showing = {}
 var dismissed = {}
 
 
-func weapon_rect(side):
-	return Rect2(22 if side == 0 else 1244, 21, 334, 57)
+var gear = preload("res://src/ui/weapon_badge.gd").new()
 
 
 func equipped(side):
-	var hero = g.heroes[side]
-	return m.held.get(hero.id, hero)
-
-
-func weapon_at(pos):
-	for side in 2:
-		if weapon_rect(side).has_point(pos) and equipped(side).w >= 0:
-			return side
-	return -1
+	return gear.equipped(m,g.heroes[side])
 
 
 func durability(a):
-	return "永久" if a.dur < 0 else "%d/%d" % [a.dur, C[a.w].dur]
+	return "∞" if a.dur < 0 else "%d/%d" % [a.dur, C[a.w].dur]
 
 
 func over_panel(pos):
-	if m.feedback.ResourceArt.contains(pos) or weapon_at(pos) >= 0 or m.history.panel.has_point(pos):
+	if m.feedback.ResourceArt.contains(pos) or m.history.panel.has_point(pos):
 		return true
 	if m.feedback.HEADER.has_point(pos) or m.feedback.DECK_RECT.has_point(pos) or m.feedback.OPTIONS.has_point(pos):
 		return true
@@ -340,14 +331,13 @@ func subject_at(pos):
 	if pos.distance_to(m.feedback.ResourceArt.CENTER) < 54.:
 		var hero = g.heroes[0]
 		return {"z": hero.z, "k": hero.k, "id": hero.id}
-	var side = weapon_at(pos)
-	if side >= 0:
-		return {"weapon": side, "k": equipped(side).w}
 	var i = card_at(pos)
 	if i >= 0:
 		return {"i": i, "k": g.players[0].hand[i]}
 	if over_panel(pos):
 		return {}
+	var weapon = gear.subject(self,pos)
+	if not weapon.is_empty(): return weapon
 	var z = m.cell(pos)
 	if z not in g.units and z in g.traps:
 		return {"z": z, "k": g.traps[z].k}
@@ -389,6 +379,9 @@ func preview_at(pos):
 	if m.feedback.fatigue_active(m) or (not m.feedback.overflow.is_empty() and m.tick < m.feedback.started + m.feedback.deal_time()):
 		return {}
 	if not pinned.is_empty():
+		if pinned.has("id") and m.g.hidden_at(pinned.z,0):
+			dismiss_preview()
+			return {}
 		return pinned
 	if m.touch.active >= 0 or m.handheld:
 		if m.touch.is_holding() and m.touch.subject == subject_at(m.touch.origin):
@@ -408,7 +401,7 @@ func preview_at(pos):
 	if target != hovering:
 		hovering = target
 		hover_since = m.tick
-	if target.has("i") or target.has("weapon") or m.tick - hover_since >= HOVER_DELAY:
+	if target.has("i") or m.tick - hover_since >= HOVER_DELAY:
 		return target
 	return {}
 
@@ -425,6 +418,39 @@ func hero_portrait(unit, rect):
 	draw_texture_rect_region(HERO_ART, rect, hero_region(unit.race))
 
 
+const UnitEffects = preload("res://src/ui/unit_effects.gd")
+var prior_units = {}
+
+
+func inspect_effects(u):
+	var snapshot = u
+	if u.id in prior_units:
+		for task in m.cues:
+			var e=task.event
+			if (e.t in ["armour","hit","heal"] and e.id==u.id) or (e.has("strike") and e.z==u.z):
+				# A push can lead to a second hit on a trap. Reconstruct the
+				# interval between contacts, spending temporary plates first.
+				snapshot=prior_units[u.id].duplicate()
+				var amount=visible_armor(u)
+				snapshot.armor=mini(snapshot.armor,amount)
+				snapshot.plate=amount-snapshot.armor
+				snapshot.hp=visible_life(u)
+				snapshot.z=u.z
+				break
+	var item = null
+	if u.k==12:
+		item=equipped(u.s)
+		snapshot=snapshot.duplicate()
+		snapshot.w=item.w
+		snapshot.dur=item.dur
+		snapshot.blood_bolt=item.get("blood_bolt",-1)
+	var rows = UnitEffects.collect(g,snapshot,snapshot.armor+snapshot.plate)
+	if item and item.w>=0:
+		var info=C[item.w]
+		rows[0].push_front([info.n,info.desc.replace("**",""),"攻击 %d   射程 %d   耐久 %s"%[info.atk,info.r,durability(item)],item.w])
+	return rows
+
+
 func draw_preview():
 	var target = preview_at(mouse)
 	if target != showing:
@@ -438,10 +464,6 @@ func draw_preview():
 	if target.has("id") and (u == null or u.id != target.id):
 		dismiss_preview()
 		return
-	var owner = equipped(target.weapon) if target.has("weapon") else null
-	if owner and owner.w != k:
-		dismiss_preview()
-		return
 	var hero = u != null and k == 12
 	var d = C[k]
 	var tint = (BLUE if u.s == 0 else RED) if u else frame_color(k)
@@ -452,21 +474,18 @@ func draw_preview():
 		caption = D.type_line(k, true)
 		description = D.PHANTOM_RULE
 		story = ""
-	if u:
-		var effects = status_labels(u)
-		if not effects.is_empty():
-			story = "  ·  ".join(effects)
+	var effects = inspect_effects(u) if u else [[],[]]
+	var statuses = not effects[0].is_empty() or not effects[1].is_empty()
 	var terms = k in D.CARD_KEYWORDS and not (u and u.phantom)
 	var shortfall = hand_card and g.side == 0 and d.c > g.players[0].energy
 	var center = Vector2(800, 310)
 	if hand_card:
 		if not m.handheld:
 			center.x = card_rect(target.i).get_center().x
-	elif owner:
-		center.x = 596 if target.weapon == 0 else 1004
 	else:
 		var point = m.board_c[target.z]
 		center.x = clampf(point.x + (298 if point.x < 800 else -298), 244, 1356)
+	if statuses: center.x = 800.
 	var zoom = 1. if m.touch.active >= 0 or not pinned.is_empty() else lerpf(.91, 1., smoothstep(0., .105, m.tick - preview_since))
 	transform_card(center, 0, Vector2.ONE * zoom)
 	draw_texture_rect(shadow_map, Rect2(-316, -395, 632, 806), false, Color("030816ec"))
@@ -479,16 +498,21 @@ func draw_preview():
 		badges(k, face, 1., u)
 	else:
 		full_card(k, face, true, 1., true, u)
-	if caption != "":
+	if u:
+		mid(caption,-202,114,235,17,tint)
+		mid(life_text(u),33,114,166,19,life_color(u))
+	elif caption != "":
 		mid(caption, -209, 114, 418, 18, tint)
 	card_text(description, story, Rect2(-192, 125, 384, 135 if shortfall else 160), 18)
 	if shortfall:
 		mid("还差 %d 点能量" % (d.c - g.players[0].energy), -201, 281, 402, 16, GOLD)
 	transform_card()
+	var left = target.has("z") and m.board_c[target.z].x > center.x
+	if statuses and UnitEffects.draw(self,effects,left):
+		return
 	if terms and (preview_terms or m.tick - preview_since >= rules.DELAY):
 		var panel = Rect2(center - Vector2(210, 298), Vector2(420, 596))
-		var left = target.has("z") and m.board_c[target.z].x > center.x
-		rules.notes(self, k, panel, left)
+		rules.notes(self,k,panel,not left if statuses else left)
 
 
 func menu():
@@ -527,25 +551,6 @@ func battle_header():
 		draw_line(p+d*10.,p+d*14.,color,4.,true)
 
 
-func weapon_panel(side):
-	var a = equipped(side)
-	if a.w < 0:
-		return
-	var r = weapon_rect(side)
-	var hot = r.has_point(mouse) and m.can_inspect()
-	var tint = RED if a.dur == 1 else GOLD
-	var x = r.position.x
-	var y = r.position.y
-	box(r,INK2 if hot else INK,GOLD if hot else EDGE)
-	art(a.w,Rect2(x+9,y+7,43,43))
-	txt(C[a.w].n,x+64,y+36,21,BLUE if side==0 else RED,139)
-	mid("耐久 " + durability(a),x+201,y+33,123,18,tint)
-	if a.dur > 0:
-		var width = 99. / C[a.w].dur
-		for i in C[a.w].dur:
-			draw_rect(Rect2(x+214+i*width,y+41,width-3,4),tint if i<a.dur else Color("465364"))
-
-
 func hover_cell(z):
 	var corners = PackedVector2Array()
 	for d in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1), Vector2(-1, -1)]:
@@ -575,6 +580,18 @@ func ambience():
 				draw_circle(c, 4 - i * .29, Color(color, sin(PI * q)))
 
 
+const FULL_HEALTH = Color("fff8e1")
+const WOUNDED = Color("ff655c")
+
+
+func life_color(u):
+	return WOUNDED if visible_life(u)<g.maxhp(u) else FULL_HEALTH
+
+
+func life_text(u):
+	return "生命 %d / %d" % [visible_life(u),g.maxhp(u)]
+
+
 func visible_life(u):
 	for item in m.cues:
 		var e = item.event
@@ -587,6 +604,7 @@ const RealmMarks = preload("res://src/ui/realm_marks.gd")
 
 
 func grid():
+	gear.begin_layout()
 	m.impact.sparks(self)
 	for effect in m.debris:
 		var t = (m.tick - effect[2]) / effect[3]
@@ -628,15 +646,16 @@ func grid():
 		if z == trap:
 			mid(C[tr.k].n, pt.x - 49, pt.y + 54 if trap in g.units else pt.y + 31, 98, 16, Color.WHITE, true)
 	for u in g.units.values():
-		unit_bar(u, z == u.z or m.focused == u.z)
+		unit_badges(u)
 	for item in m.cues:
 		var ev = item.event
 		if ev.t == "hit" and ev.dead:
-			unit_bar(ev.unit, false)
+			unit_badges(ev.unit)
 	for id in vitals:
 		var v = vitals[id]
 		if v.after == 0 and v.unit.z not in g.units and (m.tick - v.born) < v.speed * .79:
-			unit_bar(v.unit, false)
+			unit_badges(v.unit)
+	gear.draw(self)
 	var events = []
 	if g.side == 0 and m.wait <= 0 and g.winner < 0:
 		if m.casting == "skill" and z in m.aim:
@@ -817,6 +836,8 @@ func battle():
 	ambience()
 	if m.scenic and g.winner < 0:
 		return
+	for id in armour_hits.keys():
+		if m.tick-armour_hits[id].born>.6: armour_hits.erase(id)
 	for id in vitals.keys():
 		if m.tick - vitals[id].born > 1.1:
 			vitals.erase(id)
@@ -831,10 +852,9 @@ func battle():
 		return
 	battle_header()
 	RealmMarks.caption(self)
-	weapon_panel(0)
-	weapon_panel(1)
 	m.feedback.inventory(self)
 	hand()
+	gear.flight(self)
 	var u = g.units.get(m.focused, g.heroes[0])
 	m.feedback.resources(self, u if u.s == 0 else g.heroes[0])
 	if m.pending_ai.is_empty():
@@ -905,7 +925,7 @@ func battle():
 		g.side == 0 and m.wait <= 0 and m.anchor < 0 and g.steps.is_empty(),
 		31
 	)
-	var top = 89 if equipped(0).w >= 0 else 21
+	var top = 21
 	var limit = mini(bottom - 10, 578)
 	if show_skill:
 		skill_description(limit)
@@ -1581,6 +1601,7 @@ func weather(t, biome):
 
 # Combat state settles once. Both the floating and portrait bars use the same timeline.
 var vitals = {}
+var armour_hits = {}
 var bursts = []
 
 
@@ -1626,120 +1647,85 @@ func visible_armor(u):
 	return u.armor+u.plate
 
 
-func unit_bar(u, _selected):
-	if u.s==1 and (m.visible_cover(u) or (m.bodies.has(u.id) and not m.bodies[u.id].visible)): return
+func armour_change(e):
+	armour_hits[e.id] = {"born":m.tick, "speed":.54 if m.haste else 1., "healing":false}
+
+
+# A new contact replaces the previous pose. Only the gem moves. Its numeral
+# is always drawn at the original anchor using the unscaled radius.
+func badge_pose(fx, shield, now):
+	if not fx:
+		return {}
+	var age = (now-fx.born)/fx.speed
+	if age<0. or age>=.43:
+		return {}
+	var ease = 1.-smoothstep(.11,.43,age)
+	var flash = (1.-smoothstep(.02,.105,age))*m.impact.LEVEL[m.profile.flash]
+	var strength = m.impact.LEVEL[m.profile.shake]
+	var shake = Vector2.ZERO
+	var tint = Color("649ecf") if shield else Color("940b2a")
+	var scale0 = 1.+.19*cos(age*TAU*5.6)*exp(-age*7.)*ease
+	if fx.healing:
+		tint = Color("4bcd87")
+		scale0 = 1.+.13*sin(PI*age/.43)
+	else:
+		var wave = age*TAU*10.
+		shake = Vector2(sin(wave),.47*sin(wave*1.5))*2.85*strength*exp(-age*7.)*ease
+	return {"offset":shake,"scale":scale0,"tint":tint.lerp(Color("fff3be"),flash),"mix":ease,"flash":flash}
+
+
+func unit_badges(u):
+	if u.s==1 and (m.visible_cover(u) or (m.bodies.has(u.id) and not m.bodies[u.id].visible)):
+		return
 	var p = m.board_c[u.z]
 	if m.bodies.has(u.id):
-		p = m.cam.unproject_position(m.bodies[u.id].position - Vector3(0, .02, .19))
-	var hero = u.k == 12
+		p = m.cam.unproject_position(m.bodies[u.id].position - Vector3(0,.02,.19))
+	var stride = absf(m.board_c[u.z+1 if u.z%9<8 else u.z-1].x-m.board_c[u.z].x)
+	var radius = clampf(stride*.162,10.,15.)
+	var offset = minf(stride*.5-radius-3.,radius*1.98)
+	var center = (p+Vector2.DOWN*minf(m.tile.y*.32,22.)).round()
+	var right = center+Vector2.RIGHT*offset
+	var left = center+Vector2.LEFT*offset
+	var life = visible_life(u)
 	var armor = visible_armor(u)
-	var stride = absf(m.board_c[u.z+1 if u.z%9<8 else u.z-1].x - m.board_c[u.z].x)
-	var dense = stride < 83.
-	var radius = clampf(stride*.166,10.,15.)
-	var inset = radius*(2 if armor>0 else 1)
-	var w = minf(79. if hero else 61.,maxf(24.,stride-inset-7.))
-	var r = Rect2(roundf(p.x - w*.5 + (0 if armor>0 else -radius*.5)),roundf(p.y + (13 if dense else 20)),w,10. if hero else 8.)
-	if g.units.has(u.z + 9):
-		var rise = (108 if hero or u.k in D.BUILDINGS else 89)*m.zoom
-		if not g.units.has(u.z - 9) and p.y - rise > 103:
-			r.position.y = roundf(p.y - rise)
-		else:
-			r.position.y = roundf(p.y - 7.)
-			r.size.y = 7. if hero else 6.
-	life_bar(u, r, false)
-	if visible_life(u)<=0:
+	var hp = vitals.get(u.id)
+	var shell = armour_hits.get(u.id)
+	var heart_pose = badge_pose(hp,false,m.tick)
+	var shield_pose = badge_pose(shell,true,m.tick)
+	var side = BLUE if u.s==0 else RED
+	if hp:
+		draw_chips(hp,Rect2(right-Vector2.ONE*radius,Vector2.ONE*radius*2.),false,g.maxhp(u))
+	if life<=0 and (not hp or m.tick-hp.born>.14*hp.speed):
 		return
-	var center = r.get_center()
-	var left = Vector2(r.position.x,center.y)
-	if armor>0:
-		medallion("shield",armor,left,radius)
-	medallion("heart",visible_life(u),Vector2(r.end.x,center.y),radius)
+	var show_shield = armor>0 or (not shield_pose.is_empty() and m.tick-shell.born<.13*shell.speed)
+	if life>0:
+		gear.reserve(u,center,right,left,radius,show_shield,u.s==0 and m.visible_cover(u))
+	if not shield_pose.is_empty():
+		var time = (m.tick-shell.born)/shell.speed
+		for i in 6:
+			var dir = Vector2.from_angle(i*TAU/6.+.16)
+			var spark = left + dir*radius*(1.+time*2.7)
+			draw_line(spark,spark+dir*5.,Color("c1f8ff",shield_pose.mix),2.,true)
+	if show_shield:
+		medallion("shield",armor,left,radius,shield_pose,side)
+	if not heart_pose.is_empty():
+		var tint = Color("6bffd2") if hp.healing else Color("ff602e")
+		draw_circle(right,radius*(1.+.62*heart_pose.flash),Color(tint,.27*heart_pose.mix))
+	medallion("heart",life,right,radius,heart_pose,side,life_color(u))
 	if u.s==0 and m.visible_cover(u):
-		var badge = left + Vector2(0,-radius-10. if armor else -12.)
+		var badge = left+Vector2.UP*(radius+10. if show_shield else 0.)
 		draw_circle(badge,10.5,INK)
 		draw_circle(badge,9.,Color("256647"))
 		mid("隐",badge.x-12,badge.y+4.,24,12,Color("ceff9c"),true)
-	if u.s == g.side:
+	if u.s==g.side and life>0:
 		var cap = g.action_cap(u)
-		var gap = minf(10.,w/maxi(1,cap))
+		var gap = minf(8.,(offset-radius*.98)*2./maxi(1,cap))
+		var dot = clampf(gap*.36,1.45,2.85)
 		for i in cap:
-			var px = center.x+(i-(cap-1)*.5)*gap
-			var py = r.end.y+6
+			var at = center+Vector2((i-(cap-1)*.5)*gap,0.)
 			var light = m.feedback.brightness(u.id,i,u.ap,m.tick)
-			draw_rect(Rect2(px-gap*.44,py-2,gap*.88,6),INK)
-			draw_rect(Rect2(px-gap*.35,py-1,gap*.70,4),INK2.lerp(GOLD,light))
-
-
-func life_bar(u, r, large):
-	var cap = g.maxhp(u)
-	var values = Vector2(visible_life(u), visible_life(u))
-	var fx = vitals.get(u.id)
-	var dt = 9.
-	var healing = false
-	if fx != null:
-		dt = (m.tick - fx.born) / fx.speed
-		values = life_sample(fx, m.tick)
-		healing = fx.healing
-	var flash = 1. - smoothstep(.01, .32, dt) if dt >= 0 else 0.
-	var good = Color("66ffab")
-	var hot = Color("ffb047")
-	var pulse = good if healing else hot
-	var dark = Color("150f24")
-	var c = Color("1391ef") if u.s == 0 else Color("e63845")
-	if large:
-		c = Color("cf283f")
-	var gold = u.k == 12
-	var edge = Color("edbc61") if gold else c.lightened(.24)
-	var x = r.position.x
-	var y = r.position.y
-	var w = r.size.x
-	var h = r.size.y
-	var amount = w * clampf(values.x / cap, 0., 1.)
-	var pending = w * clampf(values.y / cap, 0., 1.)
-	if flash > 0.0:
-		for k in 3:
-			draw_rect(r.grow(4 + 3 * k), Color(pulse, flash * .094))
-	draw_rect(r.grow(3. if gold else 2.), dark)
-	draw_rect(r.grow(2. if gold else 1.), edge.lerp(Color.WHITE, flash))
-	draw_rect(r, Color("271a2c"))
-	if pending > amount:
-		draw_rect(Rect2(x, y, pending, h), Color("ffbd4e").lerp(Color("fff9cf"), flash))
-	if amount > 0.:
-		draw_rect(Rect2(x, y, amount, h), c.darkened(.33))
-		draw_rect(Rect2(x, y, amount, h * .76), c.lerp(pulse, .53 * flash))
-		draw_rect(Rect2(x, y, amount, h * .3), c.lightened(.43))
-		if amount > pending:
-			draw_rect(Rect2(x + pending, y, amount - pending, h), good)
-		if dt > 0. and dt < .69:
-			var px = x + (amount if healing else pending)
-			draw_line(Vector2(px, y - 2), Vector2(px, y + h + 2), Color(Color.WHITE, 1. - dt), 3.)
-		if visible_life(u) > 0 and visible_life(u) <= cap * .25:
-			draw_rect(r.grow(1.), Color(RED, .56 + .16 * m.profile.flash * sin(5. * m.tick)), false, 2.)
-	var divs = ceili(cap / 5.) if gold else mini(cap, 8)
-	for j in range(1, divs):
-		draw_line(
-			Vector2(x + roundf(w * j / divs), y),
-			Vector2(x + roundf(w * j / divs), y + h),
-			Color("17192473"),
-			1.5 if large else 1.
-		)
-	if large:
-		var label = str(visible_life(u)) + " / " + str(cap)
-		for d in [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, -1), Vector2(1, 1)]:
-			mid(label, x + d.x, y + 24 + d.y, w, 22, INK, true)
-		mid(label, x, y + 24, w, 22, Color.WHITE, true)
-	elif gold:
-		var p = Vector2(x - 3, y + h * .5)
-		draw_colored_polygon(
-			PackedVector2Array(
-				[p + Vector2(-6, 0), p + Vector2(0, -7), p + Vector2(6, 0), p + Vector2(0, 7)]
-			),
-			GOLD
-		)
-		draw_circle(p, 2.95, c)
-	for burst in bursts:
-		if burst.unit.id == u.id:
-			draw_chips(burst, r, large, cap)
+			draw_circle(at,dot+1.,INK)
+			draw_circle(at,dot,INK2.lerp(GOLD,light))
 
 
 func draw_chips(fx, r, big, cap, globe = false):
@@ -1759,7 +1745,7 @@ func draw_chips(fx, r, big, cap, globe = false):
 		var life = clampf((elapsed - .13 * b) / (.54 + a * .26), 0., 1.)
 		if life <= 0. or life >= 1.:
 			continue
-		var base = r.position + Vector2(r.size.x * lerpf(fx.before, fx.after, a) / cap, r.size.y * .5)
+		var base = r.get_center()+Vector2.from_angle(TAU*a)*r.size.x*.37
 		if globe:
 			var y = m.feedback.ResourceArt.surface(lerpf(fx.before, fx.after, a) / cap)
 			var chord = sqrt(maxf(0., r.size.x * r.size.x * .25 - y * y))
@@ -1849,54 +1835,6 @@ func skill_description(bottom):
 	paragraph(spec.desc,42,top+81,294,19,CREAM,3)
 
 
-func status_labels(u):
-	var ls = []
-	if g.concealed(u):
-		ls.append("草丛隐身 · 贴身可侦察")
-	elif u.z in g.grass and u.k not in D.BUILDINGS:
-		ls.append("出手显形" if u.get("revealed",false) else "已被侦察")
-	if u.phantom:
-		ls.append("幻魂")
-	if u.shield:
-		ls.append("圣盾")
-	if u.curse >= g.turn:
-		ls.append("怨咒 %d" % u.curse_damage)
-	if u.mark >= g.turn:
-		ls.append("标记")
-	if u.rest or u.exhaust:
-		ls.append("休整")
-	if u.soul:
-		ls.append("余魂")
-	if u.armor + u.plate > 0:
-		var expiry = "（临时 %d）" % u.plate if u.plate else ""
-		ls.append("护甲 %d" % (u.armor + u.plate) + expiry)
-	if u.rage:
-		ls.append("狂怒 +%d" % u.rage)
-	if u.boost:
-		ls.append("攻击 +%d" % u.boost)
-	if u.steal:
-		ls.append("汲取 ≤%d" % u.steal)
-	if u.brand:
-		ls.append("烙印 +%d" % u.brand)
-	if u.bonus:
-		ls.append("狂怒战吼 +%d" % u.bonus)
-	if u.salvo:
-		ls.append("可超载")
-	if u.flank:
-		ls.append("镜中伏击")
-	if u.shatter:
-		ls.append("破阵")
-	if u.charge:
-		ls.append("击败目标可移动")
-	if u.slow:
-		ls.append("迟缓 −%d" % u.slow)
-	if u.id in g.realm.halted:
-		ls.append("踏冰 · 本回合停步")
-	if g.can_return(u):
-		ls.append("可返回残影")
-	return ls
-
-
 # A recessed enamel badge, drawn at card size to keep the numerals crisp.
 func emblem(p, r, color):
 	draw_circle(p + Vector2.DOWN * 2., r + 1.6, Color("110818bd"), true, -1, true)
@@ -1908,11 +1846,11 @@ func emblem(p, r, color):
 	draw_arc(p, r - .8, .28, 1.83, 10, Color("b67336"), 1., true)
 
 
-func legend_number(s, p, sz):
+func legend_number(s, p, sz, ink = FULL_HEALTH):
 	var size = bold.get_string_size(str(s), HORIZONTAL_ALIGNMENT_LEFT, -1, sz)
 	var pt = (p + Vector2(-size.x * .5, sz * .355)).round()
-	draw_string_outline(bold, pt, str(s), HORIZONTAL_ALIGNMENT_LEFT, -1, sz, 3, Color("200c20eb"))
-	draw_string(bold, pt, str(s), HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color("fff8e1"))
+	draw_string_outline(bold, pt, str(s), HORIZONTAL_ALIGNMENT_LEFT, -1, sz, 4 if ink==WOUNDED else 3, Color("190613") if ink==WOUNDED else Color("200c20eb"))
+	draw_string(bold, pt, str(s), HORIZONTAL_ALIGNMENT_LEFT, -1, sz, ink)
 
 
 # Medallions use their own coordinates inside both the flying and enlarged card.
@@ -1924,11 +1862,12 @@ func transform_card(pos = Vector2.ZERO, angle = 0., factor = Vector2.ONE):
 	draw_set_transform_matrix(card_transform)
 
 
-func medallion(kind, value, p, r):
+func medallion(kind, value, p, r, pose = {}, rim = Color.TRANSPARENT, ink = FULL_HEALTH):
 	if kind == "":
 		return
 	var scale0 = r / 16.
-	draw_set_transform_matrix(card_transform * Transform2D(0., Vector2.ONE * scale0, 0., p))
+	var size = scale0*pose.get("scale",1.)
+	draw_set_transform_matrix(card_transform * Transform2D(0.,Vector2.ONE*size,0.,p+pose.get("offset",Vector2.ZERO)))
 	var body = []
 	match kind:
 		"buff":
@@ -2012,11 +1951,19 @@ func medallion(kind, value, p, r):
 				"heal": "149967"
 			}[kind]
 		)
+		if ink==WOUNDED:
+			col = Color("75122d")
+		if not pose.is_empty():
+			col = col.lerp(pose.tint,pose.mix)
 		for j in range(0, body.size(), 2):
 			pts.append(Vector2(body[j], body[j + 1]))
 		draw_colored_polygon(pts, col.darkened(.28))
 		pts.append(pts[0])
-		draw_polyline(pts, Color("4b1a14"), 4., true)
+		if rim.a>0.:
+			draw_polyline(pts,INK,5.4,true)
+			draw_polyline(pts,rim.lightened(.18),3.6,true)
+		else:
+			draw_polyline(pts, Color("4b1a14"), 4., true)
 		draw_polyline(pts, Color("ffdc8e"), 1.55, true)
 		for j in pts.size() - 1:
 			draw_colored_polygon(
@@ -2049,7 +1996,7 @@ func medallion(kind, value, p, r):
 		emblem(Vector2.ZERO, 14, Color("19489b"))
 	draw_set_transform_matrix(card_transform)
 	var sz = roundi((18 if str(value).length() == 1 else 14) * scale0)
-	legend_number(value, p, maxi(12, sz))
+	legend_number(value, p, maxi(12, sz),ink)
 
 
 func profession_crest(race, pos, width, fade = 1.):

@@ -307,6 +307,14 @@ func unit_gestures():
 	expect(hero.z==38 and hero.ap==2,"one swipe one move")
 	game._process(game.wait+.01)
 	var hp = target.hp
+	target.hp-=1
+	finger(c,true)
+	game.touch.started_ms-=game.touch.HOLD_MS+1
+	var peek=game.hud.preview_at(c)
+	expect(peek.get("id")==target.id and game.hud.life_text(target)=="生命 %d / %d"%[hp-1,hp],"held enemy live health")
+	finger(c,false)
+	expect(game.hud.preview_at(c).is_empty() and target.hp==hp-1 and hero.ap==2,"health inspection does not attack")
+	hp=target.hp
 	finger(b,true)
 	drag(c)
 	finger(c,false)
@@ -410,10 +418,11 @@ func run():
 	expect(game.g.heroes[0].w == 0 and p.energy == 4, "equip")
 	game._process(game.wait + .01)
 	game.g.heroes[0].ap = 2 # enough to walk and strike
-	var slot = hud.weapon_rect(0).get_center()
+	var slot = game.board_c[37]
 	finger(slot, true)
 	game.touch.started_ms -= game.touch.HOLD_MS + 1
-	expect(hud.preview_at(slot) == {"weapon": 0, "k": 0}, "hold equipped weapon")
+	expect(hud.preview_at(slot).get("id")==game.g.heroes[0].id and hud.inspect_effects(game.g.heroes[0])[0][0][3]==0,"hold armed hero")
+	expect(hud.subject_at(Vector2(55,45)).is_empty(),"old weapon panel does not intercept")
 	finger(slot, false)
 	tap(game.board_c[37])
 	tap(game.board_c[28])

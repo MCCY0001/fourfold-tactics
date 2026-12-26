@@ -20,6 +20,162 @@ func advance(dt):
 	m.advance_visuals()
 
 
+func badge_contacts():
+	m.start(921,6)
+	var g=m.g
+	var h=m.hud
+	var foe=g.spawn(4,1,g.heroes[0].z+1)
+	foe.armor=2
+	m.sync()
+	m.command("hit",g.heroes[0].z,foe.z)
+	var pending=m.cues.filter(func(task): return task.event.t=="armour")
+	expect(pending.size()==1 and h.armour_hits.is_empty() and h.visible_armor(foe)==2,"no early shield pulse")
+	var before=h.inspect_effects(foe)[0]
+	expect(before.size()==1 and before[0][0]=="护甲" and before[0][1].contains("2 点"),"permanent armour remains permanent until contact")
+	advance(pending[0].time-m.tick+.001)
+	expect(h.armour_hits.has(foe.id) and not h.vitals.has(foe.id) and h.visible_armor(foe)==1,"shield only")
+	m.queue_cue({"t":"hit","id":foe.id,"before":foe.hp,"z":foe.z},.16)
+	var interval=h.inspect_effects(foe)[0]
+	expect(interval.size()==1 and interval[0][0]=="护甲" and interval[0][1].contains("1 点"),"second contact cannot restore spent armour")
+	m.cues.pop_back()
+	g.events.clear()
+	g.hit(foe.z,3)
+	m.play_events("arrival",{},1.)
+	advance(.01)
+	var state=h.vitals[foe.id]
+	expect(h.armour_hits[foe.id].born==state.born and state.before-state.after==2 and foe.armor==0,"armour breaks before health")
+	var hit=h.badge_pose(state,false,state.born)
+	var red=h.badge_pose(state,false,state.born+.14*state.speed)
+	expect(hit.scale>1. and hit.tint.g>red.tint.g and red.tint.r>red.tint.g,"bright then deep red")
+	expect(h.badge_pose(state,false,state.born-.01).is_empty() and h.badge_pose(state,false,state.born+.46).is_empty(),"pose returns to rest")
+	advance(.035)
+	g.events.clear()
+	g.hit(foe.z,1)
+	m.play_events("arrival",{},1.)
+	advance(.01)
+	var second=h.vitals[foe.id]
+	expect(second.born>state.born and h.badge_pose(second,false,m.tick).offset.is_zero_approx(),"second contact resets displacement")
+	for i in 42:
+		var pose=h.badge_pose(second,false,m.tick+i*.01*second.speed)
+		expect(pose.offset.length()<3.3 and pose.scale<=1.2,"bounded spring")
+	m.profile.shake=0
+	m.profile.flash=0
+	var calm=h.badge_pose(second,false,m.tick+.02)
+	expect(calm.offset.is_zero_approx() and calm.flash==0.,"reduced feedback settings")
+	m.start(922,0)
+	expect(h.armour_hits.is_empty() and h.vitals.is_empty(),"badge state reset")
+	g.grass=[29,51]
+	var hidden=g.spawn(4,1,29)
+	hidden.plate=1
+	m.sync()
+	g.hit(29,2)
+	m.play_events("arrival",{},1.)
+	advance(.01)
+	expect(h.armour_hits.is_empty() and h.vitals.is_empty() and not m.bodies[hidden.id].visible,"no hidden feedback")
+
+
+func life_numbers():
+	m.start(491,0)
+	var h=m.hud
+	var g=m.g
+	var hero=g.heroes[0]
+	g.health_cap=32
+	expect(h.life_color(hero)==h.WOUNDED and h.life_text(hero)=="生命 30 / 32","live hero maximum")
+	g.health_cap=30
+	expect(h.life_color(hero)==h.FULL_HEALTH and h.life_text(hero)=="生命 30 / 30","cap restored")
+	for k in [4,11]:
+		var u=g.spawn(k,0,29)
+		m.sync()
+		var cap=g.maxhp(u)
+		g.events.clear()
+		g.hit(29,2)
+		m.queue_cue(g.events.back(),.14)
+		expect(h.life_color(u)==h.FULL_HEALTH and h.life_text(u)=="生命 %d / %d"%[cap,cap],"before contact")
+		advance(.15)
+		expect(h.life_color(u)==h.WOUNDED and h.life_text(u)=="生命 %d / %d"%[cap-2,cap],"red on contact")
+		g.heal(u,1)
+		h.life_change(g.events.back(),0.)
+		advance(.6)
+		expect(h.life_color(u)==h.WOUNDED,"partial heal remains red")
+		g.heal(u,1)
+		h.life_change(g.events.back(),0.)
+		expect(h.life_color(u)==h.FULL_HEALTH,"full heal immediate")
+		g.units.erase(29)
+	var ghost=g.spawn(4,0,30)
+	ghost.phantom=true
+	ghost.hp=1
+	m.sync()
+	expect(h.life_text(ghost)=="生命 1 / 2" and h.life_color(ghost)==h.WOUNDED,"phantom maximum")
+
+
+func statuses():
+	m.start(491,0)
+	var g=m.g
+	var h=m.hud
+	var effects=h.UnitEffects
+	var hero=g.heroes[0]
+	var ally=g.spawn(4,0,39)
+	m.sync()
+	var where = m.board_c[39]
+	m.handheld=false
+	m.feedback.settle()
+	m.tick+=3.
+	h.dismiss_preview()
+	hero.plate=3
+	hero.armor=2
+	hero.mark=g.turn+2
+	hero.shield=true
+	hero.rage=2
+	g.apply_curse(hero,3)
+	g.apply_curse(hero,1)
+	hero.slow=2
+	var start = effects.collect(g,hero,h.visible_armor(hero))
+	expect(start[0].size()==4 and start[1].size()==3,"grouped on current state")
+	expect(start[0][1][1].contains("3 点") and start[0][2][1].contains("2 点"),"temporary and permanent separated")
+	expect(start[1][2][1].contains("3 点") and start[1][2][2].contains("剩 2 回合"),"stronger curse retained")
+	expect(start[1][1][2].contains("剩 3 回合"),"mark includes current turn")
+	expect(h.preview_at(where).is_empty(),"hover delay")
+	advance(h.HOVER_DELAY+.01)
+	expect(h.preview_at(where).get("id")==ally.id and h.life_text(ally)=="生命 7 / 7","hover identifies live unit")
+	g.hit(hero.z,1)
+	var after=effects.collect(g,hero,5)
+	expect(after[0].size()==3 and after[0][0][0]=="临时护甲","shield consumed before defence")
+	g.act("end")
+	var second=effects.collect(g,hero,5)
+	expect(second[1][1][2].contains("剩 2 回合") and second[1][2][2].contains("本回合结束"),"turn countdown")
+	g.apply_curse(hero,4)
+	g.act("end")
+	var third=effects.collect(g,hero,h.visible_armor(hero))
+	expect(hero.plate==0 and hero.slow==0 and third[0].size()==2,"temporary mitigation and slow expire")
+	expect(third[1].size()==2 and third[1][1][1].contains("4 点"),"curse duration refreshed")
+	g.act("end")
+	expect(effects.collect(g,hero,hero.armor)[1].is_empty(),"expired effects omitted")
+	var victim=g.spawn(4,0,42)
+	victim.mark=g.turn+2
+	g.heroes[1].ap=1
+	g.apply_curse(g.heroes[1],2)
+	expect(g.act("hit",43,42) and victim.mark<0 and g.heroes[1].curse<0,"consumption on hit")
+	expect(effects.collect(g,victim,0)[1].is_empty() and effects.collect(g,g.heroes[1],0)[1].is_empty(),"removed effects disappear")
+	var foe=g.spawn(5,1,29)
+	m.sync()
+	h.pinned={"z":29,"k":5,"id":foe.id}
+	g.grass=[29,51]
+	expect(h.preview_at(m.board_c[29]).is_empty() and effects.collect(g,foe,0)==[[],[]],"concealment invalidates inspection")
+	g.grass=[]
+	for attr in ["shield","bonus","brand","boost","rage","plate","flank","charge","steal","salvo","shatter","slow","rest"]:
+		ally[attr]=1
+	ally.shield=true
+	ally.mark=g.turn+2
+	g.apply_curse(ally,3)
+	var many=effects.collect(g,ally,1)
+	expect(many[0].size()+many[1].size()>effects.MAX_ROWS,"multi-column presentation")
+	for group in many:
+		for row in group:
+			var width=h.bold.get_string_size(row[0],HORIZONTAL_ALIGNMENT_LEFT,-1,19).x
+			width+=h.bold.get_string_size(row[2],HORIZONTAL_ALIGNMENT_LEFT,-1,16).x
+			expect(width<effects.WIDTH-46 and not row[1].is_empty(),"full effect and duration fit")
+
+
 func run_cases():
 	OS.set_environment("FJ_TEST", "1")
 	m = load("res://main.tscn").instantiate()
@@ -81,5 +237,8 @@ func run_cases():
 	expect(guard.z not in g.units and h.vitals[guard.id].after == 0, "death tail")
 	m.start(83, 3)
 	expect(h.vitals.is_empty() and h.bursts.is_empty(), "restart")
+	badge_contacts()
+	life_numbers()
+	statuses()
 	print("VITALS_OK ", n)
 	quit()
