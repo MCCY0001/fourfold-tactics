@@ -198,7 +198,13 @@ func check_auto_attacks():
 		if z != 43:
 			g.spawn(4, 1, z)
 		m.select_unit(38)
-		if u.ap >= 2:
+		if k==137:
+			check(z in m.marks and not m.approaches.has(z) and g.formed(u), "squire formation already in range")
+			g.units.erase(37)
+			m.select_unit(38)
+			check(m.approaches.get(z)==39 and z in m.marks, "squire after leaving formation")
+			g.units[37]=g.heroes[0]
+		elif u.ap >= 2:
 			check(m.approaches.get(z) == 39 and z in m.marks, "army step into range " + str(k))
 			var preview = g.simulate("hit", 38, z, false, -1, 39)
 			check(preview.size() >= 2 and preview[0].t == "walk" and u.used == 0, "army preview " + str(k))

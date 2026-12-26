@@ -834,9 +834,14 @@ func battle():
 					btn("accept_picks", Rect2(22,bottom,209,56),label,true,true,20)
 		if m.chosen < 0 and m.focused in g.units and g.units[m.focused].s==0:
 			var actor = g.units[m.focused]
+			var row = 0
 			for n in g.attack_options(actor):
-				var pos = Vector2(1314,492) if actor.k==111 else m.board_c[n]+Vector2(-57,-18)
-				var caption = "耗 2 甲增伤" if actor.k==111 else "拆陷阱增伤"
+				var pos = Vector2(1328,491+row*48)
+				row += 1
+				var dirs = {-9:"上",9:"下",-1:"左",1:"右"}
+				var caption = "耗 2 甲增伤" if actor.k==111 else "拆%s陷阱 +2" % dirs[n-actor.z]
+				if m.attack_payment==n and actor.k==151:
+					draw_circle(m.board_c[n],27.,GOLD,false,3.,true)
 				btn("attack_pay_"+str(n),Rect2(pos,Vector2(136 if actor.k==111 else 114,44)),caption,m.attack_payment==n,true,17)
 		if not m.special_shots.is_empty() or m.enhanced:
 			special_actions()
@@ -999,7 +1004,9 @@ const FOLIOS = [
 	preload("res://assets/folio13.png"),
 	preload("res://assets/folio14.png"),
 	preload("res://assets/folio15.png"),
-	preload("res://assets/folio16.png")
+	preload("res://assets/folio16.png"),
+	preload("res://assets/folio17.png"),
+	preload("res://assets/folio18.png")
 ]
 var gallery_terms = -1
 var preview_terms = false

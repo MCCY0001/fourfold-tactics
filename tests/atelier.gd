@@ -36,8 +36,8 @@ func run():
 	m.quiet = true
 	var h = m.hud
 	var q = h.gallery_filter
-	var curve = [14, 32, 39, 26, 14, 7, 3, 1]
-	check(q.cards(0).size() == 136, "all cards")
+	var curve = [16, 36, 41, 28, 18, 9, 3, 1]
+	check(q.cards(0).size() == 152, "all cards")
 	for i in range(1,D.MAX_COST+1):
 		q.handle("cost_" + str(i))
 		check(q.cards(0).size() == curve[i-1], "cost " + str(i))

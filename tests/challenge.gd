@@ -130,7 +130,7 @@ func timings():
 func _init():
 	protection()
 	timings()
-	check(D.LIST.size() == 136 and D.PRESETS == 24, "catalogue")
+	check(D.LIST.size() == 152 and D.PRESETS == 26, "catalogue")
 	for s in 8:
 		check(D.LIST.filter(func(k): return D.allowed(k, s)).size() == (63 if D.ROUTES[s].size() == 3 else 55), "race")
 	for j in D.PRESETS:

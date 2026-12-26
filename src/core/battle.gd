@@ -285,6 +285,16 @@ func fatigue_loss():
 # resolving it. Neither previews nor rejected commands change live state.
 func begin_action(u):
 	if u.acted_turn != turn:
+		if DB.unit_type(u.k,u.phantom)=="人类":
+			for a in units.values():
+				if a.s!=u.s or a.id==u.id: continue
+				if a.k==142 and not a.proc and dist(a.z,u.z)<=2:
+					a.proc = true
+					active_structures[a.id] = true
+					u.plate += 2
+			if u.k==143 and human_moved:
+				u.shield = true
+			human_moved = true
 		u.acted_turn = turn
 		first_action.emit(u)
 
@@ -482,7 +492,8 @@ func strikes(u):
 			continue
 		if u.w == 17 and u.z % 9 != v.z % 9 and int(u.z / 9) != int(v.z / 9):
 			continue
-		if v.s != u.s and dist(u.z, v.z) <= weapon(u).r:
+		var reach = 2 if u.k==137 and formed(u) else weapon(u).r
+		if v.s != u.s and dist(u.z, v.z) <= reach:
 			out.append(v.z)
 	return out
 
@@ -882,6 +893,7 @@ var ice = {}
 var steps = {}
 var paid = false
 var drained = false
+var human_moved = false
 var turn = 0
 var fallen = [-10, -10]
 const FLY = [7, 61, 82, 97, 124, 167, 168]
@@ -939,6 +951,7 @@ func field_start(s):
 	turn += 1
 	paid = false
 	drained = false
+	human_moved = false
 	steps.clear()
 	for z in ice.keys():
 		if ice[z].until < turn:
@@ -1030,6 +1043,7 @@ func move_to(u, z, route, forced = false, returning = false):
 	events.append({"t": "walk", "id": u.id, "path": route})
 	if z in traps and traps[z].s != u.s:
 		var k = traps[z].k
+		events.back().triggered = k
 		traps.erase(z)
 		if k == 14:
 			u.ap = 0
@@ -1214,7 +1228,7 @@ func offer_walk(u, why = "移动", dest = -1):
 		return
 	for n in adj(u.z):
 		if (dest == -1 or n == dest) and free_cell(n):
-			if why == "游射" and u.k not in [55, 58]:
+			if why == "游射" and u.k not in [55,58,148] and u.w!=147:
 				signal_neighbor(u, 56)
 			if n in steps and steps[n][0] != u.z:
 				var group = steps[n]
@@ -1300,6 +1314,10 @@ func extra_attack(u, v):
 			b += 2
 		if u.k == 95 and v.hp == maxhp(v):
 			b += 1
+	if u.k==138 and formed(u): b+=2
+	if u.k==140 and u.shield: b+=2
+	if u.k==145 and v.mark>=turn: b+=2
+	if u.k==148 and adj(u.z).any(func(n): return n in units and units[n].s!=side and units[n].k in DB.ARMY): b+=1
 	if u.w == 122 and u.get("blood_bolt",-1)==turn: b += 2
 	if u.k == 132 and u.hp<=4: b += 1
 	if u.k == 133 and v.k in DB.ARMY and far(u): b += 2
@@ -1332,7 +1350,7 @@ func fight(u, v, plus, choice = -1):
 	var knock = plus and u.k in [80, 82] and v.k not in DB.BUILDINGS and can_push(u.z, z)
 	var splash = armed and u.salvo and beside(u, true)
 	var marked = v.mark >= turn
-	var skater = u.k in [55, 58] or neighbors(u, 56)
+	var skater = u.w==147 or u.k in [55,58,148] or neighbors(u, 56)
 	var pincer = flank(u, v)
 	var steal = u.steal
 	var drain = null
@@ -1351,6 +1369,9 @@ func fight(u, v, plus, choice = -1):
 	var was_loaded = u.soul and u.k in [84,87,114]
 	var hits = damage_preview(u, z)
 	hits[z] += 2 if armed else 0
+	if choice!=-1 and u.k==151:
+		traps.erase(choice)
+		hits[z]+=2
 	if choice != -1 and u.k == 111:
 		pay_armor(u,2)
 		hits[z] += 2
@@ -1367,7 +1388,7 @@ func fight(u, v, plus, choice = -1):
 	u.spent += 1
 	if u.k not in DB.BUILDINGS:
 		signal_neighbor(u, 26)
-	events.append({"t": "swing", "id": u.id, "a": u.z, "z": z, "r": weapon(u).r})
+	events.append({"t": "swing", "id": u.id, "a": u.z, "z": z, "r": 2 if u.k==137 and formed(u) else weapon(u).r})
 	if armed:
 		u.rest = true
 		u.overloaded = turn
@@ -1796,6 +1817,7 @@ func preview_copy():
 	test.turn = turn
 	test.paid = paid
 	test.drained = drained
+	test.human_moved = human_moved
 	test.serial = serial
 	test.side = side
 	test.fallen = fallen.duplicate()
@@ -1832,6 +1854,8 @@ func expansion_targets(k, s):
 			continue
 		var v = units.get(z)
 		match k:
+			144:
+				if ready_kind(v,s,"人类"): out.append(z)
 			131:
 				if v and v.s == s and v.k in DB.ARMY and v.hp>=2:
 					out.append(z)
@@ -1848,6 +1872,10 @@ func expansion_targets(k, s):
 
 func expansion_spell(k, z, choice):
 	match k:
+		144:
+			var group = [z]+selected_cells(choice)
+			for n in group:
+				units[n].boost = maxi(units[n].boost,2 if group.size()==3 else 1)
 		131:
 			var a = units[z]
 			var hp = a.hp
@@ -1896,6 +1924,20 @@ func options_for(k, z, picks):
 	if picks.size() >= pick_limit(k):
 		return cells
 	match k:
+		139,141,146,152:
+			for a in units.values():
+				var d = dist(z,a.z)
+				if d==0: continue
+				if k==139 and d==1 and a.s==side and a.k not in DB.BUILDINGS and a.hp<maxhp(a): cells.append(a.z)
+				if k==141 and d<=2 and a.s==side and DB.unit_type(a.k,a.phantom)=="人类":
+					if adj(a.z).any(func(pos): return pos!=z and free_cell(pos)): cells.append(a.z)
+				if k==146 and d<=3 and a.s!=side: cells.append(a.z)
+				if k==152 and d<=2 and ready_kind(a,side,"野兽"): cells.append(a.z)
+		144:
+			cells = expansion_targets(k,side).filter(func(n): return n!=z)
+		150:
+			for n in 81:
+				if n!=z and dist(n,z)<=2 and free_cell(n) and n not in traps: cells.append(n)
 		127,128:
 			var enemies = units.values().filter(func(a): return a.s!=side and a.k in DB.ARMY and dist(a.z,z)<=2)
 			if picks.is_empty():
@@ -1967,6 +2009,20 @@ func expansion_entry(u, choice):
 	var z = u.z
 	var n = picks[0] if not picks.is_empty() else -1
 	match u.k:
+		139:
+			var options = options_for(139,z,[])
+			if n>=0 or not options.is_empty(): heal(units[n if n>=0 else options[0]],2)
+		140:
+			u.shield = true
+		141:
+			if n>=0: offer_walk(units[n],"调位")
+		146:
+			if n>=0: units[n].mark = turn+2
+		150:
+			if n>=0: traps[n] = {"s":side,"k":13}
+		152:
+			var boosted = traps.keys().any(func(pos): return traps[pos].s==side and dist(pos,z)<=2)
+			for pos in picks: units[pos].boost = maxi(units[pos].boost,2 if boosted else 1)
 		127,128:
 			if n>=0: hit(n,units[n].hp,true,"献祭")
 			if u.k==127 and n>=0 and picks[1] in units:
@@ -2003,6 +2059,8 @@ func expansion_entry(u, choice):
 
 
 func on_destroyed(v):
+	if v.k==149 and free_cell(v.z) and v.z not in traps:
+		traps[v.z] = {"s":v.s,"k":14}
 	if v.k==125:
 		strike_neighbors(v,2)
 	for n in adj(v.z):
@@ -2035,6 +2093,10 @@ func expansion_score(k,z):
 				var v = units[n]
 				var loss = damage_after_defence(v,damage[n])
 				value += (mini(loss,v.hp)*16 + (50 if loss >= v.hp else 0)) * (-1 if v.s == side else 1)
+		144:
+			value = 46*mini(3,expansion_targets(k,side).size())
+		139,146,152:
+			value += 13*mini(2,options_for(k,z,[]).size())
 		131:
 			value = 86 if not strikes(units[z]).is_empty() and damage_after_defence(units[z],1)>0 else 0
 		127,128,129:
@@ -2051,6 +2113,8 @@ func expansion_score(k,z):
 
 
 func attack_options(u):
+	if u.k==151:
+		return adj(u.z).filter(func(n): return n in traps and traps[n].s==u.s)
 	if u.k == 111 and u.armor+u.plate>=2:
 		return [u.z]
 	return []
@@ -2144,3 +2208,11 @@ func far(u):
 
 func outpost_orcs(exclude = -1):
 	return units.values().filter(func(a): return a.s==side and a.id!=exclude and DB.unit_type(a.k)=="兽人" and far(a))
+
+
+func ready_kind(a,s,kind):
+	return a and a.s==s and DB.unit_type(a.k,a.phantom)==kind and a.ap>0 and not a.exhaust and a.used < (2 if a.k==123 else 1)
+
+
+func formed(u):
+	return adj(u.z).any(func(n): return n in units and units[n].s==u.s and units[n].id!=u.id and units[n].k not in DB.BUILDINGS)

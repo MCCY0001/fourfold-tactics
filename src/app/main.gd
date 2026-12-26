@@ -778,6 +778,11 @@ func board_scale():
 
 
 func sync(keep = -1):
+	for z in mechanisms.keys():
+		var saved = mechanisms[z]
+		if z not in g.traps or saved.get_meta("k")!=g.traps[z].k or saved.get_meta("side",-1)!=g.traps[z].s:
+			saved.queue_free()
+			mechanisms.erase(z)
 	for z in g.traps:
 		if z not in mechanisms:
 			var t = g.traps[z]
@@ -786,6 +791,7 @@ func sync(keep = -1):
 			mesh.position = point(z) - Vector3(0, 0, .16)
 			mesh.scale = Vector3.ONE * spacing.x * .92
 			mesh.set_meta("k", t.k)
+			mesh.set_meta("side", t.s)
 			mechanisms[z] = mesh
 	for u in g.units.values():
 		if u.id == keep and bodies.has(keep):
@@ -1597,7 +1603,7 @@ func prepare_strike(e, unit, rate):
 	var w = Motion.ARMAMENT.get(k, Model.ExpansionArt.gear(unit.w))
 	var style = Motion.family(k, w)
 	var siege = style == "siege"
-	var ranged = siege or (e.r > 1 and style != "lance")
+	var ranged = siege or (e.r > 1 and (style != "lance" or unit.k==148))
 	var beats = Motion.timing(style, w)
 	# Make the ballista wind-up readable before the string releases.
 	var aim_time = .34 if k == 10 else (.31 if siege else beats.x)
@@ -1853,6 +1859,13 @@ func play_events(t, attacker, rate, skip = 0):
 		keep = attacker.id
 		if attacker.w >= 0:
 			held[keep] = attacker
+	var triggered = {}
+	for event in g.events.slice(skip):
+		if event.t=="walk" and event.has("triggered"):
+			var dest = event.path.back()
+			if dest in mechanisms:
+				triggered[dest] = mechanisms[dest]
+				mechanisms.erase(dest)
 	sync(keep)
 	for i in range(skip, g.events.size()):
 		var e = g.events[i]
@@ -1911,9 +1924,9 @@ func play_events(t, attacker, rate, skip = 0):
 					mesh.position.y = 0.
 				wait = maxf(wait, start_at + length + .012 * rate)
 				hit_at = start_at + itinerary.get("arrival", length)
-				if dest in mechanisms and dest not in g.traps:
-					var obj = mechanisms[dest]
-					mechanisms.erase(dest)
+				if dest in triggered:
+					var obj = triggered[dest]
+					triggered.erase(dest)
 					retired.append(obj)
 					enqueue(
 						"trigger", obj, hit_at, .274 * rate, {"trap": obj.get_meta("k"), "base": obj.scale}
