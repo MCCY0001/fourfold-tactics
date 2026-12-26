@@ -80,11 +80,13 @@ main{border:4px double #b6864d;border-radius:12px}
 #mana{display:flex;gap:9px;align-items:center;margin:10px 0 18px;color:var(--gold);flex-wrap:wrap}
 #mana button{font-weight:bold;width:42px;height:42px;padding:0;border-radius:50%;border:2px solid #dab073;background:linear-gradient(#316baf,#112447)}
 #mana button[aria-pressed=true]{color:#29140b;background:linear-gradient(#ffedb0,#eca741);box-shadow:0 0 12px #ffca6470}
+#tryDecks{display:block;padding:8px 4%;color:#ffd989;cursor:pointer}#trial{width:18px;height:18px;margin-right:.6em;vertical-align:middle;accent-color:#f7ce79}
 </style>
 <main>
 <header><div><h1>方境战纪 · 卡牌图鉴</h1><p>@TOTAL@ 种卡牌　/　8 个职业　/　10 种单位类别　/　@SETS@ 套预设</p></div><input id="query" type="search" placeholder="查找牌名、职业、类别或效果" aria-label="搜索"></header>
 <nav><select id="race" aria-label="职业"><option value="-2">全部职业</option><option value="-1">通用牌</option></select><select id="unit" aria-label="单位类别"><option value="">单位类别</option></select><select id="level" aria-label="稀有度"><option value="-1">全部稀有度</option></select><select id="deck" aria-label="牌组"><option value="-1">全部牌组</option></select><button id="clear">重置</button><span id="counts"></span></nav>
 <div id="mana" role="group" aria-label="费用多选">费用</div>
+<label id="tryDecks"><input id="trial" type="checkbox">试用新版职业配方</label>
 <div id="rule" hidden></div>
 <div class="wrap"><section aria-label="卡牌"></section><aside></aside></div>
 <footer>右上角有盾徽的是职业牌，通用牌没有盾徽。按单位类别筛选，只列出该类士兵。选择预设可查看构成和每张牌的数量。「王者之刃」按所选英雄携带本族武器，默认使用人族。英雄技能独立于牌组。<br>每套 20 张。传奇和荣耀同名各限 1 张，其他稀有度同名各限 2 张。悬停或点选卡牌可查看效果与词义。四邻仅含上下左右四格。</footer>
@@ -128,7 +130,7 @@ function face(k,big=false,qty=0){
  return '<div class="face r'+d.rank+'" style="--color:'+color[d.rank]+'"><div class="art a'+(Math.floor(t/8))+'" style="background-position:'+(j%4*100/3)+'% '+(Math.floor(j/4)*100/(n-1))+'%"></div><i></i>'+crest+'<b>'+d.c+'</b><strong>'+d.n+(qty?' ×'+qty:'')+'</strong><em>'+grades[d.rank]+' · '+cats[groups.findIndex(a=>a.includes(k))]+'</em>'+symbols(d)+'<div class="spark">'+particles+'</div></div>'
 }
 function counts(j,r){
- const a=presets[j].counts.slice()
+ const a=activeDeck(j).counts.slice()
  if(j===0){a[0]--;a[33+Math.max(r,0)]++}
  return a
 }
@@ -159,6 +161,8 @@ function detail(key,open=false,inspect=false){
  $('#close').onclick=()=>{hideNotes();pane.classList.remove('open')}
  document.querySelectorAll('.item').forEach(el=>el.classList.toggle('active',+el.dataset.id===key))
 }
+function activeDeck(j){return j>=4 && $('#trial').checked?presets[j].trial:presets[j]}
+$('#trial').onchange=render
 function render(){
  let j=+deck.value,r=+race.value,l=+group.value,q=search.value.trim(),list=j<0?null:counts(j,r)
  document.querySelectorAll('#mana button').forEach((b,i)=>b.setAttribute('aria-pressed',prices.has(i+1)))
@@ -178,7 +182,7 @@ function render(){
  $('#counts').textContent=ids.length+' 种'+(list?' · '+ids.reduce((n,k)=>n+list[k],0)+' 张':'')
  document.querySelectorAll('.tab').forEach((b,i)=>b.setAttribute('aria-pressed',cat===i))
  if(j>=4)r=presets[j].race
- $('#rule').hidden=r<0;$('#rule').textContent=r<0?'':heroes[r].name+'　/　'+rules[r][1]+' × '+rules[r][2]+'　　'+rules[r][3]
+ $('#rule').hidden=r<0;$('#rule').textContent=r<0?'':heroes[r].name+'　/　'+rules[r][1]+' × '+rules[r][2]+'　　'+(j>=4?[activeDeck(j).tag,activeDeck(j).start,activeDeck(j).pics.map(k=>cards[k].n).join(' → ')].filter(Boolean).join('　·　'):rules[r][3])
  detail(ids.includes(chosen)?chosen:ids[0])
 }
 cats.forEach((x,j)=>{let b=document.createElement('button');b.textContent=x+' '+(j?groups[j].length:@TOTAL@);b.className='tab';b.onclick=()=>{cat=j;render()};$('nav').insertBefore(b,race)})
@@ -189,7 +193,7 @@ presets.forEach((p,i)=>deck.add(new Option((i<4?'基础':heroes[p.race].race)+' 
 deck.onchange=()=>{let j=+deck.value;if(j>=4)race.value=presets[j].race;else if(j===0&&+race.value<0)race.value=0;else if(j!==0)race.value=-2;cat=0;group.value=-1;tribe.value=search.value='';render()}
 race.onchange=()=>{if(+deck.value!==0||+race.value<0)deck.value=-1;render()}
 tribe.onchange=group.onchange=search.oninput=render
-$('#clear').onclick=()=>{prices.clear();cat=0;deck.value=group.value=-1;race.value=-2;tribe.value=search.value='';render()}
+$('#clear').onclick=()=>{$('#trial').checked=false;prices.clear();cat=0;deck.value=group.value=-1;race.value=-2;tribe.value=search.value='';render()}
 onkeydown=e=>{if(e.key==='Escape'){hideNotes();pane.classList.remove('open')}}
 render()
 </script></html>

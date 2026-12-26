@@ -376,7 +376,8 @@ func setup():
 
 	var picks = ready_decks()
 	txt("出战牌组", 696, 284, 25, GOLD)
-	Metal.trim_line(self, 275, 820, 704 if picks.size() <= 6 else 495, EDGE)
+	btn("trial_routes", Rect2(853, 243, 246, 55), "新版配方  ·  已开启" if m.profile.trial_routes else "试用新版职业配方", m.profile.trial_routes, true, 21)
+	Metal.trim_line(self, 275, 1119, 405 if picks.size() <= 6 else 195, EDGE)
 	if picks.size() > 6:
 		btn("earlier", Rect2(1331, 247, 56, 46), "‹", false, page_start > 0, 28)
 		mid("%d / %d" % [int(page_start / 6) + 1, ceili(picks.size() / 6.)], 1387, 278, 81, 19)
@@ -391,11 +392,21 @@ func setup():
 		art(item.pics[0], Rect2(x + 8, y + 7, 82, 77))
 		txt(item.name, x + 107, y + 40, 20 if item.name.length() > 10 else 23, GOLD if selected else CREAM, 262)
 		var kind = "自组" if i >= D.PRESETS else ("基础" if i < 4 else spec.race)
-		txt(kind + "   ·   " + item.kind, x + 107, y + 70, 17, MUTED)
+		var plan = item.tag if i>=4 and i<D.PRESETS else kind + "   ·   " + item.kind
+		txt(plan, x + 107, y + 70, 19, BLUE if selected else MUTED, 264)
 		if selected:
 			jewel(Vector2(x + 381, y + 46), 11, GOLD)
 	var d = m.profile.get_deck(m.deck)
-	txt(d.name, 696, 652, 20, CREAM, 630)
+	if m.deck>=4 and m.deck<D.PRESETS:
+		for j in 3:
+			var slot = 696 + j*242
+			var portrait = Rect2(slot,622,39,39)
+			art(d.pics[j],portrait)
+			draw_rect(portrait,frame_color(d.pics[j]),false,1.5)
+			txt(C[d.pics[j]].n,slot+49,649,21,CREAM,170)
+			if j<2: arrow(Vector2(slot+213,642),GOLD)
+	else:
+		txt(d.name, 696, 652, 20, CREAM, 630)
 	mid("%d 张" % D.DECK_SIZE, 1440, 652, 84, 18, MUTED)
 	var index = 0
 	for k in D.LIST:
@@ -879,6 +890,10 @@ func activate(id):
 		show_model()
 	elif id == "hero_info":
 		info_open = not info_open
+	elif id=="trial_routes":
+		m.profile.trial_routes=not m.profile.trial_routes
+		tip("双方使用新版职业配方" if m.profile.trial_routes else "双方恢复原版职业配方")
+		buttons.clear()
 	elif id.begins_with("hero_"):
 		var race = int(id.trim_prefix("hero_"))
 		if m.deck >= 4 and m.deck < D.PRESETS:

@@ -610,7 +610,8 @@ func start(number = 0, theme_id = -1, opening = false, starter = -1):
 		[profile.hero, rival],
 		[profile.outfits[profile.hero], 0],
 		starter if opening else 0,
-		opening
+		opening,
+		DB.preset(foe,rival,true).counts if profile.trial_routes and foe>=4 else []
 	):
 		lobby()
 		hud.go("setup")

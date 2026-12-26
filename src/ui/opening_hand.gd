@@ -5,6 +5,9 @@ const REVEAL = 1.12
 const LOT_TIME = 2.33
 const CARD = Vector2(234., 312.)
 const ACCEPT = Rect2(628, 743, 344, 81)
+const HINT = Rect2(1226, 168, 134, 49)
+var hint = ""
+var show_hint = true
 var active = false
 var phase = LOTS
 var elapsed = 0.
@@ -16,6 +19,7 @@ var sounded = -1
 func begin(m):
 	m.hud.rules.ready([], m.tick)
 	active = true
+	hint = m.profile.get_deck(m.deck).get("start","")
 	phase = LOTS
 	elapsed = 0.
 	marked.clear()
@@ -99,6 +103,9 @@ func input(m, event):
 			select_cards(m)
 		return
 	if phase != SELECT or elapsed < .49:
+		return
+	if not hint.is_empty() and HINT.has_point(p):
+		show_hint = not show_hint
 		return
 	for i in original.size():
 		if rect(i).has_point(p) or key == KEY_1 + i:
@@ -199,6 +206,9 @@ func draw(h):
 			h.full_card(h.D.CRYSTAL,Rect2(-dest.size*.5,dest.size),true)
 			h.transform_card()
 	if not leaving:
+		if not hint.is_empty():
+			if show_hint: h.mid(hint,370,200,860,23,h.GOLD)
+			h.btn("opening_hint",HINT,"收起提示" if show_hint else "留牌提示",false,true,18)
 		h.btn("opening_confirm", ACCEPT, "全部保留" if marked.is_empty() else "替换 %d 张" % marked.size(), true, elapsed >= .49, 30)
 		if second:
 			crystal(h,Vector2(518,860),19.)

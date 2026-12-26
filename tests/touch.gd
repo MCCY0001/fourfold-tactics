@@ -47,6 +47,11 @@ func inspect(pos):
 
 func inspect_library(hud):
 	var library = hud.library
+	for filter in [hud.gallery_filter,hud.deck_filter]:
+		filter.reset()
+		filter.search("士兵")
+		expect(filter.cards(4).size()==79 and filter.cards(4).all(func(k):return hud.D.type_line(k).begins_with("士兵 · ")),"soldier filters")
+		filter.reset()
 	expect(hud.D.TERM_GROUPS.size() == 4, "four keyword sections")
 	var visible_words = []
 	for row in hud.D.TERM_GROUPS.values():
@@ -212,6 +217,10 @@ func run():
 	hud.buttons = {"modes": Rect2(110, 320, 360, 62)}
 	tap(Vector2(232, 360))
 	expect(hud.section == "setup", "touch opens combined battle setup")
+	hud.activate("trial_routes")
+	expect(game.profile.get_deck(4).has("start") and game.profile.get_deck(4)==hud.D.TRIAL_DECKS[4],"trial guides")
+	hud.activate("trial_routes")
+	expect(game.profile.get_deck(4)==hud.D.DECKS[4],"original unchanged")
 	game.system_back()
 	expect(hud.section == "home", "Android menu back")
 	game.layout = 1

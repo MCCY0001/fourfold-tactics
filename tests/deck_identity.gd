@@ -11,11 +11,7 @@ func check(condition, detail):
 
 
 static func load_lists():
-	var result = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/deck_candidates.json"))
-	for row in result:
-		for key in KEYS + ["pics"]:
-			row[key] = row[key].map(func(k): return int(k))
-	return result
+	return preload("res://data/route_decks.gd").LISTS.duplicate(true)
 
 
 func _init():
@@ -44,8 +40,11 @@ func _init():
 			check(row.payoff.size()>=4 and row.pics.size()==3 and row.pics.all(func(k):return k in cards), [row.id,"examples"])
 			check(not row.start.is_empty() and not row.goal.is_empty() and not row.cost.is_empty(), "play guide")
 			seen.append(counts)
-			if D.DECKS[idx].has("start"):
-				check(D.DECKS[idx].counts==counts and D.DECKS[idx].pics==row.pics and D.DECKS[idx].start==row.start, row.id+" sync")
+			var trial = D.preset(idx,r,true)
+			check(trial.counts==counts and trial.pics==row.pics and trial.start==row.start,row.id+" sync")
+			var previous = original.presets[idx].cards.map(func(k):return int(k))
+			check(D.LIST.all(func(k):return previous.count(k)==D.DECKS[idx].counts[k]), "original "+row.id)
+			check(D.DECKS[idx].pics.all(func(k):return k in previous),row.id+" base examples")
 	for j in 4:
 		var cards = original.presets[j].cards.map(func(k): return int(k))
 		check(D.LIST.all(func(k): return cards.count(k)==D.DECKS[j].counts[k]), "neutral list "+str(j))

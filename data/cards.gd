@@ -1664,7 +1664,28 @@ static func setup(s, opponent, stage, hero, rival_roll, deck_roll):
 	return [index, rival]
 
 
-static func preset(index, race):
+static func route_decks():
+	var result = DECKS.duplicate(true)
+	var lists = preload("res://data/route_decks.gd").LISTS
+	for i in lists.size():
+		var row = lists[i]
+		var d = result[ROUTES[i/3][i%3]]
+		d.tag = row.tag
+		d.start = row.start
+		d.goal = row.goal
+		d.pics = row.pics
+		d.counts.fill(0)
+		for k in row.opening+row.payoff+row.support+row.response:
+			d.counts[k] += 1
+	return result
+
+
+static var TRIAL_DECKS = route_decks()
+
+
+static func preset(index, race, trial = false):
+	if index>=4 and trial:
+		return TRIAL_DECKS[index]
 	if index != 0 or race < 0:
 		return DECKS[index]
 	var d = DECKS[0].duplicate(true)

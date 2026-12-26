@@ -5,6 +5,8 @@ const TOTAL = DB.DECK_SIZE
 const OLD = "user://fangjing-v2.cfg"
 const LIMIT = 15
 var decks = []
+# Session only. A copied custom list remains independent of this switch.
+var trial_routes = false
 var hero = 0
 var outfits = [0, 0, 0, 0, 0, 0, 0, 0]
 var volume = 80
@@ -153,7 +155,7 @@ func save(m):
 
 
 func get_deck(n):
-	return DB.preset(n, hero) if n < DB.PRESETS else decks[n - DB.PRESETS]
+	return DB.preset(n, hero, trial_routes) if n < DB.PRESETS else decks[n - DB.PRESETS]
 
 
 func verify_write(file, m):
