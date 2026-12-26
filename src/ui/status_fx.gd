@@ -11,6 +11,7 @@ const VIOLET = Color("bb79ff")
 const JADE = Color("55ffb4")
 const RED = Color("ff5026")
 const SIGNS = [-1, 1]
+var veil: ShaderMaterial
 var shell: SphereMesh
 var material: ShaderMaterial
 
@@ -30,6 +31,24 @@ func ward():
 	return bubble
 
 
+func set_veil(actor, hidden):
+	if actor.get_meta("veiled", false) == hidden:
+		return
+	actor.set_meta("veiled", hidden)
+	if hidden and not veil:
+		veil = ShaderMaterial.new()
+		veil.shader = preload("res://shaders/veil.gdshader")
+	# Do not modify the shared team materials, ward, ground shadow or UI.
+	for part in actor.find_children("*", "GeometryInstance3D", true, false):
+		if hidden:
+			if part.material_override:
+				part.set_meta("before_veil", part.material_override)
+			part.material_override = veil
+		elif part.material_override == veil:
+			part.material_override = part.get_meta("before_veil") if part.has_meta("before_veil") else null
+			part.remove_meta("before_veil")
+
+
 # A weapon hit can spend a shield before its contact animation. Keep the
 # shell on that body until contact even when the shield blocks all damage.
 func update(m):
@@ -43,6 +62,7 @@ func update(m):
 		var body = m.bodies.get(u.id)
 		if not body:
 			continue
+		set_veil(body.get_child(0), m.g.concealed(u))
 		var cover = body.get_node_or_null("Ward")
 		if u.shield:
 			if not cover:

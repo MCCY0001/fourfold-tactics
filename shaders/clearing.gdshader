@@ -108,7 +108,20 @@ void fragment(){
   col=mix(col,vec3(.86,.94,1.),smoothstep(.74,.86,edge*.52+mineral*.32+vein*.27+shard*.16+granules*.13)*.77);
   col+=vec3(.1,.2,.24)*pow(pattern,6.);
  }else if(biome==2){
-  col+=vec3(.14,.095,.045)*smoothstep(.5,.9,vein+edge*.31)*pattern;
+  col+=vec3(.53,.105,.012)*smoothstep(.5,.9,vein+edge*.31)*pattern;
+ }else if(biome==4){
+  col+=vec3(.12,.095,.061)*pattern;
+  col=mix(col,vec3(.19,.32,.56),.36*step(.85,edge));
+ }else if(biome==5){
+  vec2 rivet=abs(fract(coords/step_size+.5)-.5)-.391;
+  col+=vec3(.27,.2,.061)*(1.-smoothstep(.018,.043,length(rivet)));
+  col*=.92+.1*vein;
+ }else if(biome==6){
+  col*=.91+.2*rock(vec2(coords.x,coords.y*12.));
+  col+=vec3(.14,.042,.016)*edge;
+ }else if(biome==7){
+  float ripple=sin(19.*length(coords)+2.*t+pattern);
+  col+=vec3(.11,.032,.098)*(.5+.5*ripple)*edge;
  }else{
   col+=vec3(.12,.036,.23)*pattern;
   col+=vec3(.13,.24,.44)*chip*pow(pattern,4.);

@@ -58,6 +58,8 @@ func press(id):
 
 
 func choose_hand():
+	if m.intro.active:
+		m._process(m.intro.SWEEP + m.intro.DURATION + .1)
 	var deal = m.opening_hand
 	expect(deal.active and m.g.drafting, "draw lots")
 	m._process(2.5)
@@ -330,6 +332,14 @@ func exercise():
 	for k in m.DB.LIST:
 		expect(custom.count(k) == m.profile.decks[0].counts[k], "exact list")
 	expect(m.intro.active, "intro plays")
+	for at in [-1., 1., 2., 4.6]:
+		m.intro.age = at
+		click(Vector2(800, 450))
+		click(Vector2(800, 450), false)
+		for code in [KEY_ENTER, KEY_SPACE, KEY_ESCAPE]:
+			key(code)
+		m.system_back()
+		expect(m.intro.active and not m.opening_hand.active, "input leaves intro playing")
 	key(KEY_C)
 	expect(m.intro.active and m.g.turn == 0, "cannot end during intro")
 	key(KEY_ESCAPE)
@@ -364,7 +374,9 @@ func exercise():
 	await press("map")
 	await press("map")
 	expect(m.layout == 0, "rotate map")
-	m.cycle = [0]
+	await press("realms")
+	await press("realm_0")
+	expect(m.realm_choice == 0 and m.layout == 0, "choose forest independently")
 	await press("begin")
 	await settle()
 	expect(m.screen == "battle", "start")
@@ -523,7 +535,7 @@ func exercise():
 		m.g.hit(m.g.heroes[1].z, 30)
 		await press("start")
 	expect(m.stage == 0, "new campaign")
-	for field in 4:
+	for field in m.g.THEMES.size():
 		for mode in 3:
 			m.strategy = 0
 			m.layout = mode

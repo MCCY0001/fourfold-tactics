@@ -35,6 +35,7 @@ func verify():
 		old.set_value("heroes", "active", 6)
 		old.set_value("heroes", "outfits", [2, 0, 1, 2, 2, 1, 2, 1])
 		old.set_value("settings", "volume", 53)
+		old.set_value("settings", "previous", 7 if dim == 33 else 88)
 		old.set_value("settings", "effects", false)
 		old.save(path)
 		var p = Store.new()
@@ -42,6 +43,7 @@ func verify():
 		p.read_data(m)
 		check(m.deck == D.PRESETS + 14 and p.decks.size() == 15 and p.get_deck(m.deck).name == "旧牌14", "selection")
 		check(p.hero == 6 and p.outfits[6] == 2 and p.volume == 53 and not m.animals, "cosmetics")
+		check(m.previous == (7 if dim == 33 else -1), "eighth realm or invalid fallback")
 		check(p.save(m), "save")
 		var q = Store.new()
 		q.path = path
