@@ -897,8 +897,8 @@ func special_actions():
 func blood_choice():
 	var target = m.board_c[m.blood_target]
 	var k = g.players[0].hand[m.chosen]
-	var life = 3 if k==64 else 2
-	var effects = {59:["造成 2 点伤害","造成 4 点伤害"],60:["召唤魔卫","首次攻击 +2"],64:["攻击 +2，汲取 2","攻击 +4，汲取 3"]}
+	var life = g.blood_price(k)
+	var effects = {121:["召唤侍者","英雄获得 2 护甲"],122:["装备重弩","本回合下一击 +2"],59:["造成 2 点伤害","造成 4 点伤害"],60:["召唤魔卫","首次攻击 +2"],64:["攻击 +2，汲取 2","攻击 +4，汲取 3"]}
 	buttons.clear()
 	draw_rect(Rect2(0,0,1600,900),Color("04072150"))
 	var p = Vector2(clampf(target.x-214.,35.,1137.),target.y + 47. if target.y < 400 else target.y-191.)
@@ -997,7 +997,9 @@ const FOLIOS = [
 	preload("res://assets/folio11.png"),
 	preload("res://assets/folio12.png"),
 	preload("res://assets/folio13.png"),
-	preload("res://assets/folio14.png")
+	preload("res://assets/folio14.png"),
+	preload("res://assets/folio15.png"),
+	preload("res://assets/folio16.png")
 ]
 var gallery_terms = -1
 var preview_terms = false

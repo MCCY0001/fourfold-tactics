@@ -202,7 +202,10 @@ func weapons():
 			var contact = m.tick + f.contact
 			check(m.cues.any(func(c): return c.event.has("strike") and c.hold > 0.), "strike hold " + str(k))
 			check(f.style != "tower" and f.kind == "swing", "motion family " + str(k))
-			if k in [5, 55, 58, 1, 35, 20]:
+			if k in [93,145]:
+				var projectile = m.films[1]
+				check(projectile.type == (6 if k==93 else 5), "javelin and falcon")
+			elif k in [5, 55, 58, 1, 35, 20]:
 				var shot = m.films[1]
 				check(
 					shot.type == (3 if k == 20 else 0) and (shot.arc < .08) == (k == 20), "flight " + str(k)

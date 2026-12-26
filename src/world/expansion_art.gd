@@ -2,7 +2,7 @@ extends RefCounted
 ## A shared skeleton keeps feet, weapons and hit anchors on the same tracks.
 ## The first number selects the gait. The second builds that unit's equipment.
 const TROOPS = {
-	89:[31,"plume"],90:[73,"winter"],91:[32,"repair"],92:[47,"lamp"],93:[55,"thorn"],
+	89:[31,"plume"],90:[73,"winter"],91:[32,"repair"],92:[47,"lamp"],93:[55,"spear"],
 	94:[60,"ember"],95:[66,"tusk"],96:[73,"satchel"],97:[82,"ember"],98:[84,"lamp"],
 	107:[47,"powder"],109:[32,"medic"],111:[32,"ram"],112:[50,"anvil"],113:[84,"tusk"],
 	114:[58,"moon"],115:[87,"scroll"],117:[84,"moon"],120:[87,"lamp"],
@@ -10,9 +10,9 @@ const TROOPS = {
 	128:[60,"crown"],129:[66,"anvil"],130:[32,"tusk"],132:[67,"blood"],133:[66,"plume"],
 	134:[66,"horn"],135:[6,"tusk"],136:[67,"standard"],
 	137:[42,"plume"],138:[31,"standard"],139:[46,"medic"],140:[46,"crown"],141:[4,"horn"],
-	143:[6,"standard"],145:[55,"plume"],146:[58,"thorn"],148:[6,"quiver"],149:[73,"thorn"],
-	150:[55,"satchel"],151:[73,"tusk"],152:[73,"crown"],
-	153:[73,"moon"],155:[76,"plume"],157:[73,"scroll"],158:[73,"lamp"],160:[76,"moon"],
+	143:[6,"standard"],145:[55,"falcon"],146:[58,"scope"],148:[6,"quiver"],149:[73,"thorn"],
+	150:[55,"snare"],151:[73,"tusk"],152:[73,"crown"],
+	153:[73,"reflection"],155:[76,"hook"],157:[73,"claw"],158:[73,"beacon"],160:[76,"rescue"],
 	161:[78,"winter"],163:[78,"standard"],165:[78,"crown"],167:[82,"thunder"],168:[82,"crown"]
 }
 const WEAPONS = {99:34,104:17,116:18,122:20,147:35,159:38,162:1,164:19}
@@ -54,6 +54,9 @@ static func block(parent, center, size, dye, tilt = 0.):
 
 static func dress(f,k):
 	var key = TROOPS[k][1]
+	if key not in DYES:
+		job_tools(f,key)
+		return
 	var color = DYES[key]
 	var mount = f.joints.get("skull", f)
 	var head = mount != f
@@ -98,3 +101,62 @@ static func embellish_weapon(f,w):
 		var gem = Vector3(0,bounds.end.y*.64,0)
 		block(handle,gem,Vector3(28,19,28),tint,.3)
 		block(handle,gem-Vector3.UP*19,Vector3(19,10,19),"deb670")
+
+
+# Tools follow the wrist, independently of the chassis used by the animation.
+static func job_tools(f,job):
+	var hand = f.joints.get("grip",f)
+	var face = f.joints.get("skull",f)
+	var brass = "dbac5e"
+	var silver = "c6e2ec"
+	var wood = "754225"
+	for label in ["grip","second","string1","string-1","arrow","bolt"]:
+		if label in f.joints:
+			for part in f.joints[label].get_children():
+				part.hide()
+	match job:
+		"spear":
+			block(hand,Vector3(0,20,0),Vector3(10,240,10),wood)
+			block(hand,Vector3(0,157,0),Vector3(17,46,13),silver)
+			for s in [-1,1]:
+				block(hand,Vector3(s*10,134,0),Vector3(8,33,8),brass,s*.45)
+		"falcon":
+			block(hand,Vector3(0,27,0),Vector3(30,46,46),"97501e")
+			block(hand,Vector3(0,49,12),Vector3(25,23,27),"eddba8")
+			block(hand,Vector3(0,44,29),Vector3(12,11,19),brass)
+			for s in [-1,1]:
+				block(hand,Vector3(31*s,43,0),Vector3(56,12,29),"ad7029",s*.66)
+				block(hand,Vector3(67*s,68,0),Vector3(39,9,22),"56351a",s*.31)
+		"scope":
+			block(hand,Vector3(0,7,27),Vector3(25,25,94),wood)
+			block(hand,Vector3(0,7,73),Vector3(34,34,17),brass)
+			block(hand,Vector3(0,7,83),Vector3(24,24,5),"69d6d0")
+		"snare","rescue":
+			for i in 10:
+				var a = i * TAU / 10
+				block(hand,Vector3(32*cos(a),32*sin(a)-26,0),Vector3(10,24,13),silver if job=="snare" else brass,a)
+			block(f,Vector3(-61,136,-43),Vector3(52,50,44),"71383c" if job=="rescue" else wood)
+			if job=="rescue":
+				block(f,Vector3(-61,136,-67),Vector3(37,10,6),silver)
+				block(f,Vector3(-61,136,-67),Vector3(10,37,6),silver)
+		"reflection":
+			for i in 3:
+				block(face,Vector3(0,54+i*7,0),Vector3(145-i*35,9,139-i*33),"bd9569")
+			block(hand,Vector3(0,5,0),Vector3(9,221,9),"518575")
+		"hook":
+			for label in ["grip","second"]:
+				var joint = f.joints.get(label,hand)
+				block(joint,Vector3(0,38,0),Vector3(12,119,9),silver)
+				block(joint,Vector3(-11,92,0),Vector3(15,34,10),silver,.83)
+			block(face,Vector3(0,52,2),Vector3(139,14,127),"937545")
+		"claw":
+			for side in ["palm1","palm-1"]:
+				if side in f.joints:
+					for i in range(-1,2):
+						block(f.joints[side],Vector3(11*i,-8,34),Vector3(6,7,62),silver)
+			block(f,Vector3(0,138,-49),Vector3(103,83,16),"4a6440")
+		"beacon":
+			block(hand,Vector3(0,36,0),Vector3(9,170,9),wood)
+			block(hand,Vector3(0,79,22),Vector3(44,57,47),"ff8236")
+			for y in [48,109]:
+				block(hand,Vector3(0,y,22),Vector3(51,9,53),"983c24")

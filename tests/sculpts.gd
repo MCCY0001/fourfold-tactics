@@ -171,7 +171,12 @@ func run():
 		var f = room.figure
 		var k = f.rig_id
 		if f.race >= 0:
-			expect(f.joints.grip.get_child_count() == 1, "one troop prop")
+			var real_id = Cards.ARMY[i]
+			if real_id in [93,145,146,150,153,155,157,158,160]:
+				expect(not f.joints.grip.get_child(0).visible, "replaced gear")
+				expect(f.joints.grip.get_child_count()>1 or real_id==157, "role prop")
+			else:
+				expect(f.joints.grip.get_child_count() == 1, "one troop prop")
 			expect(f.joints.grip.get_child(0).mesh == f.library("u%d" % k)["body.grip"], "card-specific gear")
 			expect(f.joints.has("shield") == (k in [4, 42, 46, 78]), "shield")
 			expect(f.joints.has("tool") == (k in [47, 84]), "nail or lantern")

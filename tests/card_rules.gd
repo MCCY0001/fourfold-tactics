@@ -137,7 +137,7 @@ func check_search():
 	bar.tribe = "野兽"
 	check(bar.cards(0) == D.TRIBES["野兽"] and bar.cards(0, 1) == [7,90], "cross-class beast and deck limits")
 	bar.reset()
-	check(bar.cards(0).size() == 120, "clear unit restriction")
+	check(bar.cards(0).size() == 136, "clear unit restriction")
 	bar.free()
 
 

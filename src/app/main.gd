@@ -622,8 +622,8 @@ func start(number = 0, theme_id = -1, opening = false, starter = -1):
 func enhancement():
 	if chosen >= 0 and chosen < g.players[0].hand.size():
 		var k = g.players[0].hand[chosen]
-		if k in [59, 60, 64]:
-			return "血契 · 支付 %d 生命" % (3 if k == 64 else 2)
+		if k in [59,60,64,121,122]:
+			return "血契 · 支付 %d 生命" % g.blood_price(k)
 	if focused in g.units and g.units[focused].s == 0:
 		return g.alt_name(g.units[focused])
 	return ""
@@ -638,7 +638,7 @@ func bonus_origin(z):
 
 func play_card(z):
 	var k = g.players[0].hand[chosen]
-	if k in [59,60,64] and not enhanced and g.heroes[0].hp > (3 if k==64 else 2):
+	if k in [59,60,64,121,122] and not enhanced and g.heroes[0].hp > g.blood_price(k):
 		blood_target = z
 		hud.dismiss_preview()
 		return
@@ -863,6 +863,9 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 	clear_focus()
 	var speed = 0.46 if haste else 1.0
 	wait = (0.21 if local else 0.48) * speed
+	if t=="end" and g.winner>=0:
+		play_events(t,before,speed)
+		return
 	if t == "end":
 		touch.reset()
 		feedback.start_turn(self, previous_size)
@@ -1638,6 +1641,8 @@ func prepare_strike(e, unit, rate):
 			kind = 4
 		elif k == 49:
 			kind = 2
+		if unit.k==145: kind=5
+		if unit.k==93: kind=6
 		var bolt = model.projectile(kind, unit.s)
 		world.add_child(bolt)
 		bolt.visible = false
