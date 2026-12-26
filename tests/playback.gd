@@ -1,5 +1,22 @@
 extends SceneTree
 var m
+var reference
+var divergence = 0
+
+
+func advance_reference(cmd):
+	if not reference.act.callv(cmd):
+		divergence += 1
+
+
+func check_settled():
+	var live = m.g
+	if live.pending_magic.is_empty() and not live.pending_fatigue:
+		for name in ["players","units","heroes","traps","ice","steps","winner","turn","side","serial","fallen","paid","drained","human_moved"]:
+			if live.get(name)!=reference.get(name):
+				if not divergence: printerr("FAIL staged mismatch ",name, " turn ",live.turn)
+				divergence += 1
+				break
 
 
 func _initialize():
@@ -11,6 +28,7 @@ func go():
 	m = load("res://main.tscn").instantiate()
 	root.add_child(m)
 	m.quiet = true
+	m.executed.connect(advance_reference)
 	m.set_process(false)
 	var outcomes = {}
 	var total = 0
@@ -27,6 +45,8 @@ func go():
 					m.deck = 4 + m.profile.hero * 2 + alt
 					m.opponent = 4 + ((key * 3 + 3) % 8) * 2 + 1 - alt
 					m.start(732 + key, map)
+					reference = m.g.preview_copy()
+					reference.rng.state = m.g.rng.state
 					var i = 0
 					while i < 550 and (m.g.winner < 0 or m.wait > .0):
 						if m.g.side == 0 and m.wait <= 0. and m.g.winner < 0:
@@ -35,10 +55,11 @@ func go():
 							if e.has("k"):
 								spells[e.k] = true
 						m._process(maxf(.01, m.wait + .01))
+						check_settled()
 						i += 1
 						if i % 20 == 0:
 							await process_frame
-					if m.g.winner < 0 or not m.cues.is_empty():
+					if divergence or m.ai_failures or m.g.winner < 0 or not m.cues.is_empty():
 						printerr("FAIL stalled ", key)
 						quit(1)
 						return

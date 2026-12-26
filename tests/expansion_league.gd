@@ -96,12 +96,22 @@ static func digest(state):
 func run_game(i,j,layout,terrain,swap,starter):
 	var number = games
 	games += 1
+	if tracing:
+		if i>=24 or j!=i+1 or layout or terrain or swap or (starter and j!=23):
+			return true
+		trace_ids[number] = true
 	if number%workers != worker: return true
 	var a = j if swap else i
 	var b = i if swap else j
 	var seed_no = initial_seed + layout*5 + terrain
 	var roles = [samples[a][1],samples[b][1]]
 	var key = [number,samples[a][0],samples[b][0],seed_no,layout,terrain,starter]
+	var access = [bool(skill_mask & 1),bool(skill_mask & 2)]
+	var engines = modes.duplicate()
+	if swap:
+		access.reverse()
+		engines.reverse()
+	g.skill_access = access
 	if not g.reset(0,1,seed_no,layout,terrain,decks[a],false,roles,[],starter,true,decks[b]):
 		printerr("FAIL reset ",key)
 		return false
@@ -112,9 +122,7 @@ func run_game(i,j,layout,terrain,swap,starter):
 			printerr("FAIL deck init ",key)
 			return false
 	var trace = {}
-	var record = tracing and i<24 and j==i+1 and layout==0 and terrain==0 and swap==0 and (starter==0 or j==23)
-	if tracing and not record:
-		return true
+	var record = tracing or record_all
 	if record:
 		trace = {"key":key,"roles":roles,"initial":g.players.duplicate(true),
 			"replace":[g.opening_discards(0),g.opening_discards(1)],"commands":[]}
@@ -126,7 +134,9 @@ func run_game(i,j,layout,terrain,swap,starter):
 	var commands = []
 	var per_turn = 0
 	while g.winner<0 and commands.size()<600:
-		var cmd = g.choose()
+		var start = Time.get_ticks_usec()
+		var cmd = g.choose(engines[g.side])
+		times.append(Time.get_ticks_usec()-start)
 		commands.append(cmd)
 		if cmd[0] == "card":
 			var k = g.players[g.side].hand[cmd[1]]
@@ -138,7 +148,7 @@ func run_game(i,j,layout,terrain,swap,starter):
 		if record:
 			trace.commands.append([cmd,digest(g)])
 	if record:
-		var path = trace_dir + "/trace-%02d.json" % (j if starter==1 else i)
+		var path = trace_dir + "/trace-%02d.json" % ((j if starter==1 else i) if tracing else number)
 		var dest = FileAccess.open(path,FileAccess.WRITE)
 		dest.store_string(JSON.stringify(trace))
 		dest.close()
@@ -150,77 +160,158 @@ func run_game(i,j,layout,terrain,swap,starter):
 	return true
 
 
+# Workloads are specified by explicit pairs rather than by deck names.
+const Identity = preload("res://tests/deck_identity.gd")
+var variants = []
+var skill_mask = 3
+var job = "original"
+var depth = 0
+var modes = [0,0]
+var times = []
+var started = 0
+var detailed = false
+var pairs = []
+var original = {}
+var openings = {}
+var record_all = false
+
+
 func _init():
 	var args = OS.get_cmdline_user_args()
-	tracing = args.has("--traces")
-	if OS.has_environment("FJ_LEAGUE_DIR"):
-		trace_dir = OS.get_environment("FJ_LEAGUE_DIR")
-	DirAccess.make_dir_recursive_absolute(trace_dir)
-	if args.size()>=3: initial_seed = int(args[2])
 	if args.size()>=2:
 		worker = int(args[0])
 		workers = int(args[1])
-	if tracing and (args.has("--coverage") or args.has("--control")):
-		quit(2)
-		return
+	if args.size()>=3:
+		initial_seed = int(args[2])
 	if D.LIST.size()!=168 or workers<=0 or worker<0 or worker>=workers:
 		quit(2)
 		return
-	log_file = FileAccess.open(trace_dir + "/league-%d.ndjson" % worker,FileAccess.WRITE)
+	if OS.has_environment("FJ_LEAGUE_DIR"):
+		trace_dir = OS.get_environment("FJ_LEAGUE_DIR")
+	else:
+		trace_dir += "/%s-%d" % ["_".join(args.slice(3)),initial_seed]
+	DirAccess.make_dir_recursive_absolute(trace_dir)
+	log_file = FileAccess.open(trace_dir+"/league-%d.ndjson"%worker, FileAccess.WRITE)
 	if not log_file:
 		quit(2)
 		return
-	var coverage = args.has("--coverage")
-	if args.has("--control"):
-		# Freeze the neutral lists before any profession weapon substitutions.
-		samples.clear()
+	original = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/league_v4.json"))
+	variants = Identity.load_lists()
+	tracing = args.has("--traces")
+	record_all = args.has("--record")
+	detailed = args.has("--stats")
+	depth = -1 if args.has("--legacy") else int(args.has("--deep"))
+	for arg in args:
+		if arg.begins_with("--job="): job = arg.get_slice("=",1)
+		if arg.begins_with("--mask="): skill_mask = int(arg.get_slice("=",1))
+	if args.has("--control"): job="control"
+	if args.has("--coverage"): job="coverage"
+	if tracing and job!="original":
+		quit(2)
+		return
+	started = Time.get_ticks_usec()
+	samples.clear()
+	if not prepare_pairs():
+		printerr("FAIL configuration ",job)
+		quit(1)
+		return
+	for pair in pairs:
+		modes = pair.slice(2,4) if pair.size()>2 else [depth,depth]
+		if not play_pair(pair[0],pair[1]):
+			quit(1)
+			return
+	log_file.close()
+	var expected = 0
+	for n in range(worker,games,workers):
+		if not tracing or trace_ids.has(n):
+			expected+=1
+	if completed!=expected or (tracing and trace_ids.size()!=24):
+		printerr("FAIL incomplete ",completed,"/",expected)
+		quit(1)
+		return
+	times.sort()
+	if times.size():
+		print("TIMING ",JSON.stringify([times.size(),times[times.size()/2],times[int(times.size()*.95)],times[-1],Time.get_ticks_usec()-started]))
+	print("PLAYED ",JSON.stringify(played))
+	print("LEAGUE_OK ",worker,"/",workers, " completed ",completed)
+	quit(0)
+
+
+func register(row):
+	var counts = []
+	counts.resize(D.CARDS.size())
+	counts.fill(0)
+	for k in row[2]:
+		counts[int(k)] += 1
+	if not D.compatible(counts,row[1]):
+		return false
+	samples.append(row)
+	decks.append(counts)
+	return true
+
+
+func prepare_pairs():
+	if job=="control":
 		for list in 4:
 			for r in 8:
-				samples.append(["%s%d" % ["HDEMOFLS"[r], list], r, []])
-				decks.append(D.DECKS[list].counts)
+				if not register(["%s%d"%["HDEMOFLS"[r],list],r,original.presets[list].cards]): return false
 		for i in samples.size():
-			for j in range(i+1, 8*(int(i/8)+1)):
-				if not play_pair(i,j):
-					quit(1)
-					return
-		finish_league(5376)
-		return
-	if coverage:
+			for j in range(i+1,8*(int(i/8)+1)): pairs.append([i,j])
+		return pairs.size()==112
+	for i in SAMPLES.size():
+		if SAMPLES[i][0]!=original.samples[i][0] or SAMPLES[i][2]!=original.samples[i][2].map(func(k):return int(k)):
+			return false
+		if not register(SAMPLES[i]): return false
+		if i<24:
+			var old = original.presets[D.ROUTES[i/3][i%3]].cards.map(func(k):return int(k))
+			if D.LIST.any(func(k):return old.count(k)!=decks[i][k]): return false
+		openings[SAMPLES[i][0]] = variants[i%24].opening
+	for i in variants.size():
+		var row = variants[i]
+		var cards = row.opening+row.payoff+row.support+row.response
+		if not register(["~"+row.id,i/3,cards]): return false
+		openings["~"+row.id] = row.opening
+	if job=="pilot":
+		pairs = [[2,17],[23,20]]
+	elif job=="control":
+		return false
+	elif job=="coverage":
 		for r in 8:
 			var ids = [33+r,33+r,4,4,5,5,6,6,9,9,14,14,22,22,15,15,16,16]
-			if r == 0:
-				ids.append_array([45,46])
-			elif r == 7:
-				ids.append_array([88,98])
-			else:
-				var weapon = [1,17,19][r%3]
-				ids.append_array([weapon,weapon])
-			samples.append(["extra%d"%r,r,ids])
-	for i in samples.size():
-		var row = samples[i]
-		var counts = []
-		counts.resize(D.CARDS.size())
-		counts.fill(0)
-		for k in row[2]: counts[k]+=1
-		if not D.compatible(counts,row[1]) or counts in decks:
-			printerr("FAIL deck ",row[0])
-			quit(1)
-			return
-		if i<24 and counts!=D.DECKS[D.ROUTES[row[1]][i%3]].counts:
-			printerr("FAIL recipe ",row[0])
-			quit(1)
-			return
-		decks.append(counts)
-	for i in range(SAMPLES.size() if coverage else 0, samples.size()):
-		var opponents = range(i+1,24)
-		if i>=24:
-			var r = samples[i][1]
-			opponents = [3*((r+1)%8),3*((r+3)%8)+1,3*((r+5)%8)+2]
-		for j in opponents:
-			if not play_pair(i,j):
-				quit(1)
-				return
-	finish_league(1152 if coverage else 19008)
+			var weapon = [1,17,19][r%3]
+			ids.append_array([45,46] if r==0 else [88,98] if r==7 else [weapon,weapon])
+			if not register(["extra%d"%r,r,ids]): return false
+			for d in 3: pairs.append([samples.size()-1,3*((r+1+2*d)%8)+d])
+	elif job.begins_with("wave"):
+		for r in [[0,5],[6,7],[1,2],[3,4]][int(job[-1])-1]:
+			for lane in 3:
+				for other in 3:
+					for base in [0,64]:
+						pairs.append([base+3*r+lane,3*((r+other+1)%8)+other])
+	elif job=="swap-list":
+		for i in 24:
+			for j in 24:
+				if i/3!=j/3: pairs.append([64+i,j])
+	elif job in ["original","new","cross","swap-ai"]:
+		var offset = 0 if job in ["original","swap-ai"] else 64
+		for i in 24:
+			for j in range(i+1,24):
+				if i/3==j/3 and job in ["cross","swap-ai"]: continue
+				if job=="swap-ai":
+					pairs.append([i,j,0,-1])
+					pairs.append([i,j,-1,0])
+				else:
+					pairs.append([i+offset,j+offset])
+		if job in ["original","new"]:
+			for i in range(24,64):
+				var r = samples[i][1]
+				for d in 3: pairs.append([i,offset+3*((r+1+2*d)%8)+d])
+	else:
+		return false
+	return not pairs.is_empty()
+
+
+var trace_ids = {}
 
 
 func play_pair(i,j):
@@ -231,13 +322,3 @@ func play_pair(i,j):
 					if not run_game(i,j,layout,terrain,swap,starter):
 						return false
 	return true
-
-
-func finish_league(expected):
-	log_file.close()
-	print("PLAYED ",JSON.stringify(played))
-	if games != expected or (workers==1 and tracing and completed!=24):
-		quit(1)
-		return
-	print("LEAGUE_OK ",worker,"/",workers, " completed ",completed)
-	quit(0)

@@ -61,6 +61,9 @@ var pressed = -1
 var history = preload("res://src/ui/battle_log.gd").new()
 var n_ai = 0
 var pending_ai = []
+var thinking = null
+var ai_failures = 0
+signal executed(cmd)
 var revealed_card = -1
 var ground_fx = ShaderMaterial.new()
 var mark_pixels = Image.create(9, 9, false, Image.FORMAT_RGBA8)
@@ -532,7 +535,7 @@ func begin_run():
 
 func start(number = 0, theme_id = -1, opening = false, starter = -1):
 	if not DB.compatible(profile.get_deck(deck).counts, profile.hero):
-		hud.tip("牌组含其他种族的职业牌，请更换英雄或编辑牌组")
+		hud.tip("牌组含其他职业的牌，请更换英雄或编辑牌组")
 		return
 	mark_key = []
 	clear_objects()
@@ -754,6 +757,7 @@ var retired = []
 
 func clear_objects():
 	sound.reset()
+	thinking = null
 	pending_ai = []
 	revealed_card = -1
 	hud.indicator.clear()
@@ -826,8 +830,18 @@ func sync(keep = -1):
 func advance_ai():
 	var arrow_time = .3 if haste else .4
 	if pending_ai.is_empty():
+		var deadline = Time.get_ticks_usec()+4000
+		if thinking == null:
+			thinking = g.Policy.new()
+			thinking.start(g, 0)
+		pending_ai = thinking.advance(deadline)
+		if pending_ai.is_empty():
+			return
+		thinking = null
 		n_ai += 1
-		pending_ai = g.choose() if n_ai <= 55 else ["end", -1, -1]
+		if n_ai>55 and pending_ai[0]!="end":
+			ai_failures += 1
+			pending_ai = ["end",-1,-1]
 		if pending_ai[0] == "card":
 			revealed_card = g.players[1].hand[pending_ai[1]]
 			wait = .7 if haste else 1.
@@ -859,9 +873,10 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 	var arrows = hud.indicator.action(hud, t, a, z, choice) if local else []
 	if not g.act(t, a, z, plus, choice, true):
 		if not local:
-			command("end")
-			return
+			ai_failures += 1
+			if t != "end": command("end")
 		return
+	executed.emit([t,a,z,plus,choice])
 	if local:
 		hud.indicator.release(arrows, tick)
 	if g.pending_magic.is_empty():

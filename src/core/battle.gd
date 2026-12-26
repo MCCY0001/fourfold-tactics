@@ -11,6 +11,9 @@ const HAND_LIMIT = 8
 const RETURN_NOW = 1
 const RETURN_NEXT = 2
 var talents = false
+var skill_access = [true, true]
+var ai_stats = {}
+const Policy = preload("res://src/core/ai_policy.gd")
 const ROCKS = [11, 15, 30, 32, 48, 50, 65, 69]
 const SIZES = [Vector2i(9, 9), Vector2i(7, 7), Vector2i(7, 5)]
 const STONES = [ROCKS, [20, 24, 56, 60], [22, 58]]
@@ -660,7 +663,7 @@ func hit(z, dmg, pure = false, source = "", source_card = -1):
 func skill_targets(s):
 	var result = []
 	var hero = heroes[s]
-	if not talents or winner >= 0 or players[s].round < hero.ready or players[s].energy < H.COST:
+	if not talents or not skill_access[s] or winner >= 0 or players[s].round < hero.ready or players[s].energy < H.COST:
 		return result
 	var race = hero.race
 	if race == 3 and hero.hp <= 2:
@@ -1530,13 +1533,24 @@ func fight(u, v, plus, choice = -1):
 
 
 # Score legal decisions from the public board and the active player's hand.
-func choose():
+func choose(depth = 0):
+	if depth < 0:
+		return rank_actions()
+	if drafting or winner >= 0 or pending_fatigue or not pending_magic.is_empty():
+		return ["end", -1, -1]
+	return Policy.new().decide(self, depth)
+
+
+# Without a scorer this preserves the frozen fourth-edition control.
+func rank_actions(ai = null):
 	if drafting or winner >= 0 or pending_fatigue or not pending_magic.is_empty():
 		return ["end", -1, -1]
 	var p = players[side]
 	var me = heroes[side]
 	var enemy = heroes[1 - side]
-	if not steps.is_empty():
+	if ai:
+		ai.free_actions()
+	elif not steps.is_empty():
 		var best_step = -1
 		var gain = -99
 		for n in steps:
@@ -1552,7 +1566,8 @@ func choose():
 			return ["step", steps[best_step][0], best_step]
 	for w in units.values():
 		if (
-			w.s == side
+			not ai
+			and w.s == side
 			and w.used > 0
 			and can_return(w)
 			and dist(w.shadow, enemy.z) > dist(w.z, enemy.z)
@@ -1575,6 +1590,9 @@ func choose():
 			var over = not effects.is_empty() and not v.shield and v.hp > damage_after_defence(v, base)
 			var dest = push_pos(u.z, z)
 			var knock = (u.k in [80,82,163] or u.w==164) and v.k not in DB.BUILDINGS and dest >= 0
+			if ai:
+				ai.attack(u, v, base, effects, dest)
+				continue
 			var actual = damage_after_defence(v, base + (effects.get("damage", 0) if over else 0))
 			var kill = actual >= v.hp
 			if kill and DB.unit_type(v.k)=="恶魔" and neighbors(v,126):
@@ -1595,6 +1613,8 @@ func choose():
 					best = ["hit",u.z,z,over or knock,options[0]]
 	if score > 500:
 		return best
+	if ai and ai.best_score >= 10000:
+		return ai.best
 	if talents:
 		for z in skill_targets(side):
 			var rank = 0.
@@ -1619,15 +1639,18 @@ func choose():
 							rank += 10000 if n == enemy.z else 35
 						if n == enemy.z:
 							rank += 20
+			if ai:
+				ai.skill(z, rank, danger)
+				continue
 			if rank > score:
 				score = rank
 				best = ["skill", -1, z]
 	# Simulate spending the generated card before scoring the remaining hand.
 	var slot = p.hand.find(DB.CRYSTAL)
 	if slot >= 0 and p.energy < 10:
-		var probe = preview_copy()
+		var probe = preview_copy(ai != null)
 		probe.act("card", slot, me.z)
-		var option = probe.choose()
+		var option = probe.rank_actions() if not ai else probe.choose(int(ai.deep))
 		var after = probe.players[side].hand
 		if (option[0] == "card" and C[after[option[1]]].c > p.energy) or (option[0] == "skill" and H.COST > p.energy):
 			return ["card", slot, me.z]
@@ -1647,6 +1670,10 @@ func choose():
 		):
 			return ["card", i, me.z]
 		if k in DB.WEAPONS and me.w != -1 and (me.w == k or me.used >= 1 or weapon(me).atk >= C[k].atk):
+			if ai and k in [2,38,159] and me.w not in [2,38,159] and me.ap>0 and me.used<=1:
+				ai.offer(["card",i,me.z], 131 if dist(me.z,enemy.z)==1 else 26)
+			continue
+		if ai and k == DB.CRYSTAL:
 			continue
 		for z in targets(k, side):
 			var d = dist(z, enemy.z)
@@ -1709,7 +1736,7 @@ func choose():
 				for n in cells:
 					if dest < 0 or dist(n, enemy.z) < dist(dest, enemy.z):
 						dest = n
-				if dist(dest, enemy.z) >= d or units[z].ap == 0:
+				if not ai and (dist(dest, enemy.z) >= d or units[z].ap == 0):
 					continue
 			if k == 21:
 				value += mini(maxhp(units[z]) - units[z].hp, 5) * 5
@@ -1746,6 +1773,9 @@ func choose():
 					value += 90
 				if k == 11 and danger.is_empty():
 					value -= 8
+			if ai:
+				ai.card(i,k,z,value,option,dest)
+				continue
 			if value > score:
 				score = value
 				if k >= 89:
@@ -1753,7 +1783,9 @@ func choose():
 				else:
 					best = ["card", i, z, option, dest] if option or dest >= 0 else ["card", i, z]
 	for u in units.values():
-		if u.s != side or u.ap < 1 or u.used > 0:
+		if u.s != side or u.ap < 1 or (u.used > 0 and (not ai or not ai.reposition(u))):
+			continue
+		if ai and ai.hold(u):
 			continue
 		var paths = routes(u)
 		var rr = weapon(u).r
@@ -1778,10 +1810,13 @@ func choose():
 				value += 1.5
 			if z in traps and traps[z].s != side:
 				value = 0.0
+			if ai:
+				ai.walk(u,z,length,value)
+				continue
 			if value > score:
 				score = value
 				best = ["walk", u.z, z]
-	return best
+	return ai.best if ai else best
 
 
 func beside_at(z, s, b):
@@ -1830,17 +1865,27 @@ func role_score(k, z, me, enemy):
 	)
 
 
-func preview_copy():
+func preview_copy(public_only = false):
 	var test = get_script().new()
 	test.terrain = terrain
+	test.blitz = blitz
 	test.mode = mode
 	test.obstacles = obstacles
 	test.units = units.duplicate(true)
 	test.heroes = [test.units[heroes[0].z], test.units[heroes[1].z]]
-	test.players = players.duplicate(true)
+	if public_only:
+		test.players = []
+		for s in 2:
+			var copy = players[s].duplicate()
+			copy.hand = players[s].hand.duplicate() if s==side else []
+			copy.pile = []
+			test.players.append(copy)
+	else:
+		test.players = players.duplicate(true)
 	test.first_side = first_side
 	test.drafting = drafting
 	test.talents = talents
+	test.skill_access = skill_access.duplicate()
 	test.health_cap = health_cap
 	test.pending_fatigue = pending_fatigue
 	test.turn = turn
