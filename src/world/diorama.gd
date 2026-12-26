@@ -27,14 +27,14 @@ var finish = ShaderMaterial.new()
 var motes
 var squirrel
 var brush
-var undergrowth: MeshInstance3D
-var visible_grass = []
-var visible_buds = []
-var emerged_at = 0.
+var props = preload("res://src/world/realm_props.gd").new()
+var undergrowth:
+	get: return props
 
 
 func build(model, biome, extent):
 	style = biome
+	add_child(props)
 	for color in PALETTES[style]:
 		palette.append(Color(color))
 	depth = extent.y
@@ -73,28 +73,6 @@ func build(model, biome, extent):
 	gate = preload("res://src/world/star_gate.gd").new()
 	add_child(gate)
 	gate.setup(self)
-
-
-# Grass is a tactical layer. Keep it independent of weather and the cached scenery.
-func forest_floor(grass, sprouts, spacing, now, effects):
-	if visible_grass != grass or visible_buds != sprouts:
-		var changed = visible_grass != grass
-		visible_grass = grass.duplicate()
-		visible_buds = sprouts.duplicate()
-		if undergrowth:
-			undergrowth.queue_free()
-			undergrowth = null
-		if not grass.is_empty() or not sprouts.is_empty():
-			var builder = Mason.new(87)
-			for z in grass + sprouts:
-				var center = Vector3(z%9-4,0,int(z/9)-4)*spacing
-				grass_tile(builder, center, spacing, z in grass)
-			undergrowth = instance(builder.finish())
-			add_child(undergrowth)
-			if changed:
-				emerged_at = now
-	if undergrowth:
-		undergrowth.scale.y = maxf(.04, smoothstep(0.,.54, now-emerged_at)) if effects else 1.
 
 
 func grass_tile(builder, at, size, mature):

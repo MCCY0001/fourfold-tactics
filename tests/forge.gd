@@ -241,7 +241,19 @@ func combat_audio():
 			check(clip is AudioStreamOggVorbis and clip.get_length() > .08 and not clip.loop, name0)
 			if clip:
 				paths[clip.resource_path] = true
-	check(paths.size() == 8 * 2 + 24 + 16 + 24 * 3 + 24 and m.sound.pitch_shift.size() == D.LIST.size()-88 + 2*(D.ARMY.size()-24), "unique combat cues")
+	check(paths.size() == 8 * 2 + 24 + 16, "weapon, spell and hero sounds")
+	var signatures = {}
+	for k in D.ARMY + D.BUILDINGS:
+		for action in ["deploy","select","move" if k in D.ARMY else "work","attack","idle","loss"]:
+			var clip = m.sound.unit_bank.resolve(k,action)
+			check(clip is AudioStreamWAV and clip.get_length()>.25 and clip.loop_mode==AudioStreamWAV.LOOP_DISABLED, [k,action])
+			if clip:
+				signatures[hash(clip.data)]=true
+	check(signatures.size()==6*(D.ARMY.size()+D.BUILDINGS.size()),"all unit cues have distinct waveforms")
+	for theme in 8:
+		var sound = m.sound.unit_bank.resolve(theme,"realm")
+		check(sound and sound.get_length()>.8 and hash(sound.data) not in signatures,"unique objective effect")
+		if sound: signatures[hash(sound.data)] = true
 	for key in ["fullHand", "emptyHand"]:
 		for race in 8:
 			var clip = m.sound.clips[key + str(race)]

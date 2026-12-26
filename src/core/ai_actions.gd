@@ -25,7 +25,7 @@ var prepared = {}
 
 
 func setup(board, extra):
-	g = board
+	g = board.observed(board.side,true)
 	side = g.side
 	hero = g.heroes[side]
 	foe = g.heroes[1-side]

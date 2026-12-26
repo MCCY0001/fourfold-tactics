@@ -155,6 +155,9 @@ func art(k, r, fade = 1.0):
 	draw_texture_rect_region(sheet, r, source, Color(fade, fade, fade))
 
 
+var turn_hints = preload("res://src/ui/turn_hints.gd").new()
+
+
 func btn(id, r, label, primary = false, enabled = true, sz = 21):
 	if m.handheld:
 		label = (
@@ -170,7 +173,7 @@ func btn(id, r, label, primary = false, enabled = true, sz = 21):
 	var tab = id.begins_with("tab") or id.begins_with("group") or id.begins_with("look")
 	var wood = id in ["modes", "heroes", "decks", "book", "settings", "exit"] and r.size.x >= 200
 	if id == "next":
-		Metal.plaque(self, r, primary, hot, enabled, true, true)
+		Metal.plaque(self, r, primary, hot, enabled, true, true, enabled and turn_hints.drained and m.can_inspect())
 		var p = r.get_center() - Vector2(97, 0)
 		Metal.seal(self, p, 31., Color("16757c") if enabled else Color("394759"))
 		if not m.handheld and g.side == 0:
@@ -228,7 +231,7 @@ func _draw():
 	mouse = m.touch.position if m.handheld or m.touch.active >= 0 else get_local_mouse_position()
 	if m.dragging:
 		mouse = m.drag_position
-	g = m.g
+	g = m.player_view() if m.screen=="battle" else m.g
 	var filters = active_filter()
 	for bar in [gallery_filter, deck_filter, library.search]:
 		bar.visible = bar == filters
@@ -327,10 +330,12 @@ func over_panel(pos):
 
 
 func subject_at(pos):
+	if not m.g.grass.is_empty(): g = m.player_view()
 	if button_at(pos) != "":
 		return {}
 	if m.feedback.HEADER.has_point(pos) and pos.x < m.feedback.FOE.x + 37.:
 		var hero = g.heroes[1]
+		if hero.get("unseen",false): return {}
 		return {"z": hero.z, "k": hero.k, "id": hero.id}
 	if pos.distance_to(m.feedback.ResourceArt.CENTER) < 54.:
 		var hero = g.heroes[0]
@@ -504,7 +509,11 @@ func battle_header():
 	# Both globes sample the same impact clock as their unit bars.
 	var scale0 = .685
 	draw_set_transform(m.feedback.FOE - m.feedback.ResourceArt.CENTER * scale0,0.,Vector2.ONE * scale0)
-	m.feedback.art.globe(self,1)
+	if a.get("unseen",false):
+		Metal.seal(self,m.feedback.ResourceArt.CENTER,42.,INK)
+		mid("隐",m.feedback.ResourceArt.CENTER.x-36,m.feedback.ResourceArt.CENTER.y+10,72,30,CREAM)
+	else:
+		m.feedback.art.globe(self,1)
 	transform_card()
 	var options = m.feedback.OPTIONS
 	buttons["battle_settings"] = options
@@ -555,7 +564,7 @@ func ambience():
 	weather(t, g.terrain)
 	if g.winner < 0:
 		var v = m.tick - m.change_time
-		if v < 1.65:
+		if v < 1.65 and not g.heroes[g.side].get("unseen",false):
 			var src = m.feedback.ResourceArt.CENTER if g.side == 0 else m.feedback.FOE
 			var dst = m.board_c[g.heroes[g.side].z]
 			for i in 8:
@@ -1609,44 +1618,56 @@ func life_sample(fx, now):
 	return Vector2(lerpf(fx.start, end, t), lerpf(fx.tail, end, trail))
 
 
-func unit_bar(u, selected):
+func visible_armor(u):
+	for event in m.cues:
+		var e = event.event
+		if e.t == "armour" and e.id == u.id:
+			return e.before
+	return u.armor+u.plate
+
+
+func unit_bar(u, _selected):
+	if u.s==1 and (m.visible_cover(u) or (m.bodies.has(u.id) and not m.bodies[u.id].visible)): return
 	var p = m.board_c[u.z]
 	if m.bodies.has(u.id):
 		p = m.cam.unproject_position(m.bodies[u.id].position - Vector3(0, .02, .19))
-	var h = u.k == 12
-	var w = (79. if h else 61.) * (.91 if m.layout == 0 else 1.)
-	var r = Rect2(roundf(p.x - w * .5), roundf(p.y + (16 if m.layout == 0 else 20)), w, 12. if h else 9.)
-	# In a column, place the back bar above its own piece, not across the next face.
+	var hero = u.k == 12
+	var armor = visible_armor(u)
+	var stride = absf(m.board_c[u.z+1 if u.z%9<8 else u.z-1].x - m.board_c[u.z].x)
+	var dense = stride < 83.
+	var radius = clampf(stride*.166,10.,15.)
+	var inset = radius*(2 if armor>0 else 1)
+	var w = minf(79. if hero else 61.,maxf(24.,stride-inset-7.))
+	var r = Rect2(roundf(p.x - w*.5 + (0 if armor>0 else -radius*.5)),roundf(p.y + (13 if dense else 20)),w,10. if hero else 8.)
 	if g.units.has(u.z + 9):
-		var rise = (
-			(96 if m.layout == 0 else 116) if h or u.k in D.BUILDINGS else (78 if m.layout == 0 else 96)
-		)
-		rise *= m.zoom
-		if not g.units.has(u.z - 9) and p.y - rise > 87:
+		var rise = (108 if hero or u.k in D.BUILDINGS else 89)*m.zoom
+		if not g.units.has(u.z - 9) and p.y - rise > 103:
 			r.position.y = roundf(p.y - rise)
 		else:
 			r.position.y = roundf(p.y - 7.)
-			r.size.y = 8. if h else 6.
+			r.size.y = 7. if hero else 6.
 	life_bar(u, r, false)
-	var hidden = g.concealed(u)
-	if hidden:
-		var badge = r.position + Vector2(-13, r.size.y*.5)
-		draw_circle(badge, 13, INK)
-		draw_circle(badge, 11, Color("256647"))
-		mid("隐",badge.x-13,badge.y+5.,26,15,Color("ceff9c"),true)
-	if u.s == g.side and visible_life(u) > 0:
-		for i in g.action_cap(u):
-			var px = r.position.x + 6 + 10 * i
-			var py = r.end.y + 5
-			var light = m.feedback.brightness(u.id, i, u.ap, m.tick)
-			draw_rect(Rect2(px - 4, py - 2, 9, 6), INK)
-			draw_rect(Rect2(px - 3, py - 1, 7, 4), INK2.lerp(GOLD, light))
-	if visible_life(u) > 0 and (h or selected or hidden or u.id in vitals):
-		var pos = Vector2(r.end.x, r.get_center().y)
-		draw_circle(pos, 12.4, INK)
-		draw_circle(pos, 11, GOLD if h else (BLUE if u.s == 0 else RED))
-		draw_circle(pos, 9.5, INK)
-		mid(visible_life(u), pos.x - 14, pos.y + 5.3, 28, 14, Color.WHITE, true)
+	if visible_life(u)<=0:
+		return
+	var center = r.get_center()
+	var left = Vector2(r.position.x,center.y)
+	if armor>0:
+		medallion("shield",armor,left,radius)
+	medallion("heart",visible_life(u),Vector2(r.end.x,center.y),radius)
+	if u.s==0 and m.visible_cover(u):
+		var badge = left + Vector2(0,-radius-10. if armor else -12.)
+		draw_circle(badge,10.5,INK)
+		draw_circle(badge,9.,Color("256647"))
+		mid("隐",badge.x-12,badge.y+4.,24,12,Color("ceff9c"),true)
+	if u.s == g.side:
+		var cap = g.action_cap(u)
+		var gap = minf(10.,w/maxi(1,cap))
+		for i in cap:
+			var px = center.x+(i-(cap-1)*.5)*gap
+			var py = r.end.y+6
+			var light = m.feedback.brightness(u.id,i,u.ap,m.tick)
+			draw_rect(Rect2(px-gap*.44,py-2,gap*.88,6),INK)
+			draw_rect(Rect2(px-gap*.35,py-1,gap*.70,4),INK2.lerp(GOLD,light))
 
 
 func life_bar(u, r, large):

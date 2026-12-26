@@ -65,7 +65,7 @@ func preview(h):
 	var m = h.m
 	var g = m.g
 	var pos = h.mouse
-	if pos == m.touch.OUTSIDE:
+	if pos == m.touch.OUTSIDE or m.touch.pinching or m.dragging_view:
 		return []
 	var z = m.action_cell(pos)
 	if m.chosen >= 0:
@@ -96,12 +96,32 @@ func preview(h):
 		var origins = m.special_shots if special else m.approaches
 		var origin = origins.get(z, m.focused)
 		var arrows = action(h, "hit", origin, z)
+		if not special:
+			arrows[0][1] = pos
 		if origin != m.focused:
 			arrows.push_front([m.focused, origin, MOVE])
 		return arrows
-	if z in m.focus_path:
-		return action(h, "walk", m.focused, z)
+	if z >= 0 and m.focused in g.units and g.units[m.focused].s == 0 and z != m.focused:
+		if z in m.focus_path:
+			return [[m.focused,pos,MOVE]]
+		if not m.focus_path.is_empty() or not m.marks.is_empty():
+			return [[m.focused,pos,h.MUTED]]
 	return []
+
+
+# Each targeting stage starts at the exposed edge of the same docked card.
+# Ease the tip for 300 ms, then hold the complete arrow for 200 ms.
+func card_arrow(m,z,progress):
+	var target = m.board_c[z]
+	if z in m.g.units and not m.g.hidden_at(z,0):
+		var actor = m.g.units[z]
+		if actor.id in m.bodies:
+			target = m.cam.unproject_position(m.bodies[actor.id].position+Vector3(0.,.42*m.board_scale(),-.19))
+	var center = FACE.get_center()
+	var delta = target-center
+	var factor = maxf(absf(delta.x)/FACE.size.x,absf(delta.y)/FACE.size.y)*2.
+	var edge = center + delta/maxf(.001,factor)
+	return [edge,edge.lerp(target,smoothstep(0.,.60,progress))]
 
 
 func draw(h):
@@ -113,7 +133,11 @@ func draw(h):
 	var opacity = 1.
 	var cmd = m.pending_ai
 	if not cmd.is_empty():
-		arrows = action(h, cmd[0], cmd[1], cmd[2], cmd[4] if cmd.size() > 4 else -1)
+		if cmd[0]=="card" and cmd[1]<m.g.players[1].hand.size():
+			var k = m.g.players[1].hand[cmd[1]]
+			show_card(h,k,true)
+			if k in D.WEAPONS or k==D.CRYSTAL: return
+		arrows = [] if m.command_hidden(cmd) else action(h, cmd[0], cmd[1], cmd[2], cmd[4] if cmd.size() > 4 else -1)
 		if not arrows.is_empty():
 			var stage = mini(m.ai_stage,arrows.size()-1) if cmd[0] == "card" else 0
 			for i in stage:
@@ -127,24 +151,47 @@ func draw(h):
 	for arrow in arrows:
 		var start = m.board_c[arrow[0]] if arrow[0] is int else arrow[0]
 		var end = m.board_c[arrow[1]] if arrow[1] is int else arrow[1]
+		var card = not cmd.is_empty() and cmd[0]=="card"
+		if card:
+			var line = card_arrow(m,arrow[1],1.-m.wait/m.aim_time())
+			start = line[0]
+			end = line[1]
+			if start.distance_to(end)<8.:
+				continue
+			h.draw_circle(start,6.,Color(arrow[2]),true,-1.,true)
+			h.draw_circle(start,3.,Color.WHITE,true,-1.,true)
 		if start.distance_to(end) < 12.:
 			h.draw_circle(start,29.,Color(arrow[2],opacity),false,3.,true)
 			continue
-		if not cmd.is_empty():
-			var progress = 1. - m.wait / (.3 if m.haste else .4)
+		if not cmd.is_empty() and not card:
+			var progress = 1. - m.wait / m.aim_time()
 			end = start.lerp(end,lerpf(.12,1.,smoothstep(0.,.76,progress)))
-		draw_arc_arrow(h, start, end, arrow[2], opacity)
+		draw_arc_arrow(h, start, end, arrow[2], opacity,card)
 
 
-func show_card(h, k):
+# The remaining wait also pauses when menus open. Reading and aiming
+# have separate clocks, and staging a second target never replays the pop.
+func card_pose(age):
+	var t = clampf(age/.7,0.,1.)
+	var progress = t*(2.-t)
+	var scale0 = lerpf(.16,1.,progress)
+	var center = Vector2(800,46).lerp(FACE.get_center(),progress)
+	return Transform2D(0.,Vector2.ONE*scale0,0.,center-FACE.get_center()*scale0)
+
+
+func show_card(h, k, docked=false):
+	var age = h.m.AI_REVEAL if docked else h.m.AI_REVEAL-h.m.wait/h.m.ai_speed
+	var pose = card_pose(age)
+	h.transform_card(pose.origin,0.,pose.get_scale())
 	h.draw_texture_rect(h.shadow_map, PANEL.grow(40), false, Color("030816dd"))
 	h.box(PANEL, h.INK, h.frame_color(k))
 	h.mid("对手出牌", PANEL.position.x, 181, PANEL.size.x, 20, h.GOLD, true)
 	h.full_card(k, FACE, true)
 	h.rules.draw(h, D.IN_PLAY[k].desc, Rect2(1266, 501, 296, 78), 18)
+	h.transform_card()
 
 
-func draw_arc_arrow(h, start: Vector2, end: Vector2, tint: Color, opacity: float):
+func draw_arc_arrow(h, start: Vector2, end: Vector2, tint: Color, opacity: float, exact=false):
 	var length = start.distance_to(end)
 	if length < 12.:
 		return
@@ -153,7 +200,7 @@ func draw_arc_arrow(h, start: Vector2, end: Vector2, tint: Color, opacity: float
 	var bend = (start + end) * .5 + normal * minf(length * .42, 136.) * -normal.y
 	var size = minf(length / 58., lerpf(.68, 1., smoothstep(42., 155., length)))
 	var base = start.move_toward(bend, 7. * size)
-	var tip = end.move_toward(bend, 4. * size)
+	var tip = end if exact else end.move_toward(bend, 4. * size)
 	var forward = bend.direction_to(tip) * size
 	var neck = tip - forward * 23.
 	var ridge = PackedVector2Array([base])

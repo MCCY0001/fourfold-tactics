@@ -13,6 +13,8 @@ const RETURN_NEXT = 2
 var talents = false
 var skill_access = [true, true]
 var ai_stats = {}
+# Visual contact data for reductions that may not produce a hit.
+var protection = []
 const Policy = preload("res://src/core/ai_policy.gd")
 const ROCKS = [11, 15, 30, 32, 48, 50, 65, 69]
 const SIZES = [Vector2i(9, 9), Vector2i(7, 7), Vector2i(7, 5)]
@@ -117,6 +119,7 @@ func reset(deck_a, deck_b, number, layout = 0, scene = 0, custom = [], fast = fa
 		):
 			return false
 	turn = 0
+	protection.clear()
 	fallen = [-10, -10]
 	ice = {}
 	steps = {}
@@ -390,6 +393,29 @@ func free_cell(z):
 	return inside(z) and not units.has(z) and z not in obstacles
 
 
+func hidden_at(z, viewer):
+	return z in grass and z in units and units[z].s != viewer and concealed(units[z])
+
+
+func unscouted(z, viewer):
+	if z not in grass:
+		return false
+	for n in adj(z):
+		if n in units and units[n].s==viewer and units[n].k not in DB.BUILDINGS:
+			return false
+	return true
+
+
+# Placement, blink and push highlights must not act as occupancy detectors.
+# Unknown cover is open to walking and area spells. A precise landing needs sight.
+func landing_cell(z, viewer):
+	return free_cell(z) and not unscouted(z,viewer)
+
+
+func passable(z, viewer):
+	return free_cell(z) or hidden_at(z,viewer)
+
+
 func routes(u):
 	var out = {}
 	if u.ap < 1 or u.k in DB.BUILDINGS or u.id in realm.halted:
@@ -410,13 +436,17 @@ func routes(u):
 			if not inside(z) or visited.has(z):
 				continue
 			if u.k not in FLY:
-				if not free_cell(z):
+				if not passable(z,u.s):
 					continue
-				if dist(z, a) > 1 and not free_cell(a - a % 9 + z % 9) and not free_cell(z - z % 9 + a % 9):
+				if dist(z, a) > 1 and not passable(a - a % 9 + z % 9,u.s) and not passable(z - z % 9 + a % 9,u.s):
 					continue
+			# Never cross into opaque cover diagonally. The last orthogonal
+			# step is the shared scouting position even for flying units.
+			if unscouted(z,u.s) and (dist(a,z)>1 or not passable(a,u.s)):
+				continue
 			visited[z] = visited[a] + [z]
 			q.append(z)
-			if free_cell(z):
+			if passable(z,u.s):
 				out[z] = visited[z]
 	return out
 
@@ -449,13 +479,13 @@ func targets(k, s):
 				out.append(v.z)
 		return out
 	for z in 81:
-		if free_cell(z) and not traps.has(z) and dist(z, hero) <= 2:
+		if landing_cell(z,s) and not traps.has(z) and dist(z, hero) <= 2:
 			out.append(z)
 	if k in DB.ARMY:
 		for u in units.values():
 			if u.k == 9 and u.s == s:
 				for z in adj(u.z):
-					if free_cell(z) and not traps.has(z) and not out.has(z):
+					if landing_cell(z,s) and not traps.has(z) and not out.has(z):
 						out.append(z)
 	return out
 
@@ -565,7 +595,7 @@ func attack_approaches(u, paths, direct, plus = false, payment = -1):
 		if scouting or threatened or plus or payment >= 0:
 			# A mine can remove a soldier without ending the game. Moving away
 			# from a workshop can also make the requested overload unavailable.
-			var test = preview_copy()
+			var test = observed(u.s).preview_copy()
 			if not test.act("walk", u.z, dst) or test.winner >= 0 or dst not in test.units:
 				continue
 			# Retreating from the last scouting position can hide the target.
@@ -647,6 +677,7 @@ func damage_after_defence(v, dmg, spend = false):
 		if reduction:
 			if spend:
 				v.guard = true
+				if v.k == 106: active_structures[v.id] = true
 			dmg -= reduction
 	if dmg > 0 and v.k not in DB.BUILDINGS:
 		var lamp = nearest(v.z, v.s, 1, "lamp")
@@ -667,7 +698,13 @@ func hit(z, dmg, pure = false, source = "", source_card = -1):
 		return
 	var v = units[z]
 	if not pure:
+		var old_armor = v.plate + v.armor
+		var flag_ready = terrain == Realm.FLAG and z in realm.cells and v.id not in realm.used
 		dmg = damage_after_defence(v, dmg, true)
+		var lost = old_armor - v.plate - v.armor
+		var flag = flag_ready and v.id in realm.used
+		if lost or flag or (source=="地火" and dmg==0):
+			protection.append({"t":"armour","z":z,"id":v.id,"amount":lost,"before":old_armor,"flag":flag,"source":source,"index":events.size(),"hidden":hidden_at(z,0)})
 		if dmg == 0:
 			return
 	if v.k in [67,132]:
@@ -721,7 +758,7 @@ func skill_targets(s):
 		return []
 	if race == 5 or race == 1:
 		for z in 81:
-			if free_cell(z) and z not in traps and dist(hero.z, z) <= (3 if race == 5 else 2):
+			if landing_cell(z,s) and z not in traps and dist(hero.z, z) <= (3 if race == 5 else 2):
 				result.append(z)
 		return result
 	for u in units.values():
@@ -851,6 +888,7 @@ func act(t, a = -1, z = -1, plus = false, choice = -1, staged = false):
 		return false
 	var p = players[side]
 	events = []
+	protection.clear()
 	active_structures.clear()
 	if t == "travel":
 		return a in units and realm.travel(self,units[a],z)
@@ -932,12 +970,19 @@ func act(t, a = -1, z = -1, plus = false, choice = -1, staged = false):
 		var paths = routes(u)
 		if not paths.has(z):
 			return false
+		var route = []
+		for n in paths[z]:
+			if hidden_at(n,u.s):
+				break
+			route.append(n)
+		if route.is_empty() or not free_cell(route.back()):
+			return false
 		begin_action(u)
-		u.ap -= paths[z].size()
-		u.spent += paths[z].size()
+		u.ap -= route.size()
+		u.spent += route.size()
 		steps.clear()
-		move_to(u, z, paths[z])
-		last = C[u.k].n + " · 移动 " + str(paths[z].size()) + " 格"
+		move_to(u,route.back(),route)
+		last = C[u.k].n + " · 移动 " + str(route.size()) + " 格"
 		return true
 	if t == "hit" and z in strikes(u):
 		if not valid_attack_choice(u, choice):
@@ -1040,7 +1085,28 @@ func advance_realm(s):
 		forest_message = "方境开始长草了" if next_round == 3 else "草丛换位"
 
 
+func private_event(e, viewer):
+	if grass.is_empty():
+		return false
+	if e.t=="walk":
+		return e.side!=viewer and (e.hidden or e.prior.get(e.id,false))
+	if e.t in ["hit","heal"]:
+		return e.unit.s!=viewer and concealed(e.unit) and not (e.get("dead",false) and e.unit.k==12)
+	if e.t=="armour":
+		return e.get("hidden",false)
+	return e.has("z") and hidden_at(e.z,viewer) and e.t not in ["skill","effect"]
+
+
+func cover_state():
+	var state = {}
+	for z in grass:
+		if z in units:
+			state[units[z].id] = concealed(units[z])
+	return state
+
+
 func concealed(unit):
+	if unit.get("unseen",false): return true
 	if grass.is_empty() or unit.z not in grass or unit.k in DB.BUILDINGS or unit.get("revealed", false):
 		return false
 	# Derive from occupancy: death, displacement and multiple scouts require
@@ -1114,7 +1180,7 @@ func push_pos(a, b):
 	if a == b or not can_push(a, b):
 		return -1
 	var z = b + int((b - a) / dist(a, b))
-	return z if free_cell(z) and dist(b, z) == 1 else -1
+	return z if landing_cell(z,side) and dist(b, z) == 1 else -1
 
 
 func push(u, origin):
@@ -1138,6 +1204,7 @@ func push(u, origin):
 
 func move_to(u, z, route, forced = false, returning = false):
 	var a = u.z
+	var prior = cover_state()
 	var mirror = not forced and not returning and neighbors(u, 72)
 	if not forced and not returning and u.k==153:
 		u.shadow = a
@@ -1152,7 +1219,7 @@ func move_to(u, z, route, forced = false, returning = false):
 	units.erase(a)
 	units[z] = u
 	u.z = z
-	events.append({"t": "walk", "id": u.id, "path": route})
+	events.append({"t": "walk", "id": u.id, "path": route, "origin":a, "side":u.s, "prior":prior, "hidden":concealed(u)})
 	if z in traps and traps[z].s != u.s:
 		var k = traps[z].k
 		events.back().triggered = k
@@ -1169,7 +1236,7 @@ func move_to(u, z, route, forced = false, returning = false):
 
 
 func in_shadow(z, s):
-	if z in units:
+	if z in units or unscouted(z,s):
 		return false
 	for u in units.values():
 		if u.s == s and u.shade_end >= turn and u.shadow == z:
@@ -1226,7 +1293,7 @@ func blink_cells(u):
 	if u.id in realm.halted:
 		return out
 	for z in 81:
-		if dist(z, u.z) <= 2 and free_cell(z) and z not in traps:
+		if dist(z, u.z) <= 2 and landing_cell(z,u.s) and z not in traps:
 			out.append(z)
 	return out
 
@@ -1334,7 +1401,7 @@ func can_return(u):
 	return (
 		u.id not in realm.halted
 		and u.shade_end >= turn
-		and free_cell(u.shadow)
+		and landing_cell(u.shadow,u.s)
 		and u.shadow not in traps
 		and ((u.returning & RETURN_NOW) != 0 or (u.returning == RETURN_NEXT and u.shade_end == turn) or (u.k == 76 and u.used > 0))
 	)
@@ -1503,7 +1570,8 @@ func fight(u, v, plus, choice = -1):
 		steal = maxi(2, steal)
 	var was_loaded = u.soul and u.k in [84,87,114]
 	var hits = damage_preview(u, z)
-	if drum_ready(u):
+	var beat = drum_ready(u)
+	if beat:
 		realm.used[u.z] = true
 	hits[z] += effects.get("damage", 0)
 	if choice!=-1 and u.k==151:
@@ -1523,7 +1591,7 @@ func fight(u, v, plus, choice = -1):
 	u.spent += 1
 	if u.k not in DB.BUILDINGS:
 		signal_neighbor(u, 26)
-	events.append({"t": "swing", "id": u.id, "a": u.z, "z": z, "r": 2 if u.k==137 and formed(u) else weapon(u).r})
+	events.append({"t": "swing", "drum":beat, "id": u.id, "a": u.z, "z": z, "r": 2 if u.k==137 and formed(u) else weapon(u).r})
 	if armed:
 		u.rest = true
 		u.overloaded = turn
@@ -1651,6 +1719,11 @@ func choose(depth = 0):
 
 # Without a scorer this preserves the frozen fourth-edition control.
 func rank_actions(ai = null):
+	if ai != null and ai.g != self:
+		return ai.g.rank_actions(ai)
+	if ai == null:
+		var known = observed(side,true)
+		if known != self: return known.rank_actions()
 	if drafting or winner >= 0 or pending_fatigue or not pending_magic.is_empty():
 		return ["end", -1, -1]
 	var p = players[side]
@@ -1930,9 +2003,9 @@ func rank_actions(ai = null):
 				value += 2.5
 			if z in sprouts and u.z not in sprouts:
 				value += 1.
-			if not grass.is_empty():
+			if not grass.is_empty() and enemy.get("unseen",false):
 				for n in adj(z):
-					if n in units and units[n].s != side and concealed(units[n]):
+					if unscouted(n,side) and not units.has(n):
 						value = maxf(value, 32. - length)
 			if z in traps and traps[z].s != side:
 				value = 0.0
@@ -1991,6 +2064,38 @@ func role_score(k, z, me, enemy):
 	)
 
 
+# Every policy, including the incremental live planner and its rollout boards,
+# sees exactly the same information as a human. Unseen heroes are absent from
+# occupancy. A public search direction replaces their location in distance
+# heuristics, and never becomes a legal attack or a simulated victim.
+func observed(viewer, public_hand = false):
+	if grass.is_empty() or winner>=0:
+		return self
+	var result = self
+	for z in grass:
+		if not hidden_at(z,viewer):
+			continue
+		if result==self:
+			result = preview_copy(public_hand)
+			result.last = last
+			result.pending_magic = pending_magic.duplicate(true)
+		result.units.erase(z)
+	if result != self and concealed(heroes[1-viewer]):
+		var enemy = result.heroes[1-viewer]
+		enemy.unseen = true
+		enemy.shadow = -1
+		var options = grass.filter(func(n): return n not in result.units and result.unscouted(n,viewer))
+		var home = heroes[viewer].z
+		options.sort_custom(func(a,b): return [dist(home,a),a] < [dist(home,b),b])
+		enemy.z = options[0]
+		if public_hand:
+			enemy.hp = health_cap
+			enemy.plate = 0
+			enemy.armor = 0
+			enemy.shield = false
+	return result
+
+
 func preview_copy(public_only = false):
 	var test = get_script().new()
 	test.terrain = terrain
@@ -2003,7 +2108,8 @@ func preview_copy(public_only = false):
 	test.mode = mode
 	test.obstacles = obstacles
 	test.units = units.duplicate(true)
-	test.heroes = [test.units[heroes[0].z], test.units[heroes[1].z]]
+	for hero in heroes:
+		test.heroes.append(hero.duplicate() if hero.get("unseen",false) or hero.z not in test.units else test.units[hero.z])
 	if public_only:
 		test.players = []
 		for s in 2:
@@ -2033,7 +2139,7 @@ func preview_copy(public_only = false):
 
 
 func simulate(t, a, z, plus = false, choice = -1, approach = -1):
-	var test = preview_copy()
+	var test = observed(side).preview_copy()
 	var movement = []
 	if approach >= 0:
 		if not test.act("walk", a, approach) or test.winner >= 0:
@@ -2067,7 +2173,7 @@ func expansion_targets(k, s):
 				if v and v.s == s and v.k in DB.ARMY and v.hp>=2:
 					out.append(z)
 			119:
-				if free_cell(z) and z not in traps and dist(z,heroes[1-s].z)>1:
+				if landing_cell(z,s) and z not in traps and (concealed(heroes[1-s]) or dist(z,heroes[1-s].z)>1):
 					out.append(z)
 			100,101:
 				if v and v.s != s and not concealed(v) and (v.k in DB.ARMY or (k == 101 and v.k in DB.BUILDINGS)):
@@ -2160,7 +2266,7 @@ func options_for(k, z, picks):
 		158,160:
 			if heroes[side].id not in realm.halted and (k==158 or heroes[side].used>=2):
 				for n in 81:
-					if n==z or not free_cell(n) or n in traps or dist(n,heroes[side].z)>2: continue
+					if n==z or not landing_cell(n,side) or n in traps or dist(n,heroes[side].z)>2: continue
 					if k==160 or dist(n,z)==1: cells.append(n)
 		161:
 			for n in adj(z):
@@ -2175,14 +2281,14 @@ func options_for(k, z, picks):
 				if d==0: continue
 				if k==139 and d==1 and a.s==side and a.k not in DB.BUILDINGS and a.hp<maxhp(a): cells.append(a.z)
 				if k==141 and a.id not in realm.halted and d<=2 and a.s==side and DB.unit_type(a.k,a.phantom)=="人类":
-					if adj(a.z).any(func(pos): return pos!=z and free_cell(pos)): cells.append(a.z)
+					if adj(a.z).any(func(pos): return pos!=z and landing_cell(pos,side)): cells.append(a.z)
 				if k==146 and d<=3 and a.s!=side and not concealed(a): cells.append(a.z)
 				if k==152 and d<=2 and ready_kind(a,side,"野兽"): cells.append(a.z)
 		144:
 			cells = expansion_targets(k,side).filter(func(n): return n!=z)
 		150:
 			for n in 81:
-				if n!=z and dist(n,z)<=2 and free_cell(n) and n not in traps: cells.append(n)
+				if n!=z and dist(n,z)<=2 and landing_cell(n,side) and n not in traps: cells.append(n)
 		127,128:
 			var enemies = units.values().filter(func(a): return a.s!=side and a.k in DB.ARMY and dist(a.z,z)<=2 and not concealed(a))
 			if picks.is_empty():
@@ -2214,13 +2320,13 @@ func options_for(k, z, picks):
 				if dist(a.z,z)<=2 and ((k==115 and a.s!=side and a.k not in DB.BUILDINGS and not concealed(a)) or (k==120 and due(a))):
 					cells.append(a.z)
 		117:
-			cells = adj(z).filter(func(n): return free_cell(n) and n not in traps)
+			cells = adj(z).filter(func(n): return landing_cell(n,side) and n not in traps)
 		119:
 			cells = expansion_targets(k,side).filter(func(n): return n!=z)
 		96:
 			for n in adj(z):
 				if n in units and units[n].s == side and units[n].k in DB.ARMY and units[n].id not in realm.halted:
-					if adj(n).any(func(cell): return z != cell and free_cell(cell)):
+					if adj(n).any(func(cell): return z != cell and landing_cell(cell,side)):
 						cells.append(n)
 	return cells.filter(func(n): return n not in picks)
 
@@ -2311,7 +2417,7 @@ func expansion_entry(u, choice):
 				var leader = units[n] if n>=0 else allies[0]
 				leader.rage = maxi(leader.rage,2)
 		105:
-			if n>=0: heal(units[n],2)
+			if n>=0: heal(units[n],2,u.id)
 		109:
 			units[n if n>=0 else z].armor += 2
 		111,112:

@@ -271,6 +271,48 @@ func board_gestures():
 	game.clear_focus()
 
 
+func unit_gestures():
+	game.layout = 1
+	game.start(804,0)
+	var g = game.g
+	g.obstacles = []
+	var hero = g.heroes[0]
+	hero.ap = 3
+	var target = g.spawn(5,1,39)
+	target.ap = 3
+	game.sync()
+	game.select_unit(39)
+	game._process(.05)
+	var a = game.board_c[37]
+	var b = game.board_c[38]
+	var c = game.board_c[39]
+	finger(a,true)
+	drag(b)
+	expect(game.focused==37 and not game.touch.unit_drag.is_empty() and hero.z==37,"drag before release")
+	finger(c,true,1)
+	finger(c,false,1)
+	finger(b,false)
+	expect(game.focused==39 and game.marks.is_empty() and hero.ap==3,"pinch restores inspection without hostile targets")
+	finger(a,true)
+	drag(b)
+	finger(b,false,0,true)
+	expect(game.focused==39 and hero.ap==3,"cancel restores selection")
+	finger(a,true)
+	drag(b)
+	finger(Vector2(1,1),false)
+	expect(game.focused==39 and hero.ap==3,"off board release")
+	finger(a,true)
+	drag(b)
+	finger(b,false)
+	expect(hero.z==38 and hero.ap==2,"one swipe one move")
+	game._process(game.wait+.01)
+	var hp = target.hp
+	finger(b,true)
+	drag(c)
+	finger(c,false)
+	expect(target.hp<hp and hero.ap==1,"one swipe one attack")
+
+
 func run():
 	game = load("res://main.tscn").instantiate()
 	root.add_child(game)
@@ -455,6 +497,7 @@ func run():
 	game._process(1.)
 	game._process(1.)
 	expect(friend.z==40 and game.g.players[0].energy==3,"touch-up commits once at final point")
+	unit_gestures()
 	inspect_lists(hud)
 	print("TOUCH ", count, " ERRORS ", failures)
 	quit(int(failures > 0))

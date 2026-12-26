@@ -159,7 +159,91 @@ func auto_lightning():
 	check(hidden.hp == hp and seen.hp == hp-2, "lightning chooses a visible soldier")
 
 
+func observation(side, race, z, leader):
+	var g = Battle.new()
+	g.reset(0,1,831,1,0,[],false,[race,race],[],side)
+	g.obstacles=[]
+	g.grass=[29,51]
+	if leader:
+		reposition(g,g.heroes[1-side],z)
+	else:
+		g.spawn(5,1-side,z)
+	var me = g.heroes[side]
+	me.ap=4
+	g.players[side].energy=7
+	var records=[g.routes(me),g.strikes(me),g.skill_targets(side),g.choose(-1)]
+	for k in g.DB.LIST:
+		if g.DB.allowed(k,race):
+			records.append(g.targets(k,side))
+	for depth in [0,1]:
+		var job=g.Policy.new()
+		job.start(g,depth)
+		check(z not in job.g.units and z not in job.g.preview_copy(true).units,"unseen piece removed before search")
+		var families = job.by_kind.duplicate(true)
+		var steps = job.queue.duplicate(true)
+		var scores = []
+		for item in steps:
+			scores.append(job.line(item[1],item[0]))
+		var live=g.Policy.new()
+		live.start(g,depth)
+		var move = live.advance()
+		check(move==g.choose(depth),"frame planner and simulation agree")
+		records.append([families,scores,move,live.best_score,live.high])
+	return records
+
+
+func blind_walk():
+	for s in 2:
+		for race in 8:
+			for leader in [false,true]:
+				check(observation(s,race,29,leader)==observation(s,race,51,leader),"same public history, same paths, options and scores")
+		var g=Battle.new()
+		g.reset(0,1,515,1,0,[],false,[2,2],[],s)
+		g.obstacles=[]
+		g.grass=[29,51]
+		var z = 29 if s==0 else 51
+		var u = g.heroes[s]
+		var victim = g.spawn(4,1-s,z)
+		var archer = g.spawn(5,s,31 if s==0 else 49)
+		archer.ap=2
+		u.ap=3
+		var paths = g.routes(u)
+		var route = paths[z]
+		check(g.hidden_at(z,s) and z not in g.strikes(archer),"before scouting")
+		check(g.act("walk",u.z,z) and u.z==route[-2] and u.ap==4-route.size(),"stop in front and pay travelled distance")
+		check(g.units[z]==victim and not g.hidden_at(z,s) and z in g.strikes(archer),"shared discovery")
+		check(g.act("walk",u.z,37 if s==0 else 43) and g.hidden_at(z,s),"leaving hides again")
+	for obstacle in [true,false]:
+		var g=Battle.new()
+		g.reset(0,1,51,0,0)
+		g.obstacles=[28] if obstacle else []
+		g.grass=[29,51]
+		var flyer=g.spawn(7,0,27)
+		flyer.ap=2
+		if not obstacle: g.spawn(4,1,28)
+		g.spawn(4,1,29)
+		var before=g.units.duplicate(true)
+		check(29 not in g.routes(flyer) and not g.act("walk",27,29) and g.units==before,"flight cannot stop on a blocker")
+		flyer.ap=4
+		check(g.act("walk",27,29) and flyer.z!=28 and flyer.z!=29 and g.dist(flyer.z,29)==1,"flight detours to empty scouting point")
+
+
+func concealed_shadow():
+	for z in [29,51]:
+		var g=Battle.new()
+		g.reset(0,1,117,1,0,[],false,[5,7])
+		g.grass=[29,51]
+		g.heroes[0].shadow=29
+		g.heroes[0].shade_end=g.turn+1
+		g.spawn(4,1,28)
+		g.spawn(5,1,z)
+		check(g.options_for(154,28,[]).is_empty() and not g.in_shadow(29,0),"shadow cannot probe cover")
+		check(g.observed(0,true).options_for(154,28,[])==g.options_for(154,28,[]),"shadow search matches resolution")
+
+
 func _initialize():
+	concealed_shadow()
+	blind_walk()
 	scout_retreat()
 	auto_lightning()
 	cycles()

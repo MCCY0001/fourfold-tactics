@@ -60,6 +60,7 @@ func record(g, command, attacker, defender):
 			add(g, source, "攻击", unit_label(defender), 0)
 	# Some deployment effects (repairs, healing) precede their card event.
 	for e in g.events:
+		if g.private_event(e,0): continue
 		match e.t:
 			"crystal":
 				add(g, hero, "使用", {"name": D.IN_PLAY[e.k].n})
@@ -86,7 +87,7 @@ func record(g, command, attacker, defender):
 						if command == "travel": verb = g.last
 						add(g, unit_label(mover), verb, {"name": "%d 格" % e.path.size()})
 	for e in g.events:
-		if e.t not in ["hit", "heal"]:
+		if e.t not in ["hit", "heal"] or g.private_event(e,0):
 			continue
 		var target = unit_label(e.unit)
 		var origin = source
@@ -121,6 +122,10 @@ func tint(h, who):
 	return [h.BLUE, h.RED][who.side] if who.get("side", -1) >= 0 else h.CREAM
 
 
+func fatigue_text(item):
+	return "受到 %d 点疲劳伤害" % absi(item.delta)
+
+
 func row(h, item, x, y):
 	var icon = Rect2(x + 14, y + 5, 33, 33)
 	var color = tint(h, item.actor)
@@ -132,6 +137,10 @@ func row(h, item, x, y):
 	var change = item.delta
 	var subject = item.actor.name
 	var target = item.target.name
+	if target == "疲劳伤害":
+		h.txt(subject,x+57,y+28,16,color,108)
+		h.txt(fatigue_text(item),x+164,y+28,16,h.RED,164)
+		return
 	var size = 17
 	var room = 214 if change or item.verb == "攻击" else 259
 	var phrase = subject + "   " + item.verb + "   " + target

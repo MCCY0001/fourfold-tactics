@@ -225,7 +225,7 @@ func draw_fatigue(h, age, alpha):
 	for side in [-1, 1]:
 		h.jewel(Vector2(0, 65 * side), 9., gold)
 		h.jewel(Vector2(65 * side, 0), 6., gold)
-	var label = "−%d" % fatigue
+	var label = str(fatigue)
 	var point = Vector2(-56, 19)
 	h.draw_string_outline(h.bold, point, label, HORIZONTAL_ALIGNMENT_CENTER, 112, 59, 7, dark)
 	h.draw_string(h.bold, point, label, HORIZONTAL_ALIGNMENT_CENTER, 112, 59, Color(Color.WHITE, alpha))

@@ -28,9 +28,50 @@ func opponent(hand, energy):
 	g.heroes[1].ap = 0
 
 
+func check_trajectory():
+	var guide = hud.indicator
+	var origin = Vector2(800,46)
+	var dst = guide.FACE.get_center()
+	var last = origin
+	var scale0 = .16
+	var step = INF
+	for i in range(1,22):
+		var pose = guide.card_pose(.7*i/21.)
+		var point = pose*dst
+		var scale1 = pose.get_scale().x
+		check(point.x>last.x and point.y>last.y and scale1>scale0,"continuous fly and grow")
+		check(absf((point-origin).cross((dst-origin).normalized()))<.001,"straight from hand to dock")
+		check(point.distance_to(last)<step,"easing toward dock")
+		step = point.distance_to(last)
+		last = point
+		scale0 = scale1
+	check(last.is_equal_approx(dst) and guide.card_pose(1.6).is_equal_approx(Transform2D.IDENTITY),"steady during reading")
+
+
+func check_card_arrow():
+	opponent([15],4)
+	var guide=hud.indicator
+	for zoom in [.76,1.,1.84]:
+		m.zoom = zoom
+		m.position_view()
+		for z in [g.heroes[0].z,40]:
+			var first = guide.card_arrow(m,z,0.)
+			var middle = guide.card_arrow(m,z,.3)
+			var last = guide.card_arrow(m,z,.6)
+			check(guide.FACE.grow(.01).has_point(first[0]) and not guide.FACE.grow(-.01).has_point(first[0]),"edge anchor")
+			check(first[0]==first[1] and first[0]==last[0] and middle[1].is_equal_approx(last[0].lerp(last[1],.5)),"growing arrow")
+			check(last==guide.card_arrow(m,z,.99),"holds full aim")
+			if z==40:
+				check(last[1].is_equal_approx(m.board_c[z]),"cell projection")
+			else:
+				var model=m.bodies[g.units[z].id]
+				var point=m.cam.unproject_position(model.position+Vector3(0.,.42*m.board_scale(),-.19))
+				check(last[1].is_equal_approx(point),"unit projection")
+
+
 func check_cards(fast):
-	var face = .7 if fast else 1.
-	var aim = .3 if fast else .4
+	var face = 1.6 * (.7 if fast else 1.)
+	var aim = .35 if fast else .5
 	opponent([15], 3)
 	var target = g.spawn(4, 0, 41)
 	var hp = target.hp
@@ -71,7 +112,7 @@ func check_cards(fast):
 
 
 func check_units(fast):
-	var aim = .3 if fast else .4
+	var aim = .35 if fast else .5
 	opponent([], 0)
 	var actor = g.spawn(4, 1, 39)
 	actor.ap = 2
@@ -110,9 +151,13 @@ func check_player():
 	m.select_unit(37)
 	var guide = hud.indicator
 	hud.mouse = m.board_c[40]
-	check(guide.preview(hud) == [[37, 39, guide.MOVE], [39, 40, guide.ATTACK]], "approach and strike")
+	check(guide.preview(hud) == [[37, 39, guide.MOVE], [39, hud.mouse, guide.ATTACK]], "approach and strike")
 	hud.mouse = m.board_c[39]
-	check(guide.preview(hud) == [[37, 39, guide.MOVE]] and m.focus_path[39] == [38, 39], "one arrow, two steps")
+	check(guide.preview(hud) == [[37, hud.mouse, guide.MOVE]] and m.focus_path[39] == [38, 39], "one arrow, two steps")
+	hud.mouse += Vector2(13,4)
+	check(guide.preview(hud)[0][1]==hud.mouse, "walk follows subcell position")
+	hud.mouse = m.board_c[34]
+	check(guide.preview(hud)==[[37,hud.mouse,hud.MUTED]], "invalid destination stays attached")
 	g.players[0].hand = [4, m.DB.CRYSTAL]
 	g.players[0].energy = 4
 	m.pick_card(1)
@@ -199,6 +244,8 @@ func run():
 	m.layout = 1
 	g = m.g
 	hud = m.hud
+	check_trajectory()
+	check_card_arrow()
 	for fast in [false, true]:
 		m.haste = fast
 		await check_cards(fast)

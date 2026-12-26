@@ -62,7 +62,10 @@ func update(m):
 		var body = m.bodies.get(u.id)
 		if not body:
 			continue
-		set_veil(body.get_child(0), m.g.concealed(u))
+		var covered = m.visible_cover(u)
+		if not m.intro.active and not m.g.grass.is_empty():
+			body.visible = not (u.s==1 and covered)
+		set_veil(body.get_child(0), u.s==0 and covered)
 		var cover = body.get_node_or_null("Ward")
 		if u.shield:
 			if not cover:
@@ -72,7 +75,7 @@ func update(m):
 				cover.scale = Vector3(1.18, 1.44, 1.18) * m.board_scale() * (1.08 if u.k == 12 else .88)
 		elif cover and not striking.has(u.z):
 			cover.queue_free()
-			m.burst(cover.global_position, "ffdf81", 13)
+			if body.visible: m.burst(cover.global_position, "ffdf81", 13)
 
 
 static func flake(h, p, r, c):
@@ -183,7 +186,7 @@ static func curse(h, center, r, t):
 
 static func draw(h):
 	var m = h.m
-	var g = m.g
+	var g = h.g
 	var now = m.tick if m.animals else .46
 	snow(h, now)
 	for u in g.units.values():
@@ -200,8 +203,8 @@ static func draw(h):
 			echo(h, u, t, r)
 		if u.shield:
 			guard(h, foot, r, t, false)
-		if u.armor or u.plate:
-			guard(h, foot, r * .84, -t, true)
+		if h.visible_armor(u)>0 and m.tile.x>=84. and not g.concealed(u):
+			guard(h, foot, r * .74, -t, true)
 		if u.slow > 0:
 			for j in 7:
 				var p = foot + Vector2((j - 3) * .103, -.046 * abs(j - 3)) * r

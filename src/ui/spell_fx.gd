@@ -34,6 +34,7 @@ static func summon(m, k, z, span):
 	var end = target + Vector3.UP * .62
 	var caster = m.bodies[m.g.heroes[m.g.side].id].position
 	var start = caster + Vector3.UP * .84 + caster.direction_to(target) * .43
+	if m.g.hidden_at(m.g.heroes[m.g.side].z,0): start = target+Vector3.UP*1.6
 	var arc = .66 if k == 15 else .146
 	if k == 24:
 		start.y += .45

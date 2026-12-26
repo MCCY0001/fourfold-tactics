@@ -78,7 +78,7 @@ static func frame(h, r, color, rim):
 			h.jewel(p + (x + y) * 4.3, 4.5, rim)
 
 
-static func plaque(h, r, primary, hot, enabled, wood = false, ribbon = false):
+static func plaque(h, r, primary, hot, enabled, wood = false, ribbon = false, ready = false):
 	var small = r.size.x < 110 or r.size.y < 46
 	var bevel = minf(19., r.size.y * .29) if not small else 8.
 	if ribbon:
@@ -89,6 +89,10 @@ static func plaque(h, r, primary, hot, enabled, wood = false, ribbon = false):
 	if wood:
 		face = Color("9e381d") if primary else Color("4d2722")
 		top = Color("e79239") if primary else Color("965437")
+	if ready:
+		edge = Color("aaf9a2")
+		face = Color("105938")
+		top = Color("26ab67")
 	if not enabled:
 		top = Color("49505a")
 		face = Color("272b38")

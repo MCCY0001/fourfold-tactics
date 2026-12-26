@@ -68,6 +68,19 @@ var ai_stage = 0
 var queued_step = []
 var bonus_actor = -1
 var revealed_card = -1
+const AI_REVEAL = 1.6
+const AI_AIM = .5
+var ai_speed = 1.
+
+
+func reveal_time():
+	return AI_REVEAL * ai_speed
+
+
+func aim_time():
+	return AI_AIM * ai_speed
+
+
 var ground_fx = ShaderMaterial.new()
 var mark_pixels = Image.create(9, 9, false, Image.FORMAT_RGBA8)
 var mark_tex = ImageTexture.create_from_image(mark_pixels)
@@ -302,8 +315,7 @@ func position_view():
 
 func update_ground(delta):
 	rim.animate(tick, animals)
-	if scenery == Game.FOREST:
-		rim.forest_floor(g.grass, g.sprouts, spacing.x, tick, animals)
+	rim.props.update(self)
 	var frozen = hash(g.ice)
 	if frost_key != frozen:
 		frost_key = frozen
@@ -312,7 +324,12 @@ func update_ground(delta):
 			frost_pixels.set_pixel(z % 9, int(z / 9), Color(1. if g.ice[z].s == 0 else .5, 0, 0))
 		frost_tex.update(frost_pixels)
 	var active = not intro.active and not opening_hand.active and not scenic and g.side == 0 and wait <= 0 and g.winner < 0
-	var state = [active, focused, chosen, casting, g.serial, g.side, g.players[0].round]
+	var available = active and can_inspect() and not touch.pinching
+	var hints = hud.turn_hints
+	if available:
+		hints.update(g)
+	var borders = hints.actors if available and chosen<0 and casting.is_empty() and g.steps.is_empty() else []
+	var state = [active, focused, chosen, casting, g.serial, g.side, g.players[0].round,hash(borders),hash(g.steps)]
 	if state != mark_key:
 		mark_key = state
 		mark_pixels.fill(Color.TRANSPARENT)
@@ -325,6 +342,10 @@ func update_ground(delta):
 				mark_pixels.set_pixel(z % 9, int(z / 9), Color("ff302d8c"))
 			if focused >= 0:
 				mark_pixels.set_pixel(focused % 9, int(focused / 9), Color("ffda3088"))
+			# Alpha 1 reserves a border-only tile in the ground shader. The
+			# model occludes its far edge, even when zoomed out or rotated.
+			for z in borders:
+				mark_pixels.set_pixel(z%9,int(z/9),Color("ffda30ff" if z==focused else "46ff97ff"))
 		mark_tex.update(mark_pixels)
 		ground_fx.set_shader_parameter("focus", 1.0 if active and (chosen >= 0 or focused >= 0) else 0.0)
 	faction_light = move_toward(faction_light, 1.0 - g.side, delta * 2.5)
@@ -538,7 +559,7 @@ func cell(pos):
 
 func action_cell(pos):
 	var z = drop_cell(pos)
-	if z < 0 or z in g.units or marks.is_empty() or z in g.steps:
+	if z < 0 or (z in g.units and not g.hidden_at(z,0)) or marks.is_empty() or z in g.steps:
 		return z
 	# The head of a target can project over the empty tile immediately behind it.
 	var target = hud.subject_at(pos).get("z", -1)
@@ -780,7 +801,7 @@ func clear_focus():
 
 func select_unit(z):
 	clear_focus()
-	if z in g.units:
+	if z in g.units and not g.hidden_at(z,0):
 		focused = z
 		var u = g.units[z]
 		if u.s == 0 and g.side == 0:
@@ -877,6 +898,8 @@ func board_scale():
 
 
 func sync(keep = -1):
+	hud.turn_hints.dirty = true
+	hud.g = g.observed(0)
 	for z in mechanisms.keys():
 		var saved = mechanisms[z]
 		if z not in g.traps or saved.get_meta("k")!=g.traps[z].k or saved.get_meta("side",-1)!=g.traps[z].s:
@@ -918,12 +941,71 @@ func sync(keep = -1):
 				pivot.rotation.y = bodies[u.id].get_child(0).rotation.y
 			root.set_meta("weapon", u.w)
 			bodies[u.id] = root
+			if g.hidden_at(u.z,0): root.hide()
+
+
+# Decide before the card or movement is applied, while a concealed landing
+# may still be empty. Suppress the whole sequence including secondary pins.
+func command_hidden(cmd):
+	if cmd.is_empty() or g.grass.is_empty() or g.side!=1 or cmd[0]=="end":
+		return false
+	var target = cmd[2]
+	var enters = cmd[0] in ["walk","step","return"]
+	var extra_landing = false
+	if cmd[0]=="card":
+		var k = g.players[1].hand[cmd[1]]
+		enters = k in DB.ARMY or k in [22,119]
+		extra_landing = k in [71,75,117,119,158,160]
+	elif cmd[0]=="skill":
+		if g.concealed(g.heroes[1]): return true
+		enters = g.heroes[1].race==5
+	else:
+		if g.hidden_at(cmd[1],0): return true
+		if cmd[0]=="return" and cmd[1] in g.units:
+			target = g.units[cmd[1]].shadow
+	if g.hidden_at(target,0) or (enters and g.unscouted(target,0)):
+		return true
+	if cmd.size()>4:
+		for z in g.selected_cells(cmd[4]):
+			if g.hidden_at(z,0) or (extra_landing and g.unscouted(z,0)):
+				return true
+	return false
+
+
+# During travel, draw from the last occupied squares. A hidden route never
+# provides a destination to the renderer before a scout has landed.
+func player_view():
+	if g.grass.is_empty() or g.winner>=0:
+		return g
+	var board = g
+	for i in range(cues.size()-1,-1,-1):
+		var ev = cues[i].event
+		if not ev.has("move"):
+			continue
+		if board==g:
+			board = g.preview_copy()
+		var u = board.units.get(ev.z)
+		if u and u.id==ev.move.id:
+			board.units.erase(ev.z)
+			u.z = ev.move.origin
+			board.units[u.z] = u
+	return board.observed(0)
+
+
+func visible_cover(u):
+	for item in cues:
+		var e = item.event
+		if e.t=="arrival" and e.has("move") and not g.grass.is_empty():
+			return e.move.prior.get(u.id,false)
+	return g.concealed(u)
 
 
 # Only advance when the same clock that drives action recovery reaches zero.
 # Keep the chosen command intact while the hand and board are still unchanged.
 func advance_ai():
-	var arrow_time = .3 if haste else .4
+	if pending_ai.is_empty():
+		ai_speed = .7 if haste else 1.
+	var arrow_time = aim_time()
 	if pending_ai.is_empty():
 		var deadline = Time.get_ticks_usec()+4000
 		if thinking == null:
@@ -940,13 +1022,13 @@ func advance_ai():
 			pending_ai = ["end",-1,-1]
 		if pending_ai[0] == "card":
 			revealed_card = g.players[1].hand[pending_ai[1]]
-			wait = .7 if haste else 1.
+			wait = reveal_time()
 			return
 		if pending_ai[0] != "end":
 			wait = arrow_time
 			return
 	elif revealed_card >= 0:
-		var needs_target = revealed_card != DB.CRYSTAL
+		var needs_target = revealed_card != DB.CRYSTAL and revealed_card not in DB.WEAPONS
 		revealed_card = -1
 		if needs_target:
 			wait = arrow_time
@@ -955,7 +1037,7 @@ func advance_ai():
 		var k = g.players[1].hand[pending_ai[1]]
 		var picks = g.selected_cells(pending_ai[4])
 		if ai_stage < picks.size():
-			if ai_stage == 0:
+			if ai_stage == 0 and not command_hidden(pending_ai):
 				deployment.pin(self,k,pending_ai[2],1)
 			ai_stage += 1
 			wait = arrow_time
@@ -1020,7 +1102,7 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 	if local and not g.steps.is_empty():
 		return
 	if local and t != "end":
-		var sel = z if t == "walk" or t == "card" else a
+		var sel = z if t in ["walk","card"] else a
 		if t == "card" and z in g.units and g.units[z].ap == 0 and prev in g.units:
 			sel = prev
 		if t == "card" and (z not in g.units or g.units[z].s != 0 or g.units[z].ap == 0):
@@ -1029,6 +1111,11 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 			sel = g.heroes[0].z
 		if t in ["step", "return", "travel"]:
 			sel = z if z in g.units else g.heroes[0].z
+		if t=="walk":
+			for e in g.events:
+				if e.t=="walk":
+					sel=e.path.back()
+					break
 		select_unit(sel)
 	elif g.side == 0:
 		select_unit(g.heroes[0].z)
@@ -1203,13 +1290,15 @@ func cancel():
 
 
 func system_back():
+	if not touch.unit_drag.is_empty():
+		restore_drag(touch.unit_drag)
+		touch.reset()
+		return
 	dragging_view = false
 	if intro.active:
 		return
 	if opening_hand.active:
 		touch.reset()
-		if opening_hand.phase == opening_hand.LOTS:
-			opening_hand.select_cards(self)
 		return
 	var inspecting = touch.is_holding() or not hud.pinned.is_empty()
 	touch.reset()
@@ -1250,6 +1339,7 @@ func _notification(what):
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and is_inside_tree():
 		finish()
 	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT and not OS.get_cmdline_user_args().has("--pan"):
+		restore_drag(touch.unit_drag)
 		touch.reset()
 		hud.viewer.cancel()
 		hud.dismiss_preview()
@@ -1276,13 +1366,43 @@ func inspection_slot(pos):
 	return ""
 
 
+func restore_drag(previous):
+	if previous.is_empty():
+		return
+	touch.unit_drag = {}
+	select_unit(previous.focus)
+	if g.side==0 and previous.focus in g.units and g.units[previous.focus].s==0:
+		enhanced = previous.plus
+		attack_payment = previous.payment
+		refresh_attacks(g.units[previous.focus])
+
+
+func finish_unit_drag(previous, pos):
+	var origin = previous.origin
+	if can_inspect() and g.side == 0 and wait <= 0 and origin in g.units and g.units[origin].id == previous.id and focused == origin:
+		var button = hud.button_at(pos)
+		if button.begins_with("special_") and int(button.trim_prefix("special_")) in special_shots:
+			special_attack(int(button.trim_prefix("special_")))
+			return
+		var dst = action_cell(pos)
+		if dst in marks:
+			attack_target(dst)
+			return
+		if dst in focus_path:
+			command("walk", origin, dst)
+			return
+	restore_drag(previous)
+
+
 func touch_input(event):
 	if screen == "menu" and hud.section == "heroes" and not (book or confirm) and hud.modal == "":
 		if touch.active == -1 and hud.viewer.touch(event):
 			get_viewport().set_input_as_handled()
 			return
 	var on_board = can_inspect() and not dragging and pressed < 0 and hud.pinned.is_empty() and not hud.over_panel(event.position) and hud.card_at(event.position) < 0 and hud.button_at(event.position) == ""
+	var previous = touch.unit_drag
 	if touch.camera_gesture(event, on_board, gesture_view):
+		restore_drag(previous)
 		get_viewport().set_input_as_handled()
 		return
 	var board_press = touch.board_press
@@ -1296,8 +1416,13 @@ func touch_input(event):
 	if pointer == null:
 		return
 	if pointer is InputEventMouseButton and pointer.canceled:
+		restore_drag(previous)
 		if pressed >= 0 or dragging:
 			clear_focus()
+		return
+	if not previous.is_empty():
+		if pointer is InputEventMouseButton and not pointer.pressed:
+			finish_unit_drag(previous,pointer.position)
 		return
 	# Reserve the gesture until release. Holding a card never edits the deck or redraws it.
 	if pointer is InputEventMouseButton and pointer.pressed:
@@ -1348,7 +1473,17 @@ func touch_input(event):
 		if pointer is InputEventMouseMotion:
 			if not moved:
 				return
-			# Crossing the threshold commits to dragging a card, or cancels a board press.
+			# A swipe must start on our actor. Dragging from empty terrain
+			# remains a no-op and never takes the camera from a second finger.
+			var source = subject.get("z",-1)
+			if board_press and source in g.units and g.units[source].s==0 and g.steps.is_empty() and chosen<0 and casting=="" and hud.pinned.is_empty():
+				touch.unit_drag = {"focus":focused,"origin":source,"id":g.units[source].id,"plus":enhanced,"payment":attack_payment}
+				touch.subject = {"aim":true}
+				if source != focused:
+					select_unit(source)
+				if g.units[source].k != 12:
+					sound.unit(g.units[source].k,"select",-8.)
+				return
 			touch.subject = {}
 			if not subject.has("i"):
 				touch.actionable = false
@@ -1400,7 +1535,7 @@ func settings_action(action):
 func _input(e):
 	if closing or (screen == "battle" and g.winner >= 0 and wait > 0):
 		return
-	if intro.active:
+	if intro.active or (opening_hand.active and opening_hand.phase==opening_hand.LOTS):
 		# Only the presentation clock may hand control to the opening deal.
 		get_viewport().set_input_as_handled()
 		return
@@ -1745,7 +1880,10 @@ func _input(e):
 		command("walk", focused, z)
 	else:
 		select_unit(z)
-		sound.fx("tap")
+		if focused==z and z in g.units and g.units[z].k!=12:
+			sound.unit(g.units[z].k,"select",-7.)
+		else:
+			sound.fx("tap")
 
 
 # Game state settles once in Battle. Visual cues consume the ordered events.
@@ -1808,6 +1946,7 @@ func prepare_strike(e, unit, rate):
 		{
 			"dir": dir,
 			"heading": b.get_child(0).rotation.y,
+			"card_id":unit.k, "weapon_id":unit.w,
 			"weapon": w,
 			"style": style,
 			"tint": impact.WeaponFX.tint(k, w),
@@ -1912,10 +2051,39 @@ func finish_fatigue():
 			wait = feedback.queue_realm(self, wait)
 
 
+func realm_effect(kind, z, dest = -1):
+	rim.props.trigger(kind,z,tick,dest)
+	sound.unit(scenery,"realm",-5.)
+
+
 func cue(task):
 	var e = task.event
 	var z = e.z
 	var p = point(z)
+	if e.t == "arrival":
+		if e.has("move") and e.move.has("silent") and e.move.id in bodies:
+			var body = bodies[e.move.id]
+			body.position = point(z)
+			body.visible = not e.move.hidden
+		if e.kind != "":
+			realm_effect(e.kind,z,e.dest)
+		return
+	if e.t == "silent_cast":
+		finish_spell()
+		return
+	if e.t == "unit_audio":
+		sound.unit(e.k,e.action,e.gain)
+		return
+	if e.get("source") == "地火":
+		realm_effect("fire",z)
+	elif e.get("source") == "魂火":
+		realm_effect("soul",z)
+	if e.t == "armour":
+		if e.flag:
+			realm_effect("flag",z)
+		if e.amount:
+			burst(p+Vector3.UP*.47,"91dfff",6)
+		return
 	if e.t == "exhaustion":
 		finish_fatigue()
 		return
@@ -1929,16 +2097,18 @@ func cue(task):
 		return
 	if e.t == "impact":
 		if e.has("strike"):
+			if e.get("drum",false): realm_effect("drum",e.origin,z)
 			impact.strike(self, task)
 		if e.has("landing"):
 			if e.landing in DB.SPELLS and not g.pending_magic.is_empty():
 				finish_spell()
 			if e.landing in DB.ARMY or e.landing in DB.BUILDINGS:
-				sound.fx("deploy" + str(e.landing))
+				if z in g.grass and e.landing in DB.ARMY: realm_effect("grass",z)
+				sound.unit(e.landing,"deploy")
 				if e.landing in DB.ARMY and not e.get("phantom",false):
 					sound.troop_line(e.landing,false)
 			elif e.get("wall", false):
-				sound.fx("deploy11")
+				sound.unit(11,"deploy")
 			elif e.landing in DB.WEAPONS:
 				sound.fx("clasp")
 				sound.fx("weapon" + str(e.landing), -9., 1.13)
@@ -1971,11 +2141,11 @@ func cue(task):
 	elif e.unit.k == 12 and e.get("source") != "疲劳":
 		sound.fx("hurt" + str(e.unit.race), -1.)
 	elif e.dead and e.unit.k in DB.ARMY:
-		sound.fx("loss" + str(e.unit.k), -1.)
+		sound.unit(e.unit.k,"loss",-3.)
 		if not e.unit.phantom and e.get("source","") != "消散":
 			sound.troop_line(e.unit.k,true)
 	elif e.dead and e.unit.k in DB.BUILDINGS:
-		sound.fx("quake", -4., 1.25)
+		sound.unit(e.unit.k,"loss",-2.)
 	elif e.get("source") != "疲劳" and not task.has("strike"):
 		sound.fx("hit", -4.)
 	if e.get("source", "") not in ["", "疲劳"]:
@@ -2018,7 +2188,7 @@ func burst(pt, color, n):
 
 func show_order(z, spell, rate):
 	var source = bodies.get(g.heroes[g.side].id)
-	if not is_instance_valid(source):
+	if not is_instance_valid(source) or g.hidden_at(g.heroes[g.side].z,0):
 		return
 	var dir = point(z) - source.position
 	dir.y = 0.
@@ -2054,8 +2224,30 @@ func play_events(t, attacker, rate, skip = 0):
 				triggered[dest] = mechanisms[dest]
 				mechanisms.erase(dest)
 	sync(keep)
-	for i in range(skip, g.events.size()):
+	var guards = g.protection.duplicate()
+	g.protection.clear()
+	for i in range(skip, g.events.size()+1):
+		while not guards.is_empty() and guards[0].index <= i:
+			var guard = guards.pop_front()
+			if not g.private_event(guard,0): queue_cue(guard,hit_at)
+		if i == g.events.size():
+			break
 		var e = g.events[i]
+		if g.private_event(e,0):
+			if e.t == "walk":
+				e.silent = true
+				hit_at += .22*rate
+				var dest = e.path.back()
+				if dest in triggered:
+					triggered[dest].queue_free()
+					triggered.erase(dest)
+				queue_cue({"t":"arrival","kind":"","z":e.path.back(),"move":e},hit_at)
+				wait = maxf(wait,hit_at)
+			elif e.t=="hit" and e.dead and e.id in bodies:
+				bodies[e.id].queue_free()
+				bodies.erase(e.id)
+				hud.vitals.erase(e.id)
+			continue
 		match e.t:
 			"crystal":
 				sound.fx("turn", -3., 1.21)
@@ -2064,7 +2256,8 @@ func play_events(t, attacker, rate, skip = 0):
 				var swing = prepare_strike(e, attacker, rate)
 				hit_at = swing.contact
 				queue_cue({"t": "impact", "z": e.z, "strike": swing.style,
-					"weapon": swing.weapon, "actor": swing.k, "tint": swing.tint}, hit_at)
+					"weapon": swing.weapon, "actor": swing.k, "tint": swing.tint,
+					"weapon_id":attacker.w, "origin":e.a, "drum":e.drum}, hit_at)
 				if e.id in held:
 					if attacker.dur == 1 and g.heroes[attacker.s].w < 0:
 						var snap = hit_at + .066 * rate
@@ -2078,6 +2271,8 @@ func play_events(t, attacker, rate, skip = 0):
 				var mover = bodies.get(e.id)
 				if mover == null:
 					continue
+				if mover.get_meta("card") in DB.ARMY:
+					queue_cue({"t":"unit_audio","k":mover.get_meta("card"),"action":"move","gain":-7.,"z":dest},start_at)
 				if e.get("blink",false): teleport = 71
 				if teleport in SpellFX.TELEPORT:
 					hit_at = SpellFX.duration(teleport) * rate
@@ -2112,6 +2307,18 @@ func play_events(t, attacker, rate, skip = 0):
 						mesh.position.y = 0.
 					wait = maxf(wait, start_at + length + .012 * rate)
 					hit_at = start_at + itinerary.get("arrival", length)
+				var kind = ""
+				if e.id in g.realm.halted and dest in g.realm.cells:
+					kind = "ice"
+				if t == "travel":
+					var effect = "mirror" if e.get("blink",false) else "rail"
+					queue_cue({"t":"arrival","kind":effect,"z":e.origin,"dest":dest},start_at)
+					if effect == "mirror": kind = effect
+				if e.origin in g.grass:
+					queue_cue({"t":"arrival","kind":"grass","z":e.origin,"dest":dest},start_at)
+				if dest in g.grass:
+					kind = "grass"
+				queue_cue({"t":"arrival","kind":kind,"z":dest,"dest":e.origin,"move":e},hit_at)
 				if dest in triggered:
 					var obj = triggered[dest]
 					triggered.erase(dest)
@@ -2147,6 +2354,12 @@ func play_events(t, attacker, rate, skip = 0):
 				queue_cue({"t": "impact", "z": e.z, "landing": e.k, "phantom": e.has("id") and e.k == 4}, landing * rate)
 			"skill", "effect":
 				var k = e.k if e.t == "effect" else SpellFX.SKILLS[e.race]
+				if g.side==1 and (g.hidden_at(e.z,0) or (k==119 and g.unscouted(e.z,0))):
+					if not g.pending_magic.is_empty():
+						hit_at = SpellFX.duration(k)*rate
+						queue_cue({"t":"silent_cast","z":e.z},hit_at)
+						wait = maxf(wait,hit_at)
+					continue
 				if k in [13, 14] and mechanisms.has(e.z):
 					var clamp0 = mechanisms[e.z]
 					enqueue("set_trap", clamp0, 0., .224 * rate, {"base": clamp0.scale})
@@ -2183,7 +2396,12 @@ func play_events(t, attacker, rate, skip = 0):
 func structure_motion(delay, rate):
 	for id in g.active_structures:
 		var body = bodies.get(id)
-		if not body or body.get_meta("card") in [25, 10]:
+		if not body:
+			continue
+		var k = body.get_meta("card")
+		if k in DB.BUILDINGS:
+			queue_cue({"t":"unit_audio","k":k,"action":"work","gain":-7.,"z":0},delay)
+		if k in [25, 10]:
 			continue
 		body.get_child(0).get_child(0).set_meta("pulse", Vector2(tick + delay, .43 * rate))
 
@@ -2243,7 +2461,7 @@ func advance_visuals():
 					sound.fx("clasp", -2.)
 					f.clasp = true
 				if not f.has("swung") and elapsed >= f.release * (.93 if f.ranged else .58):
-					sound.release(f.k, f.weapon, f.ranged, f.style)
+					sound.release(f.card_id, f.weapon_id, f.ranged, f.style)
 					f.swung = true
 				var mesh = o.get_child(0).get_child(0)
 				var t = elapsed / f.release

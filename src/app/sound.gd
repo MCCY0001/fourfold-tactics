@@ -11,8 +11,8 @@ const Voices = preload("res://data/troop_voices.gd")
 const Cards = preload("res://data/cards.gd")
 # Independent attack, arrival and death mixes. Use the card id, not the
 # fallback weapon shown by the animation rig (a guard is not a longsword).
+var unit_bank = preload("res://src/app/unit_audio.gd").new()
 const BANKS = {
-	"deploy": Cards.ARMY + Cards.BUILDINGS, "attack": Cards.ARMY, "loss": Cards.ARMY,
 	"weapon": Cards.WEAPONS, "cast": Cards.SPELLS,
 	"hurt": [0, 1, 2, 3, 4, 5, 6, 7], "end": [0, 1, 2, 3, 4, 5, 6, 7]
 }
@@ -86,6 +86,10 @@ func _process(delta):
 			if line.size < 0 or line.size == size_now:
 				say(line.key, game.g.heroes[line.side].race)
 	update_troops(game)
+	if not troop_speech.playing and not speech.playing and announcements.is_empty():
+		var id = unit_bank.idle(game,delta)
+		if id>=0:
+			unit(id,"idle",-18.)
 	var level = .255 if speech.playing or troop_speech.playing else .61
 	for key in scores:
 		var track = scores[key]
@@ -156,7 +160,28 @@ func stop_voice():
 		speech.stop()
 
 
+func unit(id, action, gain = -4.):
+	if channels.is_empty() or get_parent().quiet:
+		return
+	var key = action + str(id)
+	var now = Time.get_ticks_msec()
+	if now-last_fx.get(key,-1000)<90:
+		return
+	if action in ["work","loss"] and now-last_fx.get(action,-1000)<95:
+		return
+	var clip = unit_bank.resolve(id,action)
+	if clip:
+		last_fx[action] = now
+		play_clip(key,clip,gain,1.)
+
+
 func fx(key, gain = 0., pitch = 1.):
+	if channels.is_empty() or get_parent().quiet:
+		return
+	play_clip(key,clips[key],gain,pitch*pitch_shift.get(key,1.))
+
+
+func play_clip(key,clip,gain,pitch):
 	if channels.is_empty() or get_parent().quiet:
 		return
 	# Splash damage and multiple simultaneous heals should sound like one hit.
@@ -166,15 +191,15 @@ func fx(key, gain = 0., pitch = 1.):
 	last_fx[key] = now
 	var channel = channels[current]
 	current = (current + 1) % channels.size()
-	channel.stream = clips[key]
+	channel.stream = clip
 	channel.volume_db = gain
-	channel.pitch_scale = pitch * pitch_shift.get(key, 1.)
+	channel.pitch_scale = pitch
 	channel.play()
 
 
 func release(k, weapon, ranged, style):
-	if k in Cards.ARMY:
-		fx("attack" + str(k), -2.)
+	if k in Cards.ARMY or k in Cards.BUILDINGS:
+		unit(k,"attack",-3.)
 	elif k == 12 and weapon in Cards.WEAPONS:
 		# Heavy melee samples start at contact. The air rush precedes them.
 		if style in ["hammer", "axe"]:
@@ -186,6 +211,8 @@ func release(k, weapon, ranged, style):
 
 
 func reset():
+	unit_bank.cooldown = 5.
+	unit_bank.previous = -1
 	stop_voice()
 	for channel in channels:
 		channel.stop()

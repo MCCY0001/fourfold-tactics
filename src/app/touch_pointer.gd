@@ -10,6 +10,8 @@ var position := OUTSIDE
 var origin := OUTSIDE
 var started_ms := 0
 var subject = {}
+# The drag origin stays fixed even when the pointer crosses another actor.
+var unit_drag = {}
 var actionable = false
 var board_press := false
 var fingers := {}
@@ -19,6 +21,7 @@ var center := Vector2.ZERO
 
 
 func reset():
+	unit_drag = {}
 	fingers.clear()
 	pinching = false
 	clear_press()

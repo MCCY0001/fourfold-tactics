@@ -314,6 +314,15 @@ func prepare_pairs():
 		openings["~"+row.id] = row.opening
 	if job=="pilot":
 		pairs = [[2,17],[23,20],[66,81],[87,84]] if g.live_fields else [[2,17],[23,20]]
+	elif job=="realms":
+		# Same pairings for original and trial lists. Cover every profession
+		# and route in both seats with both opening orders on the live boards.
+		if not g.live_fields: return false
+		for base in [0,64]:
+			for race in 8:
+				for lane in 3:
+					var other = (race+1+lane)%8
+					pairs.append([base+race*3+lane,base+other*3+(lane+1)%3])
 	elif job=="control":
 		return false
 	elif job=="coverage":

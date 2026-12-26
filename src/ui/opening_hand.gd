@@ -1,8 +1,11 @@
 extends RefCounted
 ## A single roll and a single redraw. The rules own the cards and dice.
 enum { LOTS, SELECT, RETURN }
-const REVEAL = 1.12
-const LOT_TIME = 2.33
+const BRAKE = 1.39
+const REVEAL = 1.63
+const LOT_TIME = 2.48
+const NOTCH = TAU / 12.
+const ROTATION = TAU * 1.75
 const CARD = Vector2(234., 312.)
 const ACCEPT = Rect2(628, 743, 344, 81)
 const HINT = Rect2(1226, 168, 134, 49)
@@ -30,7 +33,20 @@ func begin(m):
 	m.sound.fx("rush", -7.)
 
 
+# The reveal reads the existing draw. It never rolls again or snaps to
+# a different angle. A small overshoot settles with zero terminal speed.
+func offset_at(t):
+	if t < BRAKE:
+		return (ROTATION+.069)*pow(1.-t/BRAKE,2.)-.069
+	return -.069*(1.-smoothstep(BRAKE,REVEAL,t))
+
+
+func angle_at(first,t):
+	return (first+1)*PI + offset_at(t)
+
+
 func select_cards(m):
+	m.touch.reset()
 	phase = SELECT
 	elapsed = 0.
 	sounded = -1
@@ -38,9 +54,14 @@ func select_cards(m):
 
 
 func advance(m, dt):
-	elapsed += dt * (1.32 if m.haste else 1.)
+	var previous = elapsed
+	elapsed += dt * (1.32 if m.haste and phase != LOTS else 1.)
 	match phase:
 		LOTS:
+			var notch = ceili(offset_at(elapsed)/NOTCH)
+			if notch < ceili(offset_at(previous)/NOTCH):
+				# Coalesce crossed teeth on slow frames, never queue late clicks.
+				m.sound.fx("tap",-10.,1.05+.31*minf(1.,float(notch)/21.))
 			if sounded < 0 and elapsed >= REVEAL:
 				m.sound.fx("clasp", -3.)
 				sounded = 0
@@ -98,10 +119,6 @@ func input(m, event):
 		p = event.position
 	else:
 		return
-	if phase == LOTS:
-		if key in [0, KEY_ESCAPE, KEY_ENTER, KEY_SPACE]:
-			select_cards(m)
-		return
 	if phase != SELECT or elapsed < .49:
 		return
 	if not hint.is_empty() and HINT.has_point(p):
@@ -138,7 +155,7 @@ static func crystal(h, p, r):
 func draw_lots(h):
 	var first = h.g.first_side
 	var c = Vector2(800, 414)
-	var reveal = smoothstep(.94, REVEAL, elapsed)
+	var reveal = smoothstep(BRAKE, REVEAL, elapsed)
 	var tint = h.BLUE if first == 0 else h.RED
 	var accent = h.GOLD.lerp(tint, reveal)
 	h.draw_rect(Rect2(0,0,1600,900), Color("050f20d9"))
@@ -162,10 +179,14 @@ func draw_lots(h):
 	h.Metal.seal(h, c, 131, Color("13223a"))
 	for rad in [155., 171.]:
 		h.draw_arc(c, rad, 0., TAU, 120, Color(accent,.68), 2., true)
+	var angle = angle_at(first,elapsed)
 	for i in 48:
 		var dir = Vector2.from_angle(i * TAU / 48.)
-		h.draw_line(c + dir * 156., c + dir * (170 if i % 3 == 0 else 162), h.GOLD, 2.)
-	var angle = first * PI + PI + TAU * 2.75 * pow(1. - minf(elapsed / REVEAL, 1.), 2.)
+		var major = i%4==0
+		var light = maxf(0.,1.-absf(angle_difference(angle,i*TAU/48.))/.24)
+		h.draw_line(c + dir * 156., c + dir * (173 if major else 162), h.GOLD.lerp(Color.WHITE,light), 3. if major else 1.5)
+		if major:
+			h.draw_circle(c+dir*180.,2.7+light*3.,h.GOLD.lerp(Color.WHITE,light))
 	var arrow = Vector2.from_angle(angle)
 	var perp = arrow.orthogonal()
 	for side in [1, -1]:

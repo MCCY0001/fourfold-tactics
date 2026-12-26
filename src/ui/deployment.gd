@@ -77,10 +77,11 @@ func update(m, pos, dt = 1.):
 			ghost.transform = Transform3D.IDENTITY
 			preview.global_transform = actor.global_transform.translated(Vector3.UP * preview.DROP_HEIGHT).scaled_local(Vector3.ONE*maxf(.001,rise))
 			return
+	var visible_units = m.g.observed(0).units
 	var spell = (k in D.SPELLS or k == D.CRYSTAL) and k not in [13, 14]
 	var bob = .045 * sin(m.tick * 5.) if m.animals else 0.
 	var lift = .39 if m.handheld else .22
-	if spell or k in D.WEAPONS or cell in m.g.units or cell in m.g.obstacles:
+	if spell or k in D.WEAPONS or cell in visible_units or cell in m.g.obstacles:
 		lift += .94
 	ghost.position = m.point(cell) + Vector3.UP * (lift + bob)
 	ghost.scale = Vector3.ONE * (m.board_scale() if k in D.ARMY or k in D.BUILDINGS else m.spacing.x * .81)
@@ -92,12 +93,12 @@ func update(m, pos, dt = 1.):
 		ghost.scale = Vector3.ONE * minf(1.22, m.spacing.x * .97)
 		# Clear a standing target. On the far rank the crest occupies the
 		# top of the screen, so move the preview beside the reticle instead.
-		var height = 2.08 if cell in m.g.units else 1.27
+		var height = 2.08 if cell in visible_units else 1.27
 		var at = m.point(cell) + Vector3.UP * (height + bob)
 		var screen = m.cam.unproject_position(at)
-		if screen.y < 82. + m.tile.x * .52 or cell - 9 in m.g.units or cell - 18 in m.g.units:
+		if screen.y < 82. + m.tile.x * .52 or cell - 9 in visible_units or cell - 18 in visible_units:
 			var side = 1 if m.board_c[cell].x < 800 else -1
-			if cell + side in m.g.units or cell - 9 + side in m.g.units:
+			if cell + side in visible_units or cell - 9 + side in visible_units:
 				side = -side
 			at = m.point(cell) + m.cam.basis.x * (.91 * m.spacing.x * side)
 			at += m.cam.basis.z * 1.61 + m.cam.basis.y * (.19 if screen.y < 82. else .84)

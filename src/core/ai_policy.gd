@@ -19,8 +19,9 @@ func start(board, mode):
 	setup(board, mode>0)
 	remaining = 256 if deep else 64
 	depth = 7 if deep else 4
-	result = board.rank_actions(self)
+	result = g.rank_actions(self)
 	g.ai_stats = {"candidates":by_kind.size(),"nodes":0,"primary":result[0]}
+	board.ai_stats = g.ai_stats
 	if result!=best or best_score>=10000 or best[0]=="end":
 		return
 	if should_search or (foe.hp<=5 and best_score>=55 and by_kind.size()>1):

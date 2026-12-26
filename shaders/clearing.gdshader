@@ -177,7 +177,14 @@ void fragment(){
    col=fracture(col,(coords-impact)/step_size,age,element==16,element==24);
   }
   vec4 flags=texture(mask,(tile+.5)/9.);
-  if(flags.a>.005) {
+  if(flags.a>.99) {
+   float inset=abs(bar-.051);
+   float edge0=1.-smoothstep(.018,.031+edge_width*.43,inset);
+   float glow=1.-smoothstep(.010,.023+edge_width*.20,inset);
+   col=mix(col,vec3(.025,.21,.11),edge0*.89);
+   col=mix(col,vec3(.26,1.,.52),glow*(.86+.14*pulse));
+   if(flags.r>.95) col=mix(col,flags.rgb,1.-smoothstep(.007,.023,bar));
+  } else if(flags.a>.005) {
    float rim=1.-smoothstep(.009,.029,bar);
    float corners=(1.-smoothstep(.095,.205,max(d.x,d.y)))*rim;
    col=mix(col,flags.rgb,flags.a*(.49+.19*pulse)*(.82+.18*smoothstep(.0,.28,bar)));
