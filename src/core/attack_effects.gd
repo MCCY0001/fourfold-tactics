@@ -46,4 +46,3 @@ static func summary(effects):
 
 static func short_label(effects):
 	return "超载 +%d" % effects.damage if effects.has("damage") else "超载"
-

@@ -175,4 +175,3 @@ func status_value(id):
 		elif u.s==side: total+=u.armor+int(u.shield)
 		else: total-=u.hp
 	return total
-
