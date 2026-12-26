@@ -80,6 +80,16 @@ var worker = 0
 var initial_seed = 43129
 var played = {}
 var g = Battle.new()
+var tracing = false
+var trace_dir = "res://build/logs"
+
+
+static func digest(state):
+	# Keep insertion order. It determines ties in the original AI.
+	return hash([state.players, state.heroes, state.units, state.events, state.ice, state.traps,
+		state.steps, state.active_structures, state.fallen, state.first_side, state.winner,
+		state.side, state.turn, state.serial, state.paid, state.drained, state.human_moved,
+		state.pending_fatigue, state.pending_magic, state.rng.state])
 
 
 func run_game(i,j,layout,terrain,swap,starter):
@@ -100,9 +110,18 @@ func run_game(i,j,layout,terrain,swap,starter):
 		if cards.size()!=D.DECK_SIZE or cards.any(func(k): return cards.count(k)!=expected[k]):
 			printerr("FAIL deck init ",key)
 			return false
+	var trace = {}
+	var record = tracing and i<24 and j==i+1 and layout==0 and terrain==0 and swap==0 and (starter==0 or j==23)
+	if tracing and not record:
+		return true
+	if record:
+		trace = {"key":key,"roles":roles,"initial":g.players.duplicate(true),
+			"replace":[g.opening_discards(0),g.opening_discards(1)],"commands":[]}
 	if not g.confirm_opening(g.opening_discards(0)):
 		printerr("FAIL mulligan ",key)
 		return false
+	if record:
+		trace.opening = g.players.duplicate(true)
 	var commands = []
 	var per_turn = 0
 	while g.winner<0 and commands.size()<600:
@@ -115,6 +134,13 @@ func run_game(i,j,layout,terrain,swap,starter):
 		if per_turn>55 or not g.act.callv(cmd):
 			printerr("FAIL illegal ",key," ",commands)
 			return false
+		if record:
+			trace.commands.append([cmd,digest(g)])
+	if record:
+		var path = trace_dir + "/trace-%02d.json" % (j if starter==1 else i)
+		var dest = FileAccess.open(path,FileAccess.WRITE)
+		dest.store_string(JSON.stringify(trace))
+		dest.close()
 	if g.winner<0:
 		printerr("FAIL stalled ",key," ",commands)
 		return false
@@ -124,6 +150,10 @@ func run_game(i,j,layout,terrain,swap,starter):
 
 func _init():
 	var args = OS.get_cmdline_user_args()
+	tracing = args.has("--traces")
+	if OS.has_environment("FJ_LEAGUE_DIR"):
+		trace_dir = OS.get_environment("FJ_LEAGUE_DIR")
+	DirAccess.make_dir_recursive_absolute(trace_dir)
 	if args.size()>=3: initial_seed = int(args[2])
 	if args.size()>=2:
 		worker = int(args[0])
@@ -131,7 +161,7 @@ func _init():
 	if D.LIST.size()!=168 or workers<=0 or worker<0 or worker>=workers:
 		quit(2)
 		return
-	log_file = FileAccess.open("res://build/logs/league-%d.ndjson" % worker,FileAccess.WRITE)
+	log_file = FileAccess.open(trace_dir + "/league-%d.ndjson" % worker,FileAccess.WRITE)
 	if not log_file:
 		quit(2)
 		return
