@@ -1,7 +1,7 @@
 extends SceneTree
 ## Shard with -- worker workers. Counts, hands and first player are read back
 ## from the same game used for normal play, before any choices are made.
-const Battle = preload("res://src/core/battle.gd")
+const Battle = preload("res://tests/league_battle.gd")
 const D = preload("res://data/cards.gd")
 const SAMPLES = [
 	["HA",0,[41,41,42,42,137,137,138,138,4,4,5,5,31,31,16,16,0,0,6,6]],
@@ -73,6 +73,7 @@ const SAMPLES = [
 # They are deliberately excluded from the balance matrix.
 var samples = SAMPLES.duplicate(true)
 var decks = []
+var orders = []
 var games = 0
 var log_file
 var workers = 1
@@ -112,6 +113,8 @@ func run_game(i,j,layout,terrain,swap,starter):
 		access.reverse()
 		engines.reverse()
 	g.skill_access = access
+	g.audit=[]
+	g.orders=[orders[a],orders[b]]
 	if not g.reset(0,1,seed_no,layout,terrain,decks[a],false,roles,[],starter,true,decks[b]):
 		printerr("FAIL reset ",key)
 		return false
@@ -121,6 +124,7 @@ func run_game(i,j,layout,terrain,swap,starter):
 		if cards.size()!=D.DECK_SIZE or cards.any(func(k): return cards.count(k)!=expected[k]):
 			printerr("FAIL deck init ",key)
 			return false
+	if detailed: g.observe([samples[a][0],samples[b][0]],openings)
 	var trace = {}
 	var record = tracing or record_all
 	if record:
@@ -146,7 +150,7 @@ func run_game(i,j,layout,terrain,swap,starter):
 			printerr("FAIL illegal ",key," ",commands)
 			return false
 		if record:
-			trace.commands.append([cmd,digest(g)])
+			trace.commands.append([cmd,digest(g)]+([g.ai_stats] if detailed else []))
 	if record:
 		var path = trace_dir + "/trace-%02d.json" % ((j if starter==1 else i) if tracing else number)
 		var dest = FileAccess.open(path,FileAccess.WRITE)
@@ -156,7 +160,7 @@ func run_game(i,j,layout,terrain,swap,starter):
 		printerr("FAIL stalled ",key," ",commands)
 		return false
 	completed += 1
-	log_file.store_line(JSON.stringify(key+[g.winner,g.turn,commands.size()]))
+	log_file.store_line(JSON.stringify(key+[g.winner,g.turn,commands.size()]+([g.audit,engines,access] if detailed else [])))
 	return true
 
 
@@ -247,6 +251,10 @@ func register(row):
 		return false
 	samples.append(row)
 	decks.append(counts)
+	var pile=g.deck_pile(0,counts)
+	if row[0].begins_with('~'):
+		pile=Battle.paired(orders[variants.find_custom(func(d):return d.id==row[0].substr(1,2))],pile)
+	orders.append(pile)
 	return true
 
 

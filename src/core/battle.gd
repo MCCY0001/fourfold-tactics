@@ -126,10 +126,7 @@ func reset(deck_a, deck_b, number, layout = 0, scene = 0, custom = [], fast = fa
 		var counts = custom if s == 0 else opposing_counts
 		if counts.is_empty():
 			counts = DB.preset(deck, races[s] if talents else -1).counts
-		var pile = []
-		for k in DB.LIST:
-			for count in counts[k]:
-				pile.append(k)
+		var pile = deck_pile(s,counts)
 		for j in range(pile.size() - 1, 0, -1):
 			var h = rng.randi_range(0, j)
 			var tmp = pile[h]
@@ -153,6 +150,14 @@ func reset(deck_a, deck_b, number, layout = 0, scene = 0, custom = [], fast = fa
 	if not drafting:
 		begin_play()
 	return true
+
+
+func deck_pile(_s, counts):
+	var pile = []
+	for k in DB.LIST:
+		for count in counts[k]:
+			pile.append(k)
+	return pile
 
 
 func begin_play():
