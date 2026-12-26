@@ -23,5 +23,5 @@ func _init():
 	for i in decks.size():
 		decks[i].race = Cards.deck_race(i)
 		if i>=4: decks[i].trial = Cards.TRIAL_DECKS[i]
-	print("CATALOGUE ", JSON.stringify([cards, decks, [[]] + Cards.GROUPS, Heroes.ALL, Cards.KEYWORDS]))
+	print("CATALOGUE ", JSON.stringify([cards, decks, [[]] + Cards.GROUPS, Heroes.ALL, Cards.KEYWORDS, Cards.CATEGORIES, Cards.RANKS]))
 	quit()

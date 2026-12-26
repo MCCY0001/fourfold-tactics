@@ -542,7 +542,10 @@ func collection():
 	var counts = [0, 0, 0, 0]
 	for k in D.LIST:
 		counts[D.category(k) - 1] += d.counts[k]
-	mid("武器 %d    法术 %d    建筑 %d    士兵 %d" % counts, 461, 670, 453, 20)
+	var amounts = []
+	for j in counts.size():
+		amounts.append("%s %d" % [D.CATEGORIES[j+1],counts[j]])
+	mid("    ".join(amounts), 461, 670, 453, 20)
 	var index = 0
 	for k in D.LIST:
 		for copy in d.counts[k]:

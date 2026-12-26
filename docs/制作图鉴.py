@@ -25,7 +25,9 @@ def main():
     prefix = "CATALOGUE "
     line = next(line for line in result.stdout.splitlines() if line.startswith(prefix))
     data = json.loads(line[len(prefix):])
-    cards, presets, groups, _, _ = data
+    cards, presets, groups, _, _, categories, grades = data
+    if len(categories) != len(groups) or len(grades) != 5:
+        raise ValueError("Invalid category or rarity table")
     slots = [cards[k]["slot"] for category in groups for k in category]
     if len(slots) != len(cards) - 1 or sorted(slots) != list(range(len(slots))):
         raise ValueError("Invalid illustration slots")

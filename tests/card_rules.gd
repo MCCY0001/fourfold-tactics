@@ -143,7 +143,25 @@ func check_search():
 	bar.free()
 
 
+func check_catalogue():
+	var handbook=FileAccess.get_file_as_string("res://docs/全卡牌一览.md")
+	var lines={}
+	for line in handbook.split("\n"):
+		if not line.begins_with("| "): continue
+		var cols=line.split(" | ")
+		if cols.size()==6:
+			lines[cols[0].trim_prefix("| ")]=cols
+	for k in D.LIST:
+		var c=D.CARDS[k]
+		var row=lines.get(c.n,[])
+		check(not row.is_empty() and row[1]==D.type_line(k) and row[2]==str(c.c) and row[3]==D.RANKS[c.rank] and row[5]==c.desc+" |",["card reference",k])
+	var text=JSON.stringify([D.CARDS,D.PURPOSE,D.TRIAL_DECKS,D.TERM_GROUPS,D.KEYWORDS,D.TIMINGS])
+	for retired in ["军队","幻影","护盾","品质","**遗志**"]:
+		check(retired not in text,["retired label",retired])
+
+
 func _init():
+	check_catalogue()
 	check(D.KEYWORDS.size() == 24, "24 automatic terms")
 	for k in D.LIST:
 		check(D.describes(k,"遗志") == (k in [91,125,149]), ["self loss only",k])

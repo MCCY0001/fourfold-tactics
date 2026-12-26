@@ -89,6 +89,10 @@ func inspect_library(hud):
 	library.search.text = "回影"
 	library.search.text_changed.emit(library.search.text)
 	expect(library.term == "残影" and library.examples().size() == 4 and 153 in library.examples() and 75 not in library.examples(), "return alias")
+	for alias in ["亡语","遗志"]:
+		library.search.text=alias
+		library.search.text_changed.emit(alias)
+		expect(library.term=="被消灭时" and library.examples().size()==3 and 92 not in library.examples(),"self-only examples")
 	library.search.text = "留影"
 	library.search.text_changed.emit(library.search.text)
 	expect(library.term == "残影" and 75 in library.examples() and 153 in library.examples() and 154 not in library.examples(), "leave alias")
@@ -189,7 +193,16 @@ func inspect_lists(hud):
 	tap(pos)
 	expect(game.entry == 6, "gallery tap selects")
 	game.book = false
+	game.profile.trial_routes=true
+	game.profile.hero=0
+	game.deck=4
+	game.opponent=7
 	game.start(67, 0, true, 1)
+	for s in 2:
+		var p=game.g.players[s]
+		var cards=p.hand+p.pile
+		var trial=game.DB.TRIAL_DECKS[[4,7][s]]
+		expect(game.DB.LIST.all(func(k):return cards.count(k)==trial.counts[k]),"trial applies to both sides")
 	for at in [-1., 1., 2., 4.6]:
 		game.intro.age = at
 		tap(Vector2(800, 420))
@@ -202,6 +215,12 @@ func inspect_lists(hud):
 	var opening = game.opening_hand
 	opening.select_cards(game)
 	opening.elapsed = 1.
+	expect(opening.hint==game.DB.TRIAL_DECKS[4].start,"opening guide from active list")
+	tap(opening.HINT.get_center())
+	expect(not opening.show_hint and opening.marked.is_empty(),"hide hint without replacing")
+	tap(opening.HINT.get_center())
+	game.profile.trial_routes=false
+	game.opponent=-1
 	pos = opening.center(2)
 	inspect(pos)
 	expect(opening.marked.is_empty(), "holding an opening card cannot mark it")
