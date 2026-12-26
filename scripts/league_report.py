@@ -232,6 +232,19 @@ def variants(folder,dest,by,neutral,checked):
     table(dest/"换牌与费用.csv",HEADER+" 改动 第6回合基准收益 第6回合试验收益 保护差 换牌差 手牌及牌序差",changed)
 
 
+def live_fields(folder,dest):
+    data=read(folder,"fields8")
+    code=(ROOT/"src/core/battle.gd").read_text()
+    themes=json.loads(code.split("const THEMES = ")[1].splitlines()[0])
+    out=[]
+    for k in ROUTES:
+        d=data[k]
+        assert len(d)==2016 and all(len([x for x in d if x[-1]==j])==252 for j in range(8))
+        out.append([k,names[k],len(d),rate(d),pct(d,3,3),pct(d,4,6),
+                    *(avg(v[0] for key,v in d.items() if key[-1]==j) for j in range(8))])
+    table(dest/"八境实战.csv","编号 流派 场次 胜率 第3回合准备 第6回合收益 "+" ".join(themes),out)
+
+
 def replay_page(folder,dest):
     archive=folder/"examples"
     if not (archive/"index.json").exists():
@@ -267,6 +280,7 @@ def main():
     dest.mkdir(exist_ok=True)
     checked=dict(groups)
     checked.update(livefields=384,baselineV=12096,legacyNew=12096)
+    if (folder/"fields8").exists(): checked["fields8"]=24192
     for name in EXPERIMENTS:
         for s in ("Ctrl","A","X"):checked[name+s]=1344 if s=="Ctrl" else 3024
     for k in identify(folder):
@@ -276,6 +290,7 @@ def main():
         checked={k:v for k,v in checked.items() if k=="phase1" or
                  ((folder/k/"0.log").exists() and all("LEAGUE_OK" in p.read_text() for p in (folder/k).glob("*.log")))}
     audit(folder,dest,checked)
+    if "fields8" in checked: live_fields(folder,dest)
     neutral=controls(folder,dest)
     by={}
     for t in ("newA","newX","oldA","oldX","baselineV","phase1","swapAI","swapA","swapX","oldB","oldC","deep","legacyNew"):
