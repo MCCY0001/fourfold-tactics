@@ -781,7 +781,17 @@ function weapon(k){
   rod([-65,0,0],[94,0,0],2.4,oak)
   spike([89,0,0],[114,0,0],7,silver)
   for(let s of ss)leaf([-38,0,0],[-62,10*s,0],4,jade)
- }else if(k===34||k===19){
+ }else if(k===34){
+  haft(-126,128,oak,10)
+  block([0,104,0],156,92,84,iron,8)
+  for(let s of ss){
+   block([s*62,104,0],23,99,91,bronze,5)
+   block([s*78,104,0],12,76,71,'ff7930/e',4)
+   for(let d of ss)rod([s*41,74,d*44],[-s*41,134,d*44],4,gold)
+  }
+  brooch([0,104,48],16,'ff6c0a/e')
+  return
+ }else if(k===19){
   haft(-141,110,hide,10)
   for(let y=-131;y<92;y+=17)rod([0,y,0],[0,y+5,0],11.5,y%2?bronze:gold,10)
   at([0,117,0],()=>{
@@ -808,7 +818,16 @@ function weapon(k){
    for(let y of [-32,32])block([0,y,0],37,10,33,gold,3)
    brooch([0,0,14],19,k===39?ice:gold.slice(0,6))
   })
- }else if(k===36||k===18){
+ }else if(k===36){
+  haft(-81,42,hide,9)
+  loft([[34,24],[79,35],[146,31],[191,29],[235,.1]].map(([y,w])=>[[-w,y,0],[0,y,11],[w,y,0],[0,y,-11]]),[iron,steel,steel,iron])
+  for(const s of ss){
+   pipe([[0,33,0],[s*57,50,0],[s*69,82,0]],[16,12,1],iron)
+   pipe([[0,43,s*11],[s*10,113,s*9],[-s*9,161,s*9],[0,219,0]],[5,4,3,1],'ff6416/e')
+  }
+  brooch([0,38,14],17,'ff5b0a/e',gold)
+  return
+ }else if(k===18){
   haft(-118,126,iron,8)
   let arc=[]
   for(let j=0;j<=20;j++){
@@ -1346,7 +1365,7 @@ const table=key=>Object.fromEntries([...fs.readFileSync('src/world/expansion_art
  .split('const '+key+' = {')[1].split('}')[0].matchAll(/(\d+):\s*(\d+)/g)].map(m=>[+m[1],+m[2]]))
 const variants=table('TROOPS')
 function pack(name,build){
- if(process.argv.includes('--expansion')&&name[0]!=='v'&&name!=='rack')return
+ if(process.argv.includes('--expansion')&&name[0]!=='v'&&!['rack','weapons'].includes(name))return
  const source=name[0]==='v'?variants[+name.slice(1)]:+name.slice(1)
  if(process.argv.includes('--sample')&&!['h0','h1','h2','weapons'].includes(name))return
  const chunks=[],meta=[]

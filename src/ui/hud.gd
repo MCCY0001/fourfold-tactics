@@ -629,13 +629,19 @@ func grid():
 		if m.casting == "skill" and z in m.aim:
 			events = g.simulate("skill", -1, z)
 		elif m.chosen >= 0 and z in m.aim:
-			events = g.simulate(
-				"card", m.chosen, m.anchor if m.anchor >= 0 else z, m.enhanced, (m.card_picks + [z] if g.players[0].hand[m.chosen] >= 89 else z) if m.anchor >= 0 else -1
-			)
+			var key = g.players[0].hand[m.chosen]
+			if key in [96,141] and not m.card_picks.is_empty():
+				# The unit choice and step destination belong to different commands.
+				var test = g.preview_copy()
+				if test.act("card",m.chosen,m.anchor,false,m.card_picks) and test.act("step",m.card_picks[0],z):
+					events = test.events
+			else:
+				var picks = -1 if m.anchor < 0 else (z if key in [71,75] else m.card_picks+[z])
+				events = g.simulate("card",m.chosen,m.anchor if m.anchor >= 0 else z,m.enhanced,picks)
 		elif z in m.marks and m.focused in g.units:
 			var origin = m.special_shots[z] if special >= 0 else m.approaches.get(z, m.focused)
 			events = g.simulate("hit", m.focused, z, m.enhanced or special >= 0, m.attack_payment, -1 if origin == m.focused else origin)
-		elif z in g.steps:
+		elif z in g.steps and z in m.bonus_targets():
 			events = g.simulate("step", m.bonus_origin(z), z)
 	var totals = {}
 	var origin = {}
@@ -822,20 +828,19 @@ func battle():
 	var show_skill = abilities()
 	var bottom = 869
 	if g.side == 0 and g.winner < 0 and m.wait <= 0:
-		if m.handheld and (m.chosen >= 0 or m.casting != ""):
+		if (m.handheld or m.anchor >= 0) and (m.chosen >= 0 or m.casting != ""):
 			bottom -= 71
 			btn("abort", Rect2(22, bottom, 209, 61), "取消选牌" if m.chosen >= 0 else "取消技能", false, true, 23)
 		if m.anchor >= 0 and m.chosen >= 0:
 			var k = g.players[0].hand[m.chosen]
-			if k >= 89:
-				for n in [m.anchor]+m.card_picks:
-					draw_circle(m.board_c[n],29.,GOLD,false,3.,true)
-				bottom -= 64
-				if g.choices_valid(k,m.anchor,m.card_picks):
-					var label = "确认出牌" if k in [119,144] or m.card_picks.size() else "跳过额外效果"
-					if k==109: label = "给自己加甲"
-					if k in [105,139,136]: label = "自动选择"
-					btn("accept_picks", Rect2(22,bottom,209,56),label,true,true,20)
+			for n in [m.anchor]+m.card_picks:
+				draw_circle(m.board_c[n],29.,GOLD,false,3.,true)
+			bottom -= 60
+			btn("back_pick", Rect2(22,bottom,209,50),"返回上一步",false,true,19)
+			if k not in [71,75] and g.required_picks(k,m.anchor) == 0:
+				bottom -= 60
+				var done = k in [119,144] or (k in [120,152] and not m.card_picks.is_empty())
+				btn("accept_picks",Rect2(22,bottom,209,50),"确认出牌" if done else "跳过额外效果",true,true,19)
 		if m.chosen < 0 and m.focused in g.units and g.units[m.focused].s==0:
 			var actor = g.units[m.focused]
 			var row = 0
@@ -855,7 +860,16 @@ func battle():
 		if not g.steps.is_empty() and m.chosen < 0 and m.casting == "":
 			bottom -= 60
 			btn("skip", Rect2(22, bottom, 209, 50), "放弃额外行动   [Esc]", false, true, 18)
-			for n in g.steps:
+			var sources = m.bonus_sources()
+			var picking = sources.size() > 1 and m.bonus_actor < 0
+			var reason = g.steps.values()[0][1]
+			var hint = "选择行动单位" if picking else ("选择目标" if reason in ["转甲","维修"] else "选择落点")
+			box(Rect2(22,bottom-54,209,46),INK,GOLD)
+			mid(reason+" · "+hint,22,bottom-24,209,17,GOLD)
+			for source in sources:
+				if picking or source == m.bonus_actor or sources.size() == 1:
+					draw_circle(m.board_c[source],31.,GOLD,false,3.,true)
+			for n in m.bonus_targets():
 				var pos = m.board_c[n]
 				if g.steps[n].size() > 2 and g.steps[n][2] is Dictionary:
 					draw_dashed_line(m.board_c[m.bonus_origin(n)], pos, GOLD, 2., 5.)
@@ -867,7 +881,7 @@ func battle():
 		Rect2(1270, 765, 304, 106),
 		"结束回合" if g.side == 0 else "对手行动中",
 		true,
-		g.side == 0 and m.wait <= 0,
+		g.side == 0 and m.wait <= 0 and m.anchor < 0 and g.steps.is_empty(),
 		31
 	)
 	var top = 89 if equipped(0).w >= 0 else 21

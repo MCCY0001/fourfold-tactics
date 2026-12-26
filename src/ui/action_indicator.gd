@@ -21,13 +21,19 @@ func release(arrows, now):
 	released_at = now
 
 
-func hand_origin(h, slot):
-	var rect = h.card_rect(slot)
-	return Vector2(rect.get_center().x, rect.position.y)
+# Each stage uses the unit responsible for that part of the play.
+func secondary(k, hero, anchor, picks):
+	if k in [96,141] and not picks.is_empty():
+		return [picks[0],MOVE]
+	if k in [158,160]:
+		return [hero,MOVE]
+	if k in D.SPELLS and k not in [71,75]:
+		return [hero,TARGET]
+	if k in [71,75]:
+		return [anchor,MOVE]
+	return [anchor, ATTACK if k in [115,127,128,129,146,168] else TARGET]
 
 
-# Keep board endpoints as cell indices so the arrows follow the moving camera.
-# Hand slots and HUD anchors are already in screen coordinates.
 func action(h, kind, a, z, choice = -1):
 	var g = h.m.g
 	var hero = g.heroes[g.side].z
@@ -35,25 +41,16 @@ func action(h, kind, a, z, choice = -1):
 		"card":
 			if a < 0 or a >= g.players[g.side].hand.size() or g.players[g.side].hand[a] == D.CRYSTAL:
 				return []
-			var source = FACE.get_center() if g.side == 1 else hand_origin(h, a)
-			var arrows = [[source, z, TARGET]]
+			var k = g.players[g.side].hand[a]
+			var arrows = [[hero,z,TARGET]]
+			var picks = []
 			for n in g.selected_cells(choice):
-				if n != z:
-					var k = g.players[g.side].hand[a]
-					if k in [158,160]:
-						arrows.append([hero,n,MOVE])
-					elif k in [115,127,128,129,146,168]:
-						arrows.append([z,n,ATTACK])
-					elif k in [119,144]:
-						arrows.append([source,n,TARGET])
-					else:
-						arrows.append([z,n,MOVE])
+				var style = secondary(k,hero,z,picks)
+				arrows.append([style[0],n,style[1]])
+				picks.append(n)
 			return arrows
 		"skill":
-			var source = hero
-			if hero == z:
-				source = h.m.feedback.FOE if g.side == 1 else h.m.feedback.ResourceArt.SKILL
-			return [[source, z, TARGET]]
+			return [[hero,z,TARGET]]
 		"hit":
 			return [[a, z, ATTACK]]
 		"walk", "step":
@@ -68,21 +65,24 @@ func preview(h):
 	var m = h.m
 	var g = m.g
 	var pos = h.mouse
+	if pos == m.touch.OUTSIDE:
+		return []
 	var z = m.action_cell(pos)
 	if m.chosen >= 0:
 		if m.crystal_selected():
 			return []
-		if m.anchor >= 0:
-			return action(h, "card", m.chosen, m.anchor, m.card_picks + ([z] if z in m.aim else []))
-		if z in m.aim:
-			return action(h, "card", m.chosen, z)
-		if m.dragging and z >= 0:
-			return [[hand_origin(h, m.chosen), pos, h.MUTED]]
-		return []
+		var k = g.players[g.side].hand[m.chosen]
+		var hero = g.heroes[g.side].z
+		var style = [hero,TARGET] if m.anchor < 0 else secondary(k,hero,m.anchor,m.card_picks)
+		return [[style[0],pos,style[1] if z in m.aim else h.MUTED]]
 	if m.casting == "skill":
-		return action(h, "skill", -1, z) if z in m.aim else []
-	if z in g.steps:
-		return action(h, "step", m.bonus_origin(z), z)
+		return [[g.heroes[g.side].z,pos,TARGET if z in m.aim else h.MUTED]]
+	if not g.steps.is_empty():
+		var sources = m.bonus_sources()
+		var source = sources[0] if sources.size() == 1 else m.bonus_actor
+		if source < 0 and not sources.is_empty():
+			return []
+		return [[source if source >= 0 else g.heroes[g.side].z,pos,MOVE if z in m.bonus_targets() else h.MUTED]]
 	var button = h.button_at(pos)
 	if button == "rewind":
 		return action(h, "return", m.focused, -1)
@@ -111,6 +111,11 @@ func draw(h):
 	var cmd = m.pending_ai
 	if not cmd.is_empty():
 		arrows = action(h, cmd[0], cmd[1], cmd[2], cmd[4] if cmd.size() > 4 else -1)
+		if not arrows.is_empty():
+			var stage = mini(m.ai_stage,arrows.size()-1) if cmd[0] == "card" else 0
+			for i in stage:
+				h.draw_circle(m.board_c[arrows[i][1]],28.,h.GOLD,false,3.,true)
+			arrows = [arrows[stage]]
 	elif m.g.side == 0 and m.wait <= 0. and h.pinned.is_empty() and not m.touch.is_holding():
 		arrows = preview(h)
 	elif not released.is_empty() and m.tick - released_at < FADE:
@@ -119,6 +124,12 @@ func draw(h):
 	for arrow in arrows:
 		var start = m.board_c[arrow[0]] if arrow[0] is int else arrow[0]
 		var end = m.board_c[arrow[1]] if arrow[1] is int else arrow[1]
+		if start.distance_to(end) < 12.:
+			h.draw_circle(start,29.,Color(arrow[2],opacity),false,3.,true)
+			continue
+		if not cmd.is_empty():
+			var progress = 1. - m.wait / (.3 if m.haste else .4)
+			end = start.lerp(end,lerpf(.12,1.,smoothstep(0.,.76,progress)))
 		draw_arc_arrow(h, start, end, arrow[2], opacity)
 
 
@@ -135,10 +146,8 @@ func draw_arc_arrow(h, start: Vector2, end: Vector2, tint: Color, opacity: float
 	if length < 12.:
 		return
 	var normal = (end - start).normalized().orthogonal()
-	# Keep near-vertical shots on the same side as the camera pans.
-	if (absf(normal.y) < .25 and normal.x < 0.) or normal.y >= .25:
-		normal = -normal
-	var bend = (start + end) * .5 + normal * minf(length * .42, 136.)
+	# A continuous bend avoids flipping the curve as the cursor crosses vertical.
+	var bend = (start + end) * .5 + normal * minf(length * .42, 136.) * -normal.y
 	var size = minf(length / 58., lerpf(.68, 1., smoothstep(42., 155., length)))
 	var base = start.move_toward(bend, 7. * size)
 	var tip = end.move_toward(bend, 4. * size)

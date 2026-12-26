@@ -64,6 +64,9 @@ var pending_ai = []
 var thinking = null
 var ai_failures = 0
 signal executed(cmd)
+var ai_stage = 0
+var queued_step = []
+var bonus_actor = -1
 var revealed_card = -1
 var ground_fx = ShaderMaterial.new()
 var mark_pixels = Image.create(9, 9, false, Image.FORMAT_RGBA8)
@@ -634,39 +637,103 @@ func enhancement():
 
 func bonus_origin(z):
 	var info = g.steps[z]
+	if bonus_actor >= 0 and info.size() > 2 and info[2] is Dictionary and bonus_actor in info[2]:
+		return bonus_actor
 	if info.size() > 2 and info[2] is Dictionary and info[2].has(focused):
 		return focused
 	return info[0]
 
 
+func bonus_sources():
+	var sources = []
+	for info in g.steps.values():
+		if info[0] >= 0 and info[0] not in sources:
+			sources.append(info[0])
+		if info.size() > 2 and info[2] is Dictionary:
+			for source in info[2]:
+				if source not in sources:
+					sources.append(source)
+	return sources
+
+
+func bonus_targets():
+	var sources = bonus_sources()
+	if sources.size() <= 1:
+		return g.steps.keys()
+	if bonus_actor < 0:
+		return []
+	return g.steps.keys().filter(func(n):
+		var info = g.steps[n]
+		return info[0] == bonus_actor or (info.size() > 2 and info[2] is Dictionary and bonus_actor in info[2]))
+
+
+func update_picks(k):
+	mark_key = []
+	if k in [71,75]:
+		aim = g.blink_cells(g.units[anchor])
+	elif k in [96,141] and not card_picks.is_empty():
+		aim = g.shift_targets(k,anchor,card_picks[0])
+	else:
+		aim = g.options_for(k,anchor,card_picks)
+
+
+func back_pick():
+	if chosen < 0 or anchor < 0:
+		return
+	var k = g.players[0].hand[chosen]
+	if not card_picks.is_empty():
+		card_picks.pop_back()
+		update_picks(k)
+	else:
+		deployment.clear()
+		anchor = -1
+		aim = g.targets(k,0)
+		mark_key = []
+
+
+func accept_picks():
+	var k = g.players[0].hand[chosen]
+	if k in [71,75]:
+		return
+	# Skipping an optional pair abandons the entire pair, including its cost.
+	var picks = [] if k in [96,141,127] else card_picks.duplicate()
+	if g.choices_valid(k,anchor,picks):
+		command("card",chosen,anchor,enhanced,picks)
+
+
 func play_card(z):
+	if chosen < 0 or z not in aim or wait > 0:
+		return
 	var k = g.players[0].hand[chosen]
 	if k in [59,60,64,121,122] and not enhanced and g.heroes[0].hp > g.blood_price(k):
 		blood_target = z
 		hud.dismiss_preview()
 		return
-	if k >= 89:
-		if anchor < 0:
-			anchor = z
-			card_picks = []
-		elif z in aim:
-			card_picks.append(z)
-		else:
+	if anchor < 0:
+		if k < 89 and k not in [47,71,75]:
+			command("card",chosen,z,enhanced)
 			return
-		aim = g.options_for(k,anchor,card_picks)
-		mark_key = []
-		deployment.clear()
-		if aim.is_empty():
-			command("card",chosen,anchor,enhanced,card_picks.duplicate())
-		return
-	if anchor >= 0:
-		command("card", chosen, anchor, enhanced, z)
-	elif k in [71, 75] or (k == 47 and g.repairs(z).size() > 1):
 		anchor = z
-		aim = g.blink_cells(g.units[z]) if k != 47 else g.repairs(z)
-		mark_key = []
+	elif k in [71,75]:
+		command("card",chosen,anchor,enhanced,z)
+		return
+	elif k in [96,141] and not card_picks.is_empty():
+		var source = card_picks[0]
+		if z not in g.shift_targets(k,anchor,source):
+			back_pick()
+			return
+		# Commit only after the destination is known. Let landing finish first.
+		command("card",chosen,anchor,enhanced,[source])
+		if chosen < 0 and z in g.steps and g.steps[z][0] == source:
+			queued_step = [source,z]
+		return
 	else:
-		command("card", chosen, z, enhanced)
+		card_picks.append(z)
+	update_picks(k)
+	if aim.is_empty():
+		command("card",chosen,anchor,enhanced,card_picks.duplicate())
+	else:
+		deployment.pin(self,k,anchor,0)
 
 
 func clear_focus():
@@ -740,6 +807,8 @@ func crystal_selected():
 
 
 func pick_card(i):
+	if not g.steps.is_empty() or anchor >= 0:
+		return
 	feedback.settle()
 	clear_focus()
 	if i < 0 or i >= g.players[0].hand.size():
@@ -758,6 +827,9 @@ var retired = []
 func clear_objects():
 	sound.reset()
 	thinking = null
+	queued_step.clear()
+	bonus_actor = -1
+	ai_stage = 0
 	pending_ai = []
 	revealed_card = -1
 	hud.indicator.clear()
@@ -838,6 +910,7 @@ func advance_ai():
 		if pending_ai.is_empty():
 			return
 		thinking = null
+		ai_stage = 0
 		n_ai += 1
 		if n_ai>55 and pending_ai[0]!="end":
 			ai_failures += 1
@@ -853,6 +926,15 @@ func advance_ai():
 		var needs_target = revealed_card != DB.CRYSTAL
 		revealed_card = -1
 		if needs_target:
+			wait = arrow_time
+			return
+	if pending_ai[0] == "card" and pending_ai.size() > 4:
+		var k = g.players[1].hand[pending_ai[1]]
+		var picks = g.selected_cells(pending_ai[4])
+		if ai_stage < picks.size():
+			if ai_stage == 0:
+				deployment.pin(self,k,pending_ai[2],1)
+			ai_stage += 1
 			wait = arrow_time
 			return
 	var cmd = pending_ai
@@ -877,6 +959,7 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 			if t != "end": command("end")
 		return
 	executed.emit([t,a,z,plus,choice])
+	bonus_actor = -1
 	if local:
 		hud.indicator.release(arrows, tick)
 	if g.pending_magic.is_empty():
@@ -908,6 +991,8 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 	if t == "card" and previous_size == 1 and g.players[g.side].hand.is_empty():
 		sound.announce("emptyHand", g.side, maxf(.28, wait), 0)
 	if g.winner >= 0:
+		return
+	if local and not g.steps.is_empty():
 		return
 	if local and t != "end":
 		var sel = z if t == "walk" or t == "card" else a
@@ -1019,6 +1104,11 @@ func _process(delta):
 	wait = maxf(0.0, wait - wait_delta)
 	if was_waiting and wait == 0. and g.winner >= 0:
 		sound.fx("victory" if g.winner == 0 else "defeat")
+	if wait <= 0 and not queued_step.is_empty():
+		var move = queued_step
+		queued_step = []
+		if move[1] in g.steps:
+			command("step",move[0],move[1])
 	if wait <= 0 and not queued_hit.is_empty():
 		finish_approach()
 	while floats.size() > 0 and tick - floats[0].time > 0.87:
@@ -1070,10 +1160,17 @@ func cancel():
 		confirm = false
 	elif battle_settings:
 		battle_settings = false
+	elif not queued_step.is_empty():
+		return
+	elif anchor >= 0:
+		back_pick()
 	elif casting != "" or chosen >= 0 or dragging:
 		clear_focus()
-	elif g.side == 0 and not g.steps.is_empty():
-		g.steps.clear()
+	elif g.side == 0 and not g.steps.is_empty() and queued_step.is_empty() and wait <= 0:
+		if bonus_actor >= 0:
+			bonus_actor = -1
+		else:
+			g.steps.clear()
 	elif focused >= 0:
 		clear_focus()
 	elif screen == "battle":
@@ -1189,6 +1286,24 @@ func touch_input(event):
 			get_viewport().push_input(tap, true)
 			get_viewport().push_input(pointer, true)
 		return
+	# Board targeting is committed on touch-up, allowing the tip to track a swipe.
+	if can_inspect() and g.side == 0 and wait <= 0 and not dragging and pressed < 0 and (chosen >= 0 or casting != "" or not g.steps.is_empty()):
+		if pointer is InputEventMouseButton and pointer.pressed and hud.button_at(pointer.position) == "" and hud.card_at(pointer.position) < 0 and not hud.over_panel(pointer.position):
+			touch.subject = hud.subject_at(pointer.position)
+			if touch.subject.is_empty():
+				touch.subject = {"aim":true}
+			touch.actionable = true
+			return
+		if not subject.is_empty() and not subject.has("i") and actionable:
+			if pointer is InputEventMouseMotion and not held_long and pointer.position.distance_to(touch.origin) > touch.SLOP:
+				touch.subject = {"aim":true}
+			if pointer is InputEventMouseButton and not held_long:
+				var tap = pointer.duplicate()
+				tap.pressed = true
+				tap.button_mask = MOUSE_BUTTON_MASK_LEFT
+				get_viewport().push_input(tap,true)
+				get_viewport().push_input(pointer,true)
+			return
 	if pointer is InputEventMouseButton and pointer.pressed and can_inspect():
 		touch.subject = hud.subject_at(pointer.position)
 		if not touch.subject.is_empty():
@@ -1207,6 +1322,8 @@ func touch_input(event):
 			# Crossing the threshold commits to dragging a card, or cancels a board press.
 			touch.subject = {}
 			if not subject.has("i"):
+				return
+			if anchor >= 0 or not g.steps.is_empty():
 				return
 			pick_card(subject.i)
 			pressed = chosen
@@ -1409,6 +1526,8 @@ func _input(e):
 			grid_level = (grid_level + 1) % 3
 			save_options()
 		elif not confirm and screen == "battle" and g.winner < 0 and g.side == 0 and wait <= 0:
+			if not g.steps.is_empty() or anchor >= 0:
+				return
 			if e.keycode == KEY_E and enhancement() != "":
 				toggle_enhancement()
 			elif e.keycode == KEY_R and focused in g.units and g.can_return(g.units[focused]):
@@ -1522,6 +1641,26 @@ func _input(e):
 			sound.fx(["leaves", "ice", "flame", "mist"][scenery], -4.)
 		return
 	feedback.settle()
+	if not g.steps.is_empty():
+		var cell_id = action_cell(pos)
+		if action == "skip":
+			g.steps.clear()
+			bonus_actor = -1
+		elif cell_id in bonus_targets():
+			command("step",bonus_origin(cell_id),cell_id)
+		elif cell_id in bonus_sources():
+			bonus_actor = cell_id
+		return
+	if anchor >= 0:
+		if action == "accept_picks":
+			accept_picks()
+		elif action == "back_pick":
+			back_pick()
+		elif action == "abort":
+			clear_focus()
+		else:
+			play_card(action_cell(pos))
+		return
 	if action.begins_with("special_"):
 		special_attack(int(action.trim_prefix("special_")))
 		return
@@ -1531,9 +1670,6 @@ func _input(e):
 		refresh_attacks(g.units[focused])
 		mark_key = []
 		return
-	if action == "accept_picks" and chosen >= 0 and anchor >= 0:
-		command("card",chosen,anchor,enhanced,card_picks.duplicate())
-		return
 	if action == "abort":
 		cancel()
 		return
@@ -1542,9 +1678,6 @@ func _input(e):
 		return
 	if action == "rewind":
 		command("return", focused)
-		return
-	if action == "skip":
-		g.steps.clear()
 		return
 	if action == "skill":
 		prepare_skill()
@@ -1573,8 +1706,6 @@ func _input(e):
 			play_card(z)
 		else:
 			clear_focus()
-	elif z in g.steps:
-		command("step", bonus_origin(z), z)
 	elif z in marks:
 		attack_target(z)
 	elif z in focus_path:
@@ -1731,7 +1862,7 @@ func finish_spell():
 	feedback.update_resources(self, resources)
 	wait = .24 * shot_speed
 	play_events("arrival", {}, shot_speed, skip)
-	if g.side == 0 and g.winner < 0:
+	if g.side == 0 and g.winner < 0 and g.steps.is_empty():
 		select_unit(cast.z if cast.z in g.units and g.units[cast.z].s == 0 else g.heroes[0].z)
 
 

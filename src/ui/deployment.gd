@@ -23,10 +23,10 @@ func tint(k):
 	return Color(SpellFX.COLORS.get(k, "ffdb79"))
 
 
-func miniature(m, k):
+func miniature(m, k, side = 0):
 	var mesh
 	if k in D.ARMY or k in D.BUILDINGS:
-		mesh = m.model.actor({"k": k, "s": 0, "w": -1})
+		mesh = m.model.actor({"k": k, "s": side, "w": -1})
 	elif k in [13, 14]:
 		mesh = m.model.trap(k, 0)
 	elif k in D.WEAPONS:
@@ -36,6 +36,18 @@ func miniature(m, k):
 		mesh = SpellModels.new(m.model).create(k)
 		mesh.rotation.x = -.53
 	return mesh
+
+
+func pin(m, k, z, side):
+	clear()
+	if k not in D.ARMY and k not in D.BUILDINGS:
+		return
+	cell = z
+	ghost = Node3D.new()
+	ghost.add_child(miniature(m, k, side))
+	m.world.add_child(ghost)
+	ghost.position = m.point(z) + Vector3.UP * .06
+	ghost.scale = Vector3.ONE * m.board_scale()
 
 
 func update(m, pos, dt = 1.):
@@ -114,7 +126,7 @@ func draw(h):
 	var m = h.m
 	if cell >= 0:
 		var p = m.board_c[cell]
-		var ok = cell in m.aim or m.crystal_selected()
+		var ok = m.anchor == cell or m.g.side == 1 or cell in m.aim or m.crystal_selected()
 		var ink = Color("85ffd5") if ok else Color("ff695f")
 		h.draw_set_transform(p, 0., Vector2(1., m.tile.y / m.tile.x))
 		var r = m.tile.x * .4

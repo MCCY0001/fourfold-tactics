@@ -145,6 +145,9 @@ func check_search():
 
 func _init():
 	check(D.KEYWORDS.size() == 24, "24 automatic terms")
+	for k in D.LIST:
+		check(D.describes(k,"遗志") == (k in [91,125,149]), ["self loss only",k])
+	check(D.describes(125,"亡语") and D.describes(125,"被消灭时") and D.describes(96,"调位"), "keyword lookup")
 	check(D.describes(154, "残影") and not D.describes(154, "留影"), "only actual shadow creators")
 	for k in [113,114]:
 		check(D.describes(k, "被消灭时"), "soul trigger")

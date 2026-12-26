@@ -223,11 +223,14 @@ static func sample(artist, film, u):
 		artist.turn(mesh, "skull", Vector3.BACK, -weight * .13 * pulse)
 		pivot.rotation.z = seg.dir.x * weight * (.15 * cos(PI * u) - .065 * pulse)
 	elif kind == 6:
-		var gallop = stride * TAU * signf(seg.length)
-		lift = .106 * weight * pow(.5 - .5 * cos(gallop), 1.4)
+		var animal = mesh.get_meta("card_id",kind)
+		var cadence = {90:1.85,96:1.44,149:1.61,151:1.26,152:.92}.get(animal,1.)
+		var spring = {90:.048,96:.078,149:.115,151:.042,152:.065}.get(animal,.106)
+		var gallop = stride * TAU * signf(seg.length) * cadence
+		lift = spring * weight * pow(.5 - .5 * cos(gallop), 1.4)
 		for i in SIDES:
 			for s in SIDES:
-				var beat = gallop + .48 * s + (.88 * PI if i < 0 else 0.)
+				var beat = gallop + (1.57 if animal in [151,152] else .48) * s + (.88 * PI if i < 0 else 0.)
 				artist.turn(mesh, "hoof%d_%d" % [i, s], Vector3.BACK, .79 * weight * sin(beat))
 		artist.turn(mesh, "tail", Vector3.BACK, -.51 * weight)
 		artist.turn(mesh, "skull", Vector3.BACK, .165 * weight * sin(gallop - .4))

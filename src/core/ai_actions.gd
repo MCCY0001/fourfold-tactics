@@ -103,6 +103,7 @@ func free_actions():
 			gain += (danger(a)-danger(n))*3
 			if item[1] in ["调位","鼓舞","移动","突破"]:
 				gain += flank_score(a,n)
+				if item[1]=="调位" and danger(n)<g.units[a].hp and g.dist(n,foe.z)<g.dist(a,foe.z): gain=maxi(1,gain)
 			if item[1]=="撤离" and gain<1: continue
 		if gain>=0:
 			offer(["step",a,n],146+gain)
@@ -302,7 +303,7 @@ func choices(k,z):
 
 func card(slot,k,z,value,plus,dest):
 	var picks = -1
-	if k>=89:
+	if k>=89 or k==47:
 		picks = choices(k,z)
 	elif k in [71,75]:
 		picks = dest
