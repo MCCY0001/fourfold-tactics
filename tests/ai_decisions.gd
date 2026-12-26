@@ -113,4 +113,86 @@ func _init():
 
 
 func routes():
-	pass
+	human_fox()
+
+
+func human_fox():
+	context = "HA"
+	reset(0)
+	var u = put(137,41,2)
+	put(4,33)
+	check(play()[2]==at(42) and at(44) in g.strikes(u),"form then attack at reach two")
+	reset(0)
+	u=put(137,42,1)
+	put(11,33)
+	check(choose()[0]!="hit" and g.strikes(u).is_empty(),"building is not a partner")
+	context = "HB"
+	reset(0,[139],2)
+	u=put(140,38)
+	u.hp-=2
+	put(44,39)
+	check(play()[0]=="card" and u.shield,"medic in sanctuary")
+	reset(0,[139],2)
+	u=put(140,38)
+	put(44,39)
+	var other=put(42,37)
+	other.hp=2
+	play()
+	check(other.hp==4 and not u.shield,"heal the wounded")
+	context = "HC"
+	reset(0)
+	u=put(143,43,2)
+	put(142,32)
+	var ally=put(4,41,1)
+	check(play()[1]==at(41) and ally.plate==2,"first shield order")
+	check(play()[1]==at(43) and u.shield,"rider moves second")
+	reset(0)
+	them.hp=1
+	put(143,43,2)
+	put(4,41,1)
+	check(play()[1]==at(43) and g.winner==team,"lethal before order")
+	context="FA"
+	reset(5)
+	u=put(153,40,1)
+	put(4,41,0,true)
+	u.shadow=at(37)
+	u.shade_end=g.turn
+	u.returning=1
+	u.used=1
+	check(play()[0]=="return","retreat into shadow")
+	reset(5)
+	u=put(153,40,1)
+	u.shadow=at(37)
+	u.shade_end=g.turn
+	u.returning=1
+	u.used=1
+	g.traps[at(37)]={"k":13,"s":1-team}
+	check(choose()[0]!="return","blocked shadow")
+	context="FB"
+	reset(5)
+	u=put(155,39,2)
+	put(4,41,0,true)
+	ally=put(4,42)
+	play()
+	check(play()[0]=="hit" and ally.rage==2,"flank buffs the opposite ally")
+	reset(5,[156],5)
+	ally=put(4,38)
+	other=put(4,39,0,true)
+	ally.shadow=at(40)
+	ally.shade_end=g.turn
+	play()
+	check(other.hp==4,"hunt excludes shadows")
+	context="FC"
+	reset(5)
+	relocate(them,37)
+	own.ap=1
+	own.used=1
+	own.w=159
+	own.dur=2
+	u=put(157,38,1)
+	check(play()[1]==own.z and g.power(u,them)==3,"second attack first")
+	reset(5)
+	own.used=1
+	u=put(157,43,1)
+	play()
+	check(them.hp==29,"one attack has no bonus")
