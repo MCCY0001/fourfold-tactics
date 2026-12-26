@@ -2,7 +2,7 @@ extends RefCounted
 ## Individual beveled paving stones in board coordinates. No camera or
 ## landscape image is involved. The playing plane is exactly y = 0.
 const Mason = preload("res://src/world/stonework.gd")
-const PAVERS = ["bdb287", "a3bcd1", "dfa86e", "8878a4"]
+const PAVERS = ["bdb287", "a3bcd1", "ac624d", "766d9f", "c6b79c", "987360", "bd8a51", "bb98ac"]
 
 
 static func make(biome, extent, spacing):

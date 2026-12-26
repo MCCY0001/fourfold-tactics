@@ -24,3 +24,5 @@ cards_human_elf
 cards_fox_dragon
 deck_identity
 ai_decisions
+realm_selection
+forest_rules

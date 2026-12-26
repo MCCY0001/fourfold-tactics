@@ -1,12 +1,16 @@
 extends Node3D
-## Four modeled miniature worlds. Batch static triangles per footprint, not
+## Eight modeled miniature worlds. Batch static triangles per footprint, not
 ## per cell, and keep the interactive landmark and airborne debris separate.
 const Mason = preload("res://src/world/stonework.gd")
 const PALETTES = [
 	["3f3834","705544","867666","b49d74","658042","afc951","6bfbee","268e96"],
 	["162544","344266","516989","8caccc","99c9e0","eefaff","ffb44a","2c6794"],
-	["552b30","813921","ad5331","e7994d","f1a853","ffe391","44f6de","328283"],
-	["17102f","312246","493468","8566aa","773fbe","e689fd","66fff2","483084"]
+	["271324","4f2132","843237","bc6043","e65226","ffbf59","ff7833","ec4317"],
+	["100f29","232449","384671","7166a3","8063cf","c2bdff","66fff2","204466"],
+	["232e43","485676","7484a5","b6ad9a","346999","ffdf8d","fff1b1","427f9c"],
+	["261b25","452d2d","713f32","bd7336","875034","ffbd4c","ff7421","64352e"],
+	["2a1915","503525","73442d","aa7139","b4381b","e9c890","ffca60","766037"],
+	["28182f","512942","934257","b65a5b","f198a2","ffccbc","ffefb2","26818c"]
 ]
 static var landscapes = {}
 var style
@@ -21,6 +25,10 @@ var origin = Vector3(-5.04, .43, 1.57)
 var b
 var finish = ShaderMaterial.new()
 var motes
+var undergrowth: MeshInstance3D
+var visible_grass = []
+var visible_buds = []
+var emerged_at = 0.
 
 
 func build(model, biome, extent):
@@ -61,6 +69,52 @@ func build(model, biome, extent):
 	gate = preload("res://src/world/star_gate.gd").new()
 	add_child(gate)
 	gate.setup(self)
+
+
+# Grass is a tactical layer. Keep it independent of weather and the cached scenery.
+func forest_floor(grass, sprouts, spacing, now, effects):
+	if visible_grass != grass or visible_buds != sprouts:
+		var changed = visible_grass != grass
+		visible_grass = grass.duplicate()
+		visible_buds = sprouts.duplicate()
+		if undergrowth:
+			undergrowth.queue_free()
+			undergrowth = null
+		if not grass.is_empty() or not sprouts.is_empty():
+			var builder = Mason.new(87)
+			for z in grass + sprouts:
+				var center = Vector3(z%9-4,0,int(z/9)-4)*spacing
+				grass_tile(builder, center, spacing, z in grass)
+			undergrowth = instance(builder.finish())
+			add_child(undergrowth)
+			if changed:
+				emerged_at = now
+	if undergrowth:
+		undergrowth.scale.y = maxf(.04, smoothstep(0.,.54, now-emerged_at)) if effects else 1.
+
+
+func grass_tile(builder, at, size, mature):
+	# Keep the centre clear so traps and occupied cells remain legible.
+	var leaf = [Color("276842"),Color("58a849"),Color("c2de56")]
+	for i in 4:
+		var axis = Vector3.RIGHT.rotated(Vector3.UP, i*PI*.5)
+		var across = axis.cross(Vector3.UP)
+		for j in (9 if mature else 3):
+			var p = at + (axis*.355 + across*((j-4)*.086 if mature else (j-1)*.19))*size
+			if mature:
+				builder.crag(p,Vector3(.125,.065,.135)*size,leaf[0],5)
+				for k in 4:
+					var tip = Vector3(builder.noise(.095),.14+builder.rng.randf()*.23,builder.noise(.095))
+					builder.kind = Mason.LEAF
+					builder.blade(p+Vector3.UP*.034,p+tip*size,.052*size,leaf[(j+k)%3])
+					builder.kind = 0
+			else:
+				builder.kind = Mason.GEM
+				builder.beam(p-across*.058*size+Vector3.UP*.023,p+across*.058*size+Vector3.UP*.023,.021,.021,Color("ffbc48"),5)
+				builder.kind = 0
+				if j == 1:
+					for s in [-1,1]:
+						builder.blade(p,p+(across*.13*s+Vector3.UP*.15)*size,.06*size,Color("ffcf4a"))
 
 
 func instance(geometry):
@@ -141,6 +195,15 @@ func edge_detail(p, index):
 		2:
 			for s in [-1,1]:
 				b.beam(p, p+Vector3(s*.1,.069,.081),.04,.016,palette[5],5)
+		4:
+			if index % 3 == 1:
+				pillar(p, .19, .10)
+		5:
+			b.slab(p, Vector3(.12,.12,.12), palette[5], .012)
+		6:
+			b.beam(p - Vector3.UP*.08, p + Vector3.UP*(.19 if index%2 else .11), .075,.007,palette[5],5)
+		7:
+			sprig(p, true)
 		3:
 			crystal(p, .14 + .09 * (index % 3), .074, palette[4 + index % 2])
 
@@ -190,6 +253,8 @@ func tree(p, h, snowy):
 		return
 	var fall = b.rng.randf() < .37
 	var colors = ["8f361f","cf481e","fb8316","ffd84a"] if fall else ["284124","4a761f","83a92f","c3d63a"]
+	if style == 7:
+		colors = ["802451","cc5980","ffa5b2","ffdad8"]
 	for j in 8:
 		var angle = j * 2.4
 		var branch = crown + Vector3(cos(angle)*.31, b.noise(.14), sin(angle)*.31)*h
@@ -322,7 +387,7 @@ func shoreline():
 				b.crag(crown, Vector3(.79, .27, .69) * r, palette[4 + i % 2], 6)
 				if style == 0 and i % 2 == 0:
 					sprig(crown + Vector3.UP * .057, i % 4 == 0)
-			elif style == 2 and i % 3 == 0:
+			elif style == 7 and i % 3 == 0:
 				for j in 9:
 					var ray = Vector3(cos(j * 2.4), .67 + b.noise(.39), sin(j * 2.4))
 					b.blade(crown, crown + ray * (.37 + b.noise(.15)), .076, Color("428979" if j % 2 else "80b863"))
@@ -357,6 +422,18 @@ func feature(p, index, factor = 1.):
 			b.kind = 0
 
 
+		4:
+			pillar(p, .64*factor, .28*factor)
+		5:
+			for i in 3:
+				var pipe = p + Vector3(i*.21,0,0)
+				b.beam(pipe,pipe+Vector3.UP*factor*(1.3-i*.26),.095,.095,palette[3],8)
+		6:
+			b.beam(p,p+Vector3(.16,1.42,.12)*factor,.18,.024,palette[1],5)
+		7:
+			tree(p, 1.8*factor, false)
+
+
 func marker():
 	if style == 0:
 		for s in [-1,1]:
@@ -382,7 +459,7 @@ func dust():
 	crystal_mesh.size = Vector3.ONE
 	var light = StandardMaterial3D.new()
 	light.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	light.albedo_color = Color(["ffde78","e1faff","ffbc50","87fffc"][style])
+	light.albedo_color = Color(["ffde78","e1faff","ff9234","87fffc","ffe3a2","ff931a","ffbf6e","ff98b9"][style])
 	crystal_mesh.material = light
 	mm.mesh = crystal_mesh
 	mm.instance_count = 174
@@ -404,7 +481,8 @@ func move_ornaments(t):
 		elif style==1:
 			p.y = 1.51-phase*2.7
 			p.x += phase*.65
-		elif style==2:
+		elif style==2 or style==5:
+			p.y += phase*.91
 			p.z += 2.*phase
 			size0.x *= 2.4
 		else:

@@ -393,7 +393,7 @@ func card(slot,k,z,value,plus,dest):
 			if k==64:
 				var a=g.units[z]
 				plus=plus and g.strikes(a).any(func(n):return not g.units[n].shield and g.units[n].hp>g.power(a,g.units[n])+2)
-			if k==122 and hero.ap>0 and hero.used==0 and not hero.exhaust and hero.hp>3 and g.dist(foe.z,hero.z)<=g.C[122].r and g.damage_after_defence(foe,5)>=foe.hp:
+			if k==122 and hero.ap>0 and hero.used==0 and not hero.exhaust and hero.hp>3 and not g.concealed(foe) and g.dist(foe.z,hero.z)<=g.C[122].r and g.damage_after_defence(foe,5)>=foe.hp:
 				plus=true
 				value=12000
 		62,63:

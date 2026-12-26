@@ -37,9 +37,13 @@ func build(owner):
 			peak(at, 3.1 + .46*j + b.noise(1.2), 2.45, Color("497979") if style==0 else palette[2])
 	match style:
 		0: grove(north)
-		1: fortress(north)
-		2: temple(north)
-		3: observatory(north)
+		1: ice_nest(north)
+		2: altar(north)
+		3: bell_ferry(north)
+		4: capital(north)
+		5: foundry(north)
+		6: war_camp(north)
+		7: moon_garden(north)
 	roads(owner.depth)
 	world = null
 
@@ -120,6 +124,16 @@ func grove(z):
 		var x = -7.9 if s < 0 else 9.62
 		var p = Vector3(x,-.71,4.6 if s<0 else 5.53)
 		great_tree(p,4.9 if s < 0 else 4.2,s > 0)
+		var watch = Vector3(s*6.06,.69,-2.14)
+		drum(watch,-2.,.26,2.44,BARK)
+		drum(watch,.28,.98,.18,Color("ad7844"))
+		for i in 6:
+			var foot = watch + Vector3(cos(i*PI/3.),0,sin(i*PI/3.))*.72
+			drum(foot,.36,.065,1.07,BARK)
+			lamp(foot+Vector3.UP*.46,GOLD)
+		drum(watch,1.34,1.17,.92,JADE,8,.04)
+		drum(watch,1.31,1.21,.08,GOLD,8)
+		world.crystal(watch+Vector3.UP*2.28,.41,.12,RUNE)
 		var isle = Vector3(4.85*s,-1.56,z)
 		b.crag(isle,Vector3(2.5,2.5,2.2),Color("57714c"))
 		great_tree(isle+Vector3.UP*1.93,4.4,s<0)
@@ -193,104 +207,237 @@ func keep(p, r, h, banner_side = 0):
 		world.crystal(spire,.41,.089,LIGHT)
 
 
-func fortress(z):
-	bridge(-5.,z,10.,1.54,Color("496387"))
-	for s in [-1,1]:
-		keep(Vector3(4.7*s,-.52,z),.86,3.31,s)
-		keep(Vector3(2.55*s,-.72,z-1.66),.7,3.56)
-		var x = 7.54*s
-		for j in 3:
-			keep(Vector3(x + s*b.noise(.49),-.79,-4.14+j*1.52),.64,2.06+.54*(j%2),s if j==2 else 0)
+func ice_nest(z):
+	# Glacial headlands frame a broken, tooth-lined arch.
+	for s in [-1, 1]:
+		for i in 6:
+			var p = Vector3(s * (6.38 + b.noise(.5)), -1.4, -6.6 + i*1.16)
+			var height = 2.2 + b.noise(.58)
+			b.crag(p, Vector3(.98,height,.92),palette[2],7)
+			b.crag(p + Vector3.UP*(height-.19),Vector3(.91,.33,.87),SNOW)
+			world.crystal(p+Vector3.UP*height,.84+b.noise(.31),.27,RUNE)
 		for j in 9:
-			var q = Vector3(8.86*s,-.68,-3.1+j*1.4)
-			if j == 3: continue
-			b.slab(q+Vector3.UP*1.52,Vector3(.91,1.99,1.4),palette[2])
-			b.slab(q+Vector3.UP*1.61,Vector3(.99,.14,1.41),SNOW)
-			for t in [-1,1]:
-				b.slab(q+Vector3(0,1.96,t*.35),Vector3(.86,.39,.36),palette[1])
-			if j in [0,2,5,7]:
-				keep(q,.74,2.28 + j*.079,s)
-		for i in 5:
-			world.tree(Vector3(s*(6.6+b.noise(.47)), -.74, 5.6+i*.87),1.62+b.noise(.5),true)
-	keep(Vector3(0,-.95,z-2.2),1.22,3.63,1)
-
-
-func sun_tower(p, h, r):
-	drum(p,0.,r*1.17,.28,Color("944529"),4,.94)
-	drum(p,.28,r,h-.44,Color("d87c39"),4,.69)
-	drum(p,h-.16,.74*r,.13,JADE,4)
-	drum(p,h,.77*r,.73,LIGHT,4,.006)
-	for j in 5:
-		drum(p,h*.26+j*.22,r*(.951-j*.032),.045,JADE if j%2 else GOLD,4)
-	b.kind = Mason.GEM
-	world.crystal(p+Vector3.UP*h,.63,.28,Color("ffae34"))
-	b.kind = 0
-
-
-func temple(z):
-	for s in [-1,1]:
-		var x = s*7.8
-		for i in 4:
-			var q = Vector3(x,-.65,i*1.56-5.34)
-			sun_tower(q, 2.58 if i%2 else 1.6,.68)
-		for j in 5:
-			var platform = Vector3(s*9.42, -.62+.36*j,4.92)
-			var w = 4.41 - j*.6
-			b.slab(platform,Vector3(w,.39,w),palette[3],.047,.1)
-			b.slab(platform-Vector3.UP*.11,Vector3(w+.014,.083,w+.014),JADE if j%3==2 else palette[2])
-		world.ruin(Vector3(s*9.42,.79,4.92),1.4)
-		sun_tower(Vector3(6.34*s,-.63,6.35),2.27,.54)
-		sun_tower(Vector3(4.74*s,-.74,z+.81),3.82,.94)
-		for j in 5:
-			var q = Vector3((5.92 + j*.94)*s,-.51,z + b.noise(.4))
-			world.ruin(q,2.2+b.noise(.42))
-	for j in 11:
-		var p = Vector3(0.,-.29+j*.34,z-1.36)
-		var w = 8.-.59*j
-		b.slab(p,Vector3(w,.41,w*.73),palette[3],.065,.14)
-		b.slab(p-Vector3.UP*.12,Vector3(w+.028,.096,w*.73+.028),JADE if j%4==3 else palette[1])
-	for j in 20:
-		var p = Vector3(0.,-.27+j*.167,z+2.04-j*.137)
-		b.slab(p,Vector3(1.41,.27,.16),LIGHT,.016)
-		for s in [-1,1]:
-			b.slab(p+Vector3(s*.73,.13,0),Vector3(.16,.29,.16),JADE,.017)
-	for s in [-1,1]:
-		sun_tower(Vector3(s*.76,3.1,z-1.23),1.41,.28)
-	b.kind = Mason.GEM
-	b.beam(Vector3(0,4.,z-1.66),Vector3(0,4.,z-1.),.61,.61,Color("ffdd67"),24)
-	b.kind = 0
-
-
-func observatory(z):
-	for s in [-1,1]:
-		for i in 8:
-			var q = Vector3(s*(7.92+b.noise(.65)),-.2+b.noise(.43),i*1.6-4.3)
-			if q.z > -.68 and q.z < 3.7: continue
-			drum(q,-1.72,.016,1.7,palette[1],7,47.)
-			drum(q,-.08,.78,.14,GOLD,7)
-			drum(q,.06,.77,.08,NIGHT,7)
-			b.kind = Mason.GEM
-			world.crystal(q+Vector3.UP*.12,1.14+b.noise(.43),.24,palette[4+i%2])
-			b.kind = 0
-			if i%2==0:
-				hoop(q+Vector3.UP*.83,.88,Vector3(1.,.4,.5).normalized(),GOLD,.045)
+			var a = PI*.5*j/9.
+			var c = PI*.5*(j+1)/9.
+			var p = Vector3(s*3.52*cos(a),.15+3.8*sin(a),z)
+			var end = Vector3(s*3.52*cos(c),.15+3.8*sin(c),z)
+			b.beam(p,end,.66,.61,palette[2+j%3],6)
+			b.beam(p+Vector3.UP*.46,end+Vector3.UP*.46,.29,.28,SNOW,5)
+			b.beam(p,p-Vector3.UP*(.46+b.rng.randf()),.19,.006,RUNE,5)
+		var nest = Vector3(5.86*s,.14,-2.85)
+		for j in 18:
+			var angle = TAU*j/18.
+			var v = Vector3(cos(angle),.13,sin(angle))
+			b.beam(nest+v*.86, nest+v.rotated(Vector3.UP,.71)+Vector3.UP*.28,.13,.09,palette[0])
 		for j in 3:
-			var p = Vector3(s*(3.5+j),-.59,z-.57*j)
-			var h = 1.2 + b.noise(.49)
-			drum(p,0.,.74,h,NIGHT,6,.68)
-			drum(p,h,.54,.14,GOLD,6)
 			b.kind = Mason.GEM
-			world.crystal(p+Vector3.UP*h,2.13,.45,RUNE if j==1 else palette[5])
+			b.crag(nest+Vector3((j-1)*.37,.18,j%2*.37),Vector3(.26,.66,.26),palette[4+j%2])
 			b.kind = 0
-			hoop(p+Vector3.UP*(h+.85),.63,Vector3(.4,1.,.26).normalized(),GOLD,.04)
-	var axis = Vector3(0,2.,z-.7)
-	for j in 4:
-		var v = Vector3(cos(j*1.4),.64,sin(j*1.4)).normalized()
-		hoop(axis,2.62-.23*j,v,GOLD if j%2 else RUNE,.073)
+
+
+func chain(a, end, count):
+	for i in count:
+		var t = (i+.5)/count
+		var p = a.lerp(end,t)-Vector3.UP*(sin(t*PI)*.85)
+		var axis = (end-a).normalized()
+		var side = axis.cross(Vector3.UP).normalized() if i%2 else Vector3.UP
+		for j in 8:
+			var u = j*TAU/8.
+			var v = (j+1)*TAU/8.
+			var long_axis = axis*a.distance_to(end)*.71/count
+			b.beam(p+long_axis*cos(u)+side*.14*sin(u),p+long_axis*cos(v)+side*.14*sin(v),.047,.047,palette[0],5)
+
+
+func altar(z):
+	for j in 10:
+		var base = Vector3(0,j*.23,z-.22*j)
+		b.slab(base,Vector3(7.7-j*.47,.29,4.3-j*.26),palette[1+j%2],.044,.19)
+		b.kind = Mason.GEM
+		b.slab(base+Vector3(0,.012,1.97-j*.13),Vector3(1.58,.03,.13),palette[6])
+		b.kind = 0
+	for s in [-1,1]:
+		var claw = Vector3(s*1.27,2.12,z-1.72)
+		b.beam(claw,claw+Vector3(.81*s,1.44,0),.76,.41,palette[0],6)
+		b.beam(claw+Vector3(.81*s,1.44,0),claw+Vector3(-.18*s,2.41,0),.42,.01,palette[2],6)
+		for j in 3:
+			var p = Vector3(s*(6.24+.42*(j%2)),-1.54,-5.7+j*2.42)
+			var top = p + Vector3.UP*(3.6-j*.43)
+			b.beam(p,top,.93,.57,palette[0],6)
+			for k in 3:
+				drum(top,-.29*k,.64,.09,palette[3],6)
+			b.kind = Mason.GEM
+			world.crystal(top,1.01,.42,palette[6])
+			b.kind = 0
+			if j == 0:
+				chain(claw+Vector3.UP*.82,top,13)
+			else:
+				chain(top,top+Vector3(.42*s,-1.13,1.42),6)
+		for i in 8:
+			var ridge = Vector3(5.26*s,-1.14,-4.6+i*1.25)
+			b.kind = Mason.GEM
+			b.beam(ridge,ridge+Vector3(s*.64,.05,.48),.13,.026,palette[5],5)
+			b.kind = 0
 	b.kind = Mason.GEM
-	b.crag(axis-Vector3.UP*1.02,Vector3(1.14,2.,1.14),Color("876dfa"),14,.07)
+	world.crystal(Vector3(0,2.6,z-1.6),1.64,.67,Color("ff5234"))
 	b.kind = 0
-	bridge(-4.1,z+1.1,8.2,.45,Color("64358b"))
+
+
+func bell_ferry(z):
+	var pier = Vector3(-1.58,.24,z)
+	b.crag(pier-Vector3.UP*2.16,Vector3(2.77,2.4,1.87),palette[1])
+	for s in [-1,1]:
+		drum(pier+Vector3(s*1.09,0,0),0,.26,3.51,palette[2],6)
+		for i in 4:
+			var p = Vector3((5.87+.77*(i%2))*s, -.95+i*.36, -1.35-1.75*i)
+			b.crag(p,Vector3(.83,.75,.72),palette[2])
+			b.kind = Mason.GEM
+			world.crystal(p+Vector3.UP*.65,.8,.19,palette[6])
+			b.kind = 0
+	b.slab(pier+Vector3.UP*3.73, Vector3(3.25,.35,1.47),palette[3])
+	drum(pier,3.74,1.92,1.09,palette[1],4,.04)
+	drum(pier,1.48,.77,1.67,GOLD,12,.63)
+	for h in [1.4,1.62,2.7]:
+		drum(pier,h,.87 if h < 2. else .59,.12,palette[0],12)
+	b.kind = Mason.GEM
+	world.crystal(pier+Vector3.UP*.58,.98,.16,palette[6])
+	b.kind = 0
+	for i in 3:
+		var p = [Vector3(6.15,.22,-2.94),Vector3(-6.46,.07,3.98),Vector3(2.18,.62,z+.57)][i]
+		for j in range(-3,4):
+			b.slab(p+Vector3(0,.06*j*j,j*.42), Vector3(.98-.19*abs(j),.38,.45),palette[3])
+		drum(p,0,.051,1.83,palette[1])
+		b.kind = 7
+		b.slab(p+Vector3(.39,1.79,0),Vector3(.78,1.26,.084),Color("80dccf"))
+		b.kind = 0
+		lamp(p+Vector3(0,.46,1.23),palette[6])
+
+
+func capital(z):
+	# A broad sunlit avenue leads through the gate to the keep.
+	for i in 14:
+		b.slab(Vector3(0,.09*i,z+2.75-i*.36),Vector3(3.,.29,.38),palette[3])
+		b.slab(Vector3(0,.09*i+.016,z+2.75-i*.36),Vector3(1.07,.03,.38),Color("af3437"))
+	for s in [-1,1]:
+		keep(Vector3(s*1.64,.31,z),.82,3.04,s)
+		keep(Vector3(s*3.7,-.25,z-2.27),1.12,4.3,s)
+		for j in 6:
+			var p = Vector3(s*(6.18+j%2*.91),-.86,-6.32+j*1.03)
+			var h = 1.18+.43*(j%3)
+			b.slab(p+Vector3.UP*h,Vector3(1.26,h,1.19),Color("e2caa2"))
+			for k in 4:
+				b.slab(p+Vector3.UP*(h+.16*k+.12),Vector3(1.52-.32*k,.17,1.26),Color("9c3a32"))
+			for k in [-1,1]:
+				b.slab(p+Vector3(k*.29,h-.31,.61),Vector3(.21,.38,.035),Color("49312c"))
+		keep(Vector3(s*6.36,-1.,4.26),.68,2.53,-s)
+		banner(Vector3(s*5.28,.06,-1.24),s,Color("ce3237"),1.72)
+	b.slab(Vector3(0,3.25,z),Vector3(3.61,.92,1.1),palette[2])
+	for i in 7:
+		b.slab(Vector3((i-3)*.43,3.68,z),Vector3(.26,.49,1.03),palette[3])
+	hoop(Vector3(0,2.88,z+.65),.43,Vector3.BACK,GOLD,.084)
+	keep(Vector3(0,.86,z-3.26),1.08,4.44)
+
+
+func foundry(z):
+	var iron = Color("343645")
+	for j in 5:
+		var p = Vector3(-3.32+j*1.55,-.7,z-j%2)
+		var h = 2.28+(j%3)*.92
+		drum(p,0,.94,h,palette[2],10,.76)
+		for k in 5:
+			drum(p,.5*k+.32,.94-.043*k,.14,iron)
+		drum(p,h,.59,1.03,iron,8,.77)
+		drum(p,h+.93,.67,.22,GOLD)
+		b.kind = Mason.GEM
+		drum(p,h+1.16,.46,.13,palette[6])
+		b.slab(p+Vector3(0,1.51,.83),Vector3(.65,.86,.14),palette[6])
+		b.kind = 0
+	for x in [-6.96,-6.25]:
+		b.beam(Vector3(x,.45,-6),Vector3(x,.45,5),.072,.072,iron)
+	for i in 26:
+		b.slab(Vector3(-6.61,.42,-6.+i*.42),Vector3(1.27,.18,.17),palette[2])
+	for i in 3:
+		var p = Vector3(-6.61,.54,-4.64+i*1.42)
+		b.kind = 9
+		b.slab(p+Vector3.UP*.71,Vector3(.97,.62,1.22),palette[3])
+		for s in [-1,1]:
+			for t in [-1,1]:
+				var hub = p+Vector3(s*.38,.14,t*.39)
+				b.beam(hub,hub+Vector3(s*.16,0,0),.19,.19,iron,10)
+		for j in 4:
+			b.crag(p+Vector3(b.noise(.22),.65,b.noise(.34)),Vector3(.22,.31,.24),iron,6)
+		b.kind = 0
+	var pivot = Vector3(6.62,.93,-2.83)
+	for s in [-1,1]:
+		drum(pivot+Vector3(s*.79,0,0),-2.4,.16,5.36,iron)
+		b.beam(pivot+Vector3(s*.49,2.74,0),pivot+Vector3(s*.49,.37,0),.035,.035,GOLD)
+	b.slab(pivot+Vector3.UP*3.01,Vector3(2.24,.25,.83),palette[3])
+	b.kind = 10
+	b.slab(pivot+Vector3.UP*.38,Vector3(1.38,.23,1.49),iron)
+	b.slab(pivot+Vector3.UP*.94,Vector3(.86,.56,.85),palette[3])
+	b.kind = 0
+	for s in [-1,1]:
+		var hub = Vector3(6.16*s,.53,-5.42)
+		hoop(hub,.91,Vector3.BACK,palette[3],.14)
+		for j in 12:
+			var v = Vector3(cos(j*PI/6.),sin(j*PI/6.),0)
+			b.beam(hub+v*.91,hub+v*1.16,.127,.126,GOLD,5)
+			if j%2==0:
+				b.beam(hub,hub+v*.86,.094,.074,iron)
+
+
+func war_camp(z):
+	var bone = Color("e6d09b")
+	for j in range(-6,7):
+		var p = Vector3(sin(j*.211)*6.51,-.28,z+2.58*(1.-cos(j*.211)))
+		for tier in 3:
+			b.slab(p+Vector3(0,tier*.52,-tier*.68),Vector3(1.61,.86,1.08),palette[1+tier],.02,.05,-j*.12)
+		var tip = p + Vector3(-sign(j)*.33,2.61+.34*(j%2),-1.17)
+		b.beam(p,tip,.24,.045,bone)
+		if j%3==0:
+			banner(tip,1,Color("ba271c"),1.22)
+	for j in 12:
+		var p = Vector3(6.08,-.66,-5.2+j*.46)
+		b.beam(p,p+Vector3(.18,2.41+b.noise(.41),0),.26,.048,palette[1],6)
+	for i in 3:
+		var p = Vector3(-6.31,.32,-3.1+i*1.91)
+		drum(p,-1.,.9,1.9,palette[4],12)
+		for h in [-.6,.82]:
+			drum(p,h,.98,.14,palette[0],12)
+		drum(p,.96,.92,.07,bone,12)
+		for j in 10:
+			var dir = Vector3(cos(j*TAU/10.),0,sin(j*TAU/10.))*.94
+			b.beam(p+dir-Vector3.UP*.61,p+dir.rotated(Vector3.UP,.62)+Vector3.UP*.82,.028,.028,bone)
+	for s in [-1,1]:
+		var p = Vector3(2.89*s,.06,z+1.18)
+		b.beam(p,p+Vector3(-.49*s,2.24,0),.48,.19,bone)
+		b.beam(p+Vector3(-.49*s,2.24,0),p+Vector3(-1.51*s,3.08,0),.2,.005,bone)
+
+
+func moon_garden(z):
+	var lacquer = Color("9c2735")
+	for s in [-1,1]:
+		var p = Vector3(s*6.37,.46,-2.61)
+		hoop(p+Vector3.UP*.93,1.19,Vector3.BACK,GOLD,.15)
+		b.kind = Mason.GEM
+		hoop(p+Vector3.UP*.93,1.04,Vector3.BACK,palette[6],.045)
+		b.kind = 0
+		for i in 2:
+			var q = Vector3(s*(2.35+2.7*i),.03,z-.54*i)
+			for k in [-1,1]:
+				drum(q+Vector3(.91*k,0,0),-.85,.11,3.2,lacquer)
+				lamp(q+Vector3(.78*k,.61,.45),palette[6])
+			for tier in 2:
+				for k in range(-5,6):
+					var rise = pow(abs(k)/5.,3.)*.31
+					var at = q+Vector3(k*.28,2.34+tier*.79+rise,0)
+					b.slab(at,Vector3(.3,.19,2.31-.62*tier),palette[0])
+					b.slab(at-Vector3.UP*.18,Vector3(.3,.071,2.34-.62*tier),GOLD)
+			world.tree(q+Vector3(.62*s,0.,1.42),2.48,false)
+		for j in 7:
+			var at = Vector3(s*(5.43+.48*sin(j*1.7)),-.96,-3.52+1.28*j)
+			lamp(at, Color("ff9977"))
+	bridge(-2.34,z+.3,4.68,.28,lacquer)
+	hoop(Vector3(0,2.27,z-.37),1.58,Vector3.BACK,GOLD,.093)
 
 
 func hoop(at,r,normal,dye,width):
@@ -309,8 +456,8 @@ func hoop(at,r,normal,dye,width):
 # Each side bridge climbs through a gate cut into the rock. The front
 # stairs meet a quay with a dogleg that leads out of the camera frustum.
 func roads(depth):
-	var road = [Color("a46b39"),Color("8095b7"),Color("e9994c"),Color("76519e")][style]
-	var beacon = [Color("ffec7c"),Color("ffaf43"),RUNE,Color("d9abff")][style]
+	var road = [Color("a46b39"),Color("8095b7"),Color("e9994c"),Color("76519e"),Color("b49566"),Color("9a582d"),BARK,Color("a8394a")][style]
+	var beacon = [Color("ffec7c"),Color("ffaf43"),Color("ff7742"),Color("d9abff"),LIGHT,GOLD,Color("ff7d46"),Color("ffb3c9")][style]
 	for s in [-1,1]:
 		for i in 16:
 			var at = Vector3(s*(6.99+i*.209),-.081+.042*mini(i,7),1.1)

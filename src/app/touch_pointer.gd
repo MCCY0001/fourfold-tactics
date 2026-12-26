@@ -11,13 +11,62 @@ var origin := OUTSIDE
 var started_ms := 0
 var subject = {}
 var actionable = false
+var board_press := false
+var fingers := {}
+var pinching := false
+var span := 0.
+var center := Vector2.ZERO
 
 
 func reset():
+	fingers.clear()
+	pinching = false
+	clear_press()
+
+
+func clear_press():
+	board_press = false
 	active = -1
 	position = OUTSIDE
 	subject = {}
 	actionable = false
+
+
+# Only the battlefield can claim a second finger. A card drag keeps
+# ownership of its original pointer even when it crosses onto the board.
+func camera_gesture(event, on_board, change_view):
+	if not pinching and not board_press and active >= 0:
+		return false
+	if event is InputEventScreenTouch:
+		if event.pressed and (on_board or board_press or pinching):
+			fingers[event.index] = event.position
+			board_press = true
+			if fingers.size() == 2 and not pinching:
+				pinching = true
+				clear_press()
+				var pair = fingers.values()
+				center = (pair[0] + pair[1]) * .5
+				span = maxf(16., pair[0].distance_to(pair[1]))
+			elif fingers.size() > 2:
+				span = 0.
+		elif not event.pressed:
+			fingers.erase(event.index)
+			if pinching:
+				# Until every finger lifts, never convert a gesture back to a tap.
+				span = 0.
+				if fingers.is_empty():
+					reset()
+				return true
+	elif event.index in fingers:
+		fingers[event.index] = event.position
+		if pinching and span > 0. and fingers.size() == 2:
+			var pair = fingers.values()
+			var next_center = (pair[0] + pair[1]) * .5
+			var next_span = maxf(16., pair[0].distance_to(pair[1]))
+			change_view.call(center, next_center, next_span / span)
+			span = next_span
+			center = next_center
+	return pinching
 
 
 func translate(event):

@@ -104,7 +104,7 @@ func run_game(i,j,layout,terrain,swap,starter):
 	if number%workers != worker: return true
 	var a = j if swap else i
 	var b = i if swap else j
-	var seed_no = initial_seed + layout*5 + terrain
+	var seed_no = initial_seed + layout*(9 if g.live_fields else 5) + terrain
 	var roles = [samples[a][1],samples[b][1]]
 	var key = [number,samples[a][0],samples[b][0],seed_no,layout,terrain,starter]
 	var access = [bool(skill_mask & 1),bool(skill_mask & 2)]
@@ -204,6 +204,7 @@ func _init():
 	tracing = args.has("--traces")
 	record_all = args.has("--record")
 	detailed = args.has("--stats")
+	g.live_fields=args.has("--live-fields")
 	depth = -1 if args.has("--legacy") else int(args.has("--deep"))
 	for arg in args:
 		if arg.begins_with("--job="): job = arg.get_slice("=",1)
@@ -324,7 +325,7 @@ var trace_ids = {}
 
 func play_pair(i,j):
 	for layout in 3:
-		for terrain in 4:
+		for terrain in (g.THEMES.size() if g.live_fields else 4):
 			for swap in 2:
 				for starter in 2:
 					if not run_game(i,j,layout,terrain,swap,starter):

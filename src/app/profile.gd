@@ -113,7 +113,9 @@ func read_data(m):
 	volume = clampi(int(config.get_value("settings", "volume", 80)), 0, 100)
 	flash = clampi(int(config.get_value("settings", "flash", 2)), 0, 2)
 	shake = clampi(int(config.get_value("settings", "shake", 2)), 0, 2)
-	m.previous = clampi(int(config.get_value("settings", "previous", -1)), -1, 3)
+	m.previous = int(config.get_value("settings", "previous", -1))
+	if m.previous < -1 or m.previous >= m.Game.THEMES.size():
+		m.previous = -1
 
 
 func save(m):

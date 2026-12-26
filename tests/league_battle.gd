@@ -1,12 +1,19 @@
 extends "res://src/core/battle.gd"
 ## Pair on unchanged slots. Initial protection, mulligan, crystal, fatigue and
 ## the sequence of commands all use ordinary play. No deck IDs reach Policy.
+# Reproduce the original four fields without activating the later forest
+# update. --live-fields exercises the actual map rules and all eight fields.
+var live_fields = false
 var orders = [[],[]]
 var audit = []
 var tags = []
 var setup_cards = []
 var entries = []
 var opening_protection = [false,false]
+
+
+func grow_forest(s):
+	if live_fields: super.grow_forest(s)
 
 
 func deck_pile(s, counts):

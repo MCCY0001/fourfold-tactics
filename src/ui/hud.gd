@@ -1002,6 +1002,7 @@ func control_reference():
 		["长按", "查看手牌或棋子详情"], ["松开", "收起预览"],
 		["轻点棋子", "选择单位"], ["轻点目标", "移动或攻击"],
 		["技能图标", "选择英雄技能"], ["结束回合", "交给对手行动"],
+		["双指开合", "放大或缩小方境"], ["双指拖动", "平移方境"],
 		["拖动模型", "在殿堂旋转英雄"], ["双指开合", "在殿堂缩放模型"],
 		["双击模型", "恢复殿堂视角"], ["系统返回", "取消选择或返回上页"]
 	] if m.handheld else [
@@ -1010,8 +1011,8 @@ func control_reference():
 		["E", "切换超载、血契或击退"], ["R", "回到残影"],
 		["C", "结束回合，菜单中开关图鉴"], ["Esc / 右键空地", "取消选择或返回"],
 		["G", "切换格线强度"], ["L", "查看最新战斗记录"],
-		["滚轮", "缩放战场"], ["拖动中键", "平移战场"],
-		["双击中键", "恢复战场视角"], ["按住 Tab", "移动鼠标环视战场"],
+		["滚轮", "缩放方境"], ["拖动中键", "平移方境"],
+		["双击中键", "恢复方境视角"], ["按住 Tab", "移动鼠标环视方境"],
 		["方向键 / 回车", "选择菜单项 / 确认"], ["F11", "切换全屏"]
 	]
 	var gap = 460. / (bindings.size() / 2)
@@ -1464,7 +1465,7 @@ func weather(t, biome):
 			var p = Vector2(-310.+phase*2220.,70.+i*124.+62.*sin(phase*6.+i))
 			draw_texture_rect(shadow_map,Rect2(p-Vector2(329,64),Vector2(658,128)),false,
 				Color(1.,.73,.35,.22*strength*sin(phase*PI)))
-	else:
+	elif biome == 3:
 		for i in 12:
 			var p = Vector2(166.+120.*sin(i*7.+t*.7),128.+i*52.+75.*sin(i*1.3+t))
 			if i%2: p.x = 1600.-p.x
@@ -1474,7 +1475,7 @@ func weather(t, biome):
 				var wing = Vector2(s*(7.+5.*sin(t*11.+i)),-7.)
 				draw_line(p,p+wing,Color(c,.78),4.,true)
 			jewel(p,4.,CREAM)
-	var amounts = [62, 240, 172, 111]
+	var amounts = [62, 240, 172, 111, 50, 87, 76, 66]
 	for i in amounts[biome]:
 		var layer = fposmod(i * 0.61803, 1.)
 		var f = fposmod(t * (.053 + .108 * layer) + .414213 * i, 1.)
@@ -1526,6 +1527,21 @@ func weather(t, biome):
 				if i % 3 == 0:
 					draw_line(pos - Vector2(0, 7), pos + Vector2(0, 7), Color(c, alpha), 1.8)
 					draw_line(pos - Vector2(5, 0), pos + Vector2(5, 0), Color(c, alpha), 1.5)
+
+
+			4, 5, 6, 7:
+				var pos = Vector2(fposmod(x+sin(f*6.+i)*67.,1660.)-30, f*956.-30.)
+				var ink = Color(["ffe5a5","ff9629","e9ac61","ffafcd"][biome-4],alpha*strength)
+				if biome == 5:
+					pos.y = 900.-pos.y
+					draw_line(pos, pos+Vector2(1,9), ink, 2.)
+				elif biome == 7:
+					var leaf = Vector2.from_angle(i+t*1.7)*5.
+					draw_line(pos-leaf,pos+leaf,ink,3.5,true)
+				elif biome == 6:
+					draw_line(Vector2(f*1700.,y),Vector2(f*1700.-16.,y+3.),ink,1.4)
+				else:
+					draw_circle(pos,2.6*layer+1.,ink)
 
 
 # Combat state settles once. Both the floating and portrait bars use the same timeline.
@@ -1586,6 +1602,12 @@ func unit_bar(u, selected):
 			r.position.y = roundf(p.y - 7.)
 			r.size.y = 8. if h else 6.
 	life_bar(u, r, false)
+	var hidden = g.concealed(u)
+	if hidden:
+		var badge = r.position + Vector2(-13, r.size.y*.5)
+		draw_circle(badge, 13, INK)
+		draw_circle(badge, 11, Color("256647"))
+		mid("隐",badge.x-13,badge.y+5.,26,15,Color("ceff9c"),true)
 	if u.s == g.side and visible_life(u) > 0:
 		for i in g.action_cap(u):
 			var px = r.position.x + 6 + 10 * i
@@ -1593,7 +1615,7 @@ func unit_bar(u, selected):
 			var light = m.feedback.brightness(u.id, i, u.ap, m.tick)
 			draw_rect(Rect2(px - 4, py - 2, 9, 6), INK)
 			draw_rect(Rect2(px - 3, py - 1, 7, 4), INK2.lerp(GOLD, light))
-	if visible_life(u) > 0 and (h or selected or u.id in vitals):
+	if visible_life(u) > 0 and (h or selected or hidden or u.id in vitals):
 		var pos = Vector2(r.end.x, r.get_center().y)
 		draw_circle(pos, 12.4, INK)
 		draw_circle(pos, 11, GOLD if h else (BLUE if u.s == 0 else RED))
@@ -1782,6 +1804,10 @@ func skill_description(bottom):
 
 func status_labels(u):
 	var ls = []
+	if g.concealed(u):
+		ls.append("草丛隐身 · 贴身可侦察")
+	elif u.z in g.grass and u.k not in D.BUILDINGS:
+		ls.append("出手显形" if u.get("revealed",false) else "已被侦察")
 	if u.phantom:
 		ls.append("幻魂")
 	if u.shield:

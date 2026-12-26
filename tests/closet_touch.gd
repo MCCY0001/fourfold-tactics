@@ -125,7 +125,9 @@ func run():
 	check(m.intro.active, "duel intro")
 	touch_at(0, Vector2(800, 450), "down")
 	touch_at(0, Vector2(800, 450), "up")
-	check(not m.intro.active and m.opening_hand.active and m.chosen == -1, "tap skips without playing")
+	check(m.intro.active and not m.opening_hand.active and m.chosen == -1, "tap cannot skip")
+	m._process(m.intro.SWEEP + m.intro.DURATION + .1)
+	check(m.opening_hand.active, "natural opening")
 	m._process(2.5)
 	m._process(.9)
 	var slot = m.opening_hand.center(1)
@@ -143,6 +145,10 @@ func run():
 		m._process(.1)
 	check(m.g.heroes[0].look == [4, 5, 4, 5, 4, 5], "battle")
 	m._process(2.)
+	# Let the deal's hit regions be replaced by the battle HUD before touching it.
+	await process_frame
+	await RenderingServer.frame_post_draw
+	check(m.g.side == 0 and m.wait <= 0., "player can inspect after the deal")
 	var pos = m.board_c[m.g.heroes[0].z]
 	var finger = InputEventScreenTouch.new()
 	finger.pressed = true

@@ -31,10 +31,10 @@ func tap(p):
 	finger(p, false)
 
 
-func drag(p):
+func drag(p, index = 0):
 	var motion = InputEventScreenDrag.new()
 	motion.position = p
-	motion.index = 0
+	motion.index = index
 	root.push_input(motion, true)
 
 
@@ -190,7 +190,15 @@ func inspect_lists(hud):
 	expect(game.entry == 6, "gallery tap selects")
 	game.book = false
 	game.start(67, 0, true, 1)
-	game.intro.finish(game)
+	for at in [-1., 1., 2., 4.6]:
+		game.intro.age = at
+		tap(Vector2(800, 420))
+		game.system_back()
+		expect(game.intro.active and not game.opening_hand.active, "touch and back cannot skip intro")
+	finger(Vector2(800, 420), true)
+	game._process(1.)
+	finger(Vector2(800, 420), false)
+	expect(game.opening_hand.active and game.opening_hand.marked.is_empty(), "intro release consumed")
 	var opening = game.opening_hand
 	opening.select_cards(game)
 	opening.elapsed = 1.
@@ -203,6 +211,45 @@ func inspect_lists(hud):
 	expect(opening.marked == [2], "holding a marked card keeps the mark")
 	tap(opening.ACCEPT.get_center())
 	expect(opening.phase == opening.RETURN, "confirm still works")
+
+
+func board_gestures():
+	var center = game.board_c[38]
+	var second = center + Vector2(240, 0)
+	var hero = game.g.heroes[0]
+	game.select_unit(hero.z)
+	var before = [hero.z, hero.ap, game.g.turn, game.g.players[0].energy, game.focused]
+	for order in [[0, 1], [1, 0]]:
+		finger(center, true, 0)
+		finger(second, true, 1)
+		drag(second + Vector2(80, 10), 1)
+		expect(game.zoom > 1. and game.touch.pinching, "pinch zoom")
+		var at = game.board_c[38]
+		drag(center + Vector2(0, 40), 0)
+		drag(second + Vector2(80, 50), 1)
+		expect(game.board_c[38].y > at.y + 25, "two finger pan follows fingers")
+		finger(center, false, order[0])
+		drag(center + Vector2(6, 8), order[1])
+		finger(second, false, order[1])
+		expect(not game.touch.pinching and before == [hero.z, hero.ap, game.g.turn, game.g.players[0].energy, game.focused], "no accidental walk")
+		expect(game.cell(game.board_c[38]) == 38, "projected tile after pinch")
+		game.zoom = 1.
+		game.zoom_goal = 1.
+		game.pan_offset = Vector3.ZERO
+		game.position_view()
+	finger(center, true)
+	drag(second)
+	drag(center)
+	finger(center, false)
+	expect(hero.z == 37 and game.pan_offset == Vector3.ZERO, "one finger never pans or walks after a drag")
+	finger(center, true)
+	finger(second, true, 1)
+	finger(second, true, 2)
+	finger(second, false, 2, true)
+	finger(second, false, 1)
+	finger(center, false)
+	expect(hero.z == 37 and not game.touch.pinching, "cancel three fingers")
+	game.clear_focus()
 
 
 func run():
@@ -234,6 +281,7 @@ func run():
 	expect(hud.preview_at(initial).get("id") == game.g.heroes[0].id, "opening hold ignores setup buttons")
 	finger(initial, false)
 	game.wait = 0
+	board_gestures()
 	var p = game.g.players[0]
 	p.hand = [9, 4, 0]
 	p.energy = 10
@@ -248,6 +296,17 @@ func run():
 	expect(game.chosen == -1 and p.energy == 10 and 38 not in game.g.units, "hold cannot become drop")
 	tap(card)
 	expect(game.chosen == 0 and 38 in game.aim, "tap card")
+	var cell = game.board_c[38]
+	finger(cell, true)
+	finger(cell + Vector2(156,0), true, 1)
+	drag(cell + Vector2(194,0), 1)
+	finger(cell, false, 1)
+	finger(cell, false)
+	expect(game.zoom > 1. and game.chosen == 0 and 38 in game.aim and not game.g.units.has(38) and p.energy==10, "pinch on legal card target")
+	game.zoom = 1.
+	game.zoom_goal = 1.
+	game.pan_offset = Vector3.ZERO
+	game.position_view()
 	finger(card, true)
 	game.touch.started_ms -= game.touch.HOLD_MS + 1
 	finger(card, false)
@@ -361,6 +420,15 @@ func run():
 	tap(game.board_c[38])
 	expect(game.anchor == 38 and game.aim == [39], "touch pins summon")
 	tap(game.board_c[39])
+	var pending = game.card_picks.duplicate()
+	var start = game.board_c[31]
+	finger(start,true)
+	finger(start+Vector2(165,0),true,1)
+	drag(start+Vector2(193,12),1)
+	finger(start,false)
+	finger(start+Vector2(193,12),false,1)
+	expect(game.anchor == 38 and game.card_picks == pending and game.zoom > 1., "pinch preserves pending picks")
+	expect(friend.z == 39 and game.g.players[0].energy == 5 and 38 not in game.g.units, "no deployment during gesture")
 	finger(game.board_c[31],true)
 	drag(game.board_c[40])
 	expect(game.g.players[0].energy==5 and friend.z==39,"touch aim has no side effects")
