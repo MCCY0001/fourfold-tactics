@@ -37,8 +37,8 @@ func frame():
 	return [troops,traps.keys(),ice.keys(),audit[0][5],audit[1][5],players[0].hand.duplicate(),players[1].hand.duplicate(),players[0].energy,players[1].energy]
 
 
-func grow_forest(s):
-	if live_fields: super.grow_forest(s)
+func advance_realm(s):
+	if live_fields: super.advance_realm(s)
 
 
 func deck_pile(s, counts):

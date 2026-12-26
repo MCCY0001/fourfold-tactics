@@ -10,6 +10,22 @@ void vertex() {
     pos = (MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
     n = normalize(MODEL_NORMAL_MATRIX*NORMAL);
     substrate = round(UV.x);
+    if (substrate == 11.) { VERTEX.y += .36*sin(wind*1.1+pos.x); }
+    if (substrate == 12.) {
+        VERTEX.x += 1.94*sin(wind*.26 + pos.z*.28);
+        VERTEX.y += .069*sin(wind*1.61+pos.z);
+    }
+    if (substrate == 13.) {
+        VERTEX.x += .57*sin(wind*.77+pos.y*.7);
+        VERTEX.y += .36*sin(wind*1.3+pos.x*.47);
+    }
+    if (substrate == 14.) { VERTEX.z += .23*sin(wind*1.4+pos.z*.76); }
+    if (substrate == 15.) { VERTEX.x += .47*(1.74-pos.y)*sin(wind*1.51); }
+    if (substrate == 16.) {
+        float a=sign(pos.x)*wind*.68;
+        vec2 hub=vec2(sign(pos.x)*6.16,.53);
+        VERTEX.xy=hub+mat2(vec2(cos(a),sin(a)),vec2(-sin(a),cos(a)))*(pos.xy-hub);
+    }
     if (substrate == 9.) { VERTEX.z += 2.1+2.1*sin(wind*.52); }
     if (substrate == 10.) { VERTEX.y += .82*sin(wind*.92); }
     if (substrate == 7.) {
@@ -83,11 +99,31 @@ void fragment(){
     }
     float north=smoothstep(depth+.82,depth+12.,-pos.z);
     col=mix(col,haze,.19*fog);
-    col=mix(col,mist, .79*north);
+    col=mix(col,mist, (biome==3 ? .23 : .50)*north);
+    if(biome==3 && substrate==1.){
+        float lane=exp(-pow(abs(pos.x-3.9+.34*sin(uv.y*11.+t))*.46,2.));
+        float glint=smoothstep(.52,.85,noise(uv*vec2(2.,15.)+vec2(.22*t,.75*t)));
+        col=mix(col,vec3(.05,.37,.52),.49*north)+vec3(.43,.88,.95)*(glint*lane+.08*glint);
+    }
     if(substrate==8.){
         col=mix(mist,vec3(.84,.93,.98),.13+.2*noise(pos.xy*.32+vec2(t*.027,0.)));
     }
-    if(biome==3 && north>.18) {
+    if(biome==3 && substrate==8.) {
+        col=mix(vec3(.44,.52,.83),vec3(.08,.09,.31),smoothstep(-1.6,2.5,pos.y));
+        float moon=length(vec2(pos.x-4.26,pos.y-.41));
+        col+=vec3(.36,.53,.69)*exp(-moon*.96);
+        col=mix(col,vec3(.96,1.,.95),1.-smoothstep(1.,1.035,moon));
+    }
+    if((biome==2 || biome>=4) && substrate==8.){
+        float height=smoothstep(-2.4,4.5,pos.y);
+        float curl=noise(vec2(pos.x*.24+.028*t,pos.y*.62));
+        col=mix(mist*1.3,mist*.64,height)+vec3(.17,.12,.06)*smoothstep(.32,.72,curl);
+    }
+    if(biome==1 && substrate==8.){
+        float band=sin(.48*pos.x+.5*t)+.46*cos(pos.x*.77+t*.25);
+        col+=vec3(-.22,.15,.07)*exp(-abs(pos.y-band)*.74);
+    }
+    if(biome==3 && substrate==8.) {
         vec2 sky = vec2(pos.x + pos.z*.09, pos.y - pos.z*.42)*2.9;
         float id = hash(floor(sky));
         vec2 d = abs(fract(sky)-.5);

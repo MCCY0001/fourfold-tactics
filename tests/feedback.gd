@@ -39,18 +39,18 @@ func check_forest_notice():
 	for i in 4:
 		pass_turn()
 		if i % 2 == 0:
-			check(fx.forest_label.is_empty(), "only one forest notice per round")
+			check(fx.realm_label.is_empty(), "only one forest notice per round")
 			continue
 		check(fx.banner_title(m) == "你的回合", "handover first")
 		var expected = "嫩芽初现" if i == 1 else "方境开始长草了"
-		check(fx.forest_at >= m.tick + fx.deal_time(), "no deal overlap")
+		check(fx.realm_at >= m.tick + fx.deal_time(), "no deal overlap")
 		var before = m.tick
 		m.battle_settings = true
 		m._process(5.)
 		check(m.tick == before, "menu preserves pending announcement")
 		m.battle_settings = false
-		m.tick = fx.forest_at + .1
-		check(fx.banner_title(m) == expected and m.wait > fx.FOREST_DURATION*fx.speed, "scheduled forest banner")
+		m.tick = fx.realm_at + .1
+		check(fx.banner_title(m) == expected and m.wait > fx.REALM_DURATION*fx.speed, "scheduled forest banner")
 	m.animals = false
 	var u = g.spawn(5,0,g.grass[0])
 	m.sync()
@@ -61,7 +61,7 @@ func check_forest_notice():
 	m._process(.01)
 	check(not actor.get_meta("veiled",false), "normal material restored")
 	m.start(123,1)
-	check(g.grass.is_empty() and fx.forest_label.is_empty(), "realm change clears notice and cover")
+	check(g.grass.is_empty() and fx.realm_label.is_empty(), "realm change clears notice and cover")
 	m.start(233,0,true,1)
 	m.intro.advance(m, m.intro.SWEEP + m.intro.DURATION + .1)
 	m.opening_hand.active = false
@@ -70,7 +70,7 @@ func check_forest_notice():
 	pass_turn()
 	pass_turn()
 	m._process(fx.FATIGUE_DURATION + .03)
-	check(g.pending_fatigue == 0 and g.winner < 0 and m.wait > fx.FOREST_DURATION*fx.speed, "fatigue preserves AI forest warning")
+	check(g.pending_fatigue == 0 and g.winner < 0 and m.wait > fx.REALM_DURATION*fx.speed, "fatigue preserves AI forest warning")
 	m._process(.44)
 	check(fx.banner_title(m) == "嫩芽初现" and m.pending_ai.is_empty(), "AI waits until event ends")
 
@@ -303,11 +303,57 @@ func check_auto_attacks():
 	check(soldier.z == 39 and not soldier.used and replacement.hp == 7, "no retargeting")
 
 
+func check_realm_notices():
+	for theme in range(1,8):
+		m.start(123,theme)
+		for half in 4:
+			pass_turn()
+			var fx = m.feedback
+			if half%2==0:
+				check(fx.realm_label.is_empty(),"one banner per round")
+				continue
+			var title = m.g.Realm.FORECAST[theme] if half==1 else m.g.Realm.TITLES[theme]
+			check(fx.realm_at>=m.tick+fx.deal_time() and fx.realm_pending(m),"queued after handover")
+			m.tick=fx.realm_at+.1
+			check(fx.banner_title(m)==title and fx.realm_active(m),title)
+		if theme not in [m.g.Realm.MIRROR,m.g.Realm.RAIL]:
+			continue
+		var g=m.g
+		var a=g.realm.cells[0]
+		var u=g.spawn(5,0,a)
+		var dst=g.realm.destination(g,u)
+		g.traps[dst]={"k":14,"s":1}
+		m.sync()
+		var trap=m.mechanisms[dst]
+		m.wait=0.
+		m.command("travel",a,dst)
+		check(u.z==dst and trap in m.retired and dst not in m.mechanisms and dst not in g.traps,"travel retires trap")
+		m._process(m.wait+1.)
+
+
+func check_lines():
+	var lines = preload("res://data/troop_voices.gd").LINES
+	var recorded = 0
+	for k in m.DB.ARMY:
+		check(k in lines and lines[k].size() == 2 and lines[k][0] != lines[k][1], ["line pair",k])
+		var takes = 0
+		for tag in ["in","out"]:
+			var path = "res://assets/audio/troops/%d_%s.ogg" % [k,tag]
+			if ResourceLoader.exists(path):
+				var sample = load(path)
+				check(sample.get_length() > .2 and not sample.loop, ["voice",k,tag])
+				takes += 1
+		check(takes == (0 if k in [4,5,6,7,8,31,42,46,55,58,89,93,137,138,139,140,141,143,145,146,148,149,150,151,152] else 2), ["voice coverage",k])
+		recorded += takes
+	print("VOICE_COVERAGE ",recorded,"/",m.DB.ARMY.size()*2)
+
+
 func run():
 	m = load("res://main.tscn").instantiate()
 	root.add_child(m)
 	m.set_process(false)
 	m.quiet = true
+	check_lines()
 	m.handheld = false
 	m.layout = 1
 	m.profile.hero = 0
@@ -420,6 +466,7 @@ func run():
 	check(h.visible_life(hero) == hero.hp, "fatigue final life")
 	check(m.history.entries.size() == 3 and m.history.entries[1].delta == 2, "two heals and fatigue")
 	check_history()
+	check_realm_notices()
 	check_forest_notice()
 	check_controls()
 	check_auto_attacks()

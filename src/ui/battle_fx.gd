@@ -27,9 +27,9 @@ const OPPONENT_BANNER = 2.26
 const ENTER = .56
 const LEAVE = .62
 var started = -10.
-const FOREST_DURATION = 1.92
-var forest_at = -10.
-var forest_label = ""
+const REALM_DURATION = 1.92
+var realm_at = -10.
+var realm_label = ""
 var speed = 1.
 var first = 0
 var count = 0
@@ -37,7 +37,7 @@ var changes = {}
 
 
 func start_turn(m, previous_size):
-	forest_label = ""
+	realm_label = ""
 	started = m.tick
 	speed = .46 if m.haste else 1.
 	first = previous_size
@@ -55,24 +55,24 @@ func start_turn(m, previous_size):
 
 
 # Show the event after the usual handover, including overflow and fatigue.
-func queue_forest(m, delay_time):
-	forest_label = m.g.forest_message
-	if forest_label.is_empty():
+func queue_realm(m, delay_time):
+	realm_label = m.g.forest_message if m.g.terrain == m.g.FOREST else m.g.realm.message
+	if realm_label.is_empty():
 		return delay_time
-	forest_at = m.tick + delay_time
-	return delay_time + FOREST_DURATION * speed
+	realm_at = m.tick + delay_time
+	return delay_time + REALM_DURATION * speed
 
 
-func forest_pending(m):
-	return not forest_label.is_empty() and m.tick < forest_at + FOREST_DURATION * speed
+func realm_pending(m):
+	return not realm_label.is_empty() and m.tick < realm_at + REALM_DURATION * speed
 
 
-func forest_active(m):
-	return forest_pending(m) and m.tick >= forest_at
+func realm_active(m):
+	return realm_pending(m) and m.tick >= realm_at
 
 
 func settle():
-	forest_label = ""
+	realm_label = ""
 	# Dismiss the pop without rearming the warning for this turn.
 	empty_at = -10.
 	started = -10.
@@ -340,8 +340,8 @@ func draw_burn(h, k, own, age):
 
 
 func banner_title(m):
-	if m.g.winner < 0 and forest_active(m):
-		return forest_label
+	if m.g.winner < 0 and realm_active(m):
+		return realm_label
 	var age = (m.tick - started) / speed
 	var own = m.g.side == 0
 	if m.g.winner >= 0 or age < 0 or age >= (PLAYER_BANNER if own else OPPONENT_BANNER):
@@ -352,8 +352,8 @@ func banner_title(m):
 func draw_banner(h):
 	var m = h.m
 	var title = banner_title(m)
-	var forest = forest_active(m)
-	if title.is_empty() or (not forest and fatigue > 0 and empty_turn == m.g.turn):
+	var is_realm = realm_active(m)
+	if title.is_empty() or (not is_realm and fatigue > 0 and empty_turn == m.g.turn):
 		return
 	var own = m.g.side == 0
 	var color = h.BLUE if own else h.RED
@@ -361,12 +361,12 @@ func draw_banner(h):
 	var panel = Color("0c203e") if own else Color("491428")
 	var duration = PLAYER_BANNER if own else OPPONENT_BANNER
 	var age = (m.tick - started) / speed
-	if forest:
-		duration = FOREST_DURATION
-		age = (m.tick - forest_at) / speed
-		color = Color("84de87")
-		panel = Color("123b31")
-		ribbon = Color("21634b")
+	if is_realm:
+		duration = REALM_DURATION
+		age = (m.tick - realm_at) / speed
+		color = Color(m.g.Realm.COLORS[m.g.terrain])
+		panel = color.darkened(.78)
+		ribbon = color.darkened(.61)
 	var enter = smoothstep(0., ENTER, age)
 	var leave = smoothstep(duration - LEAVE, duration, age)
 	var alpha = enter * (1. - leave)
@@ -445,13 +445,17 @@ func draw_banner(h):
 		h.jewel(p,8.,bright)
 		var glide = smoothstep(.33,1.46,age)
 		h.jewel(Vector2(side*(184.-glide*151.),-51.),5.,bright)
-		if not forest:
+		if not is_realm:
 			h.draw_line(Vector2(side*49.,33),Vector2(side*103.,33),edge,1.3,true)
-	var font_size = 34 if forest else 47
+	var font_size = 34 if is_realm else 47
 	h.mid(title, -180, 13, 360, font_size, Color(Metal.INSET,alpha))
 	h.mid(title, -180, 10, 360, font_size, bright)
 	var detail = "第 %d 回合" % m.g.players[m.g.side].round
-	if forest:
-		detail = "下轮长草 · 可提前占位" if not m.g.sprouts.is_empty() else "草中隐身 · 贴身侦察"
+	if is_realm:
+		detail = m.g.Realm.NOTES[m.g.terrain]
+		if not m.g.sprouts.is_empty():
+			detail = "下轮长草 · 可提前占位"
+		elif not m.g.realm.forecast.is_empty():
+			detail = "下轮 · " + m.g.Realm.SHORT[m.g.terrain]
 	h.mid(detail, -150, 39, 300, 19, edge)
 	h.draw_set_transform(Vector2.ZERO)

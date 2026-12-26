@@ -574,6 +574,9 @@ func visible_life(u):
 	return u.hp
 
 
+const RealmMarks = preload("res://src/ui/realm_marks.gd")
+
+
 func grid():
 	m.impact.sparks(self)
 	for effect in m.debris:
@@ -584,6 +587,7 @@ func grid():
 		draw_rect(Rect2(pos, Vector2.ONE * (5. - 6. * t)), Color(effect[4], 1. - 1.9 * t))
 	if m.impact.final_at >= 0. and m.tick >= m.impact.final_at:
 		return
+	RealmMarks.draw(self)
 	var z = -1 if m.dragging_view else m.action_cell(mouse)
 	var special = special_under_mouse()
 	if special >= 0:
@@ -817,6 +821,7 @@ func battle():
 			result_panel()
 		return
 	battle_header()
+	RealmMarks.caption(self)
 	weapon_panel(0)
 	weapon_panel(1)
 	m.feedback.inventory(self)
@@ -843,6 +848,13 @@ func battle():
 				btn("accept_picks",Rect2(22,bottom,209,50),"确认出牌" if done else "跳过额外效果",true,true,19)
 		if m.chosen < 0 and m.focused in g.units and g.units[m.focused].s==0:
 			var actor = g.units[m.focused]
+			var exit_tile = g.realm.destination(g,actor)
+			if exit_tile >= 0:
+				bottom -= 62
+				var label = "月镜传送" if g.terrain==g.Realm.MIRROR else "矿轨滑行"
+				btn("realm_travel",Rect2(22,bottom,209,52),label+" · 免费",true,true,20)
+				draw_dashed_line(m.board_c[actor.z],m.board_c[exit_tile],GOLD,3.,7.)
+				draw_circle(m.board_c[exit_tile],26.,GOLD,false,3.,true)
 			var row = 0
 			for n in g.attack_options(actor):
 				var pos = Vector2(1328,491+row*48)
@@ -1529,19 +1541,33 @@ func weather(t, biome):
 					draw_line(pos - Vector2(5, 0), pos + Vector2(5, 0), Color(c, alpha), 1.5)
 
 
-			4, 5, 6, 7:
-				var pos = Vector2(fposmod(x+sin(f*6.+i)*67.,1660.)-30, f*956.-30.)
-				var ink = Color(["ffe5a5","ff9629","e9ac61","ffafcd"][biome-4],alpha*strength)
-				if biome == 5:
-					pos.y = 900.-pos.y
-					draw_line(pos, pos+Vector2(1,9), ink, 2.)
-				elif biome == 7:
-					var leaf = Vector2.from_angle(i+t*1.7)*5.
-					draw_line(pos-leaf,pos+leaf,ink,3.5,true)
-				elif biome == 6:
-					draw_line(Vector2(f*1700.,y),Vector2(f*1700.-16.,y+3.),ink,1.4)
-				else:
-					draw_circle(pos,2.6*layer+1.,ink)
+			4:
+				# Cloth confetti caught on the crosswind.
+				var pos = Vector2(fposmod(x+sin(f*6.+i)*67.,1660.)-30,f*956.-30.)
+				var tip = Vector2.from_angle(t*2.2+i)*(.9+layer*4.)
+				var wide = tip.orthogonal()*sin(i+t*5.)*.54
+				if wide.length_squared()>.015:
+					draw_colored_polygon(PackedVector2Array([pos-tip,pos+wide,pos+tip,pos-wide]),Color(Color(["ffe5a5","ffd763","d54a39"][i%3]),alpha*strength))
+			5:
+				# Sparks cool and fall back after a burst from each furnace.
+				var pos = Vector2(x+(.5-layer)*146.*f,807.-490.*sin(f*2.31)-y*.48)
+				var prev = Vector2((.5-layer)*4.,-13.*cos(f*2.31))
+				draw_line(pos-prev,pos,Color(1.,.38,.04,alpha*strength),2.)
+				draw_circle(pos,1.8,Color(1.,.89,.41,alpha))
+			6:
+				var pos = Vector2(f*1770.-90.,y+51.*sin(f*6.28+i))
+				var sand = Color("edb262",alpha*strength)
+				draw_line(pos,pos+Vector2(-16.,-3.*cos(f*6.28+i)),sand,1.4)
+				if i%7==0:
+					draw_texture_rect(shadow_map,Rect2(pos-Vector2(94,21),Vector2(188,42)),false,Color(sand,alpha*.3*strength))
+			7:
+				# Two-lobed petals turn edge-on, with occasional glints.
+				var pos = Vector2(fposmod(x+sin(f*6.+i)*93.+115.*f,1660.)-30,f*956.-30.)
+				var leaf = Vector2.from_angle(i+t*1.7)*(3.1+layer*3.)
+				var normal = leaf.orthogonal()*(.4+.22*sin(t*2.6+i))
+				var tone = Color("ffa1be" if i%2 else "ffdbdf",alpha*strength)
+				draw_colored_polygon(PackedVector2Array([pos-leaf,pos-normal,pos+leaf,pos+normal]),tone)
+				draw_line(pos-leaf,pos+leaf*.39,Color("ffe8c5",alpha*strength),1.1)
 
 
 # Combat state settles once. Both the floating and portrait bars use the same timeline.
@@ -1843,6 +1869,8 @@ func status_labels(u):
 		ls.append("击败目标可移动")
 	if u.slow:
 		ls.append("迟缓 −%d" % u.slow)
+	if u.id in g.realm.halted:
+		ls.append("踏冰 · 本回合停步")
 	if g.can_return(u):
 		ls.append("可返回残影")
 	return ls

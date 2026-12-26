@@ -7,6 +7,7 @@ const EFFECTS = [
 	"fatigue", "final", "fall", "victory", "defeat", "chop", "slash", "fracture",
 	"brass", "leaves", "flame", "quake", "fox", "ice", "mist"
 ]
+const Voices = preload("res://data/troop_voices.gd")
 const Cards = preload("res://data/cards.gd")
 # Independent attack, arrival and death mixes. Use the card id, not the
 # fallback weapon shown by the animation rig (a guard is not a longsword).
@@ -22,6 +23,9 @@ var clips = {}
 var scores = {}
 var channels = []
 var speech
+var troop_speech
+var pending_line = {}
+var last_loss = -10.
 var announcements = []
 var current = 0
 var scene = ""
@@ -56,6 +60,7 @@ func _ready():
 		set_process(false)
 		return
 	speech = player()
+	troop_speech = player()
 	for i in 14:
 		channels.append(player())
 	for key in ["hall", "duel"]:
@@ -73,14 +78,15 @@ func _process(delta):
 	var game = get_parent()
 	if game.quiet or game.screen != "battle" or game.g.winner >= 0:
 		announcements.clear()
-	elif not announcements.is_empty() and not speech.playing:
+	elif not announcements.is_empty() and not speech.playing and not troop_speech.playing:
 		var line = announcements.front()
 		if game.tick >= line.at:
 			announcements.pop_front()
 			var size_now = game.g.players[line.side].hand.size()
 			if line.size < 0 or line.size == size_now:
 				say(line.key, game.g.heroes[line.side].race)
-	var level = .255 if speech.playing else .61
+	update_troops(game)
+	var level = .255 if speech.playing or troop_speech.playing else .61
 	for key in scores:
 		var track = scores[key]
 		var target = level if scene == key and not get_parent().quiet else 0.
@@ -92,9 +98,42 @@ func _process(delta):
 			track.stop()
 
 
+# A short-lived, single-slot queue keeps a board wipe from talking over the next turn.
+func troop_line(k, fallen):
+	var game = get_parent()
+	if not troop_speech or game.quiet or k not in Voices.LINES or game.g.winner >= 0:
+		return
+	if fallen and game.tick - last_loss < .32:
+		return
+	var path = ROOT + "troops/%d_%s.ogg" % [k,"out" if fallen else "in"]
+	if not ResourceLoader.exists(path):
+		return
+	if fallen:
+		last_loss = game.tick
+	pending_line = {"path":path, "expires":game.tick + .82}
+	update_troops(game)
+
+
+func update_troops(game):
+	if game.quiet or game.screen != "battle" or game.g.winner >= 0:
+		troop_speech.stop()
+		pending_line.clear()
+		return
+	troop_speech.stream_paused = game.battle_settings or game.confirm or game.book
+	if pending_line.is_empty() or troop_speech.stream_paused:
+		return
+	if game.tick > pending_line.expires:
+		pending_line.clear()
+	elif not speech.playing and not troop_speech.playing and announcements.is_empty():
+		troop_speech.stream = load(pending_line.path)
+		troop_speech.play()
+		pending_line.clear()
+
+
 func say(key, race):
 	if not speech or get_parent().quiet:
 		return
+	troop_speech.stop()
 	speech.stream = clips[key + str(race)]
 	speech.play()
 
@@ -108,6 +147,10 @@ func announce(key, side, delay = 0., size_needed = -1):
 
 
 func stop_voice():
+	pending_line.clear()
+	last_loss = -10.
+	if troop_speech:
+		troop_speech.stop()
 	announcements.clear()
 	if speech:
 		speech.stop()

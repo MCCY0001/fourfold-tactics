@@ -21,20 +21,7 @@ func build(owner):
 	b = owner.b
 	palette = owner.palette
 	var north = -owner.depth - 3.2
-	# Close the horizon even between peaks at the lowest camera pitch.
-	b.kind = 8
-	b.slab(Vector3(0,18,north-19.),Vector3(80.,24.,1.),NIGHT)
-	b.kind = 0
-	for s in [-1,1]:
-		for j in 3:
-			var at = Vector3(s * (6.9 + b.noise(.54)), -.72, north - j * 2.6)
-			peak(at, 3.1 + b.noise(1.2), 2.1, palette[2])
-		for j in 6:
-			var at = Vector3(s * (11.1 + b.noise(.5)), -1.6, j * 2.8 - 6.)
-			peak(at, 2.9 + b.noise(1.4), 2.16, Color("3b664b") if style==0 else palette[2])
-		for j in 5:
-			var at = Vector3(s * (2.9 + 1.97*j), -1.86, north - 5.8 - b.noise(1.4))
-			peak(at, 3.1 + .46*j + b.noise(1.2), 2.45, Color("497979") if style==0 else palette[2])
+	preload("res://src/world/skyline.gd").new().build(self,north)
 	match style:
 		0: grove(north)
 		1: ice_nest(north)
@@ -295,7 +282,15 @@ func bell_ferry(z):
 			b.kind = 0
 	b.slab(pier+Vector3.UP*3.73, Vector3(3.25,.35,1.47),palette[3])
 	drum(pier,3.74,1.92,1.09,palette[1],4,.04)
-	drum(pier,1.48,.77,1.67,GOLD,12,.63)
+	drum(pier,1.48,.77,1.67,GOLD,16,.63)
+	for i in 16:
+		var v = Vector3(cos(i*PI/8.),0,sin(i*PI/8.))
+		b.beam(pier+v*.78+Vector3.UP*1.69,pier+v*.59+Vector3.UP*2.66,.031,.024,LIGHT,5)
+	b.kind = 15
+	var pivot = pier+Vector3.UP*1.5
+	b.beam(pivot,pivot-Vector3.UP*.54,.055,.055,BARK,6)
+	b.crag(pivot-Vector3.UP*.59,Vector3(.156,.16,.156),GOLD)
+	b.kind = 0
 	for h in [1.4,1.62,2.7]:
 		drum(pier,h,.87 if h < 2. else .59,.12,palette[0],12)
 	b.kind = Mason.GEM
@@ -377,12 +372,14 @@ func foundry(z):
 	b.kind = 0
 	for s in [-1,1]:
 		var hub = Vector3(6.16*s,.53,-5.42)
+		b.kind = 16
 		hoop(hub,.91,Vector3.BACK,palette[3],.14)
 		for j in 12:
 			var v = Vector3(cos(j*PI/6.),sin(j*PI/6.),0)
 			b.beam(hub+v*.91,hub+v*1.16,.127,.126,GOLD,5)
 			if j%2==0:
 				b.beam(hub,hub+v*.86,.094,.074,iron)
+		b.kind = 0
 
 
 func war_camp(z):

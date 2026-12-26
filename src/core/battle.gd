@@ -18,6 +18,8 @@ const ROCKS = [11, 15, 30, 32, 48, 50, 65, 69]
 const SIZES = [Vector2i(9, 9), Vector2i(7, 7), Vector2i(7, 5)]
 const STONES = [ROCKS, [20, 24, 56, 60], [22, 58]]
 # IDs 0–3 stay compatible with old preferences. Theme never grants race bonuses.
+const Realm = preload("res://src/core/realm_event.gd")
+var realm = Realm.new()
 const FOREST = 0
 const THEMES = ["森林遗迹", "霜翼冰巢", "断链祭坛", "暮钟渡口", "狮心王都", "蒸汽铸城", "战鼓峡谷", "月镜水庭"]
 const THEME_ART = [2, 6, 3, 7, 0, 1, 4, 5]
@@ -120,6 +122,7 @@ func reset(deck_a, deck_b, number, layout = 0, scene = 0, custom = [], fast = fa
 	steps = {}
 	talents = races.size() == 2
 	terrain = scene
+	realm = Realm.new()
 	grass = []
 	sprouts = []
 	forest_seed = number
@@ -334,6 +337,9 @@ func begin_action(u):
 
 func finish_turn():
 	turn_ending.emit(side)
+	realm.finish(self)
+	if winner >= 0:
+		return
 	end_effects()
 	retain_phantoms()
 	for u in units.values():
@@ -386,7 +392,7 @@ func free_cell(z):
 
 func routes(u):
 	var out = {}
-	if u.ap < 1 or u.k in DB.BUILDINGS:
+	if u.ap < 1 or u.k in DB.BUILDINGS or u.id in realm.halted:
 		return out
 	var q = [u.z]
 	var visited = {u.z: []}
@@ -397,7 +403,7 @@ func routes(u):
 		if (
 			a != u.z
 			and u.k not in FLY
-			and ((a in traps and traps[a].s != u.s) or (a in ice and ice[a].s != u.s))
+			and ((a in traps and traps[a].s != u.s) or (a in ice and ice[a].s != u.s) or (terrain == Realm.ICE and a in realm.cells))
 		):
 			continue
 		for z in adj(a, u.k in FLY or u.k in [6, 73, 90, 96, 151]):
@@ -421,6 +427,8 @@ func targets(k, s):
 	if not DB.allowed(k, heroes[s].race):
 		return []
 	var hero = heroes[s].z
+	if k == 22 and heroes[s].id in realm.halted:
+		return []
 	if k in DB.WEAPONS:
 		return [hero]
 	if k >= 89 and k in DB.SPELLS:
@@ -483,7 +491,13 @@ func power(u, v):
 		atk += 1
 	if (u.w == 3 or u.k == 32) and v.k in DB.BUILDINGS:
 		atk *= 2
+	if drum_ready(u):
+		atk += 1
 	return atk + (2 if v.mark >= turn else 0)
+
+
+func drum_ready(u):
+	return terrain == Realm.DRUM and u.k not in DB.BUILDINGS and u.z in realm.cells and u.z not in realm.used
 
 
 func maxhp(u):
@@ -641,6 +655,10 @@ func damage_after_defence(v, dmg, spend = false):
 				active_structures[lamp.id] = true
 				lamp.soul = false
 			dmg -= 3
+	if dmg > 0 and terrain == Realm.FLAG and v.k not in DB.BUILDINGS and v.z in realm.cells and v.id not in realm.used:
+		if spend:
+			realm.used[v.id] = true
+		dmg -= 1
 	return maxi(0, dmg)
 
 
@@ -699,6 +717,8 @@ func skill_targets(s):
 	var race = hero.race
 	if race == 3 and hero.hp <= 2:
 		return result
+	if race == 5 and hero.id in realm.halted:
+		return []
 	if race == 5 or race == 1:
 		for z in 81:
 			if free_cell(z) and z not in traps and dist(hero.z, z) <= (3 if race == 5 else 2):
@@ -832,6 +852,8 @@ func act(t, a = -1, z = -1, plus = false, choice = -1, staged = false):
 	var p = players[side]
 	events = []
 	active_structures.clear()
+	if t == "travel":
+		return a in units and realm.travel(self,units[a],z)
 	if t == "step":
 		return bonus_step(a, z)
 	if t == "return":
@@ -991,9 +1013,12 @@ func freeze_ground(z, s):
 		ice[z] = {"s": s, "until": turn + 2}
 
 
-func grow_forest(s):
+func advance_realm(s):
 	forest_message = ""
-	if terrain != FOREST or s != first_side:
+	if terrain != FOREST:
+		realm.advance(self,s)
+		return
+	if s != first_side:
 		return
 	# field_start precedes the player's round increment. Each side must
 	# have had exactly one turn to respond to a forecast.
@@ -1029,7 +1054,6 @@ func concealed(unit):
 
 func field_start(s):
 	turn += 1
-	grow_forest(s)
 	paid = false
 	drained = false
 	human_moved = false
@@ -1056,6 +1080,7 @@ func field_start(s):
 				active_structures[u.id] = true
 				for z in adj(u.z):
 					freeze_ground(z, s)
+	advance_realm(s)
 	for u in units.values():
 		if u.s != s:
 			continue
@@ -1140,6 +1165,7 @@ func move_to(u, z, route, forced = false, returning = false):
 			u.slow = maxi(u.slow, 1)
 		else:
 			u.ap = maxi(u.ap - 1, 0)
+	realm.land(self,u)
 
 
 func in_shadow(z, s):
@@ -1190,13 +1216,15 @@ func class_targets(k, s):
 				out.append(v.z)
 			if k == 70 and v.k != 12 and v.ap > 0 and v.hp > 1:
 				out.append(v.z)
-			if k in [71, 75] and not blink_cells(v).is_empty():
+			if k in [71, 75] and v.id not in realm.halted and not blink_cells(v).is_empty():
 				out.append(v.z)
 	return out
 
 
 func blink_cells(u):
 	var out = []
+	if u.id in realm.halted:
+		return out
 	for z in 81:
 		if dist(z, u.z) <= 2 and free_cell(z) and z not in traps:
 			out.append(z)
@@ -1304,7 +1332,8 @@ func class_magic(k, z, plus, choice):
 
 func can_return(u):
 	return (
-		u.shade_end >= turn
+		u.id not in realm.halted
+		and u.shade_end >= turn
 		and free_cell(u.shadow)
 		and u.shadow not in traps
 		and ((u.returning & RETURN_NOW) != 0 or (u.returning == RETURN_NEXT and u.shade_end == turn) or (u.k == 76 and u.used > 0))
@@ -1312,7 +1341,7 @@ func can_return(u):
 
 
 func offer_walk(u, why = "移动", dest = -1):
-	if winner >= 0 or u.hp <= 0 or u.k in DB.BUILDINGS:
+	if winner >= 0 or u.hp <= 0 or u.k in DB.BUILDINGS or u.id in realm.halted:
 		return
 	for n in adj(u.z):
 		if (dest == -1 or n == dest) and free_cell(n):
@@ -1474,6 +1503,8 @@ func fight(u, v, plus, choice = -1):
 		steal = maxi(2, steal)
 	var was_loaded = u.soul and u.k in [84,87,114]
 	var hits = damage_preview(u, z)
+	if drum_ready(u):
+		realm.used[u.z] = true
 	hits[z] += effects.get("damage", 0)
 	if choice!=-1 and u.k==151:
 		traps.erase(choice)
@@ -1878,7 +1909,15 @@ func rank_actions(ai = null):
 			if u.s == side and (u.k in [55,58,148] or u.w==147) and d <= rr and length < u.ap:
 				value += 10
 			if length < u.ap and d <= rr and (not concealed(enemy) or d == 1):
-				value = 800 if power(u, enemy) >= enemy.hp else 68
+				var damage = power(u, enemy)
+				if terrain in [Realm.FLAG,Realm.DRUM] and not realm.cells.is_empty():
+					# The killing blow is delivered from z, not the departure tile.
+					if terrain == Realm.DRUM:
+						damage -= int(drum_ready(u))
+						if z in realm.cells and z not in realm.used:
+							damage += 1
+					damage = damage_after_defence(enemy,damage)
+				value = 800 if damage >= enemy.hp else 68
 			elif length < u.ap:
 				for v in units.values():
 					if v.s != side and dist(z, v.z) <= rr and (not concealed(v) or dist(z, v.z) == 1):
@@ -1955,6 +1994,7 @@ func role_score(k, z, me, enemy):
 func preview_copy(public_only = false):
 	var test = get_script().new()
 	test.terrain = terrain
+	test.realm = realm.copy()
 	test.blitz = blitz
 	test.grass = grass.duplicate()
 	test.sprouts = sprouts.duplicate()
@@ -2118,7 +2158,7 @@ func options_for(k, z, picks):
 			for n in adj(z):
 				if in_shadow(n,side): cells.append(n)
 		158,160:
-			if k==158 or heroes[side].used>=2:
+			if heroes[side].id not in realm.halted and (k==158 or heroes[side].used>=2):
 				for n in 81:
 					if n==z or not free_cell(n) or n in traps or dist(n,heroes[side].z)>2: continue
 					if k==160 or dist(n,z)==1: cells.append(n)
@@ -2134,7 +2174,7 @@ func options_for(k, z, picks):
 				var d = dist(z,a.z)
 				if d==0: continue
 				if k==139 and d==1 and a.s==side and a.k not in DB.BUILDINGS and a.hp<maxhp(a): cells.append(a.z)
-				if k==141 and d<=2 and a.s==side and DB.unit_type(a.k,a.phantom)=="人类":
+				if k==141 and a.id not in realm.halted and d<=2 and a.s==side and DB.unit_type(a.k,a.phantom)=="人类":
 					if adj(a.z).any(func(pos): return pos!=z and free_cell(pos)): cells.append(a.z)
 				if k==146 and d<=3 and a.s!=side and not concealed(a): cells.append(a.z)
 				if k==152 and d<=2 and ready_kind(a,side,"野兽"): cells.append(a.z)
@@ -2179,7 +2219,7 @@ func options_for(k, z, picks):
 			cells = expansion_targets(k,side).filter(func(n): return n!=z)
 		96:
 			for n in adj(z):
-				if n in units and units[n].s == side and units[n].k in DB.ARMY:
+				if n in units and units[n].s == side and units[n].k in DB.ARMY and units[n].id not in realm.halted:
 					if adj(n).any(func(cell): return z != cell and free_cell(cell)):
 						cells.append(n)
 	return cells.filter(func(n): return n not in picks)

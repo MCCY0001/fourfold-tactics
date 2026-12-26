@@ -26,3 +26,4 @@ deck_identity
 ai_decisions
 realm_selection
 forest_rules
+realm_events

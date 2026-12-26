@@ -12,6 +12,9 @@ func advance_reference(cmd):
 func check_settled():
 	var live = m.g
 	if live.pending_magic.is_empty() and not live.pending_fatigue:
+		if live.realm.state()!=reference.realm.state():
+			printerr("FAIL realm state mismatch at turn ",live.turn)
+			divergence += 1
 		for name in ["players","units","heroes","traps","ice","steps","winner","turn","side","serial","fallen","paid","drained","human_moved","grass","sprouts","forest_message"]:
 			if live.get(name)!=reference.get(name):
 				if not divergence: printerr("FAIL staged mismatch ",name, " turn ",live.turn)

@@ -101,6 +101,7 @@ func next_strike(t,z):
 		var pay = t.attack_options(u)
 		if not pay.is_empty() and loss<target.hp:
 			loss+=2
+		loss = t.damage_after_defence(target,loss)
 		if loss>max_loss:
 			max_loss=loss
 			chosen = ["hit",u.z,z,not effects.is_empty(),-1 if pay.is_empty() else pay[0]]

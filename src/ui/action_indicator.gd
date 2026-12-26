@@ -53,7 +53,7 @@ func action(h, kind, a, z, choice = -1):
 			return [[hero,z,TARGET]]
 		"hit":
 			return [[a, z, ATTACK]]
-		"walk", "step":
+		"walk", "step", "travel":
 			return [[a if a >= 0 else hero, z, MOVE]]
 		"return":
 			if a in g.units:
@@ -84,6 +84,9 @@ func preview(h):
 			return []
 		return [[source if source >= 0 else g.heroes[g.side].z,pos,MOVE if z in m.bonus_targets() else h.MUTED]]
 	var button = h.button_at(pos)
+	if button == "realm_travel" and m.focused in g.units:
+		var dst = g.realm.destination(g,g.units[m.focused])
+		return action(h,"travel",m.focused,dst) if dst>=0 else []
 	if button == "rewind":
 		return action(h, "return", m.focused, -1)
 	var special = button.begins_with("special_")

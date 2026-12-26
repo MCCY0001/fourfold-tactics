@@ -115,6 +115,12 @@ func free_actions():
 		if gain>=0:
 			offer(["step",a,n],146+gain)
 	for u in friends:
+		var dst = g.realm.destination(g,u)
+		if dst>=0 and not (dst in g.traps and g.traps[dst].s != side):
+			var gain = g.dist(u.z,foe.z)-g.dist(dst,foe.z)
+			var safety = danger(u.z)-danger(dst)
+			if (gain>0 or safety>0) and (danger(dst)<u.hp or safety>0):
+				offer(["travel",u.z,dst],8*gain+6*safety+4)
 		if g.can_return(u) and (u.used or u.ap==0 or danger(u.z)>=u.hp) and danger(u.z)>danger(u.shadow):
 			offer(["return",u.z,u.shadow],152)
 
@@ -519,8 +525,12 @@ func card(slot,k,z,value,plus,dest):
 	offer(cmd,value)
 
 
+func avoiding_fire(u):
+	return g.terrain == g.Realm.FIRE and u.z in g.realm.cells and g.damage_after_defence(u,1)>0
+
+
 func reposition(u):
-	return u.used<2 and (u.k in [102,123] or u.w in [2,38,159])
+	return avoiding_fire(u) or u.used<2 and (u.k in [102,123] or u.w in [2,38,159])
 
 
 func hold(u):
@@ -530,7 +540,10 @@ func hold(u):
 func walk(u,z,length,value):
 	if z in g.traps and g.traps[z].s!=side:
 		return
-	if u.used and value<30:
+	if avoiding_fire(u) and z not in g.realm.cells:
+		if u.hp == 1:
+			value = maxf(value,(460 if u.k==12 else 78)-danger(z)*3-length)
+	elif u.used and value<30:
 		return
 	if length<u.ap and g.dist(z,foe.z)<=g.weapon(u).r and foe.hp<=g.weapon(u).atk:
 		should_search = true
@@ -574,4 +587,5 @@ func walk(u,z,length,value):
 					value+=113
 	if u.k==12 and u.hp<=danger(u.z) and danger(z)<u.hp and not u.shield:
 		value=maxf(value,163-danger(z)*3)
+	value += g.realm.position_value(g,u,z)-g.realm.position_value(g,u,u.z)
 	offer(["walk",u.z,z],value)

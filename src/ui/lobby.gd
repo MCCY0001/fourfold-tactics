@@ -338,9 +338,8 @@ func choice_frame(id, r, selected):
 
 
 func realm_picker():
-	title_bar("选择方境", "所有种族均可进入    ·    " + MAPS[m.layout] + "    ·    浅色方块为障碍")
-	var notes = ["第 3 轮起 · 侧翼长草", "冰拱与悬崖龙巢", "熔谷与断链神坛", "钟楼与渡魂船",
-		"王宫与旗楼大道", "高炉与山崖矿轨", "兽骨看台与战鼓", "月河与双镜门"]
+	title_bar("选择方境", "全种族通用  ·  第 2 轮预告，第 3 轮生效  ·  " + MAPS[m.layout] + "    ·    浅色方块为障碍")
+	var notes = g.Realm.SHORT
 	for j in g.THEMES.size() + 1:
 		var theme = j - 1
 		var r = Rect2(85 + (j % 3) * 484, 210 + int(j / 3) * 211, 460, 182)

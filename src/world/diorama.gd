@@ -25,6 +25,8 @@ var origin = Vector3(-5.04, .43, 1.57)
 var b
 var finish = ShaderMaterial.new()
 var motes
+var squirrel
+var brush
 var undergrowth: MeshInstance3D
 var visible_grass = []
 var visible_buds = []
@@ -66,6 +68,8 @@ func build(model, biome, extent):
 	cloud.hide()
 	add_child(cloud)
 	dust()
+	if style == 0:
+		build_squirrel()
 	gate = preload("res://src/world/star_gate.gd").new()
 	add_child(gate)
 	gate.setup(self)
@@ -316,7 +320,7 @@ func valley():
 	# Staggered banks surround a receding channel. Nothing projects into
 	# the playable cells, even along the shallow five-row board.
 	for side in [-1, 1]:
-		for i in 11:
+		for i in (0 if style in [3,7] else 11):
 			var p = Vector3(side * (7.95 + b.noise(.45)), -2.35, i * 1.69 - 6.)
 			var h = 1.69 + b.noise(.44)
 			if absf(p.z-1.1) < 2.56:
@@ -356,6 +360,8 @@ func valley():
 				crystal(p,.69+b.noise(.45),.19,palette[4+j%2])
 				b.kind = 0
 	for j in 15:
+		if style == 3 and j not in [5,6,7]: continue
+		if style == 7 and j not in [4,5,9,10]: continue
 		var x = (j-7)*1.57
 		var p = Vector3(x,-2.41,-depth-2.18+b.noise(.55))
 		var h = 2.14 + b.noise(.54)
@@ -364,11 +370,6 @@ func valley():
 		b.crag(p, Vector3(1.52,.48,1.28),palette[4 if style != 2 else 3])
 		if absf(x) > 5.7:
 			feature(p+Vector3.UP*.29,j,.64)
-	# A receding range behind the monumental skyline.
-	for j in 3:
-		for i in 19:
-			var p = Vector3((i-9)*2.18,-2.11,-depth-10.-3.4*j+b.noise(.76))
-			b.crag(p,Vector3(2.6,3.7+j*1.12+b.noise(1.42),2.7),palette[1+i%3])
 
 
 # Scatter smaller rubble, pools of foam and vegetation along the waterline.
@@ -481,10 +482,29 @@ func move_ornaments(t):
 		elif style==1:
 			p.y = 1.51-phase*2.7
 			p.x += phase*.65
-		elif style==2 or style==5:
-			p.y += phase*.91
-			p.z += 2.*phase
-			size0.x *= 2.4
+		elif style==2:
+			p.y += phase*1.52
+			p.x += sin(t+id)*phase
+			size0 = Vector3(.027,.112,.025)
+		elif style==3:
+			p.x += cos(id+t)*.51
+			p.y += .42*sin(id+t)
+			size0 = Vector3(.052,.096,.052)
+		elif style==4:
+			p.x += cos(id+t)*.3
+			p.y = 1.65-phase*2.54
+			size0 = Vector3(.102,.041,.05)
+		elif style==5:
+			p = Vector3(-3.32+(i%5)*1.55+.42*sin(id+t+phase),1.65+phase*3.67,-depth-3.34+.41*cos(id+t))
+			size0 = Vector3(.086,.171,.086)
+		elif style==6:
+			p.z += 2.04*phase
+			p.x += sin(t+id)*.54
+			size0 = Vector3(.23,.025,.025)
+		elif style==7:
+			p.y = 2.-phase*3.
+			p.x += .67*sin(t*.8+id+phase*6.)
+			size0 = Vector3(.073,.056,.12)
 		else:
 			p.x += .24*sin(t*1.38+id)
 			p.y += .23*cos(t*1.72+id)
@@ -507,6 +527,8 @@ func activate(camera, pos, now):
 
 func animate(now, effects):
 	var t = now if effects else 0.
+	if squirrel:
+		scamper(t)
 	var age = now - fired
 	var kick = exp(-age * 3.) * sin(age * 16.)
 	prop.rotation.z = kick * .52 + (.044 * sin(t * 2.4) if effects else 0.)
@@ -544,3 +566,52 @@ func particle_transform(i, progress, angle):
 	var shape = Vector3(.126, .03, .078) if wing else Vector3.ONE * .076
 	var body = Basis(Vector3.BACK, angle * side).scaled_local(shape * size)
 	return Transform3D(body, Vector3(side * .052, absf(angle) * .039, 0.) if wing else Vector3.ZERO)
+
+
+# A little visitor peeks out of the bridge rail, bounds, sits and retreats.
+# The tail pivots independently at its root while the paws hold an acorn.
+func build_squirrel():
+	var animal = Mason.new(188)
+	var red = Color("cf5823")
+	var cream = Color("ffe3a2")
+	var dark = Color("381e14")
+	animal.crag(Vector3(-.055,.04,0),Vector3(.176,.32,.151),red,10,.08)
+	animal.crag(Vector3(.031,.086,.084),Vector3(.096,.231,.089),cream,9,.07)
+	animal.crag(Vector3(.092,.28,0),Vector3(.18,.24,.157),red,10,.066)
+	for s in [-1,1]:
+		var ear = Vector3(.07,.473,.089*s)
+		animal.beam(ear,ear+Vector3(-.046,.147,.01*s),.068,.008,red,7)
+		animal.beam(ear+Vector3(.027,0,0),ear+Vector3(-.022,.103,.01*s),.042,.004,cream,6)
+		animal.crag(Vector3(.169,.407,.127*s),Vector3(.028,.048,.024),dark,7,.02)
+		animal.crag(Vector3(.181,.438,.144*s),Vector3(.009,.013,.012),Color.WHITE,6)
+		animal.crag(Vector3(-.037,.008,.109*s),Vector3(.15,.102,.076),red.darkened(.23),7)
+		animal.beam(Vector3(.06,.25,.112*s),Vector3(.214,.188,.056*s),.041,.029,red,6)
+	animal.crag(Vector3(.22,.329,0),Vector3(.085,.072,.079),cream,7)
+	animal.crag(Vector3(.293,.369,0),Vector3(.022,.034,.024),dark,6)
+	animal.crag(Vector3(.216,.124,0),Vector3(.078,.123,.069),Color("eda53e"),7)
+	animal.beam(Vector3(.216,.22,0),Vector3(.216,.246,0),.079,.072,dark,8)
+	squirrel = instance(animal.finish())
+	add_child(squirrel)
+	var tail = Mason.new(189)
+	var prev = Vector3.ZERO
+	for j in 10:
+		var a = (j+1)*.284
+		var q = Vector3(-.3*sin(a)-.12*(1.-cos(a)),.34*(1.-cos(a)),.018)
+		tail.beam(prev,q,.075+.058*sin(a),.079+.057*sin(a),red if j<8 else cream,9)
+		prev = q
+	brush = instance(tail.finish())
+	brush.position = Vector3(-.15,.127,0)
+	squirrel.add_child(brush)
+
+
+func scamper(t):
+	var beat = fposmod(t+1.65,9.)
+	var progress = smoothstep(.37,2.62,beat)-smoothstep(5.2,7.45,beat)
+	var bounce = absf(sin(progress*4.*PI))
+	var turn = smoothstep(4.71,5.16,beat)
+	squirrel.position = Vector3(-3.17+2.13*progress,1.22+.25*bounce-.92*(1.-smoothstep(0.,.64,beat)+smoothstep(7.,7.8,beat)),-depth-2.91)
+	squirrel.scale = Vector3.ONE*1.24
+	squirrel.rotation.y = -.34-turn*2.55
+	squirrel.rotation.z = -.32*bounce + sin(t*4.)*.041
+	squirrel.visible = beat < 7.78
+	brush.rotation.z = .19*sin(t*3.82)+bounce*.61

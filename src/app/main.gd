@@ -1008,7 +1008,7 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 			wait = maxf(wait, feedback.deal_time() + feedback.FATIGUE_DURATION + .38)
 		else:
 			sound.fx("turn")
-		wait = feedback.queue_forest(self, wait)
+		wait = feedback.queue_realm(self, wait)
 	else:
 		feedback.settle()
 		feedback.update_resources(self, resources)
@@ -1027,7 +1027,7 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 			sel = g.heroes[0].z
 		if t == "skill" or (t == "card" and g.events.any(func(e): return e.t == "crystal")):
 			sel = g.heroes[0].z
-		if t in ["step", "return"]:
+		if t in ["step", "return", "travel"]:
 			sel = z if z in g.units else g.heroes[0].z
 		select_unit(sel)
 	elif g.side == 0:
@@ -1080,7 +1080,7 @@ func _process(delta):
 		return
 	# Do not resolve a concealed fatigue hit or spend the burn behind a menu.
 	if screen == "battle" and (book or confirm or battle_settings or scenic or dragging_view):
-		if feedback.forest_pending(self) or g.pending_fatigue or (not feedback.overflow.is_empty() and tick < feedback.started + feedback.deal_time()):
+		if feedback.realm_pending(self) or g.pending_fatigue or (not feedback.overflow.is_empty() and tick < feedback.started + feedback.deal_time()):
 			hud.queue_redraw()
 			return
 	tick += delta
@@ -1704,6 +1704,11 @@ func _input(e):
 	if action == "enhance":
 		toggle_enhancement()
 		return
+	if action == "realm_travel" and focused in g.units:
+		var exit_tile = g.realm.destination(g,g.units[focused])
+		if exit_tile >= 0:
+			command("travel",focused,exit_tile)
+		return
 	if action == "rewind":
 		command("return", focused)
 		return
@@ -1904,7 +1909,7 @@ func finish_fatigue():
 		wait = .38
 		play_events("arrival", {}, shot_speed, skip)
 		if g.winner < 0:
-			wait = feedback.queue_forest(self, wait)
+			wait = feedback.queue_realm(self, wait)
 
 
 func cue(task):
@@ -1930,6 +1935,8 @@ func cue(task):
 				finish_spell()
 			if e.landing in DB.ARMY or e.landing in DB.BUILDINGS:
 				sound.fx("deploy" + str(e.landing))
+				if e.landing in DB.ARMY and not e.get("phantom",false):
+					sound.troop_line(e.landing,false)
 			elif e.get("wall", false):
 				sound.fx("deploy11")
 			elif e.landing in DB.WEAPONS:
@@ -1965,6 +1972,8 @@ func cue(task):
 		sound.fx("hurt" + str(e.unit.race), -1.)
 	elif e.dead and e.unit.k in DB.ARMY:
 		sound.fx("loss" + str(e.unit.k), -1.)
+		if not e.unit.phantom and e.get("source","") != "消散":
+			sound.troop_line(e.unit.k,true)
 	elif e.dead and e.unit.k in DB.BUILDINGS:
 		sound.fx("quake", -4., 1.25)
 	elif e.get("source") != "疲劳" and not task.has("strike"):
@@ -2077,32 +2086,32 @@ func play_events(t, attacker, rate, skip = 0):
 						"tint": deployment.tint(teleport).to_html(false)}, hit_at)
 					wait = maxf(wait, hit_at + .24 * rate)
 					teleport = -1
-					continue
-				sound.fx("place", -9., 1.34)
-				var fly = mover.get_meta("card") in Game.FLY
-				var mesh = mover.get_child(0).get_child(0)
-				# A bonus step emits a walk event. A summoned phantom doesn't.
-				var forced = t not in ["walk", "step"]
-				var duration = Gait.DISPLACEMENT_SECONDS if forced else Gait.seconds_per_tile(mesh)
-				var length = duration * rate * e.path.size()
-				var itinerary = enqueue(
-					"move",
-					mover,
-					start_at,
-					length,
-					{"path": e.path, "flight": fly, "source": mover.position, "forced": forced}
-				)
-				if not forced:
-					var points = []
-					for cell_id in e.path:
-						points.append(point(cell_id))
-					Gait.prepare(itinerary, points, rate)
-					length = itinerary.len
-					itinerary.initial_roll = mesh.get_meta("roll", Vector2.ZERO)
-					mesh.set_meta("walking", true)
-					mesh.position.y = 0.
-				wait = maxf(wait, start_at + length + .012 * rate)
-				hit_at = start_at + itinerary.get("arrival", length)
+				else:
+					sound.fx("place", -9., 1.34)
+					var fly = mover.get_meta("card") in Game.FLY
+					var mesh = mover.get_child(0).get_child(0)
+					# A bonus step emits a walk event. A summoned phantom doesn't.
+					var forced = t not in ["walk", "step", "travel"]
+					var duration = Gait.DISPLACEMENT_SECONDS if forced else Gait.seconds_per_tile(mesh)
+					var length = duration * rate * e.path.size()
+					var itinerary = enqueue(
+						"move",
+						mover,
+						start_at,
+						length,
+						{"path": e.path, "flight": fly, "source": mover.position, "forced": forced}
+					)
+					if not forced:
+						var points = []
+						for cell_id in e.path:
+							points.append(point(cell_id))
+						Gait.prepare(itinerary, points, rate)
+						length = itinerary.len
+						itinerary.initial_roll = mesh.get_meta("roll", Vector2.ZERO)
+						mesh.set_meta("walking", true)
+						mesh.position.y = 0.
+					wait = maxf(wait, start_at + length + .012 * rate)
+					hit_at = start_at + itinerary.get("arrival", length)
 				if dest in triggered:
 					var obj = triggered[dest]
 					triggered.erase(dest)
@@ -2135,7 +2144,7 @@ func play_events(t, attacker, rate, skip = 0):
 					enqueue("deploy", obj, 0., .267 * rate, {"building": e.k in DB.BUILDINGS})
 				wait = maxf(wait, .285 * rate)
 				var landing = .82 * Model.Sculpt.CATCH if e.k in DB.WEAPONS else .182
-				queue_cue({"t": "impact", "z": e.z, "landing": e.k}, landing * rate)
+				queue_cue({"t": "impact", "z": e.z, "landing": e.k, "phantom": e.has("id") and e.k == 4}, landing * rate)
 			"skill", "effect":
 				var k = e.k if e.t == "effect" else SpellFX.SKILLS[e.race]
 				if k in [13, 14] and mechanisms.has(e.z):

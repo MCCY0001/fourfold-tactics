@@ -79,10 +79,11 @@ func record(g, command, attacker, defender):
 				source = hero.merged({"skill": e.race})
 				add(g, source, "施放", {"name": H.ALL[e.race].skill})
 			"walk":
-				if command in ["walk", "step", "return"]:
+				if command in ["walk", "step", "return", "travel"]:
 					var mover = unit_by_id(g, e.id)
 					if mover:
 						var verb = "返回残影" if command == "return" else "移动"
+						if command == "travel": verb = g.last
 						add(g, unit_label(mover), verb, {"name": "%d 格" % e.path.size()})
 	for e in g.events:
 		if e.t not in ["hit", "heal"]:
@@ -90,6 +91,8 @@ func record(g, command, attacker, defender):
 		var target = unit_label(e.unit)
 		var origin = source
 		if e.t == "heal":
+			if e.has("source"):
+				origin = {"name": e.source, "side": -1, "art": target.art}
 			if e.has("provider_id"):
 				var provider = unit_by_id(g, e.provider_id)
 				if provider:
