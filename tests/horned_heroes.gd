@@ -99,6 +99,7 @@ func check_motion(race, side, weapon):
 	root.add_child(body)
 	body.add_child(pivot)
 	pivot.add_child(mesh)
+	weapon = preload("res://src/world/expansion_art.gd").gear(weapon)
 	var style = Motion.family(12, weapon)
 	var timing = Motion.timing(style, weapon)
 	var f = {

@@ -14,7 +14,7 @@ const MUZZLES = {28: Vector3(.19, 1., 0), 49: Vector3(.568, .713, 0), 80: Vector
 # Doors, crests and drums are sculpted facing +Z. Ballistae and turrets
 # fire along +X, which models.gd already reflects for the opposing side.
 static func firing_axis(k):
-	return k == 10 or k in MUZZLES
+	return k == 10 or preload("res://src/world/expansion_art.gd").body(k) in MUZZLES
 
 
 static func deployment_yaw(k, side):
@@ -45,13 +45,16 @@ func build(k):
 		45, 74:
 			standard(k == 74)
 		49, 51:
-			workshop(k == 49)
+			workshop(k == 49, original)
 		54:
 			lookout()
 		56:
 			grove()
 		62, 63:
-			blood(k == 62)
+			if original == 126:
+				lava_gate()
+			else:
+				blood(k == 62)
 		68:
 			idol()
 		69:
@@ -61,46 +64,52 @@ func build(k):
 		80:
 			dragonhead()
 		81:
-			glacier()
+			if original == 166:
+				nest()
+			else:
+				glacier()
 		83:
 			soul_lamp()
 		86:
 			belfry()
 	match original:
-		102:
-			for sign_x in [-1,1]:
-				for j in 4:
-					block(.27-j*.064,.78,sign_x*(.11+j*.09),.146,.055,.072,OAK,0,sign_x*.59)
-				block(.29,.83,sign_x*.082,.89,.029,.029,BRASS)
 		105:
-			for j in 6:
-				block(.14,.22+j*.096,.38,.08,.047,.052,BRASS)
+			for side in SIDES:
+				for i in 4:
+					metal((i-1.5)*.229,.426,side*.21,.17,.43,.051,IRON)
+					for h in [.28,.55]:
+						metal((i-1.5)*.229,h,side*.24,.051,.051,.04,BRASS,.785)
+				for h in [.21,.62]:
+					metal(0,h,side*.21,.91,.058,.08,STEEL)
 		106:
-			for s in [-1,1]:
-				block(0,.57,.34*s,.56,1.06,.24,IRON)
-				for n in 3:
-					block(-.2+n*.2,1.14,.34*s,.12,.14,.22,BRASS)
-		108:
-			for s in [-1,1]:
-				block(.32,.88,s*.17,.84,.16,.16,IRON)
-				block(.66,.88,s*.17,.082,.19,.19,BRASS)
+			for side in SIDES:
+				for row in 7:
+					for i in 3:
+						block(-.32+.21*i,.22+row*.114,.34*side,.208,.111,.19,BASES[(i+row)%3])
+				for i in 3:
+					metal(-.32+i*.21,1.044,.34*side,.121,.142,.221,BRASS)
+				for i in [0,2]:
+					block(-.32+.21*i,.72,.44*side,.052,.17,.015,COAL)
 		110:
-			block(0,.98,0,.94,.07,.84,IVY)
-			block(0,1.03,0,.12,.03,.46,AQUA)
-			block(0,1.03,0,.46,.03,.12,AQUA)
+			for x in SIDES:
+				for z in SIDES: post(.34*x,.28*z,.15,.86)
+				bar(Vector3(.34*x,.56,.29),Vector3(.12*x,.88,.29),.059,.067,BRASS)
+			peaked(.89,.94,.85,IVY)
+			block(0,.876,.44,.33,.22,.068,IVY)
+			block(0,.876,.481,.058,.18,.021,AQUA)
+			block(0,.876,.481,.18,.058,.021,AQUA)
 		118:
-			post(-.28,.19,0,1.08)
+			post(-.28,.24,.16,1.13,BARK)
 			for i in 2:
-				block(-.28,.76+i*.17,.18,.63,.126,.065,IVY if i else OAK,.1-i*.22)
-		126:
-			arch(0,.34,0,.39,RUBY)
+				var y = .78+i*.19
+				var sign_x = 1 if i else -1
+				block(-.18,y,.31,.61,.153,.06,IVY if i else OAK,.09-i*.19)
+				for j in SIDES:
+					block(-.18+.22*sign_x,y+.023*j,.35,.116,.028,.024,ROPE,sign_x*j*-.59)
 		142:
-			for s in [-1,1]:
-				post(.33*s,0,0,.92)
-				pennant(Vector3(.33*s,.9,0),s,.26,BRASS)
-		166:
-			for i in 8:
-				block(cos(i*PI/4)*.34,.74,sin(i*PI/4)*.34,.09,.13,.36,OAK,0,-i*PI/4)
+			for s in SIDES:
+				post(.33*s,.17,0,.92)
+				pennant(Vector3(.33*s,.9,.17),s,.26,BRASS)
 	# Round altars need an actual entrance for their facing to be readable.
 	if k in [28, 29, 54, 62, 63, 81, 83]:
 		approach(.37 if k in [28, 29, 62, 63, 81] else .33, firing_axis(k))
@@ -479,7 +488,46 @@ func wheel(x, y, z, r):
 	metal(x, y, z, .067, .067, .069, PALE, .785)
 
 
-func workshop(cannon):
+func lava_gate():
+	masonry(.93,.66,COAL)
+	for side in SIDES:
+		for j in 6:
+			block(.34*side,.21+j*.107,0,.19,.104,.31,IRON if j%2 else COAL)
+			metal(.34*side,.24+j*.107,.167,.08,.031,.025,BRASS)
+		bar(Vector3(.31*side,.85,0),Vector3(.46*side,1.19,0),.13,.13,COAL,-1.3)
+	arch(0,.81,0,.343,IRON)
+	arch(0,.81,.13,.293,RUBY)
+	jewelcut(Vector3(0,1.16,.19),.13,"ff5c13",.88)
+	var first = mark()
+	for j in 15:
+		var x = (j-7)*.034
+		var h = .22+.13*sin(1.29*j)+.126*cos(j*3.)
+		block(x,.171+h*.5,.035,.084,h,.19,"ff4e16" if j%2 else "ffb62c",.19,0,-.93,.43,.87)
+	joint("flame", first, Vector3(0,.17,0))
+
+
+func nest():
+	masonry(.78,.73,IRON)
+	for j in 3:
+		ring(.265,.196+j*.082,.167,.084,10,BASES,.23,j*.39)
+	for j in 3:
+		ring(.343+.033*j,.426+j*.057,.082,.061,13,[BARK,OAK,PINE],.19,j*.68)
+	for i in 3:
+		var angle = i*TAU/3.
+		var point = Vector3(.151*cos(angle),.49,.151*sin(angle))
+		var start = mark()
+		for j in 6:
+			var radius = [.05,.09,.103,.095,.071,.041][j]
+			ring(radius,j*.043,.079,.048,9,[MARBLE if j != 2 else PALE])
+		orient(start,point,Basis(Vector3.BACK,(i-1)*.32))
+	var glow = mark()
+	for i in 7:
+		var a = i*TAU/7.
+		jewelcut(Vector3(.31*cos(a),.644+.077*cos(a*3.),.31*sin(a)),.042,PALE,.78)
+	joint("orbit",glow,Vector3.UP*.63)
+
+
+func workshop(cannon, design):
 	masonry()
 	for i in 4:
 		var y = .23 + i * .074
@@ -493,16 +541,30 @@ func workshop(cannon):
 		for s in SIDES:
 			metal(0, .613, .156 * s, .324, .274, .113, "914c2c", .19)
 			wheel(0, .648, s * .231, .105)
-		for j in range(-3, 7):
-			var d = .237 - .009 * j + .044 * int(j in [-3, 1, 5])
-			metal(j * .079, .706, 0, .091, d, d, BRASS if j in [-3, 1, 5] else IRON)
-		block(.529, .705, 0, .028, .148, .141, COAL)
-		jewelcut(Vector3(.546, .71, 0), .082, "ff6d18", .86)
+		if design == 102:
+			metal(.047,.706,0,.76,.094,.134,OAK)
+			for s in SIDES:
+				var elbow = Vector3(.122,.71,s*.229)
+				var tip = Vector3(-.053,.715,s*.441)
+				bar(Vector3(.152,.71,0),elbow,.072,.066,PINE)
+				bar(elbow,tip,.05,.054,OAK)
+				bar(tip,Vector3(-.27,.71,0),.017,.017,ROPE)
+				metal(.167,.71,s*.129,.089,.094,.053,BRASS)
+			metal(.078,.754,0,.771,.034,.034,STEEL)
+			bar(Vector3(.416,.754,0),Vector3(.584,.754,0),.112,.114,PALE,-1.5)
+		else:
+			for z in ([-.107,.107] if design == 108 else [0.]):
+				var scale_d = .74 if design == 108 else 1.
+				for j in range(-3, 7):
+					var d = (.237 - .009 * j + .044 * int(j in [-3, 1, 5]))*scale_d
+					metal(j * .079, .706, z, .091, d, d, BRASS if j in [-3, 1, 5] else IRON)
+				block(.529, .705, z, .028, .148*scale_d, .141*scale_d, COAL)
+				jewelcut(Vector3(.546, .71, z), .082*scale_d, "ff6d18", .86)
 		metal(-.17, .862, 0, .116, .059, .089, flag)
 		joint("turret", a, Vector3(0, .709, 0))
 	else:
 		for s in SIDES:
-			for j in 8:
+			for j in (5 if design == 110 else 8):
 				metal(
 					s * .181,
 					.477 + j * .071,
@@ -948,4 +1010,4 @@ static func aim(mesh, angle, recoil):
 
 static func muzzle(mesh, angle):
 	var pivot = mesh.get_meta("parts").turret[0]
-	return mesh.to_global(pivot + Basis(Vector3.UP, angle) * (MUZZLES[mesh.get_meta("kind")] - pivot))
+	return mesh.to_global(pivot + Basis(Vector3.UP, angle) * (MUZZLES[preload("res://src/world/expansion_art.gd").body(mesh.get_meta("kind"))] - pivot))

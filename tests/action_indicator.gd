@@ -120,14 +120,75 @@ func check_player():
 	m.pick_card(0)
 	hud.mouse = m.board_c[38]
 	var arrows = guide.preview(hud)
-	check(arrows.size() == 1 and arrows[0][1] == 38, "hand to destination")
+	check(arrows.size() == 1 and arrows[0][0] == 37 and arrows[0][1] == hud.mouse, "hero to pointer")
 	m.cancel()
 	check(guide.preview(hud).is_empty(), "cancel clears preview")
 	m.pick_card(0)
 	m.play_card(38)
-	check(g.units.has(38) and guide.released == arrows, "instant play retains original hand position")
+	check(g.units.has(38) and guide.released == [[37,38,guide.TARGET]], "committed arrow follows board")
 	m.lobby()
 	check(guide.released.is_empty(), "no arrows in lobby")
+
+
+func check_shift():
+	m.start(67, 0)
+	m.wait = 0.
+	g.obstacles = []
+	var p = g.players[0]
+	p.hand = [96]
+	p.energy = 5
+	var ally = g.spawn(50,0,39)
+	m.sync()
+	m.pick_card(0)
+	hud.mouse = m.board_c[38] + Vector2(15.,-6.)
+	check(hud.indicator.preview(hud)[0].slice(0,2)==[37,hud.mouse],"continuous first aim")
+	m.play_card(38)
+	check(m.aim == [39] and m.deployment.ghost != null and 38 not in g.units,"preview and eligibility")
+	check(hud.indicator.preview(hud)[0][0]==38,"aim from courier")
+	m.play_card(39)
+	check(38 not in m.aim and 40 in m.aim and ally.z==39 and p.energy==5,"select before paying")
+	check(hud.indicator.preview(hud)[0][0]==39,"aim from ally")
+	m.cancel()
+	check(m.aim==[39] and m.card_picks.is_empty(),"undo unit")
+	m.cancel()
+	check(m.anchor==-1 and 38 in m.aim and not m.deployment.ghost,"undo cell")
+	m.cancel()
+	check(m.chosen==-1 and p.hand==[96] and p.energy==5,"cancel before spending")
+	m.pick_card(0)
+	m.play_card(38)
+	m.play_card(39)
+	m.play_card(40)
+	check(p.hand.is_empty() and p.energy==3 and m.queued_step==[39,40],"one charge and landing")
+	m.cancel()
+	m._process(1.)
+	m._process(1.)
+	check(ally.z==40 and g.steps.is_empty() and ally.acted_turn==-1 and m.queued_step.is_empty(),"step once after landing")
+	p.hand = [96]
+	m.pick_card(0)
+	m.play_card(39)
+	m.accept_picks()
+	check(p.energy==1 and ally.z==40 and g.steps.is_empty(),"skip preserves position")
+
+
+func check_stages():
+	opponent([96],4)
+	g.obstacles = []
+	var hero = g.heroes[1].z
+	var src = hero-2
+	var cell = hero-1
+	g.spawn(4,1,src)
+	m.sync()
+	m.pending_ai = ["card",0,cell,false,[src]]
+	m.revealed_card = 96
+	m.wait = 0.
+	m.advance_ai()
+	check(m.ai_stage==0 and m.revealed_card==-1,"AI aim deployment")
+	m._process(m.wait+.01)
+	check(m.ai_stage==1 and m.deployment.ghost and g.players[1].energy==4,"AI preview ability")
+	m._process(m.wait+.01)
+	check(cell in g.units and g.players[1].energy==2 and not m.deployment.ghost,"AI deploy once")
+	m._process(m.wait+.01)
+	check(m.pending_ai.size()>0 and m.pending_ai[0]=="step","AI displays move")
 
 
 func run():
@@ -143,5 +204,7 @@ func run():
 		await check_cards(fast)
 		check_units(fast)
 	check_player()
+	check_shift()
+	check_stages()
 	print("INDICATOR_OK ", checks, " ERRORS ", failures)
 	quit(int(failures > 0))

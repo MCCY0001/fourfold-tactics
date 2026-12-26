@@ -18,3 +18,7 @@ roster
 playback
 sculpts
 cards_neutral
+cards_dwarf_spirit
+cards_demon_orc
+cards_human_elf
+cards_fox_dragon

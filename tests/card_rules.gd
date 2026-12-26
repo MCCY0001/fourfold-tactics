@@ -21,7 +21,7 @@ func check_text(k):
 	var parts = text.split("**")
 	check(parts.size() % 2 == 1 and not text.is_empty(), k)
 	for i in range(1, parts.size(), 2):
-		check(parts[i].get_slice(" ", 0) in D.KEYWORDS or parts[i] in D.TIMINGS, parts[i])
+		check(parts[i].get_slice(" ", 0) in D.KEYWORDS or parts[i] in D.TIMINGS or parts[i] in D.ACTIONS, parts[i])
 	# Preview with an energy warning, selected card, gallery, redraw, AI and deck editor.
 	for spec in [[384,135,18], [304,92,15], [378,174,18], [276,125,18], [296,78,18], [865,54,18], [466,207,25]]:
 		var size = rules.fit(text, Vector2(spec[0], spec[1]), spec[2])
@@ -137,23 +137,34 @@ func check_search():
 	bar.tribe = "野兽"
 	check(bar.cards(0) == D.TRIBES["野兽"] and bar.cards(0, 1) == [7,90], "cross-class beast and deck limits")
 	bar.reset()
-	check(bar.cards(0).size() == 104, "clear unit restriction")
+	check(bar.cards(0).size() == 168, "clear unit restriction")
 	bar.free()
 
 
 func _init():
-	check(D.KEYWORDS.size() == 22, "22 automatic terms")
+	check(D.KEYWORDS.size() == 25, "25 automatic terms")
+	for k in D.LIST:
+		check(D.describes(k,"遗志") == (k in [91,125,149]), ["self loss only",k])
+	check(D.describes(125,"亡语") and D.describes(125,"被消灭时") and D.describes(96,"调位"), "keyword lookup")
+	check(D.describes(154, "残影") and not D.describes(154, "留影"), "only actual shadow creators")
+	for k in [113,114]:
+		check(D.describes(k, "被消灭时"), "soul trigger")
 	var marked = 0
 	for k in D.LIST:
 		check(D.crest(k) == D.CARDS[k].race and "专属" not in D.type_line(k), ["crest", k])
 		marked += int(D.crest(k) >= 0)
+		for word in D.ACTIONS:
+			if word in D.rule_text(k):
+				check(("**" + word + "**") in D.CARDS[k].desc, ["action", k, word])
+		if k in D.SPELLS:
+			check(("%d 格" % D.CARDS[k].r) in D.rule_text(k), ["range", k])
 	check(marked == D.LIST.size()-48 and D.crest(D.CRYSTAL) == -1 and D.crest(12) == -1, "only class cards have a crest")
 	check(D.unit_type(4) == "人类" and D.unit_type(4, true) == "幽魂", "phantom identity")
 	check(D.unit_type(12) == "" and D.BUILDINGS.all(func(k): return D.unit_type(k) == ""), "exclude heroes and buildings")
 	check(D.note_label(48, "护甲") == "护甲 2" and D.note_label(86, "怨咒") == "怨咒 2", "concrete amounts")
 	check(D.note_label(64, "汲取") == "汲取", "one shared explanation for two values")
 	check(D.CARD_KEYWORDS[48] == ["护甲"] and D.CARD_KEYWORDS[51] == ["超载", "护甲"], "armor notes")
-	check(D.TERM_GROUPS["基础能力"].size() == 11 and D.TERM_GROUPS["职业机制"].size() == 5, "categories")
+	check(D.TERM_GROUPS["基础能力"].size() == 13 and D.TERM_GROUPS["职业机制"].size() == 5, "categories")
 	check(D.TIMINGS.size() == 11 and D.TERM_GROUPS["状态效果"].size() == 8, "timing and status")
 	for word in ["结阵", "夹击", "汲取"]:
 		check(word in D.TERM_GROUPS["基础能力"], word)

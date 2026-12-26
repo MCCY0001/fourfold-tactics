@@ -110,6 +110,8 @@ func actor(u):
 	var original = u
 	if u.k in ExpansionArt.TROOPS or u.get("w",-1) in ExpansionArt.WEAPONS:
 		u = u.duplicate()
+		if u.k in ExpansionArt.TROOPS:
+			u.variant = u.k
 		u.k = ExpansionArt.body(u.k)
 		u.w = ExpansionArt.gear(u.get("w",-1))
 	joints = {}
@@ -153,8 +155,6 @@ func actor(u):
 		var figure = Sculpt.new()
 		figure.name = "Figure"
 		figure.dress(u)
-		if original.k in ExpansionArt.TROOPS:
-			ExpansionArt.dress(figure, original.k)
 		ExpansionArt.embellish_weapon(figure,original.get("w",-1))
 		model.add_child(figure)
 		model.set_meta("sculpt", figure)
@@ -641,7 +641,6 @@ func faction_piece(k, side = 0):
 			Devices.new(self,side).catapult()
 		else:
 			company(base)
-		box(.18,.75,.01*(k%11),.08,.1,.02,team,k*.013)
 		return
 	if k in DB.ARMY:
 		company(k)
@@ -671,6 +670,18 @@ func healing_spark():
 
 
 func projectile(kind, side = 0):
+	if kind==5:
+		box(0,0,0,.085,.10,.28,"994725")
+		box(0,.044,-.117,.097,.082,.10,"f1cc7e")
+		for s in [-1,1]:
+			box(.15*s,.033,0,.25,.043,.121,"b77334",s*.29)
+			box(.32*s,.06,.046,.15,.024,.095,"542818",-s*.32)
+		return make()
+	if kind==6:
+		box(0,0,0,.038,.038,.83,"966036")
+		box(0,0,-.41,.083,.064,.18,"d0e9fd",.785)
+		box(0,0,.32,.042,.095,.15,"47bf85")
+		return make()
 	if kind == 2:
 		Devices.new(self, side).rock(Vector3.ZERO)
 		return make_device()

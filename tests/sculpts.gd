@@ -170,14 +170,26 @@ func run():
 		expect(room.figure.rig_id == room.Models.ExpansionArt.body((Cards.ARMY + [88])[i]), "troop")
 		var f = room.figure
 		var k = f.rig_id
+		var real_id = (Cards.ARMY + [88])[i]
+		var source = "v%d" % real_id if real_id >= 89 else "u%d" % k
+		var meshes = f.library(source)
+		for key in meshes:
+			var label = key.get_slice(".", 1)
+			if label in ["fist", "open", "closed", "upper", "lower", "relaxed"]: continue
+			expect(f.joints.has(label) and f.joints[label].get_children().any(func(piece): return piece.mesh == meshes[key]), "source " + source + key)
+		if real_id in [90,96,149,151,152]:
+			expect(f.rig_id == 6 and not f.joints.has("grip") and f.joints.has("tail"),"four-footed creature")
+			for leg in ["hoof1_1","hoof-1_1","hoof1_-1","hoof-1_-1"]:
+				expect(f.joints.has(leg),"creature leg "+leg)
 		if f.race >= 0:
-			expect(f.joints.grip.get_child_count() == 1, "one troop prop")
-			expect(f.joints.grip.get_child(0).mesh == f.library("u%d" % k)["body.grip"], "card-specific gear")
+			expect(meshes.has("body.grip") and f.joints.grip.get_child_count() == 1 and f.joints.grip.get_child(0).visible, "one troop prop")
+			if real_id in [93, 145, 146, 150]:
+				expect(not f.joints.ammo.visible and not f.joints.string1.visible, "no floating arrows")
 			expect(f.joints.has("shield") == (k in [4, 42, 46, 78]), "shield")
 			expect(f.joints.has("tool") == (k in [47, 84]), "nail or lantern")
 			expect(f.joints.has("tail") == (k == 73), "fox tail")
 			expect(f.joints.has("second") == (k in [67, 76]), "paired weapons")
-			expect(f.joints.has("skiff") == (k == 87), "ferryman")
+			expect(f.joints.has("skiff") == (real_id in [87,120]), "ferryman")
 		for action in 3:
 			exercise(action)
 	room.free()

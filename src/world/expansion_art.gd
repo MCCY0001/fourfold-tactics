@@ -1,100 +1,36 @@
 extends RefCounted
 ## A shared skeleton keeps feet, weapons and hit anchors on the same tracks.
-## The first number selects the gait. The second builds that unit's equipment.
+## Only rig ids are shared. Each new troop is sculpted in tools/figures/expansion.mjs.
 const TROOPS = {
-	89:[31,"plume"],90:[73,"winter"],91:[32,"repair"],92:[47,"lamp"],93:[55,"thorn"],
-	94:[60,"ember"],95:[66,"tusk"],96:[73,"satchel"],97:[82,"ember"],98:[84,"lamp"],
-	107:[47,"powder"],109:[32,"medic"],111:[32,"ram"],112:[50,"anvil"],113:[84,"tusk"],
-	114:[58,"moon"],115:[87,"scroll"],117:[84,"moon"],120:[87,"lamp"],
-	121:[60,"scroll"],123:[61,"blood"],124:[61,"ember"],125:[60,"plume"],127:[60,"tusk"],
-	128:[60,"crown"],129:[66,"anvil"],130:[32,"tusk"],132:[67,"blood"],133:[66,"plume"],
-	134:[66,"horn"],135:[6,"tusk"],136:[67,"standard"],
-	137:[42,"plume"],138:[31,"standard"],139:[46,"medic"],140:[46,"crown"],141:[4,"horn"],
-	143:[6,"standard"],145:[55,"plume"],146:[58,"thorn"],148:[6,"quiver"],149:[73,"thorn"],
-	150:[55,"satchel"],151:[73,"tusk"],152:[73,"crown"],
-	153:[73,"moon"],155:[76,"plume"],157:[73,"scroll"],158:[73,"lamp"],160:[76,"moon"],
-	161:[78,"winter"],163:[78,"standard"],165:[78,"crown"],167:[82,"thunder"],168:[82,"crown"]
+	89:31,90:6,91:32,92:47,93:55,
+	94:60,95:66,96:6,97:82,98:84,
+	107:47,109:32,111:32,112:50,113:84,
+	114:58,115:87,117:84,120:87,
+	121:60,123:6,124:60,125:60,127:60,
+	128:60,129:66,130:32,132:66,133:66,
+	134:66,135:6,136:66,
+	137:42,138:31,139:46,140:46,141:4,
+	143:6,145:55,146:58,148:6,149:6,
+	150:55,151:6,152:6,
+	153:73,155:76,157:73,158:73,160:76,
+	161:6,163:78,165:6,167:82,168:82
 }
 const WEAPONS = {99:34,104:17,116:18,122:20,147:35,159:38,162:1,164:19}
 const BUILDINGS = {102:49,105:11,106:49,108:49,110:51,118:83,126:62,142:45,166:81}
-const DYES = {
-	"plume":"cc3640","winter":"b5f3ff","repair":"f49b35","lamp":"ffde65",
-	"thorn":"60b759","ember":"ff5328","tusk":"f9e5bd","satchel":"a65834",
-	"powder":"d77436","medic":"59f8c5","ram":"e3b55c","anvil":"d49a36",
-	"moon":"7ef8f9","scroll":"ecce8f","blood":"c92348","crown":"ffbb25",
-	"horn":"e4b465","standard":"f55e4e","quiver":"68ba63","thunder":"99baff"
-}
-static var finishes = {}
 
 
 static func body(k):
-	return TROOPS[k][0] if k in TROOPS else BUILDINGS.get(k,k)
+	return TROOPS.get(k, BUILDINGS.get(k, k))
 
 
 static func gear(w):
-	return WEAPONS.get(w,w)
+	return WEAPONS.get(w, w)
 
 
-static func block(parent, center, size, dye, tilt = 0.):
-	var piece = MeshInstance3D.new()
-	var shape = BoxMesh.new()
-	shape.size = size
-	piece.mesh = shape
-	if not finishes.has(dye):
-		var mat = StandardMaterial3D.new()
-		mat.albedo_color = Color(dye)
-		mat.metallic = .29
-		mat.roughness = .51
-		finishes[dye] = mat
-	piece.material_override = finishes[dye]
-	piece.position = center
-	piece.rotation.z = tilt
-	parent.add_child(piece)
-
-
-static func dress(f,k):
-	var key = TROOPS[k][1]
-	var color = DYES[key]
-	var mount = f.joints.get("skull", f)
-	var head = mount != f
-	var y = 68 if head else 190
-	if key in ["medic","satchel","scroll","lamp","powder","repair","quiver"]:
-		mount = f
-		var p = Vector3(71,135,-40)
-		block(mount,p,Vector3(44,57,38),"663e2d")
-		block(mount,p+Vector3.UP*25,Vector3(49,13,42),color)
-		block(mount,p+Vector3.RIGHT*23,Vector3(6,37,11),color)
-		if key == "medic":
-			block(mount,p+Vector3.RIGHT*23,Vector3(6,12,31),color)
-		if key in ["lamp","repair"]:
-			block(mount,p+Vector3.UP*53,Vector3(32,29,27),color)
-		if key in ["quiver","scroll","powder"]:
-			for i in 3:
-				block(mount,p+Vector3(i*12-12,48+i*6,0),Vector3(8,72,8),color,-.1*i)
-	elif key in ["standard","horn","plume"]:
-		var size = 170 if key == "standard" else 81
-		block(f,Vector3(-55,200,-43),Vector3(8,size,8),"a07648")
-		for i in 4:
-			block(f,Vector3(-65-i*14,190+size*.5-i*3,-43),Vector3(15,40-i*4,9),color)
-	elif key == "ram":
-		block(f,Vector3(0,78,107),Vector3(49,48,136),color)
-		block(f,Vector3(0,78,171),Vector3(77,68,23),"474b54")
-	else:
-		for side in [-1,1]:
-			for i in (3 if key in ["crown","thorn","thunder"] else 1):
-				block(mount,Vector3(side*(45-i*14),y+i*4,5),Vector3(13,51-i*6,17),color,-side*(.55-i*.2))
-		if key in ["crown","moon","winter"]:
-			block(mount,Vector3(0,y-14,27),Vector3(98,15,26),color)
-			block(mount,Vector3(0,y+3,35),Vector3(19,38,18),"f0fcff",.72)
-
-
-static func embellish_weapon(f,w):
+static func embellish_weapon(f, w):
 	if w not in WEAPONS or not f.joints.has("grip"):
 		return
-	var tint = {99:"b37945",104:"dceeff",116:"4ee3c9",122:"ed353b",147:"64b45f",159:"65ffff",162:"92ceff",164:"e48c44"}[w]
-	for label in (["grip","second"] if w == 159 else ["grip"]):
-		var handle = f.joints[label]
-		var bounds = handle.get_child(0).get_aabb()
-		var gem = Vector3(0,bounds.end.y*.64,0)
-		block(handle,gem,Vector3(28,19,28),tint,.3)
-		block(handle,gem-Vector3.UP*19,Vector3(19,10,19),"deb670")
+	var mesh = f.library("rack")["w%d.grip" % w]
+	f.joints.grip.get_child(0).mesh = mesh
+	if w == 159:
+		f.joints.second.get_child(0).mesh = mesh

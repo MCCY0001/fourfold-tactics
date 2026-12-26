@@ -55,4 +55,4 @@ func translate(event):
 
 func is_holding():
 	# Once held, moving the finger must never start a drag or commit a tap.
-	return active >= 0 and not subject.is_empty() and Time.get_ticks_msec() - started_ms >= HOLD_MS
+	return active >= 0 and not subject.is_empty() and not subject.has("aim") and Time.get_ticks_msec() - started_ms >= HOLD_MS

@@ -130,7 +130,7 @@ func timings():
 func _init():
 	protection()
 	timings()
-	check(D.LIST.size() == 104 and D.PRESETS == 20, "catalogue")
+	check(D.LIST.size() == 168 and D.PRESETS == 28, "catalogue")
 	for s in 8:
 		check(D.LIST.filter(func(k): return D.allowed(k, s)).size() == (63 if D.ROUTES[s].size() == 3 else 55), "race")
 	for j in D.PRESETS:
@@ -205,7 +205,7 @@ func _init():
 		if targets.is_empty():
 			continue
 		var z = targets[0]
-		var choice = g.blink_cells(g.units[z])[0] if k in [71, 75] else -1
+		var choice = g.blink_cells(g.units[z])[0] if k in [71, 75] else g.auto_choices(k,z) if g.required_picks(k,z) > 0 else -1
 		var preview = g.simulate("card", 0, z, false, choice)
 		check(p.energy == 10 and p.hand == [k], "preview mutation")
 		check(

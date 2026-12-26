@@ -1,6 +1,7 @@
 // +Z faces forward, +X is the wielder's left. Each socket is authored separately.
 // All joints use Leon sculpt units. The root node converts them to board scale.
 import fs from 'node:fs'
+import {expansion} from './expansion.mjs'
 import {infantry,gloves,lion} from './field.mjs'
 import {portrait} from './portrait.mjs'
 import {channels,targets,eyeRig,morph,mouth} from './expressions.mjs'
@@ -780,7 +781,17 @@ function weapon(k){
   rod([-65,0,0],[94,0,0],2.4,oak)
   spike([89,0,0],[114,0,0],7,silver)
   for(let s of ss)leaf([-38,0,0],[-62,10*s,0],4,jade)
- }else if(k===34||k===19){
+ }else if(k===34){
+  haft(-126,128,oak,10)
+  block([0,104,0],156,92,84,iron,8)
+  for(let s of ss){
+   block([s*62,104,0],23,99,91,bronze,5)
+   block([s*78,104,0],12,76,71,'ff7930/e',4)
+   for(let d of ss)rod([s*41,74,d*44],[-s*41,134,d*44],4,gold)
+  }
+  brooch([0,104,48],16,'ff6c0a/e')
+  return
+ }else if(k===19){
   haft(-141,110,hide,10)
   for(let y=-131;y<92;y+=17)rod([0,y,0],[0,y+5,0],11.5,y%2?bronze:gold,10)
   at([0,117,0],()=>{
@@ -807,7 +818,16 @@ function weapon(k){
    for(let y of [-32,32])block([0,y,0],37,10,33,gold,3)
    brooch([0,0,14],19,k===39?ice:gold.slice(0,6))
   })
- }else if(k===36||k===18){
+ }else if(k===36){
+  haft(-81,42,hide,9)
+  loft([[34,24],[79,35],[146,31],[191,29],[235,.1]].map(([y,w])=>[[-w,y,0],[0,y,11],[w,y,0],[0,y,-11]]),[iron,steel,steel,iron])
+  for(const s of ss){
+   pipe([[0,33,0],[s*57,50,0],[s*69,82,0]],[16,12,1],iron)
+   pipe([[0,43,s*11],[s*10,113,s*9],[-s*9,161,s*9],[0,219,0]],[5,4,3,1],'ff6416/e')
+  }
+  brooch([0,38,14],17,'ff5b0a/e',gold)
+  return
+ }else if(k===18){
   haft(-118,126,iron,8)
   let arc=[]
   for(let j=0;j<=20;j++){
@@ -1340,12 +1360,18 @@ function windShape(id,r,k){
 const destination='build/sculpts/'
 fs.mkdirSync(destination,{recursive:true})
 const linear=v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4
+// Parse the same rig ids used for gait, aiming, and hit reactions at runtime.
+const table=key=>Object.fromEntries([...fs.readFileSync('src/world/expansion_art.gd','utf8')
+ .split('const '+key+' = {')[1].split('}')[0].matchAll(/(\d+):\s*(\d+)/g)].map(m=>[+m[1],+m[2]]))
+const variants=table('TROOPS')
 function pack(name,build){
+ if(process.argv.includes('--expansion')&&name[0]!=='v'&&!['rack','weapons'].includes(name))return
+ const source=name[0]==='v'?variants[+name.slice(1)]:+name.slice(1)
  if(process.argv.includes('--sample')&&!['h0','h1','h2','weapons'].includes(name))return
  const chunks=[],meta=[]
  function flush(prefix=''){
   const groups=new Map(),moving=[]
-  const race=name[0]==='h'?+name.slice(1):role[+name.slice(1)]
+  const race=name[0]==='h'?+name.slice(1):role[source]
   if(race!==undefined)proportions(pieces,race)
   for(const p of pieces.splice(0)){
    if(name[0]==='h'&&p.name==='body.skull'){
@@ -1377,7 +1403,7 @@ function pack(name,build){
      colors.push(...rgb.map((c,k)=>linear(c*min(1,q+(1-q)*[.01,.015,.15][k]))),1)
     }
    }
-   const bend=windShape(id,race,name[0]==='u'?+name.slice(1):0)
+   const bend=windShape(id,race,'uv'.includes(name[0])?source:0)
    const keys=id==='body.expression'?channels:id==='body.relaxed'?['Clench','Point','Spread']:bend?['SwayLeft','SwayRight']:[]
    meta.push([id.replace('weapon.',prefix+'.'),pos.length/3,keys])
    for(const [k] of keys.entries()){
@@ -1411,3 +1437,5 @@ for(let r=0;r<8;r++)pack('h'+r,flush=>{
 for(let [id,r] of Object.entries(role))pack('u'+id,flush=>{actor(r,+id);flush()})
 for(let k of [6,7,32,50,61,82,88])pack('u'+k,flush=>{special(k);flush()})
 
+expansion({pack,variants,rack:table('WEAPONS'),actor,special,weapon,role,part,
+ sphere,spike,ring,brooch,leaf,feather,haft,axeBlade,tint,scale,specs})

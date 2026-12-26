@@ -51,9 +51,9 @@ func inspect_library(hud):
 	var visible_words = []
 	for row in hud.D.TERM_GROUPS.values():
 		visible_words.append_array(row)
-	expect(visible_words.size() == library.matches.size() and visible_words.size() == 35, "one primary group per word")
+	expect(visible_words.size() == library.matches.size() and visible_words.size() == 38, "one primary group per word")
 	expect(library.word_groups["圣盾"] == "状态效果" and library.word_groups["残影"] == "职业机制", "state and profession")
-	expect(library.related["行动时"].is_empty() == (game.DB.PRESETS < 26), "no invented action bonuses")
+	expect(library.related["行动时"] == [142,143], "no invented action bonuses")
 	expect(88 in library.related["己方回合结束时"], "phantom expires at end")
 	expect(library.related["被消灭时"].has(91) and library.related["被消灭时"].has(92) and library.related["被消灭时"].size() >= 6, "destruction and soul collectors")
 	expect("机械" not in visible_words and "幻魂" not in visible_words, "units separate from keywords")
@@ -64,7 +64,7 @@ func inspect_library(hud):
 		var seen = library.visible_examples()
 		while library.select("next_examples"):
 			seen.append_array(library.visible_examples())
-		expect((not cards.is_empty() or word == "行动时") and seen == cards, "all related cards reachable: " + word)
+		expect((not cards.is_empty()) and seen == cards, "all related cards reachable: " + word)
 		var sample = library.EXAMPLES[word]
 		expect(hud.bold.get_string_size(sample, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x <= 785, "example fits: " + word)
 		expect(hud.rules.lines(library.meaning(word), 785, 28).size() <= 3, "definition fits: " + word)
@@ -80,10 +80,10 @@ func inspect_library(hud):
 	expect(hud.active_filter() == library.search, "touch opens dictionary")
 	library.search.text = "回影"
 	library.search.text_changed.emit(library.search.text)
-	expect(library.term == "残影" and library.examples().size() == 3 and 75 not in library.examples(), "return alias")
+	expect(library.term == "残影" and library.examples().size() == 4 and 153 in library.examples() and 75 not in library.examples(), "return alias")
 	library.search.text = "留影"
 	library.search.text_changed.emit(library.search.text)
-	expect(library.term == "残影" and 75 in library.examples(), "leave alias")
+	expect(library.term == "残影" and 75 in library.examples() and 153 in library.examples() and 154 not in library.examples(), "leave alias")
 	hud.buttons = {"example_72": box}
 	tap(pos)
 	expect(library.detail == 72, "open related card")
@@ -122,6 +122,18 @@ func inspect_library(hud):
 	hud.buttons = {"tribe_机械": box}
 	tap(pos)
 	expect(library.page == library.UNITS and library.tribe == "机械", "unit list")
+	for tribe in game.DB.TRIBES:
+		library.select("tribe_" + tribe)
+		var displayed = library.visible_units()
+		while library.select("next_units"):
+			var page = library.visible_units()
+			expect(page.size() <= library.UNITS_PER_PAGE, "unit page fits")
+			library.select("example_" + str(page[0]))
+			library.back()
+			expect(library.visible_units() == page, "unit detail preserves page")
+			displayed.append_array(page)
+		expect(displayed == game.DB.TRIBES[tribe] + game.DB.UNIT_LINKS.get(tribe,[]), "all category cards reachable")
+	library.select("tribe_机械")
 	hud.buttons = {"example_50": box}
 	tap(pos)
 	expect(library.detail == 50, "inspect unit")
@@ -245,7 +257,7 @@ func run():
 	hud.mouse = game.drag_position
 	var guide = hud.indicator
 	var drag_arrows = guide.preview(hud)
-	expect(drag_arrows.size() == 1 and drag_arrows[0][1] == 38, "touch arrow follows drop cell")
+	expect(drag_arrows.size() == 1 and drag_arrows[0][1] == game.drag_position, "touch arrow follows pointer")
 	finger(game.board_c[38], false, 0, true)
 	expect(not game.dragging and p.energy == 10 and not game.g.units.has(38), "interrupted touch")
 	expect(guide.preview(hud).is_empty() and guide.released.is_empty(), "interrupted touch clears arrow")
@@ -253,7 +265,7 @@ func run():
 	drag(game.board_c[38])
 	finger(game.board_c[38], false)
 	expect(game.g.units.has(38) and p.energy == 7 and p.hand.size() == 2, "single drag summon")
-	expect(guide.released == drag_arrows, "drop fades original arrow without delaying summon")
+	expect(guide.released == [[game.g.heroes[0].z,38,guide.TARGET]], "drop fades original arrow without delaying summon")
 	game._process(.6)
 	tap(hud.card_rect(1).get_center())
 	var origin = game.board_c[37]
@@ -325,6 +337,25 @@ func run():
 	hud.buttons = {"next": Rect2(1270, 765, 304, 106)}
 	tap(Vector2(1340, 820))
 	expect(game.g.side == 1, "end turn")
+	game.start(123,0)
+	game.wait = 0.
+	game.g.obstacles = []
+	game.g.players[0].hand = [96]
+	game.g.players[0].energy = 5
+	var friend = game.g.spawn(4,0,39)
+	game.sync()
+	hud.buttons = {}
+	game.pick_card(0)
+	tap(game.board_c[38])
+	expect(game.anchor == 38 and game.aim == [39], "touch pins summon")
+	tap(game.board_c[39])
+	finger(game.board_c[31],true)
+	drag(game.board_c[40])
+	expect(game.g.players[0].energy==5 and friend.z==39,"touch aim has no side effects")
+	finger(game.board_c[40],false)
+	game._process(1.)
+	game._process(1.)
+	expect(friend.z==40 and game.g.players[0].energy==3,"touch-up commits once at final point")
 	inspect_lists(hud)
 	print("TOUCH ", count, " ERRORS ", failures)
 	quit(int(failures > 0))

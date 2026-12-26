@@ -68,7 +68,7 @@ func record(g, command, attacker, defender):
 				var verb = "建造" if e.k in D.BUILDINGS else "部署"
 				if e.k in D.WEAPONS:
 					verb = "装备"
-				elif command == "step":
+				elif command == "step" or (e.k == 4 and e.has("id") and e.z in g.units and g.units[e.z].phantom):
 					card.name = "幻魂"
 				add(g, hero, verb, card)
 				source = card

@@ -29,6 +29,7 @@ var enhanced = false
 var special_shots = {}
 var blood_target = -1
 var card_picks = []
+var attack_payment = -1
 var anchor = -1
 var focus_path = {}
 var marks = []
@@ -60,6 +61,9 @@ var pressed = -1
 var history = preload("res://src/ui/battle_log.gd").new()
 var n_ai = 0
 var pending_ai = []
+var ai_stage = 0
+var queued_step = []
+var bonus_actor = -1
 var revealed_card = -1
 var ground_fx = ShaderMaterial.new()
 var mark_pixels = Image.create(9, 9, false, Image.FORMAT_RGBA8)
@@ -621,8 +625,8 @@ func start(number = 0, theme_id = -1, opening = false, starter = -1):
 func enhancement():
 	if chosen >= 0 and chosen < g.players[0].hand.size():
 		var k = g.players[0].hand[chosen]
-		if k in [59, 60, 64]:
-			return "血契 · 支付 %d 生命" % (3 if k == 64 else 2)
+		if k in [59,60,64,121,122]:
+			return "血契 · 支付 %d 生命" % g.blood_price(k)
 	if focused in g.units and g.units[focused].s == 0:
 		return g.alt_name(g.units[focused])
 	return ""
@@ -630,39 +634,103 @@ func enhancement():
 
 func bonus_origin(z):
 	var info = g.steps[z]
+	if bonus_actor >= 0 and info.size() > 2 and info[2] is Dictionary and bonus_actor in info[2]:
+		return bonus_actor
 	if info.size() > 2 and info[2] is Dictionary and info[2].has(focused):
 		return focused
 	return info[0]
 
 
-func play_card(z):
+func bonus_sources():
+	var sources = []
+	for info in g.steps.values():
+		if info[0] >= 0 and info[0] not in sources:
+			sources.append(info[0])
+		if info.size() > 2 and info[2] is Dictionary:
+			for source in info[2]:
+				if source not in sources:
+					sources.append(source)
+	return sources
+
+
+func bonus_targets():
+	var sources = bonus_sources()
+	if sources.size() <= 1:
+		return g.steps.keys()
+	if bonus_actor < 0:
+		return []
+	return g.steps.keys().filter(func(n):
+		var info = g.steps[n]
+		return info[0] == bonus_actor or (info.size() > 2 and info[2] is Dictionary and bonus_actor in info[2]))
+
+
+func update_picks(k):
+	mark_key = []
+	if k in [71,75]:
+		aim = g.blink_cells(g.units[anchor])
+	elif k in [96,141] and not card_picks.is_empty():
+		aim = g.shift_targets(k,anchor,card_picks[0])
+	else:
+		aim = g.options_for(k,anchor,card_picks)
+
+
+func back_pick():
+	if chosen < 0 or anchor < 0:
+		return
 	var k = g.players[0].hand[chosen]
-	if k in [59,60,64] and not enhanced and g.heroes[0].hp > (3 if k==64 else 2):
+	if not card_picks.is_empty():
+		card_picks.pop_back()
+		update_picks(k)
+	else:
+		deployment.clear()
+		anchor = -1
+		aim = g.targets(k,0)
+		mark_key = []
+
+
+func accept_picks():
+	var k = g.players[0].hand[chosen]
+	if k in [71,75]:
+		return
+	# Skipping an optional pair abandons the entire pair, including its cost.
+	var picks = [] if k in [96,141,127] else card_picks.duplicate()
+	if g.choices_valid(k,anchor,picks):
+		command("card",chosen,anchor,enhanced,picks)
+
+
+func play_card(z):
+	if chosen < 0 or z not in aim or wait > 0:
+		return
+	var k = g.players[0].hand[chosen]
+	if k in [59,60,64,121,122] and not enhanced and g.heroes[0].hp > g.blood_price(k):
 		blood_target = z
 		hud.dismiss_preview()
 		return
-	if k >= 89:
-		if anchor < 0:
-			anchor = z
-			card_picks = []
-		elif z in aim:
-			card_picks.append(z)
-		else:
+	if anchor < 0:
+		if k < 89 and k not in [47,71,75]:
+			command("card",chosen,z,enhanced)
 			return
-		aim = g.options_for(k,anchor,card_picks)
-		mark_key = []
-		deployment.clear()
-		if aim.is_empty():
-			command("card",chosen,anchor,enhanced,card_picks.duplicate())
-		return
-	if anchor >= 0:
-		command("card", chosen, anchor, enhanced, z)
-	elif k in [71, 75] or (k == 47 and g.repairs(z).size() > 1):
 		anchor = z
-		aim = g.blink_cells(g.units[z]) if k != 47 else g.repairs(z)
-		mark_key = []
+	elif k in [71,75]:
+		command("card",chosen,anchor,enhanced,z)
+		return
+	elif k in [96,141] and not card_picks.is_empty():
+		var source = card_picks[0]
+		if z not in g.shift_targets(k,anchor,source):
+			back_pick()
+			return
+		# Commit only after the destination is known. Let landing finish first.
+		command("card",chosen,anchor,enhanced,[source])
+		if chosen < 0 and z in g.steps and g.steps[z][0] == source:
+			queued_step = [source,z]
+		return
 	else:
-		command("card", chosen, z, enhanced)
+		card_picks.append(z)
+	update_picks(k)
+	if aim.is_empty():
+		command("card",chosen,anchor,enhanced,card_picks.duplicate())
+	else:
+		deployment.pin(self,k,anchor,0)
 
 
 func clear_focus():
@@ -672,6 +740,7 @@ func clear_focus():
 	special_shots.clear()
 	blood_target = -1
 	card_picks = []
+	attack_payment = -1
 	anchor = -1
 	casting = ""
 	chosen = -1
@@ -696,12 +765,12 @@ func select_unit(z):
 
 func refresh_attacks(u):
 	marks = g.strikes(u)
-	approaches = g.attack_approaches(u, focus_path, marks, enhanced)
+	approaches = g.attack_approaches(u, focus_path, marks, enhanced,attack_payment)
 	special_shots.clear()
 	if not enhanced and g.alt_name(u) != "":
 		# Preserve the normal attack at the center of each target. Each extra
 		# button has a legal path of its own (moving may lose workshop range).
-		var alternate = g.attack_approaches(u, focus_path, marks, true)
+		var alternate = g.attack_approaches(u, focus_path, marks, true,attack_payment)
 		for z in marks:
 			alternate[z] = u.z
 		for z in alternate:
@@ -735,6 +804,8 @@ func crystal_selected():
 
 
 func pick_card(i):
+	if not g.steps.is_empty() or anchor >= 0:
+		return
 	feedback.settle()
 	clear_focus()
 	if i < 0 or i >= g.players[0].hand.size():
@@ -752,6 +823,9 @@ var retired = []
 
 func clear_objects():
 	sound.reset()
+	queued_step.clear()
+	bonus_actor = -1
+	ai_stage = 0
 	pending_ai = []
 	revealed_card = -1
 	hud.indicator.clear()
@@ -776,6 +850,11 @@ func board_scale():
 
 
 func sync(keep = -1):
+	for z in mechanisms.keys():
+		var saved = mechanisms[z]
+		if z not in g.traps or saved.get_meta("k")!=g.traps[z].k or saved.get_meta("side",-1)!=g.traps[z].s:
+			saved.queue_free()
+			mechanisms.erase(z)
 	for z in g.traps:
 		if z not in mechanisms:
 			var t = g.traps[z]
@@ -784,6 +863,7 @@ func sync(keep = -1):
 			mesh.position = point(z) - Vector3(0, 0, .16)
 			mesh.scale = Vector3.ONE * spacing.x * .92
 			mesh.set_meta("k", t.k)
+			mesh.set_meta("side", t.s)
 			mechanisms[z] = mesh
 	for u in g.units.values():
 		if u.id == keep and bodies.has(keep):
@@ -818,6 +898,7 @@ func sync(keep = -1):
 func advance_ai():
 	var arrow_time = .3 if haste else .4
 	if pending_ai.is_empty():
+		ai_stage = 0
 		n_ai += 1
 		pending_ai = g.choose() if n_ai <= 55 else ["end", -1, -1]
 		if pending_ai[0] == "card":
@@ -831,6 +912,15 @@ func advance_ai():
 		var needs_target = revealed_card != DB.CRYSTAL
 		revealed_card = -1
 		if needs_target:
+			wait = arrow_time
+			return
+	if pending_ai[0] == "card" and pending_ai.size() > 4:
+		var k = g.players[1].hand[pending_ai[1]]
+		var picks = g.selected_cells(pending_ai[4])
+		if ai_stage < picks.size():
+			if ai_stage == 0:
+				deployment.pin(self,k,pending_ai[2],1)
+			ai_stage += 1
 			wait = arrow_time
 			return
 	var cmd = pending_ai
@@ -854,6 +944,7 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 			command("end")
 			return
 		return
+	bonus_actor = -1
 	if local:
 		hud.indicator.release(arrows, tick)
 	if g.pending_magic.is_empty():
@@ -861,6 +952,9 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 	clear_focus()
 	var speed = 0.46 if haste else 1.0
 	wait = (0.21 if local else 0.48) * speed
+	if t=="end" and g.winner>=0:
+		play_events(t,before,speed)
+		return
 	if t == "end":
 		touch.reset()
 		feedback.start_turn(self, previous_size)
@@ -882,6 +976,8 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 	if t == "card" and previous_size == 1 and g.players[g.side].hand.is_empty():
 		sound.announce("emptyHand", g.side, maxf(.28, wait), 0)
 	if g.winner >= 0:
+		return
+	if local and not g.steps.is_empty():
 		return
 	if local and t != "end":
 		var sel = z if t == "walk" or t == "card" else a
@@ -909,11 +1005,11 @@ func special_attack(z):
 
 func attack_target(z):
 	if z not in approaches:
-		command("hit", focused, z, enhanced)
+		command("hit", focused, z, enhanced, attack_payment)
 		return
 	var origin = focused
 	var dest = approaches[z]
-	var plan = {"from": dest, "to": z, "actor": g.units[origin].id, "target": g.units[z].id, "plus": enhanced}
+	var plan = {"from": dest, "to": z, "actor": g.units[origin].id, "target": g.units[z].id, "plus": enhanced, "payment": attack_payment}
 	command("walk", origin, dest)
 	if can_finish_attack(plan):
 		queued_hit = plan
@@ -933,7 +1029,10 @@ func finish_approach():
 	var plan = queued_hit
 	queued_hit = {}
 	if can_finish_attack(plan):
-		command("hit", plan.from, plan.to, plan.plus)
+		var unit = g.units[plan.from]
+		var pay = plan.get("payment",-1)
+		if pay>=0 and unit.k==111: pay = plan.from
+		if g.valid_attack_choice(unit,pay): command("hit", plan.from, plan.to, plan.plus,pay)
 
 
 func _process(delta):
@@ -990,6 +1089,11 @@ func _process(delta):
 	wait = maxf(0.0, wait - wait_delta)
 	if was_waiting and wait == 0. and g.winner >= 0:
 		sound.fx("victory" if g.winner == 0 else "defeat")
+	if wait <= 0 and not queued_step.is_empty():
+		var move = queued_step
+		queued_step = []
+		if move[1] in g.steps:
+			command("step",move[0],move[1])
 	if wait <= 0 and not queued_hit.is_empty():
 		finish_approach()
 	while floats.size() > 0 and tick - floats[0].time > 0.87:
@@ -1041,10 +1145,17 @@ func cancel():
 		confirm = false
 	elif battle_settings:
 		battle_settings = false
+	elif not queued_step.is_empty():
+		return
+	elif anchor >= 0:
+		back_pick()
 	elif casting != "" or chosen >= 0 or dragging:
 		clear_focus()
-	elif g.side == 0 and not g.steps.is_empty():
-		g.steps.clear()
+	elif g.side == 0 and not g.steps.is_empty() and queued_step.is_empty() and wait <= 0:
+		if bonus_actor >= 0:
+			bonus_actor = -1
+		else:
+			g.steps.clear()
 	elif focused >= 0:
 		clear_focus()
 	elif screen == "battle":
@@ -1160,6 +1271,24 @@ func touch_input(event):
 			get_viewport().push_input(tap, true)
 			get_viewport().push_input(pointer, true)
 		return
+	# Board targeting is committed on touch-up, allowing the tip to track a swipe.
+	if can_inspect() and g.side == 0 and wait <= 0 and not dragging and pressed < 0 and (chosen >= 0 or casting != "" or not g.steps.is_empty()):
+		if pointer is InputEventMouseButton and pointer.pressed and hud.button_at(pointer.position) == "" and hud.card_at(pointer.position) < 0 and not hud.over_panel(pointer.position):
+			touch.subject = hud.subject_at(pointer.position)
+			if touch.subject.is_empty():
+				touch.subject = {"aim":true}
+			touch.actionable = true
+			return
+		if not subject.is_empty() and not subject.has("i") and actionable:
+			if pointer is InputEventMouseMotion and not held_long and pointer.position.distance_to(touch.origin) > touch.SLOP:
+				touch.subject = {"aim":true}
+			if pointer is InputEventMouseButton and not held_long:
+				var tap = pointer.duplicate()
+				tap.pressed = true
+				tap.button_mask = MOUSE_BUTTON_MASK_LEFT
+				get_viewport().push_input(tap,true)
+				get_viewport().push_input(pointer,true)
+			return
 	if pointer is InputEventMouseButton and pointer.pressed and can_inspect():
 		touch.subject = hud.subject_at(pointer.position)
 		if not touch.subject.is_empty():
@@ -1178,6 +1307,8 @@ func touch_input(event):
 			# Crossing the threshold commits to dragging a card, or cancels a board press.
 			touch.subject = {}
 			if not subject.has("i"):
+				return
+			if anchor >= 0 or not g.steps.is_empty():
 				return
 			pick_card(subject.i)
 			pressed = chosen
@@ -1380,6 +1511,8 @@ func _input(e):
 			grid_level = (grid_level + 1) % 3
 			save_options()
 		elif not confirm and screen == "battle" and g.winner < 0 and g.side == 0 and wait <= 0:
+			if not g.steps.is_empty() or anchor >= 0:
+				return
 			if e.keycode == KEY_E and enhancement() != "":
 				toggle_enhancement()
 			elif e.keycode == KEY_R and focused in g.units and g.can_return(g.units[focused]):
@@ -1493,11 +1626,34 @@ func _input(e):
 			sound.fx(["leaves", "ice", "flame", "mist"][scenery], -4.)
 		return
 	feedback.settle()
+	if not g.steps.is_empty():
+		var cell_id = action_cell(pos)
+		if action == "skip":
+			g.steps.clear()
+			bonus_actor = -1
+		elif cell_id in bonus_targets():
+			command("step",bonus_origin(cell_id),cell_id)
+		elif cell_id in bonus_sources():
+			bonus_actor = cell_id
+		return
+	if anchor >= 0:
+		if action == "accept_picks":
+			accept_picks()
+		elif action == "back_pick":
+			back_pick()
+		elif action == "abort":
+			clear_focus()
+		else:
+			play_card(action_cell(pos))
+		return
 	if action.begins_with("special_"):
 		special_attack(int(action.trim_prefix("special_")))
 		return
-	if action == "accept_picks" and chosen >= 0 and anchor >= 0:
-		command("card",chosen,anchor,enhanced,card_picks.duplicate())
+	if action.begins_with("attack_pay_") and focused in g.units:
+		var n = int(action.trim_prefix("attack_pay_"))
+		attack_payment = -1 if attack_payment==n else n
+		refresh_attacks(g.units[focused])
+		mark_key = []
 		return
 	if action == "abort":
 		cancel()
@@ -1507,9 +1663,6 @@ func _input(e):
 		return
 	if action == "rewind":
 		command("return", focused)
-		return
-	if action == "skip":
-		g.steps.clear()
 		return
 	if action == "skill":
 		prepare_skill()
@@ -1538,8 +1691,6 @@ func _input(e):
 			play_card(z)
 		else:
 			clear_focus()
-	elif z in g.steps:
-		command("step", bonus_origin(z), z)
 	elif z in marks:
 		attack_target(z)
 	elif z in focus_path:
@@ -1583,7 +1734,7 @@ func prepare_strike(e, unit, rate):
 	var w = Motion.ARMAMENT.get(k, Model.ExpansionArt.gear(unit.w))
 	var style = Motion.family(k, w)
 	var siege = style == "siege"
-	var ranged = siege or (e.r > 1 and style != "lance")
+	var ranged = siege or (e.r > 1 and (style != "lance" or unit.k==148))
 	var beats = Motion.timing(style, w)
 	# Make the ballista wind-up readable before the string releases.
 	var aim_time = .34 if k == 10 else (.31 if siege else beats.x)
@@ -1627,6 +1778,8 @@ func prepare_strike(e, unit, rate):
 			kind = 4
 		elif k == 49:
 			kind = 2
+		if unit.k==145: kind=5
+		if unit.k==93: kind=6
 		var bolt = model.projectile(kind, unit.s)
 		world.add_child(bolt)
 		bolt.visible = false
@@ -1694,7 +1847,7 @@ func finish_spell():
 	feedback.update_resources(self, resources)
 	wait = .24 * shot_speed
 	play_events("arrival", {}, shot_speed, skip)
-	if g.side == 0 and g.winner < 0:
+	if g.side == 0 and g.winner < 0 and g.steps.is_empty():
 		select_unit(cast.z if cast.z in g.units and g.units[cast.z].s == 0 else g.heroes[0].z)
 
 
@@ -1837,6 +1990,13 @@ func play_events(t, attacker, rate, skip = 0):
 		keep = attacker.id
 		if attacker.w >= 0:
 			held[keep] = attacker
+	var triggered = {}
+	for event in g.events.slice(skip):
+		if event.t=="walk" and event.has("triggered"):
+			var dest = event.path.back()
+			if dest in mechanisms:
+				triggered[dest] = mechanisms[dest]
+				mechanisms.erase(dest)
 	sync(keep)
 	for i in range(skip, g.events.size()):
 		var e = g.events[i]
@@ -1862,6 +2022,7 @@ func play_events(t, attacker, rate, skip = 0):
 				var mover = bodies.get(e.id)
 				if mover == null:
 					continue
+				if e.get("blink",false): teleport = 71
 				if teleport in SpellFX.TELEPORT:
 					hit_at = SpellFX.duration(teleport) * rate
 					SpellFX.transit(self, teleport, mover, dest, hit_at)
@@ -1895,9 +2056,9 @@ func play_events(t, attacker, rate, skip = 0):
 					mesh.position.y = 0.
 				wait = maxf(wait, start_at + length + .012 * rate)
 				hit_at = start_at + itinerary.get("arrival", length)
-				if dest in mechanisms and dest not in g.traps:
-					var obj = mechanisms[dest]
-					mechanisms.erase(dest)
+				if dest in triggered:
+					var obj = triggered[dest]
+					triggered.erase(dest)
 					retired.append(obj)
 					enqueue(
 						"trigger", obj, hit_at, .274 * rate, {"trap": obj.get_meta("k"), "base": obj.scale}

@@ -355,6 +355,9 @@ func exercise():
 	await press("prev")
 	await press("modes")
 	await press("game0")
+	# The third class preset can leave the selected starter on page two.
+	if m.hud.page_start >= 6:
+		await press("earlier")
 	await press("pick2")
 	expect(m.deck == 2, "deck selection")
 	expect(m.layout == 1, "blitz kept classic size")

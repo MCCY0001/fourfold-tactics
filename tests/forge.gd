@@ -202,7 +202,10 @@ func weapons():
 			var contact = m.tick + f.contact
 			check(m.cues.any(func(c): return c.event.has("strike") and c.hold > 0.), "strike hold " + str(k))
 			check(f.style != "tower" and f.kind == "swing", "motion family " + str(k))
-			if k in [5, 55, 58, 1, 35, 20]:
+			if k in [93,145]:
+				var projectile = m.films[1]
+				check(projectile.type == (6 if k==93 else 5), "javelin and falcon")
+			elif k in [5, 55, 58, 1, 35, 20]:
 				var shot = m.films[1]
 				check(
 					shot.type == (3 if k == 20 else 0) and (shot.arc < .08) == (k == 20), "flight " + str(k)
@@ -385,7 +388,7 @@ func check_weapon_break():
 		var body = m.bodies[hero.id]
 		var rig = body.get_child(0).get_child(0).get_meta("sculpt")
 		var reaction = m.films.filter(func(f): return f.kind == "disarm")[0]
-		check(reaction.parts.size() == m.WeaponBreak.PIECES * (2 if weapon in rig.TWIN else 1), "shards")
+		check(reaction.parts.size() == m.WeaponBreak.PIECES * (2 if m.Model.ExpansionArt.gear(weapon) in rig.TWIN else 1), "shards")
 		check(rig.relaxed[1] and rig.relaxed[-1] and rig.hitting and not rig.joints.has("grip"), "release")
 		m._process(.48 * rate)
 		var first = rig.joints.skull.rotation.y

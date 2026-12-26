@@ -205,7 +205,7 @@ static func draw(h):
 			arc_charge(h, foot, r, t * (1.58 if armed else 1.))
 			if armed:
 				Magic.oval(h, foot, r * .414, .46, BLUE, .96, -t)
-		elif armed and u.k in [80, 82]:
+		elif armed and (u.k in [80,82,163] or u.w==164):
 			for i in 4:
 				var a = fposmod(t * 1.52 + .25 * i, 1.)
 				for s in SIGNS:

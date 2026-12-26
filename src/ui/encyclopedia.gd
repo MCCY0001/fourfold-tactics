@@ -19,6 +19,9 @@ const SOURCES = {
 	"击退": "龙裔族", "余魂": "幽魂族", "怨咒": "幽魂族"
 }
 const EXAMPLES = {
+	"遗志": "灰庭哨卫被消灭时，对四邻敌方士兵各造成 2 点伤害。",
+	"调位": "山道信使先选相邻己方士兵，再选该士兵能免费走到的空格。",
+	"献祭": "深井刑官献祭灰庭哨卫时，先结算哨卫的遗志。",
 	"入场": "岩钉工兵只在部署时修复建筑，走到建筑旁不会再次修复。",
 	"主动移动时": "千面剑客自己走开会留下残影，被敌人推开则不会。",
 	"攻击时": "雷鸣锤在这次攻击中就会给目标施加迟缓。",
@@ -27,8 +30,8 @@ const EXAMPLES = {
 	"受伤前": "相邻友军将受 2 点伤害，归魂灯可用余魂全部挡下。",
 	"受伤后": "圣盾挡下全部伤害时，血斧斗士不会获得狂怒。",
 	"被消灭时": "己方士兵被消灭时，附近的守墓人可以收集余魂。",
-	"行动时": "先走 2 格再普攻，只在走格时触发一次。",
-	"己方回合结束时": "黄昏挽歌召唤的幻魂在下个己方回合结束时消散。",
+	"行动时": "行军旗台旁的人类先移动再攻击，只有移动时获得护甲。",
+	"己方回合结束时": "留 2 点能量，护巢龙崽和鸣雷翼龙能各触发一次。",
 	"己方回合开始时": "刚造好的金矿要等到下个己方回合才提供能量。",
 	"瞬移": "闪现可以越过石墙，英雄的行动点不变。",
 	"击退": "目标背后已有单位时，龙翼风暴只能造成伤害。",
@@ -43,7 +46,7 @@ const EXAMPLES = {
 	"结阵": "执旗卫身边只有友方建筑时，无法结阵。",
 	"圣盾": "受到 5 点伤害，圣盾挡下全部 5 点，护甲和生命都保留。",
 	"护甲": "护甲 2 先挡 1 点，还剩 1 点。再受 3 点伤害时掉 2 点生命。",
-	"超载": "拆塔只差 2 点伤害时，可以选择超载。",
+	"超载": "城垛重弩在蒸汽工坊旁超载一击后，仍可普通射击一次。",
 	"标记": "弓箭手原本造成 2 点伤害，命中标记目标时造成 4 点。",
 	"游射": "林间斥候射击后可退后 1 格，给友军让路。",
 	"血契": "英雄只剩 2 点生命时，无法选择血契 2。",
@@ -87,6 +90,8 @@ var page = CARDS
 var lesson = 0
 var group = "基础能力"
 var term = "永久"
+const UNITS_PER_PAGE = 8
+var unit_start = 0
 var tribe = "人类"
 var from_search = false
 var detail = -1
@@ -189,12 +194,18 @@ func select(id):
 		offset += PAGE_SIZE
 	elif id == "prev_examples" and offset > 0:
 		offset -= PAGE_SIZE
+	elif id == "next_units" and unit_start + UNITS_PER_PAGE < unit_list().size():
+		unit_start += UNITS_PER_PAGE
+	elif id == "prev_units" and unit_start >= UNITS_PER_PAGE:
+		unit_start -= UNITS_PER_PAGE
 	elif id == "lookup_unit":
+		unit_start = 0
 		tribe = unit_lookup()
 		from_search = true
 		page = UNITS
 		detail = -1
 	elif id.begins_with("tribe_"):
+		unit_start = 0
 		tribe = id.trim_prefix("tribe_")
 		detail = -1
 	elif id.begins_with("example_"):
@@ -285,17 +296,6 @@ func dictionary(h):
 	h.paragraph(meaning(term), 722, 285, 785, 28, h.CREAM)
 	h.txt(EXAMPLES[term], 722, 391, 22, h.BLUE)
 	var total = examples().size()
-	if term == "行动时" and total == 0:
-		Metal.trim_line(h, 461, 719, 790, h.EDGE)
-		h.txt("触发示例", 722, 524, 25, h.GOLD)
-		h.txt("回合开始，尚未行动", 722, 584, 24, h.CREAM)
-		h.txt("不触发", 1256, 584, 24, h.MUTED)
-		h.txt("第一次走格、普攻或用英雄技能", 722, 645, 24, h.CREAM)
-		h.txt("触发一次", 1256, 645, 24, h.GOLD)
-		h.txt("同一角色本回合再次行动", 722, 706, 24, h.CREAM)
-		h.txt("不再触发", 1256, 706, 24, h.MUTED)
-		h.txt("当前卡池没有直接使用此时机的牌。", 722, 797, 21, h.MUTED)
-		return
 	h.txt("相关卡牌  ·  %d" % total, 722, 451, 25, h.GOLD)
 	if total > PAGE_SIZE:
 		h.btn("prev_examples", Rect2(1240, 413, 74, 52), "‹", false, offset > 0, 27)
@@ -332,6 +332,14 @@ func card_row(h, k, pos, hint):
 	h.jewel(r.end - Vector2(25, 26), 5, h.GOLD if hot else h.EDGE)
 
 
+func unit_list():
+	return D.TRIBES[tribe] + D.UNIT_LINKS.get(tribe, [])
+
+
+func visible_units():
+	return unit_list().slice(unit_start, unit_start + UNITS_PER_PAGE)
+
+
 func units(h):
 	h.box(Rect2(43, 119, 614, 740), h.INK)
 	h.box(Rect2(677, 119, 878, 740), h.INK)
@@ -352,29 +360,29 @@ func units(h):
 		card_detail(h)
 		return
 	var troops = D.TRIBES[tribe]
+	var links = D.UNIT_LINKS.get(tribe, [])
+	var total = troops.size() + links.size()
 	h.txt(tribe, 722, 202, 42, h.GOLD)
-	h.txt("士兵  ·  %d" % troops.size(), 1395, 199, 22, h.MUTED)
+	var count_text = "士兵 %d 种" % troops.size()
+	if not links.is_empty():
+		count_text += "   ·   联动卡 %d 张" % links.size()
+	h.txt(count_text, 869, 197, 21, h.MUTED)
+	if total > UNITS_PER_PAGE:
+		h.btn("prev_units", Rect2(1240, 156, 74, 52), "‹", false, unit_start > 0, 27)
+		h.mid("%d / %d" % [int(unit_start / UNITS_PER_PAGE) + 1, ceili(float(total) / UNITS_PER_PAGE)], 1314, 191, 123, 21)
+		h.btn("next_units", Rect2(1437, 156, 74, 52), "›", false, unit_start + UNITS_PER_PAGE < total, 27)
 	Metal.trim_line(h, 234, 719, 790, h.EDGE)
-	for i in troops.size():
-		var k = troops[i]
-		var r = Rect2(730 + (i % 4) * 201, 265 + int(i / 4) * 288, 169, 240)
-		h.buttons["example_" + str(k)] = r
-		h.full_card(k, r, r.has_point(h.mouse), 1., true)
+	var cards = visible_units()
+	for i in cards.size():
+		var k = cards[i]
+		var hint = ("士兵" if k in troops else "联动卡") + "  ·  " + D.PURPOSE[k]
+		card_row(h, k, Vector2(719 + i % 2 * 406, 258 + int(i / 2) * 118), hint)
+	Metal.trim_line(h, 743, 719, 790, h.EDGE)
 	if tribe == D.PHANTOM_TYPE:
-		h.full_card(4, Rect2(1132, 265, 169, 240), false, 1., true, {"phantom": true})
-		h.txt("临时召唤物", 1326, 318, 23, h.GOLD)
-		h.paragraph("2 点生命，下个己方回合结束时消散。阵亡不产生余魂。", 1326, 367, 184, 19, h.CREAM, 6)
-	if tribe in D.UNIT_LINKS:
-		Metal.trim_line(h, 546, 719, 790, h.EDGE)
-		h.txt("相关卡牌", 722, 600, 25, h.GOLD)
-		var note = "让机械或可攻击的建筑超载" if tribe == "机械" else "可召唤幻魂，幻魂不能编入牌组"
-		h.txt(note, 850, 600, 20, h.MUTED)
-		var links = D.UNIT_LINKS[tribe]
-		for i in links.size():
-			card_row(h, links[i], Vector2(719 + i * 406, 635), D.type_line(links[i]))
-	elif troops.size() < 5:
-		Metal.trim_line(h, 551, 719, 790, h.EDGE)
-		h.txt("点选卡牌可查看能力和关键词。", 722, 618, 23, h.MUTED)
+		h.txt("幻魂  ·  召唤物", 721, 789, 22, h.GOLD)
+		h.paragraph(D.PHANTOM_RULE.replace("**", ""), 920, 786, 583, 19, h.CREAM, 5)
+	else:
+		h.txt("点选查看详情。只有士兵和召唤物拥有单位类别。", 722, 796, 21, h.MUTED)
 
 
 func card_detail(h):

@@ -626,12 +626,18 @@ func grid():
 		if m.casting == "skill" and z in m.aim:
 			events = g.simulate("skill", -1, z)
 		elif m.chosen >= 0 and z in m.aim:
-			events = g.simulate(
-				"card", m.chosen, m.anchor if m.anchor >= 0 else z, m.enhanced, (m.card_picks + [z] if g.players[0].hand[m.chosen] >= 89 else z) if m.anchor >= 0 else -1
-			)
+			var key = g.players[0].hand[m.chosen]
+			if key in [96,141] and not m.card_picks.is_empty():
+				# The unit choice and step destination belong to different commands.
+				var test = g.preview_copy()
+				if test.act("card",m.chosen,m.anchor,false,m.card_picks) and test.act("step",m.card_picks[0],z):
+					events = test.events
+			else:
+				var picks = -1 if m.anchor < 0 else (z if key in [71,75] else m.card_picks+[z])
+				events = g.simulate("card",m.chosen,m.anchor if m.anchor >= 0 else z,m.enhanced,picks)
 		elif z in m.marks and m.focused in g.units:
-			events = g.simulate("hit", m.focused, z, m.enhanced, -1, m.approaches.get(z, -1))
-		elif z in g.steps:
+			events = g.simulate("hit", m.focused, z, m.enhanced, m.attack_payment, m.approaches.get(z, -1))
+		elif z in g.steps and z in m.bonus_targets():
 			events = g.simulate("step", m.bonus_origin(z), z)
 	var totals = {}
 	var origin = {}
@@ -818,18 +824,30 @@ func battle():
 	var show_skill = abilities()
 	var bottom = 869
 	if g.side == 0 and g.winner < 0 and m.wait <= 0:
-		if m.handheld and (m.chosen >= 0 or m.casting != ""):
+		if (m.handheld or m.anchor >= 0) and (m.chosen >= 0 or m.casting != ""):
 			bottom -= 71
 			btn("abort", Rect2(22, bottom, 209, 61), "取消选牌" if m.chosen >= 0 else "取消技能", false, true, 23)
 		if m.anchor >= 0 and m.chosen >= 0:
 			var k = g.players[0].hand[m.chosen]
-			if k >= 89:
-				for n in [m.anchor]+m.card_picks:
-					draw_circle(m.board_c[n],29.,GOLD,false,3.,true)
-				bottom -= 64
-				if g.choices_valid(k,m.anchor,m.card_picks):
-					var label = "确认出牌" if k in [119,144] or m.card_picks.size() else "跳过额外效果"
-					btn("accept_picks", Rect2(22,bottom,209,56),label,true,true,20)
+			for n in [m.anchor]+m.card_picks:
+				draw_circle(m.board_c[n],29.,GOLD,false,3.,true)
+			bottom -= 60
+			btn("back_pick", Rect2(22,bottom,209,50),"返回上一步",false,true,19)
+			if k not in [71,75] and g.required_picks(k,m.anchor) == 0:
+				bottom -= 60
+				var done = k in [119,144] or (k in [120,152] and not m.card_picks.is_empty())
+				btn("accept_picks",Rect2(22,bottom,209,50),"确认出牌" if done else "跳过额外效果",true,true,19)
+		if m.chosen < 0 and m.focused in g.units and g.units[m.focused].s==0:
+			var actor = g.units[m.focused]
+			var row = 0
+			for n in g.attack_options(actor):
+				var pos = Vector2(1328,491+row*48)
+				row += 1
+				var dirs = {-9:"上",9:"下",-1:"左",1:"右"}
+				var caption = "耗 2 甲增伤" if actor.k==111 else "拆%s陷阱 +2" % dirs[n-actor.z]
+				if m.attack_payment==n and actor.k==151:
+					draw_circle(m.board_c[n],27.,GOLD,false,3.,true)
+				btn("attack_pay_"+str(n),Rect2(pos,Vector2(136 if actor.k==111 else 114,44)),caption,m.attack_payment==n,true,17)
 		if not m.special_shots.is_empty() or m.enhanced:
 			special_actions()
 		if m.focused in g.units and g.units[m.focused].s == 0 and g.can_return(g.units[m.focused]):
@@ -838,17 +856,28 @@ func battle():
 		if not g.steps.is_empty() and m.chosen < 0 and m.casting == "":
 			bottom -= 60
 			btn("skip", Rect2(22, bottom, 209, 50), "放弃额外行动   [Esc]", false, true, 18)
-			for n in g.steps:
+			var sources = m.bonus_sources()
+			var picking = sources.size() > 1 and m.bonus_actor < 0
+			var reason = g.steps.values()[0][1]
+			var hint = "选择行动单位" if picking else ("选择目标" if reason in ["转甲","维修"] else "选择落点")
+			box(Rect2(22,bottom-54,209,46),INK,GOLD)
+			mid(reason+" · "+hint,22,bottom-24,209,17,GOLD)
+			for source in sources:
+				if picking or source == m.bonus_actor or sources.size() == 1:
+					draw_circle(m.board_c[source],31.,GOLD,false,3.,true)
+			for n in m.bonus_targets():
 				var pos = m.board_c[n]
 				if g.steps[n].size() > 2 and g.steps[n][2] is Dictionary:
 					draw_dashed_line(m.board_c[m.bonus_origin(n)], pos, GOLD, 2., 5.)
 				m.status_fx.step_marker(self, pos, m.bonus_origin(n), g.steps[n][1])
+				if g.steps[n][1] in ["维修","转甲"]:
+					mid("耗 1 甲修 2 血" if g.steps[n][1]=="维修" else "转移 2 甲",pos.x-92,pos.y+48,184,18,GOLD,true)
 	btn(
 		"next",
 		Rect2(1270, 765, 304, 106),
 		"结束回合" if g.side == 0 else "对手行动中",
 		true,
-		g.side == 0 and m.wait <= 0,
+		g.side == 0 and m.wait <= 0 and m.anchor < 0 and g.steps.is_empty(),
 		31
 	)
 	var top = 89 if equipped(0).w >= 0 else 21
@@ -887,8 +916,8 @@ func special_actions():
 func blood_choice():
 	var target = m.board_c[m.blood_target]
 	var k = g.players[0].hand[m.chosen]
-	var life = 3 if k==64 else 2
-	var effects = {59:["造成 2 点伤害","造成 4 点伤害"],60:["召唤魔卫","首次攻击 +2"],64:["攻击 +2，汲取 2","攻击 +4，汲取 3"]}
+	var life = g.blood_price(k)
+	var effects = {121:["召唤侍者","英雄获得 2 护甲"],122:["装备重弩","本回合下一击 +2"],59:["造成 2 点伤害","造成 4 点伤害"],60:["召唤魔卫","首次攻击 +2"],64:["攻击 +2，汲取 2","攻击 +4，汲取 3"]}
 	buttons.clear()
 	draw_rect(Rect2(0,0,1600,900),Color("04072150"))
 	var p = Vector2(clampf(target.x-214.,35.,1137.),target.y + 47. if target.y < 400 else target.y-191.)
@@ -985,7 +1014,15 @@ const FOLIOS = [
 	preload("res://assets/folio9.png"),
 	preload("res://assets/folio10.png"),
 	preload("res://assets/folio11.png"),
-	preload("res://assets/folio12.png")
+	preload("res://assets/folio12.png"),
+	preload("res://assets/folio13.png"),
+	preload("res://assets/folio14.png"),
+	preload("res://assets/folio15.png"),
+	preload("res://assets/folio16.png"),
+	preload("res://assets/folio17.png"),
+	preload("res://assets/folio18.png"),
+	preload("res://assets/folio19.png"),
+	preload("res://assets/folio20.png")
 ]
 var gallery_terms = -1
 var preview_terms = false
