@@ -113,6 +113,7 @@ func _init():
 
 
 func routes():
+	demon_orc()
 	dwarf_elf()
 	dragon_spirit()
 	human_fox()
@@ -342,3 +343,68 @@ func dwarf_elf():
 	v.hp=g.C[151].atk+1
 	put(4,27,0,true)
 	check(play()[0]=="hit" and at(37) in g.traps,"protect hero")
+
+
+func demon_orc():
+	context="MA"
+	for lethal in [false,true]:
+		reset(3,[59],2)
+		relocate(them,37)
+		own.hp=3
+		them.hp=4 if lethal else 7
+		check(play()[0]=="card" and g.paid==lethal and own.hp==(1 if lethal else 3) and (g.winner==team)==lethal,"blood risk")
+	context="MB"
+	for full in [false,true]:
+		reset(3)
+		var a=put(123,39,1)
+		var v=put(4,40,0,true)
+		put(124,41)
+		if not full: own.hp-=2
+		check(play()[0]=="hit" and g.drained!=full,"real healing")
+		check(play()[0]=="end" and v.hp==(6 if full else 4),"wing end")
+	context="MC"
+	reset(3,[127],5)
+	var guard=put(125,38)
+	var victim=put(4,39,0,true)
+	check(play()[0]=="card" and guard.hp==0 and victim.hp==1,"death plus sacrifice")
+	reset(3,[127],5)
+	guard=put(125,38)
+	put(98,37)
+	check(play()[0]=="card" and guard.hp>0,"no sacrifice without target")
+	context="OA"
+	reset(4,[129],2)
+	var ram=put(130,46,1)
+	ram.hp-=2
+	var wall=put(106,47,0,true)
+	wall.hp=6
+	check(play()[0]=="card" and wall.hp==4,"soften wall")
+	check(play()[0]=="hit" and wall.hp==0,"finish wall")
+	check(play()[0]=="step" and ram.hp==7 and ram.z==wall.z,"capture and heal")
+	reset(4)
+	own.hp=2
+	ram=put(130,37,1)
+	wall=put(11,38,0,true)
+	wall.hp=2
+	put(4,27,0,true)
+	play()
+	check(choose()[0]!="step","hold defensive line")
+	context="OB"
+	for protected_unit in [false,true]:
+		reset(4,[131],1)
+		var a=put(132,39,1)
+		a.hp=5
+		a.shield=protected_unit
+		var v=put(4,40,0,true)
+		if protected_unit: check(play()[0]=="hit" and v.hp==4 and a.shield,"do not waste shield")
+		else: check(play()[0]=="card" and a.hp==4 and g.power(a,v)==6,"rage threshold")
+	context="OC"
+	reset(4)
+	var horn=put(134,38,1)
+	var ally=put(133,40)
+	check(play()[0]=="walk" and g.far(horn),"reach three")
+	check(play()[0]=="end" and ally.plate==1,"support far orc")
+	reset(4)
+	own.ap=1
+	horn=put(134,39)
+	put(133,40)
+	check(choose()[2]!=at(37),"avoid cancelling bonus")

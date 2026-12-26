@@ -108,6 +108,9 @@ func free_actions():
 			if item[1] in ["调位","鼓舞","移动","突破"]:
 				gain += flank_score(a,n)
 				if item[1]=="调位" and danger(n)<g.units[a].hp and g.dist(n,foe.z)<g.dist(a,foe.z): gain=maxi(1,gain)
+			if item[1] in ["突破","撞城"]:
+				if g.dist(a,hero.z)==1 and danger(hero.z)>=hero.hp: continue
+				if item[1]=="撞城" and g.units[a].hp<g.maxhp(g.units[a]): gain+=10
 			if item[1]=="撤离" and gain<1: continue
 		if gain>=0:
 			offer(["step",a,n],146+gain)
@@ -148,6 +151,11 @@ func attack(u,v,base,effects,dest):
 	var kill = loss>=v.hp
 	var value = 80 + mini(v.hp,loss)*4 + (31 if kill else 0)
 	if over: value+=splash
+	if u.k in [61,123] or u.steal>0 or g.neighbors(u,62) or g.neighbors(u,63):
+		if hero.hp<g.health_cap and loss>0: value+=52 if 124 in allies or hero.hp<6 else 21
+	if v.k in g.DB.BUILDINGS and u.k in [66,130]:
+		value+=50 if kill else 14
+	if u.k==135 and g.far(u): value+=24
 	if v.mark>=g.turn and u.k==145: value+=60
 	if u.k==151 and pay!=-1 and 152 in hand and energy>=g.C[152].c: value-=17
 	if v.k==12:
@@ -282,6 +290,23 @@ func frost(z):
 func choice_value(k,z,n,picks):
 	var a = g.units.get(n)
 	match k:
+		127,128:
+			if not picks.is_empty():
+				var sacrificed=g.units[picks[0]]
+				var left = a.hp
+				if sacrificed.k==125 and g.dist(n,sacrificed.z)==1: left-=g.damage_after_defence(a,2)
+				if left<=0: return -40
+				return mini(left,g.damage_after_defence(a,4))*9+(21 if left<=4 else 0)
+			if k==128 and not enemies.any(func(v):return v.k in g.DB.ARMY and g.dist(z,v.z)==1 and v.hp>2): return -1
+			if a.k!=125 and (a.hp>2 or g.dist(hero.z,n)==1 and danger(hero.z)>=hero.hp): return -1
+			var extra = 0
+			if a.k==125:
+				for v in enemies:
+					if v.k in g.DB.ARMY and g.dist(n,v.z)==1: extra+=23
+			if g.neighbors(a,126): extra+=13
+			return 11+extra-a.hp*3
+		129: return 50 if a.hp<=2 else 106 if near(n,[130,66]) and a.hp<=6 else 15
+		136: return (40 if a.rage<2 and not g.strikes(a).is_empty() else 0)+g.weapon(a).atk
 		47,105:
 			return mini(2,g.maxhp(a)-a.hp)*15+(30 if a.hp<=danger(n) else 0)
 		109:
@@ -328,7 +353,7 @@ func choice_value(k,z,n,picks):
 
 
 func choices(k,z):
-	if k not in [158,160,139,96,141,154,144,47,105,109,146,150,152,161,115,117,119,120]:
+	if k not in [158,160,139,96,141,154,144,127,128,129,136,47,105,109,146,150,152,161,115,117,119,120]:
 		return g.auto_choices(k,z)
 	var picks = []
 	for i in g.pick_limit(k):
@@ -339,6 +364,7 @@ func choices(k,z):
 			if current>value:
 				selected=n
 				value=current
+		if k in [127,128] and picks.is_empty() and value<0: return []
 		if selected<0 or (k==115 and value<0): break
 		if k in [158,160] and value<=0: break
 		if k==154 and (g.units[z].shield or g.units[z].hp<=g.damage_after_defence(g.units[z],3)): break
@@ -353,6 +379,46 @@ func card(slot,k,z,value,plus,dest):
 	elif k in [71,75]:
 		picks = dest
 	match k:
+		59:
+			var v=g.units[z]
+			var base=g.damage_after_defence(v,2)
+			var enhanced=g.damage_after_defence(v,4)
+			var lethal = z==foe.z and enhanced>=v.hp
+			plus = base<v.hp and enhanced>base and hero.hp>g.blood_price(k) and (lethal or hero.hp>g.blood_price(k)+danger(hero.z))
+			var loss=enhanced if plus else base
+			value=48+loss*9
+			if loss>=v.hp: value+=12000 if z==foe.z else 55
+		60,121,122,64:
+			plus=plus and hero.hp-g.blood_price(k)>danger(hero.z)
+			if k==64:
+				var a=g.units[z]
+				plus=plus and g.strikes(a).any(func(n):return not g.units[n].shield and g.units[n].hp>g.power(a,g.units[n])+2)
+			if k==122 and hero.ap>0 and hero.used==0 and not hero.exhaust and hero.hp>3 and g.dist(foe.z,hero.z)<=g.C[122].r and g.damage_after_defence(foe,5)>=foe.hp:
+				plus=true
+				value=12000
+		62,63:
+			for a in friends:
+				if a.k not in g.DB.BUILDINGS and g.dist(z,a.z)==1:
+					value+=96 if hero.hp<g.health_cap and not g.strikes(a).is_empty() else 14
+		124,125:
+			for v in enemies:
+				if v.k in g.DB.ARMY and g.dist(z,v.z)==1: value+=43
+			if k==125 and near(z,[126]): value+=24
+		126:
+			for a in friends:
+				if g.DB.unit_type(a.k)=="恶魔" and g.dist(z,a.z)==1: value+=33
+		127,128,129,136:
+			for n in picks:
+				value+=choice_value(k,z,n,[] if n==picks[0] else [picks[0]])
+			if k==136:
+				for a in g.outpost_orcs(): value+=12*mini(2,g.maxhp(a)-a.hp)
+		131,70:
+			var a=g.units[z]
+			if k==131 and (g.damage_after_defence(a,1)==0 or a.rage>=2 and not (a.hp==5 and a.k==132)): return
+			if not g.strikes(a).is_empty(): value+=105 if a.k==132 and a.hp==5 else 59
+		68,69:
+			for a in friends:
+				if a.k in g.DB.ARMY and g.dist(a.z,z)<=(1 if k==68 else 2): value+=21
 		47,105,109,146,150:
 			if not picks.is_empty(): value+=choice_value(k,z,picks[0],[])
 			if k==105 and near(z,[106]): value+=19
@@ -468,6 +534,18 @@ func walk(u,z,length,value):
 		return
 	if length<u.ap and g.dist(z,foe.z)<=g.weapon(u).r and foe.hp<=g.weapon(u).atk:
 		should_search = true
+	if u.k==124 and g.drained:
+		for v in enemies:
+			if v.k in g.DB.ARMY: value+=50*(int(g.dist(z,v.z)==1)-int(g.dist(u.z,v.z)==1))
+	if u.k==125 and (127 in hand or 128 in hand or 126 in allies):
+		for v in enemies:
+			if v.k in g.DB.ARMY and g.dist(z,v.z)==1: value+=17
+	if u.k in [133,134,135] and g.dist(z,hero.z)>=3 and danger(z)<u.hp:
+		if not g.far(u): value+=23
+		if u.k==134 and near(z,g.DB.TRIBES["兽人"].filter(func(k):return k!=134)): value+=29
+	if u.k==12 and g.dist(z,foe.z)>g.weapon(hero).r:
+		for a in friends:
+			if a.k in [133,134,135] and g.far(a) and g.dist(a.z,z)<3: value-=38
 	if 166 in allies and energy>=2 and g.DB.unit_type(u.k)=="龙裔" and not u.shield:
 		value+=24*(int(near(z,[166]))-int(near(u.z,[166])))
 	if u.k==78 and hazard(z) and z in g.ice: value+=5
