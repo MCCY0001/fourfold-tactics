@@ -33,6 +33,7 @@ var finish = ShaderMaterial.new()
 var motes
 var squirrel
 var brush
+var grove
 var props = preload("res://src/world/realm_props.gd").new()
 var undergrowth:
 	get: return props
@@ -59,7 +60,7 @@ func static_mesh():
 	return result
 
 
-func build(model, biome, extent):
+func build(model, biome, extent, ground_fx):
 	configure(biome,extent.y)
 	add_child(props)
 	add_child(covenant)
@@ -67,16 +68,7 @@ func build(model, biome, extent):
 	finish.set_shader_parameter("biome", style)
 	finish.set_shader_parameter("depth", depth)
 	finish.set_shader_parameter("sun_axis", SUN_AXES[style])
-	var key = Vector2i(style, roundi(depth * 100.))
-	if not landscapes.has(key):
-		var geometry=load("res://assets/realms/%d-%d.res" % [style,key.y])
-		var shadows=ImageTexture.create_from_image(geometry.get_meta("sky_depth"))
-		if landscapes.size() >= 8:
-			landscapes.erase(landscapes.keys().front())
-		landscapes[key]={"geometry":geometry,"shadows":shadows}
-	var landscape=landscapes[key]
-	finish.set_shader_parameter("sky_depth",landscape.shadows)
-	add_child(instance(landscape.geometry))
+	add_landscape(ground_fx)
 	b = Mason.new(43 + style)
 	marker()
 	prop = instance(b.finish())
@@ -94,12 +86,39 @@ func build(model, biome, extent):
 	cloud = model.make()
 	cloud.hide()
 	add_child(cloud)
-	dust()
 	if style == 0:
 		build_squirrel()
+	else:
+		dust()
 	gate = preload("res://src/world/star_gate.gd").new()
 	add_child(gate)
 	gate.setup(self)
+
+
+func add_landscape(ground_fx):
+	var key = Vector2i(style, roundi(depth * 100.))
+	if not landscapes.has(key):
+		if landscapes.size() >= 8:
+			landscapes.erase(landscapes.keys().front())
+		if style == 0:
+			# Hold the PackedScene in the same bounded cache as the other realms.
+			# A match owns the instance and its clocks. Only the immutable meshes
+			# and the public witness stones are shared across visits.
+			var tokens = Mason.new(736)
+			Covenant.witnesses(tokens, depth)
+			landscapes[key] = {"geometry": tokens.finish(), "scene": load("res://src/world/grove.tscn")}
+		else:
+			var geometry = load("res://assets/realms/%d-%d.res" % [style, key.y])
+			var shadows = ImageTexture.create_from_image(geometry.get_meta("sky_depth"))
+			landscapes[key] = {"geometry": geometry, "shadows": shadows}
+	var landscape = landscapes[key]
+	if style == 0:
+		grove = landscape.scene.instantiate()
+		add_child(grove)
+		grove.fit(depth, ground_fx, finish)
+	else:
+		finish.set_shader_parameter("sky_depth", landscape.shadows)
+	add_child(instance(landscape.geometry))
 
 
 func grass_tile(builder, at, size, mature):
@@ -187,15 +206,6 @@ func terrace():
 
 func edge_detail(p, index):
 	match style:
-		0:
-			for i in 3:
-				var a = p + Vector3(b.noise(.088), 0., b.noise(.08))
-				var end = a - Vector3(.05, .17 + b.rng.randf() * .65, -.057)
-				b.beam(a, end, .016, .006, palette[4], 4)
-				for j in 5:
-					var tip = a.lerp(end, j / 5.)
-					b.blade(tip, tip + Vector3(.093 * (-1 if j % 2 else 1), -.12,.035), .037, palette[4 + j % 2])
-			sprig(p, index % 4 == 0)
 		1:
 			b.crag(p - Vector3.UP * .055, Vector3(.19,.099,.142), palette[5], 6)
 			for i in 3:
@@ -306,18 +316,6 @@ func ruin(p, height):
 		crystal(top+Vector3.UP*.49,.31,.19,palette[6])
 
 
-func waterfall(p):
-	for j in 9:
-		var a = p + Vector3(.107*j-.44, b.noise(.065),0.)
-		var end = Vector3(a.x,-1.48,a.z+.27+b.noise(.06))
-		b.kind = Mason.FALL
-		b.beam(end, a, .095, .068, Color("54c4dc"),5)
-		b.kind = Mason.FOAM
-		for k in 4:
-			b.crag(end+Vector3(b.noise(.18),0,b.noise(.32)), Vector3(.16,.23,.16), Color("ddfeff"),5)
-		b.kind = 0
-
-
 func valley():
 	b.kind = Mason.WATER
 	b.slab(Vector3.DOWN*1.43, Vector3(72.,.5,72.),palette[7])
@@ -339,8 +337,6 @@ func valley():
 			for j in 6:
 				var q = p + Vector3(b.noise(.78),0,b.noise(.83))
 				b.crag(q,Vector3(.33,.39,.32),palette[2 + j%3],6)
-				if style == 0:
-					sprig(q+Vector3.UP*.31,j%2==0)
 		for j in 9:
 			var p = Vector3(side * (5.48+b.noise(.12)), -1.64, -depth + 1.27 * j)
 			if absf(p.z-1.1) < .89:
@@ -348,15 +344,13 @@ func valley():
 			b.crag(p,Vector3(.69,.78,.77),palette[1 + j%2])
 			if j % 3 == 0 and absf(p.z - 2.56) > 1.2:
 				p.y = -.93
-				feature(p + Vector3.RIGHT*side*(.22 if style==0 else 0.), j, .58)
+				feature(p, j, .58)
 		for j in 4:
 			var p = Vector3(side*(1.57+.86*j), -1.71, depth+1.45 + b.noise(.19))
 			b.crag(p, Vector3(.67,.92,.81),palette[2])
 			if j%2==1:
 				feature(p+Vector3.UP*.72,j,.57)
-		if style == 0:
-			waterfall(Vector3(side*2.59,-.14,depth+.55))
-		elif style == 3:
+		if style == 3:
 			for j in 9:
 				var p = Vector3(side*(5.45+b.noise(.41)), -.8, depth-1.12*j)
 				if absf(p.z-1.1)<.84:
@@ -391,8 +385,6 @@ func shoreline():
 			var crown = bank + Vector3.UP * (h * .86)
 			if style < 2:
 				b.crag(crown, Vector3(.79, .27, .69) * r, palette[4 + i % 2], 6)
-				if style == 0 and i % 2 == 0:
-					sprig(crown + Vector3.UP * .057, i % 4 == 0)
 			elif style == 7 and i % 3 == 0:
 				for j in 9:
 					var ray = Vector3(cos(j * 2.4), .67 + b.noise(.39), sin(j * 2.4))
@@ -408,8 +400,6 @@ func shoreline():
 
 func feature(p, index, factor = 1.):
 	match style:
-		0:
-			tree(p, (2.01 + b.noise(.66))*factor, false)
 		1:
 			if index%3==0 and factor > .7:
 				ruin(p,2.14)
@@ -481,10 +471,7 @@ func move_ornaments(t):
 		var side = -1. if i%2==0 else 1.
 		var p = Vector3(side*(5.14+1.5*absf(sin(id))),-.84+phase*2.2,cos(id*.673)*6.)
 		var size0 = Vector3(.031,.039,.028)
-		if style==0 and i%3==0:
-			p = Vector3(side * (2.59+.58*sin(id)), -.18-phase*1.31,depth+.61+phase*.31)
-			size0 = Vector3(.041,.117,.041)
-		elif style==1:
+		if style==1:
 			p.y = 1.51-phase*2.7
 			p.x += phase*.65
 		elif style==2:
@@ -538,9 +525,12 @@ func animate(now, effects):
 	var kick = exp(-age * 3.) * sin(age * 16.)
 	prop.rotation.z = kick * .52 + (.044 * sin(t * 2.4) if effects else 0.)
 	finish.set_shader_parameter("wind",t)
-	motes.visible = effects
-	if effects:
-		move_ornaments(t)
+	if grove:
+		grove.animate(t,effects)
+	else:
+		motes.visible = effects
+		if effects:
+			move_ornaments(t)
 	animate_response(age)
 	gate.animate(t, now)
 

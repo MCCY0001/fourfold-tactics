@@ -28,6 +28,164 @@ var indicator = preload("res://src/ui/action_indicator.gd").new()
 var bold = FontVariation.new()
 
 
+# The mobile GL driver pays for hundreds of tiny paths in an unchanging
+# hand. Cache the paint only, at the original logical resolution. Hit tests,
+# cues, health changes, deal flights and the actual board stay on the live HUD.
+const PANELS = {
+	"header": Rect2(536, 0, 584, 92),
+	"deck": Rect2(220, 688, 152, 196),
+	"hand": Rect2(328, 690, 944, 210),
+	"meter": Rect2(384, 580, 832, 166),
+	"next": Rect2(1256, 736, 340, 148),
+	"log_frame": Rect2(8, 0, 360, 596)
+}
+var panels = {}
+var paint_key = []
+var paint_slot = ""
+
+
+func _notification(what):
+	if what == NOTIFICATION_APPLICATION_RESUMED:
+		for brush in panels.values():
+			brush.paint_key = []
+
+
+func mobile_panels(enable):
+	for brush in panels.values():
+		brush.paint_key = []
+		brush.get_viewport().queue_free()
+	panels.clear()
+	if not enable:
+		return
+	for slot in PANELS:
+		var area = PANELS[slot]
+		var view = SubViewport.new()
+		view.size = Vector2i(area.size)
+		view.transparent_bg = true
+		view.disable_3d = true
+		view.gui_disable_input = true
+		view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		var brush = load("res://src/ui/hud.gd").new()
+		brush.position = -area.position
+		brush.m = m
+		brush.paint_slot = slot
+		brush.mouse_filter = MOUSE_FILTER_IGNORE
+		brush.size = Vector2(1600, 900)
+		view.add_child(brush)
+		add_child(view)
+		panels[slot] = brush
+
+
+func panel_copy(slot, key):
+	var brush = panels[slot]
+	var view = brush.get_viewport()
+	if key != brush.paint_key:
+		brush.g = g
+		brush.mouse = mouse
+		brush.paint_key = key
+		brush.queue_redraw()
+		view.render_target_update_mode = SubViewport.UPDATE_ONCE
+	draw_texture_rect(view.get_texture(), PANELS[slot], false)
+
+
+func paint_panel():
+	if paint_key.is_empty():
+		return
+	match paint_slot:
+		"header":
+			battle_header()
+		"log_frame":
+			Metal.frame(self, paint_key[0], paint_key[1], paint_key[2])
+		"deck":
+			m.feedback.inventory(self)
+		"hand":
+			hand()
+		"meter":
+			draw_set_transform(Energy.METER * (1. - Energy.SCALE), 0., Vector2.ONE * Energy.SCALE)
+			for side in [-1, 1]:
+				Energy.socket(self, side)
+			draw_set_transform(Energy.CENTER * (1. - Energy.SCALE), 0., Vector2.ONE * Energy.SCALE)
+			m.feedback.art.globe(self)
+			draw_set_transform(Vector2.ZERO)
+			if paint_key.size() == 2:
+				meter_values.callv(paint_key[1])
+		"next":
+			Metal.action_button(self, NEXT_RECT, paint_key[0], paint_key[1], paint_key[2], false)
+
+
+func changing_life(hero):
+	if hero.id in vitals or hero.hp * 4 <= g.maxhp(hero):
+		return true
+	for burst in bursts:
+		if burst.unit.id == hero.id:
+			return true
+	return false
+
+
+func panel_strip():
+	var foe = g.heroes[1]
+	if panels.is_empty() or changing_life(foe):
+		battle_header()
+	else:
+		buttons["battle_settings"] = m.feedback.OPTIONS
+		panel_copy(
+			"header",
+			[
+				foe.race,
+				foe.get("unseen", false),
+				visible_life(foe),
+				g.maxhp(foe),
+				g.action_label(),
+				m.feedback.OPTIONS.has_point(mouse),
+				m.animals
+			]
+		)
+	if panels.is_empty() or m.tick < m.feedback.started + m.feedback.deal_time():
+		m.feedback.inventory(self)
+		hand()
+	else:
+		var p = g.players[0]
+		panel_copy("deck", [p.pile.size()])
+		panel_copy("hand", [p.hand.duplicate(), p.energy, g.side, m.chosen, m.dragging, m.animals])
+
+
+func filling(id, value, capacity):
+	if id in m.feedback.changes:
+		for i in capacity:
+			if m.feedback.brightness(id, i, value, m.tick) != float(i < value):
+				return true
+	return false
+
+
+func meter_values(energy, capacity, ap, actions, id):
+	var radius = Energy.meter_radius(capacity, actions)
+	draw_set_transform(Energy.METER * (1. - Energy.SCALE), 0., Vector2.ONE * Energy.SCALE)
+	Energy.meter(self, 0, energy, capacity, radius)
+	Energy.meter(self, id, ap, actions, radius)
+	draw_set_transform(Vector2.ZERO)
+
+
+func panel_meter(actor):
+	var hero = g.heroes[0]
+	if panels.is_empty() or m.chosen >= 0 or m.casting != "" or changing_life(hero):
+		m.feedback.resources(self, actor)
+		return
+	# Reuse the socket while the individual segments animate. Once settled,
+	# include the numbers and gems in the same texture.
+	var p = m.g.players[0]
+	var actions = m.g.action_cap(actor)
+	var base = [visible_life(hero), g.maxhp(hero), m.animals]
+	var values = [p.energy, p.cap, actor.ap, actions, actor.id]
+	if filling(0, p.energy, p.cap) or filling(actor.id, actor.ap, actions):
+		panel_copy("meter", [base])
+		meter_values.callv(values)
+	else:
+		panel_copy("meter", [base, values])
+
+
+const NEXT_RECT = Rect2(1280, 766, 292, 88)
+
+
 func _ready():
 	g = m.g
 	prepare_art()
@@ -36,6 +194,11 @@ func _ready():
 	bold.variation_opentype = {2003265652: 600}
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
+	if paint_slot != "":
+		# No lobby widgets, focus or input inside the offscreen rectangles.
+		for unused in [gallery_filter, deck_filter, library.search]:
+			unused.free()
+		return
 	for bar in [gallery_filter, deck_filter]:
 		add_child(bar)
 		bar.setup(bold)
@@ -120,7 +283,11 @@ func box(r, col, rim = EDGE):
 			col = Color("25434b")
 		elif col == Color("101c30fa") or col == Color("09182cdb"):
 			col = Color("18222cfa")
-	Metal.frame(self, r, col, rim)
+	# Only the surround. Story links, log entries and navigation stay live.
+	if not panels.is_empty() and r == m.history.panel:
+		panel_copy("log_frame", [r, col, rim])
+	else:
+		Metal.frame(self, r, col, rim)
 
 
 func art(k, r, fade = 1.0):
@@ -175,7 +342,10 @@ func btn(id, r, label, primary = false, enabled = true, sz = 21):
 	var wood = id in ["modes", "heroes", "decks", "book", "settings", "exit"] and r.size.x >= 200
 	if id == "next":
 		var ready = enabled and turn_hints.drained and m.can_inspect()
-		Metal.action_button(self,r,label,hot,enabled,ready)
+		if not panels.is_empty() and not ready:
+			panel_copy("next", [label, hot, enabled])
+		else:
+			Metal.action_button(self,r,label,hot,enabled,ready)
 		return
 	elif tab:
 		var c = Color("14616b") if primary else Color("34252c")
@@ -220,6 +390,9 @@ var cinder
 
 
 func _draw():
+	if paint_slot != "":
+		paint_panel()
+		return
 	if cinder:
 		cinder.hide()
 	fabric = false
@@ -948,12 +1121,10 @@ func battle():
 		if m.wait <= 0.:
 			result_panel()
 		return
-	battle_header()
-	m.feedback.inventory(self)
-	hand()
+	panel_strip()
 	gear.flight(self)
 	var u = g.units.get(m.focused, g.heroes[0])
-	m.feedback.resources(self, u if u.s == 0 else g.heroes[0])
+	panel_meter(u if u.s == 0 else g.heroes[0])
 	if m.pending_ai.is_empty():
 		details()
 	var show_skill = abilities()
@@ -1016,7 +1187,7 @@ func battle():
 					mid("耗 1 甲修 2 血" if g.steps[n][1]=="维修" else "转移 2 甲",pos.x-92,pos.y+48,184,18,GOLD,true)
 	btn(
 		"next",
-		Rect2(1280, 766, 292, 88),
+		NEXT_RECT,
 		("结束解题" if m.strategy == m.Campaign.PUZZLE else "结束行动") if g.side == 0 else "对方行动中",
 		true,
 		g.side == 0 and m.wait <= 0 and m.anchor < 0 and g.steps.is_empty(),
@@ -1602,19 +1773,10 @@ func open_selected_terms():
 func weather(t, biome):
 	var landscape = m.scenic or m.intro.active
 	var strength = 1. if landscape else .56
+	# Forest leaves and shafts now belong to the 3D scene, below the HUD.
 	if biome == 0:
-		# The beams share a sun just above the canopy. Feather their edges and
-		# fade with distance so tile outlines remain clear under the light.
-		draw_texture_rect(shadow_map,Rect2(-364,-488,1510,1080),false,Color(1.,.88,.42,.41*strength))
-		for i in 10:
-			var source = Vector2(30+i*81.+33.*sin(.32*t+i),-30.)
-			var end = source+Vector2(264.+145.*sin(.24*t+i*.27),690.+110.*sin(i*2.4))
-			var spread = Vector2(45.+i%4*26.,0)
-			var c = Color(1.,.96,.59,(.082+.044*sin(t*.9+i))*strength)
-			for s in [-1,1]:
-				draw_polygon(PackedVector2Array([source,source+spread*.41*s,end+spread*s,end]),
-					PackedColorArray([c,Color(c,0),Color(c,0),Color(c,.008)]))
-	elif biome == 1:
+		return
+	if biome == 1:
 		for i in 8:
 			var drift = fposmod(t*.084+i*.714,1.)
 			var p = Vector2(2030.*drift-206.,114.+i*99.+40.*sin(5.*drift+i))
@@ -1636,7 +1798,7 @@ func weather(t, biome):
 				var wing = Vector2(s*(7.+5.*sin(t*11.+i)),-7.)
 				draw_line(p,p+wing,Color(c,.78),4.,true)
 			jewel(p,4.,CREAM)
-	var amounts = [62, 240, 172, 111, 50, 87, 76, 66]
+	var amounts = [0, 240, 172, 111, 50, 87, 76, 66]
 	for i in amounts[biome]:
 		var layer = fposmod(i * 0.61803, 1.)
 		var f = fposmod(t * (.053 + .108 * layer) + .414213 * i, 1.)
@@ -1644,24 +1806,6 @@ func weather(t, biome):
 		var x = fposmod(i * 769.7, 1710.) - 55
 		var y = fposmod(i * 293.7, 800.)
 		match biome:
-			0:
-				var pos = Vector2(
-					fposmod(x + 310 * f + 42 * sin(t * 1.65 + i), 1660.) - 30,
-					y * .53 + f * 369 + 8 * cos(i + t * 1.9)
-				)
-				var v = Vector2.from_angle(.9 * sin(i + t * 2.7) + .39) * (3.5 + layer * 5.)
-				draw_line(
-					pos + Vector2(6, 15) - v, pos + Vector2(6, 15) + v, Color(.07, .12, .04, alpha * .46), 3
-				)
-				draw_line(
-					pos - v,
-					pos + v,
-					Color(Color(["ffb823", "eb641c", "b0de38"][i % 3]), alpha),
-					3.3 + layer * 1.9
-				)
-				var width = v.orthogonal() * (.12+.34*absf(sin(i+t*3.)))
-				draw_colored_polygon(PackedVector2Array([pos-v,pos-width,pos+v,pos+width]),Color(Color("ffb73a" if i%3 else "a4db52"),alpha))
-				draw_line(pos - v * .7, pos + v * .45, Color(1, .95, .62, alpha), 1.)
 			1:
 				var pos = Vector2(x + sin(t + i) * 20. + 55. * f + sin(i * .41 + t * .22) * 66., 970 * f - 45)
 				var size = 1. + layer * 2.7
@@ -1896,6 +2040,9 @@ func draw_chips(fx, r, big, cap, globe = false):
 		return
 	var count = clampi(7 + absi(fx.after - fx.before) * 2, 10, 19) + (9 if big else 0)
 	var scale = 1.32 if big else 1.
+	var vertices = PackedVector2Array()
+	var colors = PackedColorArray()
+	var indices = PackedInt32Array()
 	if not fx.healing and fx.unit.k == 12:
 		var severity = pow(1. - clampf(fx.after / float(cap), 0., 1.), 2.)
 		count += roundi(18 * severity)
@@ -1930,8 +2077,20 @@ func draw_chips(fx, r, big, cap, globe = false):
 			var tint = Color("ff4f29").lerp(Color("ffeaa4"), b)
 			var v = Vector2.from_angle(life * 7. + i) * size * .68
 			var u = v.orthogonal() * .83
-			draw_colored_polygon(PackedVector2Array([p + u, p + v, p - u, p - v]), Color(tint, alpha))
-			draw_line(p, p + v, Color(1., .99, .81, alpha), 1.5)
+			if panels.is_empty():
+				draw_colored_polygon(PackedVector2Array([p + u, p + v, p - u, p - v]), Color(tint, alpha))
+				draw_line(p, p + v, Color(1., .99, .81, alpha), 1.5)
+				continue
+			# One batch for all the shards, including the original 1.5 px glints.
+			var edge = u.normalized()*.75
+			var start = vertices.size()
+			vertices.append_array([p+u,p+v,p-u,p-v,p+edge,p+v+edge,p+v-edge,p-edge])
+			for j in 8:
+				colors.append(Color(tint,alpha) if j<4 else Color(1.,.99,.81,alpha))
+			for index in [0,1,2,0,2,3,4,5,6,4,6,7]:
+				indices.append(start+index)
+	if not indices.is_empty():
+		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),indices,vertices,colors)
 
 
 const Energy = preload("res://src/ui/resource_art.gd")

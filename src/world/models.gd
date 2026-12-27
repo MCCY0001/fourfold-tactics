@@ -18,7 +18,6 @@ var hero_mesh: ArrayMesh
 var item_material: ShaderMaterial
 # Batch cuboids into one MultiMesh per actor for inexpensive 3D silhouettes.
 var cubes = []
-var rng = RandomNumberGenerator.new()
 var gold = "ffc54a"
 var dark = "30223a"
 var iron = "96b1d2"
@@ -82,31 +81,8 @@ func make_device():
 
 
 func ground(rocks, space, biome = 0):
-	var outcrop = preload("res://src/world/outcrop.gd").new().build(rocks, space, biome)
-	if biome != 0:
-		return outcrop
-	rng.seed = 4325
-	# Grass and wildflowers grow across the last playable file onto the two paths.
-	for sign_x in [-1, 1]:
-		for j in 24:
-			var x = sign_x * rng.randf_range(4.49, 4.75)
-			var y = rng.randf_range(-3.16, 3.15)
-			if abs(y) < 1.5:
-				continue
-			for k in 4:
-				box(
-					x + k * 0.031,
-					0.02,
-					y,
-					0.027,
-					rng.randf_range(0.04, 0.15),
-					0.039,
-					"659336" if k % 2 else "9ebe40"
-				)
-			if j % 3 == 0:
-				box(x + 0.04, 0.098, y, 0.066, 0.061, 0.066, "ffe657" if j % 2 else "ae91ef")
-	outcrop.add_child(make())
-	return outcrop
+	# Decorative plants belong to the banks. Only blocking rocks live here.
+	return preload("res://src/world/outcrop.gd").new().build(rocks, space, biome)
 
 
 func actor(u, on_board=false):

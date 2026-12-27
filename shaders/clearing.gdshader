@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
+#include "res://shaders/grove_light.gdshaderinc"
 uniform sampler2D mask : filter_nearest;
 uniform float blue_turn=1.0;
 uniform float alert=0.;
@@ -101,10 +102,25 @@ void fragment(){
  float edge=smoothstep(-1.92,.0,outside);
  float pattern=rock(coords*.85+vec2(t*.078,.18*t));
  if(biome==0){
-  float moss=smoothstep(.606,.721,.19*broad+.22*mineral+.19*vein+.32*edge+.14*granules+.07*shard);
-  col=mix(col,vec3(.44,.55,.19)*(.66+.42*mineral+.24*shard),moss*.77);
-  col*=.96+.12*pattern;
-  col+=vec3(1.,.79,.32)*smoothstep(.57,.96,pattern)*.14;
+  vec2 slab=coords/step_size+.5;
+  vec2 uv=fract(slab)*.677+.22*vec2(rand2(floor(slab)),rand2(floor(slab)+.314));
+  vec3 limestone=pigment(uv,vec2(1.,0.));
+  vec3 lichens=pigment(coords*.37,vec2(0.,1.));
+  float moss=smoothstep(.703,.843,.177*broad+.207*mineral+.144*vein+.41*edge+.071*granules+.13*shard);
+  vec3 tile_color=COLOR.rgb*vec3(1.015,1.,.988);
+  col=tile_color*(.74+.38*limestone.g+(.12*light-.063)+.033*(mineral-.5));
+  col=mix(col,lichens*vec3(1.13,1.17,1.02),moss*.69);
+  float leaf_shade=canopy(coords,t);
+  float sun=sunlight(vec3(coords.x,elevation,coords.y));
+  float vignette=smoothstep(1.28,5.4,length(coords*vec2(1.12,.86)));
+  float shade=clamp(.32*(1.-sun)+leaf_shade*(.146+.69*vignette)+.07*edge,0.,1.);
+  col*=mix(vec3(1.038,1.029,.994),vec3(.664,.767,.869),shade);
+  float patches=smoothstep(.45,.699,.6*pattern+.4*rock(coords*1.15+vec2(t*.03,0.)));
+  col+=vec3(.144,.103,.047)*vignette*patches*(1.-leaf_shade);
+  float aperture = smoothstep(.56,.75,pattern+.168*mineral-.19*canopy(coords*.863+vec2(.61,.81),t));
+  col+=vec3(.082,.069,.041)*aperture*(.33+.67*vignette)*(.42+.58*sun);
+  col+=vec3(.019,.016,.011)*(1.-.87*edge);
+  col*=1.-.035*vignette;
  }else if(biome==1){
   col=mix(col,vec3(.86,.94,1.),smoothstep(.74,.86,edge*.52+mineral*.32+vein*.27+shard*.16+granules*.13)*.77);
   col+=vec3(.1,.2,.24)*pow(pattern,6.);
@@ -153,7 +169,7 @@ void fragment(){
   }
  }
  // Recessed compass inlay. An eight-point star, segmented brass rim and inner boss.
- float r0=length(coords);
+ float r0=length(coords)*(biome==0?1.51:1.);
  float a0=atan(coords.y,coords.x+.00001);
  float a1=mod(a0+.392699,.785398)-.392699;
  float radius=.94-.23*mod(floor(a0/.785398+.5),2.);
@@ -164,9 +180,14 @@ void fragment(){
  ring+=1.-smoothstep(.008,.02,abs(r0-.23));
  float line0=(1.-smoothstep(.02,.055,abs(blade-1.)));
  vec3 brass=biome==1 || biome==3 ? vec3(.68,.88,.98) : vec3(.93,.755,.34);
- col=mix(col,col*.52,line0*.72);
- col=mix(col,brass*(a1>.0?1.:.62),clamp(inlay+ring,0.,1.)*.57);
- col*=1.-.13*edge*edge;
+ if(biome==0){
+  col*=1.-.13*line0;
+  col=mix(col,col*vec3(1.034,1.026,.945)*(a1>.0?1.:.86),clamp(inlay+ring,0.,1.)*.77);
+ }else{
+  col=mix(col,col*.52,line0*.72);
+  col=mix(col,brass*(a1>.0?1.:.62),clamp(inlay+ring,0.,1.)*.57);
+ }
+ col*=1.-(biome==0?.027:.13)*edge*edge;
  vec2 q=coords/step_size+4.5;
  vec2 tile=floor(q);
  vec2 local=fract(q);
@@ -186,7 +207,11 @@ void fragment(){
  float vertex_mark=1.-smoothstep(.019,.045,length(d));
  if (elevation>-.042 && grid_alpha>=0. && abs(coords.x)<bounds.x && abs(coords.y)<bounds.y) {
   float a=grid_alpha+.11*focus;
-  col=mix(col,bounce,.1+edge_fade*(.05+.07*grain));
+  if (biome==0) {
+   col=mix(col,bounce,.027);
+  } else {
+   col=mix(col,bounce,.1+edge_fade*(.05+.07*grain));
+  }
   col*=.97+stone*.04+grain*.017;
   col+=vec3(.31,.28,.19)*bevel*facing*a*.44;
   bool boulder=texture(rocks,(tile+.5)/9.).r>.5;

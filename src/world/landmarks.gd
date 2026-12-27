@@ -24,7 +24,6 @@ func build(owner):
 	var north = -owner.depth - 3.2
 	preload("res://src/world/skyline.gd").new().build(self,north)
 	match style:
-		0: grove(north)
 		1: ice_nest(north)
 		2: altar(north)
 		3: bell_ferry(north)
@@ -68,91 +67,6 @@ func bridge(a, z, length0, height, stone):
 			drum(p,-4.,.26,3.9,stone,8, .89)
 			for s in [-1,1]:
 				b.beam(p+Vector3.DOWN*1.38,p+Vector3(s*.85,-.21,0),.22,.19,stone,6)
-
-
-func canopy(p, r, autumn):
-	var dyes = ["bc371a","f27017","ffb828","ffd962"] if autumn else ["25613b","48832a","8fc431","cbe64a"]
-	b.kind = Mason.LEAF
-	b.crag(p - Vector3.UP*r*.31,Vector3(r,r*.77,r),Color(dyes[0]),8,.29)
-	for i in 12:
-		var a = i*2.4
-		var q = p + Vector3(cos(a)*.73,b.noise(.24),sin(a)*.73)*r
-		b.crag(q,Vector3(.49,.55,.48)*r,Color(dyes[1 + i%2]),7,.27)
-		if i%3:
-			b.crag(q+Vector3.UP*r*.34,Vector3(.29,.27,.32)*r,Color(dyes[2+i%2]),5,.26)
-	b.kind = 0
-
-
-func great_tree(p, h, autumn):
-	for i in 9:
-		var a = i*TAU/9.
-		var out = Vector3(cos(a),0,sin(a))
-		var root = p + out * h * .35
-		var waist = p + out*h*.069 + Vector3.UP*h*.31
-		var fork = p + out*h*.136 + Vector3.UP*h*.62
-		var tip = p + out*h*(.25+b.noise(.07)) + Vector3.UP*h*(.79 + b.noise(.15))
-		var bark = BARK.lightened(.035*(i%3))
-		b.beam(root, waist, h*.052,h*.085,bark)
-		b.beam(waist, fork, h*.083,h*.056,bark)
-		b.beam(fork, tip, h*.062,h*.027,bark)
-		canopy(tip, h*.176,autumn if i%4 else not autumn)
-		for j in 2:
-			var q = tip + out * (.34 + j*.14)
-			var end = q - Vector3.UP * (.6+b.rng.randf()*1.61)
-			b.beam(q,end,.031,.009,Color("478145"),4)
-			for k in 6:
-				var l = q.lerp(end,k/6.)
-				b.blade(l,l+Vector3(.13 if k%2 else -.13,-.15,.04),.067,Color("9ebb3a"))
-			b.kind = Mason.GEM
-			world.crystal(end,.16,.067,Color("ffcd62"))
-			b.kind = 0
-	canopy(p+Vector3.UP*h*.96, h*.27,autumn)
-
-
-func grove(z):
-	for s in [-1,1]:
-		var x = -7.9 if s < 0 else 9.62
-		var p = Vector3(x,-.71,4.6 if s<0 else 5.53)
-		great_tree(p,4.9 if s < 0 else 4.2,s > 0)
-		var watch = Vector3(s*6.06,.69,-2.14)
-		drum(watch,-2.,.26,2.44,BARK)
-		drum(watch,.28,.98,.18,Color("ad7844"))
-		for i in 6:
-			var foot = watch + Vector3(cos(i*PI/3.),0,sin(i*PI/3.))*.72
-			drum(foot,.36,.065,1.07,BARK)
-			lamp(foot+Vector3.UP*.46,GOLD)
-		drum(watch,1.34,1.17,.92,JADE,8,.04)
-		drum(watch,1.31,1.21,.08,GOLD,8)
-		world.crystal(watch+Vector3.UP*2.28,.41,.12,RUNE)
-		var isle = Vector3(4.85*s,-1.56,z)
-		b.crag(isle,Vector3(2.5,2.5,2.2),Color("57714c"))
-		great_tree(isle+Vector3.UP*1.93,4.4,s<0)
-		for j in 2:
-			world.waterfall(isle+Vector3(-s*(1.36-j*.87),2.16,1.42))
-		var lip = Vector3(s*6.84,-1.61,-1.38)
-		b.crag(lip,Vector3(1.4,2.27,1.64),Color("43553e"))
-		b.crag(lip+Vector3.UP*2.,Vector3(1.4,.47,1.45),Color("7b9738"))
-		world.waterfall(lip+Vector3(-s*.52,2.36,.94))
-		for j in 8:
-			world.sprig(lip+Vector3(b.noise(.86),2.37,b.noise(.73)),true)
-		for j in 4:
-			var q = Vector3(s*(7.5+b.noise(.8)), -.49,j*2.6-5.)
-			if j >= 2:
-				q.x += 1.63*s
-				q.z = 3.1 + 1.2*(j-2)
-			world.tree(q, 1.7+b.noise(.3), false)
-	bridge(-3.1,z,6.2,1.21,Color("a78d62"))
-	for i in 7:
-		world.waterfall(Vector3((i-3)*.94,.94,z-.51))
-	great_tree(Vector3(-.28,-.56,z-3.28),5.46,false)
-	for s in [-1,1]:
-		for i in 10:
-			var q = Vector3(s*(5.98+b.noise(.53)),-.68,4.97+b.noise(.67))
-			var hat = q+Vector3.UP*(.58+b.noise(.26))
-			b.beam(q,hat,.058,.064,SNOW)
-			b.kind = Mason.GEM
-			b.beam(hat,hat+Vector3.UP*.153,.196,.08,Color("ff6e3a") if i%3 else RUNE)
-			b.kind = 0
 
 
 func banner(p, s, ink, height):
@@ -534,23 +448,6 @@ func craft(z):
 			for t in [-1,1]:
 				b.beam(anchor+Vector3.DOWN*.62,anchor+Vector3(.54*t,0,0),.085,.065,palette[3])
 		match style:
-			0:
-				# A ladder down to the old watch and a roped walk around its trunk.
-				var p=Vector3(6.06*s,.96,-2.14)
-				for t in [-1,1]:
-					var a=p+Vector3(t*.193,.13,.88)
-					b.beam(a,a+Vector3(0,-1.5,.64),.045,.046,BARK)
-				for i in 9:
-					var q=p+Vector3(0,-i*.16,.94+i*.069)
-					b.beam(q-Vector3.RIGHT*.24,q+Vector3.RIGHT*.24,.03,.03,Color("e9b671"))
-				for i in 12:
-					var a=i*PI/6.
-					var radial=Vector3(cos(a),0,sin(a))
-					var end=Vector3(cos(a+PI/6.),0,sin(a+PI/6.))
-					b.beam(p+radial*.93,p+radial*.93+Vector3.UP*.52,.038,.03,BARK)
-					if i not in [2,3]:
-						b.beam(p+radial*.93+Vector3.UP*.47,p+end*.93+Vector3.UP*.47,.025,.025,GOLD)
-					b.blade(p+radial*.95,p+radial*1.08-Vector3.UP*(.36+.13*(i%3)),.083,palette[5])
 			1:
 				var p=Vector3(s*5.86,.08,-2.85)
 				drum(p,-1.73,.57,1.79,palette[2],10,1.58)
@@ -672,19 +569,6 @@ static func drive_z(s):
 func finishings():
 	for s in [-1,1]:
 		match style:
-			0:
-				var roof=Vector3(6.06*s,2.03,-2.14)
-				for i in 8:
-					var dir=Vector3(cos(i*PI/4.),0,sin(i*PI/4.))
-					var eave=roof+dir*1.21
-					b.beam(eave,roof+Vector3.UP*.94,.047,.022,Color("d6ae55"),5)
-					b.beam(eave,eave+dir*.12+Vector3.UP*.11,.056,.012,GOLD,5)
-					b.beam(eave,eave-Vector3.UP*.22,.015,.013,BARK,4)
-					b.kind=Mason.GEM
-					drum(eave,-.37,.035,.16,LIGHT,6,2.1)
-					b.kind=0
-				for j in 3:
-					drum(roof,.82+.071*j,.19-j*.047,.066,GOLD,8,.91)
 			1:
 				var p=Vector3(s*5.86,.08,-2.85)
 				for j in 12:

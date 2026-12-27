@@ -1,0 +1,57 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://src/world/grove.gd" id="1_woods"]
+[ext_resource type="ArrayMesh" path="res://assets/grove/oak.res" id="2_oak"]
+[ext_resource type="ArrayMesh" path="res://assets/grove/watch.res" id="3_watch"]
+[ext_resource type="ArrayMesh" path="res://assets/grove/pass.res" id="4_pass"]
+[ext_resource type="ArrayMesh" path="res://assets/grove/banks.res" id="5_banks"]
+[ext_resource type="ArrayMesh" path="res://assets/grove/walks.res" id="6_walks"]
+[ext_resource type="ArrayMesh" path="res://assets/grove/forecourt.res" id="7_forecourt"]
+[ext_resource type="ArrayMesh" path="res://assets/grove/gallery.res" id="8_gallery"]
+[ext_resource type="ArrayMesh" path="res://assets/grove/valley.res" id="9_valley"]
+[ext_resource type="ArrayMesh" path="res://assets/grove/water.res" id="10_water"]
+
+[node name="ForestRuins" type="Node3D"]
+script = ExtResource("1_woods")
+
+[node name="WaypostOak" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+mesh = ExtResource("2_oak")
+
+[node name="CanopyLookout" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+mesh = ExtResource("3_watch")
+
+[node name="EchoArch" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+mesh = ExtResource("4_pass")
+
+[node name="Banks" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+mesh = ExtResource("5_banks")
+
+[node name="Bridgeworks" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+mesh = ExtResource("6_walks")
+
+[node name="SouthQuay" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+mesh = ExtResource("7_forecourt")
+
+[node name="NorthStands" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+mesh = ExtResource("8_gallery")
+
+[node name="DistantGrove" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+mesh = ExtResource("9_valley")
+
+[node name="Stream" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+mesh = ExtResource("10_water")
+
+[node name="Sidewalls" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+
+[node name="Extensions" type="MeshInstance3D" parent="."]
+cast_shadow = 0

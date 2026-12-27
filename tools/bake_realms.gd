@@ -60,8 +60,12 @@ func _init():
 	var d=Diorama.new()
 	d.add_child(d.props)
 	d.add_child(d.covenant)
-	var errors=0
-	for i in 8:
+	var errors = preload("res://tools/grove/bake.gd").new().bake(Diorama.SUN_AXES[0])
+	if "--forest" in OS.get_cmdline_user_args():
+		d.free()
+		quit(errors)
+		return
+	for i in range(1,8):
 		for depth in [4.5,22.5/7.]:
 			d.configure(i,depth)
 			var mesh=d.static_mesh()

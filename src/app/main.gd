@@ -147,6 +147,7 @@ func fullscreen():
 
 
 func lobby():
+	hud.mobile_panels(false)
 	clear_objects()
 	if strategy != Campaign.DUEL:
 		layout = normal_layout
@@ -207,7 +208,7 @@ func set_layout():
 		rim.queue_free()
 	rim = Diorama.new()
 	world.add_child(rim)
-	rim.build(model, scenery, extent)
+	rim.build(model, scenery, extent, ground_fx)
 	rim.gate.attune(star_bits)
 
 
@@ -673,6 +674,7 @@ func start(number = 0, theme_id = -1, opening = false, starter = -1):
 		hud.go("setup")
 		hud.tip("牌组与英雄不匹配，请重新选择")
 		return
+	hud.mobile_panels(OS.has_feature("android") and scenery == 0)
 	journey.install(self)
 	rim.covenant.build(self)
 	sync()

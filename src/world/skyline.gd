@@ -24,7 +24,6 @@ func build(landmarks, north):
 	b.slab(Vector3(0,20,z-distance),Vector3(90,26,.5),NIGHT)
 	b.kind = 0
 	match site.style:
-		0: woods()
 		1: glacier()
 		2: rift()
 		3: sea()
@@ -34,29 +33,6 @@ func build(landmarks, north):
 		7: court()
 	site = null
 	b = null
-
-
-func woods():
-	for layer in 2:
-		for j in range(-8,9):
-			var p = Vector3(j*1.83+b.noise(.38),-1.32,z-2.1-layer*4.2+b.noise(.86))
-			if absf(p.x)<3. and layer==0: continue
-			var h = 3.6+b.noise(1.1)+layer*1.52
-			b.beam(p,p+Vector3.UP*h,.42,.21,Color("49322b"),7)
-			for branch in [-1,1]:
-				var crown = p + Vector3(branch*.65,h+b.noise(.64),b.noise(.66))
-				b.beam(p+Vector3.UP*h*.49,crown,.17,.08,Color("634123"),5)
-				b.kind = M.LEAF
-				b.crag(crown,Vector3(1.65,1.51,1.6),Color(["286647","538436","347d62","9eaf42"][posmod(j+branch+layer,4)]),7)
-				b.kind = 0
-			if j%2==0:
-				for k in 3:
-					var vine = p+Vector3(.37*k,h+.42,1.)
-					b.beam(vine,vine-Vector3.UP*(2.+b.noise(.92)),.034,.008,paint[4],4)
-	for s in [-1,1]:
-		for j in 7:
-			var p = Vector3(s*(10.4+b.noise(.55)),-1.4,-6.+j*2.15)
-			site.world.tree(p,4.4+b.noise(.83),false)
 
 
 func glacier():

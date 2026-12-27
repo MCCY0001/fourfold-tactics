@@ -3,6 +3,8 @@ render_mode unshaded, cull_disabled;
 uniform float wind = 0.;
 // Orthographic depth of the immutable world, baked along the sun ray.
 // This texture is local to the landscape, never to a hidden unit.
+// All realms use the same 26-unit sun field, including the grove's
+// interactive bell and dial. The forest's water reflection is separate.
 uniform vec3 sun_axis = vec3(-.52,.82,.28);
 uniform sampler2D sky_depth : filter_nearest, repeat_disable;
 float visibility(vec3 position) {

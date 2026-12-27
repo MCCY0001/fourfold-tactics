@@ -20,6 +20,10 @@ void fragment() {
 	vec3 n = normalize(face);
 	float sun = clamp(dot(n,light),0.,1.);
 	vec3 base = COLOR.rgb;
+	if (biome == 0) {
+		base *= UV.x < .5 ? vec3(.79,.86,.94) : vec3(.68,.82,.76);
+		base += vec3(.017,.043,.061)*(1.-sun);
+	}
 	float grit = grain(point*56.);
 	float fleck = grain(point*23.);
 	float soil = smoothstep(.0,.19,point.y);
@@ -35,7 +39,7 @@ void fragment() {
 			albedo += vec3(.14,.08,.025)*step(.88,band)*max(0.,1.-abs(n.y));
 		}
 		if (biome == 0 && fleck > .82 && n.y > .26)
-			albedo = mix(albedo, vec3(.73,.79,.39), .32);
+			albedo = mix(albedo, vec3(.60,.69,.38), .32);
 	} else if (UV.x < 1.5) {
 		// Snow and moss have a soft broken edge.
 		albedo *= .90 + grit*.18 + .06*fleck;
