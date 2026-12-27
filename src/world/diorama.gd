@@ -12,6 +12,10 @@ const PALETTES = [
 	["2a1915","503525","73442d","aa7139","b4381b","e9c890","ffca60","766037"],
 	["28182f","512942","934257","b65a5b","f198a2","ffccbc","ffefb2","26818c"]
 ]
+const SUN_AXES = [
+	Vector3(-.56, .84, .2), Vector3(-.45, .81, -.42), Vector3(.55, .82, .18), Vector3(-.31, .86, -.53),
+	Vector3(-.4, .86, .31), Vector3(.64, .75, -.17), Vector3(-.64, .76, -.11), Vector3(.24, .81, .54)
+]
 static var landscapes = {}
 const Covenant = preload("res://src/world/covenant.gd")
 var covenant = Covenant.new()
@@ -34,26 +38,45 @@ var undergrowth:
 	get: return props
 
 
-func build(model, biome, extent):
+func configure(biome, half_depth):
 	style = biome
-	add_child(props)
-	add_child(covenant)
+	depth = half_depth
+	palette.clear()
 	for color in PALETTES[style]:
 		palette.append(Color(color))
-	depth = extent.y
+
+
+func static_mesh():
+	b = Mason.new(1097 + style * 860)
+	terrace()
+	valley()
+	shoreline()
+	preload("res://src/world/landmarks.gd").new().build(self)
+	Covenant.witnesses(b,depth)
+	b.mesh.index()
+	var result = b.finish()
+	b = null
+	return result
+
+
+func build(model, biome, extent):
+	configure(biome,extent.y)
+	add_child(props)
+	add_child(covenant)
 	finish.shader = preload("res://shaders/valley.gdshader")
 	finish.set_shader_parameter("biome", style)
 	finish.set_shader_parameter("depth", depth)
+	finish.set_shader_parameter("sun_axis", SUN_AXES[style])
 	var key = Vector2i(style, roundi(depth * 100.))
 	if not landscapes.has(key):
-		b = Mason.new(1097 + style * 860)
-		terrace()
-		valley()
-		shoreline()
-		preload("res://src/world/landmarks.gd").new().build(self)
-		Covenant.witnesses(b,depth)
-		landscapes[key] = b.finish()
-	add_child(instance(landscapes[key]))
+		var geometry=load("res://assets/realms/%d-%d.res" % [style,key.y])
+		var shadows=ImageTexture.create_from_image(geometry.get_meta("sky_depth"))
+		if landscapes.size() >= 8:
+			landscapes.erase(landscapes.keys().front())
+		landscapes[key]={"geometry":geometry,"shadows":shadows}
+	var landscape=landscapes[key]
+	finish.set_shader_parameter("sky_depth",landscape.shadows)
+	add_child(instance(landscape.geometry))
 	b = Mason.new(43 + style)
 	marker()
 	prop = instance(b.finish())
@@ -139,7 +162,7 @@ func terrace():
 			if absf(p.z - 1.1) > .48:
 				edge_detail(p + Vector3.RIGHT * s * .15, i)
 		for j in [-1, 1]:
-			var p = Vector3(s * 4.73, .05, j * (depth + .14))
+			var p = Vector3(s * 4.81, .05, j * (depth + .18))
 			pillar(p, .46, .36)
 		for j in 12:
 			var p = Vector3(s * (4.83 + j * .184), .054 - .004 * (j - 5) * (j - 5), 1.1)
@@ -153,13 +176,13 @@ func terrace():
 						b.beam(a + Vector3.UP * .18, a + Vector3(s * .92,.18,0), .029, .029, palette[3])
 	for j in 12:
 		var p = Vector3(0, -.01 - j * .063, depth + .093 + j * .184)
-		stone(p, 1.42, .27, .22, 3, .018)
+		stone(p, 1.18, .27, .22, 3, .018)
 		stone(p + Vector3.UP * .012, .54, .026, .19, 1, .009)
 		for s in [-1, 1]:
-			stone(p + Vector3(.73 * s,.1,0), .181, .33, .204, 2, .018)
+			stone(p + Vector3(.65 * s,.1,0), .181, .33, .204, 2, .018)
 			stone(p + Vector3(.266 * s,.019,0), .026, .012, .195, 5, .005)
 			if j in [0, 5, 10]:
-				pillar(p + Vector3(.73 * s, .06, 0), .29, .187)
+				pillar(p + Vector3(.65 * s, .06, .115 if j==0 else 0.), .29, .187)
 
 
 func edge_detail(p, index):
@@ -325,7 +348,7 @@ func valley():
 			b.crag(p,Vector3(.69,.78,.77),palette[1 + j%2])
 			if j % 3 == 0 and absf(p.z - 2.56) > 1.2:
 				p.y = -.93
-				feature(p, j, .58)
+				feature(p + Vector3.RIGHT*side*(.22 if style==0 else 0.), j, .58)
 		for j in 4:
 			var p = Vector3(side*(1.57+.86*j), -1.71, depth+1.45 + b.noise(.19))
 			b.crag(p, Vector3(.67,.92,.81),palette[2])

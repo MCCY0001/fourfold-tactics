@@ -87,7 +87,7 @@ func _ready():
 				pitch_shift[cue] = .87 + .025 * (id % 12)
 			clips[cue] = load(ROOT + "combat/" + prefix + str(source) + ".ogg")
 	for race in 8:
-		for prefix in ["intro", "skill", "empty", "fullHand", "emptyHand"]:
+		for prefix in ["intro", "skill", "empty", "fullHand"]:
 			var key = prefix + str(race)
 			clips[key] = load(ROOT + key + ".ogg")
 	for key in ["hall", "duel"]:

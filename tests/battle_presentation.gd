@@ -337,6 +337,26 @@ func sound_routing():
 	m.quiet=true
 
 
+func entrances():
+	for theme in 8:
+		m.profile.hero=theme
+		m.deck=m.DB.ROUTES[theme][0]
+		m.start(129,theme,true,theme%2)
+		var intro=m.intro
+		check(intro.orbs.size()==2 and g.heroes[0].race==theme,"both crests %d"%theme)
+		intro.advance(m,(intro.SWEEP+3.75)/(1.5 if m.haste else 1.))
+		for u in g.heroes:
+			var orb=intro.orbs[u.s]
+			check(orb.visible and orb.get_child_count()==3,"layered jewel")
+			var a=Vector2(500,666) if u.s==0 else Vector2(1100,234)
+			var p=intro.path(a,m.board_c[u.z]+Vector2.UP*26.,u.s,smoothstep(3.09,intro.ARRIVAL,intro.age))
+			check(p.distance_to(m.cam.unproject_position(orb.global_position))<.1,"crest follows its trail")
+			for i in 3:
+				check(orb.get_child(i).mesh==intro.Arrival.ORBS.get_item_mesh(3*u.race+i),"correct crest")
+		intro.finish(m)
+		check(intro.orbs.is_empty() and m.bodies[g.heroes[0].id].visible,"crest retirement")
+
+
 func run():
 	m=load("res://main.tscn").instantiate()
 	root.add_child(m)
@@ -349,5 +369,6 @@ func run():
 	hints()
 	sound_routing()
 	wheel()
+	entrances()
 	print("PRESENTATION_OK ",count," ERRORS ",failures)
 	m.finish()

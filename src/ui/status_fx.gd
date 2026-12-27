@@ -39,7 +39,11 @@ func set_veil(actor, hidden):
 		veil = ShaderMaterial.new()
 		veil.shader = preload("res://shaders/veil.gdshader")
 	# Do not modify the shared team materials, ward, ground shadow or UI.
-	for part in actor.find_children("*", "GeometryInstance3D", true, false):
+	# The pivot and its meshes share one lifetime (including a weapon swap).
+	# Restore the exact per-part material, especially deforming cloth.
+	if not actor.has_meta("veil_parts"):
+		actor.set_meta("veil_parts",actor.find_children("*", "GeometryInstance3D", true, false))
+	for part in actor.get_meta("veil_parts"):
 		if hidden:
 			if part.material_override:
 				part.set_meta("before_veil", part.material_override)
@@ -63,8 +67,10 @@ func update(m):
 		if not body:
 			continue
 		var covered = m.visible_cover(u)
-		if not m.intro.active and not m.g.grass.is_empty():
-			body.visible = not (u.s==1 and covered)
+		if not m.intro.active and u.s==1:
+			if covered != body.get_meta("in_cover",false) or (not m.g.grass.is_empty() and body.visible==covered):
+				body.visible = not covered
+				body.set_meta("in_cover",covered)
 		set_veil(body.get_child(0), u.s==0 and covered)
 		var cover = body.get_node_or_null("Ward")
 		if u.shield:
@@ -127,8 +133,8 @@ static func echo(h, u, t, r):
 static func guard(h, foot, r, t, plated):
 	for j in 3:
 		var angle = t * 2.4 + j * TAU / 3.
-		var p = foot + Vector2(cos(angle) * .398, -.124 + .136 * sin(angle)) * r
-		var width = r * .094
+		var p = foot + Vector2(cos(angle) * .398, -.19 + .136 * sin(angle)) * r
+		var width = r * (.068 if plated else .094)
 		var alpha = .61 + .32 * sin(angle)
 		h.badge_sprite(16 if plated else 17,p,width/8.,alpha)
 
@@ -209,7 +215,7 @@ static func draw(h):
 			echo(h, u, t, r)
 		if u.shield:
 			guard(h, foot, r, t, false)
-		if h.visible_armor(u)>0 and m.tile.x>=84. and not g.concealed(u):
+		if u.id in h.armour_hits and h.visible_armor(u)>0 and m.tile.x>=84. and not m.visible_cover(u):
 			guard(h, foot, r * .74, -t, true)
 		if u.slow > 0:
 			for j in 7:

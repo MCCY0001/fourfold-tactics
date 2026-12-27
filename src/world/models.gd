@@ -10,6 +10,9 @@ const KinHeroes = preload("res://src/world/kin_heroes.gd")
 const HornedHeroes = preload("res://src/world/horned_heroes.gd")
 const HeroBlock = preload("res://src/world/hero_block.gd")
 const Devices = preload("res://src/world/board_devices.gd")
+# Immutable reference transforms for the legacy motion channels. The visible
+# sculpt and the mutable MultiMesh buffer always belong to a single actor.
+var rig_templates = {}
 var device_material: ShaderMaterial
 var hero_mesh: ArrayMesh
 var item_material: ShaderMaterial
@@ -106,7 +109,7 @@ func ground(rocks, space, biome = 0):
 	return outcrop
 
 
-func actor(u):
+func actor(u, on_board=false):
 	var original = u
 	if u.k in ExpansionArt.TROOPS or u.get("w",-1) in ExpansionArt.WEAPONS:
 		u = u.duplicate()
@@ -117,22 +120,40 @@ func actor(u):
 	joints = {}
 	team = "2485fc" if u.s == 0 else "e7333b"
 	trim = "153f9d" if u.s == 0 else "a11932"
-	if original.k in ExpansionArt.TROOPS:
-		faction_piece(original.k,u.s)
-	elif u.k == 12:
-		champion(u)
-	elif u.k == 32:
-		Devices.new(self, u.s).catapult()
-	elif u.k == 10:
-		Devices.new(self, u.s).tower()
-	elif u.k == 25:
-		Devices.new(self, u.s).fountain()
-	elif u.get("phantom", false):
-		Special.new(self).build(88)
-	else:
-		faction_piece(u.k, u.s)
 	var device = u.k in DB.BUILDINGS or u.k == 32
-	var model = make_device() if device else make(true)
+	var use_template = not device and u.k != 12 and DisplayServer.get_name()!="headless"
+	var rig_key = Vector2i(88 if u.get("phantom",false) else u.k, u.s)
+	var model
+	if use_template and rig_key in rig_templates:
+		var template = rig_templates[rig_key]
+		joints = template.parts
+		var mm = MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.use_custom_data = true
+		mm.mesh = hero_mesh
+		mm.instance_count = template.count
+		mm.buffer = template.buffer
+		model = MultiMeshInstance3D.new()
+		model.multimesh = mm
+	else:
+		if original.k in ExpansionArt.TROOPS:
+			faction_piece(original.k,u.s)
+		elif u.k == 12:
+			champion(u)
+		elif u.k == 32:
+			Devices.new(self, u.s).catapult()
+		elif u.k == 10:
+			Devices.new(self, u.s).tower()
+		elif u.k == 25:
+			Devices.new(self, u.s).fountain()
+		elif u.get("phantom", false):
+			Special.new(self).build(88)
+		else:
+			faction_piece(u.k, u.s)
+		model = make_device() if device else make(true)
+		if use_template:
+			rig_templates[rig_key] = {"parts":joints,"count":model.multimesh.instance_count,"buffer":model.multimesh.buffer}
 	if u.get("phantom", false):
 		model.set_meta("phantom", true)
 	model.set_meta("parts", joints)
@@ -153,6 +174,7 @@ func actor(u):
 		# Retain the old animation channels and hit anchors without drawing their boxes.
 		model.multimesh.visible_instance_count = 0
 		var figure = Sculpt.new()
+		figure.defer_shapes = on_board and u.k!=12
 		figure.name = "Figure"
 		figure.dress(u)
 		ExpansionArt.embellish_weapon(figure,original.get("w",-1))

@@ -48,12 +48,12 @@ func check_rack():
 				var old=hero.w
 				player.hand=[k]
 				player.energy=10
+				var from=h.card_rect(0).get_center() if side==0 else h.indicator.FACE.get_center()
 				m.command("card",0,hero.z)
 				var figure=rig(hero)
 				check(hero.w==k and figure.race==race and figure.joints.has("grip"),[race,k,"model"])
 				check(h.equipped(side).w==old,"previous equipment until catch")
 				var grip=figure.joints.grip
-				var from=Vector2(800,791) if side==0 else h.indicator.FACE.get_center()
 				check(m.cam.unproject_position(grip.global_position).distance_to(from)<1.,"flight starts at card")
 				advance(.82*figure.CATCH+.001)
 				check(h.equipped(side).w==k and grip.global_position.distance_to(figure.joints.palm1.global_position)<.001,"catch and badge coincide")
@@ -119,21 +119,23 @@ func density():
 			m.pan_offset=Vector3(.28,0.,-.18)
 			m.position_view()
 			h.gear.begin_layout()
-			for z in [40,31,41,32,30,39,49]:
-				var p=m.board_c[z]
-				var stride=absf(m.board_c[z+1].x-p.x)
-				var radius=clampf(stride*.162,10.,15.)
-				var offset=h.badge_offset(stride,radius,radius)
-				var center=(p+Vector2.DOWN*minf(m.tile.y*.32,22.)).round()
-				var unit={"id":z,"k":12 if z==40 else 4,"s":mode%2}
-				var heart=h.heart_radius(unit,radius)
-				var right=center+Vector2.RIGHT*h.badge_offset(stride,radius,heart)
-				check(heart+right.x-center.x<stride*.5,"heart within cell")
-				check((heart>radius)==(z==40),"only heroes enlarged")
-				h.gear.reserve(unit,center,right,center+Vector2.LEFT*offset,radius,true,z==40,heart)
+			var footprint=[]
+			for z in [40,31,41,32,30,39,49,48,50]:
+				var unit={"id":z,"z":z,"k":12 if z==40 else 4,"s":mode%2}
+				var a=h.badge_layout(unit,m.board_c[z])
+				check((a.heart>a.radius)==(z==40),"only heroes enlarged")
+				for pair in [[a.right,a.heart],[a.left,a.radius]]:
+					var extent=Vector2.ONE*(pair[1]*1.19)
+					var cover=Rect2(pair[0]-extent,extent*2.)
+					check(a.bounds.encloses(cover),"impact stays in tile "+str([mode,zoom,z,cover,a.bounds]))
+					check(not footprint.any(func(b):return b.intersects(cover)),"no crossing")
+					footprint.append(cover)
+				h.gear.reserve(unit,a.dots,a.right,a.left,a.radius,true,z==40,a.heart,a.bounds)
 			var icon=h.gear.placement(40,m.tile.x)
 			check(not h.gear.occupied.any(func(b):return b.intersects(icon)),"reserves HP, armour, AP and concealment "+str([mode,zoom,icon]))
-			check(icon.end.y<h.gear.anchors[40][0].y and icon.size.x>=13.,"weapon above heart")
+			check(icon.position.y<h.gear.anchors[40][0].y and icon.size.x>=13.,"weapon above heart")
+			check(icon.size.x>=24. or icon.size.y>=24.,"art beside durability "+str([mode,zoom,icon,h.gear.cells[40]]))
+			check(h.gear.cells[40].encloses(icon),"weapon in tile "+str([mode,zoom,icon,h.gear.cells[40]]))
 			h.gear.occupied.append(icon)
 			var area=preload("res://src/ui/realm_marks.gd").label_rect(h,40)
 			check(not h.gear.occupied.any(func(b):return b.intersects(area)),"charge avoids gear "+str([mode,zoom,area]))
@@ -165,6 +167,58 @@ func inspect_replacement():
 		check(boxes[i].top>=boxes[i-1].top+boxes[i-1].height+10.,"stacked without overlap")
 
 
+# Test the actual seeded moss, crystal tips and stone vertices, including
+# the peak size of a crowned heart during a hit in the preceding row.
+func rock_clearance():
+	var outcrop=preload("res://src/world/outcrop.gd")
+	for mode in 3:
+		m.layout=mode
+		for theme in 8:
+			m.start(361,theme)
+			for z in g.obstacles:
+				if not g.inside(z-9): continue
+				var rock=outcrop.new().build([z],m.spacing,theme)
+				var vertices=rock.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+				rock.free()
+				for zoom in [.76,1.,1.84]:
+					m.zoom=zoom
+					m.position_view()
+					var a=h.badge_layout({"z":z-9,"k":12,"s":1},m.board_c[z-9])
+					for pair in [[a.right,a.heart],[a.left,a.radius]]:
+						var limit=pair[1]*1.19
+						var clear=true
+						for p in vertices:
+							if p.y<=0.: continue
+							var d=m.cam.unproject_position(p)-pair[0]
+							if absf(d.x)<=limit and d.y<limit:
+								clear=false
+								break
+						check(clear,["rock crest under badge",theme,mode,z,zoom])
+			await process_frame
+
+
+func all_cells():
+	for layout in 3:
+		m.layout=layout
+		m.start(45,0)
+		for zoom in [.76,.79,.83,.9,1.,1.14,1.55,1.84]:
+			m.zoom=zoom
+			m.position_view()
+			for z in 81:
+				if not m.g.inside(z):continue
+				h.gear.begin_layout()
+				for j in [z,z-1,z+1,z-9,z+9]:
+					if j<0 or j>80 or not m.g.inside(j):continue
+					var unit={"id":j,"z":j,"k":12,"s":0}
+					var a=h.badge_layout(unit,m.board_c[j])
+					h.gear.reserve(unit,a.dots,a.right,a.left,a.radius,true,true,a.heart,a.bounds)
+				var slot=h.gear.placement(z,m.tile.x)
+				var clear=not h.gear.occupied.any(func(b):return b.intersects(slot))
+				var space=absf(slot.size.x-slot.size.y)
+				check(clear and slot.has_area() and (minf(slot.size.x,slot.size.y)>=24. or space>=13.),
+					["weapon and durability",layout,zoom,z,slot])
+
+
 func run():
 	m=load("res://main.tscn").instantiate()
 	root.add_child(m)
@@ -178,5 +232,7 @@ func run():
 	await timing()
 	density()
 	inspect_replacement()
+	all_cells()
+	await rock_clearance()
 	print("WEAPONS_OK ",checks," loadouts ",loadouts," ERRORS ",failures)
 	m.finish()

@@ -76,7 +76,7 @@ static func draw(h):
 	if g.objective != null and g.objective.result != "":
 		detail = g.objective.result
 	if g.fatigue_loss() > 0:
-		detail = ("我方" if g.side == 0 else "敌方") + "疲劳失去 %d 点生命" % g.fatigue_loss()
+		detail = ("我方" if g.side == 0 else "敌方") + "受到 %d 点疲劳伤害" % g.fatigue_loss()
 	var done = smoothstep(.26, .55, t)
 	var y = 620 + 20 * (1. - done)
 	h.mid("第 %d 轮    ·    " % g.round_number() + detail, 500, y, 600, 24, Color(h.CREAM, done))

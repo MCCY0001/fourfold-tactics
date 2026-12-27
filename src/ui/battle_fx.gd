@@ -3,12 +3,14 @@ extends RefCounted
 ## Read settled state only. Card slots, costs and hit targets always belong to Battle.
 const ResourceArt = preload("res://src/ui/resource_art.gd")
 const STRIP = ResourceArt.STRIP
+const Realm = preload("res://src/core/realm_event.gd")
+const MOVED = ["草丛换位","薄冰换位","地火移位","魂火移位","王旗移位","矿轨移位","战鼓移位","镜门移位"]
 const Metal = preload("res://src/ui/ornaments.gd")
 const DECK = Vector2(293, 779)
 const DECK_RECT = Rect2(247, 712, 96, 145)
-const FOE = Vector2(800, 40)
-const HEADER = Rect2(561, 12, 478, 56)
-const OPTIONS = Rect2(1045, 12, 56, 56)
+const FOE = Vector2(800, 36)
+const HEADER = Rect2(561, 11, 478, 50)
+const OPTIONS = Rect2(1045, 8, 56, 56)
 var art = ResourceArt.new()
 var empty_at = -10.
 var empty_turn = -1
@@ -27,13 +29,27 @@ const OPPONENT_BANNER = 2.26
 const ENTER = .56
 const LEAVE = .62
 var started = -10.
+var realm_cue = ""
+var realm_sounded = false
 var speed = 1.
 var first = 0
 var count = 0
 var changes = {}
 
 
+# Snapshot only committed changes. Forecasts remain on their cells.
+static func realm_title(g):
+	var number = g.round_number()
+	if g.side!=g.first_side or g.winner>=0 or Realm.phase(number)!=Realm.Phase.ACTIVATE:
+		return ""
+	var event = g.forest_message if g.terrain==Realm.GROVE else g.realm.message
+	if event.is_empty(): return ""
+	return Realm.TITLES[g.terrain] if number==Realm.FIRST_ACTIVE_ROUND else MOVED[g.terrain]
+
+
 func start_turn(m, previous_size):
+	realm_cue = realm_title(m.g)
+	realm_sounded = false
 	started = m.tick
 	speed = .46 if m.haste else 1.
 	first = previous_size
@@ -54,6 +70,7 @@ func settle():
 	# Dismiss the pop without rearming the warning for this turn.
 	empty_at = -10.
 	started = -10.
+	realm_cue = ""
 	count = 0
 	overflow.clear()
 
@@ -95,11 +112,17 @@ func resources(h, u):
 		cost = h.C[p.hand[i]].c if i >= 0 else (h.H.COST if m.casting == "skill" else 0)
 		if cost > p.energy:
 			cost = 0
+	var ratio = ResourceArt.SCALE
+	h.draw_set_transform(ResourceArt.METER*(1.-ratio),0.,Vector2.ONE*ratio)
 	for side in [-1, 1]:
 		ResourceArt.socket(h, side)
-	ResourceArt.meter(h, 0, p.energy, p.cap, cost)
-	ResourceArt.meter(h, u.id, u.ap, m.g.action_cap(u))
+	var actions = m.g.action_cap(u)
+	var radius = ResourceArt.meter_radius(p.cap,actions)
+	ResourceArt.meter(h, 0, p.energy, p.cap, radius, cost)
+	ResourceArt.meter(h, u.id, u.ap, actions, radius)
+	h.draw_set_transform(ResourceArt.CENTER*(1.-ratio),0.,Vector2.ONE*ratio)
 	art.globe(h)
+	h.draw_set_transform(Vector2.ZERO)
 
 
 func inventory(h):
@@ -132,7 +155,7 @@ func check_deck(m):
 	elif empty_turn != g.turn:
 		empty_turn = g.turn
 		empty_at = m.tick + deal_time()
-		fatigue = mini(g.pending_fatigue, g.heroes[g.side].hp)
+		fatigue = g.pending_fatigue
 	if g.side == 0 and not announced and empty_at >= 0. and m.tick >= empty_at:
 		announced = true
 		m.sound.announce("empty", 0)
@@ -153,6 +176,11 @@ func draw_notice(h):
 		scale = .62 + .46 * smoothstep(0., .12, age) - .08 * smoothstep(.12, .26, age)
 	h.draw_set_transform(h.size * .5, 0., Vector2.ONE * scale)
 	draw_fatigue(h, age, alpha)
+	if not realm_cue.is_empty():
+		# The fatigue panel replaces the ribbon, so it carries the same cue.
+		h.Metal.cut(h,Rect2(-156,-140,312,56),12,Color(h.GOLD,alpha))
+		h.Metal.cut(h,Rect2(-154,-138,308,52),10,Color(h.INK,alpha))
+		realm_line(h,-112.,age,alpha)
 	h.draw_set_transform(Vector2.ZERO)
 
 
@@ -238,6 +266,10 @@ func deal_time():
 
 func advance(m):
 	var age = (m.tick - started) / speed
+	if not realm_sounded and not realm_cue.is_empty() and m.g.winner<0 and age>=.22:
+		realm_sounded=true
+		if age<.86:
+			m.realm_chime()
 	for j in count + overflow.size():
 		var t = age - delay(j)
 		if t >= 0. and j > sounded:
@@ -349,12 +381,13 @@ func draw_banner(h):
 	var edge = Color(h.GOLD, alpha)
 	var bright = Color(h.CREAM, alpha)
 	var spread = smoothstep(.12,.75,age) * (1.-leave)
+	var accent = Color(Realm.COLORS[m.g.terrain]) if not realm_cue.is_empty() else color
 	if m.animals:
 		for i in 34:
 			var t = fposmod(i*.618+age*.43,1.)
 			var d = Vector2.from_angle(i*2.4)
 			var at = d*Vector2(220.+t*177.,61.+t*78.)
-			h.jewel(at,1.8+3.1*t,Color(color if i%2 else h.GOLD,sin(PI*t)*alpha))
+			h.jewel(at,1.8+3.1*t,Color(accent if i%2 else h.GOLD,sin(PI*t)*alpha))
 	for side in [-1, 1]:
 		if spread < .005: continue
 		var wing = PackedVector2Array()
@@ -400,7 +433,7 @@ func draw_banner(h):
 		var d = Vector2.from_angle(i * PI/4.)
 		var p = crest+d*(30. if i%2==0 else 15.)
 		h.draw_colored_polygon(PackedVector2Array([crest+d.orthogonal()*5.,p,crest-d.orthogonal()*5.]),edge if i%2 else bright)
-	h.jewel(crest,12.,Color(color,alpha))
+	h.jewel(crest,12.,Color(accent,alpha))
 	h.draw_line(Vector2(-186, -51), Vector2(186, -51), Color(color, .55 * alpha), 1.5)
 	h.draw_line(Vector2(-186, 51), Vector2(186, 51), Color(color, .55 * alpha), 1.5)
 	for side in [-1, 1]:
@@ -410,12 +443,93 @@ func draw_banner(h):
 		)
 		for j in [1,2]:
 			h.draw_arc(p,21.+j*5.,0.,TAU,36,Color(edge,.66*alpha),1.4,true)
-		h.jewel(p,23.,edge)
-		h.jewel(p,19.,Color(color,alpha))
-		h.jewel(p,8.,bright)
+		if realm_cue.is_empty():
+			h.jewel(p,23.,edge)
+			h.jewel(p,19.,Color(color,alpha))
+			h.jewel(p,8.,bright)
+		else:
+			realm_glyph(h,p,age,alpha)
 		var glide = smoothstep(.33,1.46,age)
 		h.jewel(Vector2(side*(184.-glide*151.),-51.),5.,bright)
 	var font_size = 37 if m.g.round_number()<10 else 34
-	h.mid(title,-132,16,264,font_size,Color(Metal.INSET,alpha))
-	h.mid(title,-132,13,264,font_size,bright)
+	var shift = 0 if realm_cue.is_empty() else -16
+	h.mid(title,-132,16+shift,264,font_size,Color(Metal.INSET,alpha))
+	h.mid(title,-132,13+shift,264,font_size,bright)
+	if not realm_cue.is_empty():
+		realm_line(h,28.,age,alpha)
 	h.draw_set_transform(Vector2.ZERO)
+
+
+func realm_line(h,y,age,alpha):
+	var tint = Color(Realm.COLORS[h.m.g.terrain]).lightened(.36)
+	var ink = Color(tint,alpha)
+	h.mid(realm_cue,-100.,y+8.,200.,24,ink)
+	for s in [-1,1]:
+		var offset = smoothstep(.15,.64,age)*32. if h.m.animals else 32.
+		h.draw_line(Vector2(s*64.,y),Vector2(s*(78.+offset),y),ink,1.6,true)
+		h.jewel(Vector2(s*(84.+offset),y),4.,ink)
+		if y<0.: realm_glyph(h,Vector2(128.*s,y),age,alpha)
+
+
+# Local coordinates on the two seals of the existing ribbon. No extra tween,
+# timer or game RNG: pause, speed and reduced motion use the banner clock.
+func realm_glyph(h,p,age,alpha):
+	var realm=h.m.g.terrain
+	var t=age if h.m.animals else .75
+	var wave=sin(t*6.)
+	var c=Color(Realm.COLORS[realm],alpha)
+	var light=Color(c.lightened(.62),alpha)
+	var dark=Color(c.darkened(.53),alpha)
+	h.draw_circle(p,23.,dark,true,-1.,true)
+	match realm:
+		Realm.GROVE:
+			for s in [-1,0,1]:
+				var base=p+Vector2(0,15)
+				var tip=p+Vector2(s*(17.+wave),-17.+abs(s)*11.)
+				var at=base.lerp(tip,.57)
+				var leaf=base.direction_to(tip).orthogonal()*(6.+s*wave)
+				h.draw_colored_polygon(PackedVector2Array([base,at-leaf,tip,at+leaf]),c)
+				h.draw_line(base,tip,light,1.5,true)
+		Realm.ICE:
+			for i in 6:
+				var dir=Vector2.from_angle(i*PI/3.+.12*wave)
+				h.draw_line(p,p+dir*19.,light,2.7,true)
+				for s in [-1,1]:
+					h.draw_line(p+dir*9.,p+dir*14.+dir.orthogonal()*s*5.,c,2.,true)
+		Realm.FIRE, Realm.SOUL:
+			var ghost=realm==Realm.SOUL
+			var origin=p+Vector2(0,2.4*wave if ghost else 3.)
+			for s in [-1,0,1]:
+				var at=origin+Vector2(8*s,5)
+				var tip=at+Vector2(3.*sin(9*t+s),-22.+abs(s)*10.+wave)
+				h.draw_colored_polygon(PackedVector2Array([at-Vector2(6,0),tip,at+Vector2(6,0)]),c)
+				h.draw_circle(at,6.,c)
+			h.draw_circle(origin+Vector2(0,4),5.+wave,light)
+			if ghost:
+				h.draw_arc(origin,17.,t*3.,t*3.+3.9,20,light,1.7,true)
+		Realm.FLAG:
+			var x=p+Vector2(-9,-14)
+			h.draw_line(x,x+Vector2(0,30),light,3.,true)
+			h.jewel(x,3.5,light)
+			h.draw_colored_polygon(PackedVector2Array([x+Vector2(3,0),x+Vector2(25,6+4*wave),x+Vector2(3,15)]),c)
+			h.jewel(x+Vector2(10,7),3.,light)
+		Realm.RAIL:
+			for i in 8:
+				var d=Vector2.from_angle(i*PI/4.+t*1.7)
+				h.draw_line(p+d*10.,p+d*18.,c,5.,true)
+			h.draw_arc(p,11.,0.,TAU,24,light,4.,true)
+			h.draw_circle(p,4.,c)
+		Realm.DRUM:
+			var r=12.+maxf(0.,wave)*2.
+			h.draw_rect(Rect2(p-Vector2(r,7),Vector2(2*r,16)),c)
+			for s in [-1,1]:
+				h.draw_line(p+Vector2(-r,s*8.),p+Vector2(r,s*8.),light,3.,true)
+				h.draw_line(p+Vector2(0,7),p+Vector2(s*r*.6,-7),dark,2.,true)
+			h.draw_arc(p,17.+wave*3.,0.,TAU,28,Color(light,alpha*(.66+.32*wave)),1.7,true)
+		Realm.MIRROR:
+			for s in [-1,1]:
+				var a=t*2.+s*PI*.5
+				h.draw_arc(p,17.,a,a+2.6,20,light,2.5,true)
+				h.jewel(p+Vector2.from_angle(a)*17.,3.,c)
+			h.draw_circle(p,10.,light)
+			h.draw_circle(p+Vector2(4.+wave,-3.),9.,dark)

@@ -47,6 +47,11 @@ var hitting = false
 var wincing = false
 var expression: MeshInstance3D
 var motion_parts = []
+# Dozens of new actors can share the authored neutral surfaces. Godot
+# allocates per-instance morph buffers only on their first nonzero pose.
+static var rest_meshes = {}
+var defer_shapes = false
+var sleeping = {}
 var cloth = preload("res://src/world/secondary_motion.gd").new()
 var relaxed = {}
 var shoulder_shift = Vector3.ZERO
@@ -67,6 +72,23 @@ static func library(id):
 	return libraries[id]
 
 
+static func neutral(source):
+	if not rest_meshes.has(source):
+		var mesh = ArrayMesh.new()
+		for i in source.get_surface_count():
+			mesh.add_surface_from_arrays(source.surface_get_primitive_type(i),source.surface_get_arrays(i))
+		rest_meshes[source] = mesh
+	return rest_meshes[source]
+
+
+func activate(part, weight):
+	if not sleeping.has(part): return true
+	if weight == 0.: return false
+	part.mesh = sleeping[part]
+	sleeping.erase(part)
+	return true
+
+
 func attach(label, mesh, sheen = 0):
 	if not joints.has(label):
 		var joint = Node3D.new()
@@ -74,11 +96,16 @@ func attach(label, mesh, sheen = 0):
 		add_child(joint)
 		joints[label] = joint
 	var part = MeshInstance3D.new()
-	part.mesh = mesh
 	var count = mesh.get_blend_shape_count()
+	var sway = count == 2 and mesh.get_blend_shape_name(0) == &"SwayLeft"
+	if defer_shapes and (sway or (label=="skull" and count==6)):
+		sleeping[part] = mesh
+		part.mesh = neutral(mesh)
+	else:
+		part.mesh = mesh
 	if label == "skull" and count == 6:
 		expression = part
-	elif count == 2 and mesh.get_blend_shape_name(0) == &"SwayLeft":
+	elif sway:
 		var pace = 1.
 		var lag = .28
 		match label:
@@ -411,7 +438,7 @@ func link(label, start, end, length):
 # The six absolute shape keys are shared across races, weights are per actor.
 # Keep their sum <= 1 so corners of lids and lips stay on the facial surface.
 func emote(blink = 0., focus = 0., strike = 0., hurt = 0., gaze = 0.):
-	if expression == null:
+	if expression == null or not activate(expression,blink+focus+strike+hurt+absf(gaze)):
 		return
 	var weights = [blink, focus * (1. - strike), strike, hurt, maxf(-gaze, 0.), maxf(gaze, 0.)]
 	var left = 1.
@@ -508,6 +535,7 @@ func flow(phase, weight):
 		var part = channel[0]
 		if part.get_parent().name in [&"tail", &"cape"]:
 			continue
+		if not activate(part,weight): continue
 		var sway = sin(phase * channel[1] - channel[2])
 		part.set_blend_shape_value(0, weight * (.5 - .5 * sway))
 		part.set_blend_shape_value(1, weight * (.5 + .5 * sway))

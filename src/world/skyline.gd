@@ -198,7 +198,9 @@ func steppe():
 		b.beam(p+Vector3.UP*h,p+Vector3.UP*(h+.39),1.62,1.71,Color("cc6e37"),7)
 	for s in [-1,1]:
 		for j in 8:
-			var p = Vector3(s*(5.85+j%2*2.3),-1.21,z-2.+j*1.72)
+			var p = Vector3(s*(7.95+j%2*2.44),-1.21,z-2.87+j*1.68)
+			# The gate and the drum gantry need a clear through route.
+			if absf(p.z-1.1)<1.94: p.x=s*(10.71+j%2*2.4)
 			var h = 2.67+b.noise(.41)
 			site.drum(p,0,1.13,.87,paint[1],8)
 			site.drum(p,.86,1.24,h-1.,Color("bd4427") if j%2 else Color("d99d54"),8,.05)
@@ -239,7 +241,8 @@ func court():
 			site.world.tree(p+Vector3(0,0,1.07),2.65+b.noise(.73),false)
 	for s in [-1,1]:
 		for i in 7:
-			var p = Vector3(s*8.56,.09,-7.+i*1.77)
+			var p = Vector3(s*8.96,.09,-7.21+i*1.82)
+			if absf(p.z-1.1)<1.9: p.x=s*11.08
 			b.slab(p,Vector3(1.32,1.54,1.81),WOOD)
 			site.drum(p,0,.081,1.89,WOOD)
 			b.slab(p+Vector3.UP*1.92,Vector3(1.87,.22,1.83),EBONY)

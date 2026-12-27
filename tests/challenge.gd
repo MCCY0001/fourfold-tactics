@@ -240,7 +240,7 @@ func _init():
 	cast(81, 38)
 	enemy = g.spawn(4, 1, 40)
 	g.spawn(82, 0, 41).ap = 2
-	check(g.act("hit", 41, 40, true) and enemy.hp == 0, "push and altar")
+	check(g.act("hit", 41, 40, true) and enemy.hp == -1, "push and altar")
 	reset(0)
 	var v = g.spawn(42, 0, 38)
 	v.hp = 2
@@ -283,7 +283,7 @@ func _init():
 	enemy = g.spawn(4, 1, 39)
 	enemy.hp = 4
 	cast(65, 38)
-	check(g.act("hit", 38, 39) and enemy.hp == 0 and 39 in g.steps, "rage breakthrough")
+	check(g.act("hit", 38, 39) and enemy.hp == -1 and 39 in g.steps, "rage breakthrough")
 	reset(5)
 	enemy = g.spawn(4, 1, 38)
 	cast(75, 37, false, 39)

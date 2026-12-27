@@ -30,6 +30,18 @@ func play_to_result(id, size, starter):
 	check(g.winner >= 0, ["match finished",id,size,starter])
 
 
+func scenery(id):
+	for depth in [4.5,22.5/7.]:
+		var surface=load("res://assets/realms/%d-%d.res"%[id,roundi(depth*100.)])
+		var shadow=surface.get_meta("sky_depth")
+		check(shadow is Image and shadow.get_size()==Vector2i(1024,1024),"shadow map")
+		var intrusions=0
+		for p in surface.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			if p.y>.044 and absf(p.x)<4.49 and absf(p.z)<depth-.01:
+				intrusions+=1
+		check(not intrusions,["raised scenery inside playable area",id,depth,intrusions])
+
+
 func run():
 	var m = load("res://main.tscn").instantiate()
 	root.add_child(m)
@@ -46,6 +58,7 @@ func run():
 			picked.append(next)
 			m.previous = next
 	for id in Battle.THEMES.size():
+		scenery(id)
 		m.hud.activate("realms")
 		m.hud.activate("realm_" + str(id))
 		check(m.hud.section == "setup" and m.next_terrain() == id and m.next_terrain() == id, "fixed classic realm")

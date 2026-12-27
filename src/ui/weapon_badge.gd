@@ -5,6 +5,7 @@ var transitions = {}
 var anchors = {}
 var occupied = []
 var rects = {}
+var cells = {}
 
 
 func reset():
@@ -16,6 +17,7 @@ func begin_layout():
 	anchors.clear()
 	occupied.clear()
 	rects.clear()
+	cells.clear()
 
 
 func change(hero, old, now, span, origin, from_hand):
@@ -40,7 +42,13 @@ func equipped(m,hero):
 	return m.held.get(hero.id,hero)
 
 
-func reserve(u,center,right,left,radius,shield,stealth,heart=0.):
+static func cover_rect(left,radius,shield):
+	var size = clampf(radius*.78,6.,10.)
+	var at = left+Vector2.UP*(radius+size+1.5 if shield else 0.)
+	return Rect2(at-Vector2.ONE*size,Vector2.ONE*size*2.)
+
+
+func reserve(u,center,right,left,radius,shield,stealth,heart=0.,cell=Rect2()):
 	heart = maxf(radius,heart)
 	var span = Vector2.ONE*(radius+1.7)
 	var crown = .63*heart if heart>radius else 0.
@@ -48,10 +56,11 @@ func reserve(u,center,right,left,radius,shield,stealth,heart=0.):
 	occupied.append(Rect2(right-life,life*2.).grow_side(SIDE_TOP,crown))
 	if shield: occupied.append(Rect2(left-span,span*2.))
 	if stealth:
-		var label = left+Vector2.UP*(radius+10. if shield else 0.)
-		occupied.append(Rect2(label-Vector2.ONE*11.,Vector2.ONE*22.))
+		occupied.append(cover_rect(left,radius,shield))
 	occupied.append(Rect2(center-Vector2(11,4),Vector2(22,8)))
-	if u.k==12: anchors[u.id]=[right,heart+crown]
+	if u.k==12:
+		anchors[u.id]=[right,heart+crown]
+		cells[u.id]=cell
 
 
 # In dense ranks a fixed offset can land on the next row. Search the
@@ -88,29 +97,42 @@ func nearby(origin,dims,stride,limit):
 	return best
 
 
-func placement(id,stride):
+func placement(id,_stride):
 	var heart = anchors[id][0]
 	var radius = anchors[id][1]
-	var ideal = clampf(stride*.34,19.,36.)
-	# Reserve the whole enlarged icon, including its inset durability seal.
-	# Try the outer shoulder before moving inward in a packed rank.
-	var best = Rect2()
-	var least = INF
-	for factor in [1.,.86,.76,.68,.6,.54]:
-		var size = maxf(13.,ideal*factor)
-		for offset in [.07,.17,-.12,.27,-.23,-.34]:
-			var pos = heart+Vector2(stride*offset,-radius-size*.5-2.)
-			var rect=Rect2(pos-Vector2.ONE*size*.5,Vector2.ONE*size)
+	# Keep the weapon with its owner, including at the narrow far edge.
+	var cell = cells[id].grow(-1.)
+	var clearance = heart.y-radius-2.-cell.position.y
+	var ideal = clampf(minf(cell.size.x*.245,clearance),13.,32.)
+	# A small inset seal could cover the whole weapon. Reserve its own
+	# socket beside the artwork or below it in a narrow vertical gap.
+	var choices = [Vector2(27.,13.),Vector2(13.,27.),Vector2(11.,24.)]
+	if ideal>=24.:
+		choices.push_front(Vector2.ONE*ideal)
+	elif ideal>13.:
+		choices.push_front(Vector2(ideal+14.,ideal))
+	var best=Rect2()
+	var least=INF
+	for dims in choices:
+		var y=maxf(cell.position.y,heart.y-radius-2.-dims.y)
+		var right=cell.end.x-dims.x
+		var xs=[right]
+		for block in occupied:
+			if block.end.y<=y or block.position.y>=y+dims.y: continue
+			var x=block.position.x-dims.x-.2
+			if x>=cell.position.x and x<right: xs.append(x)
+		xs.sort()
+		for i in range(xs.size()-1,-1,-1):
+			var slot=Rect2(Vector2(xs[i],y),dims)
+			if not cell.encloses(slot): continue
 			var overlap=0.
 			for block in occupied:
-				overlap+=rect.intersection(block).get_area()
-			if overlap<=0.:
-				return rect
+				overlap+=slot.intersection(block).get_area()
+			if overlap<=0.: return slot
 			if overlap<least:
-				best=rect
 				least=overlap
-	var fallback = nearby(heart-Vector2(0,radius+9.),Vector2(13.,13.),stride,heart.y)
-	return fallback if fallback.has_area() else best
+				best=slot
+	return best
 
 
 func subject(h,pos):
@@ -129,6 +151,10 @@ static func wear(value):
 func stamp(h,w,dur,rect,opacity,crack=false):
 	if w<0 or opacity<=0.:
 		return
+	var strip=absf(rect.size.x-rect.size.y)>1.
+	var seal=rect.end-Vector2(7.,rect.size.y*.5)
+	if rect.size.y>rect.size.x: seal=rect.end-Vector2(rect.size.x*.5,7.)
+	if strip: rect.size=Vector2.ONE*minf(rect.size.x,rect.size.y)
 	var size=rect.size.x
 	var rim = Color("ff6249") if dur==1 else h.GOLD
 	h.draw_rect(rect.grow(1.),Color(h.INK,opacity))
@@ -143,7 +169,8 @@ func stamp(h,w,dur,rect,opacity,crack=false):
 		h.draw_polyline(pts,Color("fffabe",opacity),1.6,true)
 	if dur==0 or opacity<.6: return
 	var r=clampf(size*.29,6.4,10.5)
-	var p=rect.end-Vector2.ONE*r
+	if strip: r=minf(6.3,size*.55)
+	var p=seal if strip else rect.end-Vector2.ONE*r
 	h.draw_circle(p,r,Color("8b111c" if dur==1 else "0c192a",opacity))
 	h.draw_arc(p,r,0.,TAU,22,Color(rim,opacity),1.2,true)
 	h.mid(wear(dur),p.x-r-2,p.y+r*.52,r*2+4,roundi(r*1.65),Color("ff8d81" if dur==1 else "fff7cf",opacity),true)
@@ -187,7 +214,7 @@ func draw(h):
 					continue
 		if current.w>=0:
 			rects[hero.id]=rect
-			stamp(h,current.w,current.dur,rect.grow(-rect.size.x*.075*(1.-pulse)),opacity)
+			stamp(h,current.w,current.dur,rect.grow(-minf(rect.size.x,rect.size.y)*.075*(1.-pulse)),opacity)
 
 
 # A short glint follows the actual three-dimensional grip above the hand UI.

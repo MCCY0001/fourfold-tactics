@@ -81,6 +81,28 @@ func badge_contacts():
 	expect(h.armour_hits.is_empty() and h.vitals.is_empty() and not m.bodies[hidden.id].visible,"no hidden feedback")
 
 
+func hidden_finale():
+	m.start(982,0)
+	var g=m.g
+	var foe=g.heroes[1]
+	var body=m.bodies[foe.id]
+	g.grass=[foe.z]
+	m.status_fx.update(m)
+	foe.hp=3
+	g.events.clear()
+	g.hit(foe.z,2,true,"疲劳")
+	m.play_events("arrival",{},1.)
+	advance(.01)
+	expect(not body.visible and not m.hud.vitals.has(foe.id),"fatigue leaves survivor in cover")
+	g.events.clear()
+	g.hit(foe.z,2,true,"疲劳")
+	m.play_events("arrival",{},1.)
+	expect(not body.visible and m.hud.visible_life(foe)==1,"no reveal before lethal contact")
+	advance(.01)
+	expect(body.visible and body in m.retired and foe.id not in m.bodies,"show only the defeated hero")
+	expect(m.hud.vitals[foe.id].after==-1 and m.impact.final_at>=0. and g.winner==0,"lethal fatigue in cover")
+
+
 func life_numbers():
 	m.start(491,0)
 	var h=m.hud
@@ -279,10 +301,13 @@ func run_cases():
 	guard.hp = 1
 	m.command("card", 0, guard.z)
 	advance(m.SpellFX.duration(15, 3))
-	expect(guard.z not in g.units and h.vitals[guard.id].after == 0, "death tail")
+	expect(guard.z not in g.units and h.vitals[guard.id].after == -2, "death tail")
+	expect(m.floats.any(func(f):return f.get("text")=="−3" and f.z==guard.z),"full overkill float")
+	expect(m.history.entries.any(func(e):return e.verb=="击败" and e.delta==-3),"full overkill log")
 	m.start(83, 3)
 	expect(h.vitals.is_empty() and h.bursts.is_empty(), "restart")
 	badge_contacts()
+	hidden_finale()
 	life_numbers()
 	check_expiry()
 	statuses()

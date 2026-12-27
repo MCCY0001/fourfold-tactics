@@ -89,8 +89,8 @@ func deck_rect(i):
 
 func card_rect(i):
 	var n = g.players[0].hand.size()
-	var w = minf(138.0, 910.0 / maxi(n, 1) - 9)
-	return Rect2(800 + (i - 0.5 * n) * (w + 9) + 5, 699, w, 184)
+	var w = minf(120., 900. / maxi(n, 1) - 8.)
+	return Rect2(800 + (i - 0.5 * n) * (w + 8.) + 4., 728., w, 160.)
 
 
 func card_at(pos):
@@ -174,14 +174,9 @@ func btn(id, r, label, primary = false, enabled = true, sz = 21):
 	var tab = id.begins_with("tab") or id.begins_with("group") or id.begins_with("look")
 	var wood = id in ["modes", "heroes", "decks", "book", "settings", "exit"] and r.size.x >= 200
 	if id == "next":
-		Metal.plaque(self, r, primary, hot, enabled, true, true, enabled and turn_hints.drained and m.can_inspect())
-		var p = r.get_center() - Vector2(97, 0)
-		Metal.seal(self, p, 31., Color("16757c") if enabled else Color("394759"))
-		if not m.handheld and g.side == 0:
-			mid("C", p.x - 24, p.y + 9, 48, 27, CREAM if enabled else MUTED)
-		else:
-			next_arrows(p, enabled)
-		r = r.grow_individual(-60, 0, 0, 0)
+		var ready = enabled and turn_hints.drained and m.can_inspect()
+		Metal.action_button(self,r,label,hot,enabled,ready)
+		return
 	elif tab:
 		var c = Color("14616b") if primary else Color("34252c")
 		Metal.cut(self, r, 10, GOLD if primary or hot else EDGE.darkened(.28))
@@ -332,7 +327,7 @@ func subject_at(pos):
 		var hero = g.heroes[1]
 		if hero.get("unseen",false): return {}
 		return {"z": hero.z, "k": hero.k, "id": hero.id}
-	if pos.distance_to(m.feedback.ResourceArt.CENTER) < 54.:
+	if pos.distance_to(m.feedback.ResourceArt.CENTER) <= m.feedback.ResourceArt.LIFE_RADIUS:
 		var hero = g.heroes[0]
 		return {"z": hero.z, "k": hero.k, "id": hero.id}
 	var i = card_at(pos)
@@ -629,14 +624,14 @@ func battle_header():
 	var header = m.feedback.HEADER
 	var active = BLUE if g.side == 0 else RED
 	Metal.plaque(self,header,false,false,true,false,true)
-	var face = Rect2(585,15,50,50)
+	var face = Rect2(588,14,44,44)
 	art(200+a.race,face)
 	draw_rect(face,EDGE,false,2.)
-	mid(H.ALL[a.race].name,640,48,117,23,RED)
+	mid(H.ALL[a.race].name,640,44,117,22,RED)
 	var turn = g.action_label()
-	mid(turn,840,47,178,21,active)
+	mid(turn,840,43,178,21,active)
 	# Both globes sample the same impact clock as their unit bars.
-	var scale0 = .685
+	var scale0 = .605
 	draw_set_transform(m.feedback.FOE - m.feedback.ResourceArt.CENTER * scale0,0.,Vector2.ONE * scale0)
 	if a.get("unseen",false):
 		Metal.seal(self,m.feedback.ResourceArt.CENTER,42.,INK)
@@ -719,6 +714,11 @@ func grid():
 		var pos = m.cam.unproject_position(effect[0] + effect[1] * t - Vector3.UP * 3.6 * t * t)
 		draw_rect(Rect2(pos, Vector2.ONE * (5. - 6. * t)), Color(effect[4], 1. - 1.9 * t))
 	if m.impact.final_at >= 0. and m.tick >= m.impact.final_at:
+		# Show the fatal hit on the same clock as the start of the fall.
+		var fallen = g.heroes[1-g.winner]
+		if fallen.id in vitals and m.tick-vitals[fallen.id].born<.46:
+			unit_badges(fallen,true)
+			draw_floats()
 		return
 	RealmMarks.draw(self)
 	CampaignView.ground(self)
@@ -760,7 +760,7 @@ func grid():
 			unit_badges(ev.unit)
 	for id in vitals:
 		var v = vitals[id]
-		if v.after == 0 and v.unit.z not in g.units and (m.tick - v.born) < v.speed * .79:
+		if v.after <= 0 and v.unit.z not in g.units and (m.tick - v.born) < v.speed * .79:
 			unit_badges(v.unit)
 	gear.draw(self)
 	RealmMarks.charges(self)
@@ -802,7 +802,7 @@ func grid():
 			if dst in g.ice:
 				m.status_fx.flake(self, m.board_c[dst] + Vector2(0, 25), 10., CREAM)
 		if ev.t == "hit" or ev.t == "heal":
-			totals[ev.id] = totals.get(ev.id, 0) + (ev.dmg if ev.t == "heal" else -ev.dmg)
+			totals[ev.id] = totals.get(ev.id, 0) + (ev.dmg if ev.t == "heal" else -m.Game.displayed_amount(ev))
 			origin[ev.id] = ev.z
 	for id in totals:
 		# Leave the center of the target clear for the tip of the arrow.
@@ -811,6 +811,10 @@ func grid():
 		var msg = ("+" if delta >= 0 else "") + str(delta)
 		box(Rect2(pt.x - 27, pt.y - 38, 54, 33), INK, RED if delta < 0 else BLUE)
 		mid(msg, pt.x - 27, pt.y - 14, 54, 18, RED if delta < 0 else BLUE)
+	draw_floats()
+
+
+func draw_floats():
 	for f in m.floats:
 		var t = m.tick - f.time
 		if t < 0:
@@ -845,7 +849,7 @@ func hand():
 		var r = card_rect(i)
 		var hot = (over == i or m.chosen == i) and g.side == 0
 		if hot:
-			r.position.y -= 13
+			r.position.y -= 11
 		var can = p.energy >= d.c and (k != D.CRYSTAL or p.energy < 10)
 		full_card(k, r, hot, 1. if can else .51, true)
 
@@ -1012,7 +1016,7 @@ func battle():
 					mid("耗 1 甲修 2 血" if g.steps[n][1]=="维修" else "转移 2 甲",pos.x-92,pos.y+48,184,18,GOLD,true)
 	btn(
 		"next",
-		Rect2(1270, 765, 304, 106),
+		Rect2(1280, 766, 292, 88),
 		("结束解题" if m.strategy == m.Campaign.PUZZLE else "结束行动") if g.side == 0 else "对方行动中",
 		true,
 		g.side == 0 and m.wait <= 0 and m.anchor < 0 and g.steps.is_empty(),
@@ -1795,8 +1799,25 @@ static func heart_radius(u, radius):
 	return radius * 1.22 if u.k==12 else radius
 
 
-static func badge_offset(stride,radius,heart):
-	return minf(stride*.5-heart-2.,radius*1.98+(heart-radius)*.55)
+func badge_layout(u, foot):
+	var z = u.z
+	var row = 9 if z < 72 else -9
+	var col = 1 if z%9 < 8 else -1
+	var ground = m.board_c[z]
+	var width = absf(m.board_c[z+col].x-ground.x)
+	var height = absf(m.board_c[z+row].y-ground.y)
+	# Reserve the edge for the green action outline, including the peak
+	# of the impact pulse. Hold this position even if armor is broken.
+	var radius = clampf(minf(width*.115,height*.188),8.5,15.)
+	var heart = heart_radius(u,radius)
+	var half_width = width*.48
+	var offset = minf(width*.34,half_width-heart*1.18-1.)
+	var center = (foot+Vector2.DOWN*minf(height*.125,12.)).round()
+	var right = (center+Vector2.RIGHT*offset).round()
+	var left = (center-Vector2.RIGHT*offset).round()
+	var dots = (foot+Vector2.DOWN*minf(height*.32,30.)).round()
+	return {"center":center,"right":right,"left":left,"radius":radius,"heart":heart,
+		"dots":dots,"bounds":Rect2(foot-Vector2(width,height)*.5,Vector2(width,height))}
 
 
 static func heart_fill(side,wounded):
@@ -1805,19 +1826,18 @@ static func heart_fill(side,wounded):
 	return Color("831531" if wounded else "e5263f")
 
 
-func unit_badges(u):
-	if u.s==1 and (m.visible_cover(u) or (m.bodies.has(u.id) and not m.bodies[u.id].visible)):
+func unit_badges(u,final_hit=false):
+	if not final_hit and u.s==1 and (m.visible_cover(u) or (m.bodies.has(u.id) and not m.bodies[u.id].visible)):
 		return
 	var p = m.board_c[u.z]
 	if m.bodies.has(u.id):
 		p = m.cam.unproject_position(m.bodies[u.id].position - Vector3(0,.02,.19))
-	var stride = absf(m.board_c[u.z+1 if u.z%9<8 else u.z-1].x-m.board_c[u.z].x)
-	var radius = clampf(stride*.162,10.,15.)
-	var heart = heart_radius(u,radius)
-	var offset = badge_offset(stride,radius,radius)
-	var center = (p+Vector2.DOWN*minf(m.tile.y*.32,22.)).round()
-	var right = center+Vector2.RIGHT*badge_offset(stride,radius,heart)
-	var left = center+Vector2.LEFT*offset
+	var layout = badge_layout(u,p)
+	var radius = layout.radius
+	var heart = layout.heart
+	var right = layout.right
+	var left = layout.left
+	var center = layout.dots
 	var life = visible_life(u)
 	var armor = visible_armor(u)
 	var hp = vitals.get(u.id)
@@ -1827,11 +1847,11 @@ func unit_badges(u):
 	var side = BLUE if u.s==0 else RED
 	if hp:
 		draw_chips(hp,Rect2(right-Vector2.ONE*heart,Vector2.ONE*heart*2.),false,g.maxhp(u))
-	if life<=0 and (not hp or m.tick-hp.born>.14*hp.speed):
+	if life<=0 and (not hp or m.tick-hp.born>.40*hp.speed):
 		return
 	var show_shield = armor>0 or (not shield_pose.is_empty() and m.tick-shell.born<.13*shell.speed)
 	if life>0:
-		gear.reserve(u,center,right,left,radius,show_shield,u.s==0 and m.visible_cover(u),heart)
+		gear.reserve(u,center,right,left,radius,show_shield,u.s==0 and m.visible_cover(u),heart,layout.bounds)
 	if not shield_pose.is_empty():
 		var time = (m.tick-shell.born)/shell.speed
 		for i in 6:
@@ -1848,18 +1868,20 @@ func unit_badges(u):
 		var center_top = right + Vector2.UP * (heart*1.2)
 		var extent = CROWN_ART.size * (heart/128.)
 		draw_texture_rect_region(BADGE_ART,Rect2(center_top-extent,2.*extent),CROWN_ART)
-	if u.s==0 and m.visible_cover(u):
-		var badge = left+Vector2.UP*(radius+10. if show_shield else 0.)
-		draw_circle(badge,10.5,INK)
-		draw_circle(badge,9.,Color("256647"))
-		mid("隐",badge.x-12,badge.y+4.,24,12,Color("ceff9c"),true)
+	if not final_hit and u.s==0 and m.visible_cover(u):
+		var mark = gear.cover_rect(left,radius,show_shield)
+		var badge = mark.get_center()
+		var r = mark.size.x*.5
+		draw_circle(badge,r,INK)
+		draw_circle(badge,r-1.,Color("256647"))
+		mid("隐",badge.x-12,badge.y+r*.41,24,roundi(r*1.29),Color("ceff9c"),true)
 	if u.s==g.side and life>0:
 		var cap = g.action_cap(u)
-		var space = (right.x-left.x-heart-radius)*.5
+		var space = minf(12.,(right.x-left.x-heart-radius)*.5)
 		var gap = clampf(space*2./maxi(1,cap),3.,8.)
 		var dot = clampf(gap*.36,1.45,2.85)
 		for i in cap:
-			var at = left+Vector2(radius+space+(i-(cap-1)*.5)*gap,0.)
+			var at = center+Vector2((i-(cap-1)*.5)*gap,0.)
 			var light = m.feedback.brightness(u.id,i,u.ap,m.tick)
 			if light==0. or light==1.:
 				badge_sprite(22+int(light),at,(dot+1.)/4.)
@@ -2036,8 +2058,9 @@ func medallion(kind, value, p, r, pose = {}, rim = Color.TRANSPARENT, ink = FULL
 		badge_sprite(index,p,r/16.)
 	else:
 		paint_medallion(kind,value,p,r,pose,rim,ink)
-	var sz = roundi((18 if str(value).length() == 1 else 14) * r / 16.)
-	legend_number(value,p,maxi(12,sz),ink)
+	var digits = str(value).length()
+	var sz = roundi((18 if digits==1 else (14 if digits==2 else 12))*r/16.)
+	legend_number(value,p,maxi(11 if digits>=3 else 12,sz),ink)
 
 
 func paint_medallion(kind,value,p,r,pose,rim,ink):

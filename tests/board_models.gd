@@ -378,6 +378,42 @@ func order(side, k):
 	check(is_zero_approx(hand.get_blend_shape_value(shape)), "relax fingers " + tag)
 
 
+func first_pose():
+	fresh()
+	var a=g.spawn(4,0,39)
+	var b=g.spawn(4,0,40)
+	m.sync()
+	var left=actor(a).get_meta("sculpt")
+	var right=actor(b).get_meta("sculpt")
+	check(not left.sleeping.is_empty(),"shared neutral surfaces")
+	for part in left.sleeping:
+		var src=left.sleeping[part]
+		var neutral=part.mesh
+		check(neutral==right.neutral(src),"duplicate units share the neutral surface")
+		check(neutral.get_surface_count()==src.get_surface_count(),"surface count")
+		for i in src.get_surface_count():
+			var before=src.surface_get_arrays(i)
+			var after=neutral.surface_get_arrays(i)
+			for channel in [Mesh.ARRAY_VERTEX,Mesh.ARRAY_INDEX,Mesh.ARRAY_COLOR,Mesh.ARRAY_TEX_UV,Mesh.ARRAY_TEX_UV2]:
+				check(before[channel]==after[channel],"same neutral geometry and colour "+str(channel))
+	var old=left.sleeping.duplicate()
+	var pivot=m.bodies[a.id].get_child(0)
+	m.status_fx.set_veil(pivot,true)
+	left.emote(1.)
+	left.flow(.37,1.)
+	for part in old:
+		check(part.material_override==m.status_fx.veil,"morph retains cover")
+		if part.get_parent().name in [&"cape",&"tail"]:
+			check(part.mesh==left.neutral(old[part]),"cloth continues to use shader")
+		else:
+			check(part.mesh==old[part],"first expression or motion restores authored mesh")
+			check(part.get_blend_shape_value(0)+part.get_blend_shape_value(1)>.99,"first weights applied immediately")
+	m.status_fx.set_veil(pivot,false)
+	check(right.sleeping.size()==old.size(),"posing does not wake other units")
+	for part in old:
+		check(part.material_override!=m.status_fx.veil,"original finish restored")
+
+
 func run():
 	m = load("res://main.tscn").instantiate()
 	root.add_child(m)
@@ -388,6 +424,7 @@ func run():
 	m.opponent = 10
 	m.layout = 1
 	m.animals = true
+	first_pose()
 	for fast in [false, true]:
 		m.haste = fast
 		for side in 2:

@@ -245,10 +245,10 @@ func check_history():
 	pass_turn()
 	g.heroes[0].hp = 2
 	pass_turn()
-	check(g.winner == -1 and g.heroes[0].hp == 2 and m.feedback.fatigue == 2, "lethal forecast capped")
+	check(g.winner == -1 and g.heroes[0].hp == 2 and m.feedback.fatigue == 3, "full lethal forecast")
 	check(m.feedback.fatigue_active(m) and m.wait > 2., "lethal draw shows actual total before finale")
 	m._process(m.feedback.FATIGUE_DURATION+.01)
-	check(g.winner == 1 and g.fatigue_loss() == 2 and record.entries.back().delta == -2, "lethal fatigue cap")
+	check(g.winner == 1 and g.heroes[0].hp == -1 and g.fatigue_loss() == 3 and record.entries.back().delta == -3, "lethal fatigue retains full value")
 	check(not m.feedback.fatigue_active(m) and m.wait > 0. and m.retired.size() == 1, "no result during fall")
 	m._process(m.wait + .01)
 	check(m.wait == 0. and m.retired.is_empty(), "lethal fatigue reaches result")
@@ -330,6 +330,44 @@ func check_auto_attacks():
 	m.sync()
 	m._process(.9)
 	check(soldier.z == 39 and not soldier.used and replacement.hp == 7, "no retargeting")
+
+
+func check_handover():
+	var saved_speed=m.haste
+	var fx=m.feedback
+	for energy in range(1,11):
+		var radius=fx.ResourceArt.meter_radius(energy,3)
+		var arrow=Vector2(42,36)*fx.ResourceArt.ARROW_SCALE*radius/16.
+		check(arrow.is_equal_approx(Vector2.ONE*36.*radius/16.),"equal AP and crystal bounds")
+	for theme in 8:
+		for case_id in 4:
+			var first=case_id%2
+			m.start(123,theme,true,first)
+			m.intro.advance(m,m.intro.SWEEP + m.intro.DURATION + .1)
+			m.opening_hand.active=false
+			m.g.confirm_opening([])
+			m.haste=case_id>=2
+			fx.start_turn(m,0)
+			for half in 16:
+				var g=m.g
+				var active = half in [6,10,14]
+				var label = ""
+				if active:
+					label = g.Realm.TITLES[theme] if half==6 else fx.MOVED[theme]
+				check(fx.realm_cue==label,[theme,first,half,label,fx.realm_cue])
+				check(fx.banner_title(m)==g.action_label(),"one shared ribbon")
+				m.tick+=.4*fx.speed
+				fx.advance(m)
+				check(fx.realm_sounded==active,"cue only on activation")
+				var chime=m.last_chime
+				m.tick+=.36*fx.speed
+				fx.advance(m)
+				check(m.last_chime==chime,"no repeat")
+				m.tick+=m.wait+.1
+				pass_turn()
+			fx.settle()
+			check(fx.realm_cue.is_empty(),"clear old change")
+	m.haste=saved_speed
 
 
 func check_realm_notices():
@@ -495,6 +533,7 @@ func run():
 	check(h.visible_life(hero) == hero.hp, "fatigue final life")
 	check(m.history.entries.size() == 3 and m.history.entries[1].delta == 2, "two heals and fatigue")
 	check_history()
+	check_handover()
 	check_realm_notices()
 	check_rounds()
 	check_forest_notice()

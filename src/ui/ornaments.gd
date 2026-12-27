@@ -249,3 +249,46 @@ static func icon(h, p, slot, cloth, edge, design, scale = 4.):
 				h.draw_rect(Rect2(t, Vector2.ONE * scale), edge if i % 2 == 0 else LIGHT)
 		if design >= 3:
 			h.jewel(p + Vector2(0, -scale * 2), scale * 1.66, edge)
+
+
+static func action_button(h,r,label,hot,enabled,ready):
+	var p=r.get_center()
+	var metal=LIGHT if hot else (Color("eab96c") if enabled else Color("8c8787"))
+	var ink=Color("87ffd1") if ready else (Color("73e1ff") if enabled else Color("9aa9b8"))
+	var face=Color("105837") if ready else (Color("123855") if enabled else Color("212938"))
+	var line=Color("fff0c8") if enabled else Color("b2bfd2")
+	var pulse = .5+.5*sin(h.m.tick*3.) if ready and h.m.animals else 0.
+	h.draw_texture_rect(h.shadow_map,r.grow(19),false,Color(ink,.29+.23*pulse) if ready or hot else Color("030818db"))
+	# Match the stepped brass and lacquer of the two energy rails.
+	cut(h,Rect2(r.position+Vector2.DOWN*4.,r.size),25.,INSET)
+	cut(h,r,25.,INSET)
+	cut(h,r.grow(-2.),23.,metal.darkened(.4))
+	cut(h,r.grow(-3.),22.,metal)
+	cut(h,r.grow(-5.),20.,INSET)
+	cut(h,r.grow(-7.),19.,face.lightened(.09) if hot else face)
+	h.draw_line(p+Vector2(-115,-34),p+Vector2(115,-34),Color(ink,.6),2.,true)
+	h.draw_line(p+Vector2(-115,34),p+Vector2(115,34),Color(ink,.35),1.,true)
+	var center=p-Vector2(92,0)
+	for side in [-1,1]:
+		for j in 3:
+			var a=center+Vector2(-21.,side*(8.+j*4.))
+			var b=a+Vector2(-17.+j*4.,side*(6.-j))
+			h.draw_colored_polygon(PackedVector2Array([a+Vector2.RIGHT*14.,b,a+Vector2.DOWN*side*4.]),metal)
+		stud(h,p+Vector2(105,side*26),2.4,metal)
+	seal(h,center,26.,face.darkened(.35))
+	h.jewel(center,17.,ink.darkened(.4))
+	h.jewel(center,13.,ink)
+	h.jewel(center,8.,line)
+	var desktop = not h.m.handheld and h.g.side==0
+	var start = p.x-62.
+	var width = 145. if desktop else 172.
+	var sz = 26 if label.length()>4 else 29
+	h.mid(label,start,p.y+sz*.35+2.,width,sz,INSET)
+	h.mid(label,start,p.y+sz*.35,width,sz,line)
+	if desktop:
+		var key=p+Vector2(102,0)
+		cut(h,Rect2(key-Vector2(17,17),Vector2(34,34)),6,metal)
+		cut(h,Rect2(key-Vector2(15,15),Vector2(30,30)),5,INSET)
+		h.mid("C",key.x-17,key.y+7.,34,21,line)
+	else:
+		h.jewel(p+Vector2(115,0),5.,ink)

@@ -107,7 +107,7 @@ func record(g, command, attacker, defender):
 				origin = card_label(e.source_card, 1 - e.unit.s)
 			elif not e.source.is_empty():
 				origin = {"name": e.source, "side": -1, "art": target.art}
-			add(g, origin, "击败" if e.dead else "攻击", target, -e.dmg, e)
+			add(g, origin, "击败" if e.dead else "攻击", target, -g.displayed_amount(e), e)
 	if fatigue > 0:
 		add(g, hero, "受到", {"name": "疲劳伤害"}, -fatigue)
 

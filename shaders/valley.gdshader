@@ -1,6 +1,21 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
 uniform float wind = 0.;
+// Orthographic depth of the immutable world, baked along the sun ray.
+// This texture is local to the landscape, never to a hidden unit.
+uniform vec3 sun_axis = vec3(-.52,.82,.28);
+uniform sampler2D sky_depth : filter_nearest, repeat_disable;
+float visibility(vec3 position) {
+    vec2 uv = (position.xz - position.y * sun_axis.xz / sun_axis.y + vec2(13.,18.))/26.;
+    if (any(lessThan(uv,vec2(.002))) || any(greaterThan(uv,vec2(.998)))) return 1.;
+    float shade=0.;
+    for(int i=0;i<4;i++){
+        vec2 d=vec2(float(i%2),float(i/2))-.5;
+        float roof=texture(sky_depth,uv+d/1024.).r;
+        shade+=smoothstep(.034,.14,roof-position.y);
+    }
+    return 1.-.25*shade;
+}
 uniform int biome = 0;
 uniform float depth = 4.5;
 varying vec3 pos;
@@ -26,7 +41,7 @@ void vertex() {
         vec2 hub=vec2(sign(pos.x)*6.16,.53);
         VERTEX.xy=hub+mat2(vec2(cos(a),sin(a)),vec2(-sin(a),cos(a)))*(pos.xy-hub);
     }
-    if (substrate == 9.) { VERTEX.z += 2.1+2.1*sin(wind*.52); }
+    if (substrate == 9.) { VERTEX.z += .83+.83*sin(wind*.52); }
     if (substrate == 10.) { VERTEX.y += .82*sin(wind*.92); }
     if (substrate == 7.) {
         VERTEX.z += .105*sin(pos.x*4.4 + wind*4.);
@@ -47,7 +62,7 @@ float noise(vec2 a){
 void fragment(){
     float t=wind;
     vec2 uv=pos.xz;
-    vec3 light=normalize(vec3(-.52,.82,.28));
+    vec3 light=normalize(sun_axis);
     float grain=noise(uv*15.+pos.y*7.);
     float dist=max(abs(pos.x)-4.5,abs(pos.z)-depth);
     float fog=smoothstep(1.7,8.,dist);
@@ -96,6 +111,22 @@ void fragment(){
     if(biome==7){ haze=vec3(.43,.27,.54);mist=vec3(.81,.52,.7); }
     if(substrate==0. && pos.y<-.3){
         col *= 1.-.31*smoothstep(.0,1.2,-pos.y);
+    }
+    if(substrate!=8. && substrate!=3. && substrate!=5.){
+        float sun=visibility(pos+n*.021);
+        col*=mix(vec3(.65,.72,.83),vec3(1.),sun);
+        if(substrate==1.){
+            float glitter=pow(max(0.,sin(uv.y*26.+t*2.+grain*3.)),8.);
+            col+=vec3(1.,.8,.49)*sun*glitter*.21*noise(uv*3.+t*.3);
+        }
+        if(biome==2 || biome==5){
+            float hearth=1.-smoothstep(.05,1.8,pos.y+.53);
+            col+=vec3(.36,.086,.014)*hearth*(.77+.23*sin(pos.z*3.+wind*3.));
+        }
+        if(biome==7 || biome==3){
+            float lantern = 1.-smoothstep(.0,2.2,abs(abs(pos.x)-6.38));
+            col+=lantern*(biome==3?vec3(.03,.23,.24):vec3(.35,.08,.072))*(.18+.51*grain)*exp(-abs(pos.y+.27));
+        }
     }
     float north=smoothstep(depth+.82,depth+12.,-pos.z);
     col=mix(col,haze,.19*fog);

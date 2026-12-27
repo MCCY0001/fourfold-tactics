@@ -17,9 +17,19 @@ const SWEEP = 2.75
 var active = false
 var age = 0.
 var speaker = -1
+var orbs = []
+
+
+func clear():
+	active = false
+	for orb in orbs:
+		orb.hide()
+		orb.queue_free()
+	orbs.clear()
 
 
 func begin(m):
+	clear()
 	active = true
 	age = -SWEEP
 	speaker = -1
@@ -27,6 +37,12 @@ func begin(m):
 	m.position_view()
 	for hero in m.g.heroes:
 		m.bodies[hero.id].hide()
+		var orb = Arrival.create(hero.race)
+		orbs.append(orb)
+		m.world.add_child(orb)
+		# Give each material a single occluded warm-up render during the sweep.
+		orb.position=Vector3(0,-.7,0)
+		orb.scale=Vector3.ONE*.001
 
 
 func advance(m, delta):
@@ -46,6 +62,8 @@ func advance(m, delta):
 			age = minf(2.55, age + delta)
 			return
 	age += delta * (1.5 if m.haste else 1.)
+	for hero in m.g.heroes:
+		Arrival.place(m,self,hero,orbs[hero.s])
 	if age >= ARRIVAL:
 		var t = smoothstep(ARRIVAL, DURATION, age)
 		for hero in m.g.heroes:
@@ -59,7 +77,7 @@ func advance(m, delta):
 func finish(m):
 	if not active:
 		return
-	active = false
+	clear()
 	m.position_view()
 	m.sound.stop_voice()
 	for hero in m.g.heroes:

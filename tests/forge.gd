@@ -90,12 +90,12 @@ func heavy():
 	g.events = []
 	g.hit(38, 5)
 	var hit = g.events.back()
-	check(hit.force == 5 and hit.dmg == 3 and fx.strength(hit) > 0., "overkill after defence")
+	check(troop.hp == -2 and hit.dead and g.displayed_amount(hit)==5 and hit.force == 5 and hit.dmg == 3 and fx.strength(hit) > 0., "overkill after defence")
 	troop = g.spawn(5, 1, 38)
 	troop.armor = 2
 	g.hit(38, 5)
 	var blocked = g.events.back()
-	check(blocked.force == 3 and blocked.dmg == 3 and fx.strength(blocked) == 0., "mitigated kill")
+	check(troop.hp == 0 and blocked.dead and blocked.force == 3 and blocked.dmg == 3 and fx.strength(blocked) == 0., "mitigated kill")
 	troop = g.spawn(5, 1, 38)
 	troop.shield = true
 	troop.plate = 2
@@ -106,6 +106,15 @@ func heavy():
 	var wall = g.spawn(11, 1, 39)
 	g.hit(39, 8)
 	check(fx.strength(g.events.back()) == 0. and wall.hp == 0, "building debris only")
+	restart()
+	var drainer=g.heroes[0]
+	drainer.hp=20
+	drainer.ap=2
+	drainer.boost=4
+	drainer.steal=6
+	var victim=g.spawn(5,1,38)
+	check(g.act("hit",37,38) and victim.hp==-2 and drainer.hp==23, "drain capped at actual loss")
+	check(38 not in g.units and g.events.filter(func(ev):return ev.t=="hit" and ev.dead).size()==1,"one death")
 	for side in 2:
 		restart()
 		var hero = g.heroes[side]
@@ -261,8 +270,9 @@ func combat_audio():
 		var sound = m.sound.unit_bank.resolve(theme,"realm")
 		check(sound and sound.get_length()>.8 and hash(sound.data) not in signatures,"unique objective effect")
 		if sound: signatures[hash(sound.data)] = true
-	for key in ["fullHand", "emptyHand"]:
-		for race in 8:
+	for race in 8:
+		check(not m.sound.clips.has("emptyHand"+str(race)), "no empty-hand announcement")
+		for key in ["fullHand","empty"]:
 			var clip = m.sound.clips[key + str(race)]
 			check(clip.get_length() > .65 and not clip.loop, key + str(race))
 

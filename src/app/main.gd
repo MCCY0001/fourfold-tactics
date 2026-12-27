@@ -191,10 +191,7 @@ func set_layout():
 	obstacles = model.ground(stones, spacing, scenery)
 	world.add_child(obstacles)
 	sun.light_color = Color(["fff0cd", "d0eeff", "ffb489", "d9c5ff", "fff2ce", "ffca8a", "ffddaa", "ffe0e9"][scenery])
-	var key = [
-		Vector3(-.56, .84, .2), Vector3(-.45, .81, -.42), Vector3(.55, .82, .18), Vector3(-.31, .86, -.53),
-		Vector3(-.4, .86, .31), Vector3(.64, .75, -.17), Vector3(-.64, .76, -.11), Vector3(.24, .81, .54)
-	][scenery]
+	var key = Diorama.SUN_AXES[scenery]
 	model.lacquer.set_shader_parameter(
 		"sun_tint", Vector3(sun.light_color.r, sun.light_color.g, sun.light_color.b)
 	)
@@ -217,7 +214,7 @@ func set_layout():
 var faction_light = 1.0
 var scenic = false
 var panorama = 0.
-var view_target = Vector3(0, 0, 2.67)
+var view_target = Vector3(0, 0, 2.07)
 var prepared_combat = false
 var zoom = 1.
 var zoom_goal = 1.
@@ -270,8 +267,8 @@ func wheel_zoom(event):
 
 func position_view():
 	var tilt_zoom = maxf(0., abs(current_pan.x) - .004) * .74 + maxf(0., abs(current_pan.y) - .003) * 1.96
-	cam.fov = rad_to_deg(2.0 * atan(450.0 / (4930.0 * (1. + tilt_zoom) * zoom)))
-	var pitch = deg_to_rad(39.) + current_pan.y
+	cam.fov = rad_to_deg(2.0 * atan(450.0 / ((5510. if layout==2 else 5180.) * (1. + tilt_zoom) * zoom)))
+	var pitch = deg_to_rad(40.) + current_pan.y
 	var center = view_target + zoom_center + pan_offset
 	var yaw = current_pan.x
 	var sweep = smoothstep(0., 1., panorama)
@@ -385,6 +382,15 @@ func prepare_combat():
 	samples.position = point(40) + Vector3.DOWN * .65
 	samples.scale = Vector3.ONE * .04
 	samples.add_child(model.projectile(0))
+	# Compile the transparent variant in the existing, occluded warm-up.
+	# On the first real grass transition every joint will need it at once.
+	var veiled = MeshInstance3D.new()
+	veiled.mesh = Model.Sculpt.library("weapons")["w0.grip"]
+	veiled.scale = Vector3.ONE * .004
+	var sample_rig = Node3D.new()
+	sample_rig.add_child(veiled)
+	status_fx.set_veil(sample_rig,true)
+	samples.add_child(sample_rig)
 	samples.add_child(deployment.miniature(self, 15))
 	world.add_child(samples)
 	RenderingServer.frame_post_draw.connect(samples.queue_free, CONNECT_ONE_SHOT)
@@ -648,6 +654,7 @@ func start(number = 0, theme_id = -1, opening = false, starter = -1):
 	panorama = 0.
 	dragging_view = false
 	history.clear()
+	last_chime = -10.
 	set_layout()
 	if not g.reset(
 		deck,
@@ -890,7 +897,7 @@ func clear_objects():
 	hud.indicator.clear()
 	queued_hit = {}
 	dragging_view = false
-	intro.active = false
+	intro.clear()
 	story_view.panel = ""
 	opening_hand.active = false
 	deployment.clear()
@@ -934,10 +941,9 @@ func sync(keep = -1):
 			if u.id in bodies:
 				bodies[u.id].queue_free()
 			var root = Node3D.new()
-			world.add_child(root)
 			var pivot = Node3D.new()
 			root.add_child(pivot)
-			pivot.add_child(model.actor(u))
+			pivot.add_child(model.actor(u,true))
 			pivot.scale = Vector3.ONE * board_scale()
 			if u.k not in DB.BUILDINGS and Model.ExpansionArt.body(u.k) != 32:
 				pivot.rotation.x = -0.205
@@ -954,6 +960,8 @@ func sync(keep = -1):
 			root.set_meta("weapon", u.w)
 			bodies[u.id] = root
 			if g.hidden_at(u.z,0): root.hide()
+			# Register the completed rig at its real tile and visibility.
+			world.add_child(root)
 
 
 # Decide before the card or movement is applied, while a concealed landing
@@ -1123,8 +1131,6 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 		feedback.settle()
 		feedback.update_resources(self, resources)
 	play_events(t, before, speed)
-	if strategy != Campaign.PUZZLE and t == "card" and previous_size == 1 and g.players[g.side].hand.is_empty():
-		sound.announce("emptyHand", g.side, maxf(.28, wait), 0)
 	if g.winner >= 0:
 		return
 	if actor and g.steps.is_empty() and g.units.get(actor.z) == actor and actor.s == 0:
@@ -2090,9 +2096,19 @@ func finish_fatigue():
 		play_events("arrival", {}, shot_speed, skip)
 
 
+var last_chime = -10.
+
+
+func realm_chime():
+	# An already occupied tile can fire as the new layout appears.
+	if tick-last_chime < .32: return
+	last_chime=tick
+	sound.unit(scenery,"realm",-5.)
+
+
 func realm_effect(kind, z, dest = -1):
 	rim.props.trigger(kind,z,tick,dest)
-	sound.unit(scenery,"realm",-5.)
+	realm_chime()
 
 
 func cue(task):
@@ -2174,7 +2190,7 @@ func cue(task):
 	var healing = e.t == "heal"
 	var cl = "86ffae" if healing else "ff8566"
 	if e.get("source") != "疲劳":
-		floats.append({"z": z, "time": tick, "text": ("+" if healing else "−") + str(e.dmg), "color": Color(cl)})
+		floats.append({"z": z, "time": tick, "text": ("+" if healing else "−") + str(Game.displayed_amount(e)), "color": Color(cl)})
 	if healing:
 		sound.fx("spring" if e.has("provider_id") else "heal", -4.)
 		burst(p + Vector3.UP * .35, cl, 6)
@@ -2211,6 +2227,9 @@ func cue(task):
 		retired.append(target)
 		bodies.erase(e.id)
 		if e.unit.k == 12:
+			# A lethal hero hit is public even in cover. Reveal only on
+			# contact, when this node passes to the finale.
+			target.show()
 			enqueue("fall", target, task.time + task.hold - tick, impact.FALL,
 				{"side": e.unit.s, "race": e.unit.race, "landed": false})
 			return

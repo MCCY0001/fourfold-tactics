@@ -19,16 +19,21 @@ var tool = SurfaceTool.new()
 var rng = RandomNumberGenerator.new()
 var biome
 var center
-var scale
+var profile: Basis
 
 
 func build(rocks, spacing, theme):
 	biome = theme
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	scale = Vector3(1., .92, 1.) * minf(1.13, spacing.x)
+	# Keep the high lip inside the blocked square in the playing camera.
+	# Tilt the crest toward the viewer, leaving room at the back for the
+	# previous rank's badges and at the front for the next rank's heads.
+	var size = minf(1.13, spacing.x)
+	var offset = .075 * size
+	profile = Basis(Vector3(.98,0,0),Vector3(0,.72,.44 if spacing.x==1. else .28),Vector3(0,0,.82))*size
 	for z in rocks:
 		rng.seed = 8249 + 139 * z + theme * 569
-		center = Vector3((z % 9 - 4) * spacing.x, 0., (int(z / 9) - 4) * spacing.y)
+		center = Vector3((z % 9 - 4) * spacing.x, 0., (int(z / 9) - 4) * spacing.y + offset)
 		cluster()
 	var node = MeshInstance3D.new()
 	if not rocks.is_empty():
@@ -42,14 +47,14 @@ func build(rocks, spacing, theme):
 
 
 func face(a, b, c, color, material = 0):
-	var normal = (b - a).cross(c - a)
+	var normal = (profile*(b - a)).cross(profile*(c - a))
 	if normal.length_squared() < 1e-12:
 		return
 	tool.set_normal(normal.normalized())
 	tool.set_color(Color(color))
 	for p in [a,b,c]:
 		tool.set_uv(Vector2(material, p.y * 1.3))
-		tool.add_vertex(center + p * scale)
+		tool.add_vertex(center + profile*p)
 
 
 func polar(a):

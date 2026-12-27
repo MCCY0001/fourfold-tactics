@@ -3,6 +3,7 @@ extends RefCounted
 ## behind the back rank or beyond the two bridges, never on a legal tile.
 const Mason = preload("res://src/world/stonework.gd")
 const GOLD = Color("e5a747")
+const IRON = Color("343645")
 const LIGHT = Color("ffdc81")
 const NIGHT = Color("183556")
 const JADE = Color("117b87")
@@ -32,6 +33,8 @@ func build(owner):
 		6: war_camp(north)
 		7: moon_garden(north)
 	roads(owner.depth)
+	craft(north)
+	finishings()
 	world = null
 
 
@@ -247,7 +250,7 @@ func altar(z):
 		b.beam(claw,claw+Vector3(.81*s,1.44,0),.76,.41,palette[0],6)
 		b.beam(claw+Vector3(.81*s,1.44,0),claw+Vector3(-.18*s,2.41,0),.42,.01,palette[2],6)
 		for j in 3:
-			var p = Vector3(s*(6.24+.42*(j%2)),-1.54,-5.7+j*2.42)
+			var p = Vector3(s*(6.24+.42*(j%2)),-1.54,-5.7+j*2.27)
 			var top = p + Vector3.UP*(3.6-j*.43)
 			b.beam(p,top,.93,.57,palette[0],6)
 			for k in 3:
@@ -276,6 +279,8 @@ func bell_ferry(z):
 		drum(pier+Vector3(s*1.09,0,0),0,.26,3.51,palette[2],6)
 		for i in 4:
 			var p = Vector3((5.87+.77*(i%2))*s, -.95+i*.36, -1.35-1.75*i)
+			# Leave room for the shallow-draft ferry and its sail.
+			if s>0 and i==1: p.x+=1.54
 			b.crag(p,Vector3(.83,.75,.72),palette[2])
 			b.kind = Mason.GEM
 			world.crystal(p+Vector3.UP*.65,.8,.19,palette[6])
@@ -316,11 +321,11 @@ func capital(z):
 		keep(Vector3(s*1.64,.31,z),.82,3.04,s)
 		keep(Vector3(s*3.7,-.25,z-2.27),1.12,4.3,s)
 		for j in 6:
-			var p = Vector3(s*(6.18+j%2*.91),-.86,-6.32+j*1.03)
+			var p = Vector3(s*(6.21+j%2*1.31),-.86,-6.44+j*1.05)
 			var h = 1.18+.43*(j%3)
 			b.slab(p+Vector3.UP*h,Vector3(1.26,h,1.19),Color("e2caa2"))
 			for k in 4:
-				b.slab(p+Vector3.UP*(h+.16*k+.12),Vector3(1.52-.32*k,.17,1.26),Color("9c3a32"))
+				b.slab(p+Vector3.UP*(h+.16*k+.12),Vector3(1.42-.30*k,.17,1.16),Color("9c3a32"))
 			for k in [-1,1]:
 				b.slab(p+Vector3(k*.29,h-.31,.61),Vector3(.21,.38,.035),Color("49312c"))
 		keep(Vector3(s*6.36,-1.,4.26),.68,2.53,-s)
@@ -335,7 +340,7 @@ func capital(z):
 func foundry(z):
 	var iron = Color("343645")
 	for j in 5:
-		var p = Vector3(-3.32+j*1.55,-.7,z-j%2)
+		var p = Vector3(-3.62+j*1.81,-.7,z-j%2)
 		var h = 2.28+(j%3)*.92
 		drum(p,0,.94,h,palette[2],10,.76)
 		for k in 5:
@@ -347,11 +352,11 @@ func foundry(z):
 		b.slab(p+Vector3(0,1.51,.83),Vector3(.65,.86,.14),palette[6])
 		b.kind = 0
 	for x in [-6.96,-6.25]:
-		b.beam(Vector3(x,.45,-6),Vector3(x,.45,5),.072,.072,iron)
-	for i in 26:
+		b.beam(Vector3(x,.45,-6),Vector3(x,.45,.12),.072,.072,iron)
+	for i in 15:
 		b.slab(Vector3(-6.61,.42,-6.+i*.42),Vector3(1.27,.18,.17),palette[2])
 	for i in 3:
-		var p = Vector3(-6.61,.54,-4.64+i*1.42)
+		var p = Vector3(-6.61,.5,-5.24+i*1.42)
 		b.kind = 9
 		b.slab(p+Vector3.UP*.71,Vector3(.97,.62,1.22),palette[3])
 		for s in [-1,1]:
@@ -371,7 +376,7 @@ func foundry(z):
 	b.slab(pivot+Vector3.UP*.94,Vector3(.86,.56,.85),palette[3])
 	b.kind = 0
 	for s in [-1,1]:
-		var hub = Vector3(6.16*s,.53,-5.42)
+		var hub = Vector3(6.16*s,.53,drive_z(s))
 		b.kind = 16
 		hoop(hub,.91,Vector3.BACK,palette[3],.14)
 		for j in 12:
@@ -392,11 +397,11 @@ func war_camp(z):
 		b.beam(p,tip,.24,.045,bone)
 		if j%3==0:
 			banner(tip,1,Color("ba271c"),1.22)
-	for j in 12:
+	for j in 11:
 		var p = Vector3(6.08,-.66,-5.2+j*.46)
 		b.beam(p,p+Vector3(.18,2.41+b.noise(.41),0),.26,.048,palette[1],6)
 	for i in 3:
-		var p = Vector3(-6.31,.32,-3.1+i*1.91)
+		var p = Vector3(-6.52,.32,-4.56+i*1.96)
 		drum(p,-1.,.9,1.9,palette[4],12)
 		for h in [-.6,.82]:
 			drum(p,h,.98,.14,palette[0],12)
@@ -413,7 +418,7 @@ func war_camp(z):
 func moon_garden(z):
 	var lacquer = Color("9c2735")
 	for s in [-1,1]:
-		var p = Vector3(s*6.37,.46,-2.61)
+		var p = Vector3(s*6.42,.46,-2.61)
 		hoop(p+Vector3.UP*.93,1.19,Vector3.BACK,GOLD,.15)
 		b.kind = Mason.GEM
 		hoop(p+Vector3.UP*.93,1.04,Vector3.BACK,palette[6],.045)
@@ -431,7 +436,9 @@ func moon_garden(z):
 					b.slab(at-Vector3.UP*.18,Vector3(.3,.071,2.34-.62*tier),GOLD)
 			world.tree(q+Vector3(.62*s,0.,1.42),2.48,false)
 		for j in 7:
-			var at = Vector3(s*(5.43+.48*sin(j*1.7)),-.96,-3.52+1.28*j)
+			var at = Vector3(s*(5.51+.37*sin(j*1.7)),-.96,-3.52+1.28*j)
+			if absf(at.z-1.1)<.86 or (s>0 and at.z>2.): continue
+			drum(at,-.62,.22,.62,lacquer)
 			lamp(at, Color("ff9977"))
 	bridge(-2.34,z+.3,4.68,.28,lacquer)
 	hoop(Vector3(0,2.27,z-.37),1.58,Vector3.BACK,GOLD,.093)
@@ -513,3 +520,240 @@ func lamp(p, ink):
 	drum(p,.35,.089,.172,ink,6,.77)
 	b.kind = 0
 	drum(p,.52,.131,.124,palette[2],6,.08)
+
+
+# Details are built after the original seed-driven terrain so a new lantern
+# cannot move a tree, a witness or a gameplay object.
+func craft(z):
+	b.kind=0
+	for s in [-1,1]:
+		# Support the two approaches; keep the deck and star gate clear.
+		for j in [0,1]:
+			var anchor=Vector3(s*(5.26+j*.98),-.13,1.1)
+			drum(anchor,-2.,.21,1.97,palette[1],8,.84)
+			for t in [-1,1]:
+				b.beam(anchor+Vector3.DOWN*.62,anchor+Vector3(.54*t,0,0),.085,.065,palette[3])
+		match style:
+			0:
+				# A ladder down to the old watch and a roped walk around its trunk.
+				var p=Vector3(6.06*s,.96,-2.14)
+				for t in [-1,1]:
+					var a=p+Vector3(t*.193,.13,.88)
+					b.beam(a,a+Vector3(0,-1.5,.64),.045,.046,BARK)
+				for i in 9:
+					var q=p+Vector3(0,-i*.16,.94+i*.069)
+					b.beam(q-Vector3.RIGHT*.24,q+Vector3.RIGHT*.24,.03,.03,Color("e9b671"))
+				for i in 12:
+					var a=i*PI/6.
+					var radial=Vector3(cos(a),0,sin(a))
+					var end=Vector3(cos(a+PI/6.),0,sin(a+PI/6.))
+					b.beam(p+radial*.93,p+radial*.93+Vector3.UP*.52,.038,.03,BARK)
+					if i not in [2,3]:
+						b.beam(p+radial*.93+Vector3.UP*.47,p+end*.93+Vector3.UP*.47,.025,.025,GOLD)
+					b.blade(p+radial*.95,p+radial*1.08-Vector3.UP*(.36+.13*(i%3)),.083,palette[5])
+			1:
+				var p=Vector3(s*5.86,.08,-2.85)
+				drum(p,-1.73,.57,1.79,palette[2],10,1.58)
+				drum(p,-.08,1.07,.18,SNOW,12)
+				for i in 12:
+					var dir=Vector3(cos(i*PI/6.),0,sin(i*PI/6.))
+					b.beam(p+dir*.95,p+dir*1.04-Vector3.UP*(.27+.11*(i%4)),.096,.006,RUNE,6)
+				for i in 8:
+					var a=(i+.55)*PI/18.
+					var gem=Vector3(s*3.52*cos(a),.15+3.8*sin(a),z+.61)
+					b.kind=Mason.GEM
+					b.crag(gem,Vector3(.14,.22,.12),RUNE,6)
+					b.kind=0
+			2:
+				var a=Vector3(s*2.18,1.14,z+.08)
+				drum(a,-.62,.38,.83,palette[0])
+				drum(a,.19,.34,.22,GOLD,8,1.31)
+				for i in 7:
+					var r=Vector3(sin(i*TAU/7.),0,cos(i*TAU/7.))
+					b.kind=Mason.GEM
+					b.beam(a+Vector3.UP*.42+r*.21,a+r*.1+Vector3.UP*(.89+.17*(i%3)),.12,.008,Color("ff8615"),5)
+					b.kind=0
+				for j in 6:
+					var u=Vector3(s*(3.53-j*.233),.11+j*.23,z+1.26-j*.32)
+					b.slab(u,Vector3(.26,.28,.62),palette[0])
+					drum(u,0,.09,.081,Color("f7b446"))
+			3:
+				# Pilings, a landing for the healers, and the old ship's bell.
+				var p=Vector3(-1.58,.24,z)
+				for i in 8:
+					var q=p+Vector3(s*1.54,-.04,(i-3)*.37)
+					b.slab(q,Vector3(.84,.15,.363),BARK.lightened(.03*(i%2)),.015)
+					if i%3==0:
+						drum(q,-1.88,.094,2.22,palette[0])
+						lamp(q+Vector3.UP*.29,Color("77fff4"))
+				drum(p+Vector3(s*1.09,0,0),3.73,.28,.19,GOLD)
+				b.beam(p+Vector3(s*1.08,2.76,0),p+Vector3(s*.47,3.41,0),.095,.08,GOLD)
+				var boat=Vector3(6.15,.22,-2.94) if s>0 else Vector3(-6.46,.07,3.98)
+				for t in [-1,1]:
+					b.beam(boat+Vector3(0,1.75,0),boat+Vector3(0,.46,t*1.2),.018,.018,LIGHT)
+					b.beam(boat+Vector3(.4*t,.06,-.63),boat+Vector3(.4*t,.06,.63),.058,.044,GOLD)
+					b.slab(boat+Vector3(.29*t,.24,.27),Vector3(.15,.18,.51),Color("99ffde"))
+			4:
+				# Guardrails and stone piers set back from the royal avenue.
+				for i in 9:
+					var p=Vector3(1.31*s,.09*i,z+2.75-i*.36)
+					if i<6:
+						drum(p,0,.092,.4,SNOW)
+						drum(p,.36,.11,.071,GOLD)
+						if i%3==0: lamp(p+Vector3.UP*.42,LIGHT)
+						b.beam(p+Vector3.UP*.29,p+Vector3(0,.38,-.36),.044,.044,NIGHT)
+					drum(p-Vector3.UP*1.85,0,.14,1.84,palette[2])
+				for j in 6:
+					var q=Vector3(s*(6.21+j%2*1.31),.32+.43*(j%3),-6.44+j*1.05)
+					b.slab(q+Vector3(.37,.69,0),Vector3(.21,.77,.24),palette[2])
+					b.slab(q+Vector3(.37,.78,0),Vector3(.28,.12,.3),SNOW)
+					for t in [-1,1]:
+						var window=q+Vector3(t*.29,-.36,.62)
+						b.slab(window,Vector3(.15,.23,.022),LIGHT,.004)
+						b.beam(window+Vector3(0,-.21,.018),window+Vector3(0,.01,.018),.012,.012,NIGHT,4)
+			5:
+				for i in 7:
+					var q=Vector3(-6.61,-1.69,-5.95+i*.96)
+					drum(q+Vector3(s*.43,0,0),0,.088,1.99,IRON)
+					b.beam(q+Vector3(.43*s,1.28,0),q+Vector3(-.43*s,1.93,0),.04,.04,GOLD)
+				var q=Vector3(s*6.16,.53,drive_z(s))
+				b.beam(q+Vector3.FORWARD*.8,q+Vector3.BACK*.16,.15,.14,IRON)
+				b.beam(q+Vector3.BACK*.14,q+Vector3.BACK*.24,.19,.19,GOLD)
+				for j in 5:
+					var p=Vector3(-3.62+j*1.81,-.7,z-j%2)
+					var tube=p+Vector3(.41*s,1.33,.87)
+					b.beam(tube,tube+Vector3.UP*.79,.061,.061,GOLD)
+					b.beam(tube,tube+Vector3.FORWARD*.54,.068,.068,IRON)
+			6:
+				# Twin signal towers guide travellers to the drums on the west bank.
+				var p=Vector3(4.51*s,.76,z+.48)
+				for i in [-1,1]:
+					for j in [-1,1]:
+						var a=p+Vector3(.56*i,0,.56*j)
+						drum(a,-2.3,.104,3.41,BARK)
+						b.beam(a+Vector3.DOWN*.84,a+Vector3(-i*1.1,.44,0),.046,.041,LIGHT)
+				b.slab(p+Vector3.UP*.51,Vector3(1.42,.19,1.42),BARK)
+				drum(p,.55,.51,.68,Color("ab3422"),12)
+				drum(p,1.24,.54,.065,Color("ffe9c5"),12)
+				for j in 8:
+					var a=Vector3(cos(j*PI/4.),0,sin(j*PI/4.))
+					b.beam(p+Vector3.UP*.6+a*.52,p+Vector3.UP*1.23+a.rotated(Vector3.UP,.71)*.52,.03,.03,GOLD)
+				lamp(p+Vector3(s*.56,1.,.56),Color("ff8935"))
+			7:
+				var p=Vector3(6.42*s,.27,-2.61)
+				b.slab(p,Vector3(2.74,.22,1.27),Color("912336"))
+				for t in [-1,1]:
+					drum(p+Vector3(t*1.1,0,0),-2.08,.17,2.08,NIGHT)
+					lamp(p+Vector3(t*1.13,.03,.41),Color("ff9797"))
+				for i in 2:
+					var q=Vector3(s*(2.35+2.7*i),.03,z-.54*i)
+					b.slab(q+Vector3.UP*.29,Vector3(2.56,.29,1.57),BARK)
+					for j in range(-4,5):
+						var r=q+Vector3(j*.28,2.35+pow(abs(j)/5.,3.)*.31,0)
+						drum(r,0,.04,.68,Color("84263a"))
+						if j%2==0:
+							var drop=r+Vector3(0,-.55,1.03)
+							b.beam(r+Vector3.BACK*1.03,drop,.015,.015,GOLD,4)
+							b.kind=Mason.GEM
+							b.crag(drop,Vector3(.116,.21,.116),Color("ff886b"),7)
+							b.kind=0
+	for j in 3:
+		# Complete the return landing between the bottom step and the dock.
+		b.slab(Vector3(0,-.71,world.depth+2.16+j*.045),Vector3(1.24,.22,.06),palette[2],.008)
+
+
+# Mount the west drive beyond the rail stop. The cart travels 1.66 units.
+static func drive_z(s):
+	return -6.63 if s<0 else -5.42
+
+
+# Small-scale craft that is visible from the playing camera. Keep it in
+# the same baked surface as the architecture so it adds no extra draws.
+func finishings():
+	for s in [-1,1]:
+		match style:
+			0:
+				var roof=Vector3(6.06*s,2.03,-2.14)
+				for i in 8:
+					var dir=Vector3(cos(i*PI/4.),0,sin(i*PI/4.))
+					var eave=roof+dir*1.21
+					b.beam(eave,roof+Vector3.UP*.94,.047,.022,Color("d6ae55"),5)
+					b.beam(eave,eave+dir*.12+Vector3.UP*.11,.056,.012,GOLD,5)
+					b.beam(eave,eave-Vector3.UP*.22,.015,.013,BARK,4)
+					b.kind=Mason.GEM
+					drum(eave,-.37,.035,.16,LIGHT,6,2.1)
+					b.kind=0
+				for j in 3:
+					drum(roof,.82+.071*j,.19-j*.047,.066,GOLD,8,.91)
+			1:
+				var p=Vector3(s*5.86,.08,-2.85)
+				for j in 12:
+					var v=Vector3(sin(j*PI/6.),0,cos(j*PI/6.))
+					b.beam(p+v*.84,p+v*1.06+Vector3.UP*(.51+.14*(j%3)),.144,.008,Color("b8eafd"),5)
+					b.beam(p+v*.99,p+v*1.05+Vector3.DOWN*.26,.061,.003,SNOW,5)
+			2:
+				for j in 3:
+					var p=Vector3(s*(6.24+.42*(j%2)),2.06-j*.43,-5.7+j*2.27)
+					for k in 6:
+						var v=Vector3(cos(k*PI/3.),0,sin(k*PI/3.))
+						var a=p+v*.62
+						b.beam(a,a+v*.09+Vector3.UP*.52,.094,.006,IRON)
+						b.kind=Mason.GEM
+						b.beam(a-Vector3.UP*.1,a+v*.12-Vector3.UP*1.32,.046,.008,Color("ff8a24"),5)
+						b.kind=0
+			3:
+				var p=Vector3(6.15,.22,-2.94) if s>0 else Vector3(-6.46,.07,3.98)
+				b.kind=7
+				for j in 4:
+					var yard=p+Vector3(-.06,1.79-j*.41,.051)
+					b.beam(yard,yard+Vector3.RIGHT*.89,.024,.015,GOLD,5)
+				var mark=p+Vector3(.4,1.18,.106)
+				hoop(mark,.215,Vector3.BACK,SNOW,.029)
+				world.crystal(mark-Vector3.UP*.145,.31,.069,LIGHT)
+				b.kind=0
+			4:
+				for j in 6:
+					var p=Vector3(s*(6.21+j%2*1.31),.32+.43*(j%3),-6.44+j*1.05)
+					for side in [-1,1]:
+						var beam=p+Vector3(.71*side,.1,.597)
+						b.beam(beam,p+Vector3(0,.65,.597),.042,.037,BARK,5)
+						var sill=p+Vector3(.29*side,-.43,.655)
+						b.slab(sill,Vector3(.294,.062,.12),palette[2],.01)
+					b.slab(p+Vector3(0,.647,0),Vector3(.36,.075,1.23),Color("cc6352"))
+					b.slab(p+Vector3(0,-.076,.62),Vector3(1.25,.076,.12),BARK)
+			5:
+				var p=Vector3(6.62,.93,-2.83)
+				var foot=p+Vector3(.79*s,0,0)
+				for i in 6: drum(foot,-.38+i*.55,.19,.098,GOLD)
+				b.beam(foot+Vector3.UP*2.11,p+Vector3(.21*s,2.81,0),.082,.08,palette[2])
+				for j in 3:
+					var cart=Vector3(-6.61,.5,-5.24+j*1.42)
+					b.kind=9
+					b.slab(cart+Vector3(.44*s,.75,0),Vector3(.092,.114,1.24),GOLD)
+					for k in [-1,1]:
+						b.slab(cart+Vector3(.488*s,.66,.44*k),Vector3(.076,.43,.098),IRON)
+					b.kind=0
+			6:
+				if s>0: continue
+				for j in 3:
+					var head=Vector3(-6.52,1.35,-4.56+j*1.96)
+					for i in 12:
+						var v=Vector3(cos(i*PI/6.),0,sin(i*PI/6.))
+						var q=v.rotated(Vector3.UP,PI/6.)
+						b.beam(head+v*.81,head+q*.81,.036,.036,BARK,5)
+						drum(head+v*.87,0,.044,.04,GOLD,6)
+						var center=head+Vector3.UP*.008
+						b.face(center,center+v*(.64 if i%2 else .28),center+q*(.28 if i%2 else .64),Color("a73823"))
+					drum(head,.014,.155,.025,BARK)
+			7:
+				var center=Vector3(s*6.42,1.39,-2.61)
+				for j in 16:
+					var a=j*PI/8.
+					var r=Vector3(cos(a),sin(a),0.)
+					var pin=center+r*1.18+Vector3.BACK*.14
+					b.beam(pin,pin+Vector3.BACK*.056,.09,.052,Color("c64355"),6)
+					if j%4==0: world.crystal(pin+Vector3(0,-.13,.068),.26,.08,SNOW)
+				for j in [-1,1]:
+					var p=center+Vector3(j*.84,-.87,0)
+					b.slab(p,Vector3(.41,.31,.56),palette[1])
+					b.slab(p+Vector3.UP*.034,Vector3(.43,.068,.64),GOLD)

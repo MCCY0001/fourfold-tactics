@@ -41,7 +41,7 @@ func sample(page, i):
 	games += 1
 	check(g.winner>=0,["stall",page,i])
 	if g.objective.result == "":
-		check(g.winner>=0 and g.heroes[1-g.winner].hp==0,"combat outcome")
+		check(g.winner>=0 and g.heroes[1-g.winner].hp<=0,"combat outcome")
 	return g
 
 

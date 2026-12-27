@@ -324,11 +324,19 @@ func action_cap(u):
 	return clampi(players[u.s].round, 1, C[12].ap) if u.k == 12 else C[u.k].ap
 
 
+# Only the presentation of overkill changes. Effects that depend on life
+# actually removed (including drain) never benefit from excess damage.
+static func displayed_amount(e):
+	if e.t == "hit" and e.unit.k not in DB.BUILDINGS:
+		return e.get("force",e.dmg)
+	return e.dmg
+
+
 func fatigue_loss():
 	var loss = 0
 	for e in events:
 		if e.t == "hit" and e.source == "疲劳" and e.id == heroes[side].id:
-			loss += e.dmg
+			loss += displayed_amount(e)
 	return loss
 
 
@@ -741,24 +749,24 @@ func hit(z, dmg, pure = false, source = "", source_card = -1):
 		signal_neighbor(v, 68)
 		v.rage = maxi(1, v.rage)
 	var before = v.hp
-	v.hp = maxi(0, v.hp - dmg)
+	v.hp = maxi(0,before-dmg) if v.k in DB.BUILDINGS else before-dmg
 	events.append(
 		{
 			"t": "hit",
 			"z": z,
 			"id": v.id,
-			"dmg": before - v.hp,
+			"dmg": mini(before,dmg),
 			"force": dmg,
 			"source": source,
 			"before": before,
 			"after": v.hp,
 			"unit": v,
-			"dead": v.hp == 0
+			"dead": v.hp <= 0
 		}
 	)
 	if source_card >= 0:
 		events.back().source_card = source_card
-	if v.hp == 0:
+	if v.hp <= 0:
 		units.erase(z)
 		if v.k == 12:
 			winner = 1 - v.s
@@ -1658,7 +1666,7 @@ func fight(u, v, plus, choice = -1):
 		hit(n, hits[n])
 	if winner >= 0:
 		return
-	var actual = hp - v.hp
+	var actual = hp - maxi(0,v.hp)
 	if u.w == 18:
 		heal(u, 2)
 	if u.w == 38:
