@@ -35,7 +35,7 @@ func _ready():
 	bold.base_font = FONT
 	bold.variation_embolden = 0.05
 	bold.variation_opentype = {2003265652: 600}
-	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 	for bar in [gallery_filter, deck_filter]:
 		add_child(bar)
@@ -1724,8 +1724,11 @@ func unit_badges(u):
 		for i in cap:
 			var at = center+Vector2((i-(cap-1)*.5)*gap,0.)
 			var light = m.feedback.brightness(u.id,i,u.ap,m.tick)
-			draw_circle(at,dot+1.,INK)
-			draw_circle(at,dot,INK2.lerp(GOLD,light))
+			if light==0. or light==1.:
+				badge_sprite(22+int(light),at,(dot+1.)/4.)
+			else:
+				draw_circle(at,dot+1.,INK)
+				draw_circle(at,dot,INK2.lerp(GOLD,light))
 
 
 func draw_chips(fx, r, big, cap, globe = false):
@@ -1862,9 +1865,35 @@ func transform_card(pos = Vector2.ZERO, angle = 0., factor = Vector2.ONE):
 	draw_set_transform_matrix(card_transform)
 
 
+# The same vector paths are baked by tests/render_badges.gd. Keep the
+# numbers live and use the paths directly during hit/heal colour changes.
+const BADGE_ART = preload("res://assets/board_badges.png")
+const GLYPHS = {"heart":0,"shield":1,"buff":2,"action":3,"step":4,"fire":5,"heal":6,"atk":7,"range":8}
+
+
+func badge_sprite(index,p,scale0,opacity=1.):
+	var source = Rect2((index%6)*192,int(index/6)*192,192,192)
+	var extent = Vector2.ONE*24.*scale0
+	draw_texture_rect_region(BADGE_ART,Rect2(p-extent,2.*extent),source,Color(Color.WHITE,opacity))
+
+
 func medallion(kind, value, p, r, pose = {}, rim = Color.TRANSPARENT, ink = FULL_HEALTH):
 	if kind == "":
 		return
+	if pose.is_empty() and kind in GLYPHS:
+		var index=GLYPHS[kind]
+		if rim.a>0.:
+			index=(10 if rim==BLUE else 13)+(2 if kind=="shield" else int(ink==WOUNDED))
+		elif kind=="range" and str(value).length()>1:
+			index=9
+		badge_sprite(index,p,r/16.)
+	else:
+		paint_medallion(kind,value,p,r,pose,rim,ink)
+	var sz = roundi((18 if str(value).length() == 1 else 14) * r / 16.)
+	legend_number(value,p,maxi(12,sz),ink)
+
+
+func paint_medallion(kind,value,p,r,pose,rim,ink):
 	var scale0 = r / 16.
 	var size = scale0*pose.get("scale",1.)
 	draw_set_transform_matrix(card_transform * Transform2D(0.,Vector2.ONE*size,0.,p+pose.get("offset",Vector2.ZERO)))
@@ -1995,8 +2024,6 @@ func medallion(kind, value, p, r, pose = {}, rim = Color.TRANSPARENT, ink = FULL
 	else:
 		emblem(Vector2.ZERO, 14, Color("19489b"))
 	draw_set_transform_matrix(card_transform)
-	var sz = roundi((18 if str(value).length() == 1 else 14) * scale0)
-	legend_number(value, p, maxi(12, sz),ink)
 
 
 func profession_crest(race, pos, width, fade = 1.):

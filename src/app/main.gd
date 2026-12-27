@@ -221,6 +221,7 @@ var faction_light = 1.0
 var scenic = false
 var panorama = 0.
 var view_target = Vector3(0, 0, 2.67)
+var prepared_combat = false
 var zoom = 1.
 var zoom_goal = 1.
 var zoom_center = Vector3.ZERO
@@ -372,6 +373,23 @@ func finish():
 		while Time.get_ticks_msec() < drain_until:
 			await get_tree().process_frame
 	get_tree().quit()
+
+
+# Use the battle camera and its actual light/material variants on first load.
+# The opaque centre tile covers these samples for their one render pass.
+func prepare_combat():
+	if prepared_combat or DisplayServer.get_name() == "headless":
+		return
+	prepared_combat = true
+	for rack in ["weapons", "rack"]:
+		Model.Sculpt.library(rack)
+	var samples = Node3D.new()
+	samples.position = point(40) + Vector3.DOWN * .65
+	samples.scale = Vector3.ONE * .04
+	samples.add_child(model.projectile(0))
+	samples.add_child(deployment.miniature(self, 15))
+	world.add_child(samples)
+	RenderingServer.frame_post_draw.connect(samples.queue_free, CONNECT_ONE_SHOT)
 
 
 func _ready():
@@ -663,6 +681,7 @@ func start(number = 0, theme_id = -1, opening = false, starter = -1):
 		hud.tip("牌组与英雄不匹配，请重新选择")
 		return
 	sync()
+	prepare_combat()
 	if opening:
 		intro.begin(self)
 	else:
@@ -1938,7 +1957,11 @@ func prepare_strike(e, unit, rate):
 	var w = -1 if unit.get("phantom",false) else Motion.ARMAMENT.get(k, Model.ExpansionArt.gear(unit.w))
 	var style = Motion.family(k, w)
 	var siege = style == "siege"
-	var ranged = siege or (e.r > 1 and (style != "lance" or unit.k==148))
+	# A polearm's reach does not imply a projectile. Troop animation
+	# families can still include thrown weapons and siege ammunition.
+	var ranged = siege or (e.r > 1 and (style != "lance" or unit.k == 148))
+	if unit.k == 12:
+		ranged = style in ["bow", "crossbow", "cast"]
 	var beats = Motion.timing(style, w)
 	# Make the ballista wind-up readable before the string releases.
 	var aim_time = .34 if k == 10 else (.31 if siege else beats.x)
@@ -1966,7 +1989,7 @@ func prepare_strike(e, unit, rate):
 			"card_id":unit.k, "weapon_id":unit.w,
 			"weapon": w,
 			"style": style,
-			"tint": impact.WeaponFX.tint(k, w),
+			"tint": impact.WeaponFX.tint(k, unit.w if unit.k == 12 else w),
 			"k": k,
 			"ranged": ranged,
 			"release": aim_time * rate,
@@ -2088,6 +2111,12 @@ func cue(task):
 	if e.t == "silent_cast":
 		finish_spell()
 		return
+	if e.t == "release_audio":
+		sound.release(e.k, e.ranged)
+		return
+	if e.t == "weapon_audio":
+		sound.weapon(e.weapon, e.phase, e.rate)
+		return
 	if e.t == "unit_audio":
 		sound.unit(e.k,e.action,e.gain)
 		return
@@ -2111,7 +2140,7 @@ func cue(task):
 	if e.t == "break":
 		hud.gear.fracture(e.id,e.swing.weapon_id,tick,shot_speed)
 		held.erase(e.id)
-		if e.id in bodies and g.units.has(z) and g.units[z].id == e.id:
+		if is_instance_valid(e.swing.body) and bodies.get(e.id) == e.swing.body and g.units.has(z) and g.units[z].id == e.id:
 			WeaponBreak.begin(self, task)
 		return
 	if e.t == "impact":
@@ -2131,8 +2160,7 @@ func cue(task):
 			elif e.get("wall", false):
 				sound.unit(11,"deploy")
 			elif e.landing in DB.WEAPONS:
-				sound.fx("clasp")
-				sound.fx("weapon" + str(e.landing), -9., 1.13)
+				sound.weapon(e.landing, "equip", shot_speed)
 			deployment.land(self, z, e.landing, shot_speed)
 		impact_time = tick
 		ground_fx.set_shader_parameter("element", e.get("landing", -1))
@@ -2276,8 +2304,18 @@ func play_events(t, attacker, rate, skip = 0):
 			"swing":
 				var swing = prepare_strike(e, attacker, rate)
 				hit_at = swing.contact
+				if swing.card_id == 12 and swing.weapon_id in DB.WEAPONS:
+					# Snapshot the original item. Its last point can already be
+					# spent in Battle even though the bow hasn't fired yet.
+					for beat in Motion.weapon_beats(swing):
+						queue_cue({"t": "weapon_audio", "phase": beat[0], "weapon": swing.weapon_id,
+							"z": e.a, "rate": rate}, beat[1])
+				else:
+					# Even across a long frame, the release must precede the hit.
+					var release_at = swing.release * (.93 if swing.ranged else .58)
+					queue_cue({"t": "release_audio", "k": swing.card_id, "ranged": swing.ranged, "z": e.a}, release_at)
 				queue_cue({"t": "impact", "z": e.z, "strike": swing.style,
-					"weapon": swing.weapon, "actor": swing.k, "tint": swing.tint,
+					"weapon": swing.weapon_id if swing.card_id == 12 else swing.weapon, "actor": swing.k, "tint": swing.tint,
 					"weapon_id":attacker.w, "attacker_id":e.id, "origin":e.a, "drum":e.drum}, hit_at)
 				if e.id in held:
 					hud.gear.swing(attacker,tick,hit_at)
@@ -2479,12 +2517,6 @@ func advance_visuals():
 		var wave = sin(u * PI)
 		match f.kind:
 			"swing":
-				if f.style == "hammer" and f.k == 12 and not f.has("clasp"):
-					sound.fx("clasp", -2.)
-					f.clasp = true
-				if not f.has("swung") and elapsed >= f.release * (.93 if f.ranged else .58):
-					sound.release(f.card_id, f.weapon_id, f.ranged, f.style)
-					f.swung = true
 				var mesh = o.get_child(0).get_child(0)
 				var t = elapsed / f.release
 				var recoil = sin(minf(1., t / .74) * PI)

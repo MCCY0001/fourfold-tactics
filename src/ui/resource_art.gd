@@ -116,10 +116,13 @@ static func meter(h, id, value, capacity, forecast = 0):
 		var glow = sin(PI * light)
 		h.draw_texture_rect(h.shadow_map, Rect2(p - Vector2(25, 25), Vector2(50, 50)), false, Color(color, .28 * light + .62 * glow))
 		p.y -= 3. * glow
-		if energy:
-			crystal(h, p, minf(11., pitch * .39), light, i < value and i >= value - forecast)
+		var planned=i<value and i>=value-forecast
+		if (light==0. or light==1.) and not planned and (not energy or pitch*.39>=11.):
+			h.badge_sprite((18 if energy else 20)+int(light),p,1.)
+		elif energy:
+			crystal(h,p,minf(11.,pitch*.39),light,planned)
 		else:
-			feather(h, p, light)
+			feather(h,p,light)
 		# Keep a nondegenerate facet while fading out at subpixel sizes.
 		if glow > .05:
 			h.jewel(p, maxf(2., 5. * glow), Color(Color.WHITE, glow))

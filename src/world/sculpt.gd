@@ -707,20 +707,27 @@ func set_hands(a, b, draw = 0., after = -1., aim = 0.):
 	if weapon in BOW or weapon == 20:
 		var crossbow = weapon == 20
 		var snap = sin(maxf(0., after) * PI * 4.) * exp(-after * 6.)
-		var nock = Vector3(0, 14, -42 + 68 * snap) if crossbow else Vector3(-62 - 24 * draw + 15 * snap, 0, 0)
+		var pull = (41. if weapon==35 else 36.)*draw
+		var nock = Vector3(0,14,-42+68*snap) if crossbow else Vector3(-62-pull+15*snap,0,0)
 		for s in [-1, 1]:
 			var tip = Vector3(88.8 * s, 14, 62) if crossbow else Vector3(-62, 148 * s, 0)
 			link("string" + str(s), a * tip, a * nock, 1.)
 		if not crossbow:
-			var hook = a * Vector3(-62 - 24 * draw, 0, 0)
-			b.origin = b.origin.lerp(hook, smoothstep(0., .56, aim))
+			var hook = a * Vector3(-62-pull,0,0)
+			# Off hand follows the nock until release, then pulls back as
+			# the string snaps forward independently.
+			var loose = smoothstep(0.,.19,after)*(1.-smoothstep(.19,.7,after)) if after>=0. else 0.
+			b.origin = b.origin.lerp(hook,smoothstep(0.,.36,aim))+Vector3(-9.,7.,-42.)*loose
 			b.basis = b.basis.slerp(a.basis * Basis(Vector3.RIGHT, -1.51), aim)
 		var shaft = a.translated_local(nock)
+		if not crossbow and after<0.:
+			var seat = smoothstep(.04,.32,aim)
+			shaft.origin += a.basis*Vector3(-12.,29.,18.)*(1.-seat)
 		if crossbow:
 			shaft.basis *= Basis(Vector3.UP, -PI * .5)
 		shaft.origin += shaft.basis.x * 63. + shaft.basis.z * 9.
 		joints.ammo.transform = shaft
-		joints.ammo.visible = variant not in BOW_SUBSTITUTES and (crossbow or aim > .27) and after < 0.
+		joints.ammo.visible = variant not in BOW_SUBSTITUTES and (crossbow or aim > .045) and after < 0.
 		release = shaft * Vector3(102, 0, 0)
 	if race >= 0:
 		arm(1, a)

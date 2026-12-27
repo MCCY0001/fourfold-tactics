@@ -241,7 +241,14 @@ func combat_audio():
 			check(clip is AudioStreamOggVorbis and clip.get_length() > .08 and not clip.loop, name0)
 			if clip:
 				paths[clip.resource_path] = true
-	check(paths.size() == 8 * 2 + 24 + 16, "weapon, spell and hero sounds")
+	check(paths.size() == 8 * 2 + 24, "spell and hero sounds")
+	var phases={}
+	for id in D.WEAPONS:
+		for phase in m.sound.STAGES:
+			var sample=m.sound.weapon_clips[id][phase]
+			check(sample.data.size()==m.sound.SLOT_BYTES and sample.get_length()==.5,[id,phase])
+			phases[hash(sample.data)]=true
+	check(phases.size()==D.WEAPONS.size()*4,"distinct equipment, windup, release and contact")
 	var signatures = {}
 	for k in D.ARMY + D.BUILDINGS:
 		for action in ["deploy","select","move" if k in D.ARMY else "work","attack","idle","loss"]:

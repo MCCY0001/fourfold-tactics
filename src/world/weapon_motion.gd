@@ -75,6 +75,14 @@ static func family(k, w):
 	return "tower"
 
 
+# Times follow the live pose. A ranged weapon releases its shaft at
+# flight start. A melee swing cuts air on the accelerating downstroke.
+static func weapon_beats(f):
+	var lift = .16 if f.style == "bow" else .08
+	var sweep = {"axe": .56, "hammer": .64, "lance": .62, "scythe": .53, "twin": .49}.get(f.style, .57)
+	return [["wind", lift * f.release], ["release", f.release if f.ranged else sweep * f.release]]
+
+
 static func timing(style, w):
 	# Small differences within a family give each weapon its own windup and recovery.
 	match w:
@@ -244,7 +252,7 @@ static func animate(model, f, elapsed, tip_only = false):
 				lift -= .049 * brace + .038 * recoil
 				lean -= .046 * brace + .049 * recoil
 		"bow":
-			draw = smoothstep(.1, .86, aim) * (1. - smoothstep(0., .106, after))
+			draw = smoothstep(.18, .82, aim) * (1. - smoothstep(0., .075, after))
 			angle = .104 * face + .114 * recoil
 			wrist = Vector3(.103 * draw + .04 * recoil, .146 * face, 0.)
 			twist = -.24 * draw
@@ -285,7 +293,13 @@ static func animate(model, f, elapsed, tip_only = false):
 			stride = .62 * cut - .17 * wind + .13 * follow
 			angle = .52 * wind - 1.44 * cut
 			roll = 1.16 * cut
-			reach = .32 * cut - .087 * wind - .069 * follow
+			var lunge = .32
+			if f.get("weapon_id", -1) == 116:
+				# Step in with the leading foot on a long hook, then retract
+				# with the haft. The actual board cell never changes.
+				lunge = maxf(lunge, f.travel)
+				stride += (lunge - .32) * .35 * cut
+			reach = lunge * cut - .087 * wind - .069 * follow
 			lift = .046 * wind - .036 * cut - .018 * follow
 		"cast":
 			angle = .522 * wind - .41 * cut

@@ -5,7 +5,9 @@ const WEAPONS = {
 	0: "aadfff", 1: "b2ef83", 2: "8be8ff", 3: "ffaf4a",
 	17: "84ffed", 18: "ff304a", 19: "74bfff", 20: "a49aff",
 	33: "ffe479", 34: "ff8935", 35: "7dff93", 36: "ff592d",
-	37: "ffba3d", 38: "31fff2", 39: "54cbff", 40: "d188ff"
+	37: "ffba3d", 38: "31fff2", 39: "54cbff", 40: "d188ff",
+	99: "e9b578", 104: "d4ecff", 116: "81ffe5", 122: "f04665",
+	147: "bafc6c", 159: "dda0ff", 162: "96edff", 164: "7ab1ff"
 }
 const TROOPS = {
 	6: "94d6ff", 7: "ffdb82", 8: "82edff", 28: "68d5ff", 30: "ff9b32",

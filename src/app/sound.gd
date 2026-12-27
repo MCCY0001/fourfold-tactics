@@ -13,7 +13,7 @@ const Cards = preload("res://data/cards.gd")
 # fallback weapon shown by the animation rig (a guard is not a longsword).
 var unit_bank = preload("res://src/app/unit_audio.gd").new()
 const BANKS = {
-	"weapon": Cards.WEAPONS, "cast": Cards.SPELLS,
+	"cast": Cards.SPELLS,
 	"hurt": [0, 1, 2, 3, 4, 5, 6, 7], "end": [0, 1, 2, 3, 4, 5, 6, 7]
 }
 const Art = preload("res://src/world/expansion_art.gd")
@@ -32,6 +32,43 @@ var scene = ""
 var last_fx = {}
 
 
+# Fixed slots are independent of deck order and shared animation skeletons.
+const RACK = [0,1,2,3,17,18,19,20,33,34,35,36,37,38,39,40,99,104,116,122,147,159,162,164]
+const STAGES = ["equip", "wind", "release", "contact"]
+const GAINS = {"equip": -5., "wind": -9., "release": -4., "contact": -2.}
+const SLOT_BYTES = 22050  # 0.5 s, 22050 Hz, mono PCM16
+var weapon_clips = {}
+
+
+func prepare_weapons():
+	var bank = load(ROOT + "weapon_phases.wav") as AudioStreamWAV
+	if not bank or bank.format != AudioStreamWAV.FORMAT_16_BITS or bank.stereo or bank.mix_rate != 22050:
+		push_error("Invalid weapon bank import")
+		return
+	var data = bank.data
+	if data.size() != RACK.size() * STAGES.size() * SLOT_BYTES:
+		push_error("Incomplete weapon bank")
+		return
+	var start = 0
+	for id in RACK:
+		var phases = {}
+		for phase in STAGES:
+			var clip = AudioStreamWAV.new()
+			clip.format = bank.format
+			clip.mix_rate = bank.mix_rate
+			clip.data = data.slice(start, start + SLOT_BYTES)
+			phases[phase] = clip
+			start += SLOT_BYTES
+		weapon_clips[id] = phases
+
+
+func weapon(id, phase, rate):
+	if channels.is_empty() or get_parent().quiet or not weapon_clips.has(id):
+		return
+	var speed = 1. if rate >= 1. else 1.24
+	play_clip("weapon_%d_%s" % [id, phase], weapon_clips[id][phase], GAINS[phase], speed)
+
+
 func player():
 	var channel = AudioStreamPlayer.new()
 	add_child(channel)
@@ -39,6 +76,7 @@ func player():
 
 
 func _ready():
+	prepare_weapons()
 	for key in EFFECTS:
 		clips[key] = load(ROOT + key + ".ogg")
 	for prefix in BANKS:
@@ -197,15 +235,9 @@ func play_clip(key,clip,gain,pitch):
 	channel.play()
 
 
-func release(k, weapon, ranged, style):
+func release(k, ranged):
 	if k in Cards.ARMY or k in Cards.BUILDINGS:
 		unit(k,"attack",-3.)
-	elif k == 12 and weapon in Cards.WEAPONS:
-		# Heavy melee samples start at contact. The air rush precedes them.
-		if style in ["hammer", "axe"]:
-			fx("rush", -2. if style == "hammer" else -4., 1.13 if style == "hammer" else 1.43)
-		else:
-			fx("weapon" + str(weapon), -2.)
 	else:
 		fx("arrow" if ranged else "swing", -3.)
 
@@ -231,3 +263,4 @@ func release_audio():
 	channels.clear()
 	scores.clear()
 	clips.clear()
+	weapon_clips.clear()

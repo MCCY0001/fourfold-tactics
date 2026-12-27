@@ -128,16 +128,22 @@ static func guard(h, foot, r, t, plated):
 	for j in 3:
 		var angle = t * 2.4 + j * TAU / 3.
 		var p = foot + Vector2(cos(angle) * .398, -.124 + .136 * sin(angle)) * r
-		var c = BLUE if plated else GOLD
 		var width = r * .094
 		var alpha = .61 + .32 * sin(angle)
-		var outline = PackedVector2Array()
-		for v in [Vector2(-1,-1), Vector2(0,-1.38), Vector2(1,-1), Vector2(.87,.32), Vector2(0,1.16), Vector2(-.87,.32)]:
-			outline.append(p + v * width)
-		h.draw_colored_polygon(outline, Color("275597" if plated else "db841d", alpha))
-		outline.append(outline[0])
-		h.draw_polyline(outline, Color(c.lightened(.4), alpha), 2., true)
-		Magic.star(h, p + Vector2.UP * .13 * width, width * .78, Color.WHITE, alpha)
+		h.badge_sprite(16 if plated else 17,p,width/8.,alpha)
+
+
+static func paint_guard(h,p,width,c,plated,alpha):
+	var outline = PackedVector2Array()
+	for v in [Vector2(-1,-1), Vector2(0,-1.38), Vector2(1,-1), Vector2(.87,.32), Vector2(0,1.16), Vector2(-.87,.32)]:
+		outline.append(p + v * width)
+	h.draw_colored_polygon(outline, Color("275597" if plated else "db841d", alpha))
+	outline.append(outline[0])
+	h.draw_polyline(outline, Color(c.lightened(.4), alpha), 2., true)
+	var spark=PackedVector2Array()
+	for j in 8:
+		spark.append(p+Vector2.UP*.13*width+Vector2.from_angle(j*PI/4.)*width*.78*(.26 if j%2 else 1.))
+	h.draw_colored_polygon(spark,Color(Color.WHITE,alpha))
 
 
 static func rising(h, foot, r, t, c, count, mode):
