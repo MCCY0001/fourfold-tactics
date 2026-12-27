@@ -59,19 +59,18 @@ func update(m):
 			continue
 		var old = tiles[z]
 		tiles.erase(z)
-		if theme == R.GROVE and m.animals:
-			fading.append([old.node,now])
+		if m.animals and old.base.visible:
+			fading.append([old,now,old.base.scale,old.base.position])
 		else:
 			old.node.queue_free()
 	for i in range(fading.size()-1,-1,-1):
 		var entry = fading[i]
 		var age = now-entry[1]
-		if age >= .53:
-			entry[0].queue_free()
+		if age >= .53 or not m.animals:
+			entry[0].node.queue_free()
 			fading.remove_at(i)
 		else:
-			entry[0].scale.y = m.spacing.x * (1.-smoothstep(0.,.56,age))
-			entry[0].rotation.z = .36*age
+			retire(entry[0],theme,smoothstep(0.,.53,age),entry[2],entry[3])
 	for z in active + pending:
 		var preview = z in pending
 		var u = occupant(m,z)
@@ -88,9 +87,11 @@ func update(m):
 		if tile.key != key:
 			if tile.key == 1 or tile.key == 2:
 				tile.start = now
+			tile.resuming = tile.key == 2
+			tile.opening = tile.key == 1
 			tile.key = key
 			if not key in models:
-				models[key] = make(m.rim,theme,preview,used)
+				models[key] = make(m.rim,theme,preview,used and theme != R.SOUL)
 			for child in tile.node.get_children():
 				tile.node.remove_child(child)
 				child.queue_free()
@@ -105,7 +106,15 @@ func update(m):
 		var age = pulse_age(z,now)
 		var clock = now+z if m.animals else 0.
 		var grow = maxf(.04,smoothstep(0.,.42,now-tile.start)) if m.animals else 1.
-		var scale0 = .61 if preview and theme!=R.GROVE else 1.
+		var scale0 = 1.
+		if preview and theme != R.GROVE:
+			scale0 = .67 + .035*sin(clock*3.)
+		elif tile.opening:
+			var dormant = [.29,.13,.28,.5,.55,.64,.42,.11][theme]
+			scale0 = lerpf(.67,1.,grow) if theme!=R.GROVE else 1.
+			grow = lerpf(dormant,1.,grow)
+		elif tile.resuming and not used:
+			grow = .78+.22*grow
 		var anchor = Vector3.ZERO
 		if theme in [R.DRUM,R.FLAG,R.SOUL,R.MIRROR]:
 			if tile.occupied != (u != null):
@@ -119,6 +128,9 @@ func update(m):
 		var base = tile.base
 		base.position = anchor
 		base.scale = Vector3(scale0,scale0*grow,scale0)
+		if preview and theme != R.GROVE:
+			forecast_pose(tile,theme,clock,grow)
+			continue
 		var wave = maxf(0.,1.-age/.63)
 		match theme:
 			R.GROVE:
@@ -126,37 +138,108 @@ func update(m):
 				base.basis = Basis.IDENTITY
 				base.basis.y = Vector3(.61*wave*sin(age*19.),grow,.23*wave*sin(age*27.))
 			R.DRUM:
+				base.rotation.y = -.62*(1.-grow)
 				var beat = cos(age*22.)*wave if used else 0.
 				base.scale.y *= 1.-beat*.23
 				tile.part.rotation.z = -beat*.53 if used else .1*sin(clock*5.)
 				tile.part.position.y = -.043*beat if used else .015*sin(clock*5.)
 			R.FLAG:
 				tile.part.position.y = -.19 if used else .021*sin(clock*3.6)+wave*.10
+				tile.part.scale.x = maxf(.03,grow)
+				tile.part.rotation.y = .16*sin(clock*4.) + .7*wave
 			R.SOUL:
 				base.visible = not used or age<.51
 				if used:
 					var pull = smoothstep(0.,.51,age)
-					base.position = anchor.lerp(UP*.51,pull)+UP*.13*sin(pull*PI)
+					var heart = Vector3(.29, .065, .38)
+					base.position = anchor.lerp(heart,pull)+UP*.47*sin(pull*PI)
 					base.scale *= maxf(.01,1.-pull*pull)
 				tile.part.position.y = .05*sin(clock*3.)
 				tile.part.rotation.y = clock*2.
 			R.MIRROR:
 				tile.part.rotation.z = clock*.9
+				base.rotation.x = -PI*.45*(1.-grow)
 				base.scale.x *= 1.+.21*wave*sin(age*20.)
 			R.ICE:
-				tile.part.scale.y = 1.+wave*1.2
+				tile.part.scale.y = grow+wave*1.2
+				base.scale.x *= .65+.35*grow
+				base.scale.z *= .65+.35*grow
 			R.FIRE:
 				tile.part.scale.y = 1.+.23*sin(clock*7.)+wave*2.1
 				tile.part.rotation.y = clock
 			R.RAIL:
+				base.scale.x *= maxf(.03,grow)
 				tile.part.position.x = .055*sin(clock*4.)
+
+
+# Each dormant object has a different silhouette, readable even without motion.
+func forecast_pose(tile,theme,t,grow):
+	var base = tile.base
+	var part = tile.part
+	match theme:
+		R.DRUM:
+			base.scale.y *= .42
+			part.rotation.z = .46
+			part.position.y = -.13
+		R.FLAG:
+			part.scale.x = .12
+			base.scale.y *= .55
+		R.SOUL:
+			part.scale = Vector3.ONE * (.42+.08*sin(t*4.))
+			part.position.y = .06
+		R.FIRE, R.ICE:
+			part.scale.y = .13 if theme == R.ICE else .28+.11*sin(t*5.)
+			base.scale.x = grow*(.48 if theme == R.ICE else .82)
+		R.RAIL:
+			base.scale.x = maxf(.04,.46*grow)
+			part.position.y = -.06
+		R.MIRROR:
+			base.rotation.x = -PI*.47
+			base.position.y += .15*grow
+			part.rotation.z = t*.41
+
+
+# Use the retiring instance, never the new tile at the same coordinates.
+func retire(tile,theme,t,size0,at):
+	var base = tile.base
+	var left = maxf(.004,1.-t)
+	base.scale = size0 * left
+	match theme:
+		R.GROVE:
+			base.scale = Vector3(1.,left,1.)
+			base.rotation.z = .48*t
+		R.ICE:
+			base.scale = size0 * Vector3(1.+.19*t,left*left,1.+.19*t)
+			tile.part.position.y = .12*sin(t*PI)
+		R.FIRE:
+			tile.part.scale.y = left*left
+			base.position.y = -.035*t
+		R.SOUL:
+			base.position = at+Vector3(.14*sin(t*TAU),.62*t,0.)
+			tile.part.rotation.y = t*4.
+		R.FLAG:
+			tile.part.scale.x = left*left
+			base.scale = size0 * Vector3(1.,left,1.)
+		R.RAIL:
+			base.scale = size0 * Vector3(left,1.,1.)
+			base.position.x = -.34*t
+		R.DRUM:
+			tile.part.position.y = .27*sin(t*PI)
+			base.scale.y *= 1.+.25*sin(t*PI)
+			base.rotation.y = t*1.1
+		R.MIRROR:
+			base.rotation.x = -PI*.5*t
+			base.scale.x *= 1.+sin(PI*t)
+			tile.part.rotation.z = TAU*t
 
 
 func make(rim,theme,preview,used):
 	var b = Mason.new(251+theme)
 	var part = Mason.new(578+theme)
 	var ink = Color("7992a5") if used else Color(R.COLORS[theme])
-	var trim = IRON if used else BRASS
+	if preview:
+		ink = ink.lerp(Color("92a5b7"),.55)
+	var trim = IRON if used or preview else BRASS
 	var light = Color("b7cbcd") if used else GOLD
 	match theme:
 		R.GROVE:

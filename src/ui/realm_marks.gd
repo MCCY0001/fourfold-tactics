@@ -18,7 +18,6 @@ static func draw(h):
 			for y in [-1,1]:
 				var corner = p+Vector2(.32*r*sign0,.33*m.tile.y*y)
 				h.draw_polyline(PackedVector2Array([corner-Vector2(r*.12*sign0,0),corner,corner-Vector2(0,r*.1*y)]),ink,2.,true)
-		h.mid("预",p.x-r*.32-12,p.y-r*.17,24,15,ink,true)
 	for z in g.realm.cells:
 		if z not in props.tiles:
 			continue
@@ -26,8 +25,6 @@ static func draw(h):
 		var p = m.cam.unproject_position(tile.base.global_position)
 		var t = m.tick if m.animals else .46
 		if tile.key==2:
-			if g.terrain!=Event.SOUL:
-				h.mid("尽",p.x-10,p.y-5,20,14,Color("d6dce2"),true)
 			continue
 		var glow = .56+.32*sin(t*4.)
 		var occupied = props.occupant(m,z)
@@ -42,6 +39,7 @@ static func draw(h):
 					for s in [-1,1]:
 						h.draw_arc(center,r*(.18+.05*glow),s*PI*.5-.68,s*PI*.5+.68,14,Color("ffe286",glow),2.,true)
 			Event.MIRROR:
+				if occupied and g.realm.destination(g,occupied)<0: continue
 				var center = m.cam.unproject_position(tile.base.to_global(Vector3.UP*.35))
 				var radius = r*(.16 if occupied else .24)
 				h.draw_arc(center,radius,t,t+3.5,26,Color("fff2ff",.78),2.,true)
@@ -52,6 +50,7 @@ static func draw(h):
 					var pt = center+Vector2.from_angle(t*1.8+i*1.57)*r*.18
 					h.draw_circle(pt,2.,Color("caffec",.83))
 			Event.RAIL:
+				if not g.free_cell(g.realm.exit_at(g.terrain,z)): continue
 				var dx = 1 if g.realm.exit_at(g.terrain,z)>z else -1
 				for j in 2:
 					var a = m.board_c[z]+Vector2(dx*(.22+.12*j)*r,0)
@@ -84,7 +83,6 @@ static func draw_pulse(h,e,ink):
 					var arc = minf(.94,r*.46/radius)
 					h.draw_arc(p,radius,angle-arc,angle+arc,24,Color("fe782d",1.-age),7.,true)
 					h.draw_arc(p,radius,angle-arc,angle+arc,24,Color("ffefa0",1.-age),3.,true)
-			h.mid("+1",p.x-24,p.y-r*(.58+.28*t),48,22,Color("ffdb86",alpha),true)
 		"flag":
 			var shield = PackedVector2Array()
 			for v in [Vector2(0,-.44),Vector2(.31,-.3),Vector2(.28,.045),Vector2(0,.26),Vector2(-.28,.045),Vector2(-.31,-.3),Vector2(0,-.44)]:
@@ -110,7 +108,7 @@ static func draw_pulse(h,e,ink):
 				var v = fposmod(t+.13*i,1.)
 				var q
 				if e.kind=="soul":
-					q = Vector2.from_angle(i*.63+t*TAU)*.41*(1.-t)+Vector2.UP*.55*t
+					q = Vector2.from_angle(i*.63+t*TAU)*.41*(1.-t)+Vector2(.29,.17)*t-Vector2.DOWN*.48*sin(t*PI)
 				elif e.kind=="fire":
 					q = Vector2(.32*sin(i*3.78),-.96*v)
 				else:
@@ -121,20 +119,48 @@ static func draw_pulse(h,e,ink):
 				h.draw_line(a,a+d*5,bright,1.5,true)
 
 
-static func caption(h):
-	var g = h.m.g
-	if g.terrain == Event.GROVE and not g.grass.is_empty() and g.winner<0:
-		h.draw_rect(Rect2(585,71,430,31),Color(INK,.87))
-		h.mid("草中隐身 · 相邻侦察后可锁定或部署",585,93,430,17,Color(Event.COLORS[0]))
-		return
-	if g.winner>=0 or (g.realm.forecast.is_empty() and g.realm.cells.is_empty()):
-		return
-	var title = Event.TITLES[g.terrain]
-	var tint = Color(Event.COLORS[g.terrain])
-	var status = "下轮" if g.realm.cells.is_empty() else "生效"
-	if not g.realm.forecast.is_empty() and not g.realm.cells.is_empty():
-		status = "下轮换位"
-	var frame = Rect2(585,71,430,31)
-	h.draw_rect(frame,Color(INK,.87))
-	h.draw_line(frame.position,frame.position+Vector2(0,31),tint,4)
-	h.mid("%s · %s    %s" % [title,status,Event.NOTES[g.terrain]],585,93,430,17,tint)
+# A charge belongs to this square. Only the landing and impact cues may
+# change it. Avoid the unit badges and the current weapon including its seal.
+static func charge(m,z):
+	var props = m.rim.props
+	var tile = props.tiles.get(z)
+	if not tile or tile.key != 0: return []
+	var u = props.occupant(m,z)
+	if not u or u.k in m.DB.BUILDINGS or (u.s==1 and m.visible_cover(u)): return []
+	match m.g.terrain:
+		Event.DRUM: return [7,"+1"]
+		Event.FLAG: return [1,"1"]
+		Event.FIRE: return [5,"−1"]
+	return []
+
+
+static func label_rect(h,z):
+	var m = h.m
+	var p = m.board_c[z]
+	var size = clampf(m.tile.x*.205,15.,21.)
+	var dims = Vector2(size*2.25,size)
+	var sign0 = 1 if z%9 <= 4 else -1
+	for v in [Vector2(.38*sign0,-.26),Vector2(-.38*sign0,-.26),Vector2(0.,-.43),Vector2(.52*sign0,-.5),Vector2(-.52*sign0,-.5),Vector2(0.,-.76),Vector2(0.,-1.12)]:
+		var rect = Rect2((p+v*m.tile-dims*.5).round(),dims)
+		if not h.gear.occupied.any(func(area):return area.intersects(rect.grow(1.))):
+			return rect
+	var compact = Vector2(29.,13.)
+	var fallback = h.gear.nearby(p-Vector2(0.,size),compact,m.tile.x,p.y+m.tile.y*.5)
+	return fallback if fallback.has_area() else Rect2(p-compact*.5,compact)
+
+
+static func charges(h):
+	var m = h.m
+	if m.g.terrain not in [Event.DRUM,Event.FLAG,Event.FIRE]: return
+	for z in m.g.realm.cells:
+		var spec = charge(m,z)
+		if spec.is_empty(): continue
+		var area = label_rect(h,z)
+		h.gear.occupied.append(area)
+		var d = area.size.y
+		var ink = Color(Event.COLORS[m.g.terrain]).lightened(.4)
+		var pos = area.position+Vector2(d*.5,d*.5)
+		h.draw_rect(area,INK)
+		h.draw_rect(area,ink,false,1.)
+		h.badge_sprite(spec[0],pos,d/35.)
+		h.mid(spec[1],area.position.x+d*.92,pos.y+d*.25,d*1.25,roundi(d*.81),ink)

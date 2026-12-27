@@ -52,6 +52,7 @@ func setup(font, dictionary = false):
 				d.n,
 				D.PURPOSE[k],
 				D.rule_text(k),
+				D.mechanic(k).replace("**", ""),
 				d.trait,
 				D.unit_type(k),
 				" ".join(D.CARD_KEYWORDS.get(k, [])),
@@ -165,8 +166,7 @@ func bar(h):
 		var c = area.get_center()
 		if sel:
 			h.draw_texture_rect(h.shadow_map, area.grow(13), false, Color("ffbf48c0"))
-		h.emblem(c, minf(22., pitch * .45), Color("c57818") if sel else Color("235a96" if area.has_point(h.mouse) else "133566"))
-		h.legend_number(price, c, mini(23, int(pitch * .54)))
+		h.cost_badge(price,c,minf(21.,pitch*.405),sel,area.has_point(h.mouse))
 		if sel:
 			h.draw_line(c + Vector2(-12, 24), c + Vector2(12, 24), h.GOLD, 3.)
 	dropdown(h, "filter_race", 637, y, race_label(race), race != -2)

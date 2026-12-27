@@ -39,9 +39,10 @@ func unit_by_id(g, id):
 	return null
 
 
-func add(g, actor, verb, target, delta = 0):
+func add(g, actor, verb, target, delta = 0, event = {}):
 	entries.append({
-		"round": g.players[g.side].round, "side": g.side, "actor": actor,
+		"round": event.get("action_round", g.round_number()),
+		"side": event.get("action_side", g.side), "actor": actor,
 		"verb": verb, "target": target, "delta": delta,
 	})
 	# Preserve the entry under the cursor when reviewing an older turn.
@@ -90,7 +91,7 @@ func record(g, command, attacker, defender):
 		if e.t not in ["hit", "heal"] or g.private_event(e,0):
 			continue
 		var target = unit_label(e.unit)
-		var origin = source
+		var origin = unit_label(g.heroes[e.action_side]) if e.has("action_side") else source
 		if e.t == "heal":
 			if e.has("source"):
 				origin = {"name": e.source, "side": -1, "art": target.art}
@@ -98,7 +99,7 @@ func record(g, command, attacker, defender):
 				var provider = unit_by_id(g, e.provider_id)
 				if provider:
 					origin = unit_label(provider)
-			add(g, origin, "治疗", target, e.dmg)
+			add(g, origin, "治疗", target, e.dmg, e)
 		elif e.source == "疲劳":
 			continue
 		else:
@@ -106,7 +107,7 @@ func record(g, command, attacker, defender):
 				origin = card_label(e.source_card, 1 - e.unit.s)
 			elif not e.source.is_empty():
 				origin = {"name": e.source, "side": -1, "art": target.art}
-			add(g, origin, "击败" if e.dead else "攻击", target, -e.dmg)
+			add(g, origin, "击败" if e.dead else "攻击", target, -e.dmg, e)
 	if fatigue > 0:
 		add(g, hero, "受到", {"name": "疲劳伤害"}, -fatigue)
 
@@ -192,7 +193,7 @@ func draw(h, top, bottom):
 			var color = h.BLUE if item.side == 0 else h.RED
 			h.draw_rect(Rect2(x + 10, y, 314, DIVIDER - 2), Color(color, .11))
 			h.jewel(Vector2(x + 24, y + 13), 4, color)
-			var caption = "第 %d 回合  ·  %s" % [item.round, "我方" if item.side == 0 else "敌方"]
+			var caption = h.g.round_label(item.round,item.side)
 			h.txt(caption, x + 37, y + 19, 15, color)
 			y += DIVIDER
 		row(h, item, x, y)

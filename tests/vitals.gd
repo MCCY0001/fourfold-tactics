@@ -30,12 +30,12 @@ func badge_contacts():
 	m.command("hit",g.heroes[0].z,foe.z)
 	var pending=m.cues.filter(func(task): return task.event.t=="armour")
 	expect(pending.size()==1 and h.armour_hits.is_empty() and h.visible_armor(foe)==2,"no early shield pulse")
-	var before=h.inspect_effects(foe)[0]
+	var before=h.inspect_effects(foe)[1]
 	expect(before.size()==1 and before[0][0]=="护甲" and before[0][1].contains("2 点"),"permanent armour remains permanent until contact")
 	advance(pending[0].time-m.tick+.001)
 	expect(h.armour_hits.has(foe.id) and not h.vitals.has(foe.id) and h.visible_armor(foe)==1,"shield only")
 	m.queue_cue({"t":"hit","id":foe.id,"before":foe.hp,"z":foe.z},.16)
-	var interval=h.inspect_effects(foe)[0]
+	var interval=h.inspect_effects(foe)[1]
 	expect(interval.size()==1 and interval[0][0]=="护甲" and interval[0][1].contains("1 点"),"second contact cannot restore spent armour")
 	m.cues.pop_back()
 	g.events.clear()
@@ -47,6 +47,13 @@ func badge_contacts():
 	var hit=h.badge_pose(state,false,state.born)
 	var red=h.badge_pose(state,false,state.born+.14*state.speed)
 	expect(hit.scale>1. and hit.tint.g>red.tint.g and red.tint.r>red.tint.g,"bright then deep red")
+	var friendly=state.duplicate()
+	friendly.unit=g.heroes[0]
+	var blue=h.badge_pose(friendly,false,state.born+.14*state.speed)
+	expect(blue.tint.b>blue.tint.g and blue.tint.g>blue.tint.r,"damage preserves ally blue")
+	friendly.healing=true
+	var healing=h.badge_pose(friendly,false,state.born+.14*state.speed)
+	expect(healing.tint.g>healing.tint.b,"healing flashes green")
 	expect(h.badge_pose(state,false,state.born-.01).is_empty() and h.badge_pose(state,false,state.born+.46).is_empty(),"pose returns to rest")
 	advance(.035)
 	g.events.clear()
@@ -108,6 +115,33 @@ func life_numbers():
 	expect(h.life_text(ghost)=="生命 1 / 2" and h.life_color(ghost)==h.WOUNDED,"phantom maximum")
 
 
+func check_expiry():
+	var effects=m.hud.UnitEffects
+	for first in 2:
+		m.start(491,0,true,first)
+		m.intro.advance(m,m.intro.SWEEP + m.intro.DURATION + .1)
+		m.opening_hand.active=false
+		var g=m.g
+		g.confirm_opening([])
+		var own="我方" if first==0 else "对方"
+		var other="对方" if first==0 else "我方"
+		var u=g.spawn(102,first,40)
+		u.rest=true
+		u.plate=2
+		var groups=effects.collect(g,u,2)
+		expect(effects.until(g,g.turn)==own+"行动结束","current seat")
+		expect(effects.until(g,g.turn+1)=="下次"+other+"行动结束","alternate seat")
+		expect(effects.until(g,g.turn+2)=="下次"+own+"行动结束","next own")
+		expect(effects.until(g,g.turn+3)=="第 2 轮"+other+"行动结束","long expiry")
+		expect("下次"+own+"行动开始" in str(groups[0]) and "下次"+own+"行动时不能攻击" in str(groups[1]),"rest and plate")
+		g.act("end")
+		expect(u.plate==2 and u.rest,"survives opposing action")
+		g.act("end")
+		expect(u.plate==0 and not u.rest and u.exhaust and "持续到"+own+"行动结束" in str(effects.collect(g,u,0)[1]),"rest in effect")
+		g.act("end")
+		expect(effects.collect(g,u,0)[1].is_empty(),"rest expired")
+
+
 func statuses():
 	m.start(491,0)
 	var g=m.g
@@ -132,8 +166,17 @@ func statuses():
 	var start = effects.collect(g,hero,h.visible_armor(hero))
 	expect(start[0].size()==4 and start[1].size()==3,"grouped on current state")
 	expect(start[0][1][1].contains("3 点") and start[0][2][1].contains("2 点"),"temporary and permanent separated")
-	expect(start[1][2][1].contains("3 点") and start[1][2][2].contains("剩 2 回合"),"stronger curse retained")
-	expect(start[1][1][2].contains("剩 3 回合"),"mark includes current turn")
+	expect(start[1][2][1]=="下次普攻后自损 3" and start[1][2][2].contains("下次对方行动结束"),"stronger curse retained")
+	expect(start[1][1][2].contains("下次我方行动结束"),"mark includes current turn")
+	expect(effects.phrase(start[1][1])=="受普攻或英雄技直击 +2，命中或下次我方行动结束解除","short mark")
+	expect(effects.phrase(start[1][2])=="下次普攻后自损 3，持续到下次对方行动结束","short curse")
+	var test=g.preview_copy()
+	test.players[0].hand=[16]
+	test.players[0].energy=10
+	var target=test.spawn(4,1,38)
+	var before_ice=target.hp
+	target.mark=test.turn+2
+	expect(test.act("card",0,38) and target.hp==before_ice-test.C[16].atk and target.mark>=test.turn,"ordinary frost spell leaves mark")
 	expect(h.preview_at(where).is_empty(),"hover delay")
 	advance(h.HOVER_DELAY+.01)
 	expect(h.preview_at(where).get("id")==ally.id and h.life_text(ally)=="生命 7 / 7","hover identifies live unit")
@@ -142,12 +185,12 @@ func statuses():
 	expect(after[0].size()==3 and after[0][0][0]=="临时护甲","shield consumed before defence")
 	g.act("end")
 	var second=effects.collect(g,hero,5)
-	expect(second[1][1][2].contains("剩 2 回合") and second[1][2][2].contains("本回合结束"),"turn countdown")
+	expect(second[1][1][2].contains("下次我方行动结束") and second[1][2][2].contains("对方行动结束") and not second[1][2][2].contains("下次"),"turn countdown")
 	g.apply_curse(hero,4)
 	g.act("end")
 	var third=effects.collect(g,hero,h.visible_armor(hero))
 	expect(hero.plate==0 and hero.slow==0 and third[0].size()==2,"temporary mitigation and slow expire")
-	expect(third[1].size()==2 and third[1][1][1].contains("4 点"),"curse duration refreshed")
+	expect(third[1].size()==2 and third[1][1][1]=="下次普攻后自损 4","curse duration refreshed")
 	g.act("end")
 	expect(effects.collect(g,hero,hero.armor)[1].is_empty(),"expired effects omitted")
 	var victim=g.spawn(4,0,42)
@@ -168,12 +211,14 @@ func statuses():
 	ally.mark=g.turn+2
 	g.apply_curse(ally,3)
 	var many=effects.collect(g,ally,1)
-	expect(many[0].size()+many[1].size()>effects.MAX_ROWS,"multi-column presentation")
+	var panels=effects.layout(h.inspect_effects(ally))
+	expect(many[0].size()+many[1].size()>12 and panels.size()==2 and effects.height(panels)<=850.,"dense statuses fit")
+	expect(panels[0].kind==effects.BENEFIT and panels[1].kind==effects.HARM,"no equipment header on soldier")
 	for group in many:
 		for row in group:
 			var width=h.bold.get_string_size(row[0],HORIZONTAL_ALIGNMENT_LEFT,-1,19).x
-			width+=h.bold.get_string_size(row[2],HORIZONTAL_ALIGNMENT_LEFT,-1,16).x
-			expect(width<effects.WIDTH-46 and not row[1].is_empty(),"full effect and duration fit")
+			width+=h.bold.get_string_size(effects.phrase(row),HORIZONTAL_ALIGNMENT_LEFT,-1,15).x
+			expect(width<=effects.WIDTH-51 and not row[1].is_empty() and "回合" not in effects.phrase(row),"full effect and duration fit")
 
 
 func run_cases():
@@ -239,6 +284,7 @@ func run_cases():
 	expect(h.vitals.is_empty() and h.bursts.is_empty(), "restart")
 	badge_contacts()
 	life_numbers()
+	check_expiry()
 	statuses()
 	print("VITALS_OK ", n)
 	quit()

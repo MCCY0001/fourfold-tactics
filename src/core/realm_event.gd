@@ -2,10 +2,12 @@ extends RefCounted
 ## One clock for the two armies. Never sample the deck RNG or derive a
 ## forecast from occupied cells. A forecast is a promise, even if blocked.
 enum { GROVE, ICE, FIRE, SOUL, FLAG, RAIL, DRUM, MIRROR }
+enum Phase { QUIET, PREVIEW, ACTIVATE }
+const FIRST_ACTIVE_ROUND = 4
 const TITLES = ["林草蔓生","冰川封路","地火喷发","暮钟回荡","王旗升起","矿轨启动","战鼓擂响","月镜相通"]
 const FORECAST = ["嫩芽初现","冰纹初现","地面开裂","魂灯微亮","王旗将升","矿轨预热","战鼓将鸣","月镜初明"]
-const NOTES = ["草中隐身 · 贴身侦察","地面单位踏冰后停止移动","己方回合末受 1 点伤害","伤者回 1 血 · 每格一次","每轮首次受伤减 1","沿箭头免费滑行一格","每格每轮首击伤害 +1","传至空镜 · 每方每轮一次"]
-const SHORT = ["侧翼长草 · 可隐身","踏冰停止移动","回合末地火伤害","魂火治疗伤者","旗下首次减伤","沿轨免费滑行","首击伤害加一","双镜互通"]
+const NOTES = ["草中隐身 · 贴身侦察","地面单位踏冰后停止移动","己方行动结束时受 1 点伤害","伤者回 1 血 · 每格一次","每轮首次受伤减 1","沿箭头免费滑行一格","每格每轮首击伤害 +1","传至空镜 · 每方每轮一次"]
+const SHORT = ["侧翼长草 · 可隐身","踏冰停止移动","行动结束时地火伤害","魂火治疗伤者","旗下首次减伤","沿轨免费滑行","首击伤害加一","双镜互通"]
 const COLORS = ["98e976","a2eeff","ff7946","5dffde","ffd761","ffb15e","ff957c","f7a2ff"]
 var cells = []
 var forecast = []
@@ -63,6 +65,13 @@ func detour(g, z):
 	return false
 
 
+# Both forest and object realms advance only when the starting seat acts.
+static func phase(round_no):
+	if round_no < FIRST_ACTIVE_ROUND-1:
+		return Phase.QUIET
+	return Phase.ACTIVATE if (round_no-FIRST_ACTIVE_ROUND)%2==0 else Phase.PREVIEW
+
+
 func advance(g,s):
 	message = ""
 	halted.clear()
@@ -70,10 +79,11 @@ func advance(g,s):
 		return
 	if g.terrain != SOUL:
 		used.clear()
-	var round_no = g.players[s].round+1
-	if round_no < 2:
+	var round_no = g.round_number()
+	var stage = phase(round_no)
+	if stage == Phase.QUIET:
 		return
-	if round_no%2 == 0:
+	if stage == Phase.PREVIEW:
 		var options = candidates(g)
 		var z = options[posmod(hash([g.forest_seed,g.terrain,g.mode,round_no]),options.size())]
 		forecast = [z,80-z]

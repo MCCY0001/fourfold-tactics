@@ -24,12 +24,21 @@ class Sheet extends "res://src/ui/hud.gd":
 			elif index<18:
 				Status.paint_guard(self,Vector2.ZERO,8.,Status.BLUE if index==16 else Status.GOLD,index==16,1.)
 			elif index<20:
-				Resources.crystal(self,Vector2.ZERO,11.,float(index%2),false)
+				Resources.crystal(self,Vector2.ZERO,16.,float(index%2),false)
 			elif index<22:
 				Resources.feather(self,Vector2.ZERO,float(index%2))
 			else:
 				draw_circle(Vector2.ZERO,4.,INK)
 				draw_circle(Vector2.ZERO,3.,GOLD if index%2 else INK2)
+		# The crown remains independent of the heart's hit and heal transforms.
+		transform_card(CROWN_ART.get_center(),0.,Vector2.ONE*4.)
+		var outline = PackedVector2Array()
+		for v in [Vector2(-.69,-.21),Vector2(-.27,.06),Vector2(0,-.42),Vector2(.27,.06),
+				Vector2(.69,-.21),Vector2(.49,.42),Vector2(-.49,.42)]:
+			outline.append(v*16.)
+		draw_polyline(outline+PackedVector2Array([outline[0]]),INK,3.6,true)
+		draw_colored_polygon(outline,GOLD)
+		draw_line(Vector2(-.39,.27)*16.,Vector2(.39,.27)*16.,CREAM,1.6,true)
 		transform_card()
 
 
@@ -39,7 +48,7 @@ func _initialize():
 
 func bake():
 	var vp=SubViewport.new()
-	vp.size=Vector2i(1152,768)
+	vp.size=Vector2i(1152,Sheet.CROWN_ART.end.y)
 	vp.transparent_bg=true
 	vp.render_target_update_mode=SubViewport.UPDATE_ONCE
 	root.add_child(vp)

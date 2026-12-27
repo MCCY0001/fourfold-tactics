@@ -149,7 +149,11 @@ func play():
 				select_at(37)
 				select_at(39)
 				expect(g.heroes[0].z == 39, "blink")
-				m.wait = 0
+				m._process(m.wait + .1)
+				expect(m.focused == -1, "blink ends in neutral mode")
+				key(KEY_R)
+				expect(g.heroes[0].z == 39, "return needs a selected unit")
+				select_at(39)
 				key(KEY_R)
 				expect(g.heroes[0].z == 37, "return")
 			6:

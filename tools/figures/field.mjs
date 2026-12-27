@@ -336,7 +336,7 @@ export function infantry(k,r,tools){
    loft(rows,j%2?[cloth,cloth,cloth,grave||ferryman?black:edge]:[cloth,tint(cloth,.82),tint(cloth,.82),grave||ferryman?black:edge])
   }
  }
- if(ranger)at([-62,145,-48],()=>{
+ if(ranger && !tools.replaceBow)at([-62,145,-48],()=>{
   lathe([[-43,20],[25,23],[34,24],[38,24]],[strap,'834e30',edge])
   for(let j=-1;j<=1;j++){
    rod([j*13,21,0],[j*13,84,0],2,strap)

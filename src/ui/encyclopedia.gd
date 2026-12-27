@@ -5,12 +5,6 @@ const Metal = preload("res://src/ui/ornaments.gd")
 enum { CARDS, TERMS, UNITS, BASICS }
 const TABS = ["卡牌图鉴", "关键词词典", "单位类别", "新手入门"]
 const PAGE_SIZE = 6
-const GROUP_TIPS = {
-	"基础能力": "常用的行动、站位和战斗能力。",
-	"触发时机": "效果在什么时候生效，多久触发一次。",
-	"状态效果": "单位或地格受到的影响，何时解除。",
-	"职业机制": "各职业特有的选择、资源和战术。"
-}
 # Source is an aid to discovery, never a deck restriction.
 const SOURCES = {
 	"结阵": "人族", "圣盾": "人族", "超载": "矮人族", "护甲": "矮人族",
@@ -31,7 +25,7 @@ const EXAMPLES = {
 	"被消灭时": "己方士兵被消灭时，附近的守墓人可以收集余魂。",
 	"行动时": "行军旗台旁的人类先移动再攻击，只有移动时获得护甲。",
 	"己方回合结束时": "留 2 点能量，护巢龙崽和鸣雷翼龙能各触发一次。",
-	"己方回合开始时": "刚造好的金矿要等到下个己方回合才提供能量。",
+	"己方回合开始时": "刚造好的金矿要等到下次己方行动才提供能量。",
 	"瞬移": "闪现可以越过石墙，英雄的行动点不变。",
 	"击退": "目标背后已有单位时，龙翼风暴只能造成伤害。",
 	"永久": "林地长弓可以一直用，换上长剑后就会被替换。",
@@ -41,7 +35,7 @@ const EXAMPLES = {
 	"飞行": "狮鹫能飞过石墙，但不能停在墙上。",
 	"溅射": "爆裂弹打主目标 3 点，四邻敌人各受 1 点。",
 	"陷阱": "敌人踩中捕兽夹后，这一格就安全了。",
-	"迟缓": "原有 3 点行动点，受迟缓 2 影响，下回合只剩 1 点。",
+	"迟缓": "原有 3 点行动点，受迟缓 2 影响，下次行动只剩 1 点。",
 	"结阵": "执旗卫身边只有己方建筑时，无法结阵。",
 	"圣盾": "受到 5 点伤害，圣盾挡下全部 5 点，护甲和生命都保留。",
 	"护甲": "护甲 2 先挡 1 点，还剩 1 点。再受 3 点伤害时掉 2 点生命。",
@@ -51,9 +45,9 @@ const EXAMPLES = {
 	"血契": "英雄只剩 2 点生命时，无法选择血契 2。",
 	"汲取": "有汲取 2 时，若目标只掉 1 点生命，英雄也只回 1 点。",
 	"狂怒": "先获得狂怒 1，再获得狂怒 2，下一击伤害 +2。",
-	"残影": "回影步可以当回合返回，月镜台要等到下个己方回合。",
+	"残影": "回影步可立即返回，月镜台要等下次己方行动。",
 	"夹击": "从左侧贴身攻击，右侧有友军或可用的残影即可夹击。",
-	"霜地": "地面敌人被推上霜地，下回合少 1 个行动点。",
+	"霜地": "地面敌人被推上霜地，下次行动点 −1。",
 	"余魂": "归魂灯有了余魂，就能为相邻友军挡下最多 3 点伤害。",
 	"怨咒": "怨咒 2 让目标下次攻击后受到 2 点伤害，可被圣盾或护甲抵挡。"
 }
@@ -62,22 +56,22 @@ const LESSONS = [
 	["如何获胜", 4, "先击败敌方英雄", "你指挥蓝方。把红方英雄的生命降到 0 就能赢。击败所有士兵也不能直接取胜。",
 	"英雄和士兵都是角色。友军指己方角色。单位还包括建筑。四邻指上、下、左、右四格。",
 	"把盾兵放在狭窄的路口，挡住敌方地面单位，给英雄留出进攻路线。"],
-	["起手与换牌", 6, "第一回合能出什么牌？", "先手抽 3 张，后手抽 4 张。点选想换掉的牌，再确认。后手在换牌后还会获得一张幸运水晶。",
-	"优先留下前几回合能用的牌。费用看卡面左上角，点选目标前可以先查看效果。",
+	["起手与换牌", 6, "开局能出什么牌？", "先手抽 3 张，后手抽 4 张。点选想换掉的牌，再确认。后手在换牌后还会获得一张幸运水晶。",
+	"优先留下前几轮能用的牌。费用看卡面左上角，点选目标前可以先查看效果。",
 	"手里全是高费牌时，先换掉几张，争取尽早部署士兵。"],
-	["能量与技能", 27, "蓝色能量用来出牌", "自己的第 1 回合有 1 点能量，之后每回合比上回合多 1 点，最多 10 点。剩余能量不会带到下回合。",
-	"英雄技能消耗 2 点能量，不花行动点。用过后要间隔一个己方回合才能再用。",
-	"有 2 点能量时打出幸运水晶，本回合就能打出一张 3 费牌。"],
+	["能量与技能", 27, "蓝色能量用来出牌", "首轮 1 点能量，每轮多 1 点，最多 10 点。剩余能量不保留。",
+	"英雄技能消耗 2 点能量，不花行动点。使用后须间隔一次己方行动。",
+	"有 2 点能量时打出幸运水晶，就能打出一张 3 费牌。"],
 	["部署与入场", 9, "士兵可以放在哪里？", "在英雄 2 格内选一处无陷阱的空格。兵营四邻也能部署士兵，但不会扩大建造范围。",
-	"从手牌部署时触发入场效果。新士兵通常下个己方回合才能行动，冲锋可以让它立刻行动。",
+	"从手牌部署时触发入场效果。新士兵通常要等下次己方行动，冲锋可以让它立刻行动。",
 	"兵营离英雄很远时，仍能在兵营旁的空格部署士兵。"],
-	["移动与行动点", 7, "金色行动点用来移动和攻击", "每个角色有自己的行动点。走 1 格花 1 点，攻击一次也花 1 点。己方回合开始时重新获得行动点。",
+	["移动与行动点", 7, "金色行动点用来移动和攻击", "每个角色有自己的行动点。走 1 格花 1 点，攻击一次也花 1 点。己方行动开始时重置行动点。",
 	"先选角色，再点亮起的格子。地面单位要绕开障碍和其他单位，飞行单位能越过它们。",
 	"剩 2 点行动点时，先走 1 格还能攻击。走完 2 格就没有行动点攻击了。"],
 	["攻击与武器", 2, "一次攻击要满足哪些条件？", "选中能攻击的己方单位，再点射程内的敌人。距离不够时，行动点足够的角色会先走到能攻击的位置。",
-	"通常每回合只能攻击一次。给英雄换装武器会替换旧武器。耐久用完，武器就会损坏。",
-	"装备双刃后，英雄每回合最多攻击两次。要打满两次，至少要留 2 点行动点。"],
-	["抽牌与疲劳", 21, "抽不到牌会怎样？", "从自己的第 2 回合起，每回合开始时抽 1 张。手牌上限为 8 张，手牌已满时抽到的牌会被丢弃。",
+	"通常每个行动阶段只能攻击一次。给英雄换装武器会替换旧武器。耐久用完，武器就会损坏。",
+	"装备双刃后，英雄每个行动阶段最多攻击两次。要打满两次，至少要留 2 点行动点。"],
+	["抽牌与疲劳", 21, "抽不到牌会怎样？", "从第 2 轮起，己方行动开始时抽 1 张。手牌上限为 8 张，手牌已满时抽到的牌会被丢弃。",
 	"牌库空了还要抽牌，英雄就会受到疲劳伤害。第一次失去 1 点生命，以后每次增加 1 点。",
 	"连续三次从空牌库抽牌，分别失去 1、2、3 点生命，共失去 6 点。"],
 	["查牌与操作", 71, "先看清效果，再选目标", "电脑上把鼠标移到牌上，手机上长按卡牌，就能查看详情。稍等片刻，旁边会显示关键词解释。",
@@ -135,7 +129,7 @@ func filter_terms():
 				lookup = word
 				break
 	for word in word_groups:
-		if lookup.is_empty() or lookup in word or lookup in SOURCES.get(word, ""):
+		if lookup.is_empty() or lookup in word or lookup in D.action_text(word) or lookup in SOURCES.get(word, ""):
 			matches.append(word)
 	if matches.is_empty() and unit_lookup() == "":
 		for word in word_groups:
@@ -225,7 +219,7 @@ func draw(h):
 	h.txt("游 戏 百 科", 56, 76, 37, h.GOLD)
 	for i in TABS.size():
 		h.btn("tab_book_" + str(i), Rect2(334 + 244 * i, 32, 225, 59), TABS[i], page == i, true, 25)
-	var label = "返回   Esc"
+	var label = "返回"
 	if detail >= 0:
 		label = "返回类别" if page == UNITS else "返回词条"
 	elif from_search:
@@ -264,27 +258,23 @@ func dictionary(h):
 		var area = Rect2(65 + i % 2 * 290, 230 + int(i / 2) * 68, 278, 57)
 		h.btn("section_" + section, area, section, group == section and enabled, enabled, 23)
 	if unit_lookup() != "" and not term.is_empty():
-		h.btn("lookup_unit", Rect2(65, 772, 568, 62), "查看单位类别  ·  " + unit_lookup(), true, true, 22)
+		h.btn("lookup_unit", Rect2(65, 772, 568, 62), unit_lookup() + "  ›", true, true, 22)
 	if term.is_empty():
 		if unit_lookup() != "":
-			h.mid("单位类别  ·  " + unit_lookup(), 677, 374, 878, 38, h.GOLD)
-			h.mid("在单位类别中查看成员和相关卡牌。", 677, 447, 878, 24, h.CREAM)
-			h.btn("lookup_unit", Rect2(933, 505, 366, 68), "查看" + unit_lookup() + "  ›", true, true, 24)
+			h.btn("lookup_unit", Rect2(933, 418, 366, 68), unit_lookup() + "  ›", true, true, 24)
 		else:
 			h.mid("没找到词条", 677, 423, 878, 34, h.GOLD)
-			h.mid("换个词，或清空搜索查看全部词条", 677, 482, 878, 24, h.MUTED)
 		return
-	h.txt(GROUP_TIPS[group], 71, 401, 21, h.MUTED)
 	Metal.trim_line(h, 425, 69, 562, h.EDGE)
 	var words = matches.filter(func(w): return word_groups[w] == group)
 	for i in words.size():
 		var word = words[i]
 		var rect = Rect2(65 + (i % 3) * 193, 452 + int(i / 3) * 65, 182, 56)
-		index_button(h, "word_" + word, rect, word, word == term)
+		index_button(h, "word_" + word, rect, D.action_text(word), word == term)
 	if detail >= 0:
 		card_detail(h)
 		return
-	h.txt(term + (" X" if term in D.NUMBERED else ""), 722, 204, 42, h.GOLD)
+	h.txt(D.action_text(term) + (" X" if term in D.NUMBERED else ""), 722, 204, 42, h.GOLD)
 	var label = group
 	if group == "状态效果":
 		label += " · 地格" if term in ["陷阱", "霜地"] else " · 单位"
@@ -295,20 +285,16 @@ func dictionary(h):
 	h.paragraph(meaning(term), 722, 285, 785, 28, h.CREAM)
 	h.txt(EXAMPLES[term], 722, 391, 22, h.BLUE)
 	var total = examples().size()
-	h.txt("相关卡牌  ·  %d" % total, 722, 451, 25, h.GOLD)
+	h.txt("相关卡牌", 722, 451, 25, h.GOLD)
 	if total > PAGE_SIZE:
 		h.btn("prev_examples", Rect2(1240, 413, 74, 52), "‹", false, offset > 0, 27)
 		h.mid("%d / %d" % [int(offset / PAGE_SIZE) + 1, ceili(float(total) / PAGE_SIZE)], 1314, 447, 123, 21)
 		h.btn("next_examples", Rect2(1437, 413, 74, 52), "›", false, offset + PAGE_SIZE < total, 27)
-	else:
-		h.txt("点选看详情", 1384, 451, 20, h.MUTED)
 	var cards = visible_examples()
 	for i in cards.size():
 		var k = cards[i]
-		var hint = D.type_line(k)
-		if k >= 89:
-			hint = D.PURPOSE[k]
-		elif term == "残影":
+		var hint = D.list_hint(k)
+		if term == "残影":
 			hint = D.RETURN_CARDS.get(k, "只留下残影")
 		elif term == "己方回合结束时":
 			hint = "召唤的幻魂到期消散"
@@ -324,8 +310,9 @@ func card_row(h, k, pos, hint):
 	Metal.cut(h, r, 9, h.GOLD if hot else h.EDGE.darkened(.35))
 	Metal.cut(h, r.grow(-2), 8, Color("254750") if hot else Color("182231"))
 	h.source_art(k, Rect2(pos + Vector2(6, 6), Vector2(82, 91)), 1.)
-	h.txt(D.CARDS[k].n, pos.x + 109, pos.y + 44, 24, h.CREAM)
-	h.txt(hint, pos.x + 109, pos.y + 78, 19, h.BLUE)
+	h.txt(D.CARDS[k].n, pos.x + 109, pos.y + (60 if hint.is_empty() else 44), 24, h.CREAM)
+	if not hint.is_empty():
+		h.txt(hint, pos.x + 109, pos.y + 78, 19, h.BLUE)
 	if D.crest(k) >= 0:
 		h.profession_crest(D.crest(k), pos + Vector2(337, 12), 32)
 	h.jewel(r.end - Vector2(25, 26), 5, h.GOLD if hot else h.EDGE)
@@ -342,30 +329,17 @@ func visible_units():
 func units(h):
 	h.box(Rect2(43, 119, 614, 740), h.INK)
 	h.box(Rect2(677, 119, 878, 740), h.INK)
-	h.txt("选择单位类别", 78, 186, 30, h.GOLD)
-	h.txt("士兵与召唤物", 480, 184, 21, h.MUTED)
-	Metal.trim_line(h, 217, 75, 545, h.EDGE)
 	var names = D.TRIBES.keys()
 	for i in names.size():
 		var name = names[i]
-		var r = Rect2(69 + i % 2 * 289, 244 + int(i / 2) * 97, 272, 84)
+		var r = Rect2(69 + i % 2 * 289, 173 + int(i / 2) * 133, 272, 96)
 		index_button(h, "tribe_" + name, r, name, name == tribe)
-		h.source_art(D.TRIBES[name][0], Rect2(r.position + Vector2(25, 10), Vector2(59, 64)), 1.)
-		var count = D.TRIBES[name].size() + int(name == D.PHANTOM_TYPE)
-		h.txt("%d 种" % count, r.position.x + 205, r.position.y + 49, 18, h.MUTED)
-	h.txt("类别看单位本身，职业看卡牌右上角的徽记。", 75, 782, 21, h.CREAM)
-	h.txt("例如投石车和赤铜机甲都属于机械。", 75, 819, 20, h.MUTED)
+		h.source_art(D.TRIBES[name][0], Rect2(r.position + Vector2(23, 12), Vector2(65, 72)), 1.)
 	if detail >= 0:
 		card_detail(h)
 		return
-	var troops = D.TRIBES[tribe]
-	var links = D.UNIT_LINKS.get(tribe, [])
-	var total = troops.size() + links.size()
+	var total = unit_list().size()
 	h.txt(tribe, 722, 202, 42, h.GOLD)
-	var count_text = "士兵 %d 种" % troops.size()
-	if not links.is_empty():
-		count_text += "   ·   联动卡 %d 张" % links.size()
-	h.txt(count_text, 869, 197, 21, h.MUTED)
 	if total > UNITS_PER_PAGE:
 		h.btn("prev_units", Rect2(1240, 156, 74, 52), "‹", false, unit_start > 0, 27)
 		h.mid("%d / %d" % [int(unit_start / UNITS_PER_PAGE) + 1, ceili(float(total) / UNITS_PER_PAGE)], 1314, 191, 123, 21)
@@ -374,24 +348,22 @@ func units(h):
 	var cards = visible_units()
 	for i in cards.size():
 		var k = cards[i]
-		var hint = ("士兵" if k in troops else "联动卡") + "  ·  " + D.PURPOSE[k]
+		var hint = D.list_hint(k)
 		card_row(h, k, Vector2(719 + i % 2 * 406, 258 + int(i / 2) * 118), hint)
-	Metal.trim_line(h, 743, 719, 790, h.EDGE)
 	if tribe == D.PHANTOM_TYPE:
-		h.txt("幻魂  ·  召唤物", 721, 789, 22, h.GOLD)
+		Metal.trim_line(h, 743, 719, 790, h.EDGE)
+		h.txt("幻魂", 721, 789, 22, h.GOLD)
 		h.paragraph(D.PHANTOM_RULE.replace("**", ""), 920, 786, 583, 19, h.CREAM, 5)
-	else:
-		h.txt("点选查看详情。只有士兵和召唤物拥有单位类别。", 722, 796, 21, h.MUTED)
 
 
 func card_detail(h):
 	var d = D.CARDS[detail]
-	var origin = tribe if page == UNITS else term
+	var origin = tribe if page == UNITS else D.action_text(term)
 	h.txt(origin + "   /   " + d.n, 725, 204, 32, h.GOLD)
 	Metal.trim_line(h, 237, 719, 790, h.EDGE)
 	h.full_card(detail, Rect2(730, 263, 258, 365), true, 1., true)
 	h.txt(D.type_line(detail), 1030, 302, 23, h.GOLD)
-	h.rules.draw(h, d.desc, Rect2(1030, 337, 466, 207), 25)
+	h.rules.draw(h, D.mechanic(detail), Rect2(1030, 337, 466, 207), 25)
 	h.btn("to_term", Rect2(1030, 558, 339, 62), "返回「%s」" % origin, false, true, 21)
 	if h.rules.ready(["dictionary", detail], h.m.tick):
 		var y = 655

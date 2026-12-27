@@ -22,6 +22,10 @@ const ARMAMENT = {
 }
 # Contact (or release), then recovery, in seconds. Gameplay still resolves once.
 const BEATS = {
+	"throw": Vector2(.48, .53),
+	"falcon": Vector2(.41, .52),
+	"gun": Vector2(.37, .32),
+	"ram": Vector2(.4, .38),
 	"sword": Vector2(.394, .365),
 	"axe": Vector2(.478, .354),
 	"hammer": Vector2(.79, .51),
@@ -36,6 +40,34 @@ const BEATS = {
 	"tower": Vector2(.191, .24),
 	"dive": Vector2(.28, .273)
 }
+
+
+# Card identity outranks the donor skeleton. A longer reach alone never adds an arrow.
+const STYLES = {
+	90:"dive", 91:"ram", 93:"throw", 96:"dive", 97:"dive", 102:"tower",
+	107:"gun", 109:"ram", 111:"ram", 112:"hammer", 123:"dive", 125:"lance",
+	129:"axe", 130:"ram", 133:"lance", 138:"lance", 139:"cast",
+	145:"falcon", 146:"falcon", 148:"bow", 149:"dive", 150:"throw",
+	151:"dive", 152:"dive", 161:"cast", 163:"lance", 165:"dive"
+}
+
+
+static func style_for(card, rig, w):
+	return STYLES.get(card,family(rig,w))
+
+
+static func missile(card, style, reach):
+	if card == 10: return 4
+	if card == 102: return 3
+	if card in [49,106,108,107]: return 2
+	if card == 93: return 6
+	if card == 150: return 7
+	if style == "falcon": return 5
+	if style == "siege": return 2
+	if style == "bow": return 0
+	if style == "crossbow": return 3
+	if reach > 1 and (style == "cast" or card in [28,80,112]): return 1
+	return -1
 
 
 static func family(k, w):
@@ -211,7 +243,7 @@ static func animate(model, f, elapsed, tip_only = false):
 		cut = drive * (1. - smoothstep(.14, 1., after))
 	var recoil = sin(PI * minf(1., after * 2.6))
 	var figure = mesh.get_meta("sculpt") if mesh.has_meta("sculpt") else null
-	var rest_angle = .78 if figure != null else .26
+	var rest_angle = (.51 if f.k == 32 else .78) if figure != null else .26
 	var aim_y = wrapf(atan2(-f.dir.z * side, f.dir.x * side) + side * rest_angle, -PI, PI)
 	var start = f.get("heading", 0.)
 	var heading = lerp_angle(start, aim_y, smoothstep(0., .53, aim)) if f.has("heading") else aim_y * face
@@ -225,6 +257,20 @@ static func animate(model, f, elapsed, tip_only = false):
 	var roll = 0.
 	var stride = 0.
 	match style:
+		"throw":
+			twist = -.45 * wind + .10 * follow
+			reach = -.12 * wind + .18 * cut + .05 * follow
+			stride = .52 * cut - .24 * wind
+			lift = -.039 * wind + .026 * cut
+			lean = .09 * wind - .11 * follow
+		"falcon", "gun":
+			lift = -.046 * wind + .038 * cut
+			twist = .17 * wind
+			reach = -.076 * wind + .12 * cut - .10 * recoil
+		"ram":
+			reach = -.18 * wind + .55 * cut
+			lift = .032 * wind
+			lean = .074 * wind
 		"sword":
 			twist = .39 * wind - .12 * cut - .28 * follow
 			angle = .86 * wind - 1.05 * cut - .21 * recoil
@@ -328,6 +374,10 @@ static func animate(model, f, elapsed, tip_only = false):
 	pivot.position = f.dir * reach + Vector3.UP * lift
 	pivot.rotation.y = heading + side * twist
 	pivot.rotation.z = side * (lean - .28 * minf(reach, .39))
+	if style == "ram":
+		pivot.rotation.z = side * lean
+		figure.joints.arm.position.z = 42.*cut - 14.*wind
+		return Vector3.ZERO
 	if rig.has("support"):
 		# Bring the haft forward and outside the cheek while winding up.
 		wrist += Vector3(.328, .018, .062) * wind
@@ -372,6 +422,10 @@ static func animate(model, f, elapsed, tip_only = false):
 			var height = .083 * sin(contact * PI) - lift
 			var shift = mesh.global_basis.inverse() * (f.dir * lead + Vector3.UP * height)
 			figure.pose("leg" + str(foot), Transform3D(Basis.IDENTITY, shift))
+	if figure != null:
+		# The visible sculpt has solved its own limbs. Do not run the donor’s
+		# legacy bowstring or off-hand pass over the new sockets.
+		return shot
 	if not rig.has("grip"):
 		return Vector3.ZERO
 	var xf = pose_group(mesh, rig.grip, rot, wrist)

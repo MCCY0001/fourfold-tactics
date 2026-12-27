@@ -669,6 +669,20 @@ func healing_spark():
 	return make_device()
 
 
+# Keep the silhouette, shader and size of the part that just left the hand.
+func thrown_prop(figure):
+	var source = figure.joints.grip.get_child(0)
+	var holder = Node3D.new()
+	var part = MeshInstance3D.new()
+	part.mesh = source.mesh
+	part.material_override = source.material_override
+	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	part.basis = Basis(Vector3.RIGHT, -PI * .5) if figure.variant == 93 else Basis(Vector3.UP, PI)
+	part.scale = Vector3.ONE * figure.global_basis.x.length()
+	holder.add_child(part)
+	return holder
+
+
 func projectile(kind, side = 0):
 	if kind==5:
 		box(0,0,0,.085,.10,.28,"994725")
@@ -676,11 +690,6 @@ func projectile(kind, side = 0):
 		for s in [-1,1]:
 			box(.15*s,.033,0,.25,.043,.121,"b77334",s*.29)
 			box(.32*s,.06,.046,.15,.024,.095,"542818",-s*.32)
-		return make()
-	if kind==6:
-		box(0,0,0,.038,.038,.83,"966036")
-		box(0,0,-.41,.083,.064,.18,"d0e9fd",.785)
-		box(0,0,.32,.042,.095,.15,"47bf85")
 		return make()
 	if kind == 2:
 		Devices.new(self, side).rock(Vector3.ZERO)

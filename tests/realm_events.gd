@@ -25,15 +25,15 @@ func timing():
 					var planned = []
 					var previous = []
 					var record = []
-					for cycle in range(1,8):
+					for cycle in range(1,9):
 						var fx = g.realm
 						var state = fx.state().duplicate(true)
 						record.append([fx.cells,fx.forecast,fx.message])
-						if cycle == 1:
+						if cycle < 3:
 							check(fx.message.is_empty() and fx.forecast.is_empty() and fx.cells.is_empty(),"silent start")
-						elif cycle % 2 == 0:
+						elif cycle % 2 == 1:
 							planned = fx.forecast.duplicate()
-							if cycle == 2:
+							if cycle == 3:
 								variants[planned[0]] = true
 							check(fx.message == R.FORECAST[theme] and fx.cells == previous and planned.size()==2, "forecast")
 							for z in planned:
@@ -51,6 +51,7 @@ func timing():
 						check(fx.state()==state, "preview isolated")
 						var rng = g.rng.state
 						for half in 2:
+							check(g.round_number()==cycle and g.side==(first+half)%2,"shared round")
 							check(g.act("end") and sample.act("end"),"advance")
 							check(fx.cells==sample.realm.cells and fx.forecast==sample.realm.forecast and g.rng.state==rng,"independent of shuffle")
 							if half==0:
@@ -70,7 +71,7 @@ func rules(s,race):
 	for theme in range(1,8):
 		var g = Battle.new()
 		g.reset(0,1,17,0,theme,[],false,[race,race],[],s)
-		for i in 4: g.act("end")
+		for i in 6: g.act("end")
 		var u = g.heroes[s]
 		var foe = g.heroes[1-s]
 		var fx = g.realm
@@ -172,7 +173,7 @@ func interactions():
 	var chosen=g.choose()
 	check(chosen[0]=="walk" and chosen[2] not in g.realm.cells,"AI escapes fire after attacking")
 	g.reset(0,1,44,0,R.SOUL)
-	for i in 3: g.act("end")
+	for i in 5: g.act("end")
 	hero=g.heroes[0]
 	var z=g.realm.forecast[0]
 	place(g,hero,z)

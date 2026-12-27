@@ -350,6 +350,20 @@ func finish_turn():
 			hit(u.z, u.hp, true, "消散")
 
 
+# The absolute turn is also the status clock. Only a pair of turns advances
+# the shared round, independent of which seat won the opening draw.
+func round_number():
+	return maxi(1, (turn+1)/2)
+
+
+static func round_label(number,seat):
+	return "第 %d 轮 · %s" % [number,"我方" if seat==0 else "对方"]
+
+
+func action_label():
+	return round_label(round_number(),side)
+
+
 func start_turn(s, staged = false):
 	side = s
 	field_start(s)
@@ -384,7 +398,7 @@ func start_turn(s, staged = false):
 						last = "雷纹碑击败英雄"
 						return
 	p.cap = p.energy
-	last = "我方回合" if s == 0 else "敌方回合"
+	last = action_label()
 	if p.round > 1:
 		draw_card(s, staged)
 
@@ -907,6 +921,12 @@ func act(t, a = -1, z = -1, plus = false, choice = -1, staged = false):
 	if t == "end":
 		finish_turn()
 		if winner < 0:
+			# Both halves of the handover share a batch. Keep outgoing
+			# damage and healing under the seat that just finished.
+			for event in events:
+				if event.t in ["hit","heal"]:
+					event.action_round = round_number()
+					event.action_side = side
 			start_turn(1 - side, staged)
 		return true
 	if t == "skill":
@@ -1065,12 +1085,11 @@ func advance_realm(s):
 		return
 	if s != first_side:
 		return
-	# field_start precedes the player's round increment. Each side must
-	# have had exactly one turn to respond to a forecast.
-	var next_round = players[s].round + 1
-	if next_round < 2:
+	var next_round = round_number()
+	var stage = Realm.phase(next_round)
+	if stage == Realm.Phase.QUIET:
 		return
-	if next_round % 2 == 0:
+	if stage == Realm.Phase.PREVIEW:
 		var layouts = GROVES[mode].filter(func(group):
 			return not group.any(func(z): return z in grass))
 		var index = posmod(hash([forest_seed, mode, next_round]), layouts.size())
@@ -1082,7 +1101,7 @@ func advance_realm(s):
 	elif not sprouts.is_empty():
 		grass = sprouts
 		sprouts = []
-		forest_message = "方境开始长草了" if next_round == 3 else "草丛换位"
+		forest_message = "方境开始长草了" if next_round == Realm.FIRST_ACTIVE_ROUND else "草丛换位"
 
 
 func private_event(e, viewer):

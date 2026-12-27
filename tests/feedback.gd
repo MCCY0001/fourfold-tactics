@@ -32,25 +32,53 @@ func pass_turn():
 	m.command("end")
 
 
+func check_rounds():
+	for first in 2:
+		m.start(123,2,true,first)
+		m.intro.advance(m,m.intro.SWEEP + m.intro.DURATION + .1)
+		m.opening_hand.active = false
+		m.g.confirm_opening([])
+		m.feedback.start_turn(m,0)
+		for i in 8:
+			var seat = (first+i)%2
+			var number = int(i/2)+1
+			var label = "第 %d 轮 · %s" % [number, "我方" if seat==0 else "对方"]
+			check(m.g.round_number()==number and m.g.side==seat, "two actions per round")
+			check(m.g.action_label()==label and m.feedback.banner_title(m)==label, "handover "+label)
+			m.tick += m.wait+.01
+			if i==7:
+				# The same command triggers fire and healing before handover,
+				# then a spring heals the other side at the next action start.
+				var g=m.g
+				g.spawn(4,seat,g.realm.cells.front())
+				var healer=g.spawn(113,seat,40)
+				healer.soul=true
+				for hero in g.heroes: hero.hp-=3
+				g.spawn(25,first,g.heroes[first].z-9)
+				m.sync()
+			pass_turn()
+		var log_rows = m.history.entries
+		check(log_rows.size()==3,"two end effects and a start effect")
+		if log_rows.size()==3:
+			check(log_rows[0].actor.name=="地火" and log_rows[0].delta==-1 and log_rows[0].side==1-first and log_rows[0].round==4,"fire belongs to outgoing side")
+			check(log_rows[1].delta==2 and log_rows[1].side==1-first and log_rows[1].round==4,"soul heal before handover")
+			check(log_rows[2].delta==2 and log_rows[2].side==first and log_rows[2].round==5,"spring after handover")
+
+
 func check_forest_notice():
 	m.start(123,0)
 	var g = m.g
 	var fx = m.feedback
-	for i in 4:
+	for i in 6:
 		pass_turn()
-		if i % 2 == 0:
-			check(fx.realm_label.is_empty(), "only one forest notice per round")
-			continue
-		check(fx.banner_title(m) == "你的回合", "handover first")
-		var expected = "嫩芽初现" if i == 1 else "方境开始长草了"
-		check(fx.realm_at >= m.tick + fx.deal_time(), "no deal overlap")
-		var before = m.tick
-		m.battle_settings = true
-		m._process(5.)
-		check(m.tick == before, "menu preserves pending announcement")
-		m.battle_settings = false
-		m.tick = fx.realm_at + .1
-		check(fx.banner_title(m) == expected and m.wait > fx.REALM_DURATION*fx.speed, "scheduled forest banner")
+		var turn_span = fx.PLAYER_BANNER if g.side == 0 else fx.OPPONENT_BANNER
+		check(is_equal_approx(m.wait,maxf(turn_span*fx.speed,fx.deal_time())), "no extra forest delay")
+		if i<3: check(g.sprouts.is_empty() and g.grass.is_empty(),"quiet first two rounds")
+		if i in [3,5]:
+			check(not (g.sprouts if i==3 else g.grass).is_empty(), "forest phase on the board")
+			check(fx.banner_title(m) == "第 %d 轮 · 我方" % (3 if i==3 else 4), "normal handover")
+			m.tick += m.wait+.001
+			check(fx.banner_title(m).is_empty(), "no second forest banner")
 	m.animals = false
 	var u = g.spawn(5,0,g.grass[0])
 	m.sync()
@@ -61,18 +89,19 @@ func check_forest_notice():
 	m._process(.01)
 	check(not actor.get_meta("veiled",false), "normal material restored")
 	m.start(123,1)
-	check(g.grass.is_empty() and fx.realm_label.is_empty(), "realm change clears notice and cover")
+	check(g.grass.is_empty() and g.sprouts.is_empty(), "realm change clears notice and cover")
 	m.start(233,0,true,1)
 	m.intro.advance(m, m.intro.SWEEP + m.intro.DURATION + .1)
 	m.opening_hand.active = false
 	g.confirm_opening([])
+	pass_turn()
+	pass_turn()
 	g.players[1].pile.clear()
 	pass_turn()
 	pass_turn()
 	m._process(fx.FATIGUE_DURATION + .03)
-	check(g.pending_fatigue == 0 and g.winner < 0 and m.wait > fx.REALM_DURATION*fx.speed, "fatigue preserves AI forest warning")
-	m._process(.44)
-	check(fx.banner_title(m) == "嫩芽初现" and m.pending_ai.is_empty(), "AI waits until event ends")
+	check(g.pending_fatigue == 0 and g.winner < 0 and m.wait < 1., "fatigue has no additional realm delay")
+	check(not g.sprouts.is_empty() and fx.banner_title(m) != "嫩芽初现", "forecast survives fatigue")
 
 
 func check_controls():
@@ -306,16 +335,16 @@ func check_auto_attacks():
 func check_realm_notices():
 	for theme in range(1,8):
 		m.start(123,theme)
-		for half in 4:
+		for half in 6:
 			pass_turn()
 			var fx = m.feedback
-			if half%2==0:
-				check(fx.realm_label.is_empty(),"one banner per round")
-				continue
-			var title = m.g.Realm.FORECAST[theme] if half==1 else m.g.Realm.TITLES[theme]
-			check(fx.realm_at>=m.tick+fx.deal_time() and fx.realm_pending(m),"queued after handover")
-			m.tick=fx.realm_at+.1
-			check(fx.banner_title(m)==title and fx.realm_active(m),title)
+			var span = fx.PLAYER_BANNER if m.g.side==0 else fx.OPPONENT_BANNER
+			check(is_equal_approx(m.wait,maxf(span*fx.speed,fx.deal_time())), "no extra delay %d"%theme)
+			if half<3: check(m.g.realm.cells.is_empty() and m.g.realm.forecast.is_empty(),"no early realm")
+			if half not in [3,5]: continue
+			check(not (m.g.realm.forecast if half==3 else m.g.realm.cells).is_empty(),"realm state preserved")
+			m.tick += m.wait+.01
+			check(fx.banner_title(m).is_empty(),"no text after turn handover")
 		if theme not in [m.g.Realm.MIRROR,m.g.Realm.RAIL]:
 			continue
 		var g=m.g
@@ -364,7 +393,7 @@ func run():
 	var g = m.g
 	var p = g.players[0]
 	var hero = g.heroes[0]
-	check(fx.banner_title(m) == "你的回合", "opening banner")
+	check(fx.banner_title(m) == "第 1 轮 · 我方", "opening banner")
 	check(fx.first == 0 and fx.count == 3, "initial deal")
 	check(fx.progress(.3, 0) > fx.progress(.3, 1) and fx.progress(1.1, 2) < 1. and fx.progress(.74, 1) < 0. and fx.progress(3.2, 2) == 1., "sequential flight")
 	check(fx.brightness(0, 0, 1, .1) > fx.brightness(0, 1, 1, .1), "first energy lights alone")
@@ -400,18 +429,18 @@ func run():
 	check(fx.brightness(0, 1, 1, m.tick + .4) == 0. and p.energy == 1, "energy spent")
 	pass_turn()
 	check(g.side == 1 and fx.count == 0, "opponent already has opening cards")
-	check(fx.banner_title(m) == "对方回合", "opponent banner without a draw")
+	check(fx.banner_title(m) == "第 1 轮 · 对方", "opponent banner without a draw")
 	check(h.preview_at(h.card_rect(0).get_center()).is_empty(), "hover does not cover handover")
 	m.tick += m.wait + .001
 	check(fx.banner_title(m).is_empty(), "banner gone before AI plays")
 	var old_size = p.hand.size()
 	pass_turn()
-	check(fx.banner_title(m) == "你的回合", "player handover")
+	check(fx.banner_title(m) == "第 2 轮 · 我方", "player handover")
 	check(g.side == 0 and fx.first == old_size and fx.count == 1, "only new cards dealt")
 	check(fx.brightness(hero.id, 1, hero.ap, m.tick + .6) == 1., "AP restored")
 	m.haste = true
 	pass_turn()
-	check(fx.banner_title(m) == "对方回合" and is_equal_approx(m.wait, fx.OPPONENT_BANNER * .46), "fast opponent banner")
+	check(fx.banner_title(m) == "第 2 轮 · 对方" and is_equal_approx(m.wait, fx.OPPONENT_BANNER * .46), "fast opponent banner")
 	check(fx.count == 1 and fx.progress(m.tick + .75, fx.first) == 1., "opponent fast deal")
 	p.hand = [4, 4, 4, 4, 4, 4, 4]
 	pass_turn()
@@ -467,6 +496,7 @@ func run():
 	check(m.history.entries.size() == 3 and m.history.entries[1].delta == 2, "two heals and fatigue")
 	check_history()
 	check_realm_notices()
+	check_rounds()
 	check_forest_notice()
 	check_controls()
 	check_auto_attacks()

@@ -104,13 +104,28 @@ func notes(h, k, anchor: Rect2, prefer_left = false, limit = 1600., area = Vecto
 	var width = floorf(minf(352., left if on_left else right) / 8.) * 8.
 	var size = 17 if width >= 270 else 16
 	var x = anchor.position.x - GAP - width if on_left else anchor.end.x + GAP
+	var stack = note_stack(k,width,size)
+	var y = clampf(anchor.get_center().y - stack.height * .5, area.x, area.y - stack.height)
+	draw_notes(h,k,stack,Vector2(x,y))
+
+
+func note_stack(k,width,size):
 	var heights = []
 	var total = 0.
-	for term in terms:
+	for term in D.CARD_KEYWORDS.get(k,[]):
 		var height = 49 + lines(D.KEYWORDS[term], width - 32, size).size() * (size + 5)
 		heights.append(height)
 		total += height + 7
-	var y = clampf(anchor.get_center().y - total * .5, area.x, area.y - total)
+	return {"height":total,"heights":heights,"size_px":size,"width":width}
+
+
+func draw_notes(h,k,stack,origin):
+	var terms = D.CARD_KEYWORDS.get(k,[])
+	var heights = stack.heights
+	var width = stack.width
+	var size = stack.size_px
+	var x = origin.x
+	var y = origin.y
 	for i in terms.size():
 		var term = terms[i]
 		var rect = Rect2(x, y, width, heights[i])

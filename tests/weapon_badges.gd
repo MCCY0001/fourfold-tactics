@@ -123,13 +123,20 @@ func density():
 				var p=m.board_c[z]
 				var stride=absf(m.board_c[z+1].x-p.x)
 				var radius=clampf(stride*.162,10.,15.)
-				var offset=minf(stride*.5-radius-3.,radius*1.98)
+				var offset=h.badge_offset(stride,radius,radius)
 				var center=(p+Vector2.DOWN*minf(m.tile.y*.32,22.)).round()
-				var unit={"id":z,"k":12 if z==40 else 4}
-				h.gear.reserve(unit,center,center+Vector2.RIGHT*offset,center+Vector2.LEFT*offset,radius,true,z==40)
+				var unit={"id":z,"k":12 if z==40 else 4,"s":mode%2}
+				var heart=h.heart_radius(unit,radius)
+				var right=center+Vector2.RIGHT*h.badge_offset(stride,radius,heart)
+				check(heart+right.x-center.x<stride*.5,"heart within cell")
+				check((heart>radius)==(z==40),"only heroes enlarged")
+				h.gear.reserve(unit,center,right,center+Vector2.LEFT*offset,radius,true,z==40,heart)
 			var icon=h.gear.placement(40,m.tile.x)
 			check(not h.gear.occupied.any(func(b):return b.intersects(icon)),"reserves HP, armour, AP and concealment "+str([mode,zoom,icon]))
 			check(icon.end.y<h.gear.anchors[40][0].y and icon.size.x>=13.,"weapon above heart")
+			h.gear.occupied.append(icon)
+			var area=preload("res://src/ui/realm_marks.gd").label_rect(h,40)
+			check(not h.gear.occupied.any(func(b):return b.intersects(area)),"charge avoids gear "+str([mode,zoom,area]))
 
 
 func inspect_replacement():
@@ -148,8 +155,14 @@ func inspect_replacement():
 	var old=h.inspect_effects(u)[0]
 	check(old.size()==1 and old[0][3]==0,"new weapon passive waits for catch")
 	advance(.5)
-	var current=h.inspect_effects(u)[0]
-	check(current.size()==2 and current[0][3]==36,"weapon and passive switch together")
+	var current=h.inspect_effects(u)
+	check(current[0].size()==1 and current[0][0][3]==36 and current[1].size()==1,"weapon and passive switch together in separate groups")
+	check(h.UnitEffects.layout(current).size()==2,"no debuff panel without debuffs")
+	g.apply_curse(u,2)
+	var boxes=h.UnitEffects.layout(h.inspect_effects(u))
+	check(boxes.map(func(box):return box.kind)==[0,1,2],"ordered equipment, buffs and debuffs")
+	for i in range(1,boxes.size()):
+		check(boxes[i].top>=boxes[i-1].top+boxes[i-1].height+10.,"stacked without overlap")
 
 
 func run():

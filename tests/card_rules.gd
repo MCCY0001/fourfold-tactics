@@ -155,7 +155,7 @@ func check_catalogue():
 		var c=D.CARDS[k]
 		var row=lines.get(c.n,[])
 		check(not row.is_empty() and row[1]==D.type_line(k) and row[2]==str(c.c) and row[3]==D.RANKS[c.rank] and row[5]==c.desc+" |",["card reference",k])
-	var text=JSON.stringify([D.CARDS,D.PURPOSE,D.TRIAL_DECKS,D.TERM_GROUPS,D.KEYWORDS,D.TIMINGS])
+	var text=JSON.stringify([D.CARDS,D.PURPOSE,D.DECKS,D.TERM_GROUPS,D.KEYWORDS,D.TIMINGS])
 	for retired in ["军队","幻影","护盾","品质","**遗志**"]:
 		check(retired not in text,["retired label",retired])
 

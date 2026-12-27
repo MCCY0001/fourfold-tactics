@@ -8,9 +8,6 @@ const NOTCH = TAU / 12.
 const ROTATION = TAU * 1.75
 const CARD = Vector2(234., 312.)
 const ACCEPT = Rect2(628, 743, 344, 81)
-const HINT = Rect2(1226, 168, 134, 49)
-var hint = ""
-var show_hint = true
 var active = false
 var phase = LOTS
 var elapsed = 0.
@@ -22,7 +19,6 @@ var sounded = -1
 func begin(m):
 	m.hud.rules.ready([], m.tick)
 	active = true
-	hint = m.profile.get_deck(m.deck).get("start","")
 	phase = LOTS
 	elapsed = 0.
 	marked.clear()
@@ -78,8 +74,7 @@ func advance(m, dt):
 				active = false
 				m.hud.buttons.clear()
 				m.touch.reset()
-				if m.g.side == 0:
-					m.select_unit(m.g.heroes[0].z)
+				m.clear_focus()
 				m.feedback.start_turn(m, m.g.players[m.g.side].hand.size())
 				m.wait = (m.feedback.PLAYER_BANNER if m.g.side == 0 else m.feedback.OPPONENT_BANNER) * m.feedback.speed
 				m.change_time = m.tick
@@ -121,9 +116,6 @@ func input(m, event):
 		return
 	if phase != SELECT or elapsed < .49:
 		return
-	if not hint.is_empty() and HINT.has_point(p):
-		show_hint = not show_hint
-		return
 	for i in original.size():
 		if rect(i).has_point(p) or key == KEY_1 + i:
 			if i in marked:
@@ -140,13 +132,12 @@ func input(m, event):
 
 
 static func crystal(h, p, r):
-	var edges = [Vector2(0,-1), Vector2(.67,-.31), Vector2(.56,.42), Vector2(0,1),
-			Vector2(-.56,.42), Vector2(-.67,-.31)]
-	var colors = ["ffffcb","ffbe31","ef6e06","ffab12","fff09a","ffda53"]
+	var edges = h.Energy.GEM
+	var colors = ["ffffcb","ffbe31","ef6e06","ffab12","fff09a","ffda53","ed831a","fff3a4"]
 	h.draw_texture_rect(h.shadow_map, Rect2(p - Vector2.ONE * r * 2., Vector2.ONE * 4. * r), false, Color("ffbb3677"))
-	for j in 6:
+	for j in edges.size():
 		var a = p + edges[j] * r
-		var b = p + edges[(j+1)%6] * r
+		var b = p + edges[(j+1)%edges.size()] * r
 		h.draw_colored_polygon(PackedVector2Array([a,b,p + Vector2(-.15,-.17) * r]), Color(colors[j]))
 		h.draw_line(a, b, Color("fff1ad"), r * .048, true)
 	h.jewel(p + Vector2(-.16,-.23) * r, .23 * r, Color.WHITE)
@@ -198,7 +189,6 @@ func draw_lots(h):
 	crystal(h,c,31.)
 	if elapsed >= REVEAL:
 		h.mid("你是先手" if first == 0 else "你是后手",0,718,1600,46,accent)
-		h.mid("起手 3 张" if first == 0 else "起手 4 张   ·   额外获得一张幸运水晶",0,775,1600,24,h.CREAM)
 
 
 func draw(h):
@@ -212,7 +202,6 @@ func draw(h):
 	if fade > 0.:
 		var label = "后手" if second else "先手"
 		h.mid(label + "    ·    选择起手牌", 0, 99, 1600, 48, Color(h.GOLD, fade))
-		h.mid("点选要换掉的牌，再点一次取消" if not leaving else "准备出战",0,153,1600,24,Color(h.CREAM,fade))
 		for s in [-1,1]:
 			var a = Vector2(800 + 260*s,83)
 			h.draw_line(a, a + Vector2.RIGHT * 228 * s, Color(h.EDGE,fade), 2.)
@@ -227,15 +216,7 @@ func draw(h):
 			h.full_card(h.D.CRYSTAL,Rect2(-dest.size*.5,dest.size),true)
 			h.transform_card()
 	if not leaving:
-		if not hint.is_empty():
-			if show_hint: h.mid(hint,370,200,860,23,h.GOLD)
-			h.btn("opening_hint",HINT,"收起提示" if show_hint else "留牌提示",false,true,18)
 		h.btn("opening_confirm", ACCEPT, "全部保留" if marked.is_empty() else "替换 %d 张" % marked.size(), true, elapsed >= .49, 30)
-		if second:
-			crystal(h,Vector2(518,860),19.)
-			h.mid("确认后额外获得一张 0 费幸运水晶牌", 545, 868, 540, 20, h.GOLD)
-		else:
-			h.mid("首回合 1 点能量   ·   建议保留低费牌",0,868,1600,20,h.MUTED)
 	for i in original.size():
 		var p = center(i)
 		var k = original[i]
@@ -277,7 +258,7 @@ func draw(h):
 			h.mid("替 换", p.x-79, p.y+82,158,23,h.CREAM)
 		if not leaving and elapsed >= .115*i:
 			h.mid(h.D.type_line(k),p.x-138,582,276,19,h.GOLD)
-			h.rules.draw(h, h.C[k].desc, Rect2(p.x - 138, 598, 276, 125), 18)
+			h.rules.draw(h, h.D.mechanic(k), Rect2(p.x - 138, 598, 276, 125), 18)
 	var hovered = card_at(h.mouse) if h.inspecting_slot() else -1
 	if h.rules.ready(["opening", hovered] if hovered >= 0 else [], h.m.tick):
 		var row = Rect2(center(0) - Vector2(138, 156), Vector2(276 + 288 * (original.size() - 1), 493))

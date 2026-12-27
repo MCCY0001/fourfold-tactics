@@ -171,6 +171,8 @@ func run():
 		var f = room.figure
 		var k = f.rig_id
 		var real_id = (Cards.ARMY + [88])[i]
+		expect(room.reviewed_card() == real_id, "display name uses actual card")
+		if real_id == 88: expect(room.film.style=="bash" and room.film.weapon==-1, "phantom unarmed in review")
 		var source = "v%d" % real_id if real_id >= 89 else "u%d" % k
 		var meshes = f.library(source)
 		for key in meshes:
@@ -184,9 +186,10 @@ func run():
 		if f.race >= 0:
 			expect(meshes.has("body.grip") and f.joints.grip.get_child_count() == 1 and f.joints.grip.get_child(0).visible, "one troop prop")
 			if real_id in [93, 145, 146, 150]:
-				expect(not f.joints.ammo.visible and not f.joints.string1.visible, "no floating arrows")
+				expect(not f.joints.has("ammo") and not f.joints.has("string1") and f.weapon == real_id, "no inherited bow parts")
+				if real_id == 93: expect(f.joints.has("spares"), "spare javelins")
 			expect(f.joints.has("shield") == (k in [4, 42, 46, 78]), "shield")
-			expect(f.joints.has("tool") == (k in [47, 84]), "nail or lantern")
+			expect(f.joints.has("tool") == (k in [47, 84] and real_id != 107), "nail or lantern")
 			expect(f.joints.has("tail") == (k == 73), "fox tail")
 			expect(f.joints.has("second") == (k in [67, 76]), "paired weapons")
 			expect(f.joints.has("skiff") == (real_id in [87,120]), "ferryman")

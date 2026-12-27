@@ -550,8 +550,10 @@ func workshop(cannon, design):
 				bar(elbow,tip,.05,.054,OAK)
 				bar(tip,Vector3(-.27,.71,0),.017,.017,ROPE)
 				metal(.167,.71,s*.129,.089,.094,.053,BRASS)
+			var bolt = mark()
 			metal(.078,.754,0,.771,.034,.034,STEEL)
 			bar(Vector3(.416,.754,0),Vector3(.584,.754,0),.112,.114,PALE,-1.5)
+			joint("bolt", bolt, Vector3(.078,.754,0))
 		else:
 			for z in ([-.107,.107] if design == 108 else [0.]):
 				var scale_d = .74 if design == 108 else 1.
@@ -998,16 +1000,20 @@ static func cycle(mesh, time, strength = 0.):
 		aim(mesh, mesh.get_meta("bearing", 0.), 0.)
 
 
-static func aim(mesh, angle, recoil):
+static func aim(mesh, angle, recoil, loaded=1.):
 	var rig = mesh.get_meta("parts")
 	var turn = Basis(Vector3.UP, angle)
-	pose(
-		mesh,
-		"turret",
-		around(rig.turret[0], turn * Basis(Vector3.BACK, .102 * recoil), turn * Vector3.LEFT * recoil * .079)
-	)
+	var swivel = around(rig.turret[0], turn * Basis(Vector3.BACK, .102 * recoil), turn * Vector3.LEFT * recoil * .079)
+	pose(mesh, "turret", swivel)
+	if loaded<1. and rig.has("bolt"):
+		var reload_pose = around(rig.bolt[0],Basis.from_scale(Vector3.ONE*maxf(.001,loaded)))
+		pose(mesh,"bolt",swivel*reload_pose)
 
 
 static func muzzle(mesh, angle):
 	var pivot = mesh.get_meta("parts").turret[0]
-	return mesh.to_global(pivot + Basis(Vector3.UP, angle) * (MUZZLES[preload("res://src/world/expansion_art.gd").body(mesh.get_meta("kind"))] - pivot))
+	var card = mesh.get_meta("card_id", mesh.get_meta("kind"))
+	var tip = MUZZLES[preload("res://src/world/expansion_art.gd").body(card)]
+	if card == 102: tip = Vector3(.56,.754,0.)
+	if card == 108: tip.z = mesh.get_meta("last_barrel", .107)
+	return mesh.to_global(pivot + Basis(Vector3.UP, angle) * (tip - pivot))

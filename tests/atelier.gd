@@ -102,7 +102,7 @@ func run():
 			var pos = m.cam.unproject_position(m.rim.origin)
 			check(m.cell(pos) < 0, "outside playable surface")
 			tap(pos)
-			check(m.rim.fired == m.tick and m.focused == u.z, "rim interaction")
+			check(m.rim.fired == m.tick and m.focused == -1, "rim interaction")
 			m._process(.31)
 			check(
 				m.rim.cloud.visible and [u.ap, u.hp, m.g.players[0].energy, m.g.turn] == snapshot,

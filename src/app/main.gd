@@ -470,7 +470,9 @@ func _ready():
 		layout = clampi(int(OS.get_environment("FJ_GRID")), 0, 2) if OS.has_environment("FJ_GRID") else 1
 		start(67, which)
 		g.players[0].hand = [9, 15, 5, 17]
-		g.last = "我方回合"
+		g.turn = 5
+		g.last = g.action_label()
+		g.players[1].round = 2
 		g.players[0].round = 3
 		g.players[0].energy = 5
 		g.players[0].cap = 5
@@ -480,7 +482,7 @@ func _ready():
 			var u = g.spawn(item[0], item[1], item[2])
 			u.ap = DB.CARDS[u.k].ap
 		sync()
-		select_unit(g.heroes[0].z)
+		clear_focus()
 	if OS.get_cmdline_user_args().has("--small"):
 		layout = 2
 		start(14)
@@ -673,8 +675,7 @@ func start(number = 0, theme_id = -1, opening = false, starter = -1):
 		[profile.hero, rival],
 		[profile.outfits[profile.hero], 0],
 		starter if opening else 0,
-		opening,
-		DB.preset(foe,rival,true).counts if profile.trial_routes and foe>=4 else []
+		opening
 	):
 		lobby()
 		hud.go("setup")
@@ -685,7 +686,6 @@ func start(number = 0, theme_id = -1, opening = false, starter = -1):
 	if opening:
 		intro.begin(self)
 	else:
-		select_unit(g.heroes[0].z)
 		feedback.start_turn(self, 0)
 	sound.fx("card" if opening else "turn")
 
@@ -997,7 +997,7 @@ func command_hidden(cmd):
 # During travel, draw from the last occupied squares. A hidden route never
 # provides a destination to the renderer before a scout has landed.
 func player_view():
-	if g.grass.is_empty() or g.winner>=0:
+	if g.winner >= 0 or (g.grass.is_empty() and g.realm.cells.is_empty()):
 		return g
 	var board = g
 	for i in range(cues.size()-1,-1,-1):
@@ -1050,11 +1050,10 @@ func advance_ai():
 			wait = arrow_time
 			return
 	elif revealed_card >= 0:
-		var needs_target = revealed_card != DB.CRYSTAL and revealed_card not in DB.WEAPONS
+		# Keep the same reading time even when the card has no target.
 		revealed_card = -1
-		if needs_target:
-			wait = arrow_time
-			return
+		wait = arrow_time
+		return
 	if pending_ai[0] == "card" and pending_ai.size() > 4:
 		var k = g.players[1].hand[pending_ai[1]]
 		var picks = g.selected_cells(pending_ai[4])
@@ -1075,7 +1074,10 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 	var local = g.side == 0
 	var before = g.units[a].duplicate() if t == "hit" and g.units.has(a) else {}
 	var defender = g.units.get(z) if t == "hit" else null
-	var prev = focused
+	# Follow only the unit that acted. A card destination may contain a
+	# different ally, and the requested destination may be blocked by a scout.
+	var direct = t in ["walk","hit","return","travel"] or (t=="step" and queued_step.is_empty())
+	var actor = g.units.get(a) if local and direct else null
 	var previous_size = g.players[1 - g.side if t == "end" else g.side].hand.size()
 	var resources = feedback.snapshot(g) if t != "end" else {}
 	# Capture hand position and movement origin before act removes or moves them.
@@ -1126,7 +1128,6 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 			wait = maxf(wait, feedback.deal_time() + feedback.FATIGUE_DURATION + .38)
 		else:
 			sound.fx("turn")
-		wait = feedback.queue_realm(self, wait)
 	else:
 		feedback.settle()
 		feedback.update_resources(self, resources)
@@ -1135,26 +1136,10 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 		sound.announce("emptyHand", g.side, maxf(.28, wait), 0)
 	if g.winner >= 0:
 		return
-	if local and not g.steps.is_empty():
-		return
-	if local and t != "end":
-		var sel = z if t in ["walk","card"] else a
-		if t == "card" and z in g.units and g.units[z].ap == 0 and prev in g.units:
-			sel = prev
-		if t == "card" and (z not in g.units or g.units[z].s != 0 or g.units[z].ap == 0):
-			sel = g.heroes[0].z
-		if t == "skill" or (t == "card" and g.events.any(func(e): return e.t == "crystal")):
-			sel = g.heroes[0].z
-		if t in ["step", "return", "travel"]:
-			sel = z if z in g.units else g.heroes[0].z
-		if t=="walk":
-			for e in g.events:
-				if e.t=="walk":
-					sel=e.path.back()
-					break
-		select_unit(sel)
-	elif g.side == 0:
-		select_unit(g.heroes[0].z)
+	if actor and g.steps.is_empty() and g.units.get(actor.z) == actor and actor.s == 0:
+		select_unit(actor.z)
+		if focus_path.is_empty() and marks.is_empty() and not g.can_return(actor) and g.realm.destination(g,actor) < 0:
+			clear_focus()
 
 
 func special_attack(z):
@@ -1203,7 +1188,7 @@ func _process(delta):
 		return
 	# Do not resolve a concealed fatigue hit or spend the burn behind a menu.
 	if screen == "battle" and (book or confirm or battle_settings or scenic or dragging_view):
-		if feedback.realm_pending(self) or g.pending_fatigue or (not feedback.overflow.is_empty() and tick < feedback.started + feedback.deal_time()):
+		if g.pending_fatigue or (not feedback.overflow.is_empty() and tick < feedback.started + feedback.deal_time()):
 			hud.queue_redraw()
 			return
 	tick += delta
@@ -1253,10 +1238,10 @@ func _process(delta):
 	if was_waiting and wait == 0. and g.winner >= 0:
 		sound.fx("victory" if g.winner == 0 else "defeat")
 	if wait <= 0 and not queued_step.is_empty():
-		var move = queued_step
+		# This displacement is the final stage of the card, not a manual move.
+		if queued_step[1] in g.steps:
+			command("step",queued_step[0],queued_step[1])
 		queued_step = []
-		if move[1] in g.steps:
-			command("step",move[0],move[1])
 	if wait <= 0 and not queued_hit.is_empty():
 		finish_approach()
 	while floats.size() > 0 and tick - floats[0].time > 0.87:
@@ -1757,7 +1742,7 @@ func _input(e):
 			hud.pin_preview(subject)
 		elif not hud.pinned.is_empty():
 			hud.dismiss_preview()
-		else:
+		elif focused >= 0 or chosen >= 0 or casting != "" or not g.steps.is_empty() or confirm or battle_settings or hud.controls_open:
 			cancel()
 		return
 	if e.button_index != MOUSE_BUTTON_LEFT:
@@ -1955,14 +1940,11 @@ func prepare_strike(e, unit, rate):
 	var k = Model.ExpansionArt.body(unit.k)
 	# Summoned ghosts use the shield bearer's stats, but have no sword grip.
 	var w = -1 if unit.get("phantom",false) else Motion.ARMAMENT.get(k, Model.ExpansionArt.gear(unit.w))
-	var style = Motion.family(k, w)
+	var style = Motion.style_for(unit.k, k, w)
+	var kind = Motion.missile(unit.k, style, e.r)
 	var siege = style == "siege"
-	# A polearm's reach does not imply a projectile. Troop animation
-	# families can still include thrown weapons and siege ammunition.
-	var ranged = siege or (e.r > 1 and (style != "lance" or unit.k == 148))
-	if unit.k == 12:
-		ranged = style in ["bow", "crossbow", "cast"]
-	var beats = Motion.timing(style, w)
+	var ranged = kind >= 0
+	var beats = Motion.timing(style, w if unit.k not in Motion.STYLES else -1)
 	# Make the ballista wind-up readable before the string releases.
 	var aim_time = .34 if k == 10 else (.31 if siege else beats.x)
 	var distance = point(e.a).distance_to(point(e.z))
@@ -1975,6 +1957,10 @@ func prepare_strike(e, unit, rate):
 			flight *= .73
 		elif style == "bow":
 			flight += .033
+		elif style == "falcon":
+			flight += .088
+		elif style == "throw":
+			flight += .058
 	flight *= 1.14
 	var landing = aim_time + flight
 	var dir = point(e.a).direction_to(point(e.z))
@@ -1989,7 +1975,7 @@ func prepare_strike(e, unit, rate):
 			"card_id":unit.k, "weapon_id":unit.w,
 			"weapon": w,
 			"style": style,
-			"tint": impact.WeaponFX.tint(k, unit.w if unit.k == 12 else w),
+			"tint": impact.WeaponFX.tint(unit.k, unit.w if unit.k == 12 else w),
 			"k": k,
 			"ranged": ranged,
 			"release": aim_time * rate,
@@ -1999,26 +1985,19 @@ func prepare_strike(e, unit, rate):
 	if animals and not ranged:
 		Motion.blade_path(model, swing)
 	if ranged:
-		var kind = (
-			2 if siege else (1 if style == "cast" or k in [28, 80] else (3 if style == "crossbow" else 0))
-		)
-		if k == 10:
-			kind = 4
-		elif k == 49:
-			kind = 2
-		if unit.k==145: kind=5
-		if unit.k==93: kind=6
-		var bolt = model.projectile(kind, unit.s)
+		var actor_mesh = b.get_child(0).get_child(0)
+		var figure = actor_mesh.get_meta("sculpt") if actor_mesh.has_meta("sculpt") else null
+		var handoff = unit.k in [93, 145, 150]
+		var bolt = model.thrown_prop(figure) if handoff else model.projectile(kind, unit.s)
 		world.add_child(bolt)
 		bolt.visible = false
 		var start_pt = (
 			point(e.a) + Vector3.UP * (1.13 if siege else (.93 if k in DB.BUILDINGS else .62)) + dir * .29
 		)
-		if (style in ["bow", "crossbow"] or w == 40) and is_instance_valid(b):
+		if style in ["bow", "crossbow", "throw", "falcon", "gun"] or w == 40:
 			# Sample the actual nock or focus even when a fast frame skips it.
 			start_pt = Motion.animate(model, swing, swing.release)
 			if w == 40:
-				var figure = b.get_child(0).get_child(0).get_meta("sculpt")
 				start_pt = figure.joints.grip.to_global(figure.weapon_tip())
 			Motion.animate(model, swing, swing.len)
 			b.get_child(0).rotation.y = swing.heading
@@ -2028,9 +2007,11 @@ func prepare_strike(e, unit, rate):
 			turret.remove_meta("still")
 			swing.begin_angle = turret.get_meta("bearing", 0.)
 			swing.azimuth = Devices.targeting(turret, dir)
+			if unit.k == 108:
+				turret.set_meta("last_barrel", -turret.get_meta("last_barrel", .107))
 			start_pt = Structures.muzzle(turret, swing.azimuth)
 			bolt.scale = Vector3.ONE * turret.global_basis.x.length() * (.67 if k == 49 else .91)
-		if k in [10, 32] and is_instance_valid(b):
+		if unit.k in [10, 32] and is_instance_valid(b):
 			var launcher = b.get_child(0).get_child(0)
 			launcher.set_meta("firing", true)
 			launcher.set_meta("still", false)
@@ -2052,7 +2033,7 @@ func prepare_strike(e, unit, rate):
 				"start": start_pt,
 				"end": end_pt,
 				"tint": swing.tint,
-				"arc": .91 if siege else (.038 if style == "crossbow" else (.21 if style == "bow" else .126)),
+				"arc": .91 if siege else {0:.21, 3:.038, 5:.44, 6:.19, 7:.31}.get(kind,.126),
 				"type": kind,
 				"z": e.z
 			}
@@ -2075,8 +2056,7 @@ func finish_spell():
 	feedback.update_resources(self, resources)
 	wait = .24 * shot_speed
 	play_events("arrival", {}, shot_speed, skip)
-	if g.side == 0 and g.winner < 0 and g.steps.is_empty():
-		select_unit(cast.z if cast.z in g.units and g.units[cast.z].s == 0 else g.heroes[0].z)
+	# A delayed spell never starts a new move on the hero or its target.
 
 
 func finish_fatigue():
@@ -2087,8 +2067,6 @@ func finish_fatigue():
 		history.add(g, history.unit_label(g.heroes[g.side]), "受到", {"name": "疲劳伤害"}, -loss)
 		wait = .38
 		play_events("arrival", {}, shot_speed, skip)
-		if g.winner < 0:
-			wait = feedback.queue_realm(self, wait)
 
 
 func realm_effect(kind, z, dest = -1):
@@ -2197,7 +2175,7 @@ func cue(task):
 		sound.unit(e.unit.k,"loss",-2.)
 	elif e.get("source") != "疲劳" and not task.has("strike"):
 		sound.fx("hit", -4.)
-	if e.get("source", "") not in ["", "疲劳"]:
+	if e.get("source", "") not in ["", "疲劳", "地火", "魂火"]:
 		floats.append({"z": z, "time": tick, "text": e.source, "color": GOLD_FX, "label": true})
 	var building = e.unit.k in DB.BUILDINGS
 	var target = bodies.get(e.id)
@@ -2312,7 +2290,7 @@ func play_events(t, attacker, rate, skip = 0):
 							"z": e.a, "rate": rate}, beat[1])
 				else:
 					# Even across a long frame, the release must precede the hit.
-					var release_at = swing.release * (.93 if swing.ranged else .58)
+					var release_at = swing.release * (1. if swing.ranged else .58)
 					queue_cue({"t": "release_audio", "k": swing.card_id, "ranged": swing.ranged, "z": e.a}, release_at)
 				queue_cue({"t": "impact", "z": e.z, "strike": swing.style,
 					"weapon": swing.weapon_id if swing.card_id == 12 else swing.weapon, "actor": swing.k, "tint": swing.tint,
@@ -2525,7 +2503,8 @@ func advance_visuals():
 				elif f.has("azimuth"):
 					var facing = lerp_angle(f.begin_angle, f.azimuth, smoothstep(.0, .83, t))
 					mesh.set_meta("bearing", facing)
-					Structures.aim(mesh, facing, recoil)
+					var loaded = 1. if t < 1. else smoothstep(f.release+.6*(f.len-f.release), f.len, elapsed)
+					Structures.aim(mesh, facing, recoil, loaded)
 					if u >= 1.:
 						mesh.remove_meta("firing")
 				else:
@@ -2565,6 +2544,10 @@ func advance_visuals():
 							o.position + tangent,
 							Vector3.RIGHT if absf(tangent.normalized().y) > .999 else Vector3.UP
 						)
+				if f.type == 5:
+					o.rotate_object_local(Vector3.FORWARD, .39 * sin(u * TAU))
+				elif f.type == 7:
+					o.rotate_object_local(Vector3.RIGHT, TAU * u)
 				if u >= 1.:
 					o.queue_free()
 			"move":

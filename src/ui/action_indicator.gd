@@ -183,11 +183,13 @@ func show_card(h, k, docked=false):
 	var age = h.m.AI_REVEAL if docked else h.m.AI_REVEAL-h.m.wait/h.m.ai_speed
 	var pose = card_pose(age)
 	h.transform_card(pose.origin,0.,pose.get_scale())
-	h.draw_texture_rect(h.shadow_map, PANEL.grow(40), false, Color("030816dd"))
-	h.box(PANEL, h.INK, h.frame_color(k))
-	h.mid("对手出牌", PANEL.position.x, 181, PANEL.size.x, 20, h.GOLD, true)
+	var text = D.mechanic(k)
+	var panel = FACE.grow(12.) if text.is_empty() else Rect2(1248,185,332,399)
+	h.draw_texture_rect(h.shadow_map,panel.grow(32),false,Color("030816dd"))
+	h.box(panel,h.INK,h.frame_color(k))
 	h.full_card(k, FACE, true)
-	h.rules.draw(h, D.IN_PLAY[k].desc, Rect2(1266, 501, 296, 78), 18)
+	if not text.is_empty():
+		h.rules.draw(h,text,Rect2(1266,501,296,72),18)
 	h.transform_card()
 
 

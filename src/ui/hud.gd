@@ -5,7 +5,6 @@ const H = preload("res://data/heroes.gd")
 const PORTRAITS = preload("res://assets/heroes.png")
 const CRESTS = preload("res://assets/professions.svg")
 const C = D.IN_PLAY
-const DECKS = D.DECKS
 const FONT = preload("res://assets/font.ttf")
 const ATLAS = preload("res://assets/atlas.png")
 const GADGETS = preload("res://assets/gadgets.png")
@@ -244,7 +243,7 @@ func _draw():
 			var panel = Rect2(500, 28, 600, 800)
 			box(panel.grow(6), INK, frame_color(artwork))
 			source_art(artwork, panel, 1.)
-			mid(C[artwork].n + "    ·    点击收起", 450, 875, 700, 22, CREAM)
+			mid(C[artwork].n, 450, 875, 700, 22, CREAM)
 		else:
 			library.draw(self)
 		return
@@ -315,8 +314,8 @@ func over_panel(pos):
 		return true
 	if m.feedback.HEADER.has_point(pos) or m.feedback.DECK_RECT.has_point(pos) or m.feedback.OPTIONS.has_point(pos):
 		return true
-	if m.chosen >= 0:
-		return Rect2(1248, 211, 332, 96 if m.dragging else (116 if m.handheld else 416)).has_point(pos)
+	if m.chosen >= 0 and m.chosen < g.players[0].hand.size():
+		return selection_panel(g.players[0].hand[m.chosen]).has_point(pos)
 	return false
 
 
@@ -379,7 +378,7 @@ func preview_at(pos):
 	if m.feedback.fatigue_active(m) or (not m.feedback.overflow.is_empty() and m.tick < m.feedback.started + m.feedback.deal_time()):
 		return {}
 	if not pinned.is_empty():
-		if pinned.has("id") and m.g.hidden_at(pinned.z,0):
+		if pinned.has("id") and (m.g.hidden_at(pinned.z,0) or g.units.get(pinned.z, {}).get("id") != pinned.id):
 			dismiss_preview()
 			return {}
 		return pinned
@@ -444,11 +443,103 @@ func inspect_effects(u):
 		snapshot.w=item.w
 		snapshot.dur=item.dur
 		snapshot.blood_bolt=item.get("blood_bolt",-1)
-	var rows = UnitEffects.collect(g,snapshot,snapshot.armor+snapshot.plate)
+	var states = UnitEffects.collect(g,snapshot,snapshot.armor+snapshot.plate)
+	var equipment = []
 	if item and item.w>=0:
 		var info=C[item.w]
-		rows[0].push_front([info.n,info.desc.replace("**",""),"攻击 %d   射程 %d   耐久 %s"%[info.atk,info.r,durability(item)],item.w])
-	return rows
+		equipment.append([info.n,D.mechanic(item.w).replace("**",""),"攻击 %d   射程 %d   耐久 %s"%[info.atk,info.r,durability(item)],item.w])
+	return [equipment,states[0],states[1]]
+
+
+# Hover and pinned inspections use the same card, current values and effect rows.
+# Reserve space for the delayed glossary before it opens, so the card stays still.
+const HOVER_SCALE = .72
+# Leave room for the hero globes above and below, including their gold rims.
+const HOVER_TOP = 94.
+const HOVER_BOTTOM = 558.
+
+
+func hover_top(center,height):
+	# A very long status list may need the full screen. It still fits in one view.
+	if height>HOVER_BOTTOM-HOVER_TOP:
+		return clampf(center-height*.5,16.,884.-height)
+	return clampf(center-height*.5,HOVER_TOP,HOVER_BOTTOM-height)
+
+
+
+func hover_layout(u,panel,sections,notes):
+	var p = m.board_c[u.z]
+	var side_width = UnitEffects.WIDTH if sections else notes.get("width",0.)
+	var side_height = UnitEffects.height(sections)
+	var note_y = side_height+10. if sections else 0.
+	side_height = maxf(side_height,note_y+notes.get("height",0.))
+	var gap = m.tile.x*.55+9.
+	var available = maxf(p.x,1600.-p.x)-gap-14.
+	var scale0 = minf(HOVER_SCALE,850./maxf(1.,side_height))
+	scale0 = minf(scale0,available/(panel.size.x+side_width+14.))
+	var size = panel.size*scale0
+	var wing = (side_width+14.)*scale0 if side_width else 0.
+	var least = INF
+	var card = Rect2()
+	var left = false
+	for sign0 in [1.,-1.]:
+		if least==0.: break
+		var x = p.x+gap if sign0>0 else p.x-gap-size.x
+		var outer = x-wing if sign0<0 else x+size.x+wing
+		if outer<12. or outer>1588.: continue
+		for dy in [0.,-m.tile.y,m.tile.y]:
+			var y = hover_top(p.y-size.y*.1+dy,size.y)
+			var rect = Rect2(Vector2(x,y).round(),size)
+			var cost = rect.intersection(m.history.panel).get_area() + absf(dy)
+			for other in g.units.values():
+				if other.id == u.id: continue
+				var occupied = Rect2(m.board_c[other.z]-m.tile*Vector2(.42,.95),m.tile*Vector2(.84,1.33))
+				cost += rect.intersection(occupied).get_area()
+			if cost < least:
+				least = cost
+				card = rect
+				left = sign0<0
+			if least==0.: break
+	if not card.has_area():
+		left = p.x>800.
+		card = Rect2(Vector2(1588.-wing-size.x if left else 12.+wing,110.),size)
+	var anchor = card.get_center()
+	var x0 = card.position.x-wing if left else card.end.x+14.*scale0
+	# A tall stack can extend above the board. Route it outside the globes.
+	if side_height*scale0>HOVER_BOTTOM-HOVER_TOP:
+		x0 = minf(x0,730.-side_width*scale0) if left else maxf(x0,870.)
+	var y0 = hover_top(anchor.y,side_height*scale0)
+	var origin = Vector2(x0,y0)/scale0
+	return {"card":card,"scale":scale0,"origin":origin,"notes":origin+Vector2.DOWN*note_y}
+
+
+# The portrait fills the hero frame. Never register the skill as a second button.
+func hero_card(u,panel,tint):
+	var spec = H.ALL[u.race]
+	var item = equipped(u.s)
+	var weapon = C[item.w if item.w>=0 else 12]
+	var face = panel.grow(-3.)
+	hero_portrait(u,face)
+	draw_texture_rect(gradient,face,false)
+	draw_rect(face.grow(1.),GOLD,false,2.)
+	draw_rect(panel,tint,false,1.5)
+	var bottom = face.end.y
+	mid(spec.name,-180,bottom-183,362,31,INK,true)
+	mid(spec.name,-181,bottom-185,362,31,CREAM,true)
+	var bar = Rect2(face.position.x,bottom-165,face.size.x,101.)
+	draw_rect(bar,Color("071428dc"))
+	draw_line(bar.position,Vector2(bar.end.x,bar.position.y),Color(EDGE,.78),1.5)
+	var icon = bar.position+Vector2(48,51)
+	skill_art(u.race,icon,30.)
+	var cost = icon+Vector2(25,-24)
+	cost_badge(H.COST,cost,13.)
+	txt(spec.skill,bar.position.x+96,bar.position.y+29,22,GOLD)
+	rules.draw(self,spec.desc,Rect2(bar.position+Vector2(96,35),Vector2(253,64)),19)
+	var at = Vector2(face.position.x+37,bottom-33)
+	medallion("heart",visible_life(u),at,23.,{},tint,life_color(u))
+	txt("/ %d"%g.maxhp(u),at.x+28,at.y+8,21,CREAM)
+	medallion("range",weapon.r,Vector2(0,at.y),21.)
+	medallion("atk",weapon.atk,Vector2(-at.x,at.y),23.)
 
 
 func draw_preview():
@@ -456,63 +547,72 @@ func draw_preview():
 	if target != showing:
 		showing = target
 		preview_since = m.tick
-	if target.is_empty():
-		return
-	var hand_card = target.has("i")
+	if target.is_empty(): return
 	var k = target.k
 	var u = g.units.get(target.z) if target.has("id") else null
-	if target.has("id") and (u == null or u.id != target.id):
+	if target.has("id") and (u == null or u.id != target.id or (u.s == 1 and m.visible_cover(u))):
 		dismiss_preview()
 		return
+	var hovering_unit = u != null and pinned.is_empty() and not m.touch.is_holding()
 	var hero = u != null and k == 12
-	var d = C[k]
 	var tint = (BLUE if u.s == 0 else RED) if u else frame_color(k)
-	var description = H.ALL[u.race].desc if hero else d.desc
-	var story = H.STORIES[u.race] if hero else d.story
-	var caption = H.ALL[u.race].skill if hero else D.type_line(k)
+	var description = "" if hero else D.mechanic(k)
+	var caption = "" if hero else D.type_line(k)
 	if u and u.phantom:
-		caption = D.type_line(k, true)
+		caption = D.type_line(k,true)
 		description = D.PHANTOM_RULE
-		story = ""
-	var effects = inspect_effects(u) if u else [[],[]]
-	var statuses = not effects[0].is_empty() or not effects[1].is_empty()
+	var sections = UnitEffects.layout(inspect_effects(u)) if u else []
+	var statuses = not sections.is_empty()
 	var terms = k in D.CARD_KEYWORDS and not (u and u.phantom)
-	var shortfall = hand_card and g.side == 0 and d.c > g.players[0].energy
 	var center = Vector2(800, 310)
-	if hand_card:
+	if target.has("i"):
 		if not m.handheld:
-			center.x = card_rect(target.i).get_center().x
-	else:
+			center.x = clampf(card_rect(target.i).get_center().x,230.,1370.)
+	elif not statuses:
 		var point = m.board_c[target.z]
-		center.x = clampf(point.x + (298 if point.x < 800 else -298), 244, 1356)
-	if statuses: center.x = 800.
-	var zoom = 1. if m.touch.active >= 0 or not pinned.is_empty() else lerpf(.91, 1., smoothstep(0., .105, m.tick - preview_since))
-	transform_card(center, 0, Vector2.ONE * zoom)
-	draw_texture_rect(shadow_map, Rect2(-316, -395, 632, 806), false, Color("030816ec"))
-	box(Rect2(-210, -298, 420, 596), Color("0b192f"), tint)
-	var face = Rect2(-138, -282, 276, 368)
+		center.x = clampf(point.x + (298 if point.x < 800 else -298),244,1356)
+	var zoom = 1. if m.touch.active >= 0 or not pinned.is_empty() else lerpf(.91,1.,smoothstep(0.,.105,m.tick-preview_since))
+	var text_size = 20 if hovering_unit else 18
+	var height = 454. if description.is_empty() else 469.+minf(124.,rules.lines(description,336,text_size).size()*(text_size+5))
+	if hero: height=492.
+	var panel = Rect2(-184,-height*.5,368,height)
+	var layout = {}
+	var notes = {}
+	if hovering_unit:
+		if terms: notes = rules.note_stack(k,UnitEffects.WIDTH if statuses else 408.,19)
+		layout = hover_layout(u,panel,sections,notes)
+		center = layout.card.get_center()
+		zoom = layout.scale
+	transform_card(center,0,Vector2.ONE*zoom)
+	draw_texture_rect(shadow_map,panel.grow(35.),false,Color("030816dd"))
 	if hero:
-		hero_portrait(u, face)
-		draw_texture_rect(gradient, face, false)
-		draw_rect(face, tint, false, 2)
-		badges(k, face, 1., u)
+		hero_card(u,panel,tint)
 	else:
-		full_card(k, face, true, 1., true, u)
-	if u:
-		mid(caption,-202,114,235,17,tint)
-		mid(life_text(u),33,114,166,19,life_color(u))
-	elif caption != "":
-		mid(caption, -209, 114, 418, 18, tint)
-	card_text(description, story, Rect2(-192, 125, 384, 135 if shortfall else 160), 18)
-	if shortfall:
-		mid("还差 %d 点能量" % (d.c - g.players[0].energy), -201, 281, 402, 16, GOLD)
+		box(panel,INK,tint)
+		var face = Rect2(-138,panel.position.y+17,276,368)
+		full_card(k,face,true,1.,true,u)
+		var y = face.end.y+38
+		if u:
+			mid(caption,-176,y,192,19 if hovering_unit else 17,tint)
+			mid(life_text(u),16,y,160,text_size,life_color(u))
+		elif caption != "":
+			mid(caption,-176,y,352,18,tint)
+		if not description.is_empty():
+			rules.draw(self,description,Rect2(-168,y+13,336,panel.end.y-y-30),text_size)
+	var explain = terms and (preview_terms or m.tick - preview_since >= rules.DELAY)
+	if hovering_unit:
+		transform_card(Vector2.ZERO,0,Vector2.ONE*zoom)
+		if statuses: UnitEffects.draw(self,sections,layout.origin)
+		if explain: rules.draw_notes(self,k,notes,layout.notes)
+		transform_card()
+		return
 	transform_card()
 	var left = target.has("z") and m.board_c[target.z].x > center.x
-	if statuses and UnitEffects.draw(self,effects,left):
-		return
-	if terms and (preview_terms or m.tick - preview_since >= rules.DELAY):
-		var panel = Rect2(center - Vector2(210, 298), Vector2(420, 596))
-		rules.notes(self,k,panel,not left if statuses else left)
+	if statuses:
+		var top = clampf(center.y-UnitEffects.height(sections)*.5,16.,884.-UnitEffects.height(sections))
+		UnitEffects.draw(self,sections,Vector2(26. if left else 1030.,top))
+	if explain:
+		rules.notes(self,k,Rect2(center+panel.position,panel.size),not left if statuses else left)
 
 
 func menu():
@@ -528,7 +628,7 @@ func battle_header():
 	art(200+a.race,face)
 	draw_rect(face,EDGE,false,2.)
 	mid(H.ALL[a.race].name,640,48,117,23,RED)
-	var turn = "第 %d 回合  ·  %s" % [g.players[g.side].round,"我方" if g.side == 0 else "敌方"]
+	var turn = g.action_label()
 	mid(turn,840,47,178,21,active)
 	# Both globes sample the same impact clock as their unit bars.
 	var scale0 = .685
@@ -656,6 +756,7 @@ func grid():
 		if v.after == 0 and v.unit.z not in g.units and (m.tick - v.born) < v.speed * .79:
 			unit_badges(v.unit)
 	gear.draw(self)
+	RealmMarks.charges(self)
 	var events = []
 	if g.side == 0 and m.wait <= 0 and g.winner < 0:
 		if m.casting == "skill" and z in m.aim:
@@ -773,49 +874,35 @@ func drag_face():
 	transform_card()
 
 
+func selection_panel(k):
+	if k == D.CRYSTAL: return Rect2()
+	var lines = 0 if m.dragging or m.handheld else rules.lines(D.mechanic(k),300,17).size()
+	var height = 62. + lines*22. + (32. if m.anchor >= 0 else 0.)
+	if not m.dragging and k in D.CARD_KEYWORDS: height += 54.
+	return Rect2(1248,211,332,height)
+
+
 func details():
 	var pos = m.action_cell(mouse) if not m.handheld or m.dragging else -1
 	var index = m.chosen
 	var x = 1248
 	if index >= 0:
 		var k = g.players[0].hand[index]
-		var d = C[k]
-		if k == D.CRYSTAL:
-			return
-		var status = "点击或拖动至目标格"
-		if d.c > g.players[0].energy:
-			status = "能量不足"
-		elif k in D.WEAPONS:
-			status = "装备给英雄  ·  替换旧武器"
-		if pos in m.aim:
-			status = "出牌后剩余能量 " + str(g.players[0].energy - d.c)
+		if k == D.CRYSTAL: return
+		var rect = selection_panel(k)
+		var color = frame_color(k)
+		if m.dragging and pos >= 0: color = GOLD if pos in m.aim else RED
+		box(rect, INK, color)
+		mid(C[k].n,x,250,332,22,CREAM)
 		if m.anchor >= 0:
-			status = "选择维修目标" if k == 47 else "再点金框选择落点"
-			if k >= 89:
-				status = g.pick_hint(k,m.card_picks)
-		if m.dragging and pos >= 0:
-			box(Rect2(x, 215, 332, 92), INK, GOLD if pos in m.aim else RED)
-			var inset = 0
-			if k in D.SPELLS:
-				var thumb = Rect2(x + 17, 226, 55, 70)
-				art(k, thumb)
-				draw_rect(thumb, frame_color(k), false, 2.)
-				inset = 66
-			mid(d.n, x + inset, 252, 332 - inset, 22, CREAM)
-			mid(status if pos in m.aim else "无效目标，松开取消", x + inset, 284, 332 - inset, 18, BLUE if pos in m.aim else RED)
-		elif m.handheld:
-			box(Rect2(x, 211, 332, 116), INK, frame_color(k))
-			mid(d.n + "  ·  已选中", x, 237, 332, 20, CREAM)
-			mid(status, x, 270, 332, 18, BLUE)
-			mid(D.PURPOSE[k] + "  ·  长按查看详情", x, 300, 332, 16, GOLD)
-		else:
-			box(Rect2(x, 211, 332, 416), INK, frame_color(k))
-			full_card(k, Rect2(x + 96, 227, 140, 187), true)
-			mid(D.type_line(k), x, 438, 332, 16, GOLD)
-			card_text(d.desc, d.story, Rect2(x + 14, 448, 304, 92 if k in D.CARD_KEYWORDS else 130), 15)
-			mid(status, x, 604, 332, 17, BLUE)
-		if not m.dragging and k in D.CARD_KEYWORDS and pinned.is_empty():
-			btn("selected_terms", Rect2(x + 69, 348 if m.handheld else 542, 194, 43), "机制", false, true, 18)
+			var choice = "维修目标" if k == 47 else "落点"
+			mid(g.pick_hint(k,m.card_picks) if k >= 89 else choice,x,281,332,18,BLUE)
+		if not m.dragging:
+			var y = 296 if m.anchor >= 0 else 264
+			if not m.handheld and not D.mechanic(k).is_empty():
+				rules.draw(self,D.mechanic(k),Rect2(x+16,y,300,rect.end.y-y),17)
+			if k in D.CARD_KEYWORDS and pinned.is_empty():
+				btn("selected_terms",Rect2(x+69,rect.end.y-54,194,42),"机制",false,true,18)
 		return
 	if pos in g.traps and not g.units.has(pos):
 		var trap = g.traps[pos]
@@ -851,7 +938,6 @@ func battle():
 			result_panel()
 		return
 	battle_header()
-	RealmMarks.caption(self)
 	m.feedback.inventory(self)
 	hand()
 	gear.flight(self)
@@ -920,7 +1006,7 @@ func battle():
 	btn(
 		"next",
 		Rect2(1270, 765, 304, 106),
-		"结束回合" if g.side == 0 else "对手行动中",
+		"结束行动" if g.side == 0 else "对方行动中",
 		true,
 		g.side == 0 and m.wait <= 0 and m.anchor < 0 and g.steps.is_empty(),
 		31
@@ -959,16 +1045,16 @@ func special_actions():
 	var effects = g.overload_from(g.units[m.focused], origin) if name0 == "超载" and m.focused in g.units else {}
 	var info = "命中后将目标推开一格" if name0 == "击退" else g.AttackEffects.summary(effects)
 	if m.chosen >= 0:
-		info = "再次点击取消强化"
+		info = ""
 	var r = Rect2(1260,388,285,87)
 	if m.chosen >= 0:
 		r.position = Vector2(1260,642)
 	buttons["enhance"] = r
 	Metal.plaque(self,r,m.enhanced,r.has_point(mouse),true)
-	mid(("已选 " if m.enhanced else "") + name0,r.position.x,r.position.y+35,r.size.x,22,GOLD)
+	mid(name0,r.position.x,r.position.y+(53 if info.is_empty() else 35),r.size.x,22,GOLD)
 	mid(info,r.position.x,r.position.y+(57 if effects else 64),r.size.x,13 if info.length()>18 else 16,CREAM)
 	if effects:
-		mid("下个己方回合不能攻击",r.position.x,r.position.y+78,r.size.x,14,MUTED)
+		mid("下次我方行动时禁攻",r.position.x,r.position.y+78,r.size.x,14,MUTED)
 	for z in m.special_shots:
 		var button = shot_rect(z)
 		var shot = g.overload_from(g.units[m.focused], m.special_shots[z]) if name0 == "超载" else {}
@@ -981,7 +1067,7 @@ func blood_choice():
 	var target = m.board_c[m.blood_target]
 	var k = g.players[0].hand[m.chosen]
 	var life = g.blood_price(k)
-	var effects = {121:["召唤侍者","英雄获得 2 护甲"],122:["装备重弩","本回合下一击 +2"],59:["造成 2 点伤害","造成 4 点伤害"],60:["召唤魔卫","首次攻击 +2"],64:["攻击 +2，汲取 2","攻击 +4，汲取 3"]}
+	var effects = {121:["召唤侍者","英雄获得 2 护甲"],122:["装备重弩","本次行动下一击 +2"],59:["造成 2 点伤害","造成 4 点伤害"],60:["召唤魔卫","首次攻击 +2"],64:["攻击 +2，汲取 2","攻击 +4，汲取 3"]}
 	buttons.clear()
 	draw_rect(Rect2(0,0,1600,900),Color("04072150"))
 	var p = Vector2(clampf(target.x-214.,35.,1137.),target.y + 47. if target.y < 400 else target.y-191.)
@@ -1042,7 +1128,7 @@ func control_reference():
 		["轻点手牌", "选牌后轻点目标"], ["拖动手牌", "松手出牌"],
 		["长按", "查看手牌或棋子详情"], ["松开", "收起预览"],
 		["轻点棋子", "选择单位"], ["轻点目标", "移动或攻击"],
-		["技能图标", "选择英雄技能"], ["结束回合", "交给对手行动"],
+		["技能图标", "选择英雄技能"], ["结束行动", "交给对手行动"],
 		["双指开合", "放大或缩小方境"], ["双指拖动", "平移方境"],
 		["拖动模型", "在殿堂旋转英雄"], ["双指开合", "在殿堂缩放模型"],
 		["双击模型", "恢复殿堂视角"], ["系统返回", "取消选择或返回上页"]
@@ -1050,7 +1136,7 @@ func control_reference():
 		["点击或拖动", "选牌后点目标或拖放出牌"], ["悬停 / 右键", "查看牌面 / 固定棋子详情"],
 		["1 – 8", "选择对应手牌"], ["Q", "选择英雄技能"],
 		["E", "切换超载、血契或击退"], ["R", "回到残影"],
-		["C", "结束回合，菜单中开关图鉴"], ["Esc / 右键空地", "取消选择或返回"],
+		["C", "结束行动，菜单中开关图鉴"], ["Esc / 右键空地", "取消选择或返回"],
 		["G", "切换格线强度"], ["L", "查看最新战斗记录"],
 		["滚轮", "缩放方境"], ["拖动中键", "平移方境"],
 		["双击中键", "恢复方境视角"], ["按住 Tab", "移动鼠标环视方境"],
@@ -1185,13 +1271,16 @@ func card_lines(s, width, font_size):
 
 
 func card_text(description, story, rect: Rect2, size):
-	var bottom = rules.draw(self, description, rect, size)
+	var bottom = rect.position.y if description.is_empty() else rules.draw(self, description, rect, size)
+	if story.is_empty():
+		return
 	var lines = card_lines(story, rect.size.x, size - 1)
 	if bottom + 13 + lines.size() * (size + 4) > rect.end.y:
 		return
 	var line = bottom + 6
-	draw_line(Vector2(rect.position.x + 8, line), Vector2(rect.end.x - 8, line), EDGE)
-	jewel(Vector2(rect.get_center().x, line), 5, GOLD)
+	if not description.is_empty():
+		draw_line(Vector2(rect.position.x + 8, line), Vector2(rect.end.x - 8, line), EDGE)
+		jewel(Vector2(rect.get_center().x, line), 5, GOLD)
 	for i in lines.size():
 		txt(lines[i], rect.position.x, line + (size + 4) * (i + 1) + 3, size - 1, MUTED, rect.size.x)
 
@@ -1451,7 +1540,7 @@ func gallery():
 	full_card(active, buttons.artwork, true, 1., true)
 	mid(D.type_line(active), 1114, buttons.artwork.end.y + 39, 436, 20, GOLD)
 	var y = buttons.artwork.end.y + 54
-	card_text(d.desc, d.story, Rect2(1143, y, 378, 776 - y if active in D.CARD_KEYWORDS else 850 - y), 18)
+	card_text(D.mechanic(active), d.story, Rect2(1143, y, 378, 776 - y if active in D.CARD_KEYWORDS else 850 - y), 18)
 	if buttons.artwork.has_point(mouse):
 		inspected = active
 	var expanded = gallery_terms == active
@@ -1663,7 +1752,7 @@ func badge_pose(fx, shield, now):
 	var flash = (1.-smoothstep(.02,.105,age))*m.impact.LEVEL[m.profile.flash]
 	var strength = m.impact.LEVEL[m.profile.shake]
 	var shake = Vector2.ZERO
-	var tint = Color("649ecf") if shield else Color("940b2a")
+	var tint = Color("649ecf") if shield else Color("083681" if fx.unit.s==0 else "940b2a")
 	var scale0 = 1.+.19*cos(age*TAU*5.6)*exp(-age*7.)*ease
 	if fx.healing:
 		tint = Color("4bcd87")
@@ -1674,6 +1763,21 @@ func badge_pose(fx, shield, now):
 	return {"offset":shake,"scale":scale0,"tint":tint.lerp(Color("fff3be"),flash),"mix":ease,"flash":flash}
 
 
+# Life is the team marker. Both heroes share the larger crowned silhouette.
+static func heart_radius(u, radius):
+	return radius * 1.22 if u.k==12 else radius
+
+
+static func badge_offset(stride,radius,heart):
+	return minf(stride*.5-heart-2.,radius*1.98+(heart-radius)*.55)
+
+
+static func heart_fill(side,wounded):
+	if side==BLUE:
+		return Color("064588" if wounded else "097bea")
+	return Color("831531" if wounded else "e5263f")
+
+
 func unit_badges(u):
 	if u.s==1 and (m.visible_cover(u) or (m.bodies.has(u.id) and not m.bodies[u.id].visible)):
 		return
@@ -1682,9 +1786,10 @@ func unit_badges(u):
 		p = m.cam.unproject_position(m.bodies[u.id].position - Vector3(0,.02,.19))
 	var stride = absf(m.board_c[u.z+1 if u.z%9<8 else u.z-1].x-m.board_c[u.z].x)
 	var radius = clampf(stride*.162,10.,15.)
-	var offset = minf(stride*.5-radius-3.,radius*1.98)
+	var heart = heart_radius(u,radius)
+	var offset = badge_offset(stride,radius,radius)
 	var center = (p+Vector2.DOWN*minf(m.tile.y*.32,22.)).round()
-	var right = center+Vector2.RIGHT*offset
+	var right = center+Vector2.RIGHT*badge_offset(stride,radius,heart)
 	var left = center+Vector2.LEFT*offset
 	var life = visible_life(u)
 	var armor = visible_armor(u)
@@ -1694,12 +1799,12 @@ func unit_badges(u):
 	var shield_pose = badge_pose(shell,true,m.tick)
 	var side = BLUE if u.s==0 else RED
 	if hp:
-		draw_chips(hp,Rect2(right-Vector2.ONE*radius,Vector2.ONE*radius*2.),false,g.maxhp(u))
+		draw_chips(hp,Rect2(right-Vector2.ONE*heart,Vector2.ONE*heart*2.),false,g.maxhp(u))
 	if life<=0 and (not hp or m.tick-hp.born>.14*hp.speed):
 		return
 	var show_shield = armor>0 or (not shield_pose.is_empty() and m.tick-shell.born<.13*shell.speed)
 	if life>0:
-		gear.reserve(u,center,right,left,radius,show_shield,u.s==0 and m.visible_cover(u))
+		gear.reserve(u,center,right,left,radius,show_shield,u.s==0 and m.visible_cover(u),heart)
 	if not shield_pose.is_empty():
 		var time = (m.tick-shell.born)/shell.speed
 		for i in 6:
@@ -1710,8 +1815,12 @@ func unit_badges(u):
 		medallion("shield",armor,left,radius,shield_pose,side)
 	if not heart_pose.is_empty():
 		var tint = Color("6bffd2") if hp.healing else Color("ff602e")
-		draw_circle(right,radius*(1.+.62*heart_pose.flash),Color(tint,.27*heart_pose.mix))
-	medallion("heart",life,right,radius,heart_pose,side,life_color(u))
+		draw_circle(right,heart*(1.+.62*heart_pose.flash),Color(tint,.27*heart_pose.mix))
+	medallion("heart",life,right,heart,heart_pose,side,life_color(u))
+	if heart>radius:
+		var center_top = right + Vector2.UP * (heart*1.2)
+		var extent = CROWN_ART.size * (heart/128.)
+		draw_texture_rect_region(BADGE_ART,Rect2(center_top-extent,2.*extent),CROWN_ART)
 	if u.s==0 and m.visible_cover(u):
 		var badge = left+Vector2.UP*(radius+10. if show_shield else 0.)
 		draw_circle(badge,10.5,INK)
@@ -1719,10 +1828,11 @@ func unit_badges(u):
 		mid("隐",badge.x-12,badge.y+4.,24,12,Color("ceff9c"),true)
 	if u.s==g.side and life>0:
 		var cap = g.action_cap(u)
-		var gap = minf(8.,(offset-radius*.98)*2./maxi(1,cap))
+		var space = (right.x-left.x-heart-radius)*.5
+		var gap = clampf(space*2./maxi(1,cap),3.,8.)
 		var dot = clampf(gap*.36,1.45,2.85)
 		for i in cap:
-			var at = center+Vector2((i-(cap-1)*.5)*gap,0.)
+			var at = left+Vector2(radius+space+(i-(cap-1)*.5)*gap,0.)
 			var light = m.feedback.brightness(u.id,i,u.ap,m.tick)
 			if light==0. or light==1.:
 				badge_sprite(22+int(light),at,(dot+1.)/4.)
@@ -1775,20 +1885,26 @@ func draw_chips(fx, r, big, cap, globe = false):
 			draw_line(p, p + v, Color(1., .99, .81, alpha), 1.5)
 
 
+const Energy = preload("res://src/ui/resource_art.gd")
 const SKILLS = preload("res://assets/hero_skills.png")
 
 
+# Cards, price filters and skills all sample the same lit energy crystal.
+func cost_badge(value,center,radius,selected=false,hot=false):
+	badge_sprite(19,center,radius/16.)
+	if selected or hot:
+		Energy.outline(self,center,radius,GOLD if selected else Color.WHITE,2.)
+	legend_number(value,center,maxi(13,roundi(radius*1.26)),Color.WHITE)
+
+
 func skill_art(race, center, radius, fade = 1.):
-	var points = PackedVector2Array()
 	var uvs = PackedVector2Array()
-	var tile = Vector2(.25, .5)
-	for i in 48:
-		var v = Vector2.from_angle(i * TAU / 48.)
-		points.append(center + radius * v)
-		uvs.append((Vector2(race % 4, race / 4) + Vector2(.5, .5) + v * .49) * tile)
-	draw_circle(center, radius + 4., Metal.INSET, true, -1., true)
-	draw_polygon(points, PackedColorArray([Color(fade, fade, fade)]), uvs, SKILLS)
-	draw_arc(center, radius + 1., 0., TAU, 64, GOLD, 2., true)
+	var tile = Vector2(.25,.5)
+	for v in Energy.GEM:
+		uvs.append((Vector2(race%4,int(race/4))+Vector2(.5,.5)+v*.49)*tile)
+	draw_colored_polygon(Energy.octagon(center,radius+3.),Metal.INSET)
+	draw_polygon(Energy.octagon(center,radius),PackedColorArray([Color(fade,fade,fade)]),uvs,SKILLS)
+	Energy.outline(self,center,radius+1.,GOLD,2.)
 
 
 func abilities():
@@ -1807,21 +1923,19 @@ func abilities():
 		var glow = GOLD if selected else ink
 		var alpha = .88 if hovered or selected else .54 + .12 * sin(m.tick * 3.)
 		draw_texture_rect(shadow_map,hit.grow(33.),false,Color(glow,alpha))
-	Metal.seal(self,center,48.,ink)
+	draw_colored_polygon(Energy.octagon(center,48.),Metal.INSET)
+	Energy.outline(self,center,45.,EDGE,3.)
 	skill_art(hero.race,center,39.,1. if ready or hovered else .72)
 	if selected or hovered or ready:
-		draw_arc(center,47.,0.,TAU,72,GOLD if selected else BLUE,3. if selected or hovered else 1.5,true)
+		Energy.outline(self,center,46.,GOLD if selected else BLUE,3. if selected or hovered else 1.5)
 	if cooldown:
-		draw_circle(center,39.,Color("09162d99"))
+		draw_colored_polygon(Energy.octagon(center,39.),Color("09162d99"))
 		mid(str(cooldown),center.x-36,center.y+11,72,33,CREAM)
-	var cost = center + Vector2(33,-34)
-	Metal.seal(self,cost,18.,Color("114393"))
-	draw_circle(cost + Vector2(0,2),13.,Color("0c3575"))
-	mid(str(H.COST),cost.x-16,cost.y+8,32,23,Color.WHITE)
+	cost_badge(H.COST,center+Vector2(34,-34),17.)
 	if not m.handheld:
 		var key = center + Vector2(-34,31)
-		draw_circle(key,14.,INK)
-		draw_arc(key,14.,0.,TAU,32,EDGE,1.6,true)
+		draw_colored_polygon(Energy.octagon(key,13.),INK)
+		Energy.outline(self,key,13.,EDGE,1.6)
 		mid("Q",key.x-14,key.y+6,28,17,CREAM)
 	return (hovered or (m.handheld and selected)) and pinned.is_empty()
 
@@ -1833,7 +1947,7 @@ func skill_description(bottom):
 	var top = bottom - 151
 	box(Rect2(22,top,334,151),INK,GOLD)
 	txt(spec.skill,42,top+36,24,GOLD)
-	mid("冷却中 · %d" % cooldown if cooldown else "冷却 1 回合",208,top+34,132,16,BLUE)
+	mid("冷却中 · %d" % cooldown if cooldown else "间隔 1 次我方行动",184,top+34,158,16,BLUE)
 	Metal.trim_line(self,top+51,41,296,EDGE)
 	paragraph(spec.desc,42,top+81,294,19,CREAM,3)
 
@@ -1868,6 +1982,8 @@ func transform_card(pos = Vector2.ZERO, angle = 0., factor = Vector2.ONE):
 # The same vector paths are baked by tests/render_badges.gd. Keep the
 # numbers live and use the paths directly during hit/heal colour changes.
 const BADGE_ART = preload("res://assets/board_badges.png")
+# A narrow strip below the 4x6 badge grid. Shared by both sides.
+const CROWN_ART = Rect2(0,768,128,80)
 const GLYPHS = {"heart":0,"shield":1,"buff":2,"action":3,"step":4,"fire":5,"heal":6,"atk":7,"range":8}
 
 
@@ -1980,8 +2096,8 @@ func paint_medallion(kind,value,p,r,pose,rim,ink):
 				"heal": "149967"
 			}[kind]
 		)
-		if ink==WOUNDED:
-			col = Color("75122d")
+		if kind=="heart" and rim.a>0.:
+			col = heart_fill(rim,ink==WOUNDED)
 		if not pose.is_empty():
 			col = col.lerp(pose.tint,pose.mix)
 		for j in range(0, body.size(), 2):
@@ -2052,18 +2168,12 @@ func badges(k, r, fade, unit = null):
 	var name_y = y - rad - (11 if big else 6)
 	var pos = Vector2(x + rad + 5, r.position.y + rad + 5)
 	if k != 12 and not (unit and unit.phantom):
-		emblem(pos, rad + .6, Color("13459c"))
-		legend_number(d.c, pos, int(rad * 1.28))
+		cost_badge(d.c,pos,rad)
 		var race = D.crest(k)
 		if race >= 0:
 			var width = clampf(w * .20, 20., 49.)
 			var inset = clampf(w * .062, 6., 16.)
 			profession_crest(race, Vector2(r.end.x - inset - width, r.position.y + inset), width, fade)
-	if big and k in D.LIST and not (unit and unit.phantom):
-		var purpose = D.PURPOSE[k]
-		var py = name_y - fs - 5
-		mid(purpose, x+1, py+1, w, 17, Color("101120"))
-		mid(purpose, x, py, w, 17, Color("ffe6a5"))
 	mid(title, x + 1, name_y + 2, w, fs, Color("110817"))
 	mid(title, x, name_y, w, fs, CREAM)
 	if k == D.CRYSTAL:

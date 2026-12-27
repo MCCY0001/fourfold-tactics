@@ -101,6 +101,10 @@ func check_cards(fast):
 	m._process(m.wait)
 	check(m.revealed_card == m.DB.CRYSTAL and g.players[1].energy == 1, "crystal visible")
 	m._process(face)
+	check(is_equal_approx(m.wait, aim) and m.revealed_card == -1, "crystal remains docked")
+	m._process(aim - .01)
+	check(not m.pending_ai.is_empty() and g.players[1].energy == 1, "read crystal before grant")
+	m._process(.011)
 	check(m.pending_ai.is_empty() and g.players[1].energy == 2, "crystal skips targeting")
 	m._process(m.wait)
 	check(m.revealed_card == 4 and m.n_ai == 2, "next card has its own reveal")
@@ -109,6 +113,15 @@ func check_cards(fast):
 	check(dest not in g.units and is_equal_approx(m.wait, aim), "summon points before spawning")
 	m._process(aim)
 	check(g.units[dest].k == 4 and g.players[1].hand.is_empty(), "summoned on indicated cell")
+
+	opponent([0], 4)
+	m._process(m.wait)
+	check(m.revealed_card == 0, "weapon reveal")
+	m._process(face)
+	m._process(aim - .01)
+	check(g.heroes[1].w < 0 and g.players[1].hand == [0], "read before equip")
+	m._process(.011)
+	check(g.heroes[1].w == 0 and g.players[1].hand.is_empty(), "equip after hold")
 
 
 func check_units(fast):

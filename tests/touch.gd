@@ -193,7 +193,6 @@ func inspect_lists(hud):
 	tap(pos)
 	expect(game.entry == 6, "gallery tap selects")
 	game.book = false
-	game.profile.trial_routes=true
 	game.profile.hero=0
 	game.deck=4
 	game.opponent=7
@@ -201,8 +200,8 @@ func inspect_lists(hud):
 	for s in 2:
 		var p=game.g.players[s]
 		var cards=p.hand+p.pile
-		var trial=game.DB.TRIAL_DECKS[[4,7][s]]
-		expect(game.DB.LIST.all(func(k):return cards.count(k)==trial.counts[k]),"trial applies to both sides")
+		var active=game.DB.DECKS[[4,7][s]]
+		expect(game.DB.LIST.all(func(k):return cards.count(k)==active.counts[k]),"current list applies to both sides")
 	for at in [-1., 1., 2., 4.6]:
 		game.intro.age = at
 		tap(Vector2(800, 420))
@@ -215,11 +214,8 @@ func inspect_lists(hud):
 	var opening = game.opening_hand
 	opening.select_cards(game)
 	opening.elapsed = 1.
-	expect(opening.hint==game.DB.TRIAL_DECKS[4].start,"opening guide from active list")
-	tap(opening.HINT.get_center())
-	expect(not opening.show_hint and opening.marked.is_empty(),"hide hint without replacing")
-	tap(opening.HINT.get_center())
-	game.profile.trial_routes=false
+	tap(Vector2(1293,192))
+	expect(opening.marked.is_empty() and opening.phase == opening.SELECT, "empty mulligan header")
 	game.opponent=-1
 	pos = opening.center(2)
 	inspect(pos)
@@ -333,10 +329,8 @@ func run():
 	hud.buttons = {"modes": Rect2(110, 320, 360, 62)}
 	tap(Vector2(232, 360))
 	expect(hud.section == "setup", "touch opens combined battle setup")
-	hud.activate("trial_routes")
-	expect(game.profile.get_deck(4).has("start") and game.profile.get_deck(4)==hud.D.TRIAL_DECKS[4],"trial guides")
-	hud.activate("trial_routes")
-	expect(game.profile.get_deck(4)==hud.D.DECKS[4],"original unchanged")
+	expect(not hud.buttons.has("trial_routes"), "no trial button in battle setup")
+	expect(game.profile.get_deck(4)==hud.D.DECKS[4],"current list selected by default")
 	game.system_back()
 	expect(hud.section == "home", "Android menu back")
 	game.layout = 1
@@ -424,6 +418,8 @@ func run():
 	expect(hud.preview_at(slot).get("id")==game.g.heroes[0].id and hud.inspect_effects(game.g.heroes[0])[0][0][3]==0,"hold armed hero")
 	expect(hud.subject_at(Vector2(55,45)).is_empty(),"old weapon panel does not intercept")
 	finger(slot, false)
+	tap(game.board_c[28])
+	expect(game.focused == -1 and game.g.heroes[0].z == 37 and game.g.heroes[0].ap == 2, "neutral after equip")
 	tap(game.board_c[37])
 	tap(game.board_c[28])
 	expect(game.g.heroes[0].z == 28, "move")
@@ -484,6 +480,7 @@ func run():
 	game.g.players[0].hand = [96]
 	game.g.players[0].energy = 5
 	var friend = game.g.spawn(4,0,39)
+	friend.ap = 2
 	game.sync()
 	hud.buttons = {}
 	game.pick_card(0)
@@ -506,6 +503,9 @@ func run():
 	game._process(1.)
 	game._process(1.)
 	expect(friend.z==40 and game.g.players[0].energy==3,"touch-up commits once at final point")
+	expect(game.focused==-1 and friend.ap==2,"a card shifting a ready unit leaves no focus")
+	tap(game.board_c[41])
+	expect(friend.z==40 and friend.ap==2,"an empty tap after a shift cannot spend AP")
 	unit_gestures()
 	inspect_lists(hud)
 	print("TOUCH ", count, " ERRORS ", failures)

@@ -45,7 +45,6 @@ func go():
 					m.strategy = 0
 					m.layout = shape
 					m.profile.hero = (key * 3) % 8
-					m.profile.trial_routes = map>=4 or (map==0 and alt==1)
 					m.deck = m.DB.ROUTES[m.profile.hero][(map+alt)%3]
 					m.opponent = m.DB.ROUTES[(key*3+3)%8][(map+1-alt)%3]
 					m.start(732 + key, map)

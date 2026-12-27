@@ -40,15 +40,52 @@ func equipped(m,hero):
 	return m.held.get(hero.id,hero)
 
 
-func reserve(u,center,right,left,radius,shield,stealth):
+func reserve(u,center,right,left,radius,shield,stealth,heart=0.):
+	heart = maxf(radius,heart)
 	var span = Vector2.ONE*(radius+1.7)
-	occupied.append(Rect2(right-span,span*2.))
+	var crown = .63*heart if heart>radius else 0.
+	var life = Vector2.ONE*(heart+1.7)
+	occupied.append(Rect2(right-life,life*2.).grow_side(SIDE_TOP,crown))
 	if shield: occupied.append(Rect2(left-span,span*2.))
 	if stealth:
 		var label = left+Vector2.UP*(radius+10. if shield else 0.)
 		occupied.append(Rect2(label-Vector2.ONE*11.,Vector2.ONE*22.))
 	occupied.append(Rect2(center-Vector2(11,4),Vector2(22,8)))
-	if u.k==12: anchors[u.id]=[right,radius]
+	if u.k==12: anchors[u.id]=[right,heart+crown]
+
+
+# In dense ranks a fixed offset can land on the next row. Search the
+# neighbouring free space at obstacle edges only after the normal pass.
+func nearby(origin,dims,stride,limit):
+	var best = Rect2()
+	var nearest = INF
+	var xs = [origin.x]
+	var ys = [origin.y]
+	var blocks = []
+	var half = dims*.5
+	for block in occupied:
+		var bounds = block.grow(1.).grow_individual(half.x,half.y,half.x,half.y)
+		if not bounds.grow(stride*1.45).has_point(origin): continue
+		blocks.append(bounds)
+		xs.append(bounds.position.x-.1)
+		xs.append(bounds.end.x+.1)
+		ys.append(bounds.position.y-.1)
+		ys.append(bounds.end.y+.1)
+	for y in ys:
+		if y+half.y>=limit or absf(y-origin.y)>stride*1.45: continue
+		for x in xs:
+			var p = Vector2(x,y)
+			var dist = p.distance_squared_to(origin)
+			if dist>=nearest or absf(x-origin.x)>stride: continue
+			var free = true
+			for b in blocks:
+				if b.has_point(p):
+					free = false
+					break
+			if free:
+				best = Rect2(p-half,dims)
+				nearest = dist
+	return best
 
 
 func placement(id,stride):
@@ -72,7 +109,8 @@ func placement(id,stride):
 			if overlap<least:
 				best=rect
 				least=overlap
-	return best
+	var fallback = nearby(heart-Vector2(0,radius+9.),Vector2(13.,13.),stride,heart.y)
+	return fallback if fallback.has_area() else best
 
 
 func subject(h,pos):

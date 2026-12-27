@@ -7,21 +7,24 @@ const GLASS = Rect2(CENTER - Vector2.ONE * R, Vector2.ONE * R * 2.)
 const STRIP = Rect2(364, 620, 872, 54)
 const SKILL = Vector2(STRIP.position.x - 32., STRIP.position.y + 27.)
 const SKILL_RECT = Rect2(SKILL - Vector2(50, 53), Vector2(103, 102))
-var blood = GradientTexture2D.new()
+var liquids = [
+	life_texture([Color("65f5ff"), Color("10a1ff"), Color("0664d7"), Color("083d8a"), Color("081a49")]),
+	life_texture([Color("ff7540"), Color("ff2935"), Color("ce0839"), Color("880829"), Color("410e27")])
+]
 
 
-func _init():
+static func life_texture(palette):
+	var blood = GradientTexture2D.new()
 	var gradient = Gradient.new()
 	gradient.offsets = PackedFloat32Array([0., .38, .69, .9, 1.])
-	gradient.colors = PackedColorArray([
-		Color("ff7540"), Color("ff2935"), Color("ce0839"), Color("880829"), Color("410e27")
-	])
+	gradient.colors = PackedColorArray(palette)
 	blood.gradient = gradient
 	blood.fill = GradientTexture2D.FILL_RADIAL
 	blood.fill_from = Vector2(.47, .67)
 	blood.fill_to = Vector2(1.08, .67)
 	blood.width = 128
 	blood.height = 128
+	return blood
 
 
 static func contains(p):
@@ -55,32 +58,41 @@ static func socket(h, side):
 		h.draw_line(a, b, Color("fff2b4"), 1.5, true)
 
 
-static func crystal(h, p, size, light, forecast):
-	var axis = Vector2(size, 0)
-	var tip = Vector2(0, 16)
-	var a = p - tip
-	var b = p + axis - tip * .31
-	var c = p + axis + tip * .28
-	var d = p + tip
-	var e = p - axis + tip * .28
-	var f = p - axis - tip * .31
-	var v = p - axis * .26 - tip * .14
-	var rim = PackedVector2Array([a, b, c, d, e, f, a])
-	h.draw_polyline(rim, Metal.INSET, 4., true)
-	var dark = Color("101c36").lerp(Color("142a9c"), light)
-	var mid = Color("253954").lerp(Color("1685ff"), light)
-	var cyan = Color("405372").lerp(Color("38dfff"), light)
-	var shine = Color("536487").lerp(Color("ebffff"), light)
-	facet(h, [f, a, v], [cyan, shine, shine])
-	facet(h, [a, b, v], [shine, mid, cyan])
-	facet(h, [b, c, v], [dark, mid, shine])
-	facet(h, [v, c, d], [mid, dark, cyan])
-	facet(h, [e, v, d], [cyan, dark, shine])
-	facet(h, [f, v, e], [shine, mid, dark])
-	h.draw_polyline(rim, cyan, 1., true)
+# One regular octagon for a crystal, its bevel and the spell artwork mask.
+const CUT = .41421356
+const GEM = [Vector2(-CUT,-1),Vector2(CUT,-1),Vector2(1,-CUT),Vector2(1,CUT),
+	Vector2(CUT,1),Vector2(-CUT,1),Vector2(-1,CUT),Vector2(-1,-CUT)]
+
+
+static func octagon(p,r):
+	var points = PackedVector2Array()
+	for v in GEM: points.append(p+v*r)
+	return points
+
+
+static func outline(h,p,r,ink,width):
+	var loop = octagon(p,r)
+	loop.append(loop[0])
+	h.draw_polyline(loop,ink,width,true)
+
+
+static func crystal(h,p,r,light,forecast):
+	var outer = octagon(p,r)
+	var inner = octagon(p,r*.71)
+	var deep = Color("0d182d").lerp(Color("062576"),light)
+	var blue = Color("243d59").lerp(Color("0c72e0"),light)
+	var cyan = Color("415779").lerp(Color("40eaff"),light)
+	var gleam = Color("698199").lerp(Color("e4ffff"),light)
+	var edge = [gleam,cyan,blue,deep,blue,cyan,blue,cyan]
+	h.draw_colored_polygon(octagon(p,r+1.8),Metal.INSET)
+	for i in 8:
+		var j = (i+1)%8
+		facet(h,[outer[i],outer[j],inner[j],inner[i]],[edge[i],edge[j],blue,cyan if i in [0,7] else deep])
+	facet(h,inner,[blue,blue,deep,deep,blue,blue,deep,blue])
+	outline(h,p,r,cyan,1.)
 	if forecast:
-		h.draw_colored_polygon(rim.slice(0, 6), Color(1., 1., 1., .24))
-		h.draw_polyline(rim, Color(Color.WHITE, .8 + .2 * sin(h.m.tick * 7.)), 2., true)
+		h.draw_colored_polygon(outer,Color(1.,1.,1.,.24))
+		outline(h,p,r,Color(Color.WHITE,.85+.15*sin(h.m.tick*7.)),2.)
 
 
 static func feather(h, p, light):
@@ -117,10 +129,11 @@ static func meter(h, id, value, capacity, forecast = 0):
 		h.draw_texture_rect(h.shadow_map, Rect2(p - Vector2(25, 25), Vector2(50, 50)), false, Color(color, .28 * light + .62 * glow))
 		p.y -= 3. * glow
 		var planned=i<value and i>=value-forecast
-		if (light==0. or light==1.) and not planned and (not energy or pitch*.39>=11.):
-			h.badge_sprite((18 if energy else 20)+int(light),p,1.)
+		var radius = minf(13.,pitch*.4)
+		if (light==0. or light==1.) and not planned:
+			h.badge_sprite((18 if energy else 20)+int(light),p,radius/16. if energy else 1.)
 		elif energy:
-			crystal(h,p,minf(11.,pitch*.39),light,planned)
+			crystal(h,p,radius,light,planned)
 		else:
 			feather(h,p,light)
 		# Keep a nondegenerate facet while fading out at subpixel sizes.
@@ -132,7 +145,7 @@ static func surface(ratio):
 	return R * (1. - 2. * clampf(ratio, 0., 1.))
 
 
-func liquid(h, ratio, shade, phase):
+func liquid(h, ratio, shade, phase, team):
 	if ratio < .001:
 		return
 	ratio = 1. if ratio > .999 else ratio
@@ -156,9 +169,9 @@ func liquid(h, ratio, shade, phase):
 			uv.append(Vector2(.5, .5) + p / (2. * R))
 			wave.append(CENTER + p)
 		wave.append(outline[0])
-	h.draw_polygon(outline, PackedColorArray([shade]), uv, blood if shade == Color.WHITE else null)
+	h.draw_polygon(outline, PackedColorArray([shade]), uv, liquids[team] if shade == Color.WHITE else null)
 	if wave.size():
-		h.draw_polyline(wave, Color("ffc590") if shade == Color.WHITE else shade, 1.65, true)
+		h.draw_polyline(wave, Color("a5f8ff" if team==0 else "ffc590") if shade == Color.WHITE else shade, 1.65, true)
 
 
 func globe(h, team = 0):
@@ -184,28 +197,28 @@ func globe(h, team = 0):
 	h.draw_circle(CENTER, 49., Color("341628"), true, -1., true)
 	h.draw_arc(CENTER, 46., 0., TAU, 96, edge.lerp(flash, pulse), 2., true)
 	h.draw_circle(CENTER, R, Color("170f26"))
-	h.draw_texture_rect(h.shadow_map, GLASS, false, Color("a728476a"))
+	h.draw_texture_rect(h.shadow_map, GLASS, false, Color("164dc86a" if team==0 else "a728476a"))
 	if sample.y > sample.x:
-		liquid(h, sample.y / cap, Color("ffad3c"), phase)
-	liquid(h, sample.x / cap, Color.WHITE, phase)
+		liquid(h, sample.y / cap, Color("ffad3c"), phase, team)
+	liquid(h, sample.x / cap, Color.WHITE, phase, team)
 	if sample.x > sample.y:
 		var y = surface(sample.x / cap)
 		var x = sqrt(maxf(0., R * R - y * y))
 		h.draw_line(CENTER + Vector2(-x, y), CENTER + Vector2(x, y), Color("74ffd2"), 3., true)
 	h.draw_arc(CENTER, 42., 0., TAU, 96, Color("2b081970"), 4., true)
-	h.draw_arc(CENTER, 39., 3.55, 4.74, 28, Color("ffadb565"), 4.5, true)
+	h.draw_arc(CENTER, 39., 3.55, 4.74, 28, Color("97ecff85" if team==0 else "ffadb565"), 4.5, true)
 	h.draw_arc(CENTER, 39., 3.77, 4.27, 20, Color("fffde4eb"), 2.7, true)
-	h.draw_arc(CENTER, 39., .36, 1.34, 20, Color("ff976888"), 2., true)
+	h.draw_arc(CENTER, 39., .36, 1.34, 20, Color("75c5ff88" if team==0 else "ff976888"), 2., true)
 	for side in [-1, 1]:
 		Metal.stud(h, CENTER + Vector2(50 * side, 0), 5., edge)
 	h.jewel(CENTER - Vector2(0, 51), 7., edge)
 	for burst in h.bursts:
 		if burst.unit.id == hero.id:
 			h.draw_chips(burst, GLASS, true, cap, true)
-	# Keep the numerals on top of every impact spark.
-	var p = CENTER + Vector2(0, 3)
-	h.draw_line(p + Vector2(-23, 5), p + Vector2(23, 5), Color("ffd991"), 1.4, true)
-	for info in [[str(current), 33, p, Color.WHITE], [str(cap), 17, p + Vector2(0, 24), Color("fff1ce")]]:
-		var at = info[2] - Vector2(h.bold.get_string_size(info[0], HORIZONTAL_ALIGNMENT_LEFT, -1, info[1]).x * .5, 0)
-		h.draw_string_outline(h.bold, at, info[0], HORIZONTAL_ALIGNMENT_LEFT, -1, info[1], 5, Color("21091c"))
-		h.draw_string(h.bold, at, info[0], HORIZONTAL_ALIGNMENT_LEFT, -1, info[1], info[3])
+	# The current value stays centred as the liquid and hit trail animate.
+	var label = str(current)
+	var size = 37 if label.length() <= 2 else 30
+	var width = h.bold.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x
+	var at = (CENTER + Vector2(-width*.5,size*.35)).round()
+	h.draw_string_outline(h.bold,at,label,HORIZONTAL_ALIGNMENT_LEFT,-1,size,5,Color("101227"))
+	h.draw_string(h.bold,at,label,HORIZONTAL_ALIGNMENT_LEFT,-1,size,Color.WHITE)

@@ -22,11 +22,11 @@ func cycles():
 				control.reset(0, 1, number, size, 1, [], false, [], [], starter)
 				var forecast = []
 				var previous = []
-				for round_no in range(1,8):
+				for round_no in range(1,9):
 					check(g.side == starter and g.turn == 2*round_no-1, "one update per round")
-					if round_no == 1:
+					if round_no < 3:
 						check(g.grass.is_empty() and g.sprouts.is_empty(), "no opening grass")
-					elif round_no % 2 == 0:
+					elif round_no % 2 == 1:
 						forecast = g.sprouts.duplicate()
 						layouts[hash(forecast)] = true
 						check(forecast.size() == [6,4,2][size] and previous == g.grass, "forecast count")
@@ -34,6 +34,7 @@ func cycles():
 							check(g.inside(z) and z not in g.obstacles and (80-z) in forecast and z not in previous and int(z/9)!=4, "symmetric clear sides")
 					else:
 						check(g.grass == forecast and g.sprouts.is_empty(), "forecast became cover")
+						check(g.forest_message == ("方境开始长草了" if round_no==4 else "草丛换位"),"growth or rotation")
 						previous = g.grass.duplicate()
 					var copy = g.preview_copy()
 					for t in 2:
@@ -56,8 +57,7 @@ func concealment():
 		for race in 8:
 			var g = Battle.new()
 			g.reset(0, 1, 93, 1, 0, [], false, [race,race], [], side)
-			g.act("end")
-			g.act("end")
+			for step in 4: g.act("end")
 			var u = g.heroes[side]
 			var enemy = g.heroes[1-side]
 			var tile = g.sprouts[0]

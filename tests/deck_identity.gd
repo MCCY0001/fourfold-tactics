@@ -17,6 +17,7 @@ static func load_lists():
 func _init():
 	var rows = load_lists()
 	var seen = []
+	var game = preload("res://src/core/battle.gd").new()
 	var included = {}
 	var original = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/league_v4.json"))
 	check(rows.size()==24 and original.samples.size()==64, "24 routes and 64 design samples")
@@ -40,11 +41,27 @@ func _init():
 			check(row.payoff.size()>=4 and row.pics.size()==3 and row.pics.all(func(k):return k in cards), [row.id,"examples"])
 			check(not row.start.is_empty() and not row.goal.is_empty() and not row.cost.is_empty(), "play guide")
 			seen.append(counts)
-			var trial = D.preset(idx,r,true)
-			check(trial.counts==counts and trial.pics==row.pics and trial.start==row.start,row.id+" sync")
+			var preset = D.preset(idx,r)
+			check(preset.counts==counts and preset.pics==row.pics and preset.start==row.start,row.id+" current preset")
+			check(preset.name==original.presets[idx].name,row.id+" stable name")
+			check(preset==D.DECKS[idx] and preset.tag==row.tag and preset.goal==row.goal,row.id+" preview")
 			var previous = original.presets[idx].cards.map(func(k):return int(k))
-			check(D.LIST.all(func(k):return previous.count(k)==D.DECKS[idx].counts[k]), "original "+row.id)
-			check(D.DECKS[idx].pics.all(func(k):return k in previous),row.id+" base examples")
+			check(D.LIST.any(func(k):return previous.count(k)!=counts[k]),row.id+" updated")
+			var profile = preload("res://src/app/profile.gd").new()
+			profile.hero = r
+			check(profile.get_deck(idx)==preset, row.id+" existing slot")
+			for first in 2:
+				check(game.reset(idx,idx,802+i,1,0,[],false,[r,r],[],first),row.id+" preset battle")
+				for seat in 2:
+					var actual = game.players[seat].hand+game.players[seat].pile
+					check(actual.count(D.CRYSTAL)==int(seat!=first),[row.id,seat,"crystal"])
+					actual.erase(D.CRYSTAL)
+					check(actual.size()==D.DECK_SIZE and D.LIST.all(func(k):return actual.count(k)==counts[k]),[row.id,seat,"dealt"])
+			var copy = profile.make_deck(preset.name,counts)
+			check(copy.counts==counts, row.id+" copied")
+			profile.decks.append(copy)
+			copy.counts[cards[0]]-=1
+			check(profile.get_deck(D.PRESETS).counts!=D.DECKS[idx].counts and D.DECKS[idx].counts==counts, row.id+" copy independent")
 	for j in 4:
 		var cards = original.presets[j].cards.map(func(k): return int(k))
 		check(D.LIST.all(func(k): return cards.count(k)==D.DECKS[j].counts[k]), "neutral list "+str(j))

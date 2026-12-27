@@ -106,13 +106,14 @@ func rebuild():
 	model = artist.actor(u)
 	pivot.add_child(model)
 	figure = model.get_meta("sculpt")
-	k = Models.ExpansionArt.body(k)
+	k = Models.ExpansionArt.body(u.k)
 	var arm = Models.ExpansionArt.gear(gear) if actor < 8 else Motion.ARMAMENT.get(k, -1)
-	var style = Motion.family(k, arm)
-	var beats = Motion.timing(style, arm)
+	if u.phantom: arm = -1
+	var style = Motion.style_for(u.k, k, arm)
+	var beats = Motion.timing(style, arm if u.k not in Motion.STYLES else -1)
 	film = {"body": body, "k": k, "style": style, "weapon": arm, "travel": .21, "dir": Vector3.RIGHT,
 		"release": beats.x, "len": beats.x + beats.y, "aim": .51, "landing": .36}
-	if k == 32:
+	if style == "siege":
 		film.len = .55
 	if mode in [1, 5]:
 		Gait.prepare(film, [Vector3.RIGHT * (-1.18 if mode == 5 else 1.18)])
@@ -136,7 +137,7 @@ func sample():
 			displacement = stage.basis * body.position
 			body.position.x = 0.
 		2:
-			if film.k == 32:
+			if film.style == "siege":
 				Devices.fire(model, film, at * film.len)
 			else:
 				Motion.animate(artist, film, at * film.len)
@@ -188,14 +189,18 @@ func button(id, text, x, y, w, active = false):
 	label(text, x, y + 32, 21, Color("121e32") if active else PALE, w)
 
 
+func reviewed_card():
+	return figure.variant if figure.variant >= 0 else figure.rig_id
+
+
 func paint():
 	buttons.clear()
 	if close_up or zoom > 1.08:
 		panel.draw_texture_rect(fade, Rect2(0, 622, 1600, 278), false)
 	var hero = actor < 8
-	var k = figure.rig_id
+	var k = reviewed_card()
 	var title = Heroes.ALL[actor].name if hero else ("幻魂" if k == 88 else Cards.CARDS[k].n)
-	var subtitle = Heroes.ALL[actor].race + "   /   " + Heroes.ALL[actor].role if hero else "战场单位"
+	var subtitle = Heroes.ALL[actor].race + "   /   " + Heroes.ALL[actor].role if hero else ""
 	label("方 境 战 纪", 56, 61, 26, GOLD)
 	label("角色与动作", 56, 100, 20, MUTED)
 	label("%02d   /   %02d" % [actor+1,9+Cards.ARMY.size()], 1348, 62, 21, MUTED, 190)

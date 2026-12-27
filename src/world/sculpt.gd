@@ -149,7 +149,16 @@ func dress(u):
 		race = TROOPS[rig_id][0]
 		weapon = TROOPS[rig_id][1]
 	basis = AXES * Basis.from_scale(BUILD.get(variant if variant >= 0 else rig_id, Vector3.ONE)) * SCALE
+	# Mirror the throwing stance so the casting arm stays on the near
+	# shoulder for both armies instead of vanishing behind the hood.
+	if variant in [93,150]:
+		basis.x = -basis.x
 	wardrobe(id, slots, look)
+	if variant == 148:
+		rider_draw(0., 0., -1.)
+	if variant in BOW_SUBSTITUTES or variant == 107:
+		# Never bind the parent rig’s string, quiver or hammer to a different prop.
+		weapon = variant
 	if race < 0:
 		return
 	var parts = library(id)
@@ -157,7 +166,7 @@ func dress(u):
 		attach("upper" + s, parts["body.upper"])
 		attach("lower" + s, parts["body.lower"])
 		var open = s == "-1" and race == 7 and weapon == 40
-		var grasp = weapon >= 0 and (s == "1" or weapon in HEAVY or weapon in TWIN or weapon == 20 or joints.has("tool"))
+		var grasp = weapon >= 0 and (s == "1" or weapon in HEAVY or weapon in TWIN or weapon in [20, 107] or joints.has("tool"))
 		relaxed[int(s)] = not (grasp or open or joints.has("shield") or rig_id == 66)
 		var hand = "relaxed" if relaxed[int(s)] else "closed"
 		if open:
@@ -166,9 +175,6 @@ func dress(u):
 			hand = "fist"
 		attach("palm" + s, parts["body." + hand])
 	equip()
-	if variant in BOW_SUBSTITUTES:
-		for label in ["ammo", "string1", "string-1"]:
-			joints[label].hide()
 	bind_pose()
 	idle(0., false)
 
@@ -332,11 +338,19 @@ func bind_pose():
 			right = Vector3(span + 13, 139, 61)
 			roll = .17
 			tilt = -.23
+	if variant in BOW_SUBSTITUTES or variant == 107:
+		right = Vector3(span + 20, 131, 71)
+		yaw = -.13
+		roll = -.27 if variant == 93 else 0.
+		tilt = -.14 if variant == 93 else -.12
 	if race == 7 and weapon == 40:
 		left = Vector3(-span - 42, 135, 47)
 		left_basis = Basis.IDENTITY
 	rest = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, roll) * Basis(Vector3.RIGHT, tilt), right)
 	free = Transform3D(left_basis, left)
+	if variant == 107:
+		rest.origin.x = 23.
+		free = rest.translated_local(Vector3(-27.,-4.,39.))
 	if relaxed[1]:
 		rest = hanging(1)
 	if relaxed[-1]:
@@ -517,6 +531,9 @@ func run_grip(a, phase, weight):
 			var mass = 1. if weapon == 34 else .76
 			offset = Vector3(2 * swing, 10 + 7 * mass + 4 * beat, -5 + 5 * swing)
 			angles = Vector3(.14 - .09 * mass + .06 * beat, -.095 * lag, -.19 * mass + .058 * swing)
+		93, 107, 145, 146, 150:
+			offset = Vector3(4 * lag, 5 * beat, 11 * swing)
+			angles = Vector3(.14 * swing, -.08, -.06 * lag)
 		43, 45:
 			offset = Vector3(6, 6 + 4 * beat, 4 + 11 * swing)
 			angles = Vector3((-.34 if weapon == 45 else .4) + .09 * lag, .07 * swing, -.06)
@@ -703,6 +720,8 @@ func set_hands(a, b, draw = 0., after = -1., aim = 0.):
 		joints.shield.transform = b.translated_local(Vector3.BACK * 14.)
 	if joints.has("tool"):
 		joints.tool.transform = b
+	if variant == 93:
+		joints.spares.position = shoulder_shift
 	var release = Vector3.ZERO
 	if weapon in BOW or weapon == 20:
 		var crossbow = weapon == 20
@@ -737,6 +756,13 @@ func set_hands(a, b, draw = 0., after = -1., aim = 0.):
 
 # Model-space emitter on the fitted weapon, shared with blade trajectory sampling.
 func weapon_tip():
+	match variant:
+		93: return Vector3.UP * 193.
+		145: return Vector3(0.,48.,18.)
+		146: return Vector3(0.,12.,123.)
+		148: return Vector3.ZERO
+		107: return Vector3(0.,21.,112.)
+		150: return Vector3.DOWN * 46.
 	match rig_id:
 		6: return Vector3(-63, 287, 236)
 		30: return Vector3(56, 130, 0)
@@ -835,7 +861,69 @@ func pole_motion(wind, cut, follow):
 	return Transform3D(rest.basis.slerp(axis, weight), rest.origin.lerp(point, weight) - Vector3.BACK * 17. * follow)
 
 
+# Mounted archer. Endpoints live in rider space, independent of the horse's yaw.
+func rider_draw(face, draw, after):
+	var grip = Vector3(-63.,209.,39.).lerp(Vector3(-32.,239.,100.),face)
+	var bow = Transform3D(Basis(Vector3.UP, .19 * (1.-face)), grip)
+	joints.grip.transform = bow
+	var snap = sin(maxf(0.,after) * PI * 4.) * exp(-maxf(0.,after) * 7.)
+	var nock = bow * Vector3(0.,0.,-61. - 43. * draw + 16. * snap)
+	for s in [-1,1]:
+		var socket = Vector3(32.*s,224,2)
+		var palm = grip if s < 0 else Vector3(63,209,39).lerp(nock if after < 0. else Vector3(23.,239.,-14.),face)
+		link("riderArm"+str(s),socket,palm,1.)
+		joints["riderHand"+str(s)].position = palm
+		link("riderCord"+str(s),bow * Vector3(0.,107.*s,-46.),nock,1.)
+	joints.riderAmmo.transform = Transform3D(bow.basis,nock)
+	joints.riderAmmo.visible = after < 0.
+	return to_global(nock + bow.basis.z * 93.) if is_inside_tree() else Vector3.ZERO
+
+
+# Move the actual prop from a hand socket to its flight path. The return
+# motion is sampled absolutely, including when a frame skips the release.
+func ranged_pose(a, b, wind, cut, face, after):
+	var back = smoothstep(.05, .46, after)
+	var recover_hand = smoothstep(.52, 1., after)
+	var thrown = variant in [93,150]
+	if thrown:
+		var load_arm = Transform3D(Basis(Vector3.RIGHT,1.25),Vector3(60.,265.,-63.))
+		var extend = Transform3D(Basis(Vector3.RIGHT,1.38),Vector3(41.,206.,103.))
+		var swing = clampf(wind + cut, 0., 1.)
+		a = rest.interpolate_with(load_arm.interpolate_with(extend, cut/maxf(.001,swing)),swing)
+		if after >= 0.:
+			var follow = Transform3D(Basis(Vector3.RIGHT,2.12),Vector3(13.,126.,83.))
+			var take = Transform3D(Basis(Vector3.BACK,-.33),Vector3(77.,206.,-48.))
+			a = extend.interpolate_with(follow,smoothstep(0.,.29,after))
+			a = a.interpolate_with(take,smoothstep(.29,.65,after))
+			a = a.interpolate_with(rest,smoothstep(.65,1.,after))
+		b = free.translated(Vector3(-8.,76.,81.)*wind + Vector3(-18.,34.,-42.)*cut)
+		joints.grip.visible = after < 0. or after >= .65
+		joints.grip.get_child(0).scale = Vector3.ONE * (smoothstep(.64,.78,after) if after >= .65 else 1.)
+	elif variant == 145:
+		a.origin = rest.origin + Vector3(7., -19., -21.)*wind + Vector3(-23.,63.,39.)*cut
+		a.basis = rest.basis.slerp(Basis(Vector3.BACK,-.55),face)
+		joints.grip.visible = after < 0. or after >= .84
+		joints.grip.get_child(0).position = Vector3.UP * (1.-smoothstep(.84,1.,after))*85. if after >= .84 else Vector3.ZERO
+	elif variant == 146:
+		a = rest.interpolate_with(Transform3D(Basis.IDENTITY, Vector3(24.,213.,68.)),face)
+		b = free.translated(Vector3(-25.,84.,65.)*face)
+	else:
+		a = rest.interpolate_with(Transform3D(Basis(Vector3.RIGHT,-.17*back*(1.-recover_hand)), Vector3(18.,151.,64.-24.*back)),face)
+		b = a.translated_local(Vector3(-27.,-4.,39.))
+	hitting = true
+	breathe(Vector3(9.*wind-9.*cut, 4.*wind-5.*cut, 12.*cut-8.*wind))
+	head_pose(.09 * cut,.23*wind-.12*cut)
+	emote(0.,wind,cut)
+	set_hands(a,b)
+	var offset = Vector3.ZERO
+	if variant == 107: offset = Vector3(0,21,112)
+	if variant == 146: offset = Vector3(0,140,70)
+	return to_global(a * offset)
+
+
 func action(rot, wrist, wind, cut, settle, draw, after, face, sample):
+	if variant == 148:
+		return rider_draw(face, draw, after)
 	if rig_id == 6:
 		if not joints.has("grip"):
 			var height = {90:78,96:146,149:125,151:118,152:189}.get(variant,155)
@@ -869,6 +957,8 @@ func action(rot, wrist, wind, cut, settle, draw, after, face, sample):
 	var reach = AXES.transposed() * wrist / SCALE
 	var a = Transform3D(delta * rest.basis, rest.origin + reach)
 	var b = free
+	if variant in BOW_SUBSTITUTES or variant == 107:
+		return ranged_pose(a, b, wind, cut, face, after)
 	var follow = smoothstep(.0, .32, after) * (1. - smoothstep(.32, 1., after))
 	if weapon in POLES:
 		a = pole_motion(wind, cut, follow)
@@ -1033,7 +1123,14 @@ func cast(u, spell = true, self_target = false, lead = 0.):
 
 
 func recover():
-	if race < 0:
+	if variant == 148:
+		rider_draw(0.,0.,-1.)
+	elif variant in [93,145,150]:
+		joints.grip.show()
+		joints.grip.get_child(0).transform = Transform3D.IDENTITY
+	elif variant in [91,109,111,130]:
+		joints.arm.transform = Transform3D.IDENTITY
+	if race < 0 and variant != 148:
 		for label in joints:
 			if label in ["grip", "hand-1", "piston-1", "skull"] or label.begins_with("wing"):
 				joints[label].transform = Transform3D.IDENTITY

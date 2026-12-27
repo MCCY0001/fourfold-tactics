@@ -65,25 +65,37 @@ export function expansion({pack,variants,rack,actor,special,weapon,role,part,
    else feather([s*30,300,-14],[s*50,229,-56],18,ivory)
    pipe([[s*26,183,0],[s*66,154,10],[s*69,102,0]],[25,23,16],hide)
    block([s*69,99,3],31,24,43,iron,5)
+   if(!orc){
+    part('body.riderArm'+s)
+    rod(O,[0,1,0],13,suit)
+    part('body.riderHand'+s)
+    sphere(O,14,15,16,skin)
+    part('body.carry')
+    continue
+   }
    const hand=[s*63,209,39]
    rod([s*32,224,2],hand,15,suit)
    sphere(hand,14,15,16,skin)
    if(s>0)pipe([hand,[46,159,90],[31,149,150]],3,oak)
   }
   part('body.grip')
-  at([-63,209,39],()=>{
+  at(orc?[-63,209,39]:O,()=>{
    if(orc){
     haft(-99,109,hide);spike([0,102,0],[0,163,5],17,silver)
     for(let j=-2;j<=2;j++)ring([j*6,-31,0],38,3,'ceaa7a',90)
    }else{
     for(const s of ss){
      pipe([O,[0,51*s,8],[0,88*s,-13],[0,107*s,-46]],[7,6,5,2],oak)
-     rod([0,107*s,-46],[0,0,-61],1.8,ivory)
+     part('body.riderCord'+s)
+     rod(O,[0,1,0],1.8,ivory)
+     part('body.grip')
     }
-    rod([0,0,-61],[0,0,108],3,hide)
-    spike([0,0,103],[0,0,132],8,silver)
+    part('body.riderAmmo')
+    rod(O,[0,0,167],3,hide)
+    spike([0,0,164],[0,0,193],8,silver)
+    for(const s of ss)feather([0,0,12],[0,9*s,0],4,ivory)
    }
-  },0,orc?23:14,orc?36:-4)
+  },0,orc?23:0,orc?36:0)
  }
  // Keep the four foot sockets, but author each spine, skull, muzzle and tail separately.
  function wild(k){
@@ -513,7 +525,8 @@ export function expansion({pack,variants,rack,actor,special,weapon,role,part,
    for(const s of ss)block([-126+s*29,64,119],10,91,106,bronze,4)
    return
   }
-  actor(r,b)
+  // The quiver is normally baked into the torso. Only actual archers carry it.
+  actor(r,b,[93,145,146,150].includes(k))
   const y=specs[r][2]
   const cap=(c,height=48)=>{
    part('body.skull')
@@ -542,10 +555,15 @@ export function expansion({pack,variants,rack,actor,special,weapon,role,part,
     part('body.skull');lamp([0,y+42,43],'ffe678/e');break
    case 93:
     lance(silver,131)
-    part('body.torso')
-    for(let j=0;j<3;j++){
-     const p=[24+j*19,251-j*7,-50]
-     rod([-21,52,-49],p,4,oak);spike(p,add(p,[11,41,0]),10,steel)
+    part('body.spares')
+    // Crossed leather sling with two broad, forked spearheads.
+    for(const j of [-1,1]){
+     const p=[55+j*22,251-j*9,-63]
+     rod([-26,42,-55],p,5,oak)
+     spike(p,add(p,[15,48,0]),12,silver)
+     rod(p,add(p,[-4,-11,0]),8,gold)
+     pipe([p,add(p,[6,-14,-5]),add(p,[18,-21,-7])],[6,7,1],red)
+     rod([j*22-13,104,-54],[33+j*13,199,-65],9,hide)
     }
     break
    case 94:
@@ -562,7 +580,7 @@ export function expansion({pack,variants,rack,actor,special,weapon,role,part,
    case 95: break
    case 98: break
    case 107:
-    grip()
+    drop('body.tool');grip()
     for(const [a,z,w,c] of [[-54,91,27,bronze],[-28,-16,31,iron],[48,63,31,iron],[87,110,34,gold],[110,112,25,black]])
      rod([0,21,a],[0,21,z],w,c,12)
     satchel(red);break

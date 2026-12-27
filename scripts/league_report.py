@@ -11,7 +11,7 @@ RACES = dict(zip(IDS, ["人族","矮人族","精灵族","恶魔族","兽人族",
 ROUTES = [u+lane for u in IDS for lane in "ABC"]
 src=(ROOT/"data/cards.gd").read_text()
 deck_ids=json.loads(src.split("const ROUTES = ")[1].splitlines()[0])
-decks=json.JSONDecoder().raw_decode(src.split("const DECKS = ")[1])[0]
+decks=json.JSONDecoder().raw_decode(src.split("const DECK_SLOTS = ")[1])[0]
 cards=json.JSONDecoder().raw_decode(src.split("const CARDS = ")[1])[0]
 names={k:decks[deck_ids[n//3][n%3]]["name"] for n,k in enumerate(ROUTES)}
 groups={

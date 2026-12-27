@@ -27,9 +27,6 @@ const OPPONENT_BANNER = 2.26
 const ENTER = .56
 const LEAVE = .62
 var started = -10.
-const REALM_DURATION = 1.92
-var realm_at = -10.
-var realm_label = ""
 var speed = 1.
 var first = 0
 var count = 0
@@ -37,7 +34,6 @@ var changes = {}
 
 
 func start_turn(m, previous_size):
-	realm_label = ""
 	started = m.tick
 	speed = .46 if m.haste else 1.
 	first = previous_size
@@ -54,25 +50,7 @@ func start_turn(m, previous_size):
 		update_resources(m, {})
 
 
-# Show the event after the usual handover, including overflow and fatigue.
-func queue_realm(m, delay_time):
-	realm_label = m.g.forest_message if m.g.terrain == m.g.FOREST else m.g.realm.message
-	if realm_label.is_empty():
-		return delay_time
-	realm_at = m.tick + delay_time
-	return delay_time + REALM_DURATION * speed
-
-
-func realm_pending(m):
-	return not realm_label.is_empty() and m.tick < realm_at + REALM_DURATION * speed
-
-
-func realm_active(m):
-	return realm_pending(m) and m.tick >= realm_at
-
-
 func settle():
-	realm_label = ""
 	# Dismiss the pop without rearming the warning for this turn.
 	empty_at = -10.
 	started = -10.
@@ -340,20 +318,17 @@ func draw_burn(h, k, own, age):
 
 
 func banner_title(m):
-	if m.g.winner < 0 and realm_active(m):
-		return realm_label
 	var age = (m.tick - started) / speed
 	var own = m.g.side == 0
 	if m.g.winner >= 0 or age < 0 or age >= (PLAYER_BANNER if own else OPPONENT_BANNER):
 		return ""
-	return "你的回合" if own else "对方回合"
+	return m.g.action_label()
 
 
 func draw_banner(h):
 	var m = h.m
 	var title = banner_title(m)
-	var is_realm = realm_active(m)
-	if title.is_empty() or (not is_realm and fatigue > 0 and empty_turn == m.g.turn):
+	if title.is_empty() or (fatigue > 0 and empty_turn == m.g.turn):
 		return
 	var own = m.g.side == 0
 	var color = h.BLUE if own else h.RED
@@ -361,12 +336,6 @@ func draw_banner(h):
 	var panel = Color("0c203e") if own else Color("491428")
 	var duration = PLAYER_BANNER if own else OPPONENT_BANNER
 	var age = (m.tick - started) / speed
-	if is_realm:
-		duration = REALM_DURATION
-		age = (m.tick - realm_at) / speed
-		color = Color(m.g.Realm.COLORS[m.g.terrain])
-		panel = color.darkened(.78)
-		ribbon = color.darkened(.61)
 	var enter = smoothstep(0., ENTER, age)
 	var leave = smoothstep(duration - LEAVE, duration, age)
 	var alpha = enter * (1. - leave)
@@ -387,17 +356,18 @@ func draw_banner(h):
 			var at = d*Vector2(220.+t*177.,61.+t*78.)
 			h.jewel(at,1.8+3.1*t,Color(color if i%2 else h.GOLD,sin(PI*t)*alpha))
 	for side in [-1, 1]:
+		if spread < .005: continue
 		var wing = PackedVector2Array()
 		for v in [
 			Vector2(190, -33),
 			Vector2(323, -33),
 			Vector2(283, 0),
 			Vector2(323, 33),
-			Vector2(190, 33),
-			Vector2(190, -33)
+			Vector2(190, 33)
 		]:
 			wing.append(Vector2((190.+(v.x-190.)*spread) * side, v.y))
 		h.draw_colored_polygon(wing, Color(ribbon, alpha))
+		wing.append(wing[0])
 		h.draw_polyline(wing, edge, 2., true)
 		for j in 3:
 			var root = Vector2(side*201, -21.+j*22.)
@@ -445,17 +415,7 @@ func draw_banner(h):
 		h.jewel(p,8.,bright)
 		var glide = smoothstep(.33,1.46,age)
 		h.jewel(Vector2(side*(184.-glide*151.),-51.),5.,bright)
-		if not is_realm:
-			h.draw_line(Vector2(side*49.,33),Vector2(side*103.,33),edge,1.3,true)
-	var font_size = 34 if is_realm else 47
-	h.mid(title, -180, 13, 360, font_size, Color(Metal.INSET,alpha))
-	h.mid(title, -180, 10, 360, font_size, bright)
-	var detail = "第 %d 回合" % m.g.players[m.g.side].round
-	if is_realm:
-		detail = m.g.Realm.NOTES[m.g.terrain]
-		if not m.g.sprouts.is_empty():
-			detail = "下轮长草 · 可提前占位"
-		elif not m.g.realm.forecast.is_empty():
-			detail = "下轮 · " + m.g.Realm.SHORT[m.g.terrain]
-	h.mid(detail, -150, 39, 300, 19, edge)
+	var font_size = 37 if m.g.round_number()<10 else 34
+	h.mid(title,-132,16,264,font_size,Color(Metal.INSET,alpha))
+	h.mid(title,-132,13,264,font_size,bright)
 	h.draw_set_transform(Vector2.ZERO)

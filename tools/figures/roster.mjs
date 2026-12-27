@@ -733,8 +733,8 @@ function arms(r,k=0){
  pipe([[w-5,-2,-3],[w+5,6,0],[w+6,17,6]],[6,6,3],c)
  if(r===7){sphere([0,44,6],10,13,10,'d177ff/e');for(let i=0;i<4;i++)at([0,44,6],()=>spike(O,[0,23,0],5,'ffdaff/e',4),0,i*90)}
 }
-function actor(r,k=0){
- if(k)return infantry(k,r,{head,body,arms,crown,ring,sphere,leaf,feather,brooch,spike,horn,tint,specs,scale,pieces})
+function actor(r,k=0,replaceBow=false){
+ if(k)return infantry(k,r,{replaceBow,head,body,arms,crown,ring,sphere,leaf,feather,brooch,spike,horn,tint,specs,scale,pieces})
  if(!k&&r===0){
   clone('body.skull',p=>p.group.startsWith('01')&&p.name.startsWith('Hair'))
   part('body.skull')

@@ -13,7 +13,8 @@ const TROOPS = {
 	6: "94d6ff", 7: "ffdb82", 8: "82edff", 28: "68d5ff", 30: "ff9b32",
 	32: "ffb051", 47: "edac61", 50: "ff8a42", 55: "a4ff58", 58: "e697ff",
 	60: "ff4d24", 61: "db3b88", 66: "cbec65", 67: "ff6032", 73: "ffafa5",
-	78: "9beeff", 80: "69dfff", 82: "5babff", 84: "ffe683", 87: "c779ff"
+	78: "9beeff", 80: "69dfff", 82: "5babff", 84: "ffe683", 87: "c779ff",
+	93: "fff0bc", 102: "ffcb56", 107: "ff8429", 108: "ffa634", 145: "ffd99a", 146: "67ebfa", 150: "bed4ee"
 }
 
 
@@ -39,6 +40,8 @@ static func windup(h, f, elapsed):
 	var figure = mesh.get_meta("sculpt", null) if mesh.has_meta("sculpt") else null
 	var ends = []
 	if figure and figure.joints.has("grip"):
+		if not figure.joints.grip.visible:
+			return
 		var tip = figure.weapon_tip()
 		ends.append(figure.joints.grip.to_global(tip))
 		if figure.joints.has("second"):
@@ -49,6 +52,13 @@ static func windup(h, f, elapsed):
 		ends.append(f.muzzle)
 	else:
 		ends.append(mesh.global_position + f.dir * .33 + Vector3.UP * .52)
+	if f.style=="throw":
+		# Glint once on the metal edge. Keep the silhouette clear during release.
+		var glint = sin(PI * aim)
+		for end in ends:
+			var point = h.m.cam.unproject_position(end)
+			mote(h,point,f.tint,3.1,glint*.8)
+		return
 	var size = 1.45 if f.style == "cast" else 1.
 	for end in ends:
 		var pos = h.m.cam.unproject_position(end)
@@ -66,6 +76,8 @@ static func projectile(h, f, progress):
 	if progress <= 0. or progress >= 1.:
 		return
 	# Sample the same parabola as the projectile, independent of render FPS.
+	# Spells share this path but carry no physical ammunition type.
+	var strength = .44 if f.get("type",-1) in [5,6,7] else 1.
 	var previous
 	for j in 12:
 		var t = progress - j * .038
@@ -73,7 +85,7 @@ static func projectile(h, f, progress):
 			break
 		var world = f.start.lerp(f.end, t) + Vector3.UP * 4. * f.arc * t * (1. - t)
 		var pos = h.m.cam.unproject_position(world)
-		var power = 1. - j / 12.
+		var power = (1. - j / 12.) * strength
 		if j > 0:
 			h.draw_line(previous, pos, Color(f.tint, power * .77), 4. * power, true)
 		var shift = Vector2.from_angle(j * 2.4 + progress) * j * 1.24

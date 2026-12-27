@@ -125,14 +125,14 @@ func menu():
 		"decks":
 			collection()
 		"opponents":
-			title_bar("选择电脑对手", "随机对战时，80% 使用本族牌组，20% 使用基础预设。点选牌组可固定对手。")
+			title_bar("电脑对手")
 			btn("enemy0", Rect2(572, 201, 456, 49), "随机英雄与牌组", m.opponent < 0)
 			for j in D.PRESETS:
 				var owner = "基础" if j < 4 else H.ALL[D.deck_race(j)].race
 				btn(
 					"enemy" + str(j + 1),
 					Rect2(118 + j % 4 * 345, 263 + int(j / 4) * 77, 322, 69),
-					owner + "   ·   " + DECKS[j].name,
+					owner + "   ·   " + D.DECKS[j].name,
 					j == m.opponent,
 					true,
 					21
@@ -304,13 +304,12 @@ func diamond(pt, r, c):
 	)
 
 
-func title_bar(s, caption):
+func title_bar(s):
 	btn("prev", Rect2(55, 49, 152, 56), "‹   返回")
-	mid(s, 225, 89, 1150, 46, GOLD, true)
-	mid(caption, 110, 144, 1380, 21, CREAM)
+	mid(s, 225, 110, 1150, 46, GOLD, true)
 	Metal.trim_line(self, 174, 85, 1430, EDGE)
 	for sign0 in [-1, 1]:
-		var p = Vector2(800 + sign0 * (s.length() * 22 + 40), 72)
+		var p = Vector2(800 + sign0 * (s.length() * 22 + 40), 94)
 		jewel(p, 11., Metal.TEAL)
 		draw_line(p + Vector2(sign0 * 17, 0), p + Vector2(sign0 * 103, 0), EDGE, 2.)
 
@@ -338,7 +337,7 @@ func choice_frame(id, r, selected):
 
 
 func realm_picker():
-	title_bar("选择方境", "全种族通用  ·  第 2 轮预告，第 3 轮生效  ·  " + MAPS[m.layout] + "    ·    浅色方块为障碍")
+	title_bar("方境")
 	var notes = g.Realm.SHORT
 	for j in g.THEMES.size() + 1:
 		var theme = j - 1
@@ -347,8 +346,7 @@ func realm_picker():
 		var selected = theme == m.realm_choice
 		choice_frame("realm_" + str(theme), r, selected)
 		if theme < 0:
-			mid("随机方境", p.x, p.y+81, r.size.x, 34, GOLD, true)
-			mid("八境轮换  ·  每轮不重复", p.x, p.y+124, r.size.x, 21, CREAM)
+			mid("随机方境", p.x, p.y+100, r.size.x, 34, GOLD, true)
 		else:
 			var race = g.THEME_ART[theme]
 			var ink = Color(H.ALL[race].hue)
@@ -381,9 +379,8 @@ func setup():
 		choice_frame("game" + str(i), Rect2(x, 106, 468, 120), selected)
 		art([0, 6, 56][i], Rect2(x + 8, 114, 138, 104))
 		wash(Rect2(x + 90, 114, 56, 104), Color("0c1b2c00"), Color("154354" if selected else "0c1b2c"))
-		txt(g.MODES[i], x + 156, 149, 29, GOLD if selected else CREAM)
-		txt(["自选方境、尺寸与对手", "随机方境 · 固定 7 × 5", "连战三关，每关回满生命"][i], x + 156, 181, 18, CREAM)
-		txt("生命 %d    ·    初始能量 %d" % [C[12].hp, 1], x + 156, 207, 16, MUTED)
+		txt(g.MODES[i], x + 156, 157, 29, GOLD if selected else CREAM)
+		txt(["自由选择", "随机方境 · 7 × 5", "三连战 · 每关回满"][i], x + 156, 192, 18, CREAM)
 		if selected:
 			jewel(Vector2(x + 433, 138), 12, GOLD)
 
@@ -398,6 +395,7 @@ func setup():
 	draw_rect(Rect2(76, 654, 318, 79), Color("071122bd"))
 	txt(spec.name, 93, 635, 32, CREAM)
 	skill_art(race, Vector2(211, 625), 21.)
+	cost_badge(H.COST,Vector2(229,606),10.5)
 	txt(spec.skill, 243, 635, 21, GOLD)
 	paragraph(spec.desc, 93, 682, 284, 17, CREAM, 2)
 	for i in 8:
@@ -409,8 +407,7 @@ func setup():
 
 	var picks = ready_decks()
 	txt("出战牌组", 696, 284, 25, GOLD)
-	btn("trial_routes", Rect2(853, 243, 246, 55), "新版配方  ·  已开启" if m.profile.trial_routes else "试用新版职业配方", m.profile.trial_routes, true, 21)
-	Metal.trim_line(self, 275, 1119, 405 if picks.size() <= 6 else 195, EDGE)
+	Metal.trim_line(self, 275, 825, 699 if picks.size() <= 6 else 480, EDGE)
 	if picks.size() > 6:
 		btn("earlier", Rect2(1331, 247, 56, 46), "‹", false, page_start > 0, 28)
 		mid("%d / %d" % [int(page_start / 6) + 1, ceili(picks.size() / 6.)], 1387, 278, 81, 19)
@@ -423,10 +420,7 @@ func setup():
 		var selected = m.deck == i
 		choice_frame("pick" + str(i), Rect2(x, y, 407, 91), selected)
 		art(item.pics[0], Rect2(x + 8, y + 7, 82, 77))
-		txt(item.name, x + 107, y + 40, 20 if item.name.length() > 10 else 23, GOLD if selected else CREAM, 262)
-		var kind = "自组" if i >= D.PRESETS else ("基础" if i < 4 else spec.race)
-		var plan = item.tag if i>=4 and i<D.PRESETS else kind + "   ·   " + item.kind
-		txt(plan, x + 107, y + 70, 19, BLUE if selected else MUTED, 264)
+		txt(item.name, x + 107, y + 54, 20 if item.name.length() > 10 else 23, GOLD if selected else CREAM, 262)
 		if selected:
 			jewel(Vector2(x + 381, y + 46), 11, GOLD)
 	var d = m.profile.get_deck(m.deck)
@@ -440,7 +434,6 @@ func setup():
 			if j<2: arrow(Vector2(slot+213,642),GOLD)
 	else:
 		txt(d.name, 696, 652, 20, CREAM, 630)
-	mid("%d 张" % D.DECK_SIZE, 1440, 652, 84, 18, MUTED)
 	var index = 0
 	for k in D.LIST:
 		for copy in d.counts[k]:
@@ -451,7 +444,7 @@ func setup():
 
 	Metal.trim_line(self, 762, 74, 1452, EDGE)
 	btn("map", Rect2(76, 789, 205, 70), MAPS[2 if m.strategy == 1 else m.layout] + ("   ›" if m.strategy != 1 else ""), false, m.strategy != 1)
-	var foe = "三关固定对手" if m.strategy == 2 else ("对手  " + ("随机" if m.opponent < 0 else DECKS[m.opponent].name) + "  ›")
+	var foe = "三关固定对手" if m.strategy == 2 else ("对手  " + ("随机" if m.opponent < 0 else D.DECKS[m.opponent].name) + "  ›")
 	btn("foe", Rect2(575, 789, 284, 70), foe, false, m.strategy != 2)
 	btn("decks", Rect2(875, 789, 212, 70), "管理牌组")
 	var realm = "随机方境" if m.strategy != 0 or m.realm_choice < 0 else g.THEMES[m.realm_choice]
@@ -463,7 +456,7 @@ func setup():
 func collection():
 	var picks = visible_decks()
 	var total = picks.size()
-	title_bar("我的牌组", "职业 %d 套 · 基础 4 套 · 自组最多保存 15 套     /     每套 20 张，同名传奇与荣耀限 1 张" % D.ROUTES[m.profile.hero].size())
+	title_bar("我的牌组")
 	var d = m.profile.get_deck(m.deck)
 	for col in 4:
 		var at = page_start + col
@@ -504,8 +497,6 @@ func collection():
 			GOLD if selected else CREAM,
 			true
 		)
-		if 4 <= i and i < D.PRESETS:
-			mid(item.tag + "  ·  职业预设", x, 544, 320, 15, BLUE)
 		for j in 3:
 			art(item.pics[j], Rect2(x + 66 + 67 * j, 466, 55, 55))
 			draw_rect(Rect2(x + 66 + 67 * j, 466, 55, 55), EDGE, false, 2)
@@ -514,7 +505,7 @@ func collection():
 	var race = m.profile.hero
 	btn("heroes", Rect2(135, 566, 346, 47), "英雄  ·  " + H.ALL[race].name + "    更换  ›", false, true, 19)
 	mid(
-		"第 %d / %d 页    ·    已保存 %d / 15 套自组牌" % [int(page_start / 4) + 1, ceili(total / 4.), m.profile.decks.size()],
+		"%d / %d" % [int(page_start / 4) + 1, ceili(total / 4.)],
 		490,
 		597,
 		620,
@@ -523,19 +514,8 @@ func collection():
 	)
 	var owner = D.owner(d.counts)
 	var ok = D.compatible(d.counts, race)
-	var note = (
-		"通用牌组 · 全英雄可用"
-		if owner < 0
-		else (
-			H.ALL[owner].race
-			+ "   /   "
-			+ d.kind
-			+ "   ·   职业牌 %d 张" % (D.LIST.reduce(func(n, k): return n + (d.counts[k] if D.crest(k) >= 0 else 0), 0))
-		)
-	)
 	if not ok:
-		note = "需换为" + H.ALL[owner].race + "，或移除职业牌"
-	mid(note, 1090, 597, 400, 18, GOLD if ok else RED)
+		mid("需要" + H.ALL[owner].race + "英雄", 1090, 597, 400, 18, RED)
 	box(Rect2(133, 622, 1334, 81), INK)
 	txt(d.name, 167, 670, 23, GOLD, 302, false, true)
 	var counts = [0, 0, 0, 0]
@@ -557,11 +537,10 @@ func collection():
 	btn("edit", Rect2(647, 755, 234, 69), "编辑", false, m.deck >= D.PRESETS)
 	btn("delete", Rect2(903, 755, 222, 69), "删除", false, m.deck >= D.PRESETS)
 	btn("modes", Rect2(1147, 755, 320, 69), "带此牌组出战" if ok else "请更换英雄或改牌", ok, ok)
-	mid("点击两侧箭头翻页，预设牌组可复制后修改。", 0, 870, 1600, 17, MUTED)
 
 
 func settings():
-	title_bar("游戏设置", "更改会自动保存在此设备上。")
+	title_bar("游戏设置")
 	btn("controls", Rect2(1190, 47, 235, 61), control_label())
 	box(Rect2(225, 202, 1150, 588), INK)
 	var labels = ["屏幕模式", "声音总开关", "总音量", "战斗动画", "方境格线", "天气和环境特效", "受击红光与低血警告", "重击震屏"]
@@ -655,7 +634,6 @@ func editor():
 		editor_start = 0
 	var view = cards.slice(editor_start, editor_start + 14)
 	btn("clearfilters", Rect2(60, 189, 156, 43), "清空筛选", false, true, 18)
-	mid("可选 %d 种" % cards.size(), 223, 217, 150, 18, MUTED)
 	btn("leftpage", Rect2(838, 189, 60, 43), "‹", false, editor_start > 0, 24)
 	mid("%d / %d" % [int(editor_start / 14) + 1, maxi(1, ceili(cards.size() / 14.))], 908, 217, 84, 18)
 	btn("rightpage", Rect2(1005, 189, 60, 43), "›", false, editor_start + 14 < cards.size(), 24)
@@ -684,7 +662,7 @@ func editor():
 			frame_color(k)
 		)
 
-	txt("已选  %d / %d" % [draft.size(), D.DECK_SIZE], 1128, 182, 22, GOLD)
+	txt("%d / %d" % [draft.size(), D.DECK_SIZE], 1128, 182, 22, GOLD)
 	btn("fill", Rect2(1311, 151, 110, 42), "补满", false, draft.size() < D.DECK_SIZE, 18)
 	btn("empty", Rect2(1430, 151, 90, 42), "清空", false, not draft.is_empty(), 18)
 	for i in D.DECK_SIZE:
@@ -710,6 +688,7 @@ func editor():
 	var d = C[selected]
 	box(Rect2(62, 726, 1014, 116), INK2, EDGE)
 	art(selected, Rect2(74, 737, 94, 94))
+	cost_badge(d.c,Vector2(90,753),15.)
 	txt(
 		(
 			d.n
@@ -717,9 +696,6 @@ func editor():
 			+ D.type_line(selected)
 			+ "   ·   "
 			+ D.RANKS[d.rank]
-			+ "   ·   "
-			+ str(d.c)
-			+ " 能量"
 		),
 		190,
 		767,
@@ -730,25 +706,13 @@ func editor():
 		true
 	)
 	txt(D.info(selected), 650, 765, 19, BLUE)
-	var bottom = rules.draw(self, d.desc, Rect2(190, 776, 865, 54), 18)
-	if bottom <= 803:
-		txt(d.story, 190, 825, 16, MUTED)
+	rules.draw(self, D.mechanic(selected), Rect2(190, 776, 865, 66), 18)
 	var active_slot = inspected != "" and deck_filter.menu == "" and modal == "" and inspecting_slot()
 	if rules.ready(["deck", inspected, selected] if active_slot else [], m.tick):
 		rules.notes(self, selected, buttons[inspected], false, 1100 if inspected.begins_with("add") else 1600, Vector2(245, 724))
 	var legal = draft.all(func(k): return D.allowed(k, m.profile.hero))
-	var warn = (
-		draft.size() == D.DECK_SIZE and not draft.any(func(k): return C[k].c <= 1 and k != 53)
-	)
-	var hint = "首回合只有 1 能量，可带石墙或缚藤符。" if warn else "点击右侧移除。传奇与荣耀同名限 1 张。"
-	mid(
-		hint if legal else "点击红色牌名，移除其他职业的牌。",
-		1105,
-		755,
-		439,
-		17,
-		(GOLD if warn else MUTED) if legal else RED
-	)
+	if not legal:
+		mid("职业不匹配",1105,755,439,17,RED)
 	btn(
 		"save",
 		Rect2(1127, 776, 394, 60),
@@ -931,10 +895,6 @@ func activate(id):
 		show_model()
 	elif id == "hero_info":
 		info_open = not info_open
-	elif id=="trial_routes":
-		m.profile.trial_routes=not m.profile.trial_routes
-		tip("双方使用新版职业配方" if m.profile.trial_routes else "双方恢复原版职业配方")
-		buttons.clear()
 	elif id.begins_with("hero_"):
 		var race = int(id.trim_prefix("hero_"))
 		if m.deck >= 4 and m.deck < D.PRESETS:
@@ -1203,18 +1163,15 @@ func dressing_room():
 		collection += "  %d/6" % outfit.count(current.set_id)
 	txt(D.RANKS[current.rank] + "  ·  " + current.name, 1043, 629, 20, tint)
 	mid(collection, 1276, 629, 248, 18, GOLD)
-	txt(current.story, 1044, 664, 18, CREAM)
 	btn("restore", Rect2(1038, 676, 147, 46), "撤销试穿", false, true, 17)
 	if ids.size() > SHELF_SIZE:
 		btn("shelf_prev", Rect2(1200, 676, 63, 46), "‹", false, shelf > 0)
 		mid("%d / %d" % [shelf + 1, ceili(ids.size() / float(SHELF_SIZE))], 1265, 706, 143, 18)
 		btn("shelf_next", Rect2(1422, 676, 63, 46), "›", false, start + SHELF_SIZE < ids.size())
-	else:
-		mid("单品与套装可混搭  ·  仅改变外观", 1189, 706, 335, 17, MUTED)
 
 
 func hero_room():
-	title_bar("英 雄 殿 堂", "选部族  ·  点右侧部位试穿单品，或在英雄脚下选择整套礼装")
+	title_bar("英 雄 殿 堂")
 	var spec = H.ALL[trying]
 	var w = H.ARMS[trying]
 	var color = Color(spec.hue)
@@ -1276,17 +1233,17 @@ func hero_room():
 	else:
 		skill_art(trying, Vector2(1092, 361), 40.)
 		txt(spec.skill, 1150, 353, 25, color)
-		txt("主动技能  ·  2 能量  ·  间隔 1 回合", 1150, 389, 18, MUTED)
+		cost_badge(H.COST,Vector2(1126,327),15.)
+		txt("间隔 1 次我方行动", 1150, 389, 18, MUTED)
 		var split = spec.desc.length() if spec.desc.length() <= 24 else 16
 		mid(spec.desc.left(split), 1022, 437, 517, 19)
 		mid(spec.desc.substr(split), 1022, 462, 517, 19)
 		draw_line(Vector2(1061, 480), Vector2(1500, 480), EDGE, 1.5)
 		art(33 + trying, Rect2(1052, 506, 80, 80))
-		txt(w.n + "    " + str(w.c) + " 能量", 1150, 538, 24, GOLD)
+		cost_badge(w.c,Vector2(1067,521),15.)
+		txt(w.n, 1150, 538, 24, GOLD)
 		txt("攻击 %d    射程 %d    耐久 %d" % [w.atk, w.r, w.dur], 1150, 575, 19, MUTED)
-		rules.draw(self, C[33 + trying].desc, Rect2(1050, 600, 461, 43), 18)
-		mid(C[33 + trying].story, 1022, 659, 517, 16, MUTED)
-		mid("本族职业牌  ·  占用牌槽，抽到后消耗能量装备", 1022, 693, 517, 17, MUTED)
+		rules.draw(self, D.mechanic(33 + trying), Rect2(1050, 600, 461, 43), 18)
 	btn("choosehero", Rect2(1042, 738, 476, 59), "选用英雄与装扮", true, true, 24)
 	mid(
 		(

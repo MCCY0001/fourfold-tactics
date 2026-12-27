@@ -70,7 +70,7 @@ static func draw(h):
 		detail = ("我方" if g.side == 0 else "敌方") + "疲劳失去 %d 点生命" % g.fatigue_loss()
 	var done = smoothstep(.26, .55, t)
 	var y = 620 + 20 * (1. - done)
-	h.mid("第 %d 回合    ·    " % g.players[g.side].round + detail, 500, y, 600, 24, Color(h.CREAM, done))
+	h.mid("第 %d 轮    ·    " % g.round_number() + detail, 500, y, 600, 24, Color(h.CREAM, done))
 	for s in [-1, 1]:
 		var pin = Vector2(800 + s * 204, y - 10)
 		h.draw_line(pin, pin + Vector2.RIGHT * s * 130., Color(gold, .62 * done), 2.)

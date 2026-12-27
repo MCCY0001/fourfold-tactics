@@ -30,3 +30,4 @@ realm_events
 battle_presentation
 weapon_badges
 weapon_actions
+readability

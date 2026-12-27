@@ -28,7 +28,9 @@ button.item{display:block;padding:0;border:0;background:none;border-radius:11px;
 .face .crest{position:absolute;top:6%;right:6%;width:20%;aspect-ratio:5/6;background:url("data:image/svg+xml;base64,@CRESTS@") no-repeat;background-size:800% 100%}
 .face strong{font:700 1.25em 'Songti SC','SimSun',serif;text-shadow:0 1px 4px #040b13}
 .face em{margin-top:6px;font:500 .85em 'PingFang SC',sans-serif;color:var(--color)}
-.face b{position:absolute;left:6%;top:4%;border:2px solid #e6c079;background:linear-gradient(#227ac5,#102967);color:white;border-radius:50%;width:1.9em;height:1.9em;display:grid;place-items:center}
+.face b{position:absolute;left:6%;top:4%;width:1.95em;height:1.95em;display:grid;place-items:center}
+/* Lit octagon in slot 19 of the shared HUD atlas, 128 px face. */
+.face b,#mana button{border:0;border-radius:0;color:white;text-shadow:0 1px 2px #06152a;background:transparent url("data:image/png;base64,@BADGES@") 21.875% 84.44444% / 900% 662.5% no-repeat;clip-path:polygon(29.29% 0,70.71% 0,100% 29.29%,100% 70.71%,70.71% 100%,29.29% 100%,0 70.71%,0 29.29%)}
 .face i{position:absolute;inset:3px;border-radius:inherit;pointer-events:none}
 .r1{border-radius:13px 3px}
 .r2{border-radius:23px 23px 6px 6px}
@@ -78,15 +80,14 @@ main{border:4px double #b6864d;border-radius:12px}
 .r3 i:after,.r4 i:after{content:none}
 @media(max-width:700px){main{padding:14px}.stats span{font-size:1.02em}}
 #mana{display:flex;gap:9px;align-items:center;margin:10px 0 18px;color:var(--gold);flex-wrap:wrap}
-#mana button{font-weight:bold;width:42px;height:42px;padding:0;border-radius:50%;border:2px solid #dab073;background:linear-gradient(#316baf,#112447)}
-#mana button[aria-pressed=true]{color:#29140b;background:linear-gradient(#ffedb0,#eca741);box-shadow:0 0 12px #ffca6470}
-#tryDecks{display:block;padding:8px 4%;color:#ffd989;cursor:pointer}#trial{width:18px;height:18px;margin-right:.6em;vertical-align:middle;accent-color:#f7ce79}
+#mana button{font-weight:bold;width:42px;height:42px;padding:0}
+#mana button[aria-pressed=true]{filter:hue-rotate(192deg) brightness(1.25);text-decoration:underline}
+#mana button:hover,#mana button:focus-visible{box-shadow:inset 0 0 0 4px white}
 </style>
 <main>
 <header><div><h1>方境战纪 · 卡牌图鉴</h1><p>@TOTAL@ 种卡牌　/　8 个职业　/　10 种单位类别　/　@SETS@ 套预设</p></div><input id="query" type="search" placeholder="查找牌名、职业、类别或效果" aria-label="搜索"></header>
 <nav><select id="race" aria-label="职业"><option value="-2">全部职业</option><option value="-1">通用牌</option></select><select id="unit" aria-label="单位类别"><option value="">单位类别</option></select><select id="level" aria-label="稀有度"><option value="-1">全部稀有度</option></select><select id="deck" aria-label="牌组"><option value="-1">全部牌组</option></select><button id="clear">重置</button><span id="counts"></span></nav>
 <div id="mana" role="group" aria-label="费用多选">费用</div>
-<label id="tryDecks"><input id="trial" type="checkbox">试用新版职业配方</label>
 <div id="rule" hidden></div>
 <div class="wrap"><section aria-label="卡牌"></section><aside></aside></div>
 <footer>右上角有盾徽的是职业牌，通用牌没有盾徽。按单位类别筛选，只列出该类士兵。选择预设可查看构成和每张牌的数量。「王者之刃」按所选英雄携带本族武器，默认使用人族。英雄技能独立于牌组。<br>每套 20 张。传奇和荣耀同名各限 1 张，其他稀有度同名各限 2 张。悬停或点选卡牌可查看效果与词义。四邻仅含上下左右四格。</footer>
@@ -130,7 +131,7 @@ function face(k,big=false,qty=0){
  return '<div class="face r'+d.rank+'" style="--color:'+color[d.rank]+'"><div class="art a'+(Math.floor(t/8))+'" style="background-position:'+(j%4*100/3)+'% '+(Math.floor(j/4)*100/(n-1))+'%"></div><i></i>'+crest+'<b>'+d.c+'</b><strong>'+d.n+(qty?' ×'+qty:'')+'</strong><em>'+grades[d.rank]+' · '+cats[groups.findIndex(a=>a.includes(k))]+'</em>'+symbols(d)+'<div class="spark">'+particles+'</div></div>'
 }
 function counts(j,r){
- const a=activeDeck(j).counts.slice()
+ const a=presets[j].counts.slice()
  if(j===0){a[0]--;a[33+Math.max(r,0)]++}
  return a
 }
@@ -148,7 +149,7 @@ function detail(key,open=false,inspect=false){
  let lists=[]
  presets.forEach((p,j)=>{const c=counts(j,d.race)[key];if(c)lists.push(p.name+' ×'+c)})
  const effect=d.segments.map((part,i)=>i%2?'<strong>'+part+'</strong>':part).join('')
- pane.innerHTML='<button id="close" aria-label="关闭">×</button>'+face(key,true)+'<h2>'+d.purpose+" · "+d.caption+(d.ap?' · 行动 '+d.ap:'')+'</h2><p class="effect">'+effect+'</p><p><small>'+d.story+'</small></p><details><summary>详细属性</summary><b class="basic">'+stats+'</b><p>同名限 '+(d.rank>=3?1:2)+' 张</p></details>'+(d.race<0?'':'<details><summary>职业机制</summary>'+rules[d.race][4]+'</details>')+'<details><summary>所在预设 · '+lists.length+' 套</summary>'+lists.join('、')+'</details>'
+ pane.innerHTML='<button id="close" aria-label="关闭">×</button>'+face(key,true)+'<h2>'+d.caption+(d.ap?' · 行动 '+d.ap:'')+'</h2><p class="effect">'+effect+'</p><p><small>'+d.story+'</small></p><details><summary>详细属性</summary><b class="basic">'+stats+'</b><p>同名限 '+(d.rank>=3?1:2)+' 张</p></details>'+(d.race<0?'':'<details><summary>职业机制</summary>'+rules[d.race][4]+'</details>')+'<details><summary>所在预设 · '+lists.length+' 套</summary>'+lists.join('、')+'</details>'
  pane.classList.toggle('open',open)
  if((inspect||open)&&d.terms.length){
   noteTimer=setTimeout(()=>{
@@ -161,13 +162,11 @@ function detail(key,open=false,inspect=false){
  $('#close').onclick=()=>{hideNotes();pane.classList.remove('open')}
  document.querySelectorAll('.item').forEach(el=>el.classList.toggle('active',+el.dataset.id===key))
 }
-function activeDeck(j){return j>=4 && $('#trial').checked?presets[j].trial:presets[j]}
-$('#trial').onchange=render
 function render(){
  let j=+deck.value,r=+race.value,l=+group.value,q=search.value.trim(),list=j<0?null:counts(j,r)
  document.querySelectorAll('#mana button').forEach((b,i)=>b.setAttribute('aria-pressed',prices.has(i+1)))
  const ids=(cat?groups[cat]:groups.slice(1).flat()).filter(k=>{
- const d=cards[k];return (!tribe.value||d.unit_type===tribe.value)&&(!prices.size||prices.has(d.c))&&(!list?(r===-2||d.race===r):list[k])&&(l<0||d.rank===l)&&q.split(/\s+/).every(term=>searchWords.has(term)?d.search_terms.includes(term):[d.n,d.desc,d.trait,d.race<0?'通用':heroes[d.race].race,cats[groups.findIndex(a=>a.includes(k))],grades[d.rank],[15,16].includes(k)?'炸弹':''].join(' ').includes(term))
+ const d=cards[k];return (!tribe.value||d.unit_type===tribe.value)&&(!prices.size||prices.has(d.c))&&(!list?(r===-2||d.race===r):list[k])&&(l<0||d.rank===l)&&q.split(/\s+/).every(term=>searchWords.has(term)?d.search_terms.includes(term):[d.n,d.desc,d.segments.join(""),d.trait,d.race<0?'通用':heroes[d.race].race,cats[groups.findIndex(a=>a.includes(k))],grades[d.rank],[15,16].includes(k)?'炸弹':''].join(' ').includes(term))
  })
  $('section').replaceChildren()
  if(!ids.length)section.textContent='没有匹配的卡牌，请撤销条件或重置。'
@@ -182,7 +181,7 @@ function render(){
  $('#counts').textContent=ids.length+' 种'+(list?' · '+ids.reduce((n,k)=>n+list[k],0)+' 张':'')
  document.querySelectorAll('.tab').forEach((b,i)=>b.setAttribute('aria-pressed',cat===i))
  if(j>=4)r=presets[j].race
- $('#rule').hidden=r<0;$('#rule').textContent=r<0?'':heroes[r].name+'　/　'+rules[r][1]+' × '+rules[r][2]+'　　'+(j>=4?[activeDeck(j).tag,activeDeck(j).start,activeDeck(j).pics.map(k=>cards[k].n).join(' → ')].filter(Boolean).join('　·　'):rules[r][3])
+ $('#rule').hidden=r<0;$('#rule').textContent=r<0?'':heroes[r].name+'　/　'+rules[r][1]+' × '+rules[r][2]+'　　'+(j>=4?presets[j].pics.map(k=>cards[k].n).join(' → '):rules[r][3])
  detail(ids.includes(chosen)?chosen:ids[0])
 }
 cats.forEach((x,j)=>{let b=document.createElement('button');b.textContent=x+' '+(j?groups[j].length:@TOTAL@);b.className='tab';b.onclick=()=>{cat=j;render()};$('nav').insertBefore(b,race)})
@@ -193,7 +192,7 @@ presets.forEach((p,i)=>deck.add(new Option((i<4?'基础':heroes[p.race].race)+' 
 deck.onchange=()=>{let j=+deck.value;if(j>=4)race.value=presets[j].race;else if(j===0&&+race.value<0)race.value=0;else if(j!==0)race.value=-2;cat=0;group.value=-1;tribe.value=search.value='';render()}
 race.onchange=()=>{if(+deck.value!==0||+race.value<0)deck.value=-1;render()}
 tribe.onchange=group.onchange=search.oninput=render
-$('#clear').onclick=()=>{$('#trial').checked=false;prices.clear();cat=0;deck.value=group.value=-1;race.value=-2;tribe.value=search.value='';render()}
+$('#clear').onclick=()=>{prices.clear();cat=0;deck.value=group.value=-1;race.value=-2;tribe.value=search.value='';render()}
 onkeydown=e=>{if(e.key==='Escape'){hideNotes();pane.classList.remove('open')}}
 render()
 </script></html>

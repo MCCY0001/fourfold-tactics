@@ -139,6 +139,7 @@ func exercise():
 	key(KEY_RIGHT)
 	expect(m.hud.section == "setup" and m.strategy == 1, "keyboard mode selection")
 	await press("hero_6")
+	expect(not m.hud.buttons.has("trial_routes"), "no trial toggle")
 	expect(m.hud.section == "setup" and m.profile.hero == 6 and m.deck == 16, "hero and deck together")
 	await press("pick17")
 	await press("game0")
@@ -407,6 +408,9 @@ func exercise():
 	root.push_input(wheel, true)
 	m._process(1.)
 	expect(is_equal_approx(m.zoom, 1.), "zoom reset")
+	expect(m.focused == -1 and m.focus_path.is_empty(), "mulligan never starts a move")
+	click(m.board_c[38], true, MOUSE_BUTTON_RIGHT)
+	expect(not m.confirm, "background right-click in neutral")
 	# Card input unlocks once the final opening card has arrived.
 	m._process(m.wait + .01)
 	expect(m.feedback.progress(m.tick, m.feedback.count - 1) == 1., "opening hand landed")
@@ -447,6 +451,10 @@ func exercise():
 	key(KEY_G)
 	expect(m.grid_level == 2, "lines")
 	var enemy = m.g.heroes[1]
+	m.hud.dismiss_preview()
+	expect(m.hud.preview_at(m.board_c[enemy.z]).is_empty(), "no instant unit overlay")
+	m.hud.hover_since-=m.hud.HOVER_DELAY+.02
+	expect(m.hud.preview_at(m.board_c[enemy.z]).get("id")==enemy.id and m.hud.pinned.is_empty(), "reduced card hover")
 	click(m.board_c[enemy.z], true, MOUSE_BUTTON_RIGHT)
 	await settle()
 	expect(m.hud.showing.get("id") == enemy.id and m.focused == 36, "inspect opponent")
@@ -492,6 +500,10 @@ func exercise():
 	click(m.board_c[40])
 	await wait_for_action()
 	expect(p.energy == 0 and p.hand.size() == 7 and m.g.units[40].k == 9, "valid drop once")
+	expect(m.focused == -1 and m.focus_path.is_empty(), "playing a building returns to neutral")
+	click(m.board_c[37])
+	expect(m.g.heroes[0].z == 38 and m.g.heroes[0].ap == 1, "no automatic hero move")
+	click(m.board_c[38])
 	click(m.board_c[37])
 	await wait_for_action()
 	expect(actor.position.is_equal_approx(m.point(37)), "retreat landed")
@@ -505,6 +517,7 @@ func exercise():
 			break
 		await create_timer(0.08).timeout
 	expect(p.energy == 4 and m.g.side == 0, "ai pass")
+	expect(m.focused == -1 and m.marks.is_empty(), "opponent handover does not select hero")
 	click(m.hud.card_rect(0).get_center())
 	click(m.hud.card_rect(0).get_center(), false)
 	var deploy_z = -1
