@@ -12,12 +12,18 @@ static func make(biome, extent, spacing):
 	# Extend the recessed bed past the clipped rear corners. At low zoom
 	# the camera otherwise sees sky between a bevel and the rear coping.
 	var margin = .28 if biome == 0 else 0.
-	b.slab(Vector3.DOWN * .063, Vector3(9.+margin, .38, extent.y*2.+margin), base.darkened(.49))
+	b.slab(Vector3.DOWN * .063, Vector3(9. + margin, .38, extent.y * 2. + margin), base.darkened(.49))
 	var joint = .008 if biome == 0 else .011
 	var bevel = .021 if biome == 0 else .029
 	for y in size.y:
 		for x in size.x:
 			var center = Vector3((x - size.x / 2) * spacing.x, 0., (y - size.y / 2) * spacing.y)
 			var tint = base * (1. + b.noise(.034) - .022 * ((x + y) % 2))
-			b.slab(center, Vector3(spacing.x - joint, .18, spacing.y - joint), tint, bevel, (.041 if biome==0 else .067) + b.noise(.022))
+			b.slab(
+				center,
+				Vector3(spacing.x - joint, .18, spacing.y - joint),
+				tint,
+				bevel,
+				(.041 if biome == 0 else .067) + b.noise(.022)
+			)
 	return b.finish()

@@ -187,6 +187,15 @@ func mobile_feedback():
 	var hero = g.heroes[0]
 	var foe = g.heroes[1]
 	var p = g.players[0]
+	# Exercise all card faces, including generated cards, via the actual HUD.
+	# Change both the slot count and the available energy between snapshots.
+	var catalogue = g.DB.LIST + [g.DB.CRYSTAL]
+	for first in range(0, catalogue.size(), g.HAND_LIMIT):
+		p.hand = catalogue.slice(first, first + g.HAND_LIMIT)
+		p.energy = (first / g.HAND_LIMIT) % 11
+		m.sync()
+		await compare_panels("hand-" + str(first))
+	print("HAND_CATALOG ", catalogue.size())
 	p.hand = [4, 9, 31, 84, 75, 132, 113, 20]
 	p.energy = 8
 	p.cap = 10
@@ -268,6 +277,8 @@ func run():
 	for i in [1, 2, 0]:
 		battle(i)
 		is_grove = m.rim.has_node("ForestRuins")
+		if m.hud.has_method("mobile_panels"):
+			check(is_grove, "missing forest instance")
 		check(g.terrain == 0 and g.mode == i, "correct board dimensions")
 		await frame("default-" + str(i))
 		m.handheld = false
