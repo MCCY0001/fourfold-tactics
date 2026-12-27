@@ -100,6 +100,12 @@ func build(k):
 			block(0,.876,.481,.18,.058,.021,AQUA)
 		118:
 			post(-.28,.24,.16,1.13,BARK)
+			for s in SIDES:
+				block(-.28+.125*s,1.135,.244,.312,.063,.264,IVY,-.37*s)
+				metal(-.28+.125*s,1.125,.382,.312,.029,.034,BRASS,-.37*s)
+			# A dry ledge for the letter addressed to A-He.
+			block(-.217,.701,.368,.146,.099,.018,MARBLE,.09)
+			metal(-.20,.693,.381,.031,.03,.014,RUBY,.78)
 			for i in 2:
 				var y = .78+i*.19
 				var sign_x = 1 if i else -1
@@ -236,6 +242,10 @@ func wall():
 		block(s * .426, .426, .237, .094, .452, .074, OAK)
 		for i in 3:
 			metal(s * .426, .263 + i * .161, .284, .093, .052, .024, IRON)
+	# Charred oak sill used at the Winter Pass. Two brass wheel ruts.
+	block(0,.183,.239,.731,.074,.117,BARK)
+	for s in SIDES:
+		metal(s*.201,.209,.257,.032,.041,.119,BRASS)
 	first_badge(.223, .52)
 	var a = mark()
 	for i in 4:
@@ -495,6 +505,15 @@ func lava_gate():
 			block(.34*side,.21+j*.107,0,.19,.104,.31,IRON if j%2 else COAL)
 			metal(.34*side,.24+j*.107,.167,.08,.031,.025,BRASS)
 		bar(Vector3(.31*side,.85,0),Vector3(.46*side,1.19,0),.13,.13,COAL,-1.3)
+		# Broken bronze chains along the two halves of the gate.
+		for i in 3:
+			var a = Vector3(side*(.418-.02*i),.84-.127*i,.217)
+			for sign_x in SIDES:
+				var p = a+Vector3(.039*sign_x,.044,0)
+				bar(p,p-Vector3.UP*.102,.023,.028,BRASS)
+			for sign_y in SIDES:
+				var p = a+Vector3(-.039,.049*sign_y,0)
+				bar(p,p+Vector3.RIGHT*.078,.026,.025,STEEL)
 	arch(0,.81,0,.343,IRON)
 	arch(0,.81,.13,.293,RUBY)
 	jewelcut(Vector3(0,1.16,.19),.13,"ff5c13",.88)
@@ -749,6 +768,11 @@ func war_drum():
 			metal(x, y, .204 * s, .086, .149, .054, BRASS, a)
 			metal(x, y, .24 * s, .047, .042, .023, PALE, a)
 		block(x * .56, .549 + (y - .549) * .56, 0, .301, .097, .413, MARBLE, a)
+	# The saved courier's arrow runs along the upper rim.
+	bar(Vector3(-.327,.896,0),Vector3(.325,.896,0),.027,.027,BARK)
+	for s in SIDES:
+		bar(Vector3(.226,.896+s*.045,0),Vector3(.356,.896,0),.029,.041,STEEL)
+		bar(Vector3(-.311,.896+s*.043,0),Vector3(-.197,.896,0),.023,.031,RUBY)
 	var frame = mark()
 	jewelcut(Vector3(0, .55, .202), .174, flag)
 	jewelcut(Vector3(0, .55, .25), .102, PALE)

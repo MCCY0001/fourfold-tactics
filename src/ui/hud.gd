@@ -53,8 +53,10 @@ func reset_gallery():
 
 
 func active_filter():
+	if m.story_view.panel != "":
+		return null
 	if m.book:
-		if artwork >= 0:
+		if artwork >= 0 or library.reader.card >= 0:
 			return null
 		if library.page == library.TERMS:
 			return library.search
@@ -236,6 +238,9 @@ func _draw():
 		bar.visible = bar == filters
 		if not bar.visible:
 			bar.menu = ""
+	if m.story_view.panel != "":
+		m.story_view.draw(self)
+		return
 	if m.book:
 		if artwork >= 0:
 			playmat()
@@ -700,6 +705,7 @@ func visible_life(u):
 	return u.hp
 
 
+const CampaignView = preload("res://src/ui/campaign_view.gd")
 const RealmMarks = preload("res://src/ui/realm_marks.gd")
 
 
@@ -715,6 +721,7 @@ func grid():
 	if m.impact.final_at >= 0. and m.tick >= m.impact.final_at:
 		return
 	RealmMarks.draw(self)
+	CampaignView.ground(self)
 	var z = -1 if m.dragging_view else m.action_cell(mouse)
 	var special = special_under_mouse()
 	if special >= 0:
@@ -1006,12 +1013,12 @@ func battle():
 	btn(
 		"next",
 		Rect2(1270, 765, 304, 106),
-		"结束行动" if g.side == 0 else "对方行动中",
+		("结束解题" if m.strategy == m.Campaign.PUZZLE else "结束行动") if g.side == 0 else "对方行动中",
 		true,
 		g.side == 0 and m.wait <= 0 and m.anchor < 0 and g.steps.is_empty(),
 		31
 	)
-	var top = 21
+	var top = CampaignView.target(self)
 	var limit = mini(bottom - 10, 578)
 	if show_skill:
 		skill_description(limit)
@@ -1094,9 +1101,10 @@ func battle_options():
 	Metal.trim_line(self, 310, 556, 488, EDGE)
 	btn("sound", Rect2(550, 347, 240, 70), "声音    " + ("关" if m.quiet else "开"))
 	btn("speed", Rect2(810, 347, 240, 70), "动画速度    " + ("×2" if m.haste else "×1"))
-	btn("book", Rect2(550, 439, 240, 70), "卡牌图鉴")
+	btn("book", Rect2(550, 439, 240, 70), "游戏百科")
 	btn("menu", Rect2(810, 439, 240, 70), "返回主菜单")
-	btn("controls", Rect2(550, 531, 500, 66), control_label())
+	btn("controls", Rect2(550,531,240,66),control_label())
+	btn("realm_story",Rect2(810,531,240,66),g.THEMES[m.scenery]+" · 由来")
 	btn("resume", Rect2(550, 626, 500, 78), "继续战斗", true, true, 26)
 
 
@@ -1152,6 +1160,10 @@ func control_reference():
 	btn("control_back", Rect2(652, 704, 296, 68), "返回设置", true)
 
 
+const TALE_SHEETS = [
+	preload("res://assets/chronicle/legends.png"),
+	preload("res://assets/chronicle/witnesses.png")
+]
 const FOLIOS = [
 	preload("res://assets/folio0.png"),
 	preload("res://assets/folio1.png"),
@@ -1223,8 +1235,9 @@ func source_art(k, r, fade):
 
 
 func source_crop(k, r):
-	var i = D.FOLIO.find(k)
-	var tex = FOLIOS[int(i / 8)]
+	var alt = D.TALE_ART.find(k)
+	var i = alt if alt>=0 else D.FOLIO.find(k)
+	var tex = (TALE_SHEETS if alt>=0 else FOLIOS)[int(i/8)]
 	var j = i % 8
 	var size = tex.get_size() / Vector2(4, 2)
 	var cell = Rect2(Vector2(j % 4, int(j / 4)) * size, size).grow(-5)
@@ -1459,10 +1472,23 @@ func book_back():
 
 func book_click(pos):
 	var id = button_at(pos)
-	if library.page == library.CARDS and gallery_filter.handle(id):
+	var reader = library.reader
+	if library.page == library.CARDS and reader.card < 0 and gallery_filter.handle(id):
 		return
 	if id == "back":
 		book_back()
+	elif id == "card_tale":
+		reader.card = m.entry
+		gallery_terms = -1
+		buttons.clear()
+	elif id == "show_painting":
+		artwork = reader.card
+	elif id == "related_volume":
+		reader.related(self)
+		library.page = library.WORLD
+		buttons.clear()
+	elif library.page == library.WORLD and reader.select(self,id):
+		buttons.clear()
 	elif library.select(id):
 		gallery_terms = -1
 		rules.ready([], m.tick)
@@ -1540,14 +1566,15 @@ func gallery():
 	full_card(active, buttons.artwork, true, 1., true)
 	mid(D.type_line(active), 1114, buttons.artwork.end.y + 39, 436, 20, GOLD)
 	var y = buttons.artwork.end.y + 54
-	card_text(D.mechanic(active), d.story, Rect2(1143, y, 378, 776 - y if active in D.CARD_KEYWORDS else 850 - y), 18)
+	card_text(D.mechanic(active), d.story, Rect2(1143, y, 378, 776 - y), 18)
+	btn("card_tale",Rect2(1139,783,188 if active in D.CARD_KEYWORDS else 385,56),"牌中往事",true,true,19)
 	if buttons.artwork.has_point(mouse):
 		inspected = active
 	var expanded = gallery_terms == active
 	var key = ["gallery", active] if inspected >= 0 and gallery_filter.menu == "" and inspecting_slot() else []
 	var auto_show = rules.ready(key, m.tick)
 	if active in D.CARD_KEYWORDS:
-		btn("mechanics", Rect2(1222, 783, 220, 56), "收起释义" if expanded else "机制", false, true, 18)
+		btn("mechanics", Rect2(1338, 783, 186, 56), "收起释义" if expanded else "机制", false, true, 18)
 		if (expanded or auto_show) and gallery_filter.menu == "":
 			var slot = buttons["item" + str(active)]
 			var anchor = Rect2(1114, 134, 436, 737)
@@ -1917,7 +1944,7 @@ func abilities():
 	var ready = g.side == 0 and m.wait <= 0. and not g.skill_targets(0).is_empty()
 	var ink = Color(H.ALL[hero.race].hue)
 	var cooldown = maxi(0, hero.ready - p.round)
-	if g.side == 0:
+	if g.side == 0 and g.skill_access[0]:
 		buttons["skill"] = hit
 	if selected or hovered or ready:
 		var glow = GOLD if selected else ink
@@ -1928,6 +1955,10 @@ func abilities():
 	skill_art(hero.race,center,39.,1. if ready or hovered else .72)
 	if selected or hovered or ready:
 		Energy.outline(self,center,46.,GOLD if selected else BLUE,3. if selected or hovered else 1.5)
+	if not g.skill_access[0]:
+		draw_colored_polygon(Energy.octagon(center,39.),Color("09162dc9"))
+		mid("已用",center.x-38,center.y+7,76,20,CREAM)
+		return hovered
 	if cooldown:
 		draw_colored_polygon(Energy.octagon(center,39.),Color("09162d99"))
 		mid(str(cooldown),center.x-36,center.y+11,72,33,CREAM)
@@ -1947,7 +1978,7 @@ func skill_description(bottom):
 	var top = bottom - 151
 	box(Rect2(22,top,334,151),INK,GOLD)
 	txt(spec.skill,42,top+36,24,GOLD)
-	mid("冷却中 · %d" % cooldown if cooldown else "间隔 1 次我方行动",184,top+34,158,16,BLUE)
+	mid("本题已使用" if not g.skill_access[0] else ("冷却中 · %d" % cooldown if cooldown else "间隔 1 次我方行动"),184,top+34,158,16,BLUE)
 	Metal.trim_line(self,top+51,41,296,EDGE)
 	paragraph(spec.desc,42,top+81,294,19,CREAM,3)
 

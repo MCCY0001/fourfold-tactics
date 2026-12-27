@@ -129,12 +129,25 @@ func fatigue_text(item):
 
 func row(h, item, x, y):
 	var icon = Rect2(x + 14, y + 5, 33, 33)
+	# Follow a public log entry, never a concealed actor or its current tile.
+	var card = -1
+	for subject in [item.actor,item.target]:
+		if subject.get("art",-1) in D.LIST and subject.name == D.CARDS[subject.art].n:
+			card = subject.art
+			break
+	var can_read = card>=0 and h.m.can_inspect() and h.g.side == 0 and h.m.wait <= 0.
+	if can_read:
+		var hit = Rect2(x+9,y,316,ROW)
+		h.buttons["tale_%d_%d" % [card,y]] = hit
+		if hit.has_point(h.mouse):
+			h.draw_rect(hit,Color(h.GOLD,.11))
 	var color = tint(h, item.actor)
 	if item.actor.has("skill"):
 		h.skill_art(item.actor.skill, icon.get_center(), 15.)
 	else:
 		h.art(item.actor.art, icon)
 		h.draw_rect(icon, Color(color, .84), false, 1.5)
+	if can_read: h.diamond(icon.end-Vector2.ONE*2.,4.,h.GOLD)
 	var change = item.delta
 	var subject = item.actor.name
 	var target = item.target.name

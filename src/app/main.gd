@@ -54,6 +54,9 @@ var drag_position = Vector2.ZERO
 var status_fx = preload("res://src/ui/status_fx.gd").new()
 const SpellFX = preload("res://src/ui/spell_fx.gd")
 var deployment = preload("res://src/ui/deployment.gd").new()
+const Campaign = preload("res://data/campaign.gd")
+var journey = preload("res://src/app/journey.gd").new()
+var story_view = preload("res://src/ui/story_view.gd").new()
 var intro = preload("res://src/ui/duel_intro.gd").new()
 var opening_hand = preload("res://src/ui/opening_hand.gd").new()
 var down = Vector2.ZERO
@@ -98,7 +101,6 @@ var previous = -1
 var strategy = 0
 var normal_layout = 1
 var stage = 0
-var played = []
 var realm_choice = -1
 var scenery = 0
 var star_bits = 0
@@ -114,6 +116,8 @@ const TEXTURES = [
 
 
 func next_terrain():
+	if Campaign.fixed(strategy):
+		return Campaign.chapters(strategy)[stage].realm
 	if strategy == 0 and realm_choice >= 0 and realm_choice < Game.THEMES.size():
 		return realm_choice
 	if cycle.is_empty():
@@ -121,14 +125,6 @@ func next_terrain():
 		cycle.shuffle()
 		if cycle.back() == previous:
 			cycle.reverse()
-	if strategy == 2:
-		for i in range(cycle.size() - 1, -1, -1):
-			if cycle[i] not in played:
-				return cycle.pop_at(i)
-		var choices = range(Game.THEMES.size()).filter(func(t): return t not in played)
-		var value = choices.pick_random()
-		cycle.clear()
-		return value
 	return cycle.pop_back()
 
 
@@ -152,7 +148,7 @@ func fullscreen():
 
 func lobby():
 	clear_objects()
-	if strategy == 1:
+	if strategy != Campaign.DUEL:
 		layout = normal_layout
 	strategy = 0
 	screen = "menu"
@@ -184,6 +180,7 @@ func set_layout():
 	ground_fx.set_shader_parameter("step_size", spacing)
 	ground_fx.set_shader_parameter("bounds", Vector2(sz) * spacing * .5)
 	ground_fx.set_shader_parameter("biome", scenery)
+	ground_fx.set_shader_parameter("chapter",stage+1 if strategy==Campaign.STORY else 0)
 	var rock_map = Image.create(9, 9, false, Image.FORMAT_RGBA8)
 	var stones = Game.FIELDS[scenery][layout]
 	for z in stones:
@@ -317,6 +314,7 @@ func position_view():
 func update_ground(delta):
 	rim.animate(tick, animals)
 	rim.props.update(self)
+	rim.covenant.update(self)
 	var frozen = hash(g.ice)
 	if frost_key != frozen:
 		frost_key = frozen
@@ -493,6 +491,8 @@ func _ready():
 		autoplay()
 	if OS.get_cmdline_user_args().has("--capture"):
 		capture()
+	if not profile.volatile_mode and not profile.prologue_seen and screen == "menu" and hud.section == "home" and not book:
+		story_view.show_panel(self,"opening")
 
 
 func capture():
@@ -519,7 +519,6 @@ func autoplay():
 		layout = [1, 2, 0, 1][i]
 		strategy = [0, 1, 2, 0][i]
 		stage = 0
-		played.clear()
 		profile.hero = [6, 1, 5, 7][i]
 		deck = 4 + profile.hero * 2 + i % 2
 		opponent = [10, 7, 2, 15][i]
@@ -593,13 +592,14 @@ func drop_cell(pos):
 
 
 func begin_run():
-	stage = 0
-	played.clear()
-	start(0, -1, true)
+	journey.begin(self)
 
 
 func start(number = 0, theme_id = -1, opening = false, starter = -1):
-	if not DB.compatible(profile.get_deck(deck).counts, profile.hero):
+	if screen == "menu" or strategy == Campaign.DUEL:
+		normal_layout = layout
+	var loadout = journey.loadout(self,number,theme_id)
+	if not DB.compatible(loadout.counts,loadout.race):
 		hud.tip("牌组含其他职业的牌，请更换英雄或编辑牌组")
 		return
 	mark_key = []
@@ -629,23 +629,9 @@ func start(number = 0, theme_id = -1, opening = false, starter = -1):
 	confirm = false
 	battle_settings = false
 	hud.controls_open = false
-	var options = DB.setup(
-		strategy,
-		opponent,
-		stage,
-		profile.hero,
-		absi(number) % 7 if number else randi_range(0, 6),
-		absi(number) % 100 if number else randi_range(0, 99)
-	)
-	var foe = options[0]
-	if strategy == 1:
-		layout = 2
-	else:
-		normal_layout = layout
-	scenery = theme_id if theme_id >= 0 else next_terrain()
+	layout = loadout.size
+	scenery = loadout.realm
 	previous = scenery
-	if strategy == 2:
-		played.append(scenery)
 	if not profile.volatile_mode:
 		save_options()
 	orbit = Vector2.ZERO
@@ -663,28 +649,31 @@ func start(number = 0, theme_id = -1, opening = false, starter = -1):
 	dragging_view = false
 	history.clear()
 	set_layout()
-	var rival = options[1]
 	if not g.reset(
 		deck,
-		foe,
+		loadout.foe,
 		number if number != 0 else randi(),
 		layout,
 		scenery,
-		profile.get_deck(deck).counts,
-		strategy == 1,
-		[profile.hero, rival],
-		[profile.outfits[profile.hero], 0],
-		starter if opening else 0,
+		loadout.counts,
+		strategy == Campaign.FLAGS,
+		[loadout.race, loadout.rival],
+		[profile.outfits[loadout.race], 0],
+		starter if opening and strategy != Campaign.PUZZLE else 0,
 		opening
 	):
 		lobby()
 		hud.go("setup")
 		hud.tip("牌组与英雄不匹配，请重新选择")
 		return
+	journey.install(self)
+	rim.covenant.build(self)
 	sync()
 	prepare_combat()
 	if opening:
 		intro.begin(self)
+	elif strategy == Campaign.PUZZLE:
+		feedback.settle()
 	else:
 		feedback.start_turn(self, 0)
 	sound.fx("card" if opening else "turn")
@@ -902,6 +891,7 @@ func clear_objects():
 	queued_hit = {}
 	dragging_view = false
 	intro.active = false
+	story_view.panel = ""
 	opening_hand.active = false
 	deployment.clear()
 	deployment.pulses.clear()
@@ -1069,7 +1059,7 @@ func advance_ai():
 
 
 func command(t, a = -1, z = -1, plus = false, choice = -1):
-	if wait > 0 or g.winner >= 0 or opening_hand.active:
+	if wait > 0 or g.winner >= 0 or opening_hand.active or intro.active or story_view.panel != "":
 		return
 	var local = g.side == 0
 	var before = g.units[a].duplicate() if t == "hit" and g.units.has(a) else {}
@@ -1099,6 +1089,7 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 			ai_failures += 1
 			if t != "end": command("end")
 		return
+	journey.settle(self)
 	executed.emit([t,a,z,plus,choice])
 	bonus_actor = -1
 	if local:
@@ -1132,7 +1123,7 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 		feedback.settle()
 		feedback.update_resources(self, resources)
 	play_events(t, before, speed)
-	if t == "card" and previous_size == 1 and g.players[g.side].hand.is_empty():
+	if strategy != Campaign.PUZZLE and t == "card" and previous_size == 1 and g.players[g.side].hand.is_empty():
 		sound.announce("emptyHand", g.side, maxf(.28, wait), 0)
 	if g.winner >= 0:
 		return
@@ -1185,6 +1176,11 @@ func finish_approach():
 
 func _process(delta):
 	if closing:
+		return
+	if story_view.panel != "":
+		if story_view.panel != "goal":
+			tick += delta
+		hud.queue_redraw()
 		return
 	# Do not resolve a concealed fatigue hit or spend the burn behind a menu.
 	if screen == "battle" and (book or confirm or battle_settings or scenic or dragging_view):
@@ -1311,6 +1307,9 @@ func cancel():
 
 
 func system_back():
+	if story_view.panel != "":
+		story_view.close(self)
+		return
 	if not touch.unit_drag.is_empty():
 		restore_drag(touch.unit_drag)
 		touch.reset()
@@ -1372,7 +1371,7 @@ func _notification(what):
 
 
 func can_inspect():
-	return screen == "battle" and g.winner < 0 and blood_target < 0 and not (intro.active or opening_hand.active or book or confirm or battle_settings or scenic or dragging_view)
+	return screen == "battle" and g.winner < 0 and blood_target < 0 and story_view.panel == "" and not (intro.active or opening_hand.active or book or confirm or battle_settings or scenic or dragging_view)
 
 
 func inspection_slot(pos):
@@ -1537,6 +1536,9 @@ func settings_action(action):
 			battle_settings = false
 		"book":
 			book = true
+		"realm_story":
+			book = true
+			hud.library.open_volume(4,Game.THEMES[scenery])
 		"menu":
 			battle_settings = false
 			confirm = true
@@ -1555,6 +1557,10 @@ func settings_action(action):
 
 func _input(e):
 	if closing or (screen == "battle" and g.winner >= 0 and wait > 0):
+		return
+	if story_view.panel != "":
+		story_view.input(self,e)
+		get_viewport().set_input_as_handled()
 		return
 	if intro.active or (opening_hand.active and opening_hand.phase==opening_hand.LOTS):
 		# Only the presentation clock may hand control to the opening deal.
@@ -1637,6 +1643,8 @@ func _input(e):
 	if book:
 		if e is InputEventKey and e.pressed and (e.keycode == KEY_ESCAPE or (screen == "menu" and e.keycode == KEY_C)):
 			hud.book_back()
+		elif e is InputEventMouseButton and e.pressed and hud.library.page == hud.library.WORLD and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+			hud.library.reader.turn(hud,1 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
 		elif e is InputEventKey and e.pressed and e.keycode in [KEY_LEFT, KEY_RIGHT]:
 			var arrow = "pgnext" if e.keycode == KEY_RIGHT else "pgprev"
 			if arrow in hud.buttons:
@@ -1775,6 +1783,12 @@ func _input(e):
 		elif action == "stay":
 			confirm = false
 		return
+	if action.begins_with("tale_") and can_inspect() and g.side==0 and wait<=0:
+		hud.library.open_tale(int(action.get_slice("_",1)))
+		book = true
+		hud.buttons.clear()
+		touch.reset()
+		return
 	match action:
 		"log_older", "log_newer":
 			history.scroll(action == "log_older")
@@ -1802,12 +1816,17 @@ func _input(e):
 		"foe":
 			opponent = (opponent + 2) % 5 - 1
 			return
+		"objective":
+			if g.winner < 0 and wait <= 0 and g.side == 0:
+				story_view.objective(self)
+			return
+		"story_select":
+			if g.winner >= 0:
+				journey.settle(self)
+				journey.select_again(self)
+			return
 		"start":
-			if strategy == 2 and stage < 2 and g.winner == 0:
-				stage += 1
-				start(0, -1, true)
-			else:
-				begin_run()
+			journey.proceed(self)
 			return
 	if wait > 0 or g.side != 0 or g.winner >= 0 or (action == "" and hud.over_panel(pos)):
 		return
@@ -2052,6 +2071,7 @@ func finish_spell():
 	var skip = g.events.size()
 	var resources = feedback.snapshot(g)
 	g.finish_magic()
+	journey.settle(self)
 	history.record(g, cast.t, {}, null)
 	feedback.update_resources(self, resources)
 	wait = .24 * shot_speed
@@ -2062,6 +2082,7 @@ func finish_spell():
 func finish_fatigue():
 	var skip = g.events.size()
 	g.finish_fatigue(g.side)
+	journey.settle(self)
 	var loss = g.fatigue_loss()
 	if loss:
 		history.add(g, history.unit_label(g.heroes[g.side]), "受到", {"name": "疲劳伤害"}, -loss)

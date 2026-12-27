@@ -17,6 +17,28 @@ var path = CURRENT
 var volatile_mode = false
 var last_issue = ""
 var blocked = false
+var prologue_seen = false
+var story_clear = 0
+var puzzle_clear = 0
+var cups = 0
+var year = 16
+var festival = {}
+
+
+func read_chronicle(cfg):
+	var opened = cfg.get_value("chronicle","opened",false)
+	prologue_seen = opened is bool and opened
+	var season = cfg.get_value("chronicle","year",16)
+	year = season if season is int and season>=16 and season<1000000 else 16
+	var masks = []
+	for key in ["story","puzzles","cups"]:
+		var v = cfg.get_value("chronicle",key,0)
+		masks.append(v if v is int and v >= 0 else 0)
+	story_clear = masks[0] & 255
+	puzzle_clear = masks[1] & 255
+	cups = masks[2]
+	var record = cfg.get_value("chronicle","festival",{})
+	festival = record if preload("res://src/app/journey.gd").valid_tour(record) else {}
 
 
 func valid(numbers):
@@ -51,6 +73,7 @@ func read_data(m):
 		last_issue = "存档读取失败，已保留原文件并暂停写入"
 		return
 	decks.clear()
+	read_chronicle(config)
 	var version = int(config.get_value("storage", "version", 2))
 	var width = int(config.get_value("storage", "slots", 0))
 	if version > 4 or (version == 4 and (width not in [89,105,121,137,153,169] or width > DB.CARDS.size())):
@@ -123,6 +146,12 @@ func save(m):
 		return true
 	var cfg = ConfigFile.new()
 	cfg.set_value("storage", "version", 4)
+	cfg.set_value("chronicle","opened",prologue_seen)
+	cfg.set_value("chronicle","story",story_clear)
+	cfg.set_value("chronicle","puzzles",puzzle_clear)
+	cfg.set_value("chronicle","cups",cups)
+	cfg.set_value("chronicle","year",year)
+	cfg.set_value("chronicle","festival",festival)
 	cfg.set_value("storage", "slots", DB.CARDS.size())
 	cfg.set_value("storage", "custom", m.deck >= DB.PRESETS)
 	cfg.set_value("storage", "decks", decks)
@@ -130,7 +159,7 @@ func save(m):
 	cfg.set_value("heroes", "outfits", outfits)
 	cfg.set_value("storage", "selected", m.deck - DB.PRESETS if m.deck >= DB.PRESETS else m.deck)
 	var opts = {
-		"layout": m.normal_layout if m.strategy == 1 else m.layout,
+		"layout": m.normal_layout if m.strategy != 0 and m.screen == "battle" else m.layout,
 		"grid": m.grid_level,
 		"fast": m.haste,
 		"quiet": m.quiet,
@@ -168,4 +197,10 @@ func verify_write(file, m):
 		and check.get_value("storage", "slots") == DB.CARDS.size()
 		and check.get_value("heroes", "outfits", null) == outfits
 		and check.get_value("heroes", "active", -1) == hero
+		and check.get_value("chronicle","opened") == prologue_seen
+		and check.get_value("chronicle","story") == story_clear
+		and check.get_value("chronicle","puzzles") == puzzle_clear
+		and check.get_value("chronicle","cups") == cups
+		and check.get_value("chronicle","year") == year
+		and check.get_value("chronicle","festival") == festival
 	)

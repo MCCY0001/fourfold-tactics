@@ -25,7 +25,10 @@ var realm = Realm.new()
 const FOREST = 0
 const THEMES = ["森林遗迹", "霜翼冰巢", "断链祭坛", "暮钟渡口", "狮心王都", "蒸汽铸城", "战鼓峡谷", "月镜水庭"]
 const THEME_ART = [2, 6, 3, 7, 0, 1, 4, 5]
-const MODES = ["经典对战", "闪击战", "三关远征"]
+const Campaign = preload("res://data/campaign.gd")
+const Objective = preload("res://src/core/objective.gd")
+const MODES = Campaign.MODES
+var objective
 # Each terrain uses half-turn symmetry so either army can reach a flank.
 const FIELDS = [
 	STONES,
@@ -119,6 +122,9 @@ func reset(deck_a, deck_b, number, layout = 0, scene = 0, custom = [], fast = fa
 		):
 			return false
 	turn = 0
+	if objective != null and objective.rule == "riddle":
+		skill_access = [true,true]
+	objective = null
 	protection.clear()
 	fallen = [-10, -10]
 	ice = {}
@@ -178,6 +184,12 @@ func reset(deck_a, deck_b, number, layout = 0, scene = 0, custom = [], fast = fa
 	if not drafting:
 		begin_play()
 	return true
+
+
+func set_objective(strategy, chapter):
+	if strategy in [Campaign.FLAGS, Campaign.STORY, Campaign.PUZZLE]:
+		objective = Objective.new()
+		objective.prepare(self, strategy, chapter)
 
 
 func deck_pile(_s, counts):
@@ -348,6 +360,8 @@ func finish_turn():
 	for u in units.values():
 		if due(u):
 			hit(u.z, u.hp, true, "消散")
+	if objective != null:
+		objective.finish(self)
 
 
 # The absolute turn is also the status clock. Only a pair of turns advances
@@ -841,7 +855,13 @@ func resolve_skill(z):
 		4:
 			units[z].bonus = 3
 		5:
-			move_to(hero, z, [z])
+			var from = hero.z
+			move_to(hero,z,[z])
+			# The two story mirrors remember a single crossing until the
+			# end of this action. No free return is granted by the room.
+			if objective != null and objective.rule=="mirror" and side==0 and from in objective.marks and z in objective.marks:
+				hero.shadow = from
+				hero.shade_end = maxi(hero.shade_end,turn)
 		_:
 			if r == 7:
 				units[z].slow = 2
@@ -871,6 +891,8 @@ func finish_magic():
 		resolve_skill(cast.z)
 	else:
 		resolve_spell(cast.k, cast.z, cast.plus, cast.choice)
+	if objective != null:
+		objective.observe(self)
 
 
 func resolve_spell(k, z, plus, choice):
@@ -898,6 +920,13 @@ func resolve_spell(k, z, plus, choice):
 
 
 func act(t, a = -1, z = -1, plus = false, choice = -1, staged = false):
+	var ok = resolve_action(t, a, z, plus, choice, staged)
+	if ok and objective != null:
+		objective.observe(self)
+	return ok
+
+
+func resolve_action(t, a, z, plus, choice, staged):
 	if drafting or winner != -1 or pending_fatigue or not pending_magic.is_empty():
 		return false
 	var p = players[side]
@@ -2119,6 +2148,8 @@ func preview_copy(public_only = false):
 	var test = get_script().new()
 	test.terrain = terrain
 	test.realm = realm.copy()
+	if objective != null:
+		test.objective = objective.copy()
 	test.blitz = blitz
 	test.grass = grass.duplicate()
 	test.sprouts = sprouts.duplicate()
@@ -2455,6 +2486,8 @@ func expansion_entry(u, choice):
 
 
 func on_destroyed(v):
+	if objective != null:
+		objective.targets.erase(v.id)
 	if v.k==149 and free_cell(v.z) and v.z not in traps:
 		traps[v.z] = {"s":v.s,"k":14}
 	if v.k==125:

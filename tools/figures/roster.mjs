@@ -733,6 +733,56 @@ function arms(r,k=0){
  pipe([[w-5,-2,-3],[w+5,6,0],[w+6,17,6]],[6,6,3],c)
  if(r===7){sphere([0,44,6],10,13,10,'d177ff/e');for(let i=0;i<4;i++)at([0,44,6],()=>spike(O,[0,23,0],5,'ffdaff/e',4),0,i*90)}
 }
+// Small mementos sit on the front hip, in the torso batch. They follow
+// the original gait and stay clear of both wrist and sheathed item sockets.
+function memento(r){
+ part('body.torso')
+ const x=specs[r][1]*.58
+ at([x,97,41],()=>{
+  rod([0,8,0],[0,-13,5],3,hide,6)
+  ring([0,1,5],6,2.3,gold)
+  switch(r){
+   case 0: // two ribbons torn from the evacuation banner
+    for(const s of ss)pipe([[0,0,4],[s*8,-22,9],[s*10,-44+s*4,14]],[5,8,2],s>0?cloth[0]:ivory,5,Z,.35)
+    break
+   case 1: // the bakery brick, scored in three courses
+    block([0,-15,7],32,26,11,bronze,3)
+    for(let i=0;i<3;i++)block([0,-6-i*8,14],27,3,3,honey,1)
+    for(let i=0;i<2;i++)block([i?6:-5,-10-i*8,14],3,7,3,honey,1)
+    break
+   case 2: // route leaf and the tip of a white falcon feather
+    leaf([0,0,7],[-8,-36,16],10,jade)
+    feather([1,0,10],[13,-29,18],8,ivory)
+    break
+   case 3: // sealed copy of the contract
+    block([0,-13,9],25,32,6,'ffcc87',3)
+    rod([-14,0,10],[14,0,10],5,ivory)
+    sphere([0,-15,15],8,8,4,'dc2315')
+    break
+   case 4: // child's crooked arrowhead
+    pipe([[-6,0,4],[5,-16,11],[0,-29,15]],[4,4,3],ivory)
+    for(const s of ss)spike([s*11,-20,13],[0,-38,16],6,honey)
+    break
+   case 5: // black and white stones of the unfinished game
+    for(const s of ss){
+     rod([0,0,5],[s*9,-16-s*5,13],2,'ce2820')
+     sphere([s*9,-19-s*5,14],9,10,5,s>0?pearl:dark)
+    }
+    break
+   case 6: // a blue chart scale on gold cord
+    brooch([0,-16,9],14,'58d8ff',honey)
+    for(let i=-1;i<=1;i++)rod([i*5,-20,14],[i*5,-27,14],1.5,silver,5)
+    break
+   case 7: // sewn name slips
+    for(const s of ss){
+     block([s*6,-13-s*4,9],11,26,5,'f1d2fb',2)
+     for(let i=0;i<3;i++)block([s*6,i*5-19-s*4,13],6,1.8,2,violet,.4)
+    }
+    break
+  }
+ },18)
+}
+
 function actor(r,k=0,replaceBow=false){
  if(k)return infantry(k,r,{replaceBow,head,body,arms,crown,ring,sphere,leaf,feather,brooch,spike,horn,tint,specs,scale,pieces})
  if(!k&&r===0){
@@ -742,6 +792,7 @@ function actor(r,k=0,replaceBow=false){
   clone('body.torso',p=>/^(Neck|Gambeson)/.test(p.name))
   for(let s of ss)clone('body.shin'+(-s),p=>p.name==='Breeches.'+s)
  }else{body(r,k);head(r,k)}
+ memento(r)
  arms(r,k)
  outfit(r,0,k)
 }

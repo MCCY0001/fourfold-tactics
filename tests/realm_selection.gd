@@ -73,9 +73,14 @@ func run():
 	m.cycle = [2]
 	check(m.next_terrain() == 2, "blitz ignores fixed realm")
 	m.strategy = 2
-	m.played = [1, 4]
-	m.cycle = [1, 4]
-	check(m.next_terrain() not in m.played, "expedition crossing pool boundary")
+	m.cycle = [1,4]
+	var visited = []
+	for j in Battle.Campaign.PAGES.size():
+		m.stage = j
+		var arena = m.next_terrain()
+		check(arena not in visited and arena == Battle.Campaign.PAGES[j].realm,"unique historical battlefield")
+		visited.append(arena)
+	check(visited.size()==Battle.THEMES.size() and m.cycle==[1,4],"campaign cannot spend the free-play shuffle")
 	m.strategy = 0
 	m.hud.activate("realm_-1")
 	check(m.realm_choice == -1, "back to random")

@@ -66,7 +66,7 @@ func finish(m):
 		var body = m.bodies[hero.id]
 		body.show()
 		body.scale = Vector3.ONE
-	m.opening_hand.begin(m)
+	m.story_view.open_duel(m)
 	m.change_time = m.tick
 	m.mark_key = []
 	m.touch.reset()

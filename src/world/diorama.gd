@@ -13,6 +13,8 @@ const PALETTES = [
 	["28182f","512942","934257","b65a5b","f198a2","ffccbc","ffefb2","26818c"]
 ]
 static var landscapes = {}
+const Covenant = preload("res://src/world/covenant.gd")
+var covenant = Covenant.new()
 var style
 var palette = []
 var depth
@@ -35,6 +37,7 @@ var undergrowth:
 func build(model, biome, extent):
 	style = biome
 	add_child(props)
+	add_child(covenant)
 	for color in PALETTES[style]:
 		palette.append(Color(color))
 	depth = extent.y
@@ -48,6 +51,7 @@ func build(model, biome, extent):
 		valley()
 		shoreline()
 		preload("res://src/world/landmarks.gd").new().build(self)
+		Covenant.witnesses(b,depth)
 		landscapes[key] = b.finish()
 	add_child(instance(landscapes[key]))
 	b = Mason.new(43 + style)

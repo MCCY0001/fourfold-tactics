@@ -123,7 +123,7 @@ function symbols(d){
  return '<div class="stats">'+mark(l,x)+mark(r?'range':'',r)+mark(a,y)+'</div>'
 }
 function face(k,big=false,qty=0){
- const d=cards[k],t=d.slot,j=t%8,n=2
+ const d=cards[k],t=d.story_slot??d.slot,j=t%8,n=2
  const crest=d.race<0?'':'<span class="crest" role="img" aria-label="'+heroes[d.race].race+'徽记" title="'+heroes[d.race].race+'" style="background-position:'+d.race*100/7+'% 0"></span>'
  let particles=''
  const count=big?(1+d.rank*4):Math.max(0,d.rank-1)
@@ -149,7 +149,7 @@ function detail(key,open=false,inspect=false){
  let lists=[]
  presets.forEach((p,j)=>{const c=counts(j,d.race)[key];if(c)lists.push(p.name+' ×'+c)})
  const effect=d.segments.map((part,i)=>i%2?'<strong>'+part+'</strong>':part).join('')
- pane.innerHTML='<button id="close" aria-label="关闭">×</button>'+face(key,true)+'<h2>'+d.caption+(d.ap?' · 行动 '+d.ap:'')+'</h2><p class="effect">'+effect+'</p><p><small>'+d.story+'</small></p><details><summary>详细属性</summary><b class="basic">'+stats+'</b><p>同名限 '+(d.rank>=3?1:2)+' 张</p></details>'+(d.race<0?'':'<details><summary>职业机制</summary>'+rules[d.race][4]+'</details>')+'<details><summary>所在预设 · '+lists.length+' 套</summary>'+lists.join('、')+'</details>'
+ pane.innerHTML='<button id="close" aria-label="关闭">×</button>'+face(key,true)+'<h2>'+d.caption+(d.ap?' · 行动 '+d.ap:'')+'</h2><p class="effect">'+effect+'</p><p><small>'+d.story+'</small></p><details open><summary>牌中往事 · '+['狮心王国','群炉城邦','翠林盟','烬海王庭','逐风诸部','百灯乡','霜海诸巢','暮钟诸渡'][d.lore.land]+' · '+d.lore.craft+'</summary><p>'+d.lore.text+'</p>'+(d.lore.quote?'<p>「'+d.lore.quote+'」</p>':'')+'</details><details><summary>详细属性</summary><b class="basic">'+stats+'</b><p>同名限 '+(d.rank>=3?1:2)+' 张</p></details>'+(d.race<0?'':'<details><summary>职业机制</summary>'+rules[d.race][4]+'</details>')+'<details><summary>所在预设 · '+lists.length+' 套</summary>'+lists.join('、')+'</details>'
  pane.classList.toggle('open',open)
  if((inspect||open)&&d.terms.length){
   noteTimer=setTimeout(()=>{

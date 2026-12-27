@@ -33,8 +33,13 @@ def main():
         raise ValueError("Invalid illustration slots")
     data.append(json.loads((ROOT / "docs/种族机制.json").read_text(encoding="utf-8")))
     sheets = []
-    for i in range((len(slots) + 7) // 8):
-        image = encoded(f"folio{i}.png")
+    names = [f"folio{i}.png" for i in range((len(slots) + 7) // 8)]
+    names.extend(["chronicle/legends.png", "chronicle/witnesses.png"])
+    variants = sorted(c["story_slot"] for c in cards if "story_slot" in c)
+    if variants != list(range(len(slots), len(names) * 8)):
+        raise ValueError("Missing story illustration")
+    for i, name in enumerate(names):
+        image = encoded(name)
         sheets.append(f'.a{i}{{background-image:url("data:image/png;base64,{image}");'
                       f'background-size:400% 200%}}')
     html = (ROOT / "docs/图鉴模板.html").read_text(encoding="utf-8")

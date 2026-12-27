@@ -1,6 +1,7 @@
 extends RefCounted
 ## One paired illustration. The portrait is drawn from the player's actual
 ## race atlas, clipped against the raised gem at the bottom of the socket.
+const C = preload("res://data/campaign.gd")
 const CRESTS = preload("res://assets/outcomes.png")
 
 
@@ -47,11 +48,17 @@ static func draw(h):
 	h.draw_texture_rect_region(CRESTS, region, region, Color(Color.WHITE, fade))
 	portrait(h, win, g.heroes[0].race, Color(Color.WHITE if win else Color("c5bfd0"), fade))
 	h.draw_set_transform(Vector2.ZERO)
-	var title = ("远征通关" if m.strategy == 2 and m.stage == 2 else "战斗胜利") if win else "败 北"
-	var label = Vector2(550, center.y + 229. * .775 + 22. + 13. * (1. - show))
+	var title = "战斗胜利" if win else "败 北"
+	if win and m.strategy == C.STORY:
+		title = "远征通关" if m.journey.next_page(m)<0 else "此章告捷"
+	elif win and m.strategy == C.PUZZLE:
+		title = "残局已解"
+	elif win and m.strategy == C.FESTIVAL and m.stage == C.FINALS-1:
+		title = "大典夺魁"
+	var title_pos = Vector2(550, center.y + 229. * .775 + 22. + 13. * (1. - show))
 	var text_alpha = smoothstep(.17, .36, t)
-	h.draw_string_outline(h.bold, label, title, HORIZONTAL_ALIGNMENT_CENTER, 500, 56, 9, Color(Color("27101e"), text_alpha))
-	h.draw_string(h.bold, label, title, HORIZONTAL_ALIGNMENT_CENTER, 500, 56, Color(Color("fff2be" if win else "fff0df"), text_alpha))
+	h.draw_string_outline(h.bold, title_pos, title, HORIZONTAL_ALIGNMENT_CENTER, 500, 56, 9, Color(Color("27101e"), text_alpha))
+	h.draw_string(h.bold, title_pos, title, HORIZONTAL_ALIGNMENT_CENTER, 500, 56, Color(Color("fff2be" if win else "fff0df"), text_alpha))
 	if m.animals:
 		for i in 82:
 			var time = fposmod(t * (.21 + .025 * (i % 5)) + .618 * i, 1.)
@@ -65,7 +72,9 @@ static func draw(h):
 				h.jewel(p, (2 + i % 5) * (.54 + .46 * alpha), glint)
 			else:
 				h.draw_line(p, p + Vector2(-2, 3 + i % 7), glint, 1. + i % 3, true)
-	var detail = h.H.ALL[g.heroes[1 - g.winner].race].name + "阵亡"
+	var detail = h.H.ALL[g.heroes[1 - g.winner].race].name + "落败"
+	if g.objective != null and g.objective.result != "":
+		detail = g.objective.result
 	if g.fatigue_loss() > 0:
 		detail = ("我方" if g.side == 0 else "敌方") + "疲劳失去 %d 点生命" % g.fatigue_loss()
 	var done = smoothstep(.26, .55, t)
@@ -75,8 +84,41 @@ static func draw(h):
 		var pin = Vector2(800 + s * 204, y - 10)
 		h.draw_line(pin, pin + Vector2.RIGHT * s * 130., Color(gold, .62 * done), 2.)
 		h.jewel(pin, 6., Color(gold, done))
+	var label = "再来一局"
+	var text = ""
+	if C.fixed(m.strategy):
+		var pages = C.chapters(m.strategy)
+		var page = pages[m.stage]
+		text = page.win if win else page.get("loss",page.get("hint",""))
+		if not win:
+			label = "重试本关"
+		elif m.journey.next_page(m)<0:
+			label = "返回选章"
+		else:
+			label = "继续远征" if m.strategy==C.STORY else "下一题"
+	elif m.strategy == C.FESTIVAL:
+		label = "回到大典"
+		if not win:
+			text = "刻印散去，你走下擂台。八族的集市还没散，下届大典再见。"
+		elif m.stage == C.FINALS-1:
+			text = "八色旗一齐升起。抄书人在大典的名册上，给你的名字描了一圈金。"
+		else:
+			text = "刻印还剩 %d 点生命。下一站可以休整，也可以带甲上阵。" % g.heroes[0].hp
+			label = "选择下一站"
+	if text != "":
+		var rows = h.card_lines(text,1070,23)
+		for i in rows.size():
+			h.mid(rows[i],180,y+48+i*32,1240,23,Color(h.CREAM,done))
+		y += 80
+	if m.journey.save_failed:
+		h.mid("进度暂未保存  ·  "+m.profile.last_issue,0,882,1600,18,h.RED)
 	if t > .34:
-		h.btn("menu", Rect2(514, y + 55, 268, 77), "主菜单")
-		h.btn("start", Rect2(815, y + 55, 268, 77), "下一关" if m.strategy == 2 and m.stage < 2 and win else "再来一局", true)
+		if C.fixed(m.strategy) and label != "返回选章":
+			h.btn("menu",Rect2(355,y+55,256,73),"主菜单")
+			h.btn("story_select",Rect2(638,y+55,283,73),"选择章节" if m.strategy==C.STORY else "选择残局")
+			h.btn("start",Rect2(948,y+55,297,73),label,true)
+		else:
+			h.btn("menu", Rect2(514, y + 55, 268, 77), "主菜单")
+			h.btn("start", Rect2(815, y + 55, 268, 77), label, true)
 	if done < 1.:
 		h.buttons.clear()

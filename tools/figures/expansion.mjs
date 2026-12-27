@@ -170,6 +170,8 @@ export function expansion({pack,variants,rack,actor,special,weapon,role,part,
     block([s*43,h,-31],27,57,69,hide,7)
     block([s*55,h+10,-31],10,31,73,oak,4)
     block([s*62,h,-31],6,19,14,gold,2)
+    rod([s*40,h+29,-73],[s*40,h+40,-2],10,ivory,8)
+    rod([s*40,h+33,-43],[s*40,h+35,-34],11,red,8)
    }
   }
   if(king){
@@ -216,6 +218,7 @@ export function expansion({pack,variants,rack,actor,special,weapon,role,part,
    for(let j=-2;j<=2;j++)block([j*9,y-27,59],7,15,6,ivory,1)
   }else if(k===114){
    part('body.skull')
+   dye({'254140':'523280','142037':'1c1439','90ffbc/e':'86ceff/e'})
    for(const s of ss)feather([s*29,y+22,-18],[s*70,y+57,-107],21,aqua)
    part('body.torso')
    for(let j=0;j<5;j++)feather([9,180-j*12,-39],[45+j*9,189-j*29,-162],22,j%2?'285664':'43877c')
@@ -324,7 +327,7 @@ export function expansion({pack,variants,rack,actor,special,weapon,role,part,
  function beast(k){
   if([90,96,149,151,152].includes(k))return wild(k)
   const dragon=k===161||k===165
-  const c=({135:'575568',161:'a1dcff',165:'604b52'})[k]
+  const c=({135:'575568',161:'a1dcff',165:'2474bb'})[k]
   const light=dragon?(k===161?ice:gold):ivory
   const h=110,y=h+57,w=52
   part('body.torso')
@@ -361,7 +364,13 @@ export function expansion({pack,variants,rack,actor,special,weapon,role,part,
   }
   if(k===165){
    rod([0,h+21,63],[0,h+40,79],56,bronze)
-   brooch([0,h+6,112],21,'ff7033')
+   brooch([0,h+6,112],21,'ffc943')
+   for(const s of ss)spike([s*28,y+26,106],[s*46,y+74,46],21,gold)
+   part('body.torso')
+   // An insulated sling and the dragon's last ember.
+   sphere([0,h+46,-17],29,39,28,'ffae24/e')
+   for(const s of ss)pipe([[0,h+22,-48],[s*32,h+39,-21],[0,h+26,17]],[8,7,8],bronze)
+   part('body.skull')
    for(const s of ss)for(let j=0;j<3;j++)spike([s*32,y+4,99-j*14],[s*49,y+48-j*17,23-j*13],18,steel)
   }
   if(k===135){
@@ -438,6 +447,20 @@ export function expansion({pack,variants,rack,actor,special,weapon,role,part,
 
   }else if(k===91){
    block([0,138,0],106,72,125,oak,8)
+   // Keep the moving rivets separate from the cargo strapped over the rear axle.
+   part('body.torso')
+   sphere([0,174,-79],51,59,43,'dfa85b')
+   rod([0,216,-79],[0,226,-79],30,hide,9)
+   rod([0,225,-79],[0,241,-79],30,'fed887',8)
+   for(let i=-2;i<=2;i++){
+    const p=[i*14,259-(i*i)*4,-80+i*5]
+    rod([0,225,-78],p,2,'d89217',5)
+    spike(p,add(p,[i*6,27,0]),7,i%2?'ffbd27':'ffe985')
+   }
+   rod([-59,128,-103],[-59,311,-103],4,oak)
+   at([-59,262,-103],()=>plaque([[0,0],[0,43],[71,24]],4,4,red,1))
+   sphere([-59,315,-103],8,8,8,gold)
+   part('body.arm')
    for(let j=-1;j<=1;j++){
     rod([j*29,156,8],[j*39,222,6],9,steel)
     rod([j*39,211,6],[j*39,223,6],16,iron,6)
@@ -490,7 +513,7 @@ export function expansion({pack,variants,rack,actor,special,weapon,role,part,
  function dragon(k){
   special(82)
   const [dark,mid,edge,glow]=k===167?['2e2453','6643a2','c4a6ff','ab9bff/e']:
-   k===97?['822720','cc5831','ffd588','ff8e32/e']:['34262b','9b4121','ffb332',fire]
+   k===97?['822720','cc5831','ffd588','ff8e32/e']:['6a3714','d97917','ffd651','ffcd39/e']
   const map={}
   for(const p of pieces)for(const f of p.faces){
    const c=f.color,h=c.slice(0,6)
@@ -672,7 +695,8 @@ export function expansion({pack,variants,rack,actor,special,weapon,role,part,
    case 158:
     grip();haft(-92,138)
     rod([0,128,0],[0,128,67],6,oak);lamp([0,77,58],'ff9e2e/e')
-    dye({'9a2528':'c96026'});satchel(hide);break
+    for(const s of ss)rod([s*18,56,58],[s*20,14,58],3,red)
+    dye({'9a2528':'252e66','393445':'412050'});satchel(hide);break
    case 160:
     grip()
     for(let j=-1;j<=1;j++)ring([0,-34,j*8],34+j,5,oak)

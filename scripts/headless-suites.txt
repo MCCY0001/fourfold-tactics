@@ -31,3 +31,6 @@ battle_presentation
 weapon_badges
 weapon_actions
 readability
+chronicle_rules
+chronicle_flow
+chronicle_matches

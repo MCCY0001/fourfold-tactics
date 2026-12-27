@@ -2,8 +2,10 @@ extends RefCounted
 ## The card browser keeps its own filters, selection and page while reading.
 const D = preload("res://data/cards.gd")
 const Metal = preload("res://src/ui/ornaments.gd")
-enum { CARDS, TERMS, UNITS, BASICS }
-const TABS = ["卡牌图鉴", "关键词词典", "单位类别", "新手入门"]
+enum { CARDS, TERMS, UNITS, BASICS, WORLD }
+var reader = preload("res://src/ui/chronicle_reader.gd").new()
+var from_battle = false
+const TABS = ["卡牌图鉴", "关键词词典", "单位类别", "新手入门", "八方盟约"]
 const PAGE_SIZE = 6
 # Source is an aid to discovery, never a deck restriction.
 const SOURCES = {
@@ -53,7 +55,7 @@ const EXAMPLES = {
 }
 # Topic, illustration, question, two rules and a worked example.
 const LESSONS = [
-	["如何获胜", 4, "先击败敌方英雄", "你指挥蓝方。把红方英雄的生命降到 0 就能赢。击败所有士兵也不能直接取胜。",
+	["如何获胜", 4, "先看这场的目标", "自由切磋里，把红方英雄的生命降到 0 就能赢。闪击与远征还可以完成目标取胜。点左上角的目标查看详情。",
 	"英雄和士兵都是角色。友军指己方角色。单位还包括建筑。四邻指上、下、左、右四格。",
 	"把盾兵放在狭窄的路口，挡住敌方地面单位，给英雄留出进攻路线。"],
 	["起手与换牌", 6, "开局能出什么牌？", "先手抽 3 张，后手抽 4 张。点选想换掉的牌，再确认。后手在换牌后还会获得一张幸运水晶。",
@@ -157,6 +159,17 @@ func visible_examples():
 
 # Return true only when the caller should close the entire overlay.
 func back():
+	if reader.return_card >= 0:
+		reader.card = reader.return_card
+		reader.return_card = -1
+		page = CARDS
+		return false
+	if reader.card >= 0:
+		reader.card = -1
+		if from_battle:
+			from_battle = false
+			return true
+		return false
 	if detail >= 0:
 		detail = -1
 		return false
@@ -168,8 +181,30 @@ func back():
 	return true
 
 
+func open_tale(k):
+	from_battle = true
+	page = CARDS
+	detail = -1
+	from_search = false
+	reader.return_card = -1
+	reader.card = k
+
+
+func open_volume(index,topic=""):
+	from_battle = false
+	page = WORLD
+	detail = -1
+	from_search = false
+	reader.card = -1
+	reader.return_card = -1
+	reader.go(index,topic)
+
+
 func select(id):
 	if id.begins_with("tab_book_"):
+		from_battle = false
+		reader.return_card = -1
+		reader.card = -1
 		page = int(id.trim_prefix("tab_book_"))
 		from_search = false
 		detail = -1
@@ -215,11 +250,14 @@ func select(id):
 
 
 func draw(h):
+	if reader.card>=0:
+		reader.draw_card(h)
+		return
 	h.playmat()
 	h.txt("游 戏 百 科", 56, 76, 37, h.GOLD)
 	for i in TABS.size():
-		h.btn("tab_book_" + str(i), Rect2(334 + 244 * i, 32, 225, 59), TABS[i], page == i, true, 25)
-	var label = "返回"
+		h.btn("tab_book_" + str(i), Rect2(300 + 211 * i, 32, 198, 59), TABS[i], page == i, true, 25)
+	var label = "返回掌故" if reader.return_card>=0 else "返回"
 	if detail >= 0:
 		label = "返回类别" if page == UNITS else "返回词条"
 	elif from_search:
@@ -235,6 +273,8 @@ func draw(h):
 			units(h)
 		BASICS:
 			guide(h)
+		WORLD:
+			reader.draw(h)
 
 
 func index_button(h, id, rect, label, selected):

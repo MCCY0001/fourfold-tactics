@@ -63,6 +63,8 @@ func setup(board, extra):
 
 
 func offer(cmd, score):
+	if g.objective != null:
+		score += g.objective.score(g,cmd)
 	if keep_energy>0 and cmd[0] in ["card","skill"] and score<200:
 		var cost = g.H.COST if cmd[0]=="skill" else g.C[hand[cmd[1]]].c
 		if energy-cost<2 and danger(hero.z)<hero.hp:

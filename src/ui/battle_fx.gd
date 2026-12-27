@@ -125,7 +125,7 @@ func inventory(h):
 
 func check_deck(m):
 	var g = m.g
-	if not g.players[g.side].pile.is_empty():
+	if (g.objective != null and g.objective.rule == "riddle") or not g.players[g.side].pile.is_empty():
 		empty_turn = -1
 		empty_at = -10.
 		fatigue = 0

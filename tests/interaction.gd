@@ -60,6 +60,11 @@ func press(id):
 func choose_hand():
 	if m.intro.active:
 		m._process(m.intro.SWEEP + m.intro.DURATION + .1)
+	if m.strategy==m.Campaign.STORY:
+		expect(m.story_view.panel=="duel" and m.g.drafting,"chapter waits for input")
+		for j in 4:
+			expect(m.story_view.cursor==j and not m.opening_hand.active,"one dialogue line per click")
+			key(KEY_SPACE)
 	var deal = m.opening_hand
 	expect(deal.active and m.g.drafting, "draw lots")
 	m._process(2.5)
@@ -549,7 +554,7 @@ func exercise():
 	await press("game2")
 	await press("begin")
 	var visited = []
-	for i in 3:
+	for i in m.Campaign.PAGES.size():
 		key(KEY_ESCAPE)
 		await choose_hand()
 		await settle()
@@ -558,7 +563,9 @@ func exercise():
 		m._process(m.wait + .01)
 		await finish_for_ui()
 		await press("start")
-	expect(m.stage == 0, "new campaign")
+	expect(m.screen=="menu" and m.hud.section=="setup" and m.profile.story_clear==255,"eight chapters complete")
+	await press("begin")
+	expect(m.stage == 0,"new campaign")
 	for field in m.g.THEMES.size():
 		for mode in 3:
 			m.strategy = 0

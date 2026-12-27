@@ -30,8 +30,10 @@ func showroom():
 
 # Use the same folio mapping and inset as the battle cards.
 func source_card(bg, k, pos, unit):
-	var index = Cards.FOLIO.find(k)
-	var texture = load("res://assets/folio%d.png" % (index / 8))
+	var alt = Cards.TALE_ART.find(k)
+	var index = alt if alt>=0 else Cards.FOLIO.find(k)
+	var hud = preload("res://src/ui/hud.gd")
+	var texture = (hud.TALE_SHEETS if alt>=0 else hud.FOLIOS)[int(index/8)]
 	var size = texture.get_size() / Vector2(4, 2)
 	var atlas = AtlasTexture.new()
 	atlas.atlas = texture

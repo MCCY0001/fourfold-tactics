@@ -151,7 +151,7 @@ func menu():
 		Metal.seal(self, Vector2(800, 323), 34., Color("8f3128"))
 		mid("!", 770, 334, 60, 31, GOLD)
 		mid(
-			"确定删除「" + m.profile.get_deck(m.deck).name + "」？" if modal == "delete" else "放弃尚未保存的改动？",
+			"退出本届大典？本届赛程将清空。" if modal == "withdraw" else ("确定删除「" + m.profile.get_deck(m.deck).name + "」？" if modal == "delete" else "放弃尚未保存的改动？"),
 			475,
 			407,
 			650,
@@ -160,7 +160,7 @@ func menu():
 			true
 		)
 		btn("no", Rect2(533, 455, 245, 68), "取消")
-		btn("yes", Rect2(821, 455, 245, 68), "删除牌组" if modal == "delete" else "放弃改动", true)
+		btn("yes", Rect2(821, 455, 245, 68), "退出本届" if modal == "withdraw" else ("删除牌组" if modal == "delete" else "放弃改动"), true)
 	if m.animals and m.tick - changed_at < .22:
 		draw_rect(Rect2(0, 0, 1600, 900), Color(.03, .07, .12, .36 * (1. - (m.tick - changed_at) / .22)))
 
@@ -289,7 +289,7 @@ func home():
 			mid(item[1], r.position.x, p.y + 7, r.size.x, 20, GOLD if hot else MUTED)
 	wings(Vector2(290, 672), 12, 163, EDGE)
 	jewel(Vector2(290, 672), 7, GOLD)
-	mid("八族争锋    /    v" + str(ProjectSettings.get_setting("application/config/version")), 0, 867, 580, 16, Color("a2b4c5"))
+	mid("八方盟约    /    v" + str(ProjectSettings.get_setting("application/config/version")), 0, 867, 580, 16, Color("a2b4c5"))
 	if m.profile.last_issue != "":
 		box(Rect2(576, 814, 965, 58), INK, RED)
 		txt(m.profile.last_issue, 600, 850, 19, RED, 919)
@@ -373,16 +373,8 @@ func setup():
 	txt("返回", 106, 64, 23, back_color)
 	wings(Vector2(800, 54), 120, 130, EDGE)
 	mid("出战准备", 0, 70, 1600, 44, GOLD)
-	for i in 3:
-		var x = 76 + 490 * i
-		var selected = m.strategy == i
-		choice_frame("game" + str(i), Rect2(x, 106, 468, 120), selected)
-		art([0, 6, 56][i], Rect2(x + 8, 114, 138, 104))
-		wash(Rect2(x + 90, 114, 56, 104), Color("0c1b2c00"), Color("154354" if selected else "0c1b2c"))
-		txt(g.MODES[i], x + 156, 157, 29, GOLD if selected else CREAM)
-		txt(["自由选择", "随机方境 · 7 × 5", "三连战 · 每关回满"][i], x + 156, 192, 18, CREAM)
-		if selected:
-			jewel(Vector2(x + 433, 138), 12, GOLD)
+	if CampaignView.tabs(self):
+		return
 
 	var race = m.profile.hero
 	var spec = H.ALL[race]
@@ -443,9 +435,16 @@ func setup():
 			index += 1
 
 	Metal.trim_line(self, 762, 74, 1452, EDGE)
-	btn("map", Rect2(76, 789, 205, 70), MAPS[2 if m.strategy == 1 else m.layout] + ("   ›" if m.strategy != 1 else ""), false, m.strategy != 1)
-	var foe = "三关固定对手" if m.strategy == 2 else ("对手  " + ("随机" if m.opponent < 0 else D.DECKS[m.opponent].name) + "  ›")
-	btn("foe", Rect2(575, 789, 284, 70), foe, false, m.strategy != 2)
+	var foe = "对手  " + ("随机" if m.opponent < 0 else D.DECKS[m.opponent].name) + "  ›"
+	if m.strategy == m.Campaign.FESTIVAL:
+		btn("decks",Rect2(76,789,240,70),"管理牌组")
+		var host = g.THEMES[g.THEME_ART.find(m.journey.host(m.profile.year))]
+		txt("方境 %d 年   ·   %s主办     /     历届夺冠 %d 次" % [m.profile.year,host,m.profile.cups],360,833,22,CREAM)
+		buttons.begin = Rect2(1117,784,407,80)
+		menu_action(buttons.begin,"报名大典",buttons.begin.has_point(mouse),true)
+		return
+	btn("map",Rect2(76,789,205,70),MAPS[2 if m.strategy==1 else m.layout]+("   ›" if m.strategy!=1 else ""),false,m.strategy!=1)
+	btn("foe", Rect2(575, 789, 284, 70), foe)
 	btn("decks", Rect2(875, 789, 212, 70), "管理牌组")
 	var realm = "随机方境" if m.strategy != 0 or m.realm_choice < 0 else g.THEMES[m.realm_choice]
 	btn("realms", Rect2(297, 789, 262, 70), realm + ("   ›" if m.strategy == 0 else ""), false, m.strategy == 0)
@@ -810,7 +809,7 @@ func handle(e):
 				var index = menu_focus if menu_focus >= 0 else (0 if home_page else m.strategy)
 				if e.keycode in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN]:
 					var step = -1 if e.keycode in [KEY_LEFT, KEY_UP] else 1
-					menu_focus = clampi(index + step, 0, HOME_ITEMS.size() - 1 if home_page else 2)
+					menu_focus = clampi(index + step, 0, HOME_ITEMS.size() - 1 if home_page else m.Campaign.MODES.size()-1)
 					if not home_page:
 						activate("game" + str(menu_focus))
 				elif e.keycode in [KEY_ENTER, KEY_KP_ENTER]:
@@ -895,7 +894,7 @@ func activate(id):
 		show_model()
 	elif id == "hero_info":
 		info_open = not info_open
-	elif id.begins_with("hero_"):
+	elif id.begins_with("hero_") and id.trim_prefix("hero_").is_valid_int():
 		var race = int(id.trim_prefix("hero_"))
 		if m.deck >= 4 and m.deck < D.PRESETS:
 			m.deck = D.change_race(m.deck, race)
@@ -906,8 +905,24 @@ func activate(id):
 	elif id.begins_with("game"):
 		m.strategy = int(id.substr(4))
 		menu_focus = m.strategy
+		m.journey.resume_page(m)
 		m.normal_layout = m.layout
 		buttons.clear()
+	elif id.begins_with("episode_"):
+		m.journey.pick(m.strategy,int(id.trim_prefix("episode_")))
+	elif id.begins_with("tour_path_"):
+		m.journey.route = int(id.trim_prefix("tour_path_"))
+	elif id == "hero_bio":
+		m.book = true
+		library.open_volume(8,H.ALL[trying].name+" ·")
+		buttons.clear()
+	elif id == "page_background":
+		var page = m.Campaign.chapters(m.strategy)[m.journey.selected(m.strategy)]
+		m.book = true
+		library.open_volume(page.volume,page.topic)
+		buttons.clear()
+	elif id == "withdraw":
+		modal = "withdraw"
 	elif id.begins_with("pick"):
 		m.deck = int(id.substr(4))
 		m.save_options()
@@ -934,6 +949,17 @@ func activate(id):
 	else:
 		match id:
 			"yes":
+				if modal == "withdraw":
+					var old = m.profile.festival
+					m.profile.festival = {}
+					m.profile.year += 1
+					if not m.save_options():
+						m.profile.festival = old
+						m.profile.year -= 1
+						tip(m.profile.last_issue)
+					modal = ""
+					buttons.clear()
+					return
 				if modal == "delete":
 					var before = m.deck
 					var old = m.profile.decks.duplicate()
@@ -1226,6 +1252,7 @@ func hero_room():
 		)
 	box(Rect2(1022, 203, 517, 610), INK, GOLD)
 	txt(spec.race + "  /  " + spec.name, 1043, 261, 27, CREAM)
+	btn("hero_bio",Rect2(1241,221,103,51),"小传",false,true,18)
 	btn("hero_info", Rect2(1352, 221, 160, 51), "返回换装" if info_open else "技能与武器", false, true, 18)
 	Metal.trim_line(self, 279, 1055, 443, EDGE)
 	if not info_open:

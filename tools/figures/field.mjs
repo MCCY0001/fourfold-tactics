@@ -366,7 +366,9 @@ function equipment(k,{sphere,leaf,ring,brooch,spike,tint}){
   const frost=k===78,tower=k===42,sunburst=k===46
   const h=frost?96:tower?87:71,w=frost?59:tower?51:48
   const outline=[[0,h],[w,h*.77],[w*.86,-h*.31],[w*.53,-h*.72],[0,-h],[-w*.53,-h*.72],[-w*.86,-h*.31],[-w,h*.77]]
-  const trim=frost?ice:k===4?steel:gilt
+  // The patch of leather cut for the first card is still missing.
+  if(k===4)outline.splice(1,1,[w*.48,h*.89],[w*.57,h*.63],[w*.97,h*.53])
+  const trim=frost?ice:gilt
   plaque(outline,12,20,trim,4)
   plaque(outline.map(([x,y])=>[x*.86,y*.9]),15,7,tower?'ded9cb/m':frost?'225cb3/c':sunburst?'333551/m':navy,3)
   if(tower){
@@ -436,6 +438,11 @@ function equipment(k,{sphere,leaf,ring,brooch,spike,tint}){
  }else if(k===31){
   haft(-125,192,5)
   spike([0,187,0],[0,217,0],12,gilt)
+  // The two bindings holding the spear to Leon’s staff.
+  for(const y of [82,92]){
+   rod([0,y,0],[0,y+6,0],9,pale)
+   pipe([[0,y,0],[-21,y-7,1],[-34,y-16,-5]],[4,5,1],pale)
+  }
   for(let j=0;j<9;j++){
    const point=(i,h)=>[i*14,h+7*sin(.66*i),7*sin(.77*i)]
    const rows=[100,104,179,183].map(y=>[point(j,y),point(j+1,y),add(point(j+1,y),[0,0,-3]),add(point(j,y),[0,0,-3])])
@@ -454,6 +461,9 @@ function equipment(k,{sphere,leaf,ring,brooch,spike,tint}){
   part('body.tool')
   rod([0,-46,0],[0,23,0],9,iron)
   rod([0,19,0],[0,32,0],16,copper,6)
+  // A wedding band hammered around the head of the bridge rivet.
+  rod([0,24,0],[0,30,0],17.5,gilt,10)
+  for(const s of ss)ring([0,26,s*17],5,1.7,sun)
   spike([0,-27,0],[0,-60,0],10,ember)
  }else if(k===66||k===78){
   for(let j=-1;j<=1;j++)block([j*12,0,14],11,26,9,k===78?silver:iron,3)

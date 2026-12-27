@@ -168,8 +168,9 @@ func _init():
 	for j in 100:
 		check(D.foe(4, j) == (D.ROUTES[4][int(j * D.ROUTES[4].size() / 80)] if j < 80 else int((j - 80) / 5)), "boundary")
 		check(D.setup(1, 18, 0, 1, 3, j) == [18, 7], "override")
-		for idx in 3:
-			check(D.setup(2, 18, idx, 1, 3, j)[0] == [3, 1, 2][idx], "expedition")
+		for idx in Match.Campaign.PAGES.size():
+			var record = Match.Campaign.PAGES[idx]
+			check(D.setup(2,18,idx,1,3,j)==[record.decks[1],record.cast[1]],"fixed cast and opposing deck")
 	print("DRAW_10000 ", total, " ", picks)
 	check(total >= 7800 and total <= 8200, "ratio")
 	for k in D.LIST:

@@ -1,0 +1,186 @@
+extends SceneTree
+## Run with a graphics device, just like interaction.gd. Use the real
+## viewport button rectangles and the touch pointer for all navigation.
+var m
+var h
+var count = 0
+
+
+func check(ok, what):
+	count += 1
+	if not ok:
+		printerr("FAIL ",what)
+		quit(1)
+		assert(ok,what)
+
+
+func draw():
+	h.queue_redraw()
+	await process_frame
+	await RenderingServer.frame_post_draw
+
+
+func tap(p):
+	for down in [true,false]:
+		var e = InputEventScreenTouch.new()
+		e.position = p
+		e.pressed = down
+		root.push_input(e,true)
+
+
+func press(id):
+	await draw()
+	check(h.buttons.has(id),["missing",id,h.buttons.keys()])
+	var rect = h.buttons[id]
+	check(Rect2(0,0,1600,900).encloses(rect),["outside display",id])
+	check(h.button_at(rect.get_center())==id,["covered",id])
+	tap(rect.get_center())
+
+
+func _initialize():
+	call_deferred("run")
+
+
+func run():
+	OS.set_environment("FJ_TEST","1")
+	m = load("res://main.tscn").instantiate()
+	root.add_child(m)
+	m.quiet=true
+	m.handheld=true
+	m.set_process(false)
+	h=m.hud
+	var reader=h.library.reader
+	m.story_view.show_panel(m,"opening")
+	for i in 2: await press("story_next")
+	await press("story_prev")
+	check(m.story_view.cursor==1,"single page back")
+	await press("story_skip")
+	await press("heroes")
+	await press("race5")
+	await press("hero_bio")
+	await draw()
+	check(m.book and reader.volume==8 and reader.leaf>0,"character lookup")
+	await press("back")
+	check(h.section=="heroes" and h.trying==5,"keep fitting")
+	await press("prev")
+	await press("book")
+	await press("tab4")
+	await press("item4")
+	await press("card_tale")
+	check(reader.card==4 and not h.active_filter(),"lore panel owns input")
+	await press("show_painting")
+	check(h.artwork==4,"full illustration")
+	tap(Vector2(100,100))
+	await press("related_volume")
+	check(reader.volume==1 and reader.return_card==4,"associated chapter")
+	await press("pgnext")
+	await press("font_size")
+	await press("replay_opening")
+	await press("story_skip")
+	check(m.book and reader.large and reader.volume==1,"replay returns")
+	await press("back")
+	check(reader.card==4,"restore from history")
+	await press("back")
+	check(m.book and m.group==4 and m.entry==4,"restore original group")
+	await press("tab_book_4")
+	for i in reader.Book.VOLUMES.size():
+		await press("volume_"+str(i))
+		await draw()
+		check(reader.volume==i,"volume by title")
+	await press("back")
+	await press("modes")
+	await press("game2")
+	for i in 8:
+		await press("episode_"+str(i))
+		await draw()
+		check(m.journey.story==i,"story selection")
+	await press("page_background")
+	await draw()
+	check(reader.volume==8 and reader.leaf>0,"closing volume")
+	await press("back")
+	await press("episode_1")
+	await press("begin")
+	m._process(10.)
+	check(m.story_view.panel=="duel" and m.g.drafting,"voiced introduction before dialogue")
+	for i in 4:
+		check(m.story_view.cursor==i,"click pacing")
+		await press("story_next")
+	check(m.opening_hand.active and m.g.drafting,"deal")
+	m._process(3.)
+	m._process(1.)
+	tap(m.opening_hand.ACCEPT.get_center())
+	m._process(3.)
+	for step in 160:
+		if m.g.side==0 and m.wait<=0.: break
+		m._process(.25)
+	check(not m.opening_hand.active and m.g.side==0,"no skipped actions")
+	await press("objective")
+	await press("goal_lore")
+	check(m.book and reader.card==69 and m.battle_settings,"mission card")
+	await press("back")
+	await press("realm_story")
+	await draw()
+	check(m.book and reader.volume==4,"arena history")
+	await press("back")
+	await press("resume")
+	check(m.can_inspect(),"return to board")
+	m.history.add(m.g,m.history.unit_label(m.g.heroes[0]),"部署",m.history.card_label(4,0))
+	await draw()
+	var row = h.buttons.keys().filter(func(id):return id.begins_with("tale_4_"))
+	check(not row.is_empty(),"inspect public action")
+	await press(row[0])
+	check(m.book and reader.card==4,"deployed troop's story")
+	await press("back")
+	check(not m.book and m.can_inspect(),"direct return from troop to match")
+	await press("battle_settings")
+	await press("menu")
+	await press("leave")
+	await press("modes")
+	await press("game3")
+	await press("episode_0")
+	await press("begin")
+	m._process(10.)
+	await press("story_skip")
+	check(not m.g.drafting and m.g.turn==1,"riddle")
+	await press("objective")
+	await press("restart_fragment")
+	check(m.feedback.count==0 and m.feedback.started<0,"instant restart, no re-deal")
+	await draw()
+	check(m.g.players[0].hand==[13,79] and m.g.turn==1 and m.story_view.panel=="" and m.wait==0.,"quick retry")
+	for z in [41,40]:
+		tap(h.card_rect(0).get_center())
+		await draw()
+		check(m.chosen==0 and z in m.aim,["target",z,m.aim])
+		tap(m.board_c[z])
+		for frame in 62: m._process(.04)
+		await draw()
+	for frame in 154: m._process(.04)
+	check(m.g.winner==0 and m.profile.puzzle_clear==1,"wind/iron trap")
+	await press("story_select")
+	await press("game4")
+	await press("begin")
+	m._process(10.)
+	await press("story_next")
+	await press("story_next")
+	check(m.opening_hand.active,"festival has an opening deal")
+	m.opening_hand.active=false
+	m.g.confirm_opening([])
+	m.g.heroes[0].hp=13
+	m.g.winner=0
+	m.wait=0.
+	m.tick+=9.
+	m.journey.settle(m)
+	await press("start")
+	await press("tour_path_1")
+	await press("begin")
+	check(m.g.heroes[0].armor==4 and m.g.heroes[0].hp==15,"select alternate road")
+	m.lobby()
+	await press("modes")
+	await press("game4")
+	await press("withdraw")
+	await press("no")
+	await press("withdraw")
+	await press("yes")
+	check(m.profile.festival.is_empty(),"deliberate withdrawal")
+	print("CHRONICLE_TOUCH_OK ",count)
+	m.finish()

@@ -12,6 +12,7 @@ uniform float grid_alpha=0.32;
 uniform vec2 bounds=vec2(4.5);
 uniform sampler2D rocks : filter_nearest;
 uniform int biome=0;
+uniform int chapter=0;
 uniform vec2 step_size=vec2(1.);
 uniform bool animated=true;
 uniform float wind=0.;
@@ -125,6 +126,31 @@ void fragment(){
  }else{
   col+=vec3(.12,.036,.23)*pattern;
   col+=vec3(.13,.24,.44)*chip*pow(pattern,4.);
+ }
+ // The old road and mountain wind lie under every tactical mark.
+ // Geometry and legal cells are identical to the local arena.
+ if(chapter>0 && outside<=0. && elevation>-.042){
+  vec2 route=coords/step_size;
+  if(chapter==1 || chapter==3){
+   float lane=1.-smoothstep(.406,.465,abs(route.y));
+   float seam=fract(route.x*4.);
+   float plank=rand2(vec2(floor(route.x*4.),3.));
+   float oak=rock(coords*vec2(57.,2.2));
+   vec3 timber=mix(vec3(.26,.122,.062),vec3(.84,.58,.29),.56*plank+.44*oak);
+   timber*=.67+.33*smoothstep(0.,.076,min(seam,1.-seam));
+   vec2 pin=vec2((seam-.5)*.25,abs(route.y)-.319);
+   timber=mix(timber,vec3(.96,.74,.29),1.-smoothstep(.017,.036,length(pin)));
+   col=mix(col,timber,.75*lane);
+   if(chapter==1)col=mix(col,vec3(.69,.82,.93),.37*edge*mineral);
+  }else if(chapter==5){
+   float gust=sin(route.y*26.+sin(route.x*1.46)*.66+5.*broad);
+   float drift=rock(vec2(coords.x*1.7+t*2.2,coords.y*4.));
+   float stream=pow(max(gust,0.),9.)*smoothstep(.33,.81,drift);
+   col=mix(col,vec3(.77,.9,.995),.05+.19*edge*vein+.35*stream);
+  }else if(chapter==8){
+   float wake=sin(9.*route.x+17.*route.y+pattern*3.+t*1.6);
+   col+=vec3(.07,.19,.21)*pow(max(wake,0.),8.)*edge;
+  }
  }
  // Recessed compass inlay. An eight-point star, segmented brass rim and inner boss.
  float r0=length(coords);

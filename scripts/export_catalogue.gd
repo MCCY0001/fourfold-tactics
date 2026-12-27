@@ -10,6 +10,8 @@ func _init():
 	for slot in Cards.FOLIO.size():
 		var k = Cards.FOLIO[slot]
 		cards[k].slot = slot
+		var alt = Cards.TALE_ART.find(k)
+		if alt >= 0: cards[k].story_slot = Cards.FOLIO.size()+alt
 		cards[k].badge = Cards.insignia(k)
 		cards[k].unit_type = Cards.unit_type(k)
 		cards[k].caption = Cards.type_line(k)
