@@ -146,7 +146,8 @@ func check_search():
 func check_catalogue():
 	var handbook=FileAccess.get_file_as_string("res://docs/全卡牌一览.md")
 	var lines={}
-	for line in handbook.split("\n"):
+	# Git may check Markdown out with CRLF on Windows. Keep all cell text exact.
+	for line in handbook.replace("\r\n","\n").split("\n"):
 		if not line.begins_with("| "): continue
 		var cols=line.split(" | ")
 		if cols.size()==6:
