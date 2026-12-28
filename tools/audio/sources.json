@@ -1,0 +1,235 @@
+{
+  "version": 1,
+  "session": "Forest / original chamber music, location sound design and Mandarin voice",
+  "date": "2026-12-28",
+  "rate": 48000,
+  "inputs": {
+    "hall": {
+      "sha256": "217a4939c0fb94c81c724e5edd8ea5cdfada4368c00adb725b75581a61473405",
+      "hz": 48000,
+      "frames": 6144000,
+      "source": "Sound / original"
+    },
+    "grove": {
+      "sha256": "4c6fd70b3a856e13ccbf98e8a2b36ccd7c8e58e936711b26f22930fb6b4ce385",
+      "hz": 48000,
+      "frames": 7584000,
+      "source": "Sound / original"
+    },
+    "pulse": {
+      "sha256": "1d492a651aebfd3380a88ddf9df645d7a950cfd87faf80a4f8bff9e451941298",
+      "hz": 48000,
+      "frames": 1056000,
+      "source": "Sound / original"
+    },
+    "glass": {
+      "sha256": "14f04ee36fca6db26dc005a322258362f546ddc00c79b4e042a9a39b58efb55a",
+      "hz": 48000,
+      "frames": 1152000,
+      "source": "Sound / original"
+    },
+    "canopy": {
+      "sha256": "be03026a6fa4de6926a29fc763fdc28528fb662307b7c715a20de66418cdf5fc",
+      "hz": 48000,
+      "frames": 3336000,
+      "source": "Sound / original"
+    },
+    "weir": {
+      "sha256": "5b18a5942df98705bfd3a6b083280a79658c6dbaaf96d673da9cad8a952e50c4",
+      "hz": 48000,
+      "frames": 2006400,
+      "source": "Sound / original"
+    },
+    "pair55": {
+      "sha256": "e936aa187d75e2b79becfcfda2802f1ba39d9b09a961fdad21ded286d0888206",
+      "hz": 48000,
+      "frames": 1440000,
+      "source": "Sound / original"
+    },
+    "scout93": {
+      "sha256": "8300adc6d528257cf5da7b61ca69051b542963aa851d6317ad1e69ffbc67ef2f",
+      "hz": 48000,
+      "frames": 288000,
+      "source": "Sound / original"
+    },
+    "pair93": {
+      "sha256": "c33603bf176f5d7f78742bcf8ff159752ad17e184d1eed25db9e7f924fc40ece",
+      "hz": 48000,
+      "frames": 1440000,
+      "source": "Sound / original"
+    },
+    "table": {
+      "sha256": "d11aae25ad73eed062d56be925739853e37c2017170ba0dfd7f3bbf3702ebec1",
+      "hz": 48000,
+      "frames": 960000,
+      "source": "Sound / original"
+    },
+    "deal": {
+      "sha256": "f55a2c58e6eb228f6214a9627f62e414eb760254ff9b4cb23fe9d3ee199dd651",
+      "source": "assets/audio/deal.ogg"
+    },
+    "card": {
+      "sha256": "bad37ce0ca03d8d5498dfc9b19b64fbfcd84c4891c303b24a2040335226a0c5b",
+      "source": "assets/audio/card.ogg"
+    },
+    "bow": {
+      "sha256": "0a781dcbac90db91ba6355e9decff997f10dd7f4430e6d9861c43204e409898a",
+      "hz": 48000,
+      "frames": 1200000,
+      "source": "Sound / original"
+    },
+    "swing": {
+      "sha256": "3d7f35a40fb5bbeb0c6a6b3a7f9b18401a226963716cbf5f75923896984ef281",
+      "source": "assets/audio/swing.ogg"
+    },
+    "leaves": {
+      "sha256": "80e0461bbfb924a3e29662aadd8c76831c4a2e2fb6241810885504a4a8fcde21",
+      "source": "assets/audio/leaves.ogg"
+    },
+    "units/91": {
+      "sha256": "e81591db5ce9872ff93597deac517a9747b9b11ea59af3fa9ab0e6854013bee7",
+      "source": "assets/audio/units/91.wav"
+    },
+    "weapon_phases": {
+      "sha256": "6be3b13c883fdf092225362462ee655f8d461b98b45f6aaae46fc3ad671ff6f5",
+      "source": "assets/audio/weapon_phases.wav"
+    },
+    "units/55": {
+      "sha256": "3504a1e057d38a9d226f44f17ec6d768ec656e05edaed6005e34a50f5a3f02c6",
+      "source": "assets/audio/units/55.wav"
+    },
+    "units/93": {
+      "sha256": "c448bff664b42cd9fb9eca83fc2a381abcfd2ce402d40e4010beab0fa700be11",
+      "source": "assets/audio/units/93.wav"
+    },
+    "units/56": {
+      "sha256": "419a4063888f7d7536966e2dcc7449f10cebbb767fe7bc05ef2613f754f34e31",
+      "source": "assets/audio/units/56.wav"
+    },
+    "units/44": {
+      "sha256": "9deebe2816a48500dfb949d3b37d6856d3b03f43993783c073e13b618b2a7560",
+      "source": "assets/audio/units/44.wav"
+    },
+    "combat/cast57": {
+      "sha256": "e49507a63eb511ed7327c856fc7990d816272c52dfeddea0bfa1dd6014fc901c",
+      "source": "assets/audio/combat/cast57.ogg"
+    },
+    "final": {
+      "sha256": "ecd0c982fd01b3350aa6ba0de38b3e56a63be00b2a73265507bd1ac79a7b71be",
+      "source": "assets/audio/final.ogg"
+    }
+  },
+  "outputs": {
+    "covenant": {
+      "file": "assets/audio/grove/covenant.ogg",
+      "sources": [
+        "hall"
+      ],
+      "frames": 6061440,
+      "hz": 48000,
+      "lufs": -18.86
+    },
+    "old_road": {
+      "file": "assets/audio/grove/old_road.ogg",
+      "sources": [
+        "grove"
+      ],
+      "frames": 7248000,
+      "hz": 48000,
+      "lufs": -18.74
+    },
+    "undertow": {
+      "file": "assets/audio/grove/undertow.ogg",
+      "sources": [
+        "pulse",
+        "grove"
+      ],
+      "frames": 7248000,
+      "hz": 48000,
+      "lufs": -24.0
+    },
+    "return": {
+      "file": "assets/audio/grove/return.ogg",
+      "sources": [
+        "hall",
+        "pulse",
+        "glass"
+      ],
+      "frames": 331200,
+      "hz": 48000,
+      "lufs": -17.76
+    },
+    "farewell": {
+      "file": "assets/audio/grove/farewell.ogg",
+      "sources": [
+        "hall",
+        "glass"
+      ],
+      "frames": 340800,
+      "hz": 48000,
+      "lufs": -19.57
+    },
+    "canopy": {
+      "file": "assets/audio/grove/canopy.ogg",
+      "sources": [
+        "canopy"
+      ],
+      "frames": 3072000,
+      "hz": 48000,
+      "lufs": -26.59
+    },
+    "weir": {
+      "file": "assets/audio/grove/weir.ogg",
+      "sources": [
+        "weir"
+      ],
+      "frames": 1708800,
+      "hz": 48000,
+      "lufs": -24.18
+    },
+    "55_in": {
+      "file": "assets/audio/troops/55_in.ogg",
+      "sources": [
+        "pair55"
+      ],
+      "frames": 37667,
+      "hz": 24000,
+      "lufs": -17.69
+    },
+    "55_out": {
+      "file": "assets/audio/troops/55_out.ogg",
+      "sources": [
+        "pair55"
+      ],
+      "frames": 34458,
+      "hz": 24000,
+      "lufs": -17.92
+    },
+    "93_in": {
+      "file": "assets/audio/troops/93_in.ogg",
+      "sources": [
+        "scout93"
+      ],
+      "frames": 36072,
+      "hz": 24000,
+      "lufs": -17.72
+    },
+    "93_out": {
+      "file": "assets/audio/troops/93_out.ogg",
+      "sources": [
+        "pair93"
+      ],
+      "frames": 28165,
+      "hz": 24000,
+      "lufs": -17.73
+    },
+    "gestures": {
+      "file": "assets/audio/grove/gestures.wav",
+      "hz": 32000,
+      "frames": 1234263,
+      "count": 58,
+      "mapping": "src/app/audio/takes.gd",
+      "layers": "tools/audio/produce.py#gestures"
+    }
+  }
+}

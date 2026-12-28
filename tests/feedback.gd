@@ -410,7 +410,7 @@ func check_lines():
 				var sample = load(path)
 				check(sample.get_length() > .2 and not sample.loop, ["voice",k,tag])
 				takes += 1
-		check(takes == (0 if k in [4,5,6,7,8,31,42,46,55,58,89,93,137,138,139,140,141,143,145,146,148,149,150,151,152] else 2), ["voice coverage",k])
+		check(takes == (0 if k in [4,5,6,7,8,31,42,46,58,89,137,138,139,140,141,143,145,146,148,149,150,151,152] else 2), ["voice coverage",k])
 		recorded += takes
 	print("VOICE_COVERAGE ",recorded,"/",m.DB.ARMY.size()*2)
 

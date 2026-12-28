@@ -119,14 +119,18 @@ func strike(m, task):
 		"point": m.point(e.z) + Vector3.UP * .56, "tint": e.tint, "weapon": e.weapon,
 		"heavy": heavy, "at": task.time, "duration": (.36 if heavy else .28) * m.shot_speed
 	})
+	if e.get("defended",false):
+		if e.get("guard",false):
+			m.sound.fx("armour",-3.,1.,e.z)
+		return
 	if e.actor == 12 and e.get("weapon_id", -1) in D.WEAPONS:
-		m.sound.weapon(e.weapon_id, "contact", m.shot_speed)
+		m.sound.weapon(e.weapon_id, "contact", m.shot_speed,e.z)
 	elif style in ["axe", "hammer", "siege", "bash"]:
-		m.sound.fx("chop", -2., .87 if style == "hammer" else 1.)
+		m.sound.fx("chop", -2., .87 if style == "hammer" else 1.,e.z)
 	elif style in ["sword", "twin", "scythe", "lance"]:
-		m.sound.fx("slash", -7., .82 if style == "scythe" else 1.12)
+		m.sound.fx("slash", -7., .82 if style == "scythe" else 1.12,e.z)
 	else:
-		m.sound.fx("hit")
+		m.sound.fx("hit",0.,1.,e.z)
 
 
 func contact(m, task):

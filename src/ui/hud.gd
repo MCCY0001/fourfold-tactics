@@ -452,7 +452,9 @@ func _draw():
 		var age = m.tick - m.landed
 		if m.animals and age < .48:
 			draw_rect(Rect2(0, 0, 1600, 900), Color(.026, .038, .067, .8 * (1. - smoothstep(0., .48, age))))
-	if controls_open:
+	if mix_open:
+		mixer_panel()
+	elif controls_open:
 		control_reference()
 	elif m.confirm:
 		prompt()
@@ -1271,16 +1273,55 @@ func result_panel():
 func battle_options():
 	buttons.clear()
 	draw_rect(Rect2(0, 0, 1600, 900), Color("061021ba"))
-	box(Rect2(492, 205, 616, 547), INK, GOLD)
-	mid("对战设置", 492, 282, 616, 36, GOLD)
-	Metal.trim_line(self, 310, 556, 488, EDGE)
-	btn("sound", Rect2(550, 347, 240, 70), "声音    " + ("关" if m.quiet else "开"))
-	btn("speed", Rect2(810, 347, 240, 70), "动画速度    " + ("×2" if m.haste else "×1"))
-	btn("book", Rect2(550, 439, 240, 70), "游戏百科")
-	btn("menu", Rect2(810, 439, 240, 70), "返回主菜单")
-	btn("controls", Rect2(550,531,240,66),control_label())
-	btn("realm_story",Rect2(810,531,240,66),g.THEMES[m.scenery]+" · 由来")
-	btn("resume", Rect2(550, 626, 500, 78), "继续战斗", true, true, 26)
+	box(Rect2(492, 134, 616, 632), INK, GOLD)
+	mid("对战设置", 492, 207, 616, 36, GOLD)
+	Metal.trim_line(self, 235, 556, 488, EDGE)
+	btn("sound", Rect2(550, 268, 240, 70), "声音    " + ("关" if m.quiet else "开"))
+	btn("mixer", Rect2(810, 268, 240, 70), "分项音量")
+	btn("book", Rect2(550, 361, 240, 70), "游戏百科")
+	btn("realm_story", Rect2(810,361,240,70), g.THEMES[m.scenery]+" · 由来")
+	btn("controls", Rect2(550,454,240,70), control_label())
+	btn("speed", Rect2(810, 454, 240, 70), "动画速度    " + ("×2" if m.haste else "×1"))
+	btn("menu", Rect2(550, 547, 500, 66), "返回主菜单")
+	btn("resume", Rect2(550, 637, 500, 78), "继续战斗", true, true, 26)
+
+
+var mix_open = false
+const MIX_GROUPS = ["Master","Music","Combat","Ambience","UI","Voice"]
+const MIX_LABELS = ["总音量","音乐与结算","战斗音效","环境声","界面音效","角色语音"]
+
+
+func mixer_panel():
+	buttons.clear()
+	draw_rect(Rect2(0,0,1600,900),Color("041020e4"))
+	box(Rect2(299,70,1002,760),INK,GOLD)
+	mid("分项音量",299,149,1002,38,GOLD,true)
+	if not m.handheld:
+		btn("mix_focus",Rect2(998,101,233,52),"失焦静音    "+("开" if m.profile.mute_unfocused else "关"),false,true,19)
+	Metal.trim_line(self,178,360,880,EDGE)
+	for i in MIX_GROUPS.size():
+		var value=m.profile.volume if i==0 else m.profile.mix[MIX_GROUPS[i]]
+		var y=205+i*79
+		var hue=GOLD if i==0 else Metal.TEAL
+		jewel(Vector2(388,y+30),7.,hue)
+		txt(MIX_LABELS[i],416,y+39,24,CREAM)
+		btn("mix_%d_down"%i,Rect2(571,y,72,61),"−",false,value>0,28)
+		for n in 10:
+			var pos=Rect2(668+39*n,y+17,33,26)
+			Metal.cut(self,pos,4,Color("344152"))
+			var percent=clampf((value-n*10)/10.,0.,1.)
+			if percent>0.:
+				var bar=Rect2(pos.position,Vector2(pos.size.x*percent,pos.size.y))
+				Metal.cut(self,bar,minf(bar.size.x*.4,4.),hue)
+			buttons["mix_%d_%d"%[i,n+1]]=Rect2(pos.position.x-3,y,39,61)
+		mid(str(value)+"%",1063,y+39,86,22,GOLD)
+		btn("mix_%d_up"%i,Rect2(1160,y,72,61),"＋",false,value<100,24)
+	Metal.trim_line(self,690,360,880,EDGE)
+	btn("mix_mute",Rect2(363,720,248,68),"开启声音" if m.quiet else "全部静音",m.quiet)
+	btn("mix_defaults",Rect2(636,720,250,68),"恢复默认")
+	btn("mix_back",Rect2(914,720,321,68),"完成",true,true,25)
+	if m.profile.last_issue!="":
+		mid(m.profile.last_issue,300,813,1000,17,RED)
 
 
 func prompt():

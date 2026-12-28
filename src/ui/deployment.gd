@@ -108,7 +108,7 @@ func update(m, pos, dt = 1.):
 
 func land(m, z, k, rate):
 	if k in D.SPELLS:
-		m.sound.fx("cast" + str(k), -1.)
+		m.sound.fx("cast" + str(k), -1.,1.,z)
 		var force = SpellFX.QUAKE.get(k, 0.)
 		if force > 0.:
 			m.impact.shake_at = m.tick

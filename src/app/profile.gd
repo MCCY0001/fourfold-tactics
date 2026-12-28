@@ -8,6 +8,8 @@ var decks = []
 var hero = 0
 var outfits = [0, 0, 0, 0, 0, 0, 0, 0]
 var volume = 80
+var mute_unfocused = true
+var mix = {"Music":100,"Combat":100,"Ambience":100,"UI":100,"Voice":100}
 var flash = 2
 var shake = 2
 var full = false
@@ -132,6 +134,11 @@ func read_data(m):
 	m.animals = bool(config.get_value("settings", "effects", true))
 	full = bool(config.get_value("settings", "full", false))
 	volume = clampi(int(config.get_value("settings", "volume", 80)), 0, 100)
+	var focus_option = config.get_value("audio","mute_unfocused",true)
+	mute_unfocused = focus_option if focus_option is bool else true
+	for group in mix:
+		var gain = config.get_value("audio",group,100)
+		mix[group] = clampi(gain,0,100) if gain is int else 100
 	flash = clampi(int(config.get_value("settings", "flash", 2)), 0, 2)
 	shake = clampi(int(config.get_value("settings", "shake", 2)), 0, 2)
 	m.previous = int(config.get_value("settings", "previous", -1))
@@ -170,6 +177,9 @@ func save(m):
 		"shake": shake,
 		"previous": m.previous
 	}
+	cfg.set_value("audio","mute_unfocused",mute_unfocused)
+	for key in mix:
+		cfg.set_value("audio",key,mix[key])
 	for key in opts:
 		cfg.set_value("settings", key, opts[key])
 	if (
@@ -191,6 +201,10 @@ func verify_write(file, m):
 	var check = ConfigFile.new()
 	return (
 		check.load(file) == OK
+		and check.get_value("settings","volume") == volume
+		and check.get_value("settings","quiet") == m.quiet
+		and check.get_value("audio","mute_unfocused") == mute_unfocused
+		and mix.keys().all(func(k): return check.get_value("audio",k) == mix[k])
 		and check.get_value("storage", "decks", null) == decks
 		and check.get_value("storage", "selected", -1) == (m.deck - DB.PRESETS if m.deck >= DB.PRESETS else m.deck)
 		and check.get_value("storage", "custom") == (m.deck >= DB.PRESETS)
