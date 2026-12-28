@@ -293,6 +293,13 @@ func deployment_in_cover():
 	foe.race=5
 	check(m.command_hidden(["skill",-1,29]),"concealed skill")
 	check(not m.command_hidden(["card",8,29]),"public area spell still points")
+	m.pending_ai=["card",0,29]
+	m.revealed_card=4
+	check(not m.hud.indicator.can_present(m),"concealed deployment has no reading face")
+	m.revealed_card=-1
+	check(not m.hud.indicator.can_present(m),"concealed deployment has no aiming face")
+	m.pending_ai=["card",8,29]
+	check(m.hud.indicator.can_present(m),"public area spell is still shown")
 	m.pending_ai=["card",6,27,false,[29]]
 	m.advance_ai()
 	check(m.ai_stage==1 and not m.deployment.ghost,"unseen extra landing suppresses pin")
@@ -312,6 +319,7 @@ func deployment_in_cover():
 	m._process(m.wait+.01)
 	check(g.pending_magic.is_empty() and g.hidden_at(29,0) and g.units[29].phantom,"hidden summon resolves")
 	check(not has_fx("grass") and not m.bodies[g.units[29].id].visible,"no apparition in unseen grass")
+	check(m.history.entries.is_empty(),"a concealed phantom has no card or target in the public log")
 
 
 func sound_routing():

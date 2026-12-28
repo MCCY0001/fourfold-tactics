@@ -223,6 +223,12 @@ func check_history():
 	m.wait = 0.
 	m.command("hit", 37, 38)
 	check(record.entries.back().delta == 0 and record.entries.back().verb == "攻击", "blocked hit")
+	check(record.entries.back().get("blocked")=="圣盾", "shield loss explains zero damage")
+	record.toggle()
+	check(record.expanded and record.offset == 0, "expand recent history")
+	record.offset = 1
+	record.toggle()
+	check(not record.expanded and record.offset == 0, "collapse returns to latest")
 	for amount in [1, 2]:
 		pass_turn()
 		check(not m.feedback.fatigue_active(m), "no warning with cards")
@@ -257,6 +263,34 @@ func check_history():
 		var preview = m.deployment.miniature(m, k)
 		check(preview.joints.has("grip") and preview.transform.is_finite() and preview.basis.x.length() < .01, "3D drag preview")
 		preview.free()
+
+
+func check_guard_rows():
+	for ward in [false,true]:
+		m.start(89,0)
+		m.feedback.settle()
+		var foe=m.g.spawn(4,1,38)
+		foe.shield=ward
+		foe.armor=0 if ward else 5
+		m.g.players[0].hand=[16]
+		m.g.players[0].energy=5
+		m.sync()
+		var before=foe.hp
+		m.command("card",0,38)
+		check(m.history.entries.is_empty(),"spell record waits for contact")
+		var started=m.tick
+		m.battle_settings=true
+		m._process(2.)
+		check(m.tick==started and not m.g.pending_magic.is_empty(),"settings freeze pending spell")
+		m.battle_settings=false
+		for i in 30:
+			m._process(.05)
+		var rows=m.history.entries
+		check(m.g.pending_magic.is_empty() and before==foe.hp,"contact absorbed")
+		check(rows.size()==2 and rows[0].verb=="施放" and rows[1].actor.name=="盾兵","one cast and one block")
+		if rows.size()==2:
+			check(rows[1].verb==("圣盾" if ward else "护甲抵挡"),"block type")
+			check(rows[1].target.name==("破碎" if ward else "2"),"actual amount")
 
 
 func check_auto_attacks():
@@ -533,6 +567,7 @@ func run():
 	check(h.visible_life(hero) == hero.hp, "fatigue final life")
 	check(m.history.entries.size() == 3 and m.history.entries[1].delta == 2, "two heals and fatigue")
 	check_history()
+	check_guard_rows()
 	check_handover()
 	check_realm_notices()
 	check_rounds()

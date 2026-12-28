@@ -22,6 +22,30 @@ static func portrait(h, win, race, tint):
 	h.draw_colored_polygon(points, tint, uv, tex)
 
 
+static func result_reason(m):
+	var g = m.g
+	if g.objective != null and g.objective.result != "":
+		if m.strategy == C.FLAGS:
+			return ("我方" if g.winner == 0 else "对方")+"先夺得 4 枚旗印"
+		if m.strategy == C.PUZZLE and g.winner != 0:
+			return "行动结束时，敌方英雄仍在场"
+		return g.objective.result
+	var fallen = g.heroes[1-g.winner]
+	var loser = ("我方" if fallen.s == 0 else "对方") + g.H.ALL[fallen.race].name
+	if g.fatigue_loss() > 0:
+		return "%s受到 %d 点疲劳伤害" % [loser,g.fatigue_loss()]
+	# The public log keeps the actual source even when a trap or an end-of-turn
+	# hit wins a battle. Never consult enemy hands or concealed unit positions.
+	for i in range(m.history.entries.size()-1,-1,-1):
+		var row = m.history.entries[i]
+		if row.verb == "击败" and row.target.get("side",-1)==fallen.s and row.target.get("art",-1)==200+fallen.race:
+			var source = row.actor.name
+			if row.actor.has("skill"):
+				source = g.H.ALL[row.actor.skill].skill
+			return "%s击败%s" % [source,loser]
+	return loser+"生命耗尽"
+
+
 static func draw(h):
 	var m = h.m
 	var g = m.g
@@ -48,7 +72,7 @@ static func draw(h):
 	h.draw_texture_rect_region(CRESTS, region, region, Color(Color.WHITE, fade))
 	portrait(h, win, g.heroes[0].race, Color(Color.WHITE if win else Color("c5bfd0"), fade))
 	h.draw_set_transform(Vector2.ZERO)
-	var title = "战斗胜利" if win else "败 北"
+	var title = "战斗胜利" if win else "战斗失利"
 	if win and m.strategy == C.STORY:
 		title = "远征通关" if m.journey.next_page(m)<0 else "此章告捷"
 	elif win and m.strategy == C.PUZZLE:
@@ -60,7 +84,7 @@ static func draw(h):
 	h.draw_string_outline(h.bold, title_pos, title, HORIZONTAL_ALIGNMENT_CENTER, 500, 56, 9, Color(Color("27101e"), text_alpha))
 	h.draw_string(h.bold, title_pos, title, HORIZONTAL_ALIGNMENT_CENTER, 500, 56, Color(Color("fff2be" if win else "fff0df"), text_alpha))
 	if m.animals:
-		for i in 82:
+		for i in 42:
 			var time = fposmod(t * (.21 + .025 * (i % 5)) + .618 * i, 1.)
 			var x = fposmod(145.8 * i, 1430) + 85 + 32 * sin(i + time * 5.)
 			var p = Vector2(x, 780 - time * 753)
@@ -72,53 +96,41 @@ static func draw(h):
 				h.jewel(p, (2 + i % 5) * (.54 + .46 * alpha), glint)
 			else:
 				h.draw_line(p, p + Vector2(-2, 3 + i % 7), glint, 1. + i % 3, true)
-	var detail = h.H.ALL[g.heroes[1 - g.winner].race].name + "落败"
-	if g.objective != null and g.objective.result != "":
-		detail = g.objective.result
-	if g.fatigue_loss() > 0:
-		detail = ("我方" if g.side == 0 else "敌方") + "受到 %d 点疲劳伤害" % g.fatigue_loss()
-	var done = smoothstep(.26, .55, t)
-	var y = 620 + 20 * (1. - done)
-	h.mid("第 %d 轮    ·    " % g.round_number() + detail, 500, y, 600, 24, Color(h.CREAM, done))
-	for s in [-1, 1]:
-		var pin = Vector2(800 + s * 204, y - 10)
-		h.draw_line(pin, pin + Vector2.RIGHT * s * 130., Color(gold, .62 * done), 2.)
-		h.jewel(pin, 6., Color(gold, done))
+	var detail = result_reason(m)
+	var done = smoothstep(.26,.55,t)
+	var y = 603+17*(1.-done)
+	var progress = m.journey.result_progress(m)
+	if m.guide.active(m) and not m.guide.totals.is_empty():
+		var actions = m.guide.totals
+		progress = "你出牌 %d 张    ·    移动 %d 次    ·    普攻 %d 次" % [actions.card,actions.walk,actions.hit]
+	h.ThemeKit.label(h,"第 %d 轮    ·    "%g.round_number()+detail,221,y,1158,26,Color(h.CREAM,done),true,true)
 	var label = "再来一局"
-	var text = ""
 	if C.fixed(m.strategy):
-		var pages = C.chapters(m.strategy)
-		var page = pages[m.stage]
-		text = page.win if win else page.get("loss",page.get("hint",""))
 		if not win:
-			label = "重试本关"
+			label = "重试本关" if m.strategy == C.STORY else "重试本题"
 		elif m.journey.next_page(m)<0:
-			label = "返回选章"
+			label = "返回选章" if m.strategy == C.STORY else "返回选题"
 		else:
 			label = "继续远征" if m.strategy==C.STORY else "下一题"
 	elif m.strategy == C.FESTIVAL:
-		label = "回到大典"
-		if not win:
-			text = "刻印散去，你走下擂台。八族的集市还没散，下届大典再见。"
-		elif m.stage == C.FINALS-1:
-			text = "八色旗一齐升起。抄书人在大典的名册上，给你的名字描了一圈金。"
-		else:
-			text = "刻印还剩 %d 点生命。下一站可以休整，也可以带甲上阵。" % g.heroes[0].hp
-			label = "选择下一站"
-	if text != "":
-		var rows = h.card_lines(text,1070,23)
-		for i in rows.size():
-			h.mid(rows[i],180,y+48+i*32,1240,23,Color(h.CREAM,done))
-		y += 80
+		label = "选择下一站" if win and m.stage<C.FINALS-1 else "回到大典"
+	if progress != "":
+		h.ThemeKit.label(h,progress,202,y+48,1196,23,Color(h.ThemeKit.TEAL,done),true)
+	if m.strategy == C.STORY:
+		var page = C.PAGES[m.stage]
+		var lines = h.card_lines(page.win if win else page.loss,1170,21)
+		for i in lines.size():
+			h.ThemeKit.label(h,lines[i],161,y+92+i*30,1278,21,Color(h.MUTED,done),true)
 	if m.journey.save_failed:
 		h.mid("进度暂未保存  ·  "+m.profile.last_issue,0,882,1600,18,h.RED)
 	if t > .34:
-		if C.fixed(m.strategy) and label != "返回选章":
-			h.btn("menu",Rect2(355,y+55,256,73),"主菜单")
-			h.btn("story_select",Rect2(638,y+55,283,73),"选择章节" if m.strategy==C.STORY else "选择残局")
-			h.btn("start",Rect2(948,y+55,297,73),label,true)
+		var top = y+(155 if m.strategy==C.STORY else (103 if progress!="" else 77))
+		if C.fixed(m.strategy) and not label.begins_with("返回"):
+			h.ThemeKit.button(h,"menu",Rect2(355,top,256,73),"主菜单")
+			h.ThemeKit.button(h,"story_select",Rect2(638,top,283,73),"选择章节" if m.strategy==C.STORY else "选择残局")
+			h.ThemeKit.button(h,"start",Rect2(948,top,297,73),label,h.ThemeKit.Role.PRIMARY,false,true,26)
 		else:
-			h.btn("menu", Rect2(514, y + 55, 268, 77), "主菜单")
-			h.btn("start", Rect2(815, y + 55, 268, 77), label, true)
+			h.ThemeKit.button(h,"menu",Rect2(490,top,275,77),"返回主菜单")
+			h.ThemeKit.button(h,"start",Rect2(790,top,320,77),label,h.ThemeKit.Role.PRIMARY,false,true,27)
 	if done < 1.:
 		h.buttons.clear()

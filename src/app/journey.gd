@@ -6,6 +6,8 @@ var story = 0
 var puzzle = 0
 var settled = false
 var save_failed = false
+var previously_clear = false
+var season = 16
 var route = 0
 
 
@@ -154,6 +156,8 @@ func loadout(m, number, theme_id):
 
 
 func install(m):
+	season = m.profile.year
+	previously_clear = C.fixed(m.strategy) and (clear_mask(m) & (1 << m.stage)) != 0
 	settled = false
 	save_failed = false
 	m.g.set_objective(m.strategy,m.stage)
@@ -204,6 +208,29 @@ func next_page(m):
 		if (cleared & (1 << i)) == 0:
 			return i
 	return -1
+
+
+func result_progress(m):
+	if C.fixed(m.strategy):
+		var n = 0
+		var pages = C.chapters(m.strategy)
+		var mask = clear_mask(m)
+		for i in pages.size():
+			if mask & (1 << i):
+				n += 1
+		var prefix = "远征" if m.strategy == C.STORY else "残局"
+		var achievement = "首次通过" if not previously_clear else "已通过"
+		var progress = achievement if m.g.winner == 0 else pages[m.stage].title
+		return "%s   ·   %s进度  %d / %d" % [progress,prefix,n,pages.size()]
+	if m.strategy == C.FESTIVAL:
+		if m.g.winner != 0:
+			return "方境 %d 年大典结束   ·   已胜 %d 场" % [season,m.stage]
+		if m.stage == C.FINALS-1:
+			return "方境 %d 年三战全胜   ·   累计夺冠 %d 次" % [season,m.profile.cups]
+		return "已胜 %d / %d 场   ·   保留 %d 点生命" % [m.stage+1,C.FINALS,m.g.heroes[0].hp]
+	if m.strategy == C.FLAGS and m.g.objective:
+		return "旗印   我方 %d    对方 %d" % m.g.objective.points
+	return ""
 
 
 func proceed(m):

@@ -18,6 +18,9 @@ var volatile_mode = false
 var last_issue = ""
 var blocked = false
 var prologue_seen = false
+# Missing fields in an existing profile belong to returning commanders.
+var guide_enabled = true
+var guide_done = false
 var story_clear = 0
 var puzzle_clear = 0
 var cups = 0
@@ -74,6 +77,10 @@ func read_data(m):
 		return
 	decks.clear()
 	read_chronicle(config)
+	var guided = config.get_value("settings","guide",false)
+	var complete = config.get_value("settings","guide_done",true)
+	guide_done = complete if complete is bool else true
+	guide_enabled = guided is bool and guided and not guide_done
 	var version = int(config.get_value("storage", "version", 2))
 	var width = int(config.get_value("storage", "slots", 0))
 	if version > 4 or (version == 4 and (width not in [89,105,121,137,153,169] or width > DB.CARDS.size())):
@@ -160,6 +167,8 @@ func save(m):
 	cfg.set_value("storage", "selected", m.deck - DB.PRESETS if m.deck >= DB.PRESETS else m.deck)
 	var opts = {
 		"layout": m.normal_layout if m.strategy != 0 and m.screen == "battle" else m.layout,
+		"guide": guide_enabled,
+		"guide_done": guide_done,
 		"grid": m.grid_level,
 		"fast": m.haste,
 		"quiet": m.quiet,
@@ -197,6 +206,8 @@ func verify_write(file, m):
 		and check.get_value("storage", "slots") == DB.CARDS.size()
 		and check.get_value("heroes", "outfits", null) == outfits
 		and check.get_value("heroes", "active", -1) == hero
+		and check.get_value("settings", "guide") == guide_enabled
+		and check.get_value("settings", "guide_done") == guide_done
 		and check.get_value("chronicle","opened") == prologue_seen
 		and check.get_value("chronicle","story") == story_clear
 		and check.get_value("chronicle","puzzles") == puzzle_clear

@@ -350,6 +350,18 @@ func run():
 	p.energy = 10
 	hud.buttons = {}
 	var card = hud.card_rect(0).get_center()
+	p.energy = 0
+	tap(card)
+	expect(game.chosen < 0 and game.guide.notice.contains("3 点") and p.hand == [9,4,0], "touch explains shortfall")
+	finger(card,true)
+	drag(game.board_c[38])
+	finger(game.board_c[38],false)
+	expect(game.chosen < 0 and not game.dragging and p.energy==0 and 38 not in game.g.units, "unaffordable drag never commits")
+	p.energy = 10
+	tap(initial)
+	expect(game.focused==37, "touch selects board piece")
+	game.system_back()
+	expect(game.focused < 0 and not game.confirm, "Android back clears selection first")
 	finger(card, true)
 	expect(hud.preview_at(card).is_empty() and game.chosen == -1, "touch down defers selection")
 	game.touch.started_ms -= game.touch.HOLD_MS + 1
@@ -488,6 +500,13 @@ func run():
 	expect(game.anchor == 38 and game.aim == [39], "touch pins summon")
 	tap(game.board_c[39])
 	var pending = game.card_picks.duplicate()
+	game.system_back()
+	expect(game.anchor==38 and game.card_picks.is_empty() and game.aim==[39],"back removes only second pick")
+	game.system_back()
+	expect(game.anchor < 0 and game.chosen==0 and 38 in game.aim and not game.confirm,"back removes only first pick")
+	expect(friend.z==39 and game.g.players[0].energy==5 and game.g.players[0].hand==[96],"back preserves resources")
+	tap(game.board_c[38])
+	tap(game.board_c[39])
 	var start = game.board_c[31]
 	finger(start,true)
 	finger(start+Vector2(165,0),true,1)

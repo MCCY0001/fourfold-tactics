@@ -128,13 +128,14 @@ static func feather(h, p, light, scale0=Vector2.ONE):
 
 static func meter(h, id, value, capacity, radius, forecast = 0):
 	var energy = id == 0
-	var x = 513. if energy else 1087.
+	var x = 511. if energy else 1081.
 	var color = h.BLUE if energy else h.GOLD
 	var text = "%d / %d" % [value, capacity] if capacity else "—"
-	h.mid(text, 640 if energy else 878, METER.y+8., 82, 21, color)
+	h.mid("能量" if energy else "行动点",609 if energy else 874,METER.y+7.,69,19,color)
+	h.mid(text,665 if energy else 945,METER.y+8.,77,21,h.CREAM)
 	if capacity <= 0:
 		return
-	var pitch = minf(240. / capacity, 32.)
+	var pitch = minf((177. if energy else 143.) / capacity, 32.)
 	for i in capacity:
 		var light = h.m.feedback.brightness(id, i, value, h.m.tick)
 		var p = Vector2(x + (i - (capacity - 1) * .5) * pitch, METER.y)

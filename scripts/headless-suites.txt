@@ -10,6 +10,8 @@ touch
 feedback
 action_indicator
 card_rules
+card_inputs
+first_battle
 atelier
 forge
 board_models

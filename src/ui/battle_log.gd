@@ -10,9 +10,17 @@ var entries = []
 var offset = 0
 var panel = Rect2()
 var can_go_back = false
+var expanded = false
+const RECENT = 3
+
+
+func toggle():
+	expanded = not expanded
+	offset = 0
 
 
 func clear():
+	expanded = false
 	entries.clear()
 	offset = 0
 	panel = Rect2()
@@ -50,15 +58,32 @@ func add(g, actor, verb, target, delta = 0, event = {}):
 		offset += 1
 
 
-func record(g, command, attacker, defender):
+func ward_snapshot(g):
+	var wards = {}
+	for u in g.units.values():
+		if u.shield and not g.hidden_at(u.z,0):
+			wards[u.id] = unit_label(u)
+	return wards
+
+
+func record(g, command, attacker, defender, wards = {}):
 	var hero = unit_label(g.heroes[g.side])
 	var source = hero
 	var fatigue = g.fatigue_loss()
+	var stopped = -1
 	if command == "hit":
 		source = unit_label(attacker)
 		var connects = g.events.any(func(e): return e.t == "hit" and e.id == defender.id)
-		if not connects:
+		if not connects and not g.hidden_at(defender.z,0):
+			stopped = defender.id
 			add(g, source, "攻击", unit_label(defender), 0)
+			if stopped in wards and not defender.shield:
+				entries.back().blocked = "圣盾"
+			else:
+				for e in g.protection:
+					if e.id == stopped and e.amount > 0 and not g.private_event(e,0):
+						entries.back().blocked = "挡%d"%e.amount
+						break
 	# Some deployment effects (repairs, healing) precede their card event.
 	for e in g.events:
 		if g.private_event(e,0): continue
@@ -75,9 +100,13 @@ func record(g, command, attacker, defender):
 				add(g, hero, verb, card)
 				source = card
 			"effect":
+				if g.side == 1 and (g.hidden_at(e.z,0) or (e.k == 119 and g.unscouted(e.z,0))):
+					continue
 				source = card_label(e.k, g.side)
 				add(g, hero, "布设" if e.k in [13, 14] else "施放", source)
 			"skill":
+				if g.side == 1 and g.hidden_at(e.z,0):
+					continue
 				source = hero.merged({"skill": e.race})
 				add(g, source, "施放", {"name": H.ALL[e.race].skill})
 			"walk":
@@ -97,7 +126,7 @@ func record(g, command, attacker, defender):
 				origin = {"name": e.source, "side": -1, "art": target.art}
 			if e.has("provider_id"):
 				var provider = unit_by_id(g, e.provider_id)
-				if provider:
+				if provider and not g.hidden_at(provider.z,0):
 					origin = unit_label(provider)
 			add(g, origin, "治疗", target, e.dmg, e)
 		elif e.source == "疲劳":
@@ -108,12 +137,23 @@ func record(g, command, attacker, defender):
 			elif not e.source.is_empty():
 				origin = {"name": e.source, "side": -1, "art": target.art}
 			add(g, origin, "击败" if e.dead else "攻击", target, -g.displayed_amount(e), e)
+	for event in g.protection:
+		if event.id == stopped or g.private_event(event,0) or event.amount <= 0:
+			continue
+		var unit = unit_by_id(g,event.id)
+		if unit and not g.hidden_at(unit.z,0):
+			add(g,unit_label(unit),"护甲抵挡",{"name":str(event.amount)})
+	for id in wards:
+		var unit = unit_by_id(g,id)
+		if id != stopped and unit and not unit.shield and not g.hidden_at(unit.z,0):
+			add(g,wards[id],"圣盾",{"name":"破碎"})
 	if fatigue > 0:
 		add(g, hero, "受到", {"name": "疲劳伤害"}, -fatigue)
 
 
 func scroll(older):
 	if older and can_go_back:
+		expanded = true
 		offset += 1
 	elif not older:
 		offset = maxi(0, offset - 1)
@@ -169,7 +209,7 @@ func row(h, item, x, y):
 	if change:
 		h.mid("%+d" % change, x + 274, y + 28, 51, 19, h.RED if change < 0 else Color("75efb0"))
 	elif item.verb == "攻击":
-		h.mid("抵挡", x + 274, y + 28, 51, 15, h.GOLD)
+		h.mid(item.get("blocked","抵挡"), x + 274, y + 28, 51, 16, h.GOLD)
 
 
 func draw(h, top, bottom):
@@ -181,6 +221,8 @@ func draw(h, top, bottom):
 	var visible = []
 	var turn = -1
 	for i in range(entries.size() - offset - 1, -1, -1):
+		if not expanded and visible.size() >= RECENT:
+			break
 		var item = entries[i]
 		var key = item.round * 2 + item.side
 		var gap = DIVIDER if turn != key else 0
@@ -193,10 +235,18 @@ func draw(h, top, bottom):
 	panel = Rect2(x, top, 334, height + 11)
 	h.box(panel, Color("0d1d30ef"), h.EDGE)
 	h.txt("战斗记录", x + 17, top + 34, 21, h.GOLD)
-	if can_go_back or offset:
+	if entries.size() > RECENT:
+		var bar = Rect2(x+5,top+1,145,50)
+		h.buttons["log_toggle"] = bar
+		h.mid("−" if expanded else "+",x+106,top+35,39,25,h.GOLD if bar.has_point(h.mouse) else h.MUTED)
+	if not expanded and can_go_back:
+		var expand = Rect2(x+179,top+3,149,46)
+		h.buttons["log_expand"] = expand
+		h.mid("全部 %d 条  ›" % entries.size(),x+179,top+34,149,17,h.BLUE)
+	elif can_go_back or offset:
 		if offset:
-			h.buttons["log_latest"] = Rect2(x + 132, top + 7, 77, 39)
-			h.mid("最新", x + 132, top + 32, 77, 16, h.BLUE)
+			h.buttons["log_latest"] = Rect2(x + 147, top + 5, 65, 44)
+			h.mid("最新", x + 147, top + 33, 65, 17, h.BLUE)
 		h.btn("log_older", Rect2(x + 216, top + 8, 48, 36), "‹", false, can_go_back, 23)
 		h.btn("log_newer", Rect2(x + 272, top + 8, 48, 36), "›", false, offset > 0, 23)
 	var y = top + HEADER

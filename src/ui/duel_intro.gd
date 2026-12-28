@@ -11,6 +11,7 @@ const LINES = [
 	"你也听见了吧？"
 ]
 const Arrival = preload("res://src/ui/arrival.gd")
+const SKIP = Rect2(1374,32,174,60)
 const ARRIVAL = 4.42
 const DURATION = 5.27
 const SWEEP = 2.75
@@ -95,7 +96,20 @@ func path(start, end, side, t):
 	return start.lerp(end, t) + bend * sin(PI * t)
 
 
+func should_skip(event):
+	if event is InputEventKey:
+		return event.pressed and not event.echo and event.keycode == KEY_S
+	if event is InputEventMouseButton:
+		return event.button_index == MOUSE_BUTTON_LEFT and event.pressed and SKIP.has_point(event.position)
+	return event is InputEventScreenTouch and event.index == 0 and event.pressed and SKIP.has_point(event.position)
+
+
 func draw(h):
+	presentation(h)
+	h.ThemeKit.button(h,"skip_intro",SKIP,"跳过入场",h.ThemeKit.Role.NORMAL,false,true,21)
+
+
+func presentation(h):
 	var m = h.m
 	if m.animals:
 		h.weather(m.tick,m.scenery)
@@ -145,4 +159,6 @@ func draw(h):
 			h.draw_set_transform(Vector2(800, 450), 0., Vector2.ONE * scale)
 			h.wings(Vector2.ZERO, 78, 170, h.EDGE)
 			h.mid("VS", -100, 22, 200, 63, h.GOLD)
+			if m.guide.active(m):
+				h.ThemeKit.label(h,"你指挥蓝方，击败红方英雄即可获胜",-355,62,710,23,h.CREAM,true)
 			h.draw_set_transform(Vector2.ZERO)

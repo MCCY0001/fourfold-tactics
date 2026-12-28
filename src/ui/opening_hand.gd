@@ -75,6 +75,7 @@ func advance(m, dt):
 				m.hud.buttons.clear()
 				m.touch.reset()
 				m.clear_focus()
+				m.guide.last_pointer = m.hud.mouse
 				m.feedback.start_turn(m, m.g.players[m.g.side].hand.size())
 				m.wait = (m.feedback.PLAYER_BANNER if m.g.side == 0 else m.feedback.OPPONENT_BANNER) * m.feedback.speed
 				m.change_time = m.tick
@@ -150,7 +151,7 @@ func draw_lots(h):
 	var tint = h.BLUE if first == 0 else h.RED
 	var accent = h.GOLD.lerp(tint, reveal)
 	h.draw_rect(Rect2(0,0,1600,900), Color("050f20d9"))
-	h.mid("决 定 先 后 手", 0, 137, 1600, 43, h.CREAM)
+	h.mid("决定先后手", 0, 137, 1600, 43, h.CREAM)
 	h.Metal.trim_line(h, 172, 510, 580, h.GOLD)
 	for side in 2:
 		var p = Vector2(358 + 884 * side, 414)
@@ -201,7 +202,14 @@ func draw(h):
 	h.draw_rect(Rect2(0,0,1600,900), Color(Color("061022"), .86 * fade))
 	if fade > 0.:
 		var label = "后手" if second else "先手"
-		h.mid(label + "    ·    选择起手牌", 0, 99, 1600, 48, Color(h.GOLD, fade))
+		h.mid(label + "    ·    起手换牌",0,94,1600,44,Color(h.GOLD,fade))
+		var tip = "点选要换掉的牌，再点一次撤销"
+		if h.m.guide.active(h.m):
+			tip = "首轮有 1 点能量。左上角是费用，建议留下 1 费牌。"
+			h.ThemeKit.label(h,"点要换掉的牌，再点一次撤销。也可以全部保留。",190,185,1220,20,Color(h.ThemeKit.SUB,fade),true)
+		h.ThemeKit.label(h,tip,190,143,1220,23,Color(h.CREAM,fade),true)
+		if second:
+			h.ThemeKit.label(h,"后手多一张幸运水晶，使用时获得 1 点能量",140,866,1320,20,Color(h.MUTED,fade),true)
 		for s in [-1,1]:
 			var a = Vector2(800 + 260*s,83)
 			h.draw_line(a, a + Vector2.RIGHT * 228 * s, Color(h.EDGE,fade), 2.)
@@ -216,7 +224,7 @@ func draw(h):
 			h.full_card(h.D.CRYSTAL,Rect2(-dest.size*.5,dest.size),true)
 			h.transform_card()
 	if not leaving:
-		h.btn("opening_confirm", ACCEPT, "全部保留" if marked.is_empty() else "替换 %d 张" % marked.size(), true, elapsed >= .49, 30)
+		h.ThemeKit.button(h,"opening_confirm",ACCEPT,"全部保留" if marked.is_empty() else "确认换 %d 张"%marked.size(),h.ThemeKit.Role.PRIMARY,false,elapsed>=.49,30)
 	for i in original.size():
 		var p = center(i)
 		var k = original[i]

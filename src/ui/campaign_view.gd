@@ -1,5 +1,6 @@
 extends RefCounted
 ## One mode strip, a page selector for fixed casts and the live cup bracket.
+const Kit = preload("res://src/ui/command_theme.gd")
 const C = preload("res://data/campaign.gd")
 const Book = preload("res://data/chronicle.gd")
 const Story = preload("res://src/ui/story_view.gd")
@@ -9,26 +10,28 @@ const ICONS = [33,45,4,79,38]
 static func tabs(h):
 	var m = h.m
 	for i in C.MODES.size():
-		var x = 76 + 292*i
+		var x = 74+293*i
 		var on = m.strategy == i
-		h.choice_frame("game"+str(i),Rect2(x,105,278,104),on)
-		h.source_art(ICONS[i],Rect2(x+7,112,87,90),1. if on else .83)
-		h.wash(Rect2(x+64,112,31,90),Color("0c1b2c00"),Color("154354" if on else "0c1b2c"))
-		h.txt(C.MODES[i],x+102,149,26,h.GOLD if on else h.CREAM,-1,false,true)
-		h.txt(C.SUBTITLES[i],x+102,184,18,h.CREAM)
-		if on: h.jewel(Vector2(x+251,136),8,h.GOLD)
+		var id = "game"+str(i)
+		var rect = Rect2(x,110,280,91)
+		h.choice_frame(id,rect,on)
+		h.source_art(ICONS[i],Rect2(x+7,117,83,77),1. if on else .72)
+		h.wash(Rect2(x+52,117,39,77),Color("0c1b2c00"),Kit.CHOSEN if on else (Kit.HOVER if rect.has_point(h.mouse) else Kit.INSET))
+		Kit.label(h,C.MODES[i],x+104,164,148,26,Kit.CREAM if on else Kit.SUB,false,on)
+		if on:
+			Kit.check_seal(h,Vector2(x+254,155),13.)
 	if C.fixed(m.strategy):
 		chapters(h)
 		return true
 	if m.strategy == C.FESTIVAL and not m.profile.festival.is_empty():
 		bracket(h)
 		return true
-	var note = "借用刻印，带二十张牌入境。击败对方英雄即胜。"
-	if m.strategy == C.FLAGS:
-		note = "结束行动时每占一旗得一印。先得四印或击败英雄即胜。"
-	elif m.strategy == C.FESTIVAL:
-		note = "三战连胜夺冠。保留生命，胜后择路补给，落败重新报名。"
-	h.mid(note,260,247,1080,20,h.MUTED)
+	var note = "击败对方英雄" if m.strategy==C.DUEL else "先夺 4 枚旗印，或击败对方英雄"
+	if m.strategy==C.DUEL and m.profile.guide_enabled:
+		note = "英雄和牌组已备好，可直接出战"
+	if m.strategy == C.FESTIVAL:
+		note = "连胜三场夺冠，每场保留剩余生命"
+	Kit.label(h,note,222,65,357,19,Kit.SUB,false)
 	return false
 
 

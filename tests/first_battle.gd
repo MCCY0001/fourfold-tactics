@@ -1,0 +1,512 @@
+extends SceneTree
+## Tutorial assertions use the same command path as a real battle. Fixtures
+## control only the initial board and do not replace the decision engine.
+const Profile = preload("res://src/app/profile.gd")
+const Result = preload("res://src/ui/outcome.gd")
+const D = preload("res://data/cards.gd")
+const C = preload("res://data/campaign.gd")
+var m
+var g
+var p
+var guide
+var hints
+var count = 0
+var failures = 0
+var commands = []
+
+
+func _initialize():
+	OS.set_environment("FJ_TEST", "1")
+	call_deferred("run")
+
+
+func check(ok, what):
+	count += 1
+	if not ok:
+		failures += 1
+		printerr("FAIL ", what)
+
+
+func key(code):
+	var event = InputEventKey.new()
+	event.keycode = code
+	event.pressed = true
+	root.push_input(event, true)
+	event.pressed = false
+	root.push_input(event, true)
+
+
+func click(pos):
+	for down in [true, false]:
+		var event = InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.position = pos
+		event.pressed = down
+		root.push_input(event, true)
+
+
+func settle():
+	for i in 90:
+		m._process(.06)
+		if (
+			m.wait <= 0
+			and m.queued_step.is_empty()
+			and m.queued_hit.is_empty()
+			and g.pending_magic.is_empty()
+		):
+			break
+
+
+func board(hand, energy = 1, race = 0, mode = C.DUEL):
+	m.profile.hero = race
+	m.deck = 4 + 2 * race
+	m.layout = 1
+	m.strategy = mode
+	m.stage = 0
+	m.start(11, 0)
+	g = m.g
+	p = g.players[0]
+	g.obstacles = []
+	m.hud.g = g
+	m.hud.buttons.clear()
+	m.feedback.settle()
+	if mode == C.DUEL:
+		p.energy = energy
+		p.cap = energy
+		p.hand = hand.duplicate()
+	hints.dirty = true
+	commands.clear()
+	settle()
+
+
+func tutorial_profile():
+	var path = "user://ux-check-%d-%d.cfg" % [OS.get_process_id(), Time.get_ticks_usec()]
+	var current = m.profile
+	var profile = Profile.new()
+	profile.path = path
+	m.profile = profile
+	profile.read_data(m)
+	check(profile.guide_enabled and not profile.guide_done, "new profile opts into guidance")
+	profile.prologue_seen = true
+	profile.story_clear = 13
+	profile.puzzle_clear = 7
+	profile.volume = 40
+	check(profile.save(m), "isolated save")
+	var file = ConfigFile.new()
+	check(file.load(path) == OK, "read back profile")
+	file.erase_section_key("settings", "guide")
+	file.erase_section_key("settings", "guide_done")
+	check(file.save(path) == OK, "simulate older save")
+	profile = Profile.new()
+	profile.path = path
+	m.profile = profile
+	profile.read_data(m)
+	check(not profile.guide_enabled and profile.guide_done and not profile.blocked, "no retroactive tutorial")
+	check(
+		(
+			profile.story_clear == 13
+			and profile.puzzle_clear == 7
+			and profile.prologue_seen
+			and profile.volume == 40
+		),
+		"keep settings and progress"
+	)
+	guide.toggle(m)
+	var resume = Profile.new()
+	resume.path = path
+	resume.read_data(m)
+	check(resume.guide_enabled and not resume.guide_done, "opt back in survives reload")
+	guide.toggle(m)
+	resume.read_data(m)
+	check(not resume.guide_enabled and not resume.guide_done, "skip survives reload")
+	guide.toggle(m)
+	for action in ["walk", "card", "end"]:
+		guide.observe(m, action, true)
+	guide.observe(m, "hit", false)
+	check(not profile.guide_done, "opponent cannot teach by example")
+	guide.observe(m, "hit", true)
+	resume.read_data(m)
+	check(
+		resume.guide_done and not resume.guide_enabled and resume.story_clear == 13, "completion saved once"
+	)
+	check(
+		resume.decks == profile.decks and resume.volume == 40, "tutorial does not overwrite other preferences"
+	)
+	DirAccess.remove_absolute(path)
+	m.profile = current
+	m.quiet = true
+	m.set_volume()
+
+
+func advice():
+	hints.update(g)
+	guide.advance(m)
+	return guide.guidance(m, g)
+
+
+func hand_and_lesson():
+	board([16, 137], 1)
+	var initial = advice()
+	check(
+		initial.size() == 3 and D.CARDS[137].n in initial[0] and initial[2] == m.hud.card_rect(1),
+		"first prompt points to playable card"
+	)
+	var revision = hints.revision
+	for i in 7:
+		advice()
+	check(
+		hints.revision == revision and commands.is_empty() and p.energy == 1 and g.heroes[0].ap == 1,
+		"reading is side effect free"
+	)
+	key(KEY_2)
+	m.hud.mouse = m.hud.card_rect(1).get_center()
+	check(m.hud.indicator.preview(m.hud).is_empty(), "no arrow back to resting hand")
+	m.hud.mouse = m.board_c[39]
+	check(not m.hud.indicator.preview(m.hud).is_empty(), "arrow remains on board")
+	check(m.chosen == 1 and not m.aim.is_empty() and advice().is_empty(), "select first playable card")
+	check("1 → 0" in guide.card_lesson(m, 137), "selection explains payment")
+	key(KEY_1)
+	check(
+		m.chosen < 0 and m.aim.is_empty() and "还差 1 点" in guide.notice,
+		"invalid replacement disarms previous selection"
+	)
+	click(m.board_c[39])
+	check(
+		commands.is_empty() and p.hand == [16, 137] and guide.progress.is_empty(),
+		"wrong click cannot consume previous card"
+	)
+	key(KEY_2)
+	key(KEY_ESCAPE)
+	check(m.chosen < 0 and commands.is_empty() and p.energy == 1, "selection does not teach or spend")
+	key(KEY_2)
+	click(m.board_c[39])
+	settle()
+	var move = advice()
+	check(
+		"card" in guide.progress and move.size() == 3 and move[2] == m.board_c[37],
+		"teaches only after accepted deployment"
+	)
+	click(m.board_c[37])
+	var step = advice()
+	check(step.size() == 3 and "蓝格" in step[0] and not m.focus_path.is_empty(), "focus teaches movement")
+	click(m.board_c[38])
+	settle()
+	var end = advice()
+	check(hints.drained and end.size() == 3 and end[2] == m.hud.NEXT_RECT, "done points to end")
+	key(KEY_C)
+	check(g.side == 1 and advice().is_empty(), "no active guide on opponent side")
+	var hand_before = p.hand.size()
+	var pile_before = p.pile.size()
+	m.wait = 0.
+	m.command("end")
+	settle()
+	var refill = advice()
+	check(
+		p.hand.size() == hand_before + 1 and p.pile.size() == pile_before - 1 and p.energy == 2,
+		"rules replenished normal draw"
+	)
+	check(
+		refill.size() == 3 and "抽了 1 张牌" in refill[1] and ("能量补到 %d 点" % p.energy) in refill[1],
+		"hand and energy refill"
+	)
+	var foe = g.spawn(4, 1, 29)
+	m.sync()
+	m.select_unit(38)
+	var aim = advice()
+	check(aim.size() == 3 and "红框" in aim[0] and 29 in m.marks, "valid attack prompt")
+	var hp = foe.hp
+	click(m.board_c[29])
+	settle()
+	var landed = advice()
+	check(
+		landed.size() == 3 and ("%d → %d" % [hp, foe.hp]) in landed[0],
+		"actual life change survives automatic refocus"
+	)
+	check(m.profile.guide_done and not m.profile.guide_enabled and guide.supplement, "lesson complete")
+	check(guide.totals == {"card": 1, "walk": 1, "hit": 1}, "only player's real actions counted")
+	check(commands.size() == 5 and g.winner < 0, "guide never submits an action")
+	board([137])
+	check(
+		not guide.active(m) and advice().is_empty() and guide.notice == "" and guide.progress.is_empty(),
+		"no repetition next match"
+	)
+	guide.toggle(m)
+	check(guide.active(m) and not m.profile.guide_done, "guide can be restarted")
+	guide.open_notes(m)
+	var frozen = m.tick
+	m._process(2.)
+	key(KEY_C)
+	check(
+		m.tick == frozen and m.battle_settings and guide.notes_open and g.side == 0,
+		"notes pause and own hotkeys"
+	)
+	m.system_back()
+	check(not m.battle_settings and not guide.notes_open, "direct back to board")
+	m.battle_settings = true
+	m.settings_action("guide_notes")
+	key(KEY_ESCAPE)
+	check(m.battle_settings and not guide.notes_open, "notes return to their caller")
+	key(KEY_ESCAPE)
+	check(not m.battle_settings and not m.confirm, "resume without abandoning game")
+	m.command("hit", 37, 70)
+	check(guide.progress.is_empty(), "invalid command cannot advance")
+	guide.toggle(m)
+	check(advice().is_empty() and not guide.active(m), "skip removes cues")
+	guide.toggle(m)
+
+
+func alternatives():
+	board([16], 1)
+	var cue = advice()
+	check(
+		cue.size() == 3 and cue[2] == m.board_c[37] and "没有" in cue[1], "no affordable card offers movement"
+	)
+	m.select_unit(37)
+	m.command("walk", 37, 38)
+	settle()
+	check("walk" in guide.progress and "card" not in guide.progress, "out of order movement counts")
+	board([D.CRYSTAL, 16], 1)
+	cue = advice()
+	check("水晶" in cue[0], "second player can use crystal")
+	key(KEY_1)
+	settle()
+	check(
+		"crystal" in guide.progress and "card" not in guide.progress and p.energy == 2,
+		"crystal is not the first paid play"
+	)
+	check(hints.playable.is_empty() and "目标" in hints.card_issue(g, 16), "cost alone is insufficient")
+	g.spawn(4, 1, 38)
+	m.sync()
+	hints.update(g)
+	check(hints.playable == [0] and hints.card_issue(g, 16) == "", "target creation updates playability")
+	p.energy = 10
+	check("能量已满" in hints.card_issue(g, D.CRYSTAL), "crystal at cap")
+	board([21], 3)
+	check("受伤" in hints.card_issue(g, 21) and "受伤" in hints.skill_issue(g), "healing requires a wounded ally")
+	check(not m.pick_card(0), "healing blocked without target")
+	g.heroes[0].hp -= 2
+	check(m.pick_card(0), "wounded ally enables healing")
+	m.clear_focus()
+	board([], 1, 0, C.FLAGS)
+	check(not guide.active(m) and advice().is_empty(), "non-duel goal owns instructions")
+
+
+func choices():
+	board([59], 5, D.crest(59))
+	g.spawn(4, 1, 38)
+	m.sync()
+	var hero = g.heroes[0]
+	var hp = hero.hp
+	key(KEY_1)
+	click(m.board_c[38])
+	check(m.blood_target == 38 and commands.is_empty(), "unpaid blood contract")
+	key(KEY_ESCAPE)
+	check(
+		m.chosen == 0 and m.blood_target < 0 and 38 in m.aim and hero.hp == hp and p.energy == 5,
+		"blood back keeps original card"
+	)
+	click(m.board_c[38])
+	key(KEY_ENTER)
+	settle()
+	check(commands.size() == 1 and not commands[0][3] and hero.hp == hp, "ordinary option costs no life")
+	board([59], 5, D.crest(59))
+	g.spawn(4, 1, 38)
+	g.heroes[0].hp = g.blood_price(59)
+	m.sync()
+	key(KEY_1)
+	key(KEY_E)
+	check(not m.enhanced and "至少" in guide.notice, "cannot arm lethal blood payment")
+	click(m.board_c[38])
+	settle()
+	check(
+		p.hand.is_empty() and g.heroes[0].hp == g.blood_price(59) and commands.size() == 1,
+		"ordinary spell still works"
+	)
+	board([141], 6, D.crest(141))
+	g.spawn(4, 0, 39)
+	m.sync()
+	key(KEY_1)
+	click(m.board_c[38])
+	click(m.board_c[39])
+	check(
+		m.anchor == 38 and m.card_picks == [39] and p.energy == 6 and commands.is_empty(),
+		"relocation not committed before destination"
+	)
+	key(KEY_C)
+	check(m.anchor == 38 and g.side == 0, "cannot end through choice")
+	click(m.board_c[37])
+	check(m.card_picks == [39] and guide.notice != "" and p.energy == 6, "invalid step stays recoverable")
+	key(KEY_ESCAPE)
+	check(m.card_picks.is_empty() and m.anchor == 38 and guide.notice == "", "back restores prior targets")
+	click(m.board_c[39])
+	m.accept_picks()
+	settle()
+	check(
+		(
+			38 in g.units
+			and 39 in g.units
+			and g.steps.is_empty()
+			and commands.size() == 1
+			and p.energy == 6 - D.CARDS[141].c
+		),
+		"skip drops entire optional pair"
+	)
+	board([119], 10, D.crest(119))
+	key(KEY_1)
+	click(m.board_c[38])
+	click(m.board_c[39])
+	var choice = guide.accept_label(119, m.card_picks)
+	check("2" in choice and not 38 in g.units and p.energy == 10, "partial group confirms exact count")
+	m.accept_picks()
+	settle()
+	check(
+		g.units[38].phantom and g.units[39].phantom and commands.size() == 1, "one payment for both summons"
+	)
+	board([71], 5, D.crest(71))
+	g.spawn(4, 0, 38)
+	m.sync()
+	key(KEY_1)
+	click(m.board_c[38])
+	m.accept_picks()
+	check(m.anchor == 38 and commands.is_empty(), "mandatory destination cannot be skipped")
+	key(KEY_ESCAPE)
+	key(KEY_ESCAPE)
+	check(m.chosen < 0 and p.energy == 5 and not m.confirm, "cancel blink without payment")
+
+
+func paused_guide():
+	board([137], 1)
+	var tick = m.tick
+	m.battle_settings = true
+	m.settings_action("book")
+	var rules = m.hud.rules
+	for page in ["gallery", "dictionary"]:
+		var subject = [page, 137]
+		check(not rules.ready(subject, m.tick), "keyword respects initial delay " + page)
+		m._process(.1)
+		check(not rules.ready(subject, m.tick), "brief hover " + page)
+		m._process(.22)
+		check(rules.ready(subject, m.tick) and m.tick == tick, "paused battle permits reading " + page)
+	m.system_back()
+	m.system_back()
+	m.pick_card(0)
+	m.play_card(39)
+	settle()
+	guide.toggle(m)
+	m.command("walk", 37, 38)
+	settle()
+	guide.toggle(m)
+	check(guide.totals == {"card": 1, "walk": 1, "hit": 0}, "match counts outlive disabled lessons")
+	check(
+		guide.progress.is_empty() and not guide.opening,
+		"restart lessons without pretending the game just began"
+	)
+	board([D.CRYSTAL], 1)
+	key(KEY_1)
+	check(guide.totals.card == 1 and "card" not in guide.progress, "crystal counted as a use only")
+	board([137], 1)
+	check(guide.totals.card == 0 and guide.totals.walk == 0, "new game clears entire match totals")
+
+
+func terrain_and_resources():
+	board([137], 3)
+	g.heroes[0].ap = 3
+	var hero = g.heroes[0]
+	g.ice[38] = {"s": 1, "until": g.turn + 2}
+	check(m.hud.move_caption(g, hero, 38, 1, false).ends_with("−2"), "enemy frost deducts a second action")
+	check(m.hud.move_caption(g, hero, 38, 1, true).ends_with("−3"), "attack after frost includes move")
+	g.ice.clear()
+	g.traps[38] = {"k": 14, "s": 1}
+	check(m.hud.move_caption(g, hero, 38, 1, false).ends_with("−3"), "snare consumes remaining actions")
+	g.traps.clear()
+	g.grass = [39]
+	check("预计" in m.hud.move_caption(g, hero, 39, 2, false), "scouting cost is provisional")
+	g.grass = []
+	for realm in g.Realm.TITLES.size():
+		g.terrain = realm
+		g.sprouts = [29] if realm == g.Realm.GROVE else []
+		g.realm.forecast = [] if realm == g.Realm.GROVE else [29]
+		g.realm.cells = []
+		g.grass = []
+		guide.reset()
+		hints.dirty = true
+		var forecast = advice()
+		check(
+			forecast.size() == 3 and forecast[0] == g.Realm.FORECAST[realm] and "生效" in forecast[1],
+			"forecast " + str(realm)
+		)
+		g.realm.forecast = []
+		g.sprouts = []
+		g.grass = [29] if realm == g.Realm.GROVE else []
+		g.realm.cells = [] if realm == g.Realm.GROVE else [29]
+		hints.dirty = true
+		var actual = advice()
+		check(actual.size() == 3 and actual[0] == g.Realm.TITLES[realm], "activation " + str(realm))
+		var born = guide.lesson_end
+		hints.dirty = true
+		advice()
+		check(guide.lesson_end == born, "no repeated lesson " + str(realm))
+	board([137], 1)
+	var hidden = g.spawn(4, 1, 29)
+	g.grass = [29]
+	m.sync()
+	var prior = advice()
+	g.units.erase(hidden.z)
+	m.sync()
+	check(prior == advice(), "guide cannot infer a concealed unit")
+
+
+func result_checks():
+	board([], 1, 0, C.PUZZLE)
+	var hand = p.hand.duplicate()
+	key(KEY_C)
+	check(m.confirm and m.ending_puzzle and g.winner < 0, "end asks before forfeiting puzzle")
+	key(KEY_C)
+	key(KEY_1)
+	check(p.hand == hand and m.chosen < 0 and commands.is_empty(), "no hotkey through confirmation")
+	m.system_back()
+	check(not m.confirm and not m.ending_puzzle and g.winner < 0, "dismiss puzzle confirmation")
+	m.request_end()
+	m.hud.buttons = {"give_up": Rect2(520, 490, 252, 66)}
+	click(Vector2(600, 510))
+	check(
+		g.winner == 1 and commands.size() == 1 and "行动结束" in Result.result_reason(m), "actual puzzle defeat"
+	)
+	m._process(12.)
+	key(KEY_ESCAPE)
+	check(
+		m.screen == "menu" and not m.confirm and not m.ending_puzzle,
+		"settled escape cannot show abandon warning"
+	)
+	board([], 1)
+	g.units.erase(g.heroes[1].z)
+	g.heroes[1].z = 38
+	g.units[38] = g.heroes[1]
+	g.heroes[1].hp = 1
+	m.sync()
+	m.command("hit", 37, 38)
+	check(g.winner == 0 and "击败对方" in Result.result_reason(m), "winner from the public finishing hit")
+	m._process(11.)
+	m.system_back()
+	check(m.screen == "menu" and guide.progress.is_empty(), "Android result back clears match cues")
+
+
+func run():
+	m = load("res://main.tscn").instantiate()
+	root.add_child(m)
+	m.set_process(false)
+	guide = m.guide
+	hints = m.hud.turn_hints
+	m.executed.connect(func(cmd): commands.append(cmd))
+	tutorial_profile()
+	hand_and_lesson()
+	alternatives()
+	choices()
+	paused_guide()
+	terrain_and_resources()
+	result_checks()
+	print("FIRST_BATTLE_OK ", count, " ERRORS ", failures)
+	if failures:
+		quit(1)
+	else:
+		m.finish()

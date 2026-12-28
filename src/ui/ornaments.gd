@@ -276,10 +276,13 @@ static func action_button(h,r,label,hot,enabled,ready):
 			h.draw_colored_polygon(PackedVector2Array([a+Vector2.RIGHT*14.,b,a+Vector2.DOWN*side*4.]),metal)
 		stud(h,p+Vector2(105,side*26),2.4,metal)
 	seal(h,center,26.,face.darkened(.35))
-	h.jewel(center,17.,ink.darkened(.4))
-	h.jewel(center,13.,ink)
-	h.jewel(center,8.,line)
-	var desktop = not h.m.handheld and h.g.side==0
+	if ready:
+		h.ThemeKit.tick(h,center,15.,ink)
+	else:
+		h.jewel(center,17.,ink.darkened(.4))
+		h.jewel(center,13.,ink)
+		h.jewel(center,8.,line)
+	var desktop = enabled and not h.m.handheld and h.g.side==0
 	var start = p.x-62.
 	var width = 145. if desktop else 172.
 	var sz = 26 if label.length()>4 else 29

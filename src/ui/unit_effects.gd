@@ -106,7 +106,7 @@ static func terrain(g,u,good,bad,next,owner):
 	match g.terrain:
 		R.FLAG:
 			if u.id not in g.realm.used:
-				good.append(["王旗","每轮首次穿甲伤害 −1","离格失效"])
+				good.append(["王旗","护甲后每轮首次减伤 1","离格失效"])
 		R.DRUM:
 			if g.drum_ready(u):
 				good.append(["战鼓","本格每轮首击 +1","离格失效"])
@@ -125,7 +125,7 @@ static func passives(g,u,good):
 	if unit and g.neighbors(u,26):
 		good.append([g.C[26].n,"普攻 +1，不叠加",WHILE_NEAR])
 	if unit and g.nearest(u.z,u.s,1,"lamp"):
-		good.append(["引魂灯","耗 1 余魂减伤 3","离开范围失效"])
+		good.append([g.C[83].n,"耗 1 余魂减伤 3","离开范围失效"])
 	if unit and g.neighbors(u,56) and not u.skate:
 		good.append(["游射","攻后免费走 1 格",WHILE_NEAR])
 	if unit and g.neighbors(u,74):
@@ -147,11 +147,11 @@ static func passives(g,u,good):
 		good.append(["治疗赐盾","每个行动阶段首疗获圣盾",WHILE_NEAR])
 	if not u.guard and g.side!=u.s:
 		if u.k==106 and g.beside(u,true):
-			good.append(["要塞防线","首次穿甲伤害 −2","须相邻友方建筑"])
+			good.append(["要塞防线","护甲后首次减伤 2","须相邻友方建筑"])
 		if u.k==42 and g.formed(u):
-			good.append(["结阵防护","首次穿甲伤害 −1","须保持结阵"])
+			good.append(["结阵防护","护甲后首次减伤 1","须保持结阵"])
 		if u.k==78 and u.z in g.ice and g.ice[u.z].s==u.s:
-			good.append(["霜地防护","首次穿甲伤害 −2","须在己方霜地"])
+			good.append(["霜地防护","护甲后首次减伤 2","须在己方霜地"])
 	if g.formed(u):
 		if u.k in [31,138] or u.w==33:
 			good.append(["结阵","普攻伤害 +2",WHILE_NEAR])

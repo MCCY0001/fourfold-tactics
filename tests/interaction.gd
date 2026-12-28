@@ -144,6 +144,11 @@ func exercise():
 	key(KEY_RIGHT)
 	expect(m.hud.section == "setup" and m.strategy == 1, "keyboard mode selection")
 	await press("hero_6")
+	await press("deck_list")
+	await settle()
+	expect(m.hud.deck_open and m.hud.buttons.has("close_list") and m.hud.buttons.size()==1,"loadout owns the viewport")
+	key(KEY_ENTER)
+	expect(not m.hud.deck_open and m.screen=="menu" and m.hud.section=="setup","no enter through loadout")
 	expect(not m.hud.buttons.has("trial_routes"), "no trial toggle")
 	expect(m.hud.section == "setup" and m.profile.hero == 6 and m.deck == 16, "hero and deck together")
 	await press("pick17")
@@ -419,19 +424,40 @@ func exercise():
 	# Card input unlocks once the final opening card has arrived.
 	m._process(m.wait + .01)
 	expect(m.feedback.progress(m.tick, m.feedback.count - 1) == 1., "opening hand landed")
+	# Preview a legal roster and a reachable enemy. A two-finger touch can
+	# never manufacture a legal target for a different class or an empty spell.
+	var saved_hero = m.profile.hero
+	var saved_deck = m.deck
+	m.profile.hero = 6
+	m.deck = 16
+	m.start(67,0)
+	m.feedback.settle()
 	var p = m.g.players[0]
-	var saved_energy = p.energy
 	p.energy = 10
+	p.hand = [16,35]
+	for i in 2:
+		var from = m.hud.card_rect(i).get_center()
+		click(from)
+		move(m.board_c[38])
+		click(m.board_c[38],false)
+		expect(m.chosen==-1 and not m.deployment.ghost and m.guide.notice!="","unplayable hand "+str(i))
+		expect(p.energy==10 and p.hand==[16,35],"no cost on rejection")
+	m.g.spawn(4,1,39)
+	m.sync()
 	for k in [82, 16, 13, 39]:
 		p.hand = [k]
 		click(m.hud.card_rect(0).get_center())
 		move(m.board_c[38])
 		m._process(.02)
-		expect(m.deployment.ghost.visible and m.deployment.cell == 38, "miniature " + str(k))
+		expect(m.deployment.ghost != null and m.deployment.ghost.visible and m.deployment.cell == 38, "miniature " + str(k))
 		key(KEY_ESCAPE)
 		click(m.board_c[38], false)
 		expect(not m.deployment.ghost and p.energy == 10 and p.hand == [k], "no preview cost")
-	p.energy = saved_energy
+	m.profile.hero = saved_hero
+	m.deck = saved_deck
+	m.start(67,0)
+	m.feedback.settle()
+	p = m.g.players[0]
 	p.hand = [9, 4, 0, 6, 2, 3, 5, 11]
 	# Canceling a drag clears selection. Re-select before testing that inspection preserves it.
 	click(m.board_c[m.g.heroes[0].z])

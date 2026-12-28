@@ -65,9 +65,11 @@ func preview(h):
 	var m = h.m
 	var g = m.g
 	var pos = h.mouse
-	if pos == m.touch.OUTSIDE or m.touch.pinching or m.dragging_view:
+	if not Rect2(0,0,1600,900).has_point(pos) or m.touch.pinching or m.dragging_view:
 		return []
 	var z = m.action_cell(pos)
+	if z<0 and not m.dragging and (m.chosen>=0 or m.casting!="" or not g.steps.is_empty()):
+		return []
 	if m.chosen >= 0:
 		if m.crystal_selected():
 			return []
@@ -124,8 +126,15 @@ func card_arrow(m,z,progress):
 	return [edge,edge.lerp(target,smoothstep(0.,.60,progress))]
 
 
+func can_present(m):
+	# A concealed deployment stays private both while reading and while aiming.
+	return m.pending_ai.is_empty() or not m.command_hidden(m.pending_ai)
+
+
 func draw(h):
 	var m = h.m
+	if not can_present(m):
+		return
 	if m.revealed_card >= 0:
 		show_card(h, m.revealed_card)
 		return
@@ -137,7 +146,7 @@ func draw(h):
 			var k = m.g.players[1].hand[cmd[1]]
 			show_card(h,k,true)
 			if k in D.WEAPONS or k==D.CRYSTAL: return
-		arrows = [] if m.command_hidden(cmd) else action(h, cmd[0], cmd[1], cmd[2], cmd[4] if cmd.size() > 4 else -1)
+		arrows = action(h, cmd[0], cmd[1], cmd[2], cmd[4] if cmd.size() > 4 else -1)
 		if not arrows.is_empty():
 			var stage = mini(m.ai_stage,arrows.size()-1) if cmd[0] == "card" else 0
 			for i in stage:

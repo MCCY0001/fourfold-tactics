@@ -183,14 +183,16 @@ func draw(h):
 	else:
 		portraits(h,elapsed)
 	var total = Book.PROLOGUE.size() if opening else lines.size()
-	h.btn("story_skip",SKIP,"跳过序章" if opening else "跳过对话",false,true,22)
+	var last = cursor == total-1
+	if not last:
+		h.ThemeKit.button(h,"story_skip",SKIP,"跳过序章" if opening else "跳过对话",h.ThemeKit.Role.NORMAL,false,true,22)
 	if cursor > 0:
-		h.btn("story_prev",BACK,"上一页" if opening else "上一句",false,true,21)
+		h.ThemeKit.button(h,"story_prev",BACK,"上一页" if opening else "上一句",h.ThemeKit.Role.NORMAL,false,true,21)
 	for i in total:
 		var pt = Vector2(800+(i-(total-1)*.5)*32,817)
 		h.diamond(pt,10 if i==cursor else 6,h.GOLD if i<=cursor else h.EDGE.darkened(.45))
-	var last = cursor == total-1
-	h.btn("story_next",Rect2(1209,780,315,73),("翻开战纪" if opening else "开始战斗") if last else "点击继续   ›",true,true,24)
+	var destination = ("继续阅读" if h.m.book else "进入主菜单") if opening else "开始战斗"
+	h.ThemeKit.button(h,"story_next",Rect2(1209,780,315,73),destination if last else "继续  ›",h.ThemeKit.Role.PRIMARY,false,true,26)
 	if h.m.animals and elapsed < .22:
 		h.draw_rect(SCREEN,Color(Color("051326"),.26*(1.0-elapsed/.22)))
 

@@ -41,6 +41,7 @@ var wait = 0.0
 var deck = 4
 var opponent = -1
 var confirm = false
+var ending_puzzle = false
 var battle_settings = false
 var haste = false
 var floats = []
@@ -55,6 +56,7 @@ var status_fx = preload("res://src/ui/status_fx.gd").new()
 const SpellFX = preload("res://src/ui/spell_fx.gd")
 var deployment = preload("res://src/ui/deployment.gd").new()
 const Campaign = preload("res://data/campaign.gd")
+var guide = preload("res://src/ui/first_battle.gd").new()
 var journey = preload("res://src/app/journey.gd").new()
 var story_view = preload("res://src/ui/story_view.gd").new()
 var intro = preload("res://src/ui/duel_intro.gd").new()
@@ -147,6 +149,8 @@ func fullscreen():
 
 
 func lobby():
+	guide.reset()
+	ending_puzzle = false
 	hud.mobile_panels(false)
 	clear_objects()
 	if strategy != Campaign.DUEL:
@@ -610,6 +614,8 @@ func start(number = 0, theme_id = -1, opening = false, starter = -1):
 		hud.tip("牌组含其他职业的牌，请更换英雄或编辑牌组")
 		return
 	mark_key = []
+	guide.reset()
+	ending_puzzle = false
 	clear_objects()
 	clear_focus()
 	for body in bodies.values():
@@ -743,6 +749,7 @@ func update_picks(k):
 func back_pick():
 	if chosen < 0 or anchor < 0:
 		return
+	guide.dismiss()
 	var k = g.players[0].hand[chosen]
 	if not card_picks.is_empty():
 		card_picks.pop_back()
@@ -767,6 +774,7 @@ func accept_picks():
 func play_card(z):
 	if chosen < 0 or z not in aim or wait > 0:
 		return
+	guide.dismiss()
 	var k = g.players[0].hand[chosen]
 	if k in [59,60,64,121,122] and not enhanced and g.heroes[0].hp > g.blood_price(k):
 		blood_target = z
@@ -800,6 +808,7 @@ func play_card(z):
 
 
 func clear_focus():
+	guide.dismiss()
 	deployment.clear()
 	hud.dismiss_preview()
 	enhanced = false
@@ -819,7 +828,10 @@ func clear_focus():
 	dragging = false
 
 
-func select_unit(z):
+func select_unit(z, manual = true):
+	if manual:
+		guide.first_hit = []
+	guide.last_pointer = hud.press_pos
 	clear_focus()
 	if z in g.units and not g.hidden_at(z,0):
 		focused = z
@@ -846,7 +858,13 @@ func refresh_attacks(u):
 
 
 func toggle_enhancement():
+	if chosen >= 0 and not enhanced:
+		var life = g.blood_price(g.players[0].hand[chosen])
+		if g.heroes[0].hp <= life:
+			guide.tell(self,"血契至少需要 %d 点生命，可照常出牌" % (life+1))
+			return
 	enhanced = not enhanced
+	guide.dismiss()
 	if focused in g.units:
 		refresh_attacks(g.units[focused])
 
@@ -856,9 +874,13 @@ func prepare_skill():
 		return
 	var targets = g.skill_targets(0)
 	if targets.is_empty():
+		clear_focus()
+		guide.tell(self,hud.turn_hints.skill_issue(g))
 		return
+	guide.dismiss()
 	feedback.settle()
 	clear_focus()
+	guide.first_hit = []
 	aim = targets
 	casting = "skill"
 	sound.fx("tap")
@@ -870,17 +892,35 @@ func crystal_selected():
 
 
 func pick_card(i):
-	if not g.steps.is_empty() or anchor >= 0:
-		return
-	feedback.settle()
-	clear_focus()
-	if i < 0 or i >= g.players[0].hand.size():
-		return
+	if not g.steps.is_empty() or anchor >= 0 or i < 0 or i >= g.players[0].hand.size():
+		return false
 	var k = g.players[0].hand[i]
-	if g.players[0].energy < DB.IN_PLAY[k].c or (k == DB.CRYSTAL and g.players[0].energy >= 10):
-		return
+	var issue = hud.turn_hints.card_issue(g,k)
+	if issue != "":
+		# A rejected replacement cannot leave the previous card armed.
+		clear_focus()
+		guide.tell(self,issue)
+		guide.last_pointer = hud.press_pos
+		return false
+	feedback.settle()
+	guide.dismiss()
+	clear_focus()
+	guide.first_hit = []
 	chosen = i
-	aim = g.targets(k, 0)
+	aim = g.targets(k,0)
+	return true
+
+
+func request_end():
+	if wait > 0 or g.side != 0 or g.winner >= 0 or anchor >= 0 or not g.steps.is_empty() or dragging or pressed >= 0:
+		return
+	if strategy == Campaign.PUZZLE:
+		ending_puzzle = true
+		confirm = true
+		hud.buttons.clear()
+		touch.reset()
+		return
+	command("end")
 
 
 var mechanisms = {}
@@ -1072,6 +1112,8 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 	if wait > 0 or g.winner >= 0 or opening_hand.active or intro.active or story_view.panel != "":
 		return
 	var local = g.side == 0
+	var wards = history.ward_snapshot(g)
+	var crystal = t == "card" and local and a >= 0 and a < g.players[0].hand.size() and g.players[0].hand[a] == DB.CRYSTAL
 	var before = g.units[a].duplicate() if t == "hit" and g.units.has(a) else {}
 	var defender = g.units.get(z) if t == "hit" else null
 	# Follow only the unit that acted. A card destination may contain a
@@ -1105,8 +1147,10 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 	if local:
 		hud.indicator.release(arrows, tick)
 	if g.pending_magic.is_empty():
-		history.record(g, t, before, defender)
+		history.record(g, t, before, defender, wards)
 	clear_focus()
+	guide.observe(self,"crystal" if crystal else t,local)
+	guide.last_pointer = hud.press_pos if local else hud.mouse
 	var speed = 0.46 if haste else 1.0
 	wait = (0.21 if local else 0.48) * speed
 	if not old_gear.is_empty() and not g.hidden_at(z,0):
@@ -1117,6 +1161,7 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 	if t == "end":
 		if not touch.pinching:
 			touch.reset()
+		guide.last_pointer = hud.mouse
 		feedback.start_turn(self, previous_size)
 		if previous_size < Game.HAND_LIMIT and g.players[g.side].hand.size() == Game.HAND_LIMIT:
 			sound.announce("fullHand", g.side, feedback.deal_time(), Game.HAND_LIMIT)
@@ -1136,7 +1181,7 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 	if g.winner >= 0:
 		return
 	if actor and g.steps.is_empty() and g.units.get(actor.z) == actor and actor.s == 0:
-		select_unit(actor.z)
+		select_unit(actor.z,false)
 		if focus_path.is_empty() and marks.is_empty() and not g.can_return(actor) and g.realm.destination(g,actor) < 0:
 			clear_focus()
 
@@ -1185,13 +1230,17 @@ func finish_approach():
 func _process(delta):
 	if closing:
 		return
+	hud.rules.elapsed += delta
 	if story_view.panel != "":
 		if story_view.panel != "goal":
 			tick += delta
 		hud.queue_redraw()
 		return
 	# Do not resolve a concealed fatigue hit or spend the burn behind a menu.
-	if screen == "battle" and (book or confirm or battle_settings or scenic or dragging_view):
+	if screen == "battle" and (book or confirm or battle_settings):
+		hud.queue_redraw()
+		return
+	if screen == "battle" and (scenic or dragging_view):
 		if g.pending_fatigue or (not feedback.overflow.is_empty() and tick < feedback.started + feedback.deal_time()):
 			hud.queue_redraw()
 			return
@@ -1252,6 +1301,8 @@ func _process(delta):
 		floats.pop_front()
 	if g.winner < 0 and wait <= 0 and g.side == 1:
 		advance_ai()
+	if g.side == 0 and wait <= 0. and g.winner < 0:
+		guide.advance(self)
 	for u in g.units.values():
 		# A tower that triggered the freeze must still finish its pulse.
 		if (g.winner >= 0 or tick < impact.stop_until) and u.id not in g.active_structures:
@@ -1290,11 +1341,19 @@ func _process(delta):
 
 
 func cancel():
-	if hud.controls_open:
+	if blood_target >= 0:
+		blood_target = -1
+		hud.buttons.clear()
+		guide.dismiss()
+	elif hud.controls_open:
 		hud.controls_open = false
 		hud.buttons.clear()
 	elif confirm:
 		confirm = false
+		ending_puzzle = false
+		hud.buttons.clear()
+	elif guide.notes_open:
+		guide.close_notes(self)
 	elif battle_settings:
 		battle_settings = false
 	elif not queued_step.is_empty():
@@ -1310,8 +1369,12 @@ func cancel():
 			g.steps.clear()
 	elif focused >= 0:
 		clear_focus()
+	elif screen == "battle" and g.winner >= 0:
+		if wait <= 0:
+			lobby()
 	elif screen == "battle":
 		confirm = true
+		hud.buttons.clear()
 
 
 func system_back():
@@ -1354,10 +1417,8 @@ func system_back():
 	elif g.winner >= 0:
 		if wait <= 0:
 			lobby()
-	elif chosen >= 0 or dragging or casting != "" or not g.steps.is_empty():
-		cancel()
 	else:
-		confirm = true
+		cancel()
 
 
 func _notification(what):
@@ -1518,7 +1579,9 @@ func touch_input(event):
 				return
 			if anchor >= 0 or not g.steps.is_empty():
 				return
-			pick_card(subject.i)
+			if not pick_card(subject.i):
+				touch.actionable = false
+				return
 			pressed = chosen
 			down = touch.origin
 			dragging = pressed >= 0
@@ -1537,7 +1600,16 @@ func touch_input(event):
 
 
 func settings_action(action):
+	if guide.notes_open:
+		if action == "notes_close":
+			guide.close_notes(self)
+		return
 	match action:
+		"guide_notes":
+			guide.open_notes(self)
+		"guide_toggle":
+			guide.toggle(self)
+			sound.fx("tap")
 		"controls":
 			hud.controls_open = true
 		"resume":
@@ -1564,6 +1636,10 @@ func settings_action(action):
 
 
 func _input(e):
+	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+		hud.press_feedback(e.position)
+	elif e is InputEventScreenTouch and e.pressed and e.index == 0:
+		hud.press_feedback(e.position)
 	if closing or (screen == "battle" and g.winner >= 0 and wait > 0):
 		return
 	if story_view.panel != "":
@@ -1571,7 +1647,9 @@ func _input(e):
 		get_viewport().set_input_as_handled()
 		return
 	if intro.active or (opening_hand.active and opening_hand.phase==opening_hand.LOTS):
-		# Only the presentation clock may hand control to the opening deal.
+		if intro.active and intro.should_skip(e):
+			intro.finish(self)
+		# A skip never selects a card or advances the dialogue behind it.
 		get_viewport().set_input_as_handled()
 		return
 	if opening_hand.active:
@@ -1597,7 +1675,7 @@ func _input(e):
 		if action in ["normal","pay"]:
 			command("card",chosen,blood_target,action=="pay")
 		else:
-			clear_focus()
+			cancel()
 		return
 	# Own the gesture through release, even when crossing a card, button or unit.
 	if dragging_view:
@@ -1720,6 +1798,8 @@ func _input(e):
 	if e is InputEventKey and e.pressed and not e.echo:
 		if e.keycode == KEY_ESCAPE:
 			cancel()
+		elif g.winner >= 0 and e.keycode in [KEY_ENTER,KEY_KP_ENTER] and hud.buttons.has("start"):
+			journey.proceed(self)
 		elif e.keycode == KEY_F11:
 			fullscreen()
 		elif e.keycode == KEY_G and screen == "battle":
@@ -1735,10 +1815,9 @@ func _input(e):
 			elif e.keycode == KEY_Q:
 				prepare_skill()
 			elif e.keycode == KEY_C and pressed < 0 and not dragging:
-				command("end")
+				request_end()
 			elif e.keycode >= KEY_1 and e.keycode <= KEY_8:
-				pick_card(e.keycode - KEY_1)
-				if crystal_selected():
+				if pick_card(e.keycode - KEY_1) and crystal_selected():
 					play_card(g.heroes[0].z)
 	if (
 		e is InputEventMouseMotion
@@ -1777,6 +1856,7 @@ func _input(e):
 				play_card(dest)
 			else:
 				clear_focus()
+				guide.tell(self,"已取消出牌" if dest < 0 else "目标无效，已收回手牌")
 		pressed = -1
 		dragging = false
 		return
@@ -1786,10 +1866,13 @@ func _input(e):
 	if was_pinned:
 		return
 	if confirm:
-		if action == "leave":
+		if ending_puzzle and action == "give_up":
+			cancel()
+			command("end")
+		elif not ending_puzzle and action == "leave":
 			lobby()
 		elif action == "stay":
-			confirm = false
+			cancel()
 		return
 	if action.begins_with("tale_") and can_inspect() and g.side==0 and wait<=0:
 		hud.library.open_tale(int(action.get_slice("_",1)))
@@ -1798,6 +1881,19 @@ func _input(e):
 		touch.reset()
 		return
 	match action:
+		"guide_notes":
+			guide.open_notes(self)
+			return
+		"guide_skip":
+			if guide.active(self):
+				guide.toggle(self)
+				sound.fx("tap")
+				hud.buttons.clear()
+			return
+		"log_toggle", "log_expand":
+			history.toggle()
+			hud.buttons.clear()
+			return
 		"log_older", "log_newer":
 			history.scroll(action == "log_older")
 			return
@@ -1870,7 +1966,11 @@ func _input(e):
 		elif action == "abort":
 			clear_focus()
 		else:
-			play_card(action_cell(pos))
+			var aimed = action_cell(pos)
+			if aimed in aim:
+				play_card(aimed)
+			else:
+				guide.tell(self,"请点选高亮目标，或返回上一步")
 		return
 	if action.begins_with("special_"):
 		special_attack(int(action.trim_prefix("special_")))
@@ -1899,17 +1999,17 @@ func _input(e):
 		prepare_skill()
 		return
 	if action == "next":
-		command("end")
+		request_end()
 		return
 	var i = hud.card_at(pos)
 	if i >= 0:
 		if handheld and i == chosen:
 			clear_focus()
 			return
-		pick_card(i)
-		pressed = chosen
-		down = pos
-		sound.fx("card")
+		if pick_card(i):
+			pressed = chosen
+			down = pos
+			sound.fx("card")
 		return
 	var z = action_cell(pos)
 	if casting != "":
@@ -1917,11 +2017,13 @@ func _input(e):
 			command("skill", -1, z)
 		else:
 			clear_focus()
+			guide.tell(self,"已取消技能" if z < 0 else "目标无效，已取消技能")
 	elif chosen >= 0:
 		if z in aim:
 			play_card(z)
 		else:
 			clear_focus()
+			guide.tell(self,"已取消出牌" if z < 0 else "目标无效，已收回手牌")
 	elif z in marks:
 		attack_target(z)
 	elif z in focus_path:
@@ -2078,9 +2180,10 @@ func finish_spell():
 	var cast = g.pending_magic
 	var skip = g.events.size()
 	var resources = feedback.snapshot(g)
+	var wards = history.ward_snapshot(g)
 	g.finish_magic()
 	journey.settle(self)
-	history.record(g, cast.t, {}, null)
+	history.record(g, cast.t, {}, null, wards)
 	feedback.update_resources(self, resources)
 	wait = .24 * shot_speed
 	play_events("arrival", {}, shot_speed, skip)

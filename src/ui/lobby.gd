@@ -45,6 +45,7 @@ const HOME_ITEMS = [
 	["settings", "游戏设置"], ["exit", "退出游戏"]
 ]
 var menu_focus = -1
+var deck_open = false
 const MAPS = ["大局  9 × 9", "标准  7 × 7", "窄阵  7 × 5"]
 const FX = ["落叶与树影", "飘雪与寒雾", "沙尘与阵风", "萤光与星辉"]
 
@@ -74,6 +75,8 @@ func _ready():
 
 
 func go(next):
+	deck_open = false
+	pressed_id = ""
 	viewer.reset()
 	rules.ready([], m.tick)
 	menu_focus = -1
@@ -125,18 +128,7 @@ func menu():
 		"decks":
 			collection()
 		"opponents":
-			title_bar("电脑对手")
-			btn("enemy0", Rect2(572, 201, 456, 49), "随机英雄与牌组", m.opponent < 0)
-			for j in D.PRESETS:
-				var owner = "基础" if j < 4 else H.ALL[D.deck_race(j)].race
-				btn(
-					"enemy" + str(j + 1),
-					Rect2(118 + j % 4 * 345, 263 + int(j / 4) * 77, 322, 69),
-					owner + "   ·   " + D.DECKS[j].name,
-					j == m.opponent,
-					true,
-					21
-				)
+			opponent_picker()
 		"settings":
 			settings()
 		"editor":
@@ -144,6 +136,8 @@ func menu():
 	if expiry > m.tick:
 		box(Rect2(446, 20, 708, 54), INK, GOLD)
 		mid(notice, 446, 56, 708, 21, GOLD, true)
+	if deck_open:
+		draw_loadout()
 	if modal != "":
 		buttons.clear()
 		draw_rect(Rect2(0, 0, 1600, 900), Color("091224c4"))
@@ -188,22 +182,7 @@ func arrow(p, ink, side = 1):
 
 
 func menu_action(r, label, hot, large = false):
-	var p = r.get_center()
-	var ink = Color("302015")
-	var bevel = 17 if large else 12
-	var rim = Metal.LIGHT if hot else Color("dfa958")
-	if hot:
-		draw_texture_rect(shadow_map, r.grow(28), false, Color("ffbb5399"))
-	Metal.cut(self, Rect2(r.position + Vector2.DOWN * 4, r.size), bevel, Color("040e1bca"))
-	Metal.cut(self, r, bevel, rim)
-	Metal.cut(self, r.grow(-2), bevel - 1, Color("54321a"))
-	Metal.cut(self, r.grow(-5), bevel - 3, Color("d78b35"))
-	Metal.cut(self, r.grow_individual(-5, -5, -5, -9), bevel - 3, Color("ffe598") if hot else Color("f9c566"))
-	draw_line(Vector2(r.position.x + bevel + 2, r.position.y + 6), Vector2(r.end.x - bevel - 2, r.position.y + 6), Color("fff1bd"), 2.)
-	if large:
-		home_symbol(p + Vector2(-131, -2), 0, ink)
-		arrow(p + Vector2(138, -2), ink)
-	mid(label, r.position.x, p.y + (10 if large else 7), r.size.x, 34 if large else 24, ink)
+	ThemeKit.primary(self, r, label, hot, pressing(button_at(r.get_center())), 31 if large else 24, large)
 
 
 const BRUSH = preload("res://assets/FangjingBrush.ttf")
@@ -251,48 +230,42 @@ func cover_lights():
 func home():
 	if m.animals:
 		cover_lights()
-	wash(Rect2(0, 0, 440, 900), Color("061225ec"), Color("061225bf"))
-	wash(Rect2(440, 0, 335, 900), Color("061225bf"), Color("06122500"))
-	wash(Rect2(0, 733, 1600, 167), Color("050e1d00"), Color("050e1d75"), true)
-	if m.animals:
-		for j in 40:
-			var f = fposmod(m.tick * (.031 + j % 4 * .009) + j * .618, 1.)
-			var pos = Vector2(61 + fposmod(133 * j + sin(m.tick * .7 + j) * 27., 1430.), 863 - f * 560.)
-			draw_circle(pos, 1.7 + j % 3, Color(1., .76, .33, .55 * sin(PI * f)))
-
+	# Preserve the hand-painted centre of the poster and quiet only its left edge.
+	wash(Rect2(0,0,435,900),Color("051322fa"),Color("061526d6"))
+	wash(Rect2(435,0,308,900),Color("061526d6"),Color("06152600"))
+	wash(Rect2(0,724,1600,176),Color("060d1a00"),Color("050b1877"),true)
 	wordmark()
+	var newcomer = m.previous < 0 and m.profile.guide_enabled and not m.profile.guide_done
 	for i in HOME_ITEMS.size():
-		var r = Rect2(92, 328, 396, 86)
-		if i in [1, 2, 3]:
-			r = Rect2(92, 436 + (i - 1) * 76, 396, 72)
-		elif i == 4:
-			r = Rect2(163, 686, 254, 66)
-		elif i == 5:
-			r = Rect2(193, 762, 194, 60)
+		var r = Rect2(88,335,404,84)
+		if i in [1,2,3]:
+			r = Rect2(92,467+(i-1)*73,396,67)
+		elif i >= 4:
+			r = Rect2(89+(i-4)*204,733,194,61)
 		var item = HOME_ITEMS[i]
 		buttons[item[0]] = r
 		var hot = menu_focus == i if menu_focus >= 0 else r.has_point(mouse)
 		if i == 0:
-			menu_action(r, item[1], hot, true)
+			menu_action(r,"开始第一局" if newcomer else item[1],hot,true)
 			continue
 		var p = r.get_center()
 		if hot:
-			draw_texture_rect(shadow_map, r.grow(14), false, Color("ffcb6354"))
-			wings(p, 122 if i <= 3 else 74, 54 if i <= 3 else 15, GOLD)
-		if i <= 3:
-			home_symbol(p + Vector2(-91, 0), i)
-			mid(item[1], r.position.x + 13, p.y + 10, r.size.x, 28, GOLD if hot else CREAM)
-		elif i == 4:
-			home_symbol(p + Vector2(-56, 0), i)
-			mid(item[1], r.position.x + 15, p.y + 8, r.size.x, 22, GOLD if hot else CREAM)
+			wash(r,Color("154f64c9"),Color("1849590d"))
+			draw_line(r.position+Vector2(0,6),Vector2(r.position.x,r.end.y-6),ThemeKit.TEAL,3.)
+		var ink = GOLD if hot else (CREAM if i < 4 else MUTED)
+		if i < 4:
+			home_symbol(p+Vector2(-106,0),i,ink)
+			ThemeKit.label(self,item[1],r.position.x+142,p.y+10,195,27,ink,false,true)
+			if hot: arrow(p+Vector2(137,0),ink)
 		else:
-			mid(item[1], r.position.x, p.y + 7, r.size.x, 20, GOLD if hot else MUTED)
-	wings(Vector2(290, 672), 12, 163, EDGE)
-	jewel(Vector2(290, 672), 7, GOLD)
-	mid("八方盟约    /    v" + str(ProjectSettings.get_setting("application/config/version")), 0, 867, 580, 16, Color("a2b4c5"))
+			if i == 4: home_symbol(p+Vector2(-61,0),i,ink)
+			ThemeKit.label(self,item[1],r.position.x+(17 if i==4 else 0),p.y+8,r.size.x,21,ink,true)
+	Metal.trim_line(self,701,111,358,EDGE.darkened(.24))
+	draw_line(Vector2(290,750),Vector2(290,777),Color(EDGE,.62),1.5)
+	ThemeKit.label(self,"八方盟约    ·    v"+str(ProjectSettings.get_setting("application/config/version")),0,859,580,17,MUTED,true)
 	if m.profile.last_issue != "":
-		box(Rect2(576, 814, 965, 58), INK, RED)
-		txt(m.profile.last_issue, 600, 850, 19, RED, 919)
+		ThemeKit.panel(self,Rect2(570,812,976,60),ThemeKit.DANGER)
+		ThemeKit.label(self,m.profile.last_issue,596,851,922,20,RED)
 
 
 func diamond(pt, r, c):
@@ -328,12 +301,7 @@ func sync_setup():
 
 func choice_frame(id, r, selected):
 	buttons[id] = r
-	var hot = r.has_point(mouse)
-	var edge = GOLD if selected else (CREAM if hot else Color("816c55"))
-	if selected:
-		draw_texture_rect(shadow_map, r.grow(36), false, Color("eca9475a"))
-	Metal.cut(self, r.grow(3 if selected else 1), 11, edge)
-	Metal.cut(self, r, 10, Color("154354") if selected else Color("152b40" if hot else "0c1b2c"))
+	ThemeKit.field(self,r,selected,r.has_point(mouse),pressing(id))
 
 
 func realm_picker():
@@ -366,90 +334,131 @@ func realm_picker():
 			jewel(r.end-Vector2(19,17),8,GOLD)
 
 
+func opponent_picker():
+	title_bar("电脑对手")
+	var random_foe = m.opponent < 0
+	ThemeKit.button(self,"enemy0",Rect2(568,207,464,60),"随机英雄与牌组",ThemeKit.Role.TOGGLE,random_foe,true,22)
+	for j in D.PRESETS:
+		var r = Rect2(96 + j % 4 * 357, 287 + int(j/4)*81, 337,71)
+		var active = j == m.opponent
+		choice_frame("enemy"+str(j+1),r,active)
+		var owner = "随机英雄" if j < 4 else H.ALL[D.deck_race(j)].name
+		var icon = D.DECKS[j].pics[0] if j < 4 else 200 + D.deck_race(j)
+		art(icon,Rect2(r.position+Vector2(8,6),Vector2(60,59)),1. if active else .85)
+		ThemeKit.label(self,owner,r.position.x+86,r.position.y+27,191,17,ThemeKit.TEAL if active else MUTED)
+		ThemeKit.label(self,D.DECKS[j].name,r.position.x+86,r.position.y+56,202,22,CREAM,false,true)
+		if active: ThemeKit.check_seal(self,r.end-Vector2(34,35))
+
+
 func setup():
-	buttons["prev"] = Rect2(60, 25, 144, 62)
-	var back_color = GOLD if buttons.prev.has_point(mouse) else CREAM
-	arrow(Vector2(88, 56), back_color, -1)
-	txt("返回", 106, 64, 23, back_color)
-	wings(Vector2(800, 54), 120, 130, EDGE)
-	mid("出战准备", 0, 70, 1600, 44, GOLD)
+	draw_rect(Rect2(16,16,1568,868),Color("0817297a"))
+	ThemeKit.button(self,"prev",Rect2(46,28,150,62),"‹  返回",ThemeKit.Role.LINK)
+	wings(Vector2(800,58),125,90,EDGE)
+	ThemeKit.label(self,"出战准备",450,73,700,ThemeKit.TITLE,GOLD,true,true)
+	if m.strategy == m.Campaign.DUEL:
+		ThemeKit.button(self,"guide_toggle",Rect2(1319,29,218,59),"首战指引",
+			ThemeKit.Role.TOGGLE,m.profile.guide_enabled,true,21)
 	if CampaignView.tabs(self):
 		return
 
 	var race = m.profile.hero
 	var spec = H.ALL[race]
-	txt("出战英雄", 76, 284, 25, GOLD)
-	Metal.trim_line(self, 275, 202, 431, EDGE)
-	var face = Rect2(76, 309, 318, 424)
-	draw_rect(face.grow(3), GOLD)
-	hero_portrait({"race": race}, face)
-	wash(Rect2(76, 526, 318, 207), Color("07112200"), Color("071122"), true)
-	draw_rect(Rect2(76, 654, 318, 79), Color("071122bd"))
-	txt(spec.name, 93, 635, 32, CREAM)
-	skill_art(race, Vector2(211, 625), 21.)
-	cost_badge(H.COST,Vector2(229,606),10.5)
-	txt(spec.skill, 243, 635, 21, GOLD)
-	paragraph(spec.desc, 93, 682, 284, 17, CREAM, 2)
+	ThemeKit.label(self,"出战英雄",74,269,196,ThemeKit.SECTION,GOLD,false,true)
+	Metal.trim_line(self,260,214,397,Color(EDGE,.62))
+	var face = Rect2(74,295,339,450)
+	ThemeKit.panel(self,face.grow(3))
+	hero_portrait({"race":race},face)
+	wash(Rect2(74,470,339,227),Color("06132500"),Color("061325fb"),true)
+	draw_rect(Rect2(74,697,339,48),Color("061325fb"))
+	ThemeKit.edge(self,face.grow(2),ThemeKit.BRASS,28.)
+	ThemeKit.label(self,spec.name,98,594,152,37,CREAM,false,true)
+	ThemeKit.label(self,spec.race,98+spec.name.length()*38+12,591,128,21,MUTED)
+	skill_art(race,Vector2(119,636),22.)
+	ThemeKit.label(self,spec.skill,154,644,164,23,GOLD,false,true)
+	cost_badge(H.COST,Vector2(367,635),18.)
+	rules.draw(self,spec.desc,Rect2(98,668,294,66),20)
 	for i in 8:
-		var r = Rect2(419 + (i % 2) * 111, 309 + int(i / 2) * 109, 101, 97)
-		choice_frame("hero_" + str(i), r, i == race)
-		art(200 + i, r.grow(-5), 1. if i == race or r.has_point(mouse) else .82)
-		if i == race:
-			jewel(Vector2(r.end.x - 9, r.end.y - 9), 10, GOLD)
+		var r = Rect2(434+(i%2)*106,295+int(i/2)*115,99,105)
+		var active = i == race
+		choice_frame("hero_"+str(i),r,active)
+		art(200+i,r.grow(-5),1. if active or r.has_point(mouse) else .8)
+		if active:
+			ThemeKit.check_seal(self,r.end-Vector2(14,14),14.)
 
 	var picks = ready_decks()
-	txt("出战牌组", 696, 284, 25, GOLD)
-	Metal.trim_line(self, 275, 825, 699 if picks.size() <= 6 else 480, EDGE)
-	if picks.size() > 6:
-		btn("earlier", Rect2(1331, 247, 56, 46), "‹", false, page_start > 0, 28)
-		mid("%d / %d" % [int(page_start / 6) + 1, ceili(picks.size() / 6.)], 1387, 278, 81, 19)
-		btn("later", Rect2(1468, 247, 56, 46), "›", false, page_start + 6 < picks.size(), 28)
-	for j in mini(6, picks.size() - page_start):
-		var i = picks[page_start + j]
-		var item = m.profile.get_deck(i)
-		var x = 696 + j % 2 * 421
-		var y = 309 + int(j / 2) * 106
-		var selected = m.deck == i
-		choice_frame("pick" + str(i), Rect2(x, y, 407, 91), selected)
-		art(item.pics[0], Rect2(x + 8, y + 7, 82, 77))
-		txt(item.name, x + 107, y + 54, 20 if item.name.length() > 10 else 23, GOLD if selected else CREAM, 262)
-		if selected:
-			jewel(Vector2(x + 381, y + 46), 11, GOLD)
 	var d = m.profile.get_deck(m.deck)
-	if m.deck>=4 and m.deck<D.PRESETS:
-		for j in 3:
-			var slot = 696 + j*242
-			var portrait = Rect2(slot,622,39,39)
-			art(d.pics[j],portrait)
-			draw_rect(portrait,frame_color(d.pics[j]),false,1.5)
-			txt(C[d.pics[j]].n,slot+49,649,21,CREAM,170)
-			if j<2: arrow(Vector2(slot+213,642),GOLD)
-	else:
-		txt(d.name, 696, 652, 20, CREAM, 630)
-	var index = 0
-	for k in D.LIST:
-		for copy in d.counts[k]:
-			var r = Rect2(696 + index * 41.6, 669, 38, 56)
-			art(k, r)
-			draw_rect(r, frame_color(k), false, 1.5)
-			index += 1
-
-	Metal.trim_line(self, 762, 74, 1452, EDGE)
-	var foe = "对手  " + ("随机" if m.opponent < 0 else D.DECKS[m.opponent].name) + "  ›"
+	ThemeKit.label(self,"出战牌组",682,269,152,ThemeKit.SECTION,GOLD,false,true)
+	Metal.trim_line(self,260,820,465,Color(EDGE,.62))
+	if picks.size() > 6:
+		ThemeKit.button(self,"earlier",Rect2(1321,229,60,54),"‹",ThemeKit.Role.NORMAL,false,page_start>0,29)
+		ThemeKit.label(self,"%d / %d" % [int(page_start/6)+1,ceili(picks.size()/6.)],1381,264,85,20,MUTED,true)
+		ThemeKit.button(self,"later",Rect2(1466,229,60,54),"›",ThemeKit.Role.NORMAL,false,page_start+6<picks.size(),29)
+	for j in mini(6,picks.size()-page_start):
+		var id = picks[page_start+j]
+		var item = m.profile.get_deck(id)
+		var r = Rect2(682+j%2*429,295+int(j/2)*118,415,104)
+		var pos = r.position
+		var selected = m.deck == id
+		choice_frame("pick"+str(id),r,selected)
+		art(item.pics[0],Rect2(pos+Vector2(9,7),Vector2(96,90)))
+		var line = item.get("tag","自建牌组  ·  "+item.kind)
+		ThemeKit.label(self,item.name,pos.x+121,pos.y+43,245,25,CREAM,false,true)
+		ThemeKit.label(self,line,pos.x+121,pos.y+77,277,19,ThemeKit.TEAL if selected else MUTED)
+		if selected:
+			ThemeKit.check_seal(self,Vector2(r.end.x-26,pos.y+29))
+	# The loadout is still visible when the selected card set is on another page.
+	Metal.trim_line(self,664,682,844,Color(EDGE,.66))
+	ThemeKit.label(self,d.name,683,718,265,22,CREAM,false,true)
+	ThemeKit.label(self,"%d 张" % d.counts.reduce(func(total,value):return total+value,0),953,717,95,21,ThemeKit.TEAL)
+	ThemeKit.button(self,"deck_list",Rect2(1100,682,202,62),"查看牌表",ThemeKit.Role.NORMAL,false,true,21)
+	ThemeKit.button(self,"decks",Rect2(1321,682,205,62),"管理牌组",ThemeKit.Role.NORMAL,false,true,21)
+	Metal.trim_line(self,768,73,1454,EDGE)
 	if m.strategy == m.Campaign.FESTIVAL:
-		btn("decks",Rect2(76,789,240,70),"管理牌组")
 		var host = g.THEMES[g.THEME_ART.find(m.journey.host(m.profile.year))]
-		txt("方境 %d 年   ·   %s主办     /     历届夺冠 %d 次" % [m.profile.year,host,m.profile.cups],360,833,22,CREAM)
-		buttons.begin = Rect2(1117,784,407,80)
-		menu_action(buttons.begin,"报名大典",buttons.begin.has_point(mouse),true)
-		return
-	btn("map",Rect2(76,789,205,70),MAPS[2 if m.strategy==1 else m.layout]+("   ›" if m.strategy!=1 else ""),false,m.strategy!=1)
-	btn("foe", Rect2(575, 789, 284, 70), foe)
-	btn("decks", Rect2(875, 789, 212, 70), "管理牌组")
-	var realm = "随机方境" if m.strategy != 0 or m.realm_choice < 0 else g.THEMES[m.realm_choice]
-	btn("realms", Rect2(297, 789, 262, 70), realm + ("   ›" if m.strategy == 0 else ""), false, m.strategy == 0)
-	buttons["begin"] = Rect2(1117, 784, 407, 80)
-	menu_action(buttons.begin, "进入方境", buttons.begin.has_point(mouse), true)
+		ThemeKit.label(self,"方境 %d 年   ·   %s主办     /     历届夺冠 %d 次" % [m.profile.year,host,m.profile.cups],76,836,1000,23,CREAM)
+	elif m.strategy == m.Campaign.FLAGS:
+		ThemeKit.label(self,"固定窄阵   7 × 5      ·      随机方境",74,836,530,22,MUTED)
+	else:
+		var realm = "随机方境" if m.realm_choice < 0 else g.THEMES[m.realm_choice]
+		ThemeKit.button(self,"map",Rect2(74,790,235,70),MAPS[m.layout]+"  ›",ThemeKit.Role.NORMAL,false,true,22)
+		ThemeKit.button(self,"realms",Rect2(326,790,266,70),realm+"  ›",ThemeKit.Role.NORMAL,false,true,22)
+	if m.strategy != m.Campaign.FESTIVAL:
+		var foe = "随机对手" if m.opponent < 0 else "对手  "+D.DECKS[m.opponent].name
+		ThemeKit.button(self,"foe",Rect2(609,790,305,70),foe+"  ›",ThemeKit.Role.NORMAL,false,true,22)
+	buttons.begin = Rect2(1100,784,426,82)
+	var ready = "报名大典" if m.strategy==m.Campaign.FESTIVAL else "出战"
+	menu_action(buttons.begin,ready,buttons.begin.has_point(mouse),true)
+
+
+func draw_loadout():
+	buttons.clear()
+	var deck = m.profile.get_deck(m.deck)
+	var rows = D.LIST.filter(func(k): return deck.counts[k]>0)
+	rows.sort_custom(func(a,b):return C[a].c < C[b].c if C[a].c!=C[b].c else a<b)
+	var split = ceili(rows.size()*.5)
+	var text = D.action_text(deck.get("start",deck.get("tag","")))
+	var pitch = mini(84, floori(566./split))
+	var height = 150 + split*pitch + (58 if text!="" else 0)
+	var top = floorf((900-height)*.5)
+	draw_rect(ThemeKit.SHEET,Color("020812c9"))
+	ThemeKit.panel(self,Rect2(74,top,1452,height))
+	ThemeKit.label(self,deck.name,118,top+72,595,34,GOLD,false,true)
+	ThemeKit.label(self,H.ALL[m.profile.hero].name+"   ·   %d 张" % D.DECK_SIZE,739,top+69,490,23,CREAM)
+	ThemeKit.button(self,"close_list",Rect2(1275,top+23,208,62),"返回准备")
+	Metal.trim_line(self,top+104,116,1367,ThemeKit.BRASS)
+	for i in rows.size():
+		var k = rows[i]
+		var p = Vector2(116+int(i/split)*701,top+119+(i%split)*pitch)
+		var mid_y = pitch*.5
+		draw_line(p+Vector2(0,pitch-1),p+Vector2(654,pitch-1),Color(ThemeKit.LINE,.5),1.)
+		var size = mini(pitch-10,62)
+		art(k,Rect2(p+Vector2(0,(pitch-size)*.5),Vector2(size,size)))
+		cost_badge(C[k].c,p+Vector2(93,mid_y),17.)
+		ThemeKit.label(self,C[k].n,p.x+133,p.y+mid_y+8,226,23,CREAM,false,true)
+		ThemeKit.label(self,D.type_line(k),p.x+365,p.y+mid_y+7,207,19,MUTED)
+		ThemeKit.label(self,"× %d"%deck.counts[k],p.x+581,p.y+mid_y+8,72,22,GOLD)
+	if text!="":
+		ThemeKit.label(self,text,120,top+height-35,1359,22,ThemeKit.TEAL,true)
 
 
 func collection():
@@ -759,6 +768,10 @@ func persist():
 
 
 func back():
+	if deck_open:
+		deck_open = false
+		buttons.clear()
+		return
 	if modal != "":
 		modal = ""
 		input.visible = section == "editor"
@@ -783,6 +796,13 @@ func back():
 
 
 func handle(e):
+	if deck_open:
+		if e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_ESCAPE,KEY_ENTER,KEY_KP_ENTER]:
+			back()
+		elif e is InputEventMouseButton and e.pressed:
+			if e.button_index == MOUSE_BUTTON_RIGHT or (e.button_index == MOUSE_BUTTON_LEFT and button_at(e.position) == "close_list"):
+				back()
+		return
 	if e is InputEventMouseMotion:
 		menu_focus = -1
 	if section == "heroes" and modal == "":
@@ -1054,6 +1074,11 @@ func activate(id):
 				go("realms")
 			"foe":
 				go("opponents")
+			"guide_toggle":
+				m.guide.toggle(m)
+			"deck_list":
+				deck_open = true
+				buttons.clear()
 			"begin":
 				m.begin_run()
 		if section == "settings":
