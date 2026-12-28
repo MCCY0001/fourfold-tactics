@@ -674,7 +674,7 @@ func start(number = 0, theme_id = -1, opening = false, starter = -1):
 		hud.go("setup")
 		hud.tip("牌组与英雄不匹配，请重新选择")
 		return
-	hud.mobile_panels(OS.has_feature("android") and scenery == 0)
+	hud.mobile_panels(OS.has_feature("android"))
 	journey.install(self)
 	rim.covenant.build(self)
 	sync()

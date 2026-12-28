@@ -1,6 +1,6 @@
 extends RefCounted
 ## godot --headless -s tools/bake_realms.gd -- --forest
-## Build only the forest. Nothing in this editor-side script is called by a match.
+## The forest models and reusable field baker. No baking happens during a match.
 const B = preload("res://tools/grove/brush.gd")
 const Grove = preload("res://tools/grove/trees.gd")
 const Ruin = preload("res://tools/grove/masonry.gd")
@@ -17,6 +17,10 @@ const DELTA = 4.5 - 22.5 / 7.
 var meshes = {}
 var arrays = {}
 var leaf_mask: Image
+var season_mask: Image
+var realm_id = 0
+var cutouts = {B.SPRAY: true}
+var receivers_only = [B.SKY, B.MOTE, B.CLOTH, B.DRIFT]
 var heights := PackedFloat32Array()
 var size: int
 var reflection: Image
@@ -62,7 +66,7 @@ func geometry():
 
 
 func raster(
-	a: Vector3, b: Vector3, c: Vector3, mask: bool, ta: Vector2, tb: Vector2, tc: Vector2, dye: Color
+	a: Vector3, b: Vector3, c: Vector3, mask: Image, ta: Vector2, tb: Vector2, tc: Vector2, dye: Color
 ):
 	var ab := b - a
 	var ac := c - a
@@ -77,7 +81,7 @@ func raster(
 		return
 	var dx := ac.y / area
 	var dy := -ab.y / area
-	var scale := leaf_mask.get_size().x - 1
+	var scale := mask.get_size().x - 1 if mask else 0
 	for y in range(y1, y2 + 1):
 		var u := ((x1 - a.x) * ac.y - (y - a.y) * ac.x) / area
 		var v := ((y - a.y) * ab.x - (x1 - a.x) * ab.y) / area
@@ -94,7 +98,7 @@ func raster(
 				var paint := dye
 				if mask:
 					var uv := (ta + (tb - ta) * u + (tc - ta) * v) * scale
-					paint = leaf_mask.get_pixel(int(uv.x), int(uv.y)) * dye
+					paint = mask.get_pixel(int(uv.x), int(uv.y)) * dye
 				if not mask or paint.a > .37:
 					heights[j] = height
 					if reflecting:
@@ -144,9 +148,12 @@ func depth_field(slope: Vector2, pixels: int, short_board: bool, reflected = fal
 			var b := indices[i + 1]
 			var c := indices[i + 2]
 			var kind := roundi(attr[a].x)
-			if kind in [B.SKY, B.MOTE, B.CLOTH, B.DRIFT]:
+			if kind in receivers_only:
 				continue
-			raster(points[a], points[b], points[c], kind == B.SPRAY, uv[a], uv[b], uv[c], dyes[a])
+			var mask: Image = null
+			if cutouts.has(kind):
+				mask = leaf_mask if kind == B.SPRAY else season_mask
+			raster(points[a], points[b], points[c], mask, uv[a], uv[b], uv[c], dyes[a])
 
 
 # Sample visibility from a ring of sky directions. Weight nearer blockers more.
@@ -217,7 +224,7 @@ func light_maps(sun_axis):
 			wall.set_meta("center", meshes.sides)
 		wall.set_meta("sky_depth", sun)
 		wall.set_meta("ponds", reflection)
-		write(wall, "res://assets/realms/0-%d.res" % (321 if short_board else 450))
+		write(wall, "res://assets/realms/%d-%d.res" % [realm_id, 321 if short_board else 450])
 
 
 func bake(sun_axis):

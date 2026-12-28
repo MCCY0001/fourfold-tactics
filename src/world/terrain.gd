@@ -2,7 +2,7 @@ extends RefCounted
 ## Individual beveled paving stones in board coordinates. No camera or
 ## landscape image is involved. The playing plane is exactly y = 0.
 const Mason = preload("res://src/world/stonework.gd")
-const PAVERS = ["c3c1a6", "a3bcd1", "ac624d", "766d9f", "c6b79c", "987360", "bd8a51", "bb98ac"]
+const PAVERS = ["c3c1a6", "98bbcd", "977074", "867e9f", "c9b89c", "8e8177", "c28e5c", "a4aec1"]
 
 
 static func make(biome, extent, spacing):
@@ -11,10 +11,10 @@ static func make(biome, extent, spacing):
 	var base = Color(PAVERS[biome])
 	# Extend the recessed bed past the clipped rear corners. At low zoom
 	# the camera otherwise sees sky between a bevel and the rear coping.
-	var margin = .28 if biome == 0 else 0.
+	var margin = .28
 	b.slab(Vector3.DOWN * .063, Vector3(9. + margin, .38, extent.y * 2. + margin), base.darkened(.49))
-	var joint = .008 if biome == 0 else .011
-	var bevel = .021 if biome == 0 else .029
+	var joint = [.008, .007, .009, .009, .008, .012, .009, .007][biome]
+	var bevel = [.021, .017, .025, .022, .022, .024, .018, .019][biome]
 	for y in size.y:
 		for x in size.x:
 			var center = Vector3((x - size.x / 2) * spacing.x, 0., (y - size.y / 2) * spacing.y)
@@ -24,6 +24,6 @@ static func make(biome, extent, spacing):
 				Vector3(spacing.x - joint, .18, spacing.y - joint),
 				tint,
 				bevel,
-				(.041 if biome == 0 else .067) + b.noise(.022)
+				[.041, .038, .036, .035, .044, .039, .037, .038][biome] + b.noise(.018 if biome else .022)
 			)
 	return b.finish()

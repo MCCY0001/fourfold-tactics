@@ -4,7 +4,7 @@ uniform float wind = 0.;
 // Orthographic depth of the immutable world, baked along the sun ray.
 // This texture is local to the landscape, never to a hidden unit.
 // All realms use the same 26-unit sun field, including the grove's
-// interactive bell and dial. The forest's water reflection is separate.
+// interactive bell and dial. The immutable coast has its own surface shader.
 uniform vec3 sun_axis = vec3(-.52,.82,.28);
 uniform sampler2D sky_depth : filter_nearest, repeat_disable;
 float visibility(vec3 position) {
@@ -27,24 +27,6 @@ void vertex() {
     pos = (MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
     n = normalize(MODEL_NORMAL_MATRIX*NORMAL);
     substrate = round(UV.x);
-    if (substrate == 11.) { VERTEX.y += .36*sin(wind*1.1+pos.x); }
-    if (substrate == 12.) {
-        VERTEX.x += 1.94*sin(wind*.26 + pos.z*.28);
-        VERTEX.y += .069*sin(wind*1.61+pos.z);
-    }
-    if (substrate == 13.) {
-        VERTEX.x += .57*sin(wind*.77+pos.y*.7);
-        VERTEX.y += .36*sin(wind*1.3+pos.x*.47);
-    }
-    if (substrate == 14.) { VERTEX.z += .23*sin(wind*1.4+pos.z*.76); }
-    if (substrate == 15.) { VERTEX.x += .47*(1.74-pos.y)*sin(wind*1.51); }
-    if (substrate == 16.) {
-        float a=sign(pos.x)*wind*.68;
-        vec2 hub=vec2(sign(pos.x)*6.16,.53);
-        VERTEX.xy=hub+mat2(vec2(cos(a),sin(a)),vec2(-sin(a),cos(a)))*(pos.xy-hub);
-    }
-    if (substrate == 9.) { VERTEX.z += .83+.83*sin(wind*.52); }
-    if (substrate == 10.) { VERTEX.y += .82*sin(wind*.92); }
     if (substrate == 7.) {
         VERTEX.z += .105*sin(pos.x*4.4 + wind*4.);
         VERTEX.y += .055*sin(pos.x*5.8 + wind*4.);
@@ -137,32 +119,6 @@ void fragment(){
         float lane=exp(-pow(abs(pos.x-3.9+.34*sin(uv.y*11.+t))*.46,2.));
         float glint=smoothstep(.52,.85,noise(uv*vec2(2.,15.)+vec2(.22*t,.75*t)));
         col=mix(col,vec3(.05,.37,.52),.49*north)+vec3(.43,.88,.95)*(glint*lane+.08*glint);
-    }
-    if(substrate==8.){
-        col=mix(mist,vec3(.84,.93,.98),.13+.2*noise(pos.xy*.32+vec2(t*.027,0.)));
-    }
-    if(biome==3 && substrate==8.) {
-        col=mix(vec3(.44,.52,.83),vec3(.08,.09,.31),smoothstep(-1.6,2.5,pos.y));
-        float moon=length(vec2(pos.x-4.26,pos.y-.41));
-        col+=vec3(.36,.53,.69)*exp(-moon*.96);
-        col=mix(col,vec3(.96,1.,.95),1.-smoothstep(1.,1.035,moon));
-    }
-    if((biome==2 || biome>=4) && substrate==8.){
-        float height=smoothstep(-2.4,4.5,pos.y);
-        float curl=noise(vec2(pos.x*.24+.028*t,pos.y*.62));
-        col=mix(mist*1.3,mist*.64,height)+vec3(.17,.12,.06)*smoothstep(.32,.72,curl);
-    }
-    if(biome==1 && substrate==8.){
-        float band=sin(.48*pos.x+.5*t)+.46*cos(pos.x*.77+t*.25);
-        col+=vec3(-.22,.15,.07)*exp(-abs(pos.y-band)*.74);
-    }
-    if(biome==3 && substrate==8.) {
-        vec2 sky = vec2(pos.x + pos.z*.09, pos.y - pos.z*.42)*2.9;
-        float id = hash(floor(sky));
-        vec2 d = abs(fract(sky)-.5);
-        float shine = .5+.5*sin(4.*t+id*93.);
-        float star = (1.-smoothstep(.0,.17,length(d)))*smoothstep(.83,.97,id);
-        col+=vec3(.77,.95,1.)*shine*star*north;
     }
     ALBEDO=clamp(col*(1.-.18*edge*(1.-north)),vec3(0.),vec3(1.));
 }

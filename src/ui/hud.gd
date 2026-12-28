@@ -36,6 +36,7 @@ const PANELS = {
 	"deck": Rect2(220, 688, 152, 196),
 	"hand": Rect2(328, 690, 944, 210),
 	"meter": Rect2(384, 580, 832, 166),
+	"skill": Rect2(320, 610, 144, 144),
 	"next": Rect2(1256, 736, 340, 148),
 	"log_frame": Rect2(8, 0, 360, 596)
 }
@@ -96,6 +97,8 @@ func paint_panel():
 			battle_header()
 		"log_frame":
 			Metal.frame(self, paint_key[0], paint_key[1], paint_key[2])
+		"skill":
+			skill_face.callv(paint_key)
 		"deck":
 			m.feedback.inventory(self)
 		"hand":
@@ -1771,11 +1774,12 @@ func open_selected_terms():
 
 
 func weather(t, biome):
+	# All venues have their own 3D particles. Reserve the extra foreground
+	# layer for desktops and keep combat cues on their own clock in ambience().
+	if biome == 0 or OS.has_feature("android"):
+		return
 	var landscape = m.scenic or m.intro.active
 	var strength = 1. if landscape else .56
-	# Forest leaves and shafts now belong to the 3D scene, below the HUD.
-	if biome == 0:
-		return
 	if biome == 1:
 		for i in 8:
 			var drift = fposmod(t*.084+i*.714,1.)
@@ -1789,8 +1793,8 @@ func weather(t, biome):
 			draw_texture_rect(shadow_map,Rect2(p-Vector2(329,64),Vector2(658,128)),false,
 				Color(1.,.73,.35,.22*strength*sin(phase*PI)))
 	elif biome == 3:
-		for i in 12:
-			var p = Vector2(166.+120.*sin(i*7.+t*.7),128.+i*52.+75.*sin(i*1.3+t))
+		for i in 6:
+			var p = Vector2(166.+120.*sin(i*7.+t*.7),128.+i*104.+75.*sin(i*1.3+t))
 			if i%2: p.x = 1600.-p.x
 			var c = Color("64ffef" if i%3 else "ffa5ff")
 			draw_texture_rect(shadow_map,Rect2(p-Vector2.ONE*32.,Vector2.ONE*64.),false,Color(c,.61))
@@ -1798,7 +1802,7 @@ func weather(t, biome):
 				var wing = Vector2(s*(7.+5.*sin(t*11.+i)),-7.)
 				draw_line(p,p+wing,Color(c,.78),4.,true)
 			jewel(p,4.,CREAM)
-	var amounts = [0, 240, 172, 111, 50, 87, 76, 66]
+	var amounts = [0, 84, 48, 36, 28, 32, 40, 33]
 	for i in amounts[biome]:
 		var layer = fposmod(i * 0.61803, 1.)
 		var f = fposmod(t * (.053 + .108 * layer) + .414213 * i, 1.)
@@ -2118,7 +2122,6 @@ func skill_art(race, center, radius, fade = 1.):
 func abilities():
 	var hero = g.heroes[0]
 	var p = g.players[0]
-	var center = m.feedback.ResourceArt.SKILL
 	var hit = m.feedback.ResourceArt.SKILL_RECT
 	var selected = m.casting == "skill"
 	var hovered = hit.has_point(mouse) and not m.dragging and (not m.handheld or m.touch.active >= 0)
@@ -2131,25 +2134,38 @@ func abilities():
 		var glow = GOLD if selected else ink
 		var alpha = .88 if hovered or selected else .54 + .12 * sin(m.tick * 3.)
 		draw_texture_rect(shadow_map,hit.grow(33.),false,Color(glow,alpha))
+	# The input area, pulse and availability are evaluated every frame.
+	# Only the stable icon and its cost can be reused.
+	var face = [hero.race, selected, hovered, ready, g.skill_access[0], cooldown, m.handheld]
+	if panels.is_empty():
+		skill_face.callv(face)
+	else:
+		panel_copy("skill", face)
+	if not g.skill_access[0]:
+		return hovered
+	return (hovered or (m.handheld and selected)) and pinned.is_empty()
+
+
+func skill_face(race, selected, hovered, ready, enabled, cooldown, handheld):
+	var center = Energy.SKILL
 	draw_colored_polygon(Energy.octagon(center,48.),Metal.INSET)
 	Energy.outline(self,center,45.,EDGE,3.)
-	skill_art(hero.race,center,39.,1. if ready or hovered else .72)
+	skill_art(race,center,39.,1. if ready or hovered else .72)
 	if selected or hovered or ready:
 		Energy.outline(self,center,46.,GOLD if selected else BLUE,3. if selected or hovered else 1.5)
-	if not g.skill_access[0]:
+	if not enabled:
 		draw_colored_polygon(Energy.octagon(center,39.),Color("09162dc9"))
 		mid("已用",center.x-38,center.y+7,76,20,CREAM)
-		return hovered
+		return
 	if cooldown:
 		draw_colored_polygon(Energy.octagon(center,39.),Color("09162d99"))
 		mid(str(cooldown),center.x-36,center.y+11,72,33,CREAM)
 	cost_badge(H.COST,center+Vector2(34,-34),17.)
-	if not m.handheld:
+	if not handheld:
 		var key = center + Vector2(-34,31)
 		draw_colored_polygon(Energy.octagon(key,13.),INK)
 		Energy.outline(self,key,13.,EDGE,1.6)
 		mid("Q",key.x-14,key.y+6,28,17,CREAM)
-	return (hovered or (m.handheld and selected)) and pinned.is_empty()
 
 
 func skill_description(bottom):
@@ -2323,11 +2339,17 @@ func paint_medallion(kind,value,p,r,pose,rim,ink):
 		else:
 			draw_polyline(pts, Color("4b1a14"), 4., true)
 		draw_polyline(pts, Color("ffdc8e"), 1.55, true)
+		# Each facet keeps its own flat colour, even during a hit or heal.
+		# Submit the triangle fan once instead of allocating a polygon per face.
+		var vertices = PackedVector2Array()
+		var colors = PackedColorArray()
+		var indices = PackedInt32Array()
 		for j in pts.size() - 1:
-			draw_colored_polygon(
-				PackedVector2Array([pts[j] * .9, pts[j + 1] * .9, Vector2.ZERO]),
-				col.lightened(.32) if pts[j].y < -6 else col.darkened(.11 + j % 3 * .15)
-			)
+			var tint = col.lightened(.32) if pts[j].y < -6 else col.darkened(.11 + j % 3 * .15)
+			vertices.append_array([pts[j] * .9, pts[j + 1] * .9, Vector2.ZERO])
+			colors.append_array([tint, tint, tint])
+			indices.append_array([3 * j, 3 * j + 1, 3 * j + 2])
+		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), indices, vertices, colors)
 	elif kind == "atk":
 		for f in [-1, 1]:
 			var tip = Vector2(f * 15, -16)

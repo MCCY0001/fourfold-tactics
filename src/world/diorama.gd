@@ -1,6 +1,6 @@
 extends Node3D
-## Eight modeled miniature worlds. Batch static triangles per footprint, not
-## per cell, and keep the interactive landmark and airborne debris separate.
+## Eight editable dioramas share the board footprint and interactive landmarks.
+## The cache owns resources, never live scene nodes or animation clocks.
 const Mason = preload("res://src/world/stonework.gd")
 const PALETTES = [
 	["3f3834","705544","867666","b49d74","658042","afc951","6bfbee","268e96"],
@@ -34,6 +34,9 @@ var motes
 var squirrel
 var brush
 var grove
+var region
+const REGIONS = ["grove","fjord","altar","ferry","capital","foundry","canyon","mirror"]
+const Region = preload("res://src/world/region.gd")
 var props = preload("res://src/world/realm_props.gd").new()
 var undergrowth:
 	get: return props
@@ -45,19 +48,6 @@ func configure(biome, half_depth):
 	palette.clear()
 	for color in PALETTES[style]:
 		palette.append(Color(color))
-
-
-func static_mesh():
-	b = Mason.new(1097 + style * 860)
-	terrace()
-	valley()
-	shoreline()
-	preload("res://src/world/landmarks.gd").new().build(self)
-	Covenant.witnesses(b,depth)
-	b.mesh.index()
-	var result = b.finish()
-	b = null
-	return result
 
 
 func build(model, biome, extent, ground_fx):
@@ -95,29 +85,32 @@ func build(model, biome, extent, ground_fx):
 	gate.setup(self)
 
 
+func build_region(key):
+	var tokens = Mason.new(736)
+	Covenant.witnesses(tokens, depth)
+	var scene_path = "res://src/world/%s.tscn" % REGIONS[style]
+	var result = {"geometry": tokens.finish(), "scene": load(scene_path)}
+	if style:
+		var wall = load("res://assets/realms/%d-%d.res" % [style,key.y])
+		result["atlas"] = Region.prepare(wall)
+	return result
+
+
 func add_landscape(ground_fx):
 	var key = Vector2i(style, roundi(depth * 100.))
 	if not landscapes.has(key):
 		if landscapes.size() >= 8:
 			landscapes.erase(landscapes.keys().front())
-		if style == 0:
-			# Hold the PackedScene in the same bounded cache as the other realms.
-			# A match owns the instance and its clocks. Only the immutable meshes
-			# and the public witness stones are shared across visits.
-			var tokens = Mason.new(736)
-			Covenant.witnesses(tokens, depth)
-			landscapes[key] = {"geometry": tokens.finish(), "scene": load("res://src/world/grove.tscn")}
-		else:
-			var geometry = load("res://assets/realms/%d-%d.res" % [style, key.y])
-			var shadows = ImageTexture.create_from_image(geometry.get_meta("sky_depth"))
-			landscapes[key] = {"geometry": geometry, "shadows": shadows}
+		landscapes[key] = build_region(key)
 	var landscape = landscapes[key]
 	if style == 0:
 		grove = landscape.scene.instantiate()
 		add_child(grove)
 		grove.fit(depth, ground_fx, finish)
 	else:
-		finish.set_shader_parameter("sky_depth", landscape.shadows)
+		region = landscape.scene.instantiate()
+		add_child(region)
+		region.fit(depth, landscape.atlas, ground_fx, finish)
 	add_child(instance(landscape.geometry))
 
 
@@ -153,80 +146,6 @@ func instance(geometry):
 	return node
 
 
-func stone(at, width, height, length0, tone, bevel = .032):
-	b.slab(at, Vector3(width, height, length0), palette[tone] * (1. + b.noise(.065)), bevel, bevel * 2.2)
-
-
-func terrace():
-	stone(Vector3(0, -.12, 0), 9.57, 1.78, depth * 2. + .63, 0)
-	for s in [-1, 1]:
-		for i in 16:
-			var x = (i - 7.5) * .599
-			var z = s * (depth + .19)
-			if s == 1 and absf(x) < .62:
-				continue
-			for j in 3:
-				stone(Vector3(x + b.noise(.023), -.067 - j * .414, z + b.noise(.046)), .603, .43, .52, 2 - int(j == 2), .046)
-			stone(Vector3(x, .042, z), .595, .163, .38, 3)
-			if i % 2 == 1:
-				stone(Vector3(x, .053, z), .37, .02, .058, 5, .009)
-			if s > 0:
-				edge_detail(Vector3(x, .01, z + .21), i)
-		for i in 16:
-			var step = depth / 8.
-			var p = Vector3(s * 4.69, .04, (i - 7.5) * step)
-			stone(p - Vector3.UP * .12, .54, 1.48, step, 2)
-			stone(p, .38, .17, step - .006, 3)
-			b.slab(p + Vector3.UP * .009, Vector3(.065,.019,step * .66), palette[5], .005, .012)
-			if absf(p.z - 1.1) > .48:
-				edge_detail(p + Vector3.RIGHT * s * .15, i)
-		for j in [-1, 1]:
-			var p = Vector3(s * 4.81, .05, j * (depth + .18))
-			pillar(p, .46, .36)
-		for j in 12:
-			var p = Vector3(s * (4.83 + j * .184), .054 - .004 * (j - 5) * (j - 5), 1.1)
-			stone(p, .18, .162, .93, 2 if j % 2 else 3, .018)
-			if j in [0,5,10]:
-				for edge in [-1,1]:
-					var a = p + Vector3.BACK * edge * .43
-					b.beam(a - Vector3.UP * .45, a + Vector3.UP * .25, .066, .047, palette[1])
-					b.beam(a + Vector3.UP * .22, a + Vector3.UP * .29, .071, .063, palette[5])
-					if j < 10:
-						b.beam(a + Vector3.UP * .18, a + Vector3(s * .92,.18,0), .029, .029, palette[3])
-	for j in 12:
-		var p = Vector3(0, -.01 - j * .063, depth + .093 + j * .184)
-		stone(p, 1.18, .27, .22, 3, .018)
-		stone(p + Vector3.UP * .012, .54, .026, .19, 1, .009)
-		for s in [-1, 1]:
-			stone(p + Vector3(.65 * s,.1,0), .181, .33, .204, 2, .018)
-			stone(p + Vector3(.266 * s,.019,0), .026, .012, .195, 5, .005)
-			if j in [0, 5, 10]:
-				pillar(p + Vector3(.65 * s, .06, .115 if j==0 else 0.), .29, .187)
-
-
-func edge_detail(p, index):
-	match style:
-		1:
-			b.crag(p - Vector3.UP * .055, Vector3(.19,.099,.142), palette[5], 6)
-			for i in 3:
-				var a = p + Vector3(b.noise(.138),0,.044)
-				b.beam(a, a - Vector3.UP * (.19 + b.rng.randf() * .5), .055, .005, palette[4], 5)
-		2:
-			for s in [-1,1]:
-				b.beam(p, p+Vector3(s*.1,.069,.081),.04,.016,palette[5],5)
-		4:
-			if index % 3 == 1:
-				pillar(p, .19, .10)
-		5:
-			b.slab(p, Vector3(.12,.12,.12), palette[5], .012)
-		6:
-			b.beam(p - Vector3.UP*.08, p + Vector3.UP*(.19 if index%2 else .11), .075,.007,palette[5],5)
-		7:
-			sprig(p, true)
-		3:
-			crystal(p, .14 + .09 * (index % 3), .074, palette[4 + index % 2])
-
-
 func pillar(p, h, r):
 	b.beam(p - Vector3.UP * .31, p + Vector3.UP * h, r*.81,r*.68,palette[2],8)
 	for y in [0., h*.76, h]:
@@ -242,192 +161,6 @@ func crystal(p, h, r, color):
 	var stem = p + Vector3.UP * h * .64
 	b.beam(p, stem, r*.84, r, color.darkened(.18), 5)
 	b.beam(stem, p + Vector3.UP*h, r, .002, color.lightened(.14), 5)
-
-
-func sprig(p, flowers):
-	b.kind = Mason.LEAF
-	for j in 8:
-		var angle = 2.4 * j
-		var v = Vector3(cos(angle), .67 + b.noise(.45), sin(angle))
-		b.blade(p, p + v * (.18 + b.noise(.073)), .048, palette[4 + j % 2])
-	if flowers:
-		var bud = p + Vector3.UP*.18
-		b.kind = Mason.PETAL
-		for j in 5:
-			var angle = j * TAU / 5.
-			b.blade(bud, bud + Vector3(cos(angle), .38, sin(angle)) * .089, .042, Color("fff4cb"))
-		b.crag(bud, Vector3(.049,.062,.049), Color("ffae23"),5)
-	b.kind = 0
-
-func tree(p, h, snowy):
-	var crown = p + Vector3(.07,h * .71,0)
-	b.beam(p, crown, h * .096, h * .041, Color("503022"))
-	if snowy:
-		for j in 4:
-			var a = p + Vector3.UP * h * (.19 + j * .18)
-			var r = h * (.29 - j * .043)
-			var peak = a + Vector3.UP * h * .39
-			b.beam(a, peak, r, .013, Color("16405a"),9)
-			b.beam(a + Vector3.UP * .105, peak + Vector3.UP*.12, r*.91, .003, palette[5],9)
-		return
-	var fall = b.rng.randf() < .37
-	var colors = ["8f361f","cf481e","fb8316","ffd84a"] if fall else ["284124","4a761f","83a92f","c3d63a"]
-	if style == 7:
-		colors = ["802451","cc5980","ffa5b2","ffdad8"]
-	for j in 8:
-		var angle = j * 2.4
-		var branch = crown + Vector3(cos(angle)*.31, b.noise(.14), sin(angle)*.31)*h
-		b.beam(crown - Vector3.UP*h*.33, branch, h*.046,.022,Color("63412a"),5)
-		var r = (.24+b.noise(.04))*h
-		b.kind = Mason.LEAF
-		b.crag(branch - Vector3.UP*r*.28, Vector3(r,r*1.26,r), Color(colors[1+j%2]),7,.27)
-		for k in 6:
-			var a = branch + Vector3(b.noise(r*.76), r*(.72+b.noise(.26)), b.noise(r*.76))
-			b.crag(a, Vector3(.47,.46,.43)*r, Color(colors[2+k%2]),5,.33)
-		b.kind = 0
-
-
-func ruin(p, height):
-	var r = .49 + b.noise(.085)
-	for j in 4:
-		var t = j / 4.
-		b.beam(p + Vector3.UP*height*t, p + Vector3.UP*height*(t+.247), r, r*.99, palette[1 + j%2], 9)
-	var top = p + Vector3.UP*height
-	b.beam(top,top+Vector3.UP*.13,r*1.17,r*1.09,palette[3],9)
-	if style == 1:
-		for j in 8:
-			var a = j * PI / 4.
-			var q = top + Vector3(cos(a)*r,.34,sin(a)*r)
-			b.slab(q,Vector3(.203,.264,.26),palette[2],.018,.039,-a)
-			b.slab(q+Vector3.UP*.041,Vector3(.241,.063,.3),palette[5],.015,.051,-a)
-		for j in 5:
-			var a = .4+j*.6
-			var q = top + Vector3(cos(a)*r,-.55,sin(a)*r)
-			b.kind = Mason.GEM
-			b.beam(q,q+Vector3.UP*.32,.064,.056,palette[6],6)
-			b.kind = 0
-	else:
-		for j in 5:
-			var a = .4+j*.6
-			var q = top + Vector3(cos(a)*r,0,sin(a)*r)
-			b.beam(q-Vector3.UP*height,q,.068,.053,palette[3],5)
-		for j in 3:
-			b.beam(top+Vector3.UP*(.13+j*.13),top+Vector3.UP*(.26+j*.13),r*(1.22-.19*j),r*(1.2-.19*j),palette[3+j%2],8)
-		crystal(top+Vector3.UP*.49,.31,.19,palette[6])
-
-
-func valley():
-	b.kind = Mason.WATER
-	b.slab(Vector3.DOWN*1.43, Vector3(72.,.5,72.),palette[7])
-	b.kind = 0
-	# Staggered banks surround a receding channel. Nothing projects into
-	# the playable cells, even along the shallow five-row board.
-	for side in [-1, 1]:
-		for i in (0 if style in [3,7] else 11):
-			var p = Vector3(side * (7.95 + b.noise(.45)), -2.35, i * 1.69 - 6.)
-			var h = 1.69 + b.noise(.44)
-			if absf(p.z-1.1) < 2.56:
-				# Keep the rock shelf below the east and west approach roads.
-				p.x = 8.56*side
-				h = .63
-			b.crag(p,Vector3(1.79,h,1.97),palette[1 + i % 2])
-			p.y += h * .88
-			b.crag(p,Vector3(1.57,.38,1.55),palette[4 if style < 2 else 3])
-			p.y += .29
-			for j in 6:
-				var q = p + Vector3(b.noise(.78),0,b.noise(.83))
-				b.crag(q,Vector3(.33,.39,.32),palette[2 + j%3],6)
-		for j in 9:
-			var p = Vector3(side * (5.48+b.noise(.12)), -1.64, -depth + 1.27 * j)
-			if absf(p.z-1.1) < .89:
-				continue
-			b.crag(p,Vector3(.69,.78,.77),palette[1 + j%2])
-			if j % 3 == 0 and absf(p.z - 2.56) > 1.2:
-				p.y = -.93
-				feature(p, j, .58)
-		for j in 4:
-			var p = Vector3(side*(1.57+.86*j), -1.71, depth+1.45 + b.noise(.19))
-			b.crag(p, Vector3(.67,.92,.81),palette[2])
-			if j%2==1:
-				feature(p+Vector3.UP*.72,j,.57)
-		if style == 3:
-			for j in 9:
-				var p = Vector3(side*(5.45+b.noise(.41)), -.8, depth-1.12*j)
-				if absf(p.z-1.1)<.84:
-					p.z = 2.16
-				b.kind = Mason.GEM
-				crystal(p,.69+b.noise(.45),.19,palette[4+j%2])
-				b.kind = 0
-	for j in 15:
-		if style == 3 and j not in [5,6,7]: continue
-		if style == 7 and j not in [4,5,9,10]: continue
-		var x = (j-7)*1.57
-		var p = Vector3(x,-2.41,-depth-2.18+b.noise(.55))
-		var h = 2.14 + b.noise(.54)
-		b.crag(p, Vector3(1.63,h,1.4),palette[2])
-		p.y += h*.9
-		b.crag(p, Vector3(1.52,.48,1.28),palette[4 if style != 2 else 3])
-		if absf(x) > 5.7:
-			feature(p+Vector3.UP*.29,j,.64)
-
-
-# Scatter smaller rubble, pools of foam and vegetation along the waterline.
-# Keep this pass last so edits here do not move the landmarks or their footprints.
-func shoreline():
-	for s in [-1, 1]:
-		for i in 19:
-			var bank = Vector3(s * (5.97 + b.noise(.19)), -1.57, (i - 9) * .64 + b.noise(.16))
-			if i < 7:
-				bank = Vector3(s * (1.42 + i * .54), -1.57, depth + 1.86 + b.noise(.18))
-			var r = .16 + b.rng.randf() * .26
-			var h = r * 1.5
-			b.crag(bank, Vector3(r, h, r * .89), palette[1 + i % 3], 7, .29)
-			var crown = bank + Vector3.UP * (h * .86)
-			if style < 2:
-				b.crag(crown, Vector3(.79, .27, .69) * r, palette[4 + i % 2], 6)
-			elif style == 7 and i % 3 == 0:
-				for j in 9:
-					var ray = Vector3(cos(j * 2.4), .67 + b.noise(.39), sin(j * 2.4))
-					b.blade(crown, crown + ray * (.37 + b.noise(.15)), .076, Color("428979" if j % 2 else "80b863"))
-			for j in 6:
-				var t = bank + Vector3(s * r * .74, .149, b.noise(.31))
-				if i < 7:
-					t = bank + Vector3(b.noise(.35), .149, r * .69)
-				b.kind = Mason.FOAM
-				b.crag(t, Vector3(.092, .016, .04) * (1. + b.noise(.47)), Color("abdfed" if style != 3 else "b5a4ff"), 5)
-				b.kind = 0
-
-
-func feature(p, index, factor = 1.):
-	match style:
-		1:
-			if index%3==0 and factor > .7:
-				ruin(p,2.14)
-			else:
-				tree(p, (2.3+b.noise(.64))*factor, true)
-		2:
-			if factor > .7 and index%2 == 0:
-				ruin(p,1.6+b.noise(.74))
-			else:
-				for j in 4:
-					b.crag(p + Vector3.UP*j*.39*factor, Vector3(.9-j*.121,.58,.84-j*.119)*factor,palette[1+j%3],7)
-		3:
-			for i in 5:
-				b.kind = Mason.GEM if i%3==0 else 0
-				crystal(p+Vector3(b.noise(.55),0,b.noise(.48)), factor*(1.42+b.noise(.94)),(.17+i*.046)*factor,palette[3+i%3])
-			b.kind = 0
-
-
-		4:
-			pillar(p, .64*factor, .28*factor)
-		5:
-			for i in 3:
-				var pipe = p + Vector3(i*.21,0,0)
-				b.beam(pipe,pipe+Vector3.UP*factor*(1.3-i*.26),.095,.095,palette[3],8)
-		6:
-			b.beam(p,p+Vector3(.16,1.42,.12)*factor,.18,.024,palette[1],5)
-		7:
-			tree(p, 1.8*factor, false)
 
 
 func marker():
@@ -451,6 +184,14 @@ func dust():
 	motes = MultiMeshInstance3D.new()
 	var mm = MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
+	if style == 5:
+		mm.use_colors = true
+		mm.mesh = steam_sprite()
+		mm.instance_count = region.vents.size() * 5
+		motes.multimesh = mm
+		motes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(motes)
+		return
 	var crystal_mesh = PrismMesh.new()
 	crystal_mesh.size = Vector3.ONE
 	var light = StandardMaterial3D.new()
@@ -458,13 +199,62 @@ func dust():
 	light.albedo_color = Color(["ffde78","e1faff","ff9234","87fffc","ffe3a2","ff931a","ffbf6e","ff98b9"][style])
 	crystal_mesh.material = light
 	mm.mesh = crystal_mesh
-	mm.instance_count = 174
+	mm.instance_count = [0,109,61,38,46,39,48,54][style]
 	motes.multimesh = mm
 	motes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(motes)
 
 
+# Store each vent on its originating mesh. A single transparent draw call
+# covers all chimneys and pipes, without an independent particle simulation.
+static var steam
+
+
+static func steam_sprite():
+	if steam:
+		return steam
+	var ramp = Gradient.new()
+	ramp.offsets = PackedFloat32Array([0., .27, .52, .78, 1.])
+	ramp.colors = PackedColorArray([Color.WHITE,Color(1.,1.,1.,.85),Color(1.,1.,1.,.48),Color(1.,1.,1.,.13),Color(1.,1.,1.,0.)])
+	var tex = GradientTexture2D.new()
+	tex.width = 64
+	tex.height = 64
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(.5, .5)
+	tex.fill_to = Vector2(1., .5)
+	tex.gradient = ramp
+	var material = StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	material.billboard_keep_scale = true
+	material.albedo_texture = tex
+	material.vertex_color_use_as_albedo = true
+	steam = QuadMesh.new()
+	steam.material = material
+	return steam
+
+
+func drift_steam(t):
+	var mm=motes.multimesh
+	for j in region.vents.size():
+		var v=region.vents[j]
+		var phase=j*2.39996
+		var start=Vector3(v.x,v.y,v.z)
+		for k in 5:
+			var life=fposmod(phase+t*(.252+.068*sin(phase))+k*.2,1.)
+			var offset=Vector3((.241*sin(phase+t)+.696*life)*life,life*(1.591+v.w*1.461),-.226*life)
+			var r=(.381+v.w*1.41)*(.67+.942*life)
+			var scale0=Vector3(r,r*1.23,1.)
+			var alpha=.52*sin(PI*life)*(.847+.154*cos(phase+t*1.421))
+			mm.set_instance_transform(j*5+k,Transform3D(Basis.from_scale(scale0),start+offset))
+			mm.set_instance_color(j*5+k,Color(.846,.832,.837,alpha))
+
+
 func move_ornaments(t):
+	if style==5:
+		drift_steam(t)
+		return
 	for i in motes.multimesh.instance_count:
 		var id = i * 2.39996
 		var phase = fposmod(i*.3167 + t * (.24 if style==1 else .32), 1.)
@@ -486,9 +276,6 @@ func move_ornaments(t):
 			p.x += cos(id+t)*.3
 			p.y = 1.65-phase*2.54
 			size0 = Vector3(.102,.041,.05)
-		elif style==5:
-			p = Vector3(-3.32+(i%5)*1.55+.42*sin(id+t+phase),1.65+phase*3.67,-depth-3.34+.41*cos(id+t))
-			size0 = Vector3(.086,.171,.086)
 		elif style==6:
 			p.z += 2.04*phase
 			p.x += sin(t+id)*.54
@@ -528,6 +315,7 @@ func animate(now, effects):
 	if grove:
 		grove.animate(t,effects)
 	else:
+		region.animate(t,effects)
 		motes.visible = effects
 		if effects:
 			move_ornaments(t)
