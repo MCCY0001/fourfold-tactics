@@ -491,6 +491,7 @@ func bind_defences(m, first):
 	var wounded={}
 	var latest=m.tick
 	var deployed={}
+	var entry_status={}
 	var contact={}
 	for i in range(first,m.cues.size()):
 		var task=m.cues[i]
@@ -501,6 +502,12 @@ func bind_defences(m, first):
 			latest=maxf(latest,task.time)
 			if e.has("landing"):
 				deployed[e.z]=e.landing
+				# Public entry effects may target a different cell. Neither
+				# ordinary hits nor hidden deployments create such a source.
+				if e.landing==115:
+					entry_status["curse"]=task.time
+				elif e.landing==109:
+					entry_status["protection"]=task.time
 			if e.has("strike"):
 				impacts[e.z]=task
 		elif e.t=="armour" and e.amount>0:
@@ -533,28 +540,24 @@ func bind_defences(m, first):
 				if cue.event.z==pos and cue.event.t in ["trigger","impact","armour"]:
 					at=cue.time
 		m.queue_cue({"t":"defence_audio","z":pos,"key":"shatter"},maxf(0.,at-m.tick))
-	for z in impacts:
-		if impacts[z].event.get("guard",false):
-			m.queue_cue({"t":"motion_audio","z":z,"key":"guard"},maxf(0.,impacts[z].time-m.tick))
 	for u in m.g.units.values():
 		# New visibility alone cannot make an old shield sound like a new cast.
 		if not before.has(u.id) and deployed.get(u.z,-1)!=u.k:
 			continue
 		if u.s==1 and m.g.concealed(u):
 			continue
-		if before.has(u.id):
-			var initial=before[u.id]
-			var at=contact.get(u.z,latest)
-			for key in ["protection","chill","curse","afterimage"]:
-				var applies=false
-				match key:
-					"protection": applies=u.armor+u.plate>initial.plate
-					"chill": applies=u.slow>initial.slow
-					"curse": applies=u.curse>initial.curse and u.curse>=m.g.turn
-					"afterimage": applies=u.shadow>=0 and u.shadow!=initial.shadow
-				if applies and (u.s==0 or u.z in contact):
-					m.queue_cue({"t":"status_audio","key":key,"z":u.z,"id":u.id},maxf(0.,at-m.tick))
-		if u.shield and not before.get(u.id,{}).get("shield",false) and (u.s==0 or not m.g.concealed(u)):
+		var initial=before.get(u.id,{})
+		for key in ["protection","chill","curse","afterimage"]:
+			var applies=false
+			match key:
+				"protection": applies=u.armor+u.plate>initial.get("plate",0)
+				"chill": applies=u.slow>initial.get("slow",0)
+				"curse": applies=u.curse>initial.get("curse",-1) and u.curse>=m.g.turn
+				"afterimage": applies=u.shadow>=0 and u.shadow!=initial.get("shadow",-1)
+			if applies and (u.s==0 or u.z in contact or key in entry_status):
+				var at=contact.get(u.z,entry_status.get(key,latest))
+				m.queue_cue({"t":"status_audio","key":key,"z":u.z,"id":u.id},maxf(0.,at-m.tick))
+		if u.shield and not initial.get("shield",false):
 			m.queue_cue({"t":"defence_audio","key":"ward","z":u.z},latest-m.tick)
 	before.clear()
 

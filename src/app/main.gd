@@ -2270,7 +2270,7 @@ func cue(task):
 				sound.unit(11,"deploy",-4.,z)
 			elif e.landing in DB.WEAPONS:
 				sound.weapon(e.landing, "equip", shot_speed,z)
-			deployment.land(self, z, e.landing, shot_speed)
+			deployment.land(self, z, e.landing, shot_speed,not e.get("realm_travel",false))
 		impact_time = tick
 		ground_fx.set_shader_parameter("element", e.get("landing", -1))
 		ground_fx.set_shader_parameter("impact", Vector2(p.x, p.z - .19))
@@ -2452,6 +2452,7 @@ func play_events(t, attacker, rate, skip = 0):
 					hit_at = SpellFX.duration(teleport) * rate
 					SpellFX.transit(self, teleport, mover, dest, hit_at)
 					queue_cue({"t": "impact", "z": dest, "landing": teleport,
+						"realm_travel":t=="travel",
 						"tint": deployment.tint(teleport).to_html(false)}, hit_at)
 					wait = maxf(wait, hit_at + .24 * rate)
 					teleport = -1

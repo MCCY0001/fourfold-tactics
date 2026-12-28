@@ -70,6 +70,8 @@ func run():
 		victory()
 	elif mode in ["locations","landmarks"]:
 		fields(mode=="locations")
+	elif mode=="states":
+		states()
 
 func command(c):
 	print("MOVE ",snap()," ",m.g.turn," ",c," ",m.g.heroes[0].hp," ",m.g.heroes[1].hp," ",m.g.events.map(func(e):return [e.t,e.get("k",-1),e.get("dmg",0)]))
@@ -114,7 +116,7 @@ func step():
 		printerr("TIMEOUT")
 		finish(1)
 		return
-	if mode in ["stress","victory","locations","landmarks"]:
+	if mode in ["stress","victory","locations","landmarks","states"]:
 		return
 	if mode=="forest_loop" or mode.begins_with("region") or mode=="hall_loop":
 		forest_loop(now)
@@ -286,12 +288,57 @@ func fields(scenic):
 		if effect not in m.sound.last_fx or m.sound.suspended:
 			failed=true
 			push_error("Missing public sound "+effect)
+		if i==g.Realm.MIRROR and ("cast71" in m.sound.last_fx or "arrival7" not in m.sound.last_fx):
+			failed=true
+			push_error("Mirror arrival must have its own sound")
 		if i==g.Realm.FIRE:
 			if g.winner!=1 or "final" not in m.sound.last_fx or "defeat" not in m.sound.last_fx:
 				failed=true
 				push_error("Final fire damage or result missing")
 			await create_timer(8.).timeout
 	print("FIELDS_END ",snap()," ",mode," failed=",failed)
+	finish()
+
+
+func states():
+	await create_timer(1.).timeout
+	var g=m.g
+	m.opponent=5
+	m.layout=1
+	for key in ["curse","protection","guard","armour","shatter","cast71"]:
+		var card={"curse":115,"protection":112,"cast71":71}.get(key,-1)
+		m.profile.hero=m.DB.CARDS[card].race if card>=0 else 2
+		m.deck=m.DB.ROUTES[m.profile.hero][1]
+		m.start(2407,4)
+		g.obstacles=[]
+		g.players[0].energy=10
+		g.players[0].cap=10
+		print("STATE ",snap()," ",key)
+		if card>=0:
+			g.players[0].hand=[card]
+			if card==115: g.spawn(4,1,39)
+			if card==71: g.spawn(5,0,38)
+		else:
+			var target=g.spawn(4,1,38)
+			target.armor=4 if key=="armour" else 0
+			target.shield=key=="shatter"
+			g.heroes[0].w=2
+			g.heroes[0].dur=3
+			if key=="guard": g.spawn(83,1,39).soul=true
+		m.sync()
+		await beat(2.1)
+		if card>=0:
+			m.pick_card(0)
+			await beat(.3)
+			m.command("card",0,38,false,39 if card in [71,115] else -1)
+		else:
+			m.command("hit",37,38)
+		await beat(2.25)
+		for cue in ["curse","protection","guard","armour","shatter","cast71"]:
+			if (cue==key)!=(cue in m.sound.last_fx):
+				failed=true
+				push_error("Expected %s, got %s"%[key,m.sound.last_fx.keys()])
+	print("STATES_END ",snap()," failed=",failed)
 	finish()
 
 

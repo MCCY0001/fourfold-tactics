@@ -401,14 +401,16 @@ func hidden_support():
 
 
 func contacts():
-	for kind in ["ward","armour","flesh","heavy"]:
+	for kind in ["ward","armour","flesh","heavy","guard"]:
 		scene()
 		var u=g.spawn(4,1,38)
 		u.hp=18
 		u.shield=kind=="ward"
 		u.armor=6 if kind=="armour" else 0
+		if kind=="guard":
+			g.spawn(83,1,39).soul=true
 		var h=g.heroes[0]
-		h.w=37 if kind=="heavy" else 0
+		h.w=37 if kind=="heavy" else 2 if kind=="guard" else 0
 		h.dur=3
 		m.sync()
 		g.simulate("hit",37,38)
@@ -424,6 +426,7 @@ func contacts():
 		m.tick=at+.005
 		m.advance_visuals()
 		var tags=s.last_fx
+		check(tags.has("guard")==(kind=="guard"),[kind,"one unarmoured guard",tags.keys()])
 		check(tags.has("shatter")==(kind=="ward") and tags.has("armour")==(kind=="armour"),[kind,"distinguish defence",tags.keys()])
 		check(tags.has(key)==(kind in ["flesh","heavy"]) and tags.has("heavy")==(kind=="heavy"),[kind,"actual damage",tags.keys()])
 		var number=s.pool.accepted

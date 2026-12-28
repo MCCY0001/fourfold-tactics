@@ -21,7 +21,9 @@ func expect(value,context):
 		if errors<35: printerr("FAIL ",context)
 
 
-func scene(index):
+func scene(index,race=2):
+	m.profile.hero=race
+	m.deck=m.DB.ROUTES[race][1]
 	m.strategy=m.Campaign.DUEL
 	m.layout=1
 	m.start(8291,index)
@@ -150,6 +152,7 @@ func on_board():
 				expect(not s.last_fx.has("arrival"+str(i)),[i,"travel start"])
 				flush()
 				expect(u.z==dst and s.last_fx.has("arrival"+str(i)),[i,"destination",s.last_fx.keys()])
+				expect(not s.last_fx.has("cast71"),[i,"travel borrows a visual, not a spell"])
 		expect(s.last_fx.has(rule),[i,"actual event",s.last_fx.keys()])
 		var n=s.pool.accepted
 		m.advance_visuals()
@@ -315,6 +318,64 @@ func status():
 	expect(s.last_fx.has("repel") and s.last_fx.has("land") and other.z==39,"push, then landing")
 
 
+func public_entries():
+	# Exercise the true card and deployment code: the source and the unit
+	# receiving its status may be in different cells.
+	for k in [115,111,112,109]:
+		scene(FX.FLAG,m.DB.CARDS[k].race)
+		g.players[0].energy=10
+		g.players[0].hand=[k]
+		var choice=-1
+		if k==115:
+			g.spawn(4,1,39)
+			choice=39
+		elif k==109:
+			g.spawn(111,0,39)
+			choice=39
+		m.sync()
+		var cue="curse" if k==115 else "protection"
+		m.command("card",0,38,false,choice)
+		var target=choice if choice!=-1 else 38
+		expect(38 in g.units and target in g.units,[k,"valid deployment"])
+		if 38 not in g.units: continue
+		var u=g.units[target]
+		expect(u.curse>=g.turn if k==115 else u.armor>0,[k,"status committed"])
+		var landing=m.cues.filter(func(t):return t.event.get("landing",-1)==k)
+		var status_cue=m.cues.filter(func(t):return t.event.t=="status_audio" and t.event.z==target)
+		expect(landing.size()==1 and status_cue.size()==1 and is_equal_approx(status_cue[0].time,landing[0].time),
+			[k,"same time as visible source"])
+		expect(not s.last_fx.has(cue),[k,"not on confirmation"])
+		flush()
+		expect(s.last_fx.has(cue),[k,"heard",s.last_fx.keys()])
+	scene(FX.MIRROR,5)
+	g.players[0].energy=10
+	g.players[0].hand=[71]
+	var unit=g.spawn(5,0,38)
+	m.sync()
+	m.command("card",0,38,false,39)
+	flush()
+	expect(unit.z==39 and "cast71" in s.last_fx and "arrival7" not in s.last_fx,"real blink remains audible")
+	scene(FX.GROVE,7)
+	g.players[0].energy=10
+	g.players[0].hand=[115]
+	g.grass=[40]
+	var hidden=g.spawn(4,1,40)
+	m.sync()
+	m.command("card",0,38,false,40)
+	flush()
+	expect(g.concealed(hidden) and "curse" not in s.last_fx,"no concealed target or invalid cast")
+	scene(FX.GROVE)
+	g.grass=[40]
+	var scout=g.spawn(4,1,40)
+	scout.armor=3
+	scout.shield=true
+	m.sync()
+	m.command("walk",37,39)
+	flush()
+	expect(not g.concealed(scout) and "protection" not in s.last_fx and "ward" not in s.last_fx,
+		"exposing a unit cannot retrigger its existing protection")
+
+
 func voice_and_mask():
 	for i in 8:
 		scene(i)
@@ -349,6 +410,7 @@ func exercise():
 	banks()
 	event_table()
 	status()
+	public_entries()
 	voice_and_mask()
 	s.release_audio()
 	print("AUDIO_REALMS_OK ",checks," ERRORS ",errors)

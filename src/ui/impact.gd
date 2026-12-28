@@ -121,7 +121,7 @@ func strike(m, task):
 	})
 	if e.get("defended",false):
 		if e.get("guard",false):
-			m.sound.fx("armour",-3.,1.,e.z)
+			m.sound.fx("guard",-4.,1.,e.z)
 		return
 	if e.actor == 12 and e.get("weapon_id", -1) in D.WEAPONS:
 		m.sound.weapon(e.weapon_id, "contact", m.shot_speed,e.z)
