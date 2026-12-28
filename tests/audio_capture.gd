@@ -21,6 +21,8 @@ var cue_count = 0
 var meter = {}
 var focus_state = ""
 var ending := false
+var loop_begin := -1.
+var loop_report := 0
 
 func _initialize():
 	OS.set_environment("FJ_TEST","1")
@@ -41,7 +43,13 @@ func run():
 	# activates a window; the game still pauses audio on actual OS suspension.
 	if "mute_unfocused" in m.profile:
 		m.profile.mute_unfocused=false
+	# This isolated test injects only the prescribed controls. Desktop input
+	# and clicks destined for other applications must never drive a take.
+	root.gui_disable_input = true
+	root.set_flag(Window.FLAG_NO_FOCUS,true)
 	root.add_child(m)
+	m.set_process_input(false)
+	root.mode=Window.MODE_MINIMIZED
 	print("READY_MS ",(Time.get_ticks_usec()-initial)/1000.)
 	assert(m.profile.volatile_mode and not m.quiet and m.profile.volume == 80)
 	fader.volume_db = AudioServer.get_bus_volume_db(0)
@@ -105,6 +113,9 @@ func step():
 		return
 	if mode in ["stress","victory"]:
 		return
+	if mode=="forest_loop":
+		forest_loop(now)
+		return
 	if mode=="probe":
 		if Time.get_ticks_msec()-start_ms>5000:
 			finish()
@@ -145,6 +156,40 @@ func step():
 		elif choice[0]=="hit" or choice[0]=="walk": m.select_unit(choice[1])
 		m.command.callv(choice)
 		action_after = now + .92
+
+# Enter a normal forest battle and leave the player thinking on the first
+# turn. The running game alone owns the playback clock. No seek or stitching.
+func forest_loop(now):
+	if not started:
+		if now<2.: return
+		started=true
+		m.profile.hero=2
+		m.deck=9
+		m.opponent=5
+		m.layout=1
+		m.start(2407,0)
+		loop_begin=snap()
+		print("FOREST_BEGIN ",loop_begin)
+		return
+	var director=m.sound.director
+	if m.g.winner>=0 or m.g.turn!=1 or director.current!="forest" or m.sound.suspended:
+		push_error("Interrupted take %s"%str([m.g.winner,m.g.turn,director.current,m.sound.suspended,m.closing]))
+		finish()
+		return
+	var p=director.decks.forest.p
+	if not p.playing or not p.stream is AudioStreamSynchronized:
+		push_error("Missing synchronous forest stems")
+		finish()
+		return
+	var elapsed=now-loop_begin
+	var cycle=p.stream.get_sync_stream(0).get_length()
+	if elapsed>=loop_report:
+		print("FOREST_CLOCK ",now," ",elapsed," ",p.get_playback_position()," ",cycle," ",m.g.turn," ",director.phase)
+		loop_report+=5
+	if elapsed>=2.*cycle+13.:
+		print("FOREST_END ",now," cycle=",cycle," first_turn=",m.g.turn)
+		finish()
+
 
 func finish():
 	ending=true

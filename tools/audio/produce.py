@@ -211,47 +211,12 @@ def score():
     # Across the river: D-G-E, a breath, then the response. Keep the original
     # players' breaths. Bring the plucked interlude closer to the strings.
     hall = ride(eq(load('hall')[:127*HZ], 32, 16500), 4.)
-    grove = ride(eq(load('grove')[:153*HZ], 36, 16500), 4.8)
-    pulse = np.zeros_like(grove)
+    import old_road
+    import sys
+    old_road.export(sys.modules[__name__])
     hands = [sample('pulse', a, a+.89, 47, 7500, .0004) for a in [1.978,3.984,5.985]]
-    fingers = [sample('pulse', a,a+.24,155,7700,.001) for a in [8.735,9.235,9.73,11.98,13.984]]
-    skin = sample('pulse', 16.03,18.90, 50,7800, .055,.24)
-    strings = sample('grove',23.975,24.25,65,5000,.004,.085)
-    # Fragile passages use a single soft reply. The old road settles into
-    # 6/8 at 76 dotted quarters. 23.99 and 82.40 are measured attack anchors.
-    for t,i in [(4.23,1),(6.44,0),(14.29,2),(17.35,0),(120.1,0),(124.9,1),(130.51,2),(136.84,1)]:
-        put(pulse,hands[i],t,-11,.12)
-    for start, bars in [(23.99,36),(82.4,22)]:
-        for bar in range(bars):
-            t=start+bar*6*60/228.
-            if bar%8==7:
-                # The missing beat. Let the flute answer without percussion.
-                if bar not in (15,31):
-                    put(pulse, fingers[3], t+1.044, -15, .20)
-                continue
-            shape = bar % 4
-            put(pulse,hands[shape%3],t, [-5,-8,-6,-7][shape], -.07)
-            if bar%8 in (0,4):
-                put(pulse,strings,t+.012,-13,.22)
-            if shape in (1,2):
-                put(pulse,fingers[bar%5],t+.513,-18,.18)
-            if shape!=3:
-                put(pulse,hands[(shape+1)%3],t+.796,-11,.08)
-            if shape in (0,2,3):
-                put(pulse,fingers[(bar+1)%5],t+1.057,-14,.23)
-            if shape==2:
-                put(pulse,fingers[0],t+1.321,-17,-.18)
-    for t in [21.98,80.38,113.54]:
-        put(pulse,skin,t,-12,.05)
-    # The two exported stems must have exactly the same number of decoded frames.
-    forest = master(loop(grove,2.),-18.8)
-    beats = master(loop(pulse,2.),-24.,-4.)
-    assert len(beats)==len(forest)
     print_track("covenant",master(loop(hall,.72),-18.9),"hall")
-    print_track("old_road",forest,"grove")
-    print_track("undertow",beats,"pulse grove",quality=.46)
     sf.write(MASTERS/'theme.wav',soften(master(hall[:24*HZ],-18.9),.06,.7),HZ,subtype='PCM_24')
-    sf.write(MASTERS/'pass.wav',master(forest+beats*.63,-18.8),HZ,subtype='PCM_24')
     # Resolve the call with a higher, brighter D after a rest. The other ending
     # holds the original cello question over an A and leaves its return open.
     harplet=sample('glass',14.995,17.95,65,9000,.0003,.28)
@@ -477,6 +442,6 @@ if __name__=="__main__":
     dialogue()
     gestures()
     pack()
-    manifest = dict(version=1,session="Forest / original chamber music, location sound design and Mandarin voice",
+    manifest = dict(version=2,session="Forest / Water's Reply, chamber music, location sound design and Mandarin voice",
                     date="2026-12-28", rate=HZ,inputs=CREDITS, outputs=OUTPUTS)
     (HERE/'sources.json').write_text(json.dumps(manifest,indent=2,ensure_ascii=False)+'\n')

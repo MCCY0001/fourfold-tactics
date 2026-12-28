@@ -2,6 +2,10 @@ extends RefCounted
 ## A single synchronized playback owns both forest stems. Changing intensity
 ## never starts, seeks or delays a turn. The hall retains its place off screen.
 const Catalog = preload("res://src/app/audio/catalog.gd")
+# Bar 1 starts at frame 0. Both parts carry the same 42-bar tempo map.
+const FOREST_TEMPO = 72.
+const FOREST_BARS = 42
+const BAR = 4.*60./FOREST_TEMPO
 const HOLD = 10.
 const CROSSFADE = 1.38
 const LOW = 9
@@ -24,7 +28,7 @@ func build(key):
 	if key == "forest":
 		var base = Catalog.looped(Catalog.SAMPLE+"old_road.ogg")
 		var pulse = Catalog.looped(Catalog.SAMPLE+"undertow.ogg")
-		if base and pulse and absf(base.get_length()-pulse.get_length()) < .0001:
+		if base and pulse and absf(base.get_length()-pulse.get_length()) < .0001 and absf(base.get_length()-FOREST_BARS*BAR)<.0001:
 			var pair = AudioStreamSynchronized.new()
 			pair.stream_count = 2
 			pair.set_sync_stream(0,base)
@@ -132,11 +136,13 @@ func update(s, dt, duck_gain, modal):
 			# Do not read the opponent, occupancy, commands, RNG or a future winner.
 			evaluate(game.g.round_number(),game.hud.visible_life(game.g.heroes[0]),dt)
 		target = {"sweep":.21,"versus":.35,"opening":.41,"middle":.45,"tension":.49}.get(phase,.4)
-		beat = {"middle":.44,"tension":.92}.get(phase,0.)
+		# Pizzicato and harp already carry the meter in the base.
+		# Ride the written accents into the mix over approximately one bar.
+		beat = {"opening":.23,"middle":.56,"tension":.92}.get(phase,0.)
 	if modal:
 		target *= .68
 	level = move_toward(level,target,dt*.29)
-	layer = move_toward(layer,beat,dt*.31)
+	layer = move_toward(layer,beat,dt/BAR)
 	duck = duck_gain
 	for key in decks.keys():
 		var d = decks[key]

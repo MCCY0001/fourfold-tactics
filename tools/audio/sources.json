@@ -1,6 +1,6 @@
 {
-  "version": 1,
-  "session": "Forest / original chamber music, location sound design and Mandarin voice",
+  "version": 2,
+  "session": "Forest / Water's Reply, chamber music, location sound design and Mandarin voice",
   "date": "2026-12-28",
   "rate": 48000,
   "inputs": {
@@ -10,10 +10,34 @@
       "frames": 6144000,
       "source": "Sound / original"
     },
-    "grove": {
-      "sha256": "4c6fd70b3a856e13ccbf98e8a2b36ccd7c8e58e936711b26f22930fb6b4ce385",
+    "brook_live": {
+      "sha256": "70ee5385ee557c9b534c5f62f36f64b9f2e2ef9b7ba19b151d38e0d1221dbe0f",
       "hz": 48000,
-      "frames": 7584000,
+      "frames": 6912000,
+      "source": "Sound / original"
+    },
+    "brook_harp": {
+      "sha256": "f1c08251a4b32fdf2f4e5b5822e89bc6d12e6eb02a22ab6e56d22518692bc3a6",
+      "hz": 48000,
+      "frames": 2016000,
+      "source": "Sound / original"
+    },
+    "brook_wind": {
+      "sha256": "0aadecfd1fc06e3df4551393b4dc93db90fc03236a0f5425db932cbccc173932",
+      "hz": 48000,
+      "frames": 1728000,
+      "source": "Sound / original"
+    },
+    "brook_bow": {
+      "sha256": "ebef9d37302a64114a089d0dd7eb3c06ab9ebc2173fa59c7139e316641aba19b",
+      "hz": 48000,
+      "frames": 2208000,
+      "source": "Sound / original"
+    },
+    "brook_pizz": {
+      "sha256": "d461b9c6998fb377e096050978d95d84391b3738ff13985ba97c465423e4e1e4",
+      "hz": 48000,
+      "frames": 1584000,
       "source": "Sound / original"
     },
     "pulse": {
@@ -86,6 +110,12 @@
       "sha256": "80e0461bbfb924a3e29662aadd8c76831c4a2e2fb6241810885504a4a8fcde21",
       "source": "assets/audio/leaves.ogg"
     },
+    "grove": {
+      "sha256": "4c6fd70b3a856e13ccbf98e8a2b36ccd7c8e58e936711b26f22930fb6b4ce385",
+      "hz": 48000,
+      "frames": 7584000,
+      "source": "Sound / original"
+    },
     "units/91": {
       "sha256": "e81591db5ce9872ff93597deac517a9747b9b11ea59af3fa9ab0e6854013bee7",
       "source": "assets/audio/units/91.wav"
@@ -120,6 +150,29 @@
     }
   },
   "outputs": {
+    "old_road": {
+      "file": "assets/audio/grove/old_road.ogg",
+      "sources": [
+        "brook_live",
+        "brook_harp",
+        "brook_pizz",
+        "brook_bow",
+        "brook_wind"
+      ],
+      "frames": 6720000,
+      "hz": 48000,
+      "lufs": -18.89
+    },
+    "undertow": {
+      "file": "assets/audio/grove/undertow.ogg",
+      "sources": [
+        "brook_pizz",
+        "pulse"
+      ],
+      "frames": 6720000,
+      "hz": 48000,
+      "lufs": -29.92
+    },
     "covenant": {
       "file": "assets/audio/grove/covenant.ogg",
       "sources": [
@@ -128,25 +181,6 @@
       "frames": 6061440,
       "hz": 48000,
       "lufs": -18.86
-    },
-    "old_road": {
-      "file": "assets/audio/grove/old_road.ogg",
-      "sources": [
-        "grove"
-      ],
-      "frames": 7248000,
-      "hz": 48000,
-      "lufs": -18.74
-    },
-    "undertow": {
-      "file": "assets/audio/grove/undertow.ogg",
-      "sources": [
-        "pulse",
-        "grove"
-      ],
-      "frames": 7248000,
-      "hz": 48000,
-      "lufs": -24.0
     },
     "return": {
       "file": "assets/audio/grove/return.ogg",

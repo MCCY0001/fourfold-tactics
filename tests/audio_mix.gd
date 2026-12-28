@@ -159,6 +159,11 @@ func tracks():
 	original=d.decks.forest.p
 	var stream=original.stream
 	check(stream is AudioStreamSynchronized and stream.stream_count==2,"one playback clock")
+	check(d.FOREST_BARS==42 and d.FOREST_TEMPO==72., "forest meter")
+	for i in 2:
+		var part = stream.get_sync_stream(i)
+		check(absf(part.get_length()-140.)<.0001,["42 common-time bars",i])
+		check(part.loop and part.loop_offset==0.,["wrap at the start of the bar",i])
 	check(stream.get_sync_stream(0).loop and stream.get_sync_stream(1).loop and absf(stream.get_sync_stream(0).get_length()-stream.get_sync_stream(1).get_length())<.0001,"matching stem lengths")
 	m.intro.age=.1
 	s._process(1.6)
@@ -166,6 +171,8 @@ func tracks():
 	m.intro.clear()
 	s._process(.25)
 	check(d.phase=="opening","opening")
+	s._process(1.)
+	check(is_equal_approx(d.layer,.23) and d.decks.forest.p==original,"opening pulse, unchanged player")
 	d.evaluate(4,8,1.)
 	check(d.phase=="opening","hold")
 	d.evaluate(4,8,10.)
@@ -183,6 +190,7 @@ func tracks():
 	d.age=12.
 	s._process(3.1)
 	check(d.phase=="tension" and d.layer>.8 and stream.get_sync_stream_volume(1)>-2,"pulse")
+	check(d.decks.forest.p==original and original.stream==stream,"phase changes never restart the score")
 	m.lobby()
 	s._process(2.)
 	check(not s.ambience.air and d.decks.size()==1 and d.current=="hall","return to bookmarked hall")
