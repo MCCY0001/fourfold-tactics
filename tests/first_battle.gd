@@ -255,11 +255,147 @@ func hand_and_lesson():
 	guide.toggle(m)
 
 
+func points_to(cue, target):
+	return cue.size() == 3 and typeof(cue[2]) == typeof(target) and cue[2] == target
+
+
+func opening_context():
+	board([D.CRYSTAL, 9, 0], 1)
+	var cue = advice()
+	check(
+		points_to(cue, m.board_c[37]) and p.energy == 1 and "水晶" in cue[1],
+		"no affordable follow-up with one more energy"
+	)
+	m.command("walk", 37, 38)
+	settle()
+	cue = advice()
+	check(
+		not hints.drained and points_to(cue, m.hud.NEXT_RECT) and "水晶" in cue[1],
+		"can end without spending an unhelpful crystal"
+	)
+	board([D.CRYSTAL, 13, 4], 1)
+	cue = advice()
+	check(
+		points_to(cue, m.hud.card_rect(0)) and "盾兵" in cue[1] and p.energy == 1,
+		"preview the exact playable follow-up without spending"
+	)
+	key(KEY_1)
+	settle()
+	cue = advice()
+	check(
+		points_to(cue, m.hud.card_rect(1)) and "盾兵" in cue[0] and p.energy == 2,
+		"crystal shifts the hand and preserves the named soldier"
+	)
+	board([D.CRYSTAL, 16], 1)
+	g.grass = [39]
+	g.spawn(4, 1, 39)
+	m.sync()
+	cue = advice()
+	check(guide.lesson == "terrain" and "草" in cue[1], "open terrain is explained before the next action")
+	m._process(4.6)
+	cue = advice()
+	check(g.hidden_at(39, 0) and points_to(cue, m.board_c[37]), "hidden foe cannot prompt frost or crystal")
+	g.spawn(4, 0, 38)
+	m.sync()
+	cue = advice()
+	check(points_to(cue, m.hud.card_rect(0)) and "寒霜弹" in cue[1], "scouting enables a real follow-up")
+	board([D.CRYSTAL, 14], 1)
+	cue = advice()
+	check(points_to(cue, m.hud.card_rect(1)), "prefer an affordable play over the crystal")
+	key(KEY_2)
+	check("金色空格" in guide.card_lesson(m, 14), "trap goes on a highlighted empty square")
+	click(m.board_c[39])
+	settle()
+	cue = advice()
+	check(
+		"新兵" not in cue[1] and points_to(cue, m.board_c[37]) and 39 in g.traps,
+		"trap is not a recruit"
+	)
+	board([11], 1)
+	key(KEY_1)
+	click(m.board_c[39])
+	settle()
+	cue = advice()
+	check("新兵" not in cue[1] and points_to(cue, m.board_c[37]), "wall is not a recruit")
+	m.select_unit(39)
+	cue = advice()
+	check("建筑" in cue[0] and "用完" not in cue[1], "static wall has not spent movement")
+	board([137], 1)
+	key(KEY_1)
+	click(m.board_c[39])
+	settle()
+	cue = advice()
+	check("新兵" in cue[1] and points_to(cue, m.board_c[37]), "explain waiting only after a real recruit")
+	m.select_unit(39)
+	cue = advice()
+	check("下次" in cue[1] and "用完" not in cue[1], "new recruit did not spend any points")
+	board([6], 4)
+	key(KEY_1)
+	click(m.board_c[39])
+	settle()
+	cue = advice()
+	check(39 in hints.movable and "新兵" not in cue[1], "charge available immediately")
+
+
+func next_action_after_deploying():
+	# The last scout has spent its point. None of the prompts may send the
+	# player looking for a green frame that does not exist.
+	for extra in [[D.CRYSTAL], [D.CRYSTAL, 11], [11], []]:
+		var energy = 3 if extra.is_empty() else (2 if extra == [11] else 1)
+		board([137] + extra, energy)
+		if extra.is_empty():
+			g.heroes[0].hp -= 1
+		m.command("walk", 37, 38)
+		settle()
+		key(KEY_1)
+		click(m.board_c[39])
+		settle()
+		var free = advice()
+		if extra == [D.CRYSTAL]:
+			check(points_to(free, m.hud.NEXT_RECT) and "水晶" in free[1], "can still save after a paid card")
+		m.select_unit(39)
+		var cue = advice()
+		check(
+			not hints.drained and hints.actors.is_empty() and "绿框" not in cue[1] and "下次" in cue[1],
+			"no imaginary actor after moving first " + str(extra)
+		)
+		if extra == [D.CRYSTAL]:
+			check(points_to(cue, m.hud.NEXT_RECT) and "结束" in cue[1], "keep the crystal and end")
+		elif extra == [D.CRYSTAL, 11]:
+			check(
+				points_to(cue, m.hud.card_rect(0)) and "水晶" in cue[1] and "石墙" in cue[1],
+				"crystal can fund a second play"
+			)
+			check(points_to(free, m.hud.card_rect(0)) and "石墙" in free[1], "show the follow-up before ending")
+			key(KEY_1)
+			settle()
+			cue = advice()
+			check(
+				points_to(cue, m.hud.card_rect(0)) and "石墙" in cue[0] and p.hand == [11] and p.energy == 1,
+				"after an earlier paid play the crystal still leads to the promised card"
+			)
+			key(KEY_1)
+			check("1 → 0" in guide.card_lesson(m, 11), "preview cost of second play")
+			m.system_back()
+			check(points_to(advice(), m.hud.card_rect(0)) and p.energy == 1, "cancel keeps the new point")
+			key(KEY_1)
+			click(m.board_c[37])
+			settle()
+			check(
+				not guide.first_card(m) and points_to(advice(), m.hud.NEXT_RECT) and p.energy == 0,
+				"another successful command clears the follow-up"
+			)
+		elif extra == [11]:
+			check(points_to(cue, m.hud.card_rect(0)) and "石墙" in cue[1], "a second playable card")
+		else:
+			check(points_to(cue, m.feedback.ResourceArt.SKILL_RECT) and "技能" in cue[1], "skill only")
+
+
 func alternatives():
 	board([16], 1)
 	var cue = advice()
 	check(
-		cue.size() == 3 and cue[2] == m.board_c[37] and "没有" in cue[1], "no affordable card offers movement"
+		cue.size() == 3 and points_to(cue, m.board_c[37]) and "没有" in cue[1], "no affordable card offers movement"
 	)
 	m.select_unit(37)
 	m.command("walk", 37, 38)
@@ -267,7 +403,10 @@ func alternatives():
 	check("walk" in guide.progress and "card" not in guide.progress, "out of order movement counts")
 	board([D.CRYSTAL, 16], 1)
 	cue = advice()
-	check("水晶" in cue[0], "second player can use crystal")
+	check(
+		points_to(cue, m.board_c[37]) and "水晶" in cue[1] and hints.playable == [0],
+		"no frost target: teach movement, leave the crystal playable"
+	)
 	key(KEY_1)
 	settle()
 	check(
@@ -500,6 +639,8 @@ func run():
 	m.executed.connect(func(cmd): commands.append(cmd))
 	tutorial_profile()
 	hand_and_lesson()
+	opening_context()
+	next_action_after_deploying()
 	alternatives()
 	choices()
 	paused_guide()

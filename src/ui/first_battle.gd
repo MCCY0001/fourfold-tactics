@@ -10,6 +10,7 @@ var notes_direct = false
 var progress = {}
 var totals = {}
 var opening = true
+var follow_crystal = false
 var first_hit = []
 var first_hit_until = 0.
 var round_draw = ""
@@ -35,6 +36,7 @@ func reset():
 
 
 func reset_lessons():
+	follow_crystal = false
 	notes_open = false
 	notes_direct = false
 	first_hit = []
@@ -106,6 +108,9 @@ func observe(m, kind, local):
 			totals[event] += 1
 	if not active(m):
 		return
+	# Keep the promised card in view until the next successful command.
+	# Cancelling a target does not undo the crystal or its energy.
+	follow_crystal = local and kind == "crystal" and not supplement
 	first_hit = []
 	if local:
 		if kind == "hit" and "hit" not in progress:
@@ -117,11 +122,11 @@ func observe(m, kind, local):
 		round_draw = ""
 		if g.players[0].round > 1:
 			if g.pending_fatigue:
-				round_draw = "牌库已空，抽牌会受到疲劳伤害。"
+				round_draw = "牌库已空，抽牌会受疲劳伤害。"
 			elif g.events.any(func(e): return e.t == "burn"):
 				round_draw = "手牌已满，刚抽的牌已烧毁。"
 			else:
-				round_draw = "从左下角的牌库抽了 1 张牌。"
+				round_draw = "你从左下角的牌库抽了 1 张牌。"
 	lesson = ""
 	situation = []
 	# Finish the basic lesson once. Keep first encounters available in this
@@ -140,7 +145,7 @@ func hit_feedback(m):
 			continue
 		var unit = m.history.unit_label(event.unit)
 		var result = "%s  %d → %d" % [unit.name,event.before,event.after]
-		return [result,"右下角爱心里的数字是生命。生命耗尽，棋子就会退场。",null]
+		return [result,"棋子右下角的爱心表示生命。生命耗尽，棋子就会退场。",null]
 	if not m.history.entries.is_empty():
 		var stop = m.history.entries.back().get("blocked","")
 		if stop == "圣盾":
@@ -178,7 +183,7 @@ func advance(m):
 				attacker = z
 				break
 	if round_draw != "" and "end" in progress and not state.drained:
-		var report = round_draw+"能量补到 %d 点，棋子也补充了行动点。" % g.players[0].energy
+		var report = round_draw+"能量补到 %d 点，行动点恢复。" % g.players[0].energy
 		if introduce(m,"round","轮到你了",report,m.feedback.DECK_RECT):
 			return
 	if state.drained or (m.tick < first_hit_until and not first_hit.is_empty()):
@@ -205,7 +210,7 @@ func advance(m):
 			return
 	if state.skill_ready and "skill" not in progress:
 		var skill = g.H.ALL[g.heroes[0].race].skill
-		if introduce(m,"skill_tip","试试"+skill,"点左下角的技能图标，再点金框目标。花 2 点能量，隔一轮才能再用。",m.feedback.ResourceArt.SKILL_RECT):
+		if introduce(m,"skill_tip","试试"+skill,"点左下角技能，再点金框目标。花 2 点能量，隔一轮再用。",m.feedback.ResourceArt.SKILL_RECT):
 			return
 	for i in state.playable:
 		var k = g.players[0].hand[i]
@@ -270,7 +275,7 @@ func can_show(m):
 
 
 func first_card(m):
-	return active(m) and "card" not in progress
+	return active(m) and ("card" not in progress or follow_crystal)
 
 
 func card_lesson(m,k):
@@ -280,24 +285,63 @@ func card_lesson(m,k):
 		return "点上一步可重选，取消选牌会收回这张牌。"
 	var cost = m.g.C[k].c
 	var energy = m.g.players[0].energy
-	var choice = "点金框目标" if k in D.SPELLS or k in D.WEAPONS else "点金色空格"
+	var choice = "点金框目标"
+	if k in D.ARMY or k in D.BUILDINGS or k in [13, 14, 22, 119]:
+		choice = "点金色空格"
+	elif k in [77, 103]:
+		choice = "点金色格子"
 	return "%s。出牌后能量 %d → %d" % [choice,energy,energy-cost]
+
+
+static func preferred(hand, slots):
+	var slot = slots[0]
+	for i in slots:
+		if hand[slot] == D.CRYSTAL:
+			slot = i
+		if hand[i] in D.ARMY:
+			return i
+	return slot
 
 
 func first_choice(m,g,state):
 	var hand = g.players[0].hand
-	var slot = state.playable[0]
-	for i in state.playable:
-		if hand[slot] == D.CRYSTAL:
-			slot = i
-		if hand[i] in D.ARMY:
-			slot = i
-			break
+	var slot = preferred(hand, state.playable)
 	var k = hand[slot]
 	if k == D.CRYSTAL:
-		return ["点一下幸运水晶","使用后，这次行动多 1 点能量。也可以把水晶留到以后。",m.hud.card_rect(slot)]
+		if state.after_crystal.is_empty():
+			return []
+		var next_card = hand[preferred(hand, state.after_crystal)]
+		var reason = "用水晶补上 1 点能量，就能打出「%s」。" % D.CARDS[next_card].n
+		return ["点一下幸运水晶", reason, m.hud.card_rect(slot)]
 	var text = "下方是手牌，左上角是费用。你有 %d 点能量，可以出亮起的牌。" % g.players[0].energy
+	if follow_crystal and "card" in progress:
+		text = "你有 %d 点能量，够出这张牌。" % g.players[0].energy
 	return ["点一下「%s」" % D.CARDS[k].n,text,m.hud.card_rect(slot)]
+
+
+func resting_unit(m, g, state, u):
+	var title = "这枚棋子暂时不能动"
+	var reason = "这枚棋子没有行动点。"
+	if state.is_waiting_recruit(g, u):
+		title = "新兵刚到战场"
+		reason = "这名士兵下次才能行动。"
+	elif u.k in D.BUILDINGS:
+		title = "建筑不能移动"
+		reason = ""
+	elif u.ap > 0:
+		return []
+	if not state.actors.is_empty():
+		return [title, reason + "点带绿框的棋子继续。", m.board_c[state.actors[0]]]
+	if not state.playable.is_empty():
+		var play = first_choice(m, g, state)
+		if not play.is_empty():
+			var text = play[0] + "。"
+			if not state.after_crystal.is_empty():
+				text = play[1]
+			return [title, reason + text, play[2]]
+	if state.skill_ready:
+		return [title, reason + "点左下角的技能图标。", m.feedback.ResourceArt.SKILL_RECT]
+	return [title, reason + "可以留着水晶，结束行动。", m.hud.NEXT_RECT]
 
 
 func unit_choice(m,g,state):
@@ -312,11 +356,9 @@ func unit_choice(m,g,state):
 		var text = "每枚棋子有自己的行动点。这枚还剩 %d 点。每走一格要花 1 点。" % u.ap
 		return ["点蓝格移动",text,m.board_c[m.focus_path.keys()[0]]]
 	if u.z not in state.actors:
-		if u.ap == 0:
-			return ["这枚棋子暂时不能动","它已用完行动点。点其他绿框棋子，或选亮起的手牌。",null]
-		return []
+		return resting_unit(m, g, state, u)
 	if not m.focus_path.is_empty() and "hit" not in progress and u.used == 0:
-		return ["向对方靠近","点蓝格移动。敌人进入射程后，点红框就能攻击。记得留 1 点行动点。",null]
+		return ["向对方靠近","点蓝格靠近敌人。出现红框后，点敌人攻击。",null]
 	return []
 
 
@@ -336,18 +378,29 @@ func guidance(m, g):
 		return situation
 	if supplement:
 		return situation if m.tick < lesson_end and m.focused<0 else []
-	if "card" not in progress and not state.playable.is_empty():
-		return first_choice(m,g,state)
+	var save_crystal = (
+		state.playable.size() == 1 and g.players[0].hand[state.playable[0]] == D.CRYSTAL
+		and state.after_crystal.is_empty()
+	)
+	var offer_crystal = state.actors.is_empty() and not state.after_crystal.is_empty()
+	if (first_card(m) or offer_crystal) and not state.playable.is_empty() and not save_crystal:
+		return first_choice(m, g, state)
 	if "walk" not in progress and not state.movable.is_empty():
-		var target=state.movable[0]
-		var text="新兵通常下次才能行动。绿框表示还能操作。点一枚带绿框的棋子。"
-		if "card" not in progress:
-			text="现在没有能用的手牌。移动花行动点，不花能量。先点带绿框的棋子。"
-		return ["选择能移动的棋子",text,m.board_c[target]]
+		var target = state.movable[0]
+		var text = "绿框表示还能操作。点带绿框的棋子，再点蓝格移动。"
+		if save_crystal:
+			text = "水晶可以留着。先点绿框棋子，移动花行动点，不花能量。"
+		elif "card" not in progress:
+			text = "现在没有牌可出。点绿框棋子移动，花行动点，不花能量。"
+		elif state.waiting_recruit:
+			text = "点带绿框的棋子。新兵通常要等到下次行动。"
+		return ["选择能移动的棋子", text, m.board_c[target]]
+	if save_crystal and state.actors.is_empty() and not state.skill_ready:
+		return ["可以结束行动", "多 1 点能量也没有牌可打。水晶可以留到以后。", m.hud.NEXT_RECT]
 	if "hit" not in progress and attacker in g.units and attacker in state.actors:
-		return ["先选一枚棋子","这枚棋子能进攻。先点它，再点红框里的敌人。击败对方英雄就能获胜。",m.board_c[attacker]]
+		return ["先选一枚棋子","这枚棋子能进攻。先点它，再点红框里的敌人。",m.board_c[attacker]]
 	if "end" not in progress:
-		return ["准备好就结束行动","还可以继续操作。点右下角交给对方，剩余能量不会留到下一轮。",m.hud.NEXT_RECT]
+		return ["准备好就结束行动","还可以继续。点右下角交给对方。剩余能量不留到下轮。",m.hud.NEXT_RECT]
 	if "hit" not in progress and not state.movable.is_empty():
 		return ["靠近对方英雄","点绿框棋子，朝红方移动。敌人能被攻击时会出现红框。",m.board_c[state.movable[0]]]
 	return []

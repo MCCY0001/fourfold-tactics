@@ -5,6 +5,8 @@ var actors = []
 var movable = []
 var revision = 0
 var playable = []
+var after_crystal = []
+var waiting_recruit = false
 var skill_ready = false
 var drained = false
 var dirty = true
@@ -84,6 +86,10 @@ static func skill_issue(g):
 	return "范围内没有可选敌人"
 
 
+static func is_waiting_recruit(g, u):
+	return u.k in g.DB.ARMY and u.birth == g.turn and u.ap == 0 and u.spent == 0 and u.used == 0
+
+
 func update(g):
 	var p = g.players[0]
 	var state = [g.turn,g.side,g.serial,p.energy,hash(p.hand),hash(g.steps),g.winner,g.drafting,g.skill_access[0]]
@@ -95,6 +101,8 @@ func update(g):
 	actors.clear()
 	movable.clear()
 	playable.clear()
+	after_crystal.clear()
+	waiting_recruit = false
 	skill_ready = false
 	drained = false
 	if g.side != 0 or g.winner >= 0 or g.drafting or not g.steps.is_empty():
@@ -102,6 +110,8 @@ func update(g):
 	for u in g.units.values():
 		if u.s != 0:
 			continue
+		if is_waiting_recruit(g, u):
+			waiting_recruit = true
 		var moves = not g.routes(u).is_empty()
 		if moves:
 			movable.append(u.z)
@@ -111,5 +121,13 @@ func update(g):
 		var k = p.hand[i]
 		if affordable(g,k) and not g.targets(k,0).is_empty():
 			playable.append(i)
+	# Only a suggestion. A player may still spend the crystal on a skill,
+	# save it, or play it with no follow-up. Never grant energy for a preview.
+	if playable.size() == 1 and p.hand[playable[0]] == g.DB.CRYSTAL:
+		var board = g.observed(0)
+		for i in p.hand.size():
+			var k = p.hand[i]
+			if k != g.DB.CRYSTAL and g.C[k].c == p.energy + 1 and not board.targets(k, 0).is_empty():
+				after_crystal.append(i)
 	skill_ready = not g.skill_targets(0).is_empty()
 	drained = actors.is_empty() and not skill_ready and playable.is_empty()
