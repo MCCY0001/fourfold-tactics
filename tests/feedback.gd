@@ -404,14 +404,18 @@ func check_lines():
 	for k in m.DB.ARMY:
 		check(k in lines and lines[k].size() == 2 and lines[k][0] != lines[k][1], ["line pair",k])
 		var takes = 0
+		var expected_pair = k not in [137,139,149]
 		for tag in ["in","out"]:
 			var path = "res://assets/audio/troops/%d_%s.ogg" % [k,tag]
+			var expected = expected_pair and not (k==89 and tag=="out")
+			check(ResourceLoader.exists(path)==expected,["voice placement",k,tag])
 			if ResourceLoader.exists(path):
 				var sample = load(path)
 				check(sample.get_length() > .2 and not sample.loop, ["voice",k,tag])
 				takes += 1
-		check(takes == (0 if k in [4,5,6,7,8,31,42,46,58,89,137,138,139,140,141,143,145,146,148,149,150,151,152] else 2), ["voice coverage",k])
+		check(takes == (1 if k==89 else 2 if expected_pair else 0), ["voice coverage",k])
 		recorded += takes
+	check(recorded==151,"151 vetted Mandarin lines")
 	print("VOICE_COVERAGE ",recorded,"/",m.DB.ARMY.size()*2)
 
 

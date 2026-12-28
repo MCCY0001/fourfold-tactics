@@ -1,0 +1,159 @@
+﻿id,unit,line,text,source,state,recordings
+4,盾兵,in,车还没过完！,assets/audio/troops/4_in.ogg,edited take,troop4
+4,盾兵,out,都过桥了吧？,assets/audio/troops/4_out.ogg,edited take,troop4
+5,弓箭手,in,抬头，箭从你头顶过。,assets/audio/troops/5_in.ogg,edited take,troop5
+5,弓箭手,out,箭袋空了。,assets/audio/troops/5_out.ogg,edited take,troop5
+6,疾风骑士,in,王都急信！,assets/audio/troops/6_in.ogg,edited take,troop6
+6,疾风骑士,out,替我送到。,assets/audio/troops/6_out.ogg,edited take,troop6
+7,狮鹫,in,飞过旗楼！,assets/audio/troops/7_in.ogg,edited take,pair7
+7,狮鹫,out,接住缰绳！,assets/audio/troops/7_out.ogg,edited take,troop7
+8,霜法师,in,溪水，结霜！,assets/audio/troops/8_in.ogg,edited take,troop8
+8,霜法师,out,春水回来了。,assets/audio/troops/8_out.ogg,edited take,troop8 pair8
+30,狂战士,in,越疼越痛快！,assets/audio/troops/30_in.ogg,existing,
+30,狂战士,out,还没打够。,assets/audio/troops/30_out.ogg,existing,
+31,执旗卫,in,看得见旗吗？,assets/audio/troops/31_in.ogg,edited take,troop31
+31,执旗卫,out,旗，往高举！,assets/audio/troops/31_out.ogg,edited take,troop31
+32,投石车,in,装石，拉紧！,assets/audio/troops/32_in.ogg,existing,
+32,投石车,out,绳索断了。,assets/audio/troops/32_out.ogg,existing,
+42,白石卫队,in,白石卫队，列阵！,assets/audio/troops/42_in.ogg,edited take,pair42
+42,白石卫队,out,把缺口补上。,assets/audio/troops/42_out.ogg,edited take,pair42
+46,曙光骑士长,in,天亮前，跟紧我！,assets/audio/troops/46_in.ogg,edited take,troop46
+46,曙光骑士长,out,天亮了。,assets/audio/troops/46_out.ogg,edited take,troop46
+47,岩钉工兵,in,岩钉打牢！,assets/audio/troops/47_in.ogg,existing,
+47,岩钉工兵,out,地基松了。,assets/audio/troops/47_out.ogg,existing,
+50,赤铜机甲,in,赤铜机甲，启动！,assets/audio/troops/50_in.ogg,existing,
+50,赤铜机甲,out,动力耗尽。,assets/audio/troops/50_out.ogg,existing,
+55,林间斥候,in,跟我走旧驿道。,assets/audio/troops/55_in.ogg,edited take,pair55
+55,林间斥候,out,藏进草里！,assets/audio/troops/55_out.ogg,edited take,pair55
+58,暮林追猎者,in,雾里有回声。,assets/audio/troops/58_in.ogg,edited take,troop58
+58,暮林追猎者,out,换条路走。,assets/audio/troops/58_out.ogg,edited take,pair58 troop58
+60,烙印魔卫,in,烙印已成。,assets/audio/troops/60_in.ogg,existing,
+60,烙印魔卫,out,印记消退了。,assets/audio/troops/60_out.ogg,existing,
+61,饮血蝠群,in,闻到血了。,assets/audio/troops/61_in.ogg,existing,
+61,饮血蝠群,out,天亮了。,assets/audio/troops/61_out.ogg,existing,
+66,破门先锋,in,给我撞开！,assets/audio/troops/66_in.ogg,existing,
+66,破门先锋,out,冲过去！,assets/audio/troops/66_out.ogg,existing,
+67,血斧斗士,in,斧头渴了！,assets/audio/troops/67_in.ogg,existing,
+67,血斧斗士,out,血流干了。,assets/audio/troops/67_out.ogg,existing,
+73,绕背狐卫,in,嘿，看你身后！,assets/audio/troops/73_in.ogg,existing,
+73,绕背狐卫,out,尾巴露了。,assets/audio/troops/73_out.ogg,existing,
+76,千面剑客,in,猜猜我是谁？,assets/audio/troops/76_in.ogg,existing,
+76,千面剑客,out,面具碎了。,assets/audio/troops/76_out.ogg,existing,
+78,冰川守卫,in,冰墙在此！,assets/audio/troops/78_in.ogg,existing,
+78,冰川守卫,out,裂开了。,assets/audio/troops/78_out.ogg,existing,
+82,霜暴巨龙,in,让风雪吞没你！,assets/audio/troops/82_in.ogg,existing,
+82,霜暴巨龙,out,冬天尽了。,assets/audio/troops/82_out.ogg,existing,
+84,守墓人,in,墓门由我守。,assets/audio/troops/84_in.ogg,existing,
+84,守墓人,out,又多了一座碑。,assets/audio/troops/84_out.ogg,existing,
+87,渡魂使,in,随我过河。,assets/audio/troops/87_in.ogg,existing,
+87,渡魂使,out,船，靠岸了。,assets/audio/troops/87_out.ogg,existing,
+89,岗楼新兵,in,我来数过桥的人！,assets/audio/troops/89_in.ogg,edited take,troop89
+89,岗楼新兵,out,少了一个……,,unclear,
+90,苔原雪貂,in,雪地我最熟！,assets/audio/troops/90_in.ogg,existing,
+90,苔原雪貂,out,藏不住啦。,assets/audio/troops/90_out.ogg,existing,
+91,补铆小车,in,铆钉管够！,assets/audio/troops/91_in.ogg,existing,
+91,补铆小车,out,零件留给你们。,assets/audio/troops/91_out.ogg,existing,
+92,岩盾矿工,in,矿道我来撑！,assets/audio/troops/92_in.ogg,existing,
+92,岩盾矿工,out,快撤，塌了！,assets/audio/troops/92_out.ogg,existing,
+93,荆棘投矛手,in,荆棘，替我开路！,assets/audio/troops/93_in.ogg,edited take,scout93
+93,荆棘投矛手,out,留一粒种。,assets/audio/troops/93_out.ogg,edited take,pair93
+94,灰烬小鬼,in,来点火星？,assets/audio/troops/94_in.ogg,existing,
+94,灰烬小鬼,out,烧到我了！,assets/audio/troops/94_out.ogg,existing,
+95,碎骨猎手,in,留根骨头给我！,assets/audio/troops/95_in.ogg,existing,
+95,碎骨猎手,out,骨头真硬。,assets/audio/troops/95_out.ogg,existing,
+96,山道信使,in,急信到，快让路！,assets/audio/troops/96_in.ogg,existing,
+96,山道信使,out,信要送到。,assets/audio/troops/96_out.ogg,existing,
+97,赤崖翼龙,in,赤崖起风了！,assets/audio/troops/97_in.ogg,existing,
+97,赤崖翼龙,out,翅膀好沉。,assets/audio/troops/97_out.ogg,existing,
+98,提灯游魂,in,借盏灯吧。,assets/audio/troops/98_in.ogg,existing,
+98,提灯游魂,out,火光散了。,assets/audio/troops/98_out.ogg,existing,
+107,引火炮手,in,点火，捂住耳朵！,assets/audio/troops/107_in.ogg,existing,
+107,引火炮手,out,炮膛炸了。,assets/audio/troops/107_out.ogg,existing,
+109,滚轮护工,in,哪儿要修？,assets/audio/troops/109_in.ogg,existing,
+109,滚轮护工,out,轮子卡住了。,assets/audio/troops/109_out.ogg,existing,
+111,履带破城机,in,履带向前！,assets/audio/troops/111_in.ogg,existing,
+111,履带破城机,out,传动失灵。,assets/audio/troops/111_out.ogg,existing,
+112,金砧巨像,in,金砧落地！,assets/audio/troops/112_in.ogg,existing,
+112,金砧巨像,out,回炉再造。,assets/audio/troops/112_out.ogg,existing,
+113,拾骨侍者,in,白骨归位。,assets/audio/troops/113_in.ogg,existing,
+113,拾骨侍者,out,缺了一块。,assets/audio/troops/113_out.ogg,existing,
+114,长明魂弓手,in,灯火照准星。,assets/audio/troops/114_in.ogg,existing,
+114,长明魂弓手,out,弓弦断了。,assets/audio/troops/114_out.ogg,existing,
+115,低语信使,in,靠近些，我有密信。,assets/audio/troops/115_in.ogg,existing,
+115,低语信使,out,密信，烧了吧。,assets/audio/troops/115_out.ogg,existing,
+117,薄暮引魂者,in,暮色会指路。,assets/audio/troops/117_in.ogg,existing,
+117,薄暮引魂者,out,我先走一步。,assets/audio/troops/117_out.ogg,existing,
+120,冥河领航者,in,亡魂，留步。,assets/audio/troops/120_in.ogg,existing,
+120,冥河领航者,out,最后一班船。,assets/audio/troops/120_out.ogg,existing,
+121,血印侍者,in,以血为誓。,assets/audio/troops/121_in.ogg,existing,
+121,血印侍者,out,契约已偿。,assets/audio/troops/121_out.ogg,existing,
+123,暗河水蛭,in,沿暗河而来。,assets/audio/troops/123_in.ogg,existing,
+123,暗河水蛭,out,河床干了。,assets/audio/troops/123_out.ogg,existing,
+124,噬夜翼魔,in,黑夜是我的猎场。,assets/audio/troops/124_in.ogg,existing,
+124,噬夜翼魔,out,光，太刺眼了。,assets/audio/troops/124_out.ogg,existing,
+125,灰庭哨卫,in,灰庭不留活口！,assets/audio/troops/125_in.ogg,existing,
+125,灰庭哨卫,out,一起化为灰烬！,assets/audio/troops/125_out.ogg,existing,
+127,深井刑官,in,判你坠入深井。,assets/audio/troops/127_in.ogg,existing,
+127,深井刑官,out,井底见。,assets/audio/troops/127_out.ogg,existing,
+128,深渊君主,in,向深渊俯首！,assets/audio/troops/128_in.ogg,existing,
+128,深渊君主,out,深渊在召唤。,assets/audio/troops/128_out.ogg,existing,
+129,攻门斧手,in,城门归我！,assets/audio/troops/129_in.ogg,existing,
+129,攻门斧手,out,斧刃崩了。,assets/audio/troops/129_out.ogg,existing,
+130,裂隙战车,in,车轮碾过去！,assets/audio/troops/130_in.ogg,existing,
+130,裂隙战车,out,车轴断了。,assets/audio/troops/130_out.ogg,existing,
+132,血痕卫士,in,伤疤就是勋章！,assets/audio/troops/132_in.ogg,existing,
+132,血痕卫士,out,又添一道。,assets/audio/troops/132_out.ogg,existing,
+133,荒原奔卒,in,追上我再说！,assets/audio/troops/133_in.ogg,existing,
+133,荒原奔卒,out,跑不动了。,assets/audio/troops/133_out.ogg,existing,
+134,先锋号手,in,听我号令！,assets/audio/troops/134_in.ogg,existing,
+134,先锋号手,out,接过号角。,assets/audio/troops/134_out.ogg,existing,
+135,狼鞍突骑,in,狼骑，出击！,assets/audio/troops/135_in.ogg,existing,
+135,狼鞍突骑,out,老伙计，快跑。,assets/audio/troops/135_out.ogg,existing,
+136,旌牙统领,in,战旗向前！,assets/audio/troops/136_in.ogg,existing,
+136,旌牙统领,out,旗不能倒。,assets/audio/troops/136_out.ogg,existing,
+137,执盾扈从,in,躲我盾后面！,,voice unavailable,
+137,执盾扈从,out,盾，借你。,,voice unavailable,
+138,方阵长枪手,in,沿着驿道，举枪！,assets/audio/troops/138_in.ogg,edited take,pair138
+138,方阵长枪手,out,后排，往前一步。,assets/audio/troops/138_out.ogg,edited take,pair138
+139,随军医师,in,担架，抬这边！,,voice unavailable,
+139,随军医师,out,绷带给他。,,voice unavailable,
+140,晨钟卫士,in,晨钟，响三遍！,assets/audio/troops/140_in.ogg,edited take,troop140
+140,晨钟卫士,out,还有一响。,assets/audio/troops/140_out.ogg,edited take,troop140
+141,王城募兵官,in,名册传下去！,assets/audio/troops/141_in.ogg,edited take,troop141
+141,王城募兵官,out,最后一个，谁？,assets/audio/troops/141_out.ogg,edited take,troop141
+143,逐日重骑,in,追着旗影跑！,assets/audio/troops/143_in.ogg,edited take,pair143
+143,逐日重骑,out,别落下他。,assets/audio/troops/143_out.ogg,edited take,pair143
+145,猎隼使,in,飞吧，替我看路！,assets/audio/troops/145_in.ogg,edited take,troop145
+145,猎隼使,out,飞回林子去。,assets/audio/troops/145_out.ogg,edited take,pair145
+146,林冠望哨,in,树顶看得清。,assets/audio/troops/146_in.ogg,edited take,troop146 pair146
+146,林冠望哨,out,树下有人！,assets/audio/troops/146_out.ogg,edited take,troop146 pair146
+148,穿林骑射手,in,低头，穿过树桥！,assets/audio/troops/148_in.ogg,edited take,troop148 pair148
+148,穿林骑射手,out,别惊着马。,assets/audio/troops/148_out.ogg,edited take,pair148
+149,林地幼狼,in,我也认得路！,,voice unavailable,
+149,林地幼狼,out,等等我。,,voice unavailable,
+150,驯兽师,in,伙伴们，带路！,assets/audio/troops/150_in.ogg,edited take,troop150
+150,驯兽师,out,回林子去。,assets/audio/troops/150_out.ogg,edited take,pair150
+151,棘背山猫,in,树上也有路。,assets/audio/troops/151_in.ogg,edited take,pair151
+151,棘背山猫,out,爪子打滑了。,assets/audio/troops/151_out.ogg,edited take,pair151
+152,长夜狼王,in,跟着长啸走！,assets/audio/troops/152_in.ogg,edited take,troop152
+152,长夜狼王,out,护好幼崽。,assets/audio/troops/152_out.ogg,edited take,troop152
+153,镜湖行者,in,水面如镜。,assets/audio/troops/153_in.ogg,existing,
+153,镜湖行者,out,倒影散了。,assets/audio/troops/153_out.ogg,existing,
+155,侧翼刀客,in,从侧面切入！,assets/audio/troops/155_in.ogg,existing,
+155,侧翼刀客,out,刀慢了一步。,assets/audio/troops/155_out.ogg,existing,
+157,雾尾追迹者,in,脚印还新着呢。,assets/audio/troops/157_in.ogg,existing,
+157,雾尾追迹者,out,跟丢了。,assets/audio/troops/157_out.ogg,existing,
+158,引路灯使,in,看灯，跟我走！,assets/audio/troops/158_in.ogg,existing,
+158,引路灯使,out,灯灭了。,assets/audio/troops/158_out.ogg,existing,
+160,夜巡医卫,in,药箱在这儿！,assets/audio/troops/160_in.ogg,existing,
+160,夜巡医卫,out,药留给你。,assets/audio/troops/160_out.ogg,existing,
+161,霜径幼龙,in,我会铺冰啦！,assets/audio/troops/161_in.ogg,existing,
+161,霜径幼龙,out,好冷啊。,assets/audio/troops/161_out.ogg,existing,
+163,风峡枪兵,in,长枪破风！,assets/audio/troops/163_in.ogg,existing,
+163,风峡枪兵,out,风向变了。,assets/audio/troops/163_out.ogg,existing,
+165,护巢龙崽,in,谁敢碰我的蛋！,assets/audio/troops/165_in.ogg,existing,
+165,护巢龙崽,out,护好巢穴。,assets/audio/troops/165_out.ogg,existing,
+167,鸣雷翼龙,in,听，雷声来了！,assets/audio/troops/167_in.ogg,existing,
+167,鸣雷翼龙,out,雷声渐远。,assets/audio/troops/167_out.ogg,existing,
+168,焰冠古龙,in,群山将燃烧！,assets/audio/troops/168_in.ogg,existing,
+168,焰冠古龙,out,余烬归尘。,assets/audio/troops/168_out.ogg,existing,

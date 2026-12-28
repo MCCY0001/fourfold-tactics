@@ -1,0 +1,295 @@
+﻿event,name,slice,bus,family,layers,gate
+afterimage,,afterimage,Combat,afterimage,glass/shade,public change
+armour,,armour,Combat,armour,grove/gestures.wav,visible action
+armour_crack,,armour_crack,Combat,armour_crack,catch/grit,public change
+arrival5,foundry,arrival5,Combat,arrival,foundry,public destination
+arrival7,mirror,arrival7,Combat,arrival,mirror,public destination
+attack55,,u55_attack,Units,attack,grove/gestures.wav,visible action
+attack93,,u93_attack,Units,attack,grove/gestures.wav,visible action
+banner,,banner,Stinger,banner,clothflag/ring,public change
+bird0,,bird0,Ambience,detail,grove/gestures.wav,landscape
+bird1,,bird1,Ambience,detail,grove/gestures.wav,landscape
+bird2,,bird2,Ambience,detail,grove/gestures.wav,landscape
+cancel,,cancel,UI,cancel,grove/gestures.wav,visible action
+card,,play0,UI,play,grove/gestures.wav,visible action
+card,,play1,UI,play,grove/gestures.wav,visible action
+card,,play2,UI,play,grove/gestures.wav,visible action
+cart,,cart,Ambience,detail,grove/gestures.wav,landscape
+cast100,投石索,cast100,Spells,cast,gust/stone,visible landing
+cast101,破片重弹,cast101,Spells,cast,engine/grit,visible landing
+cast103,山崩,cast103,Spells,cast,stone/grit,visible landing
+cast119,渡口夜潮,cast119,Spells,cast,water/moan,visible landing
+cast13,捕兽夹,cast13,Spells,cast,catch/gear,visible landing
+cast131,试刃礼,cast131,Spells,cast,steel/drum,visible landing
+cast14,缚藤符,cast14,Spells,cast,bend/boot,visible landing
+cast144,王都总动员,cast144,Spells,cast,clothflag/plate,visible landing
+cast15,爆裂弹,cast15,Spells,cast,ember/fire,visible landing
+cast154,碎镜飞刃,cast154,Spells,cast,glass/steel,visible landing
+cast156,合月围猎,cast156,Spells,cast,chain/glass,visible landing
+cast16,寒霜弹,cast16,Spells,cast,ice/frost,visible landing
+cast21,回春术,cast21,Spells,cast,vial/bloom,visible landing
+cast22,闪现,cast22,Spells,cast,glass/gust,visible landing
+cast23,进军号角,cast23,Spells,cast,drum/plate,visible landing
+cast24,碎岩术,cast24,Spells,cast,iron/grit,visible landing
+cast41,并肩迎敌,cast41,Spells,cast,plate/steel,visible landing
+cast43,晨光祷言,cast43,Spells,cast,water/ring,visible landing
+cast48,铆接护板,cast48,Spells,cast,gear/iron,visible landing
+cast52,雷铸齐射,cast52,Spells,cast,engine/catch,visible landing
+cast53,鹰眼印记,mark,Spells,cast,grove/hand cut,visible landing
+cast57,逐星箭,pierce,Spells,cast,grove/hand cut,visible landing
+cast59,赤焰敕令,cast59,Spells,cast,fire/moan,visible landing
+cast64,暮火契约,cast64,Spells,cast,chain/ember,visible landing
+cast65,破阵令,cast65,Spells,cast,wood/drum,visible landing
+cast70,背水冲锋,cast70,Spells,cast,drum/gust,visible landing
+cast71,回影步,cast71,Spells,cast,wing/glass,visible landing
+cast75,镜中伏击,cast75,Spells,cast,ring/shade,visible landing
+cast77,冰川降临,cast77,Spells,cast,frost/crack,visible landing
+cast79,龙翼风暴,cast79,Spells,cast,gust/wing,visible landing
+cast85,怨灵低语,cast85,Spells,cast,shade/moan,visible landing
+cast88,黄昏挽歌,cast88,Spells,cast,bloom/shade,visible landing
+challenge,,challenge,Stinger,challenge,drum/clothflag,public change
+charge,,charge,UI,charge,grove/gestures.wav,visible action
+chill,,chill,Combat,chill,frost/ice,public change
+curse,,curse,Combat,curse,moan/shade,public change
+deal,,draw0,UI,draw,grove/gestures.wav,visible action
+deal,,draw1,UI,draw,grove/gestures.wav,visible action
+deal,,draw2,UI,draw,grove/gestures.wav,visible action
+deploy44,,u44_deploy,Units,deploy,grove/gestures.wav,visible action
+deploy55,,u55_deploy,Units,deploy,grove/gestures.wav,visible action
+deploy56,,u56_deploy,Units,deploy,grove/gestures.wav,visible action
+deploy93,,u93_deploy,Units,deploy,grove/gestures.wav,visible action
+drip,,drip,Ambience,detail,grove/gestures.wav,landscape
+effect1,fjord,effect1,Combat,realm,fjord,rule applies
+effect2,altar,effect2,Combat,realm,altar,rule applies
+effect3,ferry,effect3,Combat,realm,ferry,rule applies
+effect4,capital,effect4,Combat,realm,capital,rule applies
+effect5,foundry,effect5,Combat,realm,foundry,rule applies
+effect6,canyon,effect6,Combat,realm,canyon,rule applies
+effect7,mirror,effect7,Combat,realm,mirror,rule applies
+face,,face,Stinger,face,grove/gestures.wav,visible action
+fatigue,,fatigue,Combat,fatigue,moan/drum,public change
+final,,finale,Combat,final,grove/gestures.wav,visible action
+forecast,forest,forecast,Combat,forecast,forest,public forecast
+fracture,,fracture,Weapons,fracture,crack/steel,public change
+grass,forest,grass,Combat,grass,forest,rule applies
+guard,,guard,Combat,guard,iron/hide,public change
+heal,,heal,Spells,heal,grove/gestures.wav,visible action
+heavy,,heavy,Combat,heavy,grove/gestures.wav,visible action
+hit,,impact0,Combat,impact,grove/gestures.wav,visible action
+hit,,impact1,Combat,impact,grove/gestures.wav,visible action
+hit,,impact2,Combat,impact,grove/gestures.wav,visible action
+honour,,honour,Stinger,honour,grove/gestures.wav,visible action
+hurt_cloth0,,hurt_cloth0,Units,hurt_unit,grove/gestures.wav,visible action
+hurt_cloth1,,hurt_cloth1,Units,hurt_unit,grove/gestures.wav,visible action
+hurt_cloth2,,hurt_cloth2,Units,hurt_unit,grove/gestures.wav,visible action
+hurt_crystal0,,hurt_crystal0,Units,hurt_unit,grove/gestures.wav,visible action
+hurt_crystal1,,hurt_crystal1,Units,hurt_unit,grove/gestures.wav,visible action
+hurt_crystal2,,hurt_crystal2,Units,hurt_unit,grove/gestures.wav,visible action
+hurt_hide0,,hurt_hide0,Units,hurt_unit,grove/gestures.wav,visible action
+hurt_hide1,,hurt_hide1,Units,hurt_unit,grove/gestures.wav,visible action
+hurt_hide2,,hurt_hide2,Units,hurt_unit,grove/gestures.wav,visible action
+hurt_mechanism0,,hurt_mechanism0,Units,hurt_unit,grove/gestures.wav,visible action
+hurt_mechanism1,,hurt_mechanism1,Units,hurt_unit,grove/gestures.wav,visible action
+hurt_mechanism2,,hurt_mechanism2,Units,hurt_unit,grove/gestures.wav,visible action
+hurt_metal0,,hurt_metal0,Units,hurt_unit,grove/gestures.wav,visible action
+hurt_metal1,,hurt_metal1,Units,hurt_unit,grove/gestures.wav,visible action
+hurt_metal2,,hurt_metal2,Units,hurt_unit,grove/gestures.wav,visible action
+hurt_spirit0,,hurt_spirit0,Units,hurt_unit,grove/gestures.wav,visible action
+hurt_spirit1,,hurt_spirit1,Units,hurt_unit,grove/gestures.wav,visible action
+hurt_spirit2,,hurt_spirit2,Units,hurt_unit,grove/gestures.wav,visible action
+hurt_stone0,,hurt_stone0,Units,hurt_unit,grove/gestures.wav,visible action
+hurt_stone1,,hurt_stone1,Units,hurt_unit,grove/gestures.wav,visible action
+hurt_stone2,,hurt_stone2,Units,hurt_unit,grove/gestures.wav,visible action
+hurt_timber0,,hurt_timber0,Units,hurt_unit,grove/gestures.wav,visible action
+hurt_timber1,,hurt_timber1,Units,hurt_unit,grove/gestures.wav,visible action
+hurt_timber2,,hurt_timber2,Units,hurt_unit,grove/gestures.wav,visible action
+hurt_wing0,,hurt_wing0,Units,hurt_unit,grove/gestures.wav,visible action
+hurt_wing1,,hurt_wing1,Units,hurt_unit,grove/gestures.wav,visible action
+hurt_wing2,,hurt_wing2,Units,hurt_unit,grove/gestures.wav,visible action
+land,,land,Combat,land,thud/cloth,public change
+lift,,lift,UI,lift,grove/gestures.wav,visible action
+loss55,,u55_loss,Units,loss,grove/gestures.wav,visible action
+loss93,,u93_loss,Units,loss,grove/gestures.wav,visible action
+move55,,u55_move,Units,move,grove/gestures.wav,visible action
+move93,,u93_move,Units,move,grove/gestures.wav,visible action
+overgrow,forest,overgrow,Combat,overgrow,forest,published ribbon
+preview1,fjord,preview1,Combat,forecast,fjord,public forecast
+preview2,altar,preview2,Combat,forecast,altar,public forecast
+preview3,ferry,preview3,Combat,forecast,ferry,public forecast
+preview4,capital,preview4,Combat,forecast,capital,public forecast
+preview5,foundry,preview5,Combat,forecast,foundry,public forecast
+preview6,canyon,preview6,Combat,forecast,canyon,public forecast
+preview7,mirror,preview7,Combat,forecast,mirror,public forecast
+protection,,protection,Combat,protection,gear/iron,public change
+refuse,,refuse,UI,refuse,grove/gestures.wav,visible action
+repel,,repel,Combat,repel,gust/boot,public change
+rise1,fjord,rise1,Combat,overgrow,fjord,published ribbon
+rise2,altar,rise2,Combat,overgrow,altar,published ribbon
+rise3,ferry,rise3,Combat,overgrow,ferry,published ribbon
+rise4,capital,rise4,Combat,overgrow,capital,published ribbon
+rise5,foundry,rise5,Combat,overgrow,foundry,published ribbon
+rise6,canyon,rise6,Combat,overgrow,canyon,published ribbon
+rise7,mirror,rise7,Combat,overgrow,mirror,published ribbon
+shatter,,shatter,Spells,shatter,grove/gestures.wav,visible action
+sign,,sign,Ambience,detail,grove/gestures.wav,landscape
+spot1_0,,spot1_0,Ambience,detail,grove/gestures.wav,landscape
+spot1_1,,spot1_1,Ambience,detail,grove/gestures.wav,landscape
+spot1_2,,spot1_2,Ambience,detail,grove/gestures.wav,landscape
+spot1_3,,spot1_3,Ambience,detail,grove/gestures.wav,landscape
+spot2_0,,spot2_0,Ambience,detail,grove/gestures.wav,landscape
+spot2_1,,spot2_1,Ambience,detail,grove/gestures.wav,landscape
+spot2_2,,spot2_2,Ambience,detail,grove/gestures.wav,landscape
+spot2_3,,spot2_3,Ambience,detail,grove/gestures.wav,landscape
+spot3_0,,spot3_0,Ambience,detail,grove/gestures.wav,landscape
+spot3_1,,spot3_1,Ambience,detail,grove/gestures.wav,landscape
+spot3_2,,spot3_2,Ambience,detail,grove/gestures.wav,landscape
+spot3_3,,spot3_3,Ambience,detail,grove/gestures.wav,landscape
+spot4_0,,spot4_0,Ambience,detail,grove/gestures.wav,landscape
+spot4_1,,spot4_1,Ambience,detail,grove/gestures.wav,landscape
+spot4_2,,spot4_2,Ambience,detail,grove/gestures.wav,landscape
+spot4_3,,spot4_3,Ambience,detail,grove/gestures.wav,landscape
+spot5_0,,spot5_0,Ambience,detail,grove/gestures.wav,landscape
+spot5_1,,spot5_1,Ambience,detail,grove/gestures.wav,landscape
+spot5_2,,spot5_2,Ambience,detail,grove/gestures.wav,landscape
+spot5_3,,spot5_3,Ambience,detail,grove/gestures.wav,landscape
+spot6_0,,spot6_0,Ambience,detail,grove/gestures.wav,landscape
+spot6_1,,spot6_1,Ambience,detail,grove/gestures.wav,landscape
+spot6_2,,spot6_2,Ambience,detail,grove/gestures.wav,landscape
+spot6_3,,spot6_3,Ambience,detail,grove/gestures.wav,landscape
+spot7_0,,spot7_0,Ambience,detail,grove/gestures.wav,landscape
+spot7_1,,spot7_1,Ambience,detail,grove/gestures.wav,landscape
+spot7_2,,spot7_2,Ambience,detail,grove/gestures.wav,landscape
+spot7_3,,spot7_3,Ambience,detail,grove/gestures.wav,landscape
+step_cloth0,,step_cloth0,Units,step,grove/gestures.wav,visible action
+step_cloth1,,step_cloth1,Units,step,grove/gestures.wav,visible action
+step_cloth2,,step_cloth2,Units,step,grove/gestures.wav,visible action
+step_crystal0,,step_crystal0,Units,step,grove/gestures.wav,visible action
+step_crystal1,,step_crystal1,Units,step,grove/gestures.wav,visible action
+step_crystal2,,step_crystal2,Units,step,grove/gestures.wav,visible action
+step_hide0,,step_hide0,Units,step,grove/gestures.wav,visible action
+step_hide1,,step_hide1,Units,step,grove/gestures.wav,visible action
+step_hide2,,step_hide2,Units,step,grove/gestures.wav,visible action
+step_mechanism0,,step_mechanism0,Units,step,grove/gestures.wav,visible action
+step_mechanism1,,step_mechanism1,Units,step,grove/gestures.wav,visible action
+step_mechanism2,,step_mechanism2,Units,step,grove/gestures.wav,visible action
+step_metal0,,step_metal0,Units,step,grove/gestures.wav,visible action
+step_metal1,,step_metal1,Units,step,grove/gestures.wav,visible action
+step_metal2,,step_metal2,Units,step,grove/gestures.wav,visible action
+step_spirit0,,step_spirit0,Units,step,grove/gestures.wav,visible action
+step_spirit1,,step_spirit1,Units,step,grove/gestures.wav,visible action
+step_spirit2,,step_spirit2,Units,step,grove/gestures.wav,visible action
+step_stone0,,step_stone0,Units,step,grove/gestures.wav,visible action
+step_stone1,,step_stone1,Units,step,grove/gestures.wav,visible action
+step_stone2,,step_stone2,Units,step,grove/gestures.wav,visible action
+step_timber0,,step_timber0,Units,step,grove/gestures.wav,visible action
+step_timber1,,step_timber1,Units,step,grove/gestures.wav,visible action
+step_timber2,,step_timber2,Units,step,grove/gestures.wav,visible action
+step_wing0,,step_wing0,Units,step,grove/gestures.wav,visible action
+step_wing1,,step_wing1,Units,step,grove/gestures.wav,visible action
+step_wing2,,step_wing2,Units,step,grove/gestures.wav,visible action
+tap,,tap0,UI,tap,grove/gestures.wav,visible action
+tap,,tap1,UI,tap,grove/gestures.wav,visible action
+tap,,tap2,UI,tap,grove/gestures.wav,visible action
+trap,,trap,Spells,trap,grove/gestures.wav,visible action
+turn,,turn0,UI,turn,grove/gestures.wav,visible action
+turn,,turn1,UI,turn,grove/gestures.wav,visible action
+unlock,,unlock,Stinger,unlock,vial/bloom,public change
+ward,,ward,Spells,ward,grove/gestures.wav,visible action
+weapon_0_contact,长剑,w0_contact,Weapons,contact,steel/steel,exposed actual strike
+weapon_0_equip,长剑,w0_equip,Weapons,equip,catch/leather,visible motion
+weapon_0_release,长剑,w0_release,Weapons,release,gust/steel,visible motion
+weapon_0_wind,长剑,w0_wind,Weapons,wind,cloth/leather,visible motion
+weapon_104_contact,银脊长戟,w104_contact,Weapons,contact,iron/ring,exposed actual strike
+weapon_104_equip,银脊长戟,w104_equip,Weapons,equip,catch/steel,visible motion
+weapon_104_release,银脊长戟,w104_release,Weapons,release,gust/ring,visible motion
+weapon_104_wind,银脊长戟,w104_wind,Weapons,wind,leather/steel,visible motion
+weapon_116_contact,丧钟长镰,w116_contact,Weapons,contact,iron/chain,exposed actual strike
+weapon_116_equip,丧钟长镰,w116_equip,Weapons,equip,chain/moan,visible motion
+weapon_116_release,丧钟长镰,w116_release,Weapons,release,wing/chain,visible motion
+weapon_116_wind,丧钟长镰,w116_wind,Weapons,wind,cloth/moan,visible motion
+weapon_122_contact,燃血重弩,w122_contact,Weapons,contact,iron/fire,exposed actual strike
+weapon_122_equip,燃血重弩,w122_equip,Weapons,equip,gear/gear,visible motion
+weapon_122_release,燃血重弩,w122_release,Weapons,release,string/fire,visible motion
+weapon_122_wind,燃血重弩,w122_wind,Weapons,wind,catch/gear,visible motion
+weapon_147_contact,踏风短弓,w147_contact,Weapons,contact,bow/wood,exposed actual strike
+weapon_147_equip,踏风短弓,w147_equip,Weapons,equip,bow/wood,visible motion
+weapon_147_release,踏风短弓,w147_release,Weapons,release,bow/wood,visible motion
+weapon_147_wind,踏风短弓,w147_wind,Weapons,wind,bow/wood,visible motion
+weapon_159_contact,追月短刀,w159_contact,Weapons,contact,steel/glass,exposed actual strike
+weapon_159_equip,追月短刀,w159_equip,Weapons,equip,leather/ring,visible motion
+weapon_159_release,追月短刀,w159_release,Weapons,release,wing/glass,visible motion
+weapon_159_wind,追月短刀,w159_wind,Weapons,wind,catch/ring,visible motion
+weapon_162_contact,冰脊长弓,w162_contact,Weapons,contact,wood/ice,exposed actual strike
+weapon_162_equip,冰脊长弓,w162_equip,Weapons,equip,bend/frost,visible motion
+weapon_162_release,冰脊长弓,w162_release,Weapons,release,string/ice,visible motion
+weapon_162_wind,冰脊长弓,w162_wind,Weapons,wind,bend/frost,visible motion
+weapon_164_contact,撞岩重锤,w164_contact,Weapons,contact,stone/iron,exposed actual strike
+weapon_164_equip,撞岩重锤,w164_equip,Weapons,equip,iron/stone,visible motion
+weapon_164_release,撞岩重锤,w164_release,Weapons,release,gust/iron,visible motion
+weapon_164_wind,撞岩重锤,w164_wind,Weapons,wind,cloth/stone,visible motion
+weapon_17_contact,贯风枪,w17_contact,Weapons,contact,iron/gust,exposed actual strike
+weapon_17_equip,贯风枪,w17_equip,Weapons,equip,catch/wood,visible motion
+weapon_17_release,贯风枪,w17_release,Weapons,release,gust/gust,visible motion
+weapon_17_wind,贯风枪,w17_wind,Weapons,wind,leather/wood,visible motion
+weapon_18_contact,赤月镰,w18_contact,Weapons,contact,iron/moan,exposed actual strike
+weapon_18_equip,赤月镰,w18_equip,Weapons,equip,chain/chain,visible motion
+weapon_18_release,赤月镰,w18_release,Weapons,release,wing/moan,visible motion
+weapon_18_wind,赤月镰,w18_wind,Weapons,wind,cloth/chain,visible motion
+weapon_19_contact,雷鸣锤,w19_contact,Weapons,contact,stone/drum,exposed actual strike
+weapon_19_equip,雷鸣锤,w19_equip,Weapons,equip,iron/steel,visible motion
+weapon_19_release,雷鸣锤,w19_release,Weapons,release,gust/drum,visible motion
+weapon_19_wind,雷鸣锤,w19_wind,Weapons,wind,cloth/steel,visible motion
+weapon_1_contact,林地长弓,w1_contact,Weapons,contact,wood/string,exposed actual strike
+weapon_1_equip,林地长弓,w1_equip,Weapons,equip,bend/wood,visible motion
+weapon_1_release,林地长弓,w1_release,Weapons,release,string/string,visible motion
+weapon_1_wind,林地长弓,w1_wind,Weapons,wind,bend/wood,visible motion
+weapon_20_contact,猎影弩,w20_contact,Weapons,contact,iron/catch,exposed actual strike
+weapon_20_equip,猎影弩,w20_equip,Weapons,equip,gear/gear,visible motion
+weapon_20_release,猎影弩,w20_release,Weapons,release,string/catch,visible motion
+weapon_20_wind,猎影弩,w20_wind,Weapons,wind,catch/gear,visible motion
+weapon_2_contact,双刃,w2_contact,Weapons,contact,steel/steel,exposed actual strike
+weapon_2_equip,双刃,w2_equip,Weapons,equip,leather/catch,visible motion
+weapon_2_release,双刃,w2_release,Weapons,release,wing/steel,visible motion
+weapon_2_wind,双刃,w2_wind,Weapons,wind,catch/catch,visible motion
+weapon_33_contact,狮心剑,w33_contact,Weapons,contact,steel/ring,exposed actual strike
+weapon_33_equip,狮心剑,w33_equip,Weapons,equip,catch/plate,visible motion
+weapon_33_release,狮心剑,w33_release,Weapons,release,gust/ring,visible motion
+weapon_33_wind,狮心剑,w33_wind,Weapons,wind,cloth/plate,visible motion
+weapon_34_contact,熔炉战槌,w34_contact,Weapons,contact,stone/ember,exposed actual strike
+weapon_34_equip,熔炉战槌,w34_equip,Weapons,equip,iron/gear,visible motion
+weapon_34_release,熔炉战槌,w34_release,Weapons,release,gust/ember,visible motion
+weapon_34_wind,熔炉战槌,w34_wind,Weapons,wind,cloth/gear,visible motion
+weapon_35_contact,翠叶长弓,w35_contact,Weapons,contact,bow/wood,exposed actual strike
+weapon_35_equip,翠叶长弓,w35_equip,Weapons,equip,bow/wood,visible motion
+weapon_35_release,翠叶长弓,w35_release,Weapons,release,bow/wood,visible motion
+weapon_35_wind,翠叶长弓,w35_wind,Weapons,wind,bow/wood,visible motion
+weapon_36_contact,焚狱刃,w36_contact,Weapons,contact,iron/ember,exposed actual strike
+weapon_36_equip,焚狱刃,w36_equip,Weapons,equip,chain/fire,visible motion
+weapon_36_release,焚狱刃,w36_release,Weapons,release,wing/ember,visible motion
+weapon_36_wind,焚狱刃,w36_wind,Weapons,wind,cloth/fire,visible motion
+weapon_37_contact,裂山斧,w37_contact,Weapons,contact,thud/stone,exposed actual strike
+weapon_37_equip,裂山斧,w37_equip,Weapons,equip,leather/grit,visible motion
+weapon_37_release,裂山斧,w37_release,Weapons,release,gust/stone,visible motion
+weapon_37_wind,裂山斧,w37_wind,Weapons,wind,plate/grit,visible motion
+weapon_38_contact,流光双刃,w38_contact,Weapons,contact,steel/bloom,exposed actual strike
+weapon_38_equip,流光双刃,w38_equip,Weapons,equip,leather/glass,visible motion
+weapon_38_release,流光双刃,w38_release,Weapons,release,wing/bloom,visible motion
+weapon_38_wind,流光双刃,w38_wind,Weapons,wind,catch/glass,visible motion
+weapon_39_contact,霜牙戟,w39_contact,Weapons,contact,iron/crack,exposed actual strike
+weapon_39_equip,霜牙戟,w39_equip,Weapons,equip,catch/frost,visible motion
+weapon_39_release,霜牙戟,w39_release,Weapons,release,gust/crack,visible motion
+weapon_39_wind,霜牙戟,w39_wind,Weapons,wind,leather/frost,visible motion
+weapon_3_contact,破城斧,w3_contact,Weapons,contact,thud/wood,exposed actual strike
+weapon_3_equip,破城斧,w3_equip,Weapons,equip,leather/iron,visible motion
+weapon_3_release,破城斧,w3_release,Weapons,release,gust/wood,visible motion
+weapon_3_wind,破城斧,w3_wind,Weapons,wind,plate/iron,visible motion
+weapon_40_contact,星蚀权杖,w40_contact,Weapons,contact,shade/shade,exposed actual strike
+weapon_40_equip,星蚀权杖,w40_equip,Weapons,equip,ring/bloom,visible motion
+weapon_40_release,星蚀权杖,w40_release,Weapons,release,bloom/shade,visible motion
+weapon_40_wind,星蚀权杖,w40_wind,Weapons,wind,moan/bloom,visible motion
+weapon_99_contact,短柄木锤,w99_contact,Weapons,contact,stone/leather,exposed actual strike
+weapon_99_equip,短柄木锤,w99_equip,Weapons,equip,iron/wood,visible motion
+weapon_99_release,短柄木锤,w99_release,Weapons,release,gust/leather,visible motion
+weapon_99_wind,短柄木锤,w99_wind,Weapons,wind,cloth/wood,visible motion
+work44,,u44_work,Units,work,grove/gestures.wav,visible action
+work56,,u56_work,Units,work,grove/gestures.wav,visible action

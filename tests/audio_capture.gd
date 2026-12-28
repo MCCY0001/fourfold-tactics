@@ -23,6 +23,7 @@ var focus_state = ""
 var ending := false
 var loop_begin := -1.
 var loop_report := 0
+var failed := false
 
 func _initialize():
 	OS.set_environment("FJ_TEST","1")
@@ -67,6 +68,8 @@ func run():
 		stress()
 	elif mode=="victory":
 		victory()
+	elif mode in ["locations","landmarks"]:
+		fields(mode=="locations")
 
 func command(c):
 	print("MOVE ",snap()," ",m.g.turn," ",c," ",m.g.heroes[0].hp," ",m.g.heroes[1].hp," ",m.g.events.map(func(e):return [e.t,e.get("k",-1),e.get("dmg",0)]))
@@ -109,11 +112,11 @@ func step():
 		next_log = now+2.
 	if now>600. or Time.get_ticks_msec()-start_ms>720000:
 		printerr("TIMEOUT")
-		finish()
+		finish(1)
 		return
-	if mode in ["stress","victory"]:
+	if mode in ["stress","victory","locations","landmarks"]:
 		return
-	if mode=="forest_loop":
+	if mode=="forest_loop" or mode.begins_with("region") or mode=="hall_loop":
 		forest_loop(now)
 		return
 	if mode=="probe":
@@ -157,49 +160,55 @@ func step():
 		m.command.callv(choice)
 		action_after = now + .92
 
-# Enter a normal forest battle and leave the player thinking on the first
+# Enter a normal battle and leave the player thinking on the first
 # turn. The running game alone owns the playback clock. No seek or stitching.
 func forest_loop(now):
-	if not started:
-		if now<2.: return
-		started=true
-		m.profile.hero=2
-		m.deck=9
-		m.opponent=5
-		m.layout=1
-		m.start(2407,0)
-		loop_begin=snap()
-		print("FOREST_BEGIN ",loop_begin)
-		return
 	var director=m.sound.director
-	if m.g.winner>=0 or m.g.turn!=1 or director.current!="forest" or m.sound.suspended:
-		push_error("Interrupted take %s"%str([m.g.winner,m.g.turn,director.current,m.sound.suspended,m.closing]))
-		finish()
+	var hall=mode=="hall_loop"
+	var index=mode.trim_prefix("region").to_int() if mode.begins_with("region") else 0
+	var key="hall" if hall else m.sound.Catalog.MAPS[index]
+	if not started:
+		if not hall and now<2.: return
+		started=true
+		if not hall:
+			m.profile.hero=2
+			m.deck=9
+			m.opponent=5
+			m.layout=1
+			m.start(2407,index)
+		loop_begin=snap()
+		print("FOREST_BEGIN " if mode=="forest_loop" else "TRACK_BEGIN ",loop_begin," ",key)
 		return
-	var p=director.decks.forest.p
-	if not p.playing or not p.stream is AudioStreamSynchronized:
-		push_error("Missing synchronous forest stems")
-		finish()
+	if (not hall and (m.g.winner>=0 or m.g.turn!=1)) or director.current!=key or m.sound.suspended:
+		push_error("Interrupted take %s"%str([director.current,m.sound.suspended,m.closing]))
+		finish(1)
+		return
+	var p=director.decks[key].p
+	if not p.playing or (key=="forest" and not p.stream is AudioStreamSynchronized):
+		push_error("Missing live music")
+		finish(1)
 		return
 	var elapsed=now-loop_begin
-	var cycle=p.stream.get_sync_stream(0).get_length()
+	var cycle=p.stream.get_sync_stream(0).get_length() if key=="forest" else p.stream.get_length()
 	if elapsed>=loop_report:
-		print("FOREST_CLOCK ",now," ",elapsed," ",p.get_playback_position()," ",cycle," ",m.g.turn," ",director.phase)
+		print("FOREST_CLOCK " if mode=="forest_loop" else "TRACK_CLOCK ",now," ",elapsed," ",p.get_playback_position()," ",cycle," ",-1 if hall else m.g.turn," ",director.phase)
 		loop_report+=5
-	if elapsed>=2.*cycle+13.:
-		print("FOREST_END ",now," cycle=",cycle," first_turn=",m.g.turn)
+	if elapsed>=(2. if mode=="forest_loop" else 1.)*cycle+13.:
+		print("FOREST_END " if mode=="forest_loop" else "TRACK_END ",now," cycle=",cycle," key=",key)
 		finish()
 
 
-func finish():
+func finish(code=0):
 	ending=true
 	process_frame.disconnect(step)
 	drain()
 	print("TAP ",frames," frames, lost=",tap.get_discarded_frames()," wall_ms=",Time.get_ticks_msec()-start_ms)
 	if "pool" in m.sound:
 		print("POOL ",m.sound.pool.accepted," dropped=",m.sound.pool.refused," stolen=",m.sound.pool.stolen," peak=",m.sound.pool.peak)
+	if tap.get_discarded_frames()>0 or frames==0 or output.get_error()!=OK:
+		failed=true
 	output.close()
-	m.finish()
+	m.finish(1 if failed else code)
 
 
 func wait_input():
@@ -223,6 +232,69 @@ func fixture(race=2):
 	m.g.players[0].cap=10
 
 
+# Use real scenic mode for an Ambience-only listening test. The second
+# run keeps the usual mix and executes one public move per arranged board.
+func fields(scenic):
+	if scenic:
+		for bus in ["Music","Combat","Voice","UI"]:
+			m.profile.mix[bus]=0
+		m.set_volume()
+	await create_timer(1.).timeout
+	m.profile.hero=2
+	m.deck=9
+	m.opponent=5
+	m.layout=1
+	var g=m.g
+	for i in [0,1,3,4,5,6,7,2]:
+		m.start(2407,i)
+		m.scenic=scenic
+		print("FIELD ",snap()," ",i," ",m.sound.director.current)
+		if scenic:
+			await create_timer(20.5).timeout
+			if m.sound.ambience.previous<0 or m.sound.ambience.region!=i or m.sound.suspended:
+				failed=true
+				push_error("Missing ambience on field "+str(i))
+			continue
+		g.obstacles=[]
+		g.heroes[0].ap=3
+		var move=["walk",37,38]
+		if i==g.Realm.GROVE:
+			g.grass=[38]
+		else:
+			g.realm.cells=[38,42]
+		match i:
+			g.Realm.SOUL:
+				g.heroes[0].hp-=3
+			g.Realm.FIRE:
+				g.realm.cells=[37,43]
+				g.heroes[0].hp=1
+				move=["end"]
+			g.Realm.FLAG,g.Realm.DRUM:
+				if i==g.Realm.DRUM: g.realm.cells=[37,43]
+				g.spawn(4,1,38)
+				g.heroes[0].w=0
+				g.heroes[0].dur=3
+				move=["hit",37,38]
+			g.Realm.RAIL,g.Realm.MIRROR:
+				var unit=g.spawn(5,0,38)
+				move=["travel",38,g.realm.destination(g,unit)]
+		m.sync()
+		await beat(2.3)
+		m.command.callv(move)
+		await beat(2.4)
+		var effect="grass" if i==0 else "effect"+str(i)
+		if effect not in m.sound.last_fx or m.sound.suspended:
+			failed=true
+			push_error("Missing public sound "+effect)
+		if i==g.Realm.FIRE:
+			if g.winner!=1 or "final" not in m.sound.last_fx or "defeat" not in m.sound.last_fx:
+				failed=true
+				push_error("Final fire damage or result missing")
+			await create_timer(8.).timeout
+	print("FIELDS_END ",snap()," ",mode," failed=",failed)
+	finish()
+
+
 # Three controlled boards exercise real rules, cues and animations. Keep the
 # authored stress fixture separate from the untouched 21-round duel.
 func stress():
@@ -243,7 +315,9 @@ func stress():
 	await beat(1.9)
 	var fallen = tiles.filter(func(z): return z not in m.g.units).size()
 	print("CHECKPOINT ",snap()," fallen=",fallen)
-	if fallen!=5: push_error("Rockfall fixture did not resolve")
+	if fallen!=5:
+		failed=true
+		push_error("Rockfall fixture did not resolve")
 	fixture(0)
 	await wait_input()
 	print("CHECKPOINT ",snap()," healing")
@@ -260,7 +334,9 @@ func stress():
 	await beat(2.2)
 	var wards=m.g.units.values().filter(func(u):return u.shield).size()
 	print("CHECKPOINT ",snap()," wards=",wards)
-	if wards!=4: push_error("Group heal fixture did not resolve")
+	if wards!=4:
+		failed=true
+		push_error("Group heal fixture did not resolve")
 	fixture()
 	await wait_input()
 	var hero=m.g.heroes[0]
@@ -274,7 +350,9 @@ func stress():
 	m.command("hit",37,38)
 	await beat(2.5)
 	print("CHECKPOINT ",snap()," heavy_hp=",target.hp)
-	if target.hp>=0 or hero.w!=-1: push_error("Axe fixture did not resolve")
+	if target.hp>=0 or hero.w!=-1:
+		failed=true
+		push_error("Axe fixture did not resolve")
 	# A deliberately saturated mixer burst. Only this section calls the
 	# presentation API directly. It is excluded from the game comparison.
 	print("CHECKPOINT ",snap()," mixer")
@@ -325,6 +403,8 @@ func victory():
 	m.command("skill",-1,41)
 	await wait_input()
 	print("CHECKPOINT ",snap()," victory=",m.g.winner)
-	if m.g.winner!=0: push_error("Puzzle did not win")
-	await create_timer(7.35).timeout
+	if m.g.winner!=0:
+		failed=true
+		push_error("Puzzle did not win")
+	await create_timer(9.18).timeout
 	finish()

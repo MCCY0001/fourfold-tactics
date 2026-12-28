@@ -197,7 +197,7 @@ func tracks():
 	for i in [0,0,4,0]:
 		m.start(44,i)
 		s._process(1.8)
-		check(d.decks.size()==1 and s.ambience.active==(i==0) and d.current==("forest" if i==0 else "duel"),["map change",i])
+		check(d.decks.size()==1 and s.ambience.active and s.ambience.region==i and d.current==Catalog.MAPS[i],["map change",i])
 	m.lobby()
 	s._process(2.)
 
@@ -217,7 +217,7 @@ func muted_transitions():
 		m.start(2407,0)
 		check(s.director.decks.keys()==["forest"] and s.ambience.active and not s.ambience.air,"retire paused hall")
 		m.start(2407,1)
-		check(s.director.decks.keys()==["duel"] and not s.ambience.air,"clear weir in paused change")
+		check(s.director.decks.keys()==["fjord"] and not s.ambience.air,"clear weir in paused change")
 		m.quiet=false
 		s.notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
 		m.set_volume()

@@ -49,8 +49,9 @@ static func realm_title(g):
 
 func start_turn(m, previous_size):
 	realm_cue = realm_title(m.g)
-	if m.sound.in_forest and m.g.side==m.g.first_side and Realm.phase(m.g.round_number())==Realm.Phase.PREVIEW and not m.g.sprouts.is_empty():
-		m.sound.fx("forecast",-2.)
+	var marks=m.g.sprouts if m.g.terrain==Realm.GROVE else m.g.realm.forecast
+	if m.g.side==m.g.first_side and Realm.phase(m.g.round_number())==Realm.Phase.PREVIEW and not marks.is_empty():
+		m.sound.region_cue("preview")
 	realm_sounded = false
 	started = m.tick
 	speed = .46 if m.haste else 1.
@@ -277,7 +278,7 @@ func advance(m):
 		if t >= 0. and j > sounded:
 			sounded = j
 			if t < .18:
-				m.sound.fx("card" if j % 2 == 0 and not m.sound.in_forest else "deal", -3.)
+				m.sound.fx("deal", -3.)
 		if j >= count and j > burned and t >= IGNITE:
 			burned = j
 			if t < IGNITE + .25:

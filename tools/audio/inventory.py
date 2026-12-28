@@ -8,7 +8,7 @@ grove=Path('src/app/audio/takes.gd')
 takes={}
 if grove.exists():
     takes={k:(int(a),int(b)) for k,a,b in re.findall(r'"(\w+)": \[(\d+), (\d+)\]',grove.read_text())}
-    assert len(takes)==58
+    assert len(takes)==294
     cursor=0
     for offset,n in takes.values():
         assert offset==cursor and n>0
@@ -48,6 +48,9 @@ def stats(x,sr,full=True):
     tp=db(abs(resample_poly(x,4,1,axis=0)).max()) if full else ''
     return [db(rms),db(peak),tp,lufs,round(active[0]/sr*1000,1),round((len(x)-1-active[-1])/sr*1000,1),db(abs(x[[0,-1]]).max())]
 def usage(p):
+    if p.parent.stem=="realms":
+        return "regional."+p.stem
+    if p.name=="duel.ogg":return "canyon / fallback"
     if p.parent.stem=='grove':
         return 'sample.'+p.stem
     if p.parent.stem=='combat':

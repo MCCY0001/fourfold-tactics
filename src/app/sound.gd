@@ -39,6 +39,9 @@ var suspended = false
 var released = false
 var resolved = false
 var in_forest = false
+var milestone = ""
+var milestone_at = -1.
+var awarded_before = false
 var before = {}
 var last_mix = {}
 
@@ -123,7 +126,7 @@ func enable_output():
 	if not channels.is_empty() or released:
 		return
 	if not catalog.attach(Catalog.stream(Catalog.SAMPLE+"gestures.wav")):
-		push_warning("Forest detail bank unavailable. Using the original action banks.")
+		push_warning("Audio detail bank unavailable. Using the original action banks.")
 	speech = player()
 	troop_speech = player()
 	speech.bus = "Voice"
@@ -151,6 +154,8 @@ func configure():
 		return
 	var m = get_parent()
 	Catalog.apply_levels(m.profile.mix)
+	if m.profile.mix.Music<=0:
+		milestone=""
 	if m.profile.mix.Voice<=0:
 		stop_voice()
 	if m.quiet or m.profile.volume<=0:
@@ -184,6 +189,7 @@ func suspend_if_needed():
 	elif not stop and ambience.active and not ambience.air and speech:
 		ambience.start(self)
 	if stop:
+		milestone=""
 		stop_voice()
 		pool.clear(channels)
 
@@ -208,14 +214,19 @@ func music(key):
 	var m = get_parent()
 	if key == "duel":
 		in_forest = m.scenery == m.g.Realm.GROVE
-		key = "forest" if in_forest else "duel"
+		key = Catalog.MAPS[m.scenery] if m.scenery in range(Catalog.MAPS.size()) else "duel"
+		awarded_before = m.strategy in [m.Campaign.STORY,m.Campaign.PUZZLE] and bool(m.journey.clear_mask(m)&(1<<m.stage))
 		if director.current == key:
 			director.reset_battle()
-		ambience.active = in_forest
-		if in_forest and speech and not suspended:
+		ambience.active = key in Catalog.MAPS
+		if suspended and ambience.air and ambience.region!=m.scenery:
+			ambience.clear()
+			ambience.active = key in Catalog.MAPS
+		if ambience.active and speech and not suspended:
 			ambience.start(self)
 	else:
 		ambience.active = false
+		milestone=""
 		if key == "hall":
 			in_forest = false
 		else:
@@ -233,6 +244,17 @@ func result(won):
 	resolved = true
 	music("")
 	fx("victory" if won else "defeat")
+	var game=get_parent()
+	# A newly recorded clear, a finished campaign and a cup have different
+	# tails. The result page owns the tail; there is no timer in the rules.
+	if not won or muted() or game.journey.save_failed or game.profile.mix.Music<=0:
+		return
+	if game.strategy in [game.Campaign.STORY,game.Campaign.PUZZLE] and not awarded_before:
+		if game.journey.clear_mask(game)&(1<<game.stage):
+			milestone = "honour" if game.journey.next_page(game)<0 else "unlock"
+	elif game.strategy==game.Campaign.FESTIVAL:
+		milestone="banner" if game.stage==game.Campaign.FINALS-1 else "challenge"
+	milestone_at=game.tick+7.12
 
 
 func _process(delta):
@@ -246,6 +268,10 @@ func _process(delta):
 	if suspended:
 		return
 	var paused = modal()
+	if not milestone.is_empty() and m.tick>=milestone_at:
+		if m.screen=="battle" and resolved and m.g.winner==0 and m.tick-milestone_at<.48:
+			fx(milestone,-3.)
+		milestone=""
 	voices.update(self,paused)
 	for i in pool.active:
 		var p=channels[i]
@@ -288,8 +314,6 @@ func screen_point(world_position):
 
 
 func replacement(take, fallback):
-	if not in_forest and get_parent().screen!="menu":
-		return fallback
 	var overlay = catalog.take(take)
 	return overlay if overlay else fallback
 
@@ -300,7 +324,61 @@ func unit(id, action, gain = -4., cell=-1):
 	var key = action + str(id)
 	var clip = replacement("u%d_%s"%[id,action],unit_bank.resolve(id,action))
 	var bus = "Combat" if action=="realm" else "Units"
-	play_clip(key,clip,gain-2.,1.,bus,action,cell)
+	var profile=Catalog.Profiles.PROFILES.get(id,[])
+	var shift=profile[1] if profile and action in ["move","work"] else 0.
+	if play_clip(key,clip,gain-2.+shift,1.,bus,action,cell) and profile and action in ["move","work"]:
+		material(id,"step",cell,-11.+shift)
+
+
+func material(id, family, cell, gain=-7.):
+	if id not in Catalog.Profiles.PROFILES or muted():
+		return false
+	var surface=Catalog.Profiles.PROFILES[id][0]
+	var base=family+"_"+surface
+	var old=pool.previous.get(base,-1)
+	var slot=pool.rng.randi_range(0,2 if old<0 else 1)
+	if old>=0 and slot>=old:
+		slot+=1
+	var layer=base+str(slot)
+	var group="hurt_unit" if family=="hurt" else "step"
+	if play_clip(layer,catalog.take(layer),gain,1., "Units",group,cell):
+		pool.previous[base]=slot
+		return true
+	return false
+
+
+func region_cue(kind,cell=-1):
+	var m=get_parent()
+	if muted() or resolved or m.screen!="battle" or m.scenery not in range(8):
+		return
+	# A committed strike or ground effect can already have decided the game
+	# when it reaches its visible contact point. Only suppress future notices.
+	if m.g.winner>=0 and kind in ["preview","rise"]:
+		return
+	var i=m.scenery
+	var cue=""
+	var family=""
+	match kind:
+		"preview":
+			cue="forecast" if i==0 else "preview"+str(i)
+			family="forecast"
+		"rise":
+			cue="overgrow" if i==0 else "rise"+str(i)
+			family="overgrow"
+		"arrival":
+			if i not in [5,7]:
+				return
+			cue="arrival"+str(i)
+			family="arrival"
+		_:
+			if kind!=Catalog.RULES[i]:
+				return
+			cue="grass" if i==0 else "effect"+str(i)
+			family="grass" if i==0 else "realm"
+	var clip=catalog.take(cue)
+	if not clip and kind=="rise":
+		clip=unit_bank.resolve(i,"realm")
+	play_clip(cue,clip,-4. if family in ["grass","arrival"] else -2.,1.,"Combat",family,cell)
 
 
 func fx(key, gain = 0., pitch = 1., cell = -1):
@@ -318,7 +396,7 @@ func fx(key, gain = 0., pitch = 1., cell = -1):
 		family = "hurt" if key.begins_with("hurt") else "end"
 	elif key=="spring":
 		family="heal"
-	if in_forest or m.screen=="menu":
+	if m.screen in ["battle","menu"]:
 		take = key
 		match key:
 			"victory","defeat":
@@ -339,14 +417,18 @@ func fx(key, gain = 0., pitch = 1., cell = -1):
 			"cast57": take = "pierce"
 		if not take.is_empty():
 			choice = pool.variant(take)
-			clip = replacement(choice,clip)
+			var layer=catalog.take(choice)
+			if layer:
+				clip=layer
+			elif key.begins_with("cast"):
+				pitch*=pitch_shift.get(key,1.)
 			if take in ["play","draw","impact"]:
 				family=take
 	if bus=="UI":
 		gain-=3.
 	elif bus in ["Combat","Spells"]:
 		gain-=1.
-	if play_clip(key,clip,gain,pitch*pitch_shift.get(key,1.),bus,family,cell):
+	if play_clip(key,clip,gain,pitch,bus,family,cell):
 		pool.remember(take,choice)
 
 
@@ -361,7 +443,7 @@ func play_clip(key, clip, gain, pitch, bus="Combat", family="", cell=-1):
 	if get_parent().profile.mix.get(group,100)<=0:
 		return false
 	var pos = CENTER
-	if in_forest and cell>=0 and cell<81:
+	if get_parent().screen=="battle" and cell>=0 and cell<81:
 		pos = screen_point(get_parent().point(cell))
 	if pool.play(channels,key,clip,bus,family,gain,pitch,pos):
 		last_fx[key]=Time.get_ticks_msec()
@@ -372,7 +454,7 @@ func play_clip(key, clip, gain, pitch, bus="Combat", family="", cell=-1):
 
 
 func spot(key, at, gain):
-	if muted() or not in_forest or key not in Catalog.LOCAL:
+	if muted() or not ambience.active or key not in ambience.details:
 		return
 	if pool.play(channels,key,catalog.take(key),"Ambience","detail",gain,1.,screen_point(at)):
 		last_fx[key]=Time.get_ticks_msec()
@@ -389,18 +471,19 @@ func release(k, ranged, cell=-1):
 # visible actors around a committed action, never around a rank/preview call.
 func snapshot():
 	before.clear()
-	if not in_forest or muted():
+	if get_parent().screen!="battle" or muted():
 		return
 	var m=get_parent()
 	for u in m.g.units.values():
 		if u.s==0 or not m.g.concealed(u):
 			var magic=m.g.pending_magic
 			var gust=magic.get("k",-1)==79 and magic.get("z",-1)==u.z
-			before[u.id]={"unit":u,"z":u.z,"shield":u.shield,"gust":gust}
+			before[u.id]={"unit":u,"z":u.z,"shield":u.shield,"gust":gust,
+				"slow":u.slow,"curse":u.curse,"plate":u.plate+u.armor,"shadow":u.shadow}
 
 
 func bind_defences(m, first):
-	if not in_forest or muted():
+	if get_parent().screen!="battle" or muted():
 		before.clear()
 		return
 	var impacts={}
@@ -408,9 +491,12 @@ func bind_defences(m, first):
 	var wounded={}
 	var latest=m.tick
 	var deployed={}
+	var contact={}
 	for i in range(first,m.cues.size()):
 		var task=m.cues[i]
 		var e=task.event
+		if e.t in ["hit","impact","trigger","arrival","armour","heal"] and not e.has("silent"):
+			contact[e.z]=task.time
 		if e.t=="impact":
 			latest=maxf(latest,task.time)
 			if e.has("landing"):
@@ -447,10 +533,27 @@ func bind_defences(m, first):
 				if cue.event.z==pos and cue.event.t in ["trigger","impact","armour"]:
 					at=cue.time
 		m.queue_cue({"t":"defence_audio","z":pos,"key":"shatter"},maxf(0.,at-m.tick))
+	for z in impacts:
+		if impacts[z].event.get("guard",false):
+			m.queue_cue({"t":"motion_audio","z":z,"key":"guard"},maxf(0.,impacts[z].time-m.tick))
 	for u in m.g.units.values():
 		# New visibility alone cannot make an old shield sound like a new cast.
 		if not before.has(u.id) and deployed.get(u.z,-1)!=u.k:
 			continue
+		if u.s==1 and m.g.concealed(u):
+			continue
+		if before.has(u.id):
+			var initial=before[u.id]
+			var at=contact.get(u.z,latest)
+			for key in ["protection","chill","curse","afterimage"]:
+				var applies=false
+				match key:
+					"protection": applies=u.armor+u.plate>initial.plate
+					"chill": applies=u.slow>initial.slow
+					"curse": applies=u.curse>initial.curse and u.curse>=m.g.turn
+					"afterimage": applies=u.shadow>=0 and u.shadow!=initial.shadow
+				if applies and (u.s==0 or u.z in contact):
+					m.queue_cue({"t":"status_audio","key":key,"z":u.z,"id":u.id},maxf(0.,at-m.tick))
 		if u.shield and not before.get(u.id,{}).get("shield",false) and (u.s==0 or not m.g.concealed(u)):
 			m.queue_cue({"t":"defence_audio","key":"ward","z":u.z},latest-m.tick)
 	before.clear()
@@ -471,6 +574,7 @@ func reset():
 	unit_bank.cooldown = 5.
 	unit_bank.previous = -1
 	voices.closed = false
+	milestone=""
 	resolved = false
 	before.clear()
 	ambience.active=false

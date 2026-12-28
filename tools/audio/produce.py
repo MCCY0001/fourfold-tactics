@@ -212,11 +212,11 @@ def score():
     # players' breaths. Bring the plucked interlude closer to the strings.
     hall = ride(eq(load('hall')[:127*HZ], 32, 16500), 4.)
     import old_road
+    import ensemble
     import sys
     old_road.export(sys.modules[__name__])
+    ensemble.export(sys.modules[__name__],AUDIO/"realms")
     hands = [sample('pulse', a, a+.89, 47, 7500, .0004) for a in [1.978,3.984,5.985]]
-    print_track("covenant",master(loop(hall,.72),-18.9),"hall")
-    sf.write(MASTERS/'theme.wav',soften(master(hall[:24*HZ],-18.9),.06,.7),HZ,subtype='PCM_24')
     # Resolve the call with a higher, brighter D after a rest. The other ending
     # holds the original cello question over an A and leaves its return open.
     harplet=sample('glass',14.995,17.95,65,9000,.0003,.28)
@@ -425,7 +425,7 @@ def pack():
     Path('src/app/audio/takes.gd').write_text('\n'.join(mapping))
     sf.write(GROVE/'gestures.wav',np.concatenate(frames),BANK,subtype='PCM_16')
     OUTPUTS['gestures']=dict(file=str(GROVE/'gestures.wav'), hz=BANK, frames=start, count=len(TAKES),
-                             mapping="src/app/audio/takes.gd", layers="tools/audio/produce.py#gestures")
+                             mapping="src/app/audio/takes.gd", layers="produce.py#gestures, realms.py#export, cues.py#make")
     print('gesture slots', len(TAKES), 'frames', start)
 
 
@@ -437,11 +437,19 @@ if __name__=="__main__":
     SOURCE,MASTERS = args.originals,args.masters
     GROVE.mkdir(exist_ok=True,parents=True)
     MASTERS.mkdir(exist_ok=True,parents=True)
+    import sys
+    import cues,realms,soldiers
+    module=sys.modules[__name__]
+    (AUDIO/"realms").mkdir(exist_ok=True)
     score()
     ambience()
     dialogue()
+    soldiers.record(module)
     gestures()
+    realms.export(module,AUDIO/"realms")
+    profiles=cues.make(module)
     pack()
-    manifest = dict(version=2,session="Forest / Water's Reply, chamber music, location sound design and Mandarin voice",
-                    date="2026-12-28", rate=HZ,inputs=CREDITS, outputs=OUTPUTS)
+    cues.describe(profiles,module)
+    manifest = dict(version=3,session="Eight realms / chamber music, location sound design, foley and Mandarin voice",
+                    date="2026-12-29", rate=HZ,inputs=CREDITS, outputs=OUTPUTS)
     (HERE/'sources.json').write_text(json.dumps(manifest,indent=2,ensure_ascii=False)+'\n')

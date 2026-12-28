@@ -1,7 +1,7 @@
 {
-  "version": 2,
-  "session": "Forest / Water's Reply, chamber music, location sound design and Mandarin voice",
-  "date": "2026-12-28",
+  "version": 3,
+  "session": "Eight realms / chamber music, location sound design, foley and Mandarin voice",
+  "date": "2026-12-29",
   "rate": 48000,
   "inputs": {
     "hall": {
@@ -46,6 +46,42 @@
       "frames": 1056000,
       "source": "Sound / original"
     },
+    "fjord_score": {
+      "sha256": "bd01b16cc3e7f151a2d5cb233443dbeeae16e5721396e9aaeac2d69dc74348e7",
+      "hz": 48000,
+      "frames": 7008000,
+      "source": "Sound / original"
+    },
+    "altar_score": {
+      "sha256": "afa8058a4637716d146cbf2fa7a90f39c93386743bcab50ee844344d4ef7167e",
+      "hz": 48000,
+      "frames": 7008000,
+      "source": "Sound / original"
+    },
+    "ferry_score": {
+      "sha256": "bdd07818f99ad93b1056f3f495a905f37f7aaf0440cbdfcbca22bf4cbcb8dfaa",
+      "hz": 48000,
+      "frames": 7008000,
+      "source": "Sound / original"
+    },
+    "capital_score": {
+      "sha256": "42ae4bbc00181523e8ca24ecb3007052e4e7eb925ae6accbdc2caa9c2576cb6e",
+      "hz": 48000,
+      "frames": 7008000,
+      "source": "Sound / original"
+    },
+    "foundry_score": {
+      "sha256": "cd84154ccb1d958b1aef814797d13487c7ebaf27e771afd93b0909994149edbb",
+      "hz": 48000,
+      "frames": 7008000,
+      "source": "Sound / original"
+    },
+    "mirror_score": {
+      "sha256": "b912838ff22fc1361271c8e454fac60a389f42847ff935e9f949e66afc9e98b2",
+      "hz": 48000,
+      "frames": 7008000,
+      "source": "Sound / original"
+    },
     "glass": {
       "sha256": "14f04ee36fca6db26dc005a322258362f546ddc00c79b4e042a9a39b58efb55a",
       "hz": 48000,
@@ -80,6 +116,168 @@
       "sha256": "c33603bf176f5d7f78742bcf8ff159752ad17e184d1eed25db9e7f924fc40ece",
       "hz": 48000,
       "frames": 1440000,
+      "source": "Sound / original"
+    },
+    "troop4": {
+      "sha256": "8ec5b3fdc7545d36e81f6a49d92812008db6d325e59584eb27a5b3d956c2dcb8",
+      "hz": 48000,
+      "frames": 201600,
+      "source": "Sound / original"
+    },
+    "troop5": {
+      "sha256": "7a29f9c92f65dc42b1fa3e8c7e3f44f60cd228c415363376017d304209ff23ca",
+      "hz": 48000,
+      "frames": 225600,
+      "source": "Sound / original"
+    },
+    "troop6": {
+      "sha256": "0ffd88e1d8518dbd7aa88f087e1228df88569fdca8a1ec16dec8b0d8831d2a49",
+      "hz": 48000,
+      "frames": 182400,
+      "source": "Sound / original"
+    },
+    "pair7": {
+      "sha256": "00a8ba49c5884dad7c3da16143fe3f58109da5e75c078ea228e5f668de0656d7",
+      "hz": 48000,
+      "frames": 1440000,
+      "source": "Sound / original"
+    },
+    "troop7": {
+      "sha256": "df220e32b166af9f850889d65e7a62b1b107ebae1693e2a695b721ed14f2749e",
+      "hz": 48000,
+      "frames": 182400,
+      "source": "Sound / original"
+    },
+    "troop8": {
+      "sha256": "165e2c7c61b61dc909a92a66793e0604b1b252b2598c498edaaf0625b5a49a7a",
+      "hz": 48000,
+      "frames": 192000,
+      "source": "Sound / original"
+    },
+    "pair8": {
+      "sha256": "bbaf662b839d99b82e7d7e636a75c0a6825dc3dda424a4d1573df65ed0b38270",
+      "hz": 48000,
+      "frames": 1440000,
+      "source": "Sound / original"
+    },
+    "troop31": {
+      "sha256": "435dbf93d49d7064cca3766e4d2932867cf57b93f6b674cc85511a18c3e2be71",
+      "hz": 48000,
+      "frames": 192000,
+      "source": "Sound / original"
+    },
+    "pair42": {
+      "sha256": "0638068afcb8365e5577b5734bc3f3a7bba29486749710f1c3aa7a76433517a9",
+      "hz": 48000,
+      "frames": 1440000,
+      "source": "Sound / original"
+    },
+    "troop46": {
+      "sha256": "d53e4775b5cb43fa216b2f2a23cbac017a72574c939b77f965e856b526736114",
+      "hz": 48000,
+      "frames": 192000,
+      "source": "Sound / original"
+    },
+    "troop58": {
+      "sha256": "62fec9a29ab6ccb283cab2b71594c662bdf29744add3f727c9384f8003b25b4d",
+      "hz": 48000,
+      "frames": 192000,
+      "source": "Sound / original"
+    },
+    "pair58": {
+      "sha256": "bfa471c40b4b2c5026a2baaf788f366b6f2ab1e8158a44c3c6d3ab56208e3613",
+      "hz": 48000,
+      "frames": 1440000,
+      "source": "Sound / original"
+    },
+    "troop89": {
+      "sha256": "fdc02e12fde29bb42e25b38ce15fef77ae5e7e52562008f47664f43567e5ee3e",
+      "hz": 48000,
+      "frames": 216000,
+      "source": "Sound / original"
+    },
+    "pair138": {
+      "sha256": "53ec456df5a6fb9f6d9117ea29a063953a543784103950b78127e33716e4d816",
+      "hz": 48000,
+      "frames": 1440000,
+      "source": "Sound / original"
+    },
+    "troop140": {
+      "sha256": "2ccc1dbb3331a1578bdeafc0533968c88d4d8e12aca2dbc5d60d7e192bf1432b",
+      "hz": 48000,
+      "frames": 192000,
+      "source": "Sound / original"
+    },
+    "troop141": {
+      "sha256": "0fd927cf48c32132dcdc3c162a9b2e454b72d30ceb192f92fa9bcfef63ead60c",
+      "hz": 48000,
+      "frames": 201600,
+      "source": "Sound / original"
+    },
+    "pair143": {
+      "sha256": "1742e9534169d166d8932fddd21af5c60a3de97db4478d1a30fd1e1f116ac02f",
+      "hz": 48000,
+      "frames": 1440000,
+      "source": "Sound / original"
+    },
+    "troop145": {
+      "sha256": "cec7c2e4cc8030f53100f6b2e895baa06e6b97af917caf0135011c8c42fda589",
+      "hz": 48000,
+      "frames": 216000,
+      "source": "Sound / original"
+    },
+    "pair145": {
+      "sha256": "a191eb94f679fabe2d30d99d0500eb86ec2470d36c6731bbbd1071914008fde8",
+      "hz": 48000,
+      "frames": 1440000,
+      "source": "Sound / original"
+    },
+    "troop146": {
+      "sha256": "5e980405f2b3a926ce97a69e43310fec15682d882036bfdb697f7a66bb02d7aa",
+      "hz": 48000,
+      "frames": 192000,
+      "source": "Sound / original"
+    },
+    "pair146": {
+      "sha256": "e2c3790eeb87f85a31a8cddf3c460f0b40f5dffbcc5a29e505d342a82922cf80",
+      "hz": 48000,
+      "frames": 1440000,
+      "source": "Sound / original"
+    },
+    "troop148": {
+      "sha256": "db2ad0e48e28a477c6d4c4da0417f9588df2fc7010c982839a293c24fb7afeac",
+      "hz": 48000,
+      "frames": 206400,
+      "source": "Sound / original"
+    },
+    "pair148": {
+      "sha256": "b6b5ef3d750b8b0259e90711481c4fce68c64dd50afc55a08aebb5af9a491300",
+      "hz": 48000,
+      "frames": 1440000,
+      "source": "Sound / original"
+    },
+    "troop150": {
+      "sha256": "68eb2e850142cb8d8cb03d95b448cf5130a166bb3563f641c1e6be65545ba385",
+      "hz": 48000,
+      "frames": 192000,
+      "source": "Sound / original"
+    },
+    "pair150": {
+      "sha256": "ac52c300410733bb9928536a2a251bd6859e9b748f6b7c0097d29b59a15b4a9b",
+      "hz": 48000,
+      "frames": 1440000,
+      "source": "Sound / original"
+    },
+    "pair151": {
+      "sha256": "2093dd1a2790ce2bf1a0a78edb993cb121051e5ce396ad8c3a73b74b437ecf4d",
+      "hz": 48000,
+      "frames": 1440000,
+      "source": "Sound / original"
+    },
+    "troop152": {
+      "sha256": "6e5c8224dfc71c1762e322801b01d50823b36a5eff0c3d10785ca832dd2f5d25",
+      "hz": 48000,
+      "frames": 192000,
       "source": "Sound / original"
     },
     "table": {
@@ -147,6 +345,246 @@
     "final": {
       "sha256": "ecd0c982fd01b3350aa6ba0de38b3e56a63be00b2a73265507bd1ac79a7b71be",
       "source": "assets/audio/final.ogg"
+    },
+    "fjord_bed": {
+      "sha256": "101dfd1848d3095627c54776dc4e28b6a3fc6fad9c86141be6beb1421391ae89",
+      "hz": 48000,
+      "frames": 2448000,
+      "source": "Sound / original"
+    },
+    "fjord_spot": {
+      "sha256": "2348e2fd8fea0e6c6f0d648756bf982f2ad7b45da6498edd84d9cc8bf8fcc674",
+      "hz": 48000,
+      "frames": 1296000,
+      "source": "Sound / original"
+    },
+    "kit_frost": {
+      "sha256": "e6017c6a5fa35b43e4543d77f7f97d7add13dafd09956824f055dfe1f0a0bea6",
+      "hz": 48000,
+      "frames": 1056000,
+      "source": "Sound / original"
+    },
+    "altar_bed": {
+      "sha256": "e3360adb7efdf58b4e46192fb3101ed20d236e0fe5fb50f8adb1ff4cbf9bf074",
+      "hz": 48000,
+      "frames": 2448000,
+      "source": "Sound / original"
+    },
+    "altar_spot": {
+      "sha256": "b3024e01d2eaae2d6bbbd6935dbfeb38d17a4c3d0f29a01e15b5982f029ca038",
+      "hz": 48000,
+      "frames": 1296000,
+      "source": "Sound / original"
+    },
+    "kit_embers": {
+      "sha256": "0cf3868c8c4426c3fb85abc9f51833ac18f8546d616ec9163661ae849f9b9147",
+      "hz": 48000,
+      "frames": 1056000,
+      "source": "Sound / original"
+    },
+    "ferry_bed": {
+      "sha256": "04fb3b87a8e758fb0a3bbb12858b3a7525618e60c9410eb01bede192ff4975ee",
+      "hz": 48000,
+      "frames": 2448000,
+      "source": "Sound / original"
+    },
+    "ferry_spot": {
+      "sha256": "b07cd4fa41b2319b2b841c0242443855d6089f0ec51a038baa4bf9c89d8b7b74",
+      "hz": 48000,
+      "frames": 1296000,
+      "source": "Sound / original"
+    },
+    "capital_bed": {
+      "sha256": "1b27625ed66df4ec49bb88d7529fcded886a3454f80ded8f52fe068661d25e29",
+      "hz": 48000,
+      "frames": 2448000,
+      "source": "Sound / original"
+    },
+    "capital_spot": {
+      "sha256": "6744ef22f046bea03e5e27a9ac317bc7b693f7398b513e3925e5b2ff78b6af6b",
+      "hz": 48000,
+      "frames": 1296000,
+      "source": "Sound / original"
+    },
+    "foundry_bed": {
+      "sha256": "fa42f241ed3cec171dd616902fb904e249a3ac73d34bc860378335039975456a",
+      "hz": 48000,
+      "frames": 2448000,
+      "source": "Sound / original"
+    },
+    "foundry_spot": {
+      "sha256": "d02da82deb9972e58497049900618ccbe3938bfc96ac7dfeb8b48e02d79a73f9",
+      "hz": 48000,
+      "frames": 1296000,
+      "source": "Sound / original"
+    },
+    "kit_gear": {
+      "sha256": "25fa50f5d83742d6af6c474cac4af95de408fc66e311f23ad974b7dbc0646530",
+      "hz": 48000,
+      "frames": 1056000,
+      "source": "Sound / original"
+    },
+    "canyon_bed": {
+      "sha256": "7ff2fe148ec6e7f34ff7f316839de56c9021cb9cf2f43b7c21e75bc8ec325795",
+      "hz": 48000,
+      "frames": 2448000,
+      "source": "Sound / original"
+    },
+    "canyon_spot": {
+      "sha256": "e6c894cf2d1423878d8aff6acde013d4b53123ac8fae39278d1cbebcefa5a11a",
+      "hz": 48000,
+      "frames": 1296000,
+      "source": "Sound / original"
+    },
+    "mirror_bed": {
+      "sha256": "e45121988026a83a6f999bc03029a74cf4ffb1fbd1eabc17a1d093b44ae9e35c",
+      "hz": 48000,
+      "frames": 2448000,
+      "source": "Sound / original"
+    },
+    "mirror_spot": {
+      "sha256": "b795312352a47ee112632475446dca26313409d5b3750475866d9e1f3255248b",
+      "hz": 48000,
+      "frames": 1296000,
+      "source": "Sound / original"
+    },
+    "kit_herbs": {
+      "sha256": "570373221f93a06d624300d3f5bb35fab1c80dd96013b9ca6f9c1dd4041f98e2",
+      "hz": 48000,
+      "frames": 1056000,
+      "source": "Sound / original"
+    },
+    "kit_steel": {
+      "sha256": "9bdb51c1b690b1311a88848b9be427e0907814c4348f5ae527221c6db53b2d51",
+      "hz": 48000,
+      "frames": 1056000,
+      "source": "Sound / original"
+    },
+    "kit_cloth": {
+      "sha256": "aa97dd5f27e5a19c92e4f51a34f970fe8cbb67d9f832b2a5a933a81b5bbbe3ee",
+      "hz": 48000,
+      "frames": 1056000,
+      "source": "Sound / original"
+    },
+    "kit_feather": {
+      "sha256": "66cd01fe269c7534a325d0ca53c50b179f2b78a2c0c98b8c59ab7143b739a689",
+      "hz": 48000,
+      "frames": 1056000,
+      "source": "Sound / original"
+    },
+    "kit_hammer": {
+      "sha256": "8c15d063c0323afca1d65c320e3dee5d77c985cf5ebc93d13be1510ce07520af",
+      "hz": 48000,
+      "frames": 1056000,
+      "source": "Sound / original"
+    },
+    "kit_shade": {
+      "sha256": "5f9a8d1fb1f332abc077752a782cf013fccfc1e0a7d94f8210c6eadee8a1be5a",
+      "hz": 48000,
+      "frames": 1056000,
+      "source": "Sound / original"
+    },
+    "kit_rubble": {
+      "sha256": "a2fcf7fdf3b4af79dd7372dfc88ee87b83e421817ef8cccaea85d7b7ab519cd4",
+      "hz": 48000,
+      "frames": 1056000,
+      "source": "Sound / original"
+    },
+    "combat/cast13": {
+      "sha256": "5240864cc4b3ac2b32c1cb2ebf9449710d7648a7139aecefc6ba0c0cd58a89a1",
+      "source": "assets/audio/combat/cast13.ogg"
+    },
+    "combat/cast14": {
+      "sha256": "04812f6b24eed462e225ae5c5b7afc49c8940068839b8ed0ad94900082f40478",
+      "source": "assets/audio/combat/cast14.ogg"
+    },
+    "combat/cast15": {
+      "sha256": "8b2f59f35acb678e9b3eaf9aaf5188af022a3a0840849b9353887770451ed95f",
+      "source": "assets/audio/combat/cast15.ogg"
+    },
+    "combat/cast16": {
+      "sha256": "8812435c8afdadb21b82495ec1801adaef52cfa554aef966aa32514a938539fe",
+      "source": "assets/audio/combat/cast16.ogg"
+    },
+    "combat/cast21": {
+      "sha256": "a72a6102d60f6fadc9d09a6e406a84e2d9d7df2cdbae7cf50a0e219e7aa50421",
+      "source": "assets/audio/combat/cast21.ogg"
+    },
+    "combat/cast22": {
+      "sha256": "9b86d0c8b6356a504332ad3bf5f21c87181cd5c127401b1fbb56b3ab620ed074",
+      "source": "assets/audio/combat/cast22.ogg"
+    },
+    "combat/cast23": {
+      "sha256": "5ecdfcb5ddba4b1e6d7243de7e0bdad7b967f82d0ad7efe409f557421267a850",
+      "source": "assets/audio/combat/cast23.ogg"
+    },
+    "combat/cast24": {
+      "sha256": "3866c2258225e86ba916a24137e1be61271a714cf771029d516db2df551e08de",
+      "source": "assets/audio/combat/cast24.ogg"
+    },
+    "combat/cast41": {
+      "sha256": "c836f3c4bcacca4047b51116709d44aa5cccd7f2550b32d9cf72a091ca9b6693",
+      "source": "assets/audio/combat/cast41.ogg"
+    },
+    "combat/cast43": {
+      "sha256": "80c62fffb3dc4382af1ee4b4b0c83c3249a209dc5a56b0cfa8ca9c77252785b3",
+      "source": "assets/audio/combat/cast43.ogg"
+    },
+    "combat/cast48": {
+      "sha256": "19c5c2284e94515b77ed2265d3bc47f68ddcc2eff05156103b84fa56303ef000",
+      "source": "assets/audio/combat/cast48.ogg"
+    },
+    "combat/cast52": {
+      "sha256": "e346f0d14366aa2532805c9a35e8be23e7bb97eca599e590487fe0b064a95697",
+      "source": "assets/audio/combat/cast52.ogg"
+    },
+    "combat/cast59": {
+      "sha256": "075de151a1cf1d8cc0c248f426d036e0e27fa146d1e251eea4734a6d21e9a670",
+      "source": "assets/audio/combat/cast59.ogg"
+    },
+    "combat/cast64": {
+      "sha256": "b7c10c8f2c9837beea716a933b4a1e93a91b68105f1a7bed64a06d4e98b2643c",
+      "source": "assets/audio/combat/cast64.ogg"
+    },
+    "combat/cast65": {
+      "sha256": "07e3fe53064541fc077582c9b0df678df4874418a0f0c8e49ea6fa7d53814b17",
+      "source": "assets/audio/combat/cast65.ogg"
+    },
+    "combat/cast70": {
+      "sha256": "31bdd1341e7e3bcc5b0b02b4cf3d78552e29a1a625f52e75b1b9e8e8f7673bac",
+      "source": "assets/audio/combat/cast70.ogg"
+    },
+    "combat/cast71": {
+      "sha256": "615ac12ecdec57bff397753e3f36334015d00b8a71777aec73bc92fcde1af4b9",
+      "source": "assets/audio/combat/cast71.ogg"
+    },
+    "combat/cast75": {
+      "sha256": "2458be6d750ea31de407b09a983fbe1090c772b9ae715d91be43a9c6db935f4e",
+      "source": "assets/audio/combat/cast75.ogg"
+    },
+    "combat/cast77": {
+      "sha256": "e73bd22fad06908308121676223453461410261a82bfd625034acba65c1a1c11",
+      "source": "assets/audio/combat/cast77.ogg"
+    },
+    "combat/cast79": {
+      "sha256": "03b401dbec8ce256fc76cfe05946922bf29ba937bd93dae5497f9ebfd42f8810",
+      "source": "assets/audio/combat/cast79.ogg"
+    },
+    "combat/cast85": {
+      "sha256": "b7b22382aa00c8246bd00e636fdb25ecd7547f577b5b70163c5e6adddd109daf",
+      "source": "assets/audio/combat/cast85.ogg"
+    },
+    "combat/cast88": {
+      "sha256": "c91bac13d28a5bf21ee78c0ba2a333348a5de9c245ee89321872248fd3afd5be",
+      "source": "assets/audio/combat/cast88.ogg"
+    },
+    "fatigue": {
+      "sha256": "337206f63f30714b662b06b205792681e09efe091095152196878447bef37057",
+      "source": "assets/audio/fatigue.ogg"
+    },
+    "units/realms": {
+      "sha256": "de71ec1124356e59b70777dc31b675cfdb0f74accdc213a73ba2bef315770f7a",
+      "source": "assets/audio/units/realms.wav"
     }
   },
   "outputs": {
@@ -176,11 +614,97 @@
     "covenant": {
       "file": "assets/audio/grove/covenant.ogg",
       "sources": [
-        "hall"
+        "hall",
+        "brook_bow",
+        "brook_harp",
+        "brook_pizz",
+        "brook_wind",
+        "pulse"
       ],
-      "frames": 6061440,
+      "frames": 5929412,
       "hz": 48000,
-      "lufs": -18.86
+      "lufs": -18.94
+    },
+    "fjord_score": {
+      "file": "assets/audio/realms/fjord_score.ogg",
+      "sources": [
+        "fjord_score",
+        "brook_bow",
+        "brook_harp",
+        "brook_pizz",
+        "brook_wind"
+      ],
+      "frames": 6720000,
+      "hz": 48000,
+      "lufs": -18.93
+    },
+    "altar_score": {
+      "file": "assets/audio/realms/altar_score.ogg",
+      "sources": [
+        "altar_score",
+        "brook_bow",
+        "brook_harp",
+        "brook_pizz",
+        "brook_wind",
+        "pulse"
+      ],
+      "frames": 6400000,
+      "hz": 48000,
+      "lufs": -18.93
+    },
+    "ferry_score": {
+      "file": "assets/audio/realms/ferry_score.ogg",
+      "sources": [
+        "ferry_score",
+        "brook_bow",
+        "brook_harp",
+        "brook_pizz",
+        "brook_wind"
+      ],
+      "frames": 6861176,
+      "hz": 48000,
+      "lufs": -18.98
+    },
+    "capital_score": {
+      "file": "assets/audio/realms/capital_score.ogg",
+      "sources": [
+        "capital_score",
+        "brook_bow",
+        "brook_harp",
+        "brook_pizz",
+        "brook_wind",
+        "pulse"
+      ],
+      "frames": 6768000,
+      "hz": 48000,
+      "lufs": -18.92
+    },
+    "foundry_score": {
+      "file": "assets/audio/realms/foundry_score.ogg",
+      "sources": [
+        "foundry_score",
+        "brook_bow",
+        "brook_harp",
+        "brook_pizz",
+        "brook_wind",
+        "pulse"
+      ],
+      "frames": 6857143,
+      "hz": 48000,
+      "lufs": -18.95
+    },
+    "mirror_score": {
+      "file": "assets/audio/realms/mirror_score.ogg",
+      "sources": [
+        "mirror_score",
+        "brook_bow",
+        "brook_harp",
+        "brook_pizz",
+        "brook_wind"
+      ],
+      "frames": 6624000,
+      "hz": 48000,
+      "lufs": -19.09
     },
     "return": {
       "file": "assets/audio/grove/return.ogg",
@@ -257,13 +781,509 @@
       "hz": 24000,
       "lufs": -17.73
     },
+    "4_in": {
+      "file": "assets/audio/troops/4_in.ogg",
+      "sources": [
+        "troop4"
+      ],
+      "frames": 26640,
+      "hz": 24000,
+      "lufs": -17.93
+    },
+    "4_out": {
+      "file": "assets/audio/troops/4_out.ogg",
+      "sources": [
+        "troop4"
+      ],
+      "frames": 24336,
+      "hz": 24000,
+      "lufs": -17.9
+    },
+    "5_in": {
+      "file": "assets/audio/troops/5_in.ogg",
+      "sources": [
+        "troop5"
+      ],
+      "frames": 47136,
+      "hz": 24000,
+      "lufs": -17.86
+    },
+    "5_out": {
+      "file": "assets/audio/troops/5_out.ogg",
+      "sources": [
+        "troop5"
+      ],
+      "frames": 30336,
+      "hz": 24000,
+      "lufs": -17.81
+    },
+    "6_in": {
+      "file": "assets/audio/troops/6_in.ogg",
+      "sources": [
+        "troop6"
+      ],
+      "frames": 21696,
+      "hz": 24000,
+      "lufs": -17.83
+    },
+    "6_out": {
+      "file": "assets/audio/troops/6_out.ogg",
+      "sources": [
+        "troop6"
+      ],
+      "frames": 29472,
+      "hz": 24000,
+      "lufs": -17.92
+    },
+    "7_in": {
+      "file": "assets/audio/troops/7_in.ogg",
+      "sources": [
+        "pair7"
+      ],
+      "frames": 35880,
+      "hz": 24000,
+      "lufs": -17.84
+    },
+    "7_out": {
+      "file": "assets/audio/troops/7_out.ogg",
+      "sources": [
+        "troop7"
+      ],
+      "frames": 38184,
+      "hz": 24000,
+      "lufs": -17.84
+    },
+    "8_in": {
+      "file": "assets/audio/troops/8_in.ogg",
+      "sources": [
+        "troop8"
+      ],
+      "frames": 34584,
+      "hz": 24000,
+      "lufs": -17.81
+    },
+    "8_out": {
+      "file": "assets/audio/troops/8_out.ogg",
+      "sources": [
+        "troop8",
+        "pair8"
+      ],
+      "frames": 44040,
+      "hz": 24000,
+      "lufs": -17.84
+    },
+    "31_in": {
+      "file": "assets/audio/troops/31_in.ogg",
+      "sources": [
+        "troop31"
+      ],
+      "frames": 37181,
+      "hz": 24000,
+      "lufs": -17.81
+    },
+    "31_out": {
+      "file": "assets/audio/troops/31_out.ogg",
+      "sources": [
+        "troop31"
+      ],
+      "frames": 36409,
+      "hz": 24000,
+      "lufs": -17.84
+    },
+    "42_in": {
+      "file": "assets/audio/troops/42_in.ogg",
+      "sources": [
+        "pair42"
+      ],
+      "frames": 43224,
+      "hz": 24000,
+      "lufs": -17.98
+    },
+    "42_out": {
+      "file": "assets/audio/troops/42_out.ogg",
+      "sources": [
+        "pair42"
+      ],
+      "frames": 39144,
+      "hz": 24000,
+      "lufs": -18.32
+    },
+    "46_in": {
+      "file": "assets/audio/troops/46_in.ogg",
+      "sources": [
+        "troop46"
+      ],
+      "frames": 42434,
+      "hz": 24000,
+      "lufs": -17.83
+    },
+    "46_out": {
+      "file": "assets/audio/troops/46_out.ogg",
+      "sources": [
+        "troop46"
+      ],
+      "frames": 20053,
+      "hz": 24000,
+      "lufs": -17.22
+    },
+    "58_in": {
+      "file": "assets/audio/troops/58_in.ogg",
+      "sources": [
+        "troop58"
+      ],
+      "frames": 30672,
+      "hz": 24000,
+      "lufs": -17.78
+    },
+    "58_out": {
+      "file": "assets/audio/troops/58_out.ogg",
+      "sources": [
+        "pair58",
+        "troop58"
+      ],
+      "frames": 32064,
+      "hz": 24000,
+      "lufs": -17.87
+    },
+    "89_in": {
+      "file": "assets/audio/troops/89_in.ogg",
+      "sources": [
+        "troop89"
+      ],
+      "frames": 45288,
+      "hz": 24000,
+      "lufs": -17.87
+    },
+    "138_in": {
+      "file": "assets/audio/troops/138_in.ogg",
+      "sources": [
+        "pair138"
+      ],
+      "frames": 41784,
+      "hz": 24000,
+      "lufs": -17.91
+    },
+    "138_out": {
+      "file": "assets/audio/troops/138_out.ogg",
+      "sources": [
+        "pair138"
+      ],
+      "frames": 41808,
+      "hz": 24000,
+      "lufs": -18.95
+    },
+    "140_in": {
+      "file": "assets/audio/troops/140_in.ogg",
+      "sources": [
+        "troop140"
+      ],
+      "frames": 37104,
+      "hz": 24000,
+      "lufs": -17.83
+    },
+    "140_out": {
+      "file": "assets/audio/troops/140_out.ogg",
+      "sources": [
+        "troop140"
+      ],
+      "frames": 29880,
+      "hz": 24000,
+      "lufs": -17.78
+    },
+    "141_in": {
+      "file": "assets/audio/troops/141_in.ogg",
+      "sources": [
+        "troop141"
+      ],
+      "frames": 39000,
+      "hz": 24000,
+      "lufs": -17.86
+    },
+    "141_out": {
+      "file": "assets/audio/troops/141_out.ogg",
+      "sources": [
+        "troop141"
+      ],
+      "frames": 37248,
+      "hz": 24000,
+      "lufs": -17.84
+    },
+    "143_in": {
+      "file": "assets/audio/troops/143_in.ogg",
+      "sources": [
+        "pair143"
+      ],
+      "frames": 42408,
+      "hz": 24000,
+      "lufs": -17.79
+    },
+    "143_out": {
+      "file": "assets/audio/troops/143_out.ogg",
+      "sources": [
+        "pair143"
+      ],
+      "frames": 29407,
+      "hz": 24000,
+      "lufs": -17.84
+    },
+    "145_in": {
+      "file": "assets/audio/troops/145_in.ogg",
+      "sources": [
+        "troop145"
+      ],
+      "frames": 37968,
+      "hz": 24000,
+      "lufs": -17.85
+    },
+    "145_out": {
+      "file": "assets/audio/troops/145_out.ogg",
+      "sources": [
+        "pair145"
+      ],
+      "frames": 42384,
+      "hz": 24000,
+      "lufs": -17.86
+    },
+    "146_in": {
+      "file": "assets/audio/troops/146_in.ogg",
+      "sources": [
+        "troop146",
+        "pair146"
+      ],
+      "frames": 37104,
+      "hz": 24000,
+      "lufs": -17.81
+    },
+    "146_out": {
+      "file": "assets/audio/troops/146_out.ogg",
+      "sources": [
+        "troop146",
+        "pair146"
+      ],
+      "frames": 36912,
+      "hz": 24000,
+      "lufs": -17.83
+    },
+    "148_in": {
+      "file": "assets/audio/troops/148_in.ogg",
+      "sources": [
+        "troop148",
+        "pair148"
+      ],
+      "frames": 46104,
+      "hz": 24000,
+      "lufs": -17.83
+    },
+    "148_out": {
+      "file": "assets/audio/troops/148_out.ogg",
+      "sources": [
+        "pair148"
+      ],
+      "frames": 36216,
+      "hz": 24000,
+      "lufs": -17.82
+    },
+    "150_in": {
+      "file": "assets/audio/troops/150_in.ogg",
+      "sources": [
+        "troop150"
+      ],
+      "frames": 33096,
+      "hz": 24000,
+      "lufs": -17.83
+    },
+    "150_out": {
+      "file": "assets/audio/troops/150_out.ogg",
+      "sources": [
+        "pair150"
+      ],
+      "frames": 38184,
+      "hz": 24000,
+      "lufs": -17.8
+    },
+    "151_in": {
+      "file": "assets/audio/troops/151_in.ogg",
+      "sources": [
+        "pair151"
+      ],
+      "frames": 41352,
+      "hz": 24000,
+      "lufs": -17.83
+    },
+    "151_out": {
+      "file": "assets/audio/troops/151_out.ogg",
+      "sources": [
+        "pair151"
+      ],
+      "frames": 38616,
+      "hz": 24000,
+      "lufs": -17.89
+    },
+    "152_in": {
+      "file": "assets/audio/troops/152_in.ogg",
+      "sources": [
+        "troop152"
+      ],
+      "frames": 36902,
+      "hz": 24000,
+      "lufs": -17.9
+    },
+    "152_out": {
+      "file": "assets/audio/troops/152_out.ogg",
+      "sources": [
+        "troop152"
+      ],
+      "frames": 36928,
+      "hz": 24000,
+      "lufs": -18.31
+    },
+    "fjord_air": {
+      "file": "assets/audio/realms/fjord_air.ogg",
+      "sources": [
+        "fjord_bed"
+      ],
+      "frames": 1113920,
+      "hz": 32000,
+      "lufs": -25.96
+    },
+    "fjord_near": {
+      "file": "assets/audio/realms/fjord_near.ogg",
+      "sources": [
+        "fjord_spot",
+        "kit_frost",
+        "fjord_bed"
+      ],
+      "frames": 768320,
+      "hz": 32000,
+      "lufs": -26.6
+    },
+    "altar_air": {
+      "file": "assets/audio/realms/altar_air.ogg",
+      "sources": [
+        "altar_bed"
+      ],
+      "frames": 1425600,
+      "hz": 32000,
+      "lufs": -27.15
+    },
+    "altar_near": {
+      "file": "assets/audio/realms/altar_near.ogg",
+      "sources": [
+        "altar_spot",
+        "kit_embers",
+        "altar_bed"
+      ],
+      "frames": 765440,
+      "hz": 32000,
+      "lufs": -26.34
+    },
+    "ferry_air": {
+      "file": "assets/audio/realms/ferry_air.ogg",
+      "sources": [
+        "ferry_bed"
+      ],
+      "frames": 1084480,
+      "hz": 32000,
+      "lufs": -25.99
+    },
+    "ferry_near": {
+      "file": "assets/audio/realms/ferry_near.ogg",
+      "sources": [
+        "ferry_spot",
+        "weir",
+        "ferry_bed"
+      ],
+      "frames": 762560,
+      "hz": 32000,
+      "lufs": -26.4
+    },
+    "capital_air": {
+      "file": "assets/audio/realms/capital_air.ogg",
+      "sources": [
+        "capital_bed"
+      ],
+      "frames": 1485760,
+      "hz": 32000,
+      "lufs": -26.02
+    },
+    "capital_near": {
+      "file": "assets/audio/realms/capital_near.ogg",
+      "sources": [
+        "capital_spot",
+        "glass",
+        "capital_bed"
+      ],
+      "frames": 759680,
+      "hz": 32000,
+      "lufs": -26.3
+    },
+    "foundry_air": {
+      "file": "assets/audio/realms/foundry_air.ogg",
+      "sources": [
+        "foundry_bed"
+      ],
+      "frames": 1304640,
+      "hz": 32000,
+      "lufs": -25.97
+    },
+    "foundry_near": {
+      "file": "assets/audio/realms/foundry_near.ogg",
+      "sources": [
+        "foundry_spot",
+        "kit_gear",
+        "foundry_bed"
+      ],
+      "frames": 756800,
+      "hz": 32000,
+      "lufs": -26.33
+    },
+    "canyon_air": {
+      "file": "assets/audio/realms/canyon_air.ogg",
+      "sources": [
+        "canyon_bed"
+      ],
+      "frames": 1497920,
+      "hz": 32000,
+      "lufs": -25.93
+    },
+    "canyon_near": {
+      "file": "assets/audio/realms/canyon_near.ogg",
+      "sources": [
+        "canyon_spot",
+        "pulse",
+        "canyon_bed"
+      ],
+      "frames": 753920,
+      "hz": 32000,
+      "lufs": -27.26
+    },
+    "mirror_air": {
+      "file": "assets/audio/realms/mirror_air.ogg",
+      "sources": [
+        "mirror_bed"
+      ],
+      "frames": 1076800,
+      "hz": 32000,
+      "lufs": -26.06
+    },
+    "mirror_near": {
+      "file": "assets/audio/realms/mirror_near.ogg",
+      "sources": [
+        "mirror_spot",
+        "kit_herbs",
+        "mirror_bed"
+      ],
+      "frames": 751040,
+      "hz": 32000,
+      "lufs": -26.22
+    },
     "gestures": {
       "file": "assets/audio/grove/gestures.wav",
       "hz": 32000,
-      "frames": 1234263,
-      "count": 58,
+      "frames": 6210472,
+      "count": 294,
       "mapping": "src/app/audio/takes.gd",
-      "layers": "tools/audio/produce.py#gestures"
+      "layers": "produce.py#gestures, realms.py#export, cues.py#make"
     }
   }
 }

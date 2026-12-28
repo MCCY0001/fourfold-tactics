@@ -358,7 +358,7 @@ func update_ground(delta):
 var closing = false
 
 
-func finish():
+func finish(exit_code=0):
 	if closing:
 		return
 	closing = true
@@ -369,7 +369,7 @@ func finish():
 		var drain_until = Time.get_ticks_msec() + 260
 		while Time.get_ticks_msec() < drain_until:
 			await get_tree().process_frame
-	get_tree().quit()
+	get_tree().quit(exit_code)
 
 
 # Use the battle camera and its actual light/material variants on first load.
@@ -1976,8 +1976,6 @@ func _input(e):
 		down = pos
 		if chosen < 0:
 			sound.fx("refuse")
-		elif not sound.in_forest:
-			sound.fx("card")
 		return
 	var z = action_cell(pos)
 	if casting != "":
@@ -2173,21 +2171,16 @@ var last_chime = -10.
 
 
 func realm_chime():
-	# An already occupied tile can fire as the new layout appears.
+	# Published layout and real effects use separate cooldowns. The new
+	# tiles may already have occupants when the ribbon is displayed.
 	if tick-last_chime < .32: return
 	last_chime=tick
-	if sound.in_forest:
-		sound.fx("overgrow",-1.)
-	else:
-		sound.unit(scenery,"realm",-5.)
+	sound.region_cue("rise")
 
 
 func realm_effect(kind, z, dest = -1):
 	rim.props.trigger(kind,z,tick,dest)
-	if kind=="grass":
-		sound.fx("grass",-4.,1.,z)
-	else:
-		realm_chime()
+	sound.region_cue(kind,z)
 
 
 func cue(task):
@@ -2199,7 +2192,12 @@ func cue(task):
 			var body = bodies[e.move.id]
 			body.position = point(z)
 			body.visible = not e.move.hidden
-		if e.kind != "":
+		if e.get("move",{}).get("silent",false):
+			return
+		if e.has("move") and e.kind=="mirror":
+			rim.props.trigger(e.kind,z,tick,e.dest)
+			sound.region_cue("arrival",z)
+		elif e.kind != "":
 			realm_effect(e.kind,z,e.dest)
 		return
 	if e.t == "silent_cast":
@@ -2218,6 +2216,17 @@ func cue(task):
 		realm_effect("fire",z)
 	elif e.get("source") == "魂火":
 		realm_effect("soul",z)
+	if e.t == "status_audio":
+		var unit=g.units.get(z)
+		if unit and unit.id==e.id and not g.hidden_at(z,0):
+			sound.fx(e.key,-3.,1.,z)
+		return
+	if e.t == "travel_audio":
+		sound.region_cue("arrival",z)
+		return
+	if e.t == "motion_audio":
+		sound.fx(e.key,-4.,1.,z)
+		return
 	if e.t == "defence_audio":
 		sound.fx(e.key,0.,1.,z)
 		return
@@ -2226,6 +2235,8 @@ func cue(task):
 			realm_effect("flag",z)
 		if e.amount:
 			sound.fx("armour",-1.,1.,z)
+			if e.amount==e.before:
+				sound.fx("armour_crack",-8.,1.,z)
 			hud.armour_change(e)
 			burst(p+Vector3.UP*.47,"91dfff",6)
 		return
@@ -2280,6 +2291,8 @@ func cue(task):
 		burst(p + Vector3.UP * .35, cl, 6)
 		return
 	impact.contact(self, task)
+	if not e.dead and e.unit.k!=12 and e.get("source","")!="疲劳":
+		sound.material(e.unit.k,"hurt",z)
 	if task.has("shake") and impact.strength(e)>0. and not (e.dead and e.unit.k==12):
 		sound.fx("heavy",-1.,1.,z)
 	if e.get("source") == "疲劳":
@@ -2402,7 +2415,7 @@ func play_events(t, attacker, rate, skip = 0):
 			continue
 		match e.t:
 			"crystal":
-				sound.fx("charge" if sound.in_forest else "turn", -3., 1.21)
+				sound.fx("charge", -3.)
 				burst(point(e.z) + Vector3.UP * .86, "ffd65d", 13)
 			"swing":
 				var swing = prepare_strike(e, attacker, rate)
@@ -2432,9 +2445,9 @@ func play_events(t, attacker, rate, skip = 0):
 				var mover = bodies.get(e.id)
 				if mover == null:
 					continue
-				if mover.get_meta("card") in DB.ARMY:
-					queue_cue({"t":"unit_audio","k":mover.get_meta("card"),"action":"move","gain":-7.,"z":dest},start_at)
 				if e.get("blink",false): teleport = 71
+				if mover.get_meta("card") in DB.ARMY and teleport not in SpellFX.TELEPORT and t in ["walk","step"]:
+					queue_cue({"t":"unit_audio","k":mover.get_meta("card"),"action":"move","gain":-7.,"z":dest},start_at)
 				if teleport in SpellFX.TELEPORT:
 					hit_at = SpellFX.duration(teleport) * rate
 					SpellFX.transit(self, teleport, mover, dest, hit_at)
@@ -2443,7 +2456,8 @@ func play_events(t, attacker, rate, skip = 0):
 					wait = maxf(wait, hit_at + .24 * rate)
 					teleport = -1
 				else:
-					sound.fx("place", -9., 1.34)
+					if mover.get_meta("card")==12 and t in ["walk","step"]:
+						sound.fx("place",-9.,1.34,dest)
 					var fly = mover.get_meta("card") in Game.FLY
 					var mesh = mover.get_child(0).get_child(0)
 					# A bonus step emits a walk event. A summoned phantom doesn't.
@@ -2468,13 +2482,17 @@ func play_events(t, attacker, rate, skip = 0):
 						mesh.position.y = 0.
 					wait = maxf(wait, start_at + length + .012 * rate)
 					hit_at = start_at + itinerary.get("arrival", length)
+					if forced:
+						queue_cue({"t":"motion_audio","key":"repel","z":e.origin},start_at)
+						queue_cue({"t":"motion_audio","key":"land","z":dest},hit_at)
 				var kind = ""
 				if e.id in g.realm.halted and dest in g.realm.cells:
 					kind = "ice"
 				if t == "travel":
 					var effect = "mirror" if e.get("blink",false) else "rail"
 					queue_cue({"t":"arrival","kind":effect,"z":e.origin,"dest":dest},start_at)
-					if effect == "mirror": kind = effect
+					if effect=="mirror": kind=effect
+					else: queue_cue({"t":"travel_audio","z":dest},hit_at)
 				if e.origin in g.grass:
 					queue_cue({"t":"arrival","kind":"grass","z":e.origin,"dest":dest},start_at)
 				if dest in g.grass:

@@ -37,6 +37,12 @@ func build(key):
 			return pair
 		if base:
 			return base
+	# Canyon keeps the original project cue exclusively. Any damaged or
+	# missing regional resource also falls back to the local release track.
+	elif key in Catalog.MAPS and key!="canyon":
+		var score=Catalog.looped(Catalog.REGIONS+key+"_score.ogg")
+		if score:
+			return score
 	return Catalog.looped(Catalog.ROOT+"duel.ogg")
 
 
@@ -60,6 +66,16 @@ func to(s, key):
 		age = 0.
 	if decks.has(key):
 		return
+	# Only the outgoing layer and the new deck can be alive, even on a
+	# sequence of faster-than-crossfade scene transitions.
+	if decks.size()>1:
+		var loudest=decks.keys()[0]
+		for old in decks:
+			if decks[old].fade>decks[loudest].fade:
+				loudest=old
+		for old in decks.keys():
+			if old!=loudest:
+				retire(old)
 	var track = build(key)
 	if not track:
 		return
@@ -119,11 +135,13 @@ func update(s, dt, duck_gain, modal):
 	var target = .51
 	var beat = 0.
 	if current == "hall":
-		if game.book or game.hud.section in ["decks","editor"] or game.story_view.panel!="":
+		if game.book or game.hud.section in ["decks","editor","cards","library","archive"] or game.story_view.panel!="":
 			target = .34
 		elif game.hud.section == "heroes":
 			target = .56
-	elif current == "forest":
+		elif game.hud.section=="setup":
+			target = .55 if game.strategy==game.Campaign.FESTIVAL else .39
+	elif current in Catalog.MAPS:
 		if game.intro.active and game.intro.age<0.:
 			phase = "sweep"
 		elif game.intro.active or not game.story_view.panel.is_empty():
@@ -138,7 +156,16 @@ func update(s, dt, duck_gain, modal):
 		target = {"sweep":.21,"versus":.35,"opening":.41,"middle":.45,"tension":.49}.get(phase,.4)
 		# Pizzicato and harp already carry the meter in the base.
 		# Ride the written accents into the mix over approximately one bar.
-		beat = {"opening":.23,"middle":.56,"tension":.92}.get(phase,0.)
+		if current=="forest":
+			beat = {"opening":.23,"middle":.56,"tension":.92}.get(phase,0.)
+		if current=="canyon":
+			target*=1.14
+		if game.strategy==game.Campaign.PUZZLE:
+			target*=.86
+		elif game.strategy==game.Campaign.STORY:
+			target*=.89 if game.story_view.panel!="" else 1.
+		elif game.strategy==game.Campaign.FESTIVAL and phase=="versus":
+			target*=1.09
 	if modal:
 		target *= .68
 	level = move_toward(level,target,dt*.29)

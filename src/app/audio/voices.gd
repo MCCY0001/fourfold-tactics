@@ -88,8 +88,6 @@ func notice(s, key, side, delay, hand_size):
 
 
 func soldier(s, k, fallen, id):
-	if k in [55,93] and not s.in_forest:
-		return
 	if blocked(s) or k not in Lines.LINES or s.modal():
 		return
 	var g = s.get_parent()
