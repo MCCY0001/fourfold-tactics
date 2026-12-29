@@ -281,8 +281,8 @@ func modes():
 	m.strategy = m.Campaign.STORY
 	m.stage = 2
 	m.start(412)
-	check(g.terrain == 0 and g.objective.marks == [42] and m.rim.covenant.kind == "escort", "escort")
-	check(g.units[38].k == 91 and g.units[38].armor == 6 and g.free_cell(42), "cart and destination")
+	check(g.terrain == 0 and g.objective.marks == [31] and m.rim.covenant.kind == "escort", "escort")
+	check(g.units[38].k == 91 and g.units[38].armor == 4 and g.free_cell(42), "cart and destination")
 	m.strategy = m.Campaign.PUZZLE
 	m.start(412)
 	check(g.terrain == 0 and g.objective.rule == "riddle" and g.heroes[0].z == 37, "riddle")

@@ -320,6 +320,11 @@ func finish_fatigue(s):
 	last = "牌库耗尽 · 疲劳伤害 " + str(amount)
 
 
+# An expedition can be lost even when the opposing hero was the casualty.
+func fallen_hero():
+	return heroes[1] if heroes[1].hp <= 0 else heroes[0]
+
+
 func action_cap(u):
 	return clampi(players[u.s].round, 1, C[12].ap) if u.k == 12 else C[u.k].ap
 
@@ -769,7 +774,10 @@ func hit(z, dmg, pure = false, source = "", source_card = -1):
 	if v.hp <= 0:
 		units.erase(z)
 		if v.k == 12:
-			winner = 1 - v.s
+			if objective != null:
+				objective.hero_fell(self, v.s)
+			if winner < 0:
+				winner = 1 - v.s
 		if source != "消散":
 			unit_destroyed.emit(v)
 			on_destroyed(v)
@@ -877,6 +885,8 @@ func resolve_skill(z):
 			if units[z].mark >= turn:
 				area[z] += 2
 				units[z].mark = -1
+				if objective != null:
+					objective.spend_mark(self)
 			# Resolve collateral targets of the same breath before the final hero hit.
 			if z == heroes[1 - side].z:
 				for n in area:
@@ -1412,6 +1422,8 @@ func class_magic(k, z, plus, choice):
 		57:
 			var marked = u.mark >= turn
 			u.mark = -1 if marked else turn + 2
+			if marked and objective != null:
+				objective.spend_mark(self)
 			hit(z, 4 if marked else 2)
 			offer_skate(heroes[s])
 		59:
@@ -1660,6 +1672,8 @@ func fight(u, v, plus, choice = -1):
 	var hp = v.hp
 	u.rage = 0
 	v.mark = -1
+	if marked and objective != null:
+		objective.spend_mark(self)
 	for n in hits:
 		if winner >= 0:
 			return
@@ -2495,7 +2509,7 @@ func expansion_entry(u, choice):
 
 func on_destroyed(v):
 	if objective != null:
-		objective.targets.erase(v.id)
+		objective.destroyed(self, v)
 	if v.k==149 and free_cell(v.z) and v.z not in traps:
 		traps[v.z] = {"s":v.s,"k":14}
 	if v.k==125:

@@ -231,7 +231,7 @@ func check_goals():
 	var game = preload("res://src/core/battle.gd").new()
 	var view = preload("res://src/ui/campaign_view.gd")
 	var outcome = preload("res://src/ui/outcome.gd")
-	var label = ["盾兵","鼓印","粮车","门廊","左侧筑墙","能量","一人一影","麦壳"]
+	var label = ["盾兵","鼓印","粮车","门廊","回风","能量","一人一影","麦壳"]
 	for stage in C.PAGES.size():
 		var page = C.PAGES[stage]
 		check(game.reset(page.decks[0],page.decks[1],778,1,page.realm,[],false,page.cast,[],0,true),"objective setup")
@@ -239,48 +239,34 @@ func check_goals():
 		check(game.confirm_opening([]),"deal for "+page.title)
 		var o = game.objective
 		var text = view.goal_label(game)
-		check(label[stage] in text,"goal on board "+text)
-		if o.rule=="gale":
-			continue  # Ends by hero defeat.
-		if o.rule=="muster":
-			game.spawn(4,0,o.marks[0])
-			o.observe(game)
-			check("1 / 2" in view.goal_label(game),"single drum")
-			game.spawn(4,0,o.marks[0])
-			o.observe(game)
-		elif o.rule=="guard":
-			for i in o.limit*2:
-				check(game.act("end"),"defend the guard")
-		elif o.rule=="escort":
-			check(game.act("walk",38,40) and game.act("end") and game.act("end") and game.act("walk",40,42),"escort to marker")
-		elif o.rule=="breach":
-			for z in o.POST:
-				game.hit(z,7)
-			o.observe(game)
-		elif o.rule=="beacon":
-			for z in [38,29,39,31]:
-				check(game.act("walk",game.heroes[0].z,z) and game.act("end"),"keep energy for light")
-				if game.winner<0: check(game.act("end"),"next beacon")
-		elif o.rule=="mirror":
-			for z in [38,30]:
-				check(game.act("walk",game.heroes[0].z,z) and game.act("end") and game.act("end"),"approach mirror")
-			check(game.act("walk",30,31) and game.act("skill",-1,49),"cross between mirrors")
-		elif o.rule=="return":
-			game.players[0].hand = [22,22]
-			game.players[0].energy = 4
-			game.heroes[0].ap = 2
-			check(game.act("walk",37,39) and game.act("card",0,41),"collect husk")
-			check(game.winner<0 and "回渡口" in view.goal_label(game),"return leg, not done")
-			check(game.act("end") and game.act("end") and game.act("card",0,39) and game.act("walk",39,37),"back to shore")
+		check(label[stage] in text and str(page.limit)+"轮" in text,"goal on board "+text)
+		check(h.bold.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,18 if text.length()>15 else 20).x<=278,"goal fits "+text)
+		match o.rule:
+			"muster":
+				game.hit(51,20,true)
+				game.spawn(133,0,51)
+				check("1/2" in view.goal_label(game),"one distant orc")
+			"guard","escort","beacon","gale":
+				o.points[0] = 1
+				check("1/" in view.goal_label(game),"partial progress "+o.rule)
+			"breach":
+				check(game.act("card",1,46,true) and "已付" in view.goal_label(game),"blood payment")
+			"mirror":
+				o.first_mirror=0
+				check("下镜" in view.goal_label(game),"orientation matters")
+			"return":
+				o.marks=[37]
+				check("两魂回渡口" in view.goal_label(game),"two spirits required")
+		game.hit(game.heroes[1].z,80,true)
 		var reason = outcome.result_reason({"strategy":C.STORY,"g":game})
-		check(game.winner==0 and ("航灯" if o.rule=="beacon" else label[stage]) in reason,"achieved "+reason)
+		check(game.winner==1 and "战约中断" in reason,"enemy hero must survive")
 
 
 func check_timeouts():
 	var game = preload("res://src/core/battle.gd").new()
 	var outcome = preload("res://src/ui/outcome.gd")
-	var expected = {1:"0 / 2 处鼓印",2:"粮车未到",3:"0 / 2 道门廊",5:"0 / 3 盏航灯",6:"都未点亮",7:"尚未取回麦壳"}
-	for stage in expected:
+	var expected = ["结阵守住 0 / 3","0 / 2 处鼓印","消耗标记 0 / 2","0 / 2 道门廊","回风 0 / 2 次","0 / 3 盏航灯","未同时照见","未携幻魂取回麦壳"]
+	for stage in expected.size():
 		var page = C.PAGES[stage]
 		var state = {"stage":stage,"strategy":C.STORY,"profile":m.profile,"g":game}
 		check(game.reset(page.decks[0],page.decks[1],11,1,page.realm,[],false,page.cast),"deadline setup")
@@ -294,12 +280,13 @@ func check_timeouts():
 		check(page.title in m.journey.result_progress(state),"actual chapter, not instruction")
 		if o.rule=="return":
 			o.marks=[37]
-			check("未回到渡口" in outcome.result_reason(state),"return trip")
+			check("未带两魂" in outcome.result_reason(state),"return trip")
 		if o.rule=="mirror":
-			o.points=[1,0]
-			check("缺少残影" in outcome.result_reason(state),"missing shadow")
-			o.points=[0,1]
-			check("缺少英雄" in outcome.result_reason(state),"missing unit")
+			o.first_mirror=1
+			check("尚未换边" in outcome.result_reason(state),"missing reversal")
+		if o.rule=="escort":
+			o.points[0]=2
+			check("粮车未到" in outcome.result_reason(state),"missing cart arrival")
 
 
 func check_examples():

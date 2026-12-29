@@ -44,12 +44,12 @@ func open_duel(m):
 	if m.strategy == C.STORY:
 		var page = chapter(m)
 		title = page.title
-		goal = page.goal
+		goal = page.goal + "   ·   双方英雄须存活"
 		lines = page.lines
 	elif m.strategy == C.PUZZLE:
 		title = chapter(m).title
-		goal = "在本次行动内击败对手"
-		lines = C.RIDDLE_LINES[m.stage]
+		goal = chapter(m).get("goal","在本次行动内击败对手")
+		lines = chapter(m).lines
 	elif m.strategy == C.FESTIVAL:
 		var b = m.g.heroes[1].race
 		var part = C.ROUNDS[m.stage]
@@ -84,8 +84,8 @@ func objective(m):
 		title = page.title
 		goal = page.get("goal","在本次行动结束前击败对方英雄")
 		detail = page.get("detail",page.get("hint",""))
-		if m.strategy == C.STORY and o.rule != "gale":
-			detail += "  先击败对方英雄也能获胜。"
+		if m.strategy == C.STORY:
+			goal += "   ·   双方英雄须存活"
 	show_panel(m,"goal")
 
 

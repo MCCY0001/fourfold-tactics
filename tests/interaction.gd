@@ -106,8 +106,12 @@ func finish_for_ui():
 	# Confirm the result state explicitly before inspecting rematch controls.
 	var g = m.g
 	var target = g.heroes[1]
-	g.hit(target.z,target.hp+2,true)
-	expect(g.winner==0 and target.hp==-2,"hero overkill reached victory")
+	if m.strategy==m.Campaign.STORY:
+		g.objective.conclude(g,0,"达成目标")
+		expect(g.winner==0 and target.hp>0,"expedition ends with both heroes alive")
+	else:
+		g.hit(target.z,target.hp+2,true)
+		expect(g.winner==0 and target.hp==-2,"hero overkill reached victory")
 	m.hud.queue_redraw()
 	await process_frame
 

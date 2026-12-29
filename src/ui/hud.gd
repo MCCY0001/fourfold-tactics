@@ -1035,7 +1035,7 @@ func grid():
 		draw_rect(Rect2(pos, Vector2.ONE * (5. - 6. * t)), Color(effect[4], 1. - 1.9 * t))
 	if m.impact.final_at >= 0. and m.tick >= m.impact.final_at:
 		# Show the fatal hit on the same clock as the start of the fall.
-		var fallen = g.heroes[1-g.winner]
+		var fallen = g.fallen_hero()
 		if fallen.id in vitals and m.tick-vitals[fallen.id].born<.46:
 			unit_badges(fallen,true)
 			draw_floats()

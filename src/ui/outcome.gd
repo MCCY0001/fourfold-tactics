@@ -24,17 +24,19 @@ static func portrait(h, win, race, tint):
 
 # Report achieved progress only. In-play labels contain instructions such as
 # “粮车抵达金格” that would describe a victory on the results screen.
-static func expired(o):
+static func expired(g):
+	var o = g.objective
 	match o.rule:
-		"muster": return "已抵达 %d / %d 处鼓印" % [o.SIGNALS.size()-o.marks.size(),o.SIGNALS.size()]
-		"escort": return "粮车未到金色路标"
-		"breach": return "已摧毁 %d / %d 道门廊" % [o.POST.size()-o.targets.size(),o.POST.size()]
+		"guard": return "盾兵在桥心结阵守住 %d / 3 次" % o.points[0]
+		"muster": return "远哨占住 %d / 2 处鼓印" % o.marks.filter(func(z):return o.runner(g,z)).size()
+		"escort":
+			if o.marks[0]==31: return "粮车未到北哨，消耗标记 %d / 2" % o.points[0]
+			return "粮车未到东岸" if o.points[0]>=2 else "只消耗了 %d / 2 枚标记" % o.points[0]
+		"breach": return "已摧毁 %d / 2 道门廊" % (2-o.targets.size())
+		"gale": return "回风 %d / 2 次，拆塔 %d / 2 座" % [o.points[0],2-o.targets.size()]
 		"beacon": return "已点亮 %d / %d 盏航灯" % [o.points[0],o.LIGHTS.size()]
-		"mirror":
-			if o.points[0]: return "月镜只照见了人，缺少残影"
-			if o.points[1]: return "月镜只照见了残影，缺少英雄或士兵"
-			return "两面月镜都未点亮"
-		"return": return "夜纱尚未取回麦壳" if o.marks[0]==41 else "夜纱已取到麦壳，未回到渡口"
+		"mirror": return "两镜尚未换边" if o.first_mirror>=0 else "两镜未同时照见一人一影"
+		"return": return "夜纱未携幻魂取回麦壳" if o.marks[0]==41 else "夜纱未带两魂回到渡口"
 	return "未完成目标"
 
 
@@ -43,19 +45,20 @@ static func result_reason(m):
 	if g.objective != null and g.objective.result != "":
 		if m.strategy == C.FLAGS:
 			return ("我方" if g.winner == 0 else "对方")+"先夺得 4 枚旗印"
-		if m.strategy == C.PUZZLE and g.winner != 0:
+		if m.strategy == C.PUZZLE and g.objective.result == "本次行动已结束":
 			return "本次行动结束，对方英雄仍在场"
 		if g.objective.result=="错过期限":
-			return "时间已到，"+expired(g.objective)
+			return "时间已到，"+expired(g)
 		if m.strategy==C.STORY and g.winner==0:
 			match g.objective.rule:
-				"guard": return "守住了桥头盾兵"
-				"muster": return "已抵达两处鼓印"
-				"escort": return "粮车已抵达金色路标"
-				"breach": return "已摧毁两道熔岩门廊"
+				"guard": return "盾兵结阵，三度守住桥心"
+				"muster": return "两支远哨同时占住鼓印"
+				"escort": return "消耗两枚标记，粮车经北哨抵达东岸"
+				"breach": return "血契生效，摧毁两道熔岩门廊"
+				"gale": return "回风两次，拆毁双塔"
 				"beacon": return "已点亮三盏航灯"
-				"mirror": return "两面月镜同时照见一人一影"
-				"return": return "夜纱已带着麦壳回到渡口"
+				"mirror": return "一人一影，两镜换边"
+				"return": return "夜纱与两只幻魂带回麦壳"
 		return g.objective.result
 	var fallen = g.heroes[1-g.winner]
 	var loser = ("我方" if fallen.s == 0 else "对方") + g.H.ALL[fallen.race].name

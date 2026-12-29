@@ -203,7 +203,7 @@ func spotlight(h):
 	h.draw_texture_rect(vignette, Rect2(0, 0, 1600, 900), false, Color(Color.WHITE, amount))
 	if not h.m.animals:
 		return
-	var loser = h.g.heroes[1 - h.g.winner]
+	var loser = h.g.fallen_hero()
 	Finale.particles(h, loser.race, (age - FREEZE) / FALL, h.m.cam.unproject_position(focus))
 
 

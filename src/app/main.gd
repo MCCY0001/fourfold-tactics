@@ -319,7 +319,7 @@ func position_view():
 	if impact.final_at >= 0.:
 		var age = tick - impact.final_at
 		var push = smoothstep(0., .7, age)
-		var loser = g.heroes[1 - g.winner]
+		var loser = g.fallen_hero()
 		var framing = impact.focus
 		var fov = 4.36
 		if loser.race in [0, 1, 4]:

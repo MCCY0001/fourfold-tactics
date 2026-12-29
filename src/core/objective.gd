@@ -1,10 +1,9 @@
 extends RefCounted
-## Owns a single match. No file, scene, UI, RNG or references to live units.
-## Count finished actions, not UI frames. Simulations copy their own counters.
+## Match-local objective state. Never capture a unit or a reference to the live
+## board: the AI can simulate an action on a partially observed copy.
 const Campaign = preload("res://data/campaign.gd")
 const POST = [31,49]
-const SIGNALS = [29,51]
-const LIGHTS = [29,39,31]
+const LIGHTS = [29,49,31]
 const QUOTA = 4
 var rule = ""
 var targets = []
@@ -12,6 +11,10 @@ var marks = []
 var points = [0,0]
 var result = ""
 var limit = 0
+var bridge_held = false
+var wind_row = -1
+var first_mirror = -1
+var mirror_turn = -1
 
 
 func copy():
@@ -22,6 +25,10 @@ func copy():
 	n.points = points.duplicate()
 	n.result = result
 	n.limit = limit
+	n.bridge_held = bridge_held
+	n.wind_row = wind_row
+	n.first_mirror = first_mirror
+	n.mirror_turn = mirror_turn
 	return n
 
 
@@ -33,45 +40,40 @@ func prepare(g, mode, index):
 		rule = "riddle"
 		fragment(g, Campaign.RIDDLES[index])
 	elif mode == Campaign.STORY:
-		rule = Campaign.PAGES[index].rule
-		match rule:
-			"guard":
-				var guard = g.spawn(4, 0, 39)
-				guard.armor = 2
-				targets = [guard.id]
-				limit = 4
-			"muster":
-				marks = SIGNALS.duplicate()
-				limit = 6
-			"escort":
-				var cart = g.spawn(91, 0, 38)
-				cart.armor = 6
-				targets = [cart.id]
-				marks = [42]
-				limit = 6
-			"breach":
-				for z in POST:
-					targets.append(g.spawn(126, 1, z).id)
-				g.spawn(94,1,32)
-				limit = 6
-			"beacon":
-				marks = [LIGHTS[0]]
-				limit = 6
-			"mirror":
-				marks = POST.duplicate()
-				limit = 6
-			"return":
-				marks = [41]
-				limit = 8
-		# A direct simulation may already have dealt the first hand.
-		if not g.drafting and g.side == 0:
-			for u in g.units.values():
-				if u.id in targets and u.s == 0:
-					u.ap = g.action_cap(u)
+		var page = Campaign.PAGES[index]
+		rule = page.rule
+		limit = page.limit
+		marks = page.get("marks",[]).duplicate()
+		if rule == "beacon":
+			marks = [LIGHTS[0]]
+		g.heroes[0].hp = page.get("health",g.health_cap)
+		reserve_opening(g.players[0],page.opening)
+		for spec in page.units:
+			var u = g.spawn(spec[0],spec[1],spec[2])
+			if spec.size()>3:
+				u.merge(spec[3],true)
+			if u.k == page.get("target",-1):
+				targets.append(u.id)
+			if not g.drafting and g.side == u.s:
+				u.ap = g.action_cap(u)
+
+
+# Swap within the original twenty cards. The rest of the hand, redraws,
+# initiative and the opponent's deck are still handled by the normal deal.
+func reserve_opening(p, cards):
+	for i in cards.size():
+		var at = p.hand.find(cards[i],i)
+		if at >= 0:
+			p.hand[at] = p.hand[i]
+		else:
+			at = p.pile.find(cards[i])
+			if at < 0:
+				continue
+			p.pile[at] = p.hand[i]
+		p.hand[i] = cards[i]
 
 
 func fragment(g, page):
-	# Mid-turn reconstruction: no shuffled extra card, no initiative reroll.
 	if g.drafting:
 		g.begin_play()
 	var b = page.board
@@ -80,6 +82,7 @@ func fragment(g, page):
 	for s in 2:
 		var hero = g.heroes[s]
 		hero.z = b[s]
+		hero.merge(page.get("hero" if s==0 else "foe",{}),true)
 		g.units[hero.z] = hero
 		g.players[s].hand = []
 		g.players[s].pile = []
@@ -90,10 +93,19 @@ func fragment(g, page):
 	g.players[0].energy = b[3]
 	g.players[0].round = maxi(1,b[4])
 	g.heroes[0].ap = b[4]
-	g.skill_access[0] = page.skill
+	g.skill_access[0] = page.get("skill",true)
+	if g.heroes[1].shadow>=0:
+		marks = [g.heroes[1].shadow]
 	for item in page.units:
 		var u = g.spawn(item[0], item[1], item[2])
 		u.ap = item[3]
+		u.birth = g.turn-1
+		if item.size()>4:
+			u.merge(item[4],true)
+		if u.z in page.get("priority",[]):
+			targets.append(u.id)
+	for z in page.get("frost",[]):
+		g.freeze_ground(z,1)
 
 
 func conclude(g, seat, reason):
@@ -116,39 +128,106 @@ func holds(g, z, seat):
 	return u != null and u.s == seat and not u.phantom and u.k not in g.DB.BUILDINGS
 
 
-# Inspect only the board after a complete action (including traps and recoil).
+# Direct lethal ends a duel, but it cannot replace a historical mission.
+func hero_fell(g, seat):
+	if seat == 0 or rule == "flags":
+		return
+	if rule == "riddle":
+		if targets:
+			conclude(g,1,"仍有金圈守军在场")
+		elif marks and not holds(g,marks[0],0):
+			conclude(g,1,"铃沿未封住的残影脱身")
+	else:
+		conclude(g,1,"对方英雄先倒下，战约中断")
+
+
+func destroyed(g, unit):
+	if unit.id not in targets:
+		return
+	targets.erase(unit.id)
+	if rule == "breach" and (g.side != 0 or not g.paid):
+		conclude(g,1,"未付血契，门上封印破裂")
+
+
+func spend_mark(g):
+	if rule == "escort" and g.side == 0:
+		points[0] = mini(2,points[0]+1)
+
+
+func guard_ready(g):
+	var u = g.units.get(marks[0])
+	return u and u.id in targets and g.formed(u)
+
+
+func runner(g,z):
+	var u = g.units.get(z)
+	return u and u.s==0 and g.DB.unit_type(u.k)=="兽人" and g.far(u)
+
+
+func can_light(g):
+	var z = marks[0]
+	var u = g.units.get(z)
+	if not u or u.s!=0 or g.DB.unit_type(u.k)!="龙裔":
+		return false
+	for n in g.adj(z):
+		var foe = g.units.get(n)
+		if foe and foe.s==1 and foe.k in g.MACHINES:
+			return false
+	return true
+
+
+func phantoms(g,z):
+	var count = 0
+	for n in g.adj(z):
+		var u = g.units.get(n)
+		if u and u.s==0 and u.phantom:
+			count += 1
+	return count
+
+
+# Resolve after contact, never from a targeting preview or while a spell flies.
 func observe(g):
 	if g.winner >= 0 or not g.pending_magic.is_empty() or g.drafting:
 		return
 	match rule:
+		"riddle":
+			for id in targets:
+				var guard = present(g,id)
+				if guard and guard.k==132 and guard.rage>0:
+					conclude(g,1,"血痕卫士受伤未倒，触发狂怒")
 		"guard", "escort":
-			# Only on_destroyed retires an id. An observer may temporarily
-			# have no cell for a living unit concealed in grass.
+			# Concealment removes the cell on simulated boards, not the id.
 			if targets.is_empty():
 				conclude(g,1,"盾兵倒下" if rule == "guard" else "粮车损毁")
 				return
 			var u = present(g,targets[0])
 			if rule == "escort" and u and u.z == marks[0]:
-				conclude(g, 0, "粮车抵达")
-		"muster":
-			for z in marks.duplicate():
-				if holds(g,z,0):
-					marks.erase(z)
-			if marks.is_empty():
-				conclude(g,0,"两哨回鼓")
+				if marks[0] == 31:
+					marks = [42]
+				elif points[0]>=2:
+					conclude(g,0,"粮车抵达")
 		"breach":
 			if targets.is_empty():
 				conclude(g,0,"城门大开")
+		"gale":
+			if targets.is_empty() and points[0]>=2:
+				conclude(g,0,"山口重开")
 		"mirror":
-			points[0] = int(marks.any(func(z):return holds(g,z,0)))
-			points[1] = int(marks.any(func(z):return g.in_shadow(z,0)))
-			if points[0]+points[1] == 2:
-				conclude(g,0,"双镜同明")
+			if g.side != 0:
+				return
+			for i in 2:
+				if holds(g,marks[i],0) and g.in_shadow(marks[1-i],0):
+					if first_mirror < 0:
+						first_mirror = i
+						mirror_turn = g.turn
+					elif g.turn > mirror_turn and i != first_mirror:
+						conclude(g,0,"双镜同明")
 		"return":
-			if g.heroes[0].z == marks[0]:
-				if marks[0] == 41:
+			if g.side == 0 and g.heroes[0].z == marks[0]:
+				var count = phantoms(g,marks[0])
+				if marks[0] == 41 and count >= 1:
 					marks = [37]
-				else:
+				elif marks[0] == 37 and count >= 2:
 					conclude(g,0,"末船归岸")
 
 
@@ -167,16 +246,31 @@ func finish(g):
 				conclude(g,s,"夺得四枚旗印")
 		"riddle":
 			conclude(g,1,"本次行动已结束")
+		"guard":
+			if s == 0:
+				bridge_held = guard_ready(g)
+			elif bridge_held and guard_ready(g):
+				points[0] += 1
+				if points[0]>=3:
+					conclude(g,0,"全员过桥")
+		"muster":
+			if s == 0 and marks.all(func(z):return runner(g,z)):
+				conclude(g,0,"两哨回鼓")
 		"gale":
 			if s == 0 and n%2 == 0:
 				var hero = g.heroes[0]
 				var wall = g.units.get(hero.z-1)
 				g.hit(hero.z,1,false,"山风")
 				if g.winner < 0 and wall and wall.s == 0 and wall.k == 11:
+					if wind_row != int(hero.z/9):
+						points[0] = mini(2,points[0]+1)
+						wind_row = int(hero.z/9)
+					g.hit(wall.z,8,false,"山风")
 					g.hit(g.heroes[1].z,2,false,"回风")
-				g.push(hero, hero.z + 1)
+				elif g.winner < 0:
+					g.push(hero, hero.z + 1)
 		"beacon":
-			if s == 0 and g.players[0].energy >= 2 and holds(g,marks[0],0):
+			if s == 0 and g.players[0].energy >= 2 and can_light(g):
 				points[0] += 1
 				if points[0] == LIGHTS.size():
 					conclude(g,0,"航灯齐明")
@@ -184,24 +278,30 @@ func finish(g):
 					marks = [LIGHTS[points[0]]]
 	observe(g)
 	if limit > 0 and n >= limit and s != g.first_side:
-		if rule == "guard":
-			conclude(g,0,"全员过桥")
-		else:
-			conclude(g,1,"错过期限")
+		conclude(g,1,"错过期限")
 
 
 func label(g):
 	match rule:
-		"guard": return "守住盾兵   %d / 4 轮" % (4 if result == "全员过桥" else g.round_number() - 1)
-		"muster": return "找回哨兵   %d / 2" % (2 - marks.size())
-		"escort": return "粮车抵达金格"
-		"breach": return "拆毁门廊   %d / 2" % (2 - targets.size())
-		"gale": return "本轮风向左  ·  贴墙回风" if g.round_number()%2==0 else "下轮起风  ·  身后筑墙"
-		"beacon": return "占灯留 2 能量  %d/3" % points[0]
-		"mirror": return "一人一影  %d / 2" % (points[0]+points[1])
-		"return": return "夜纱取麦穗" if marks[0] == 41 else "夜纱回左岸"
+		"guard": return "盾兵结阵 %d/3" % points[0]
+		"muster": return "远哨鼓印 %d/2" % marks.filter(func(z):return runner(g,z)).size()
+		"escort": return ("粮车到北哨" if marks[0]==31 else "粮车到东岸")+" 消印%d/2" % points[0]
+		"breach": return ("已付血契" if g.side==0 and g.paid else "先付血契")+" · 门廊 %d/2" % (2-targets.size())
+		"gale":
+			if points[0]==1 and wind_row==int(g.heroes[0].z/9):
+				return "换行回风 · 塔%d/2" % (2-targets.size())
+			return "回风%d/2 塔%d/2" % [points[0],2-targets.size()]
+		"beacon": return "留2能量 · 灯%d/3" % points[0]
+		"mirror":
+			if first_mirror < 0: return "一人一影 0/2"
+			if g.turn == mirror_turn: return "下次行动换镜"
+			return "实身到下镜" if first_mirror==0 else "实身到上镜"
+		"return": return "一魂取麦壳" if marks[0] == 41 else "两魂回渡口"
 		"flags": return "旗印   我方 %d   对方 %d" % points
-		"riddle": return "本次行动内制胜   ·   提示"
+		"riddle":
+			if targets: return "先破金圈守军 · 余 %d" % targets.size()
+			if marks and not holds(g,marks[0],0): return "封住残影再击败铃"
+			return "本次行动内制胜   ·   提示"
 	return ""
 
 
@@ -218,7 +318,7 @@ func score(g, cmd):
 	var kind = cmd[0]
 	if kind == "hit" and cmd[2] in g.units:
 		var victim = g.units[cmd[2]]
-		if victim.id in targets:
+		if victim.id in targets and rule != "breach":
 			return 72
 		if rule == "flags" and cmd[2] in marks:
 			return 55
@@ -251,44 +351,96 @@ func expedition_score(g, cmd):
 	var z = cmd[2]
 	var mover = g.units.get(cmd[1]) if kind in ["walk","travel","step"] else null
 	var card = g.players[g.side].hand[cmd[1]] if kind=="card" else -1
+	var victim = g.units.get(z) if kind in ["hit","skill","card"] else null
 	if g.side == 1:
-		# Guard the route, but never target an unseen escort.
-		if rule in ["guard","escort"] and mover and targets:
+		if rule in ["guard","escort"] and targets:
 			var target = present(g,targets[0])
-			if target:
-				return 9*(g.dist(mover.z,target.z)-g.dist(z,target.z))
+			if target and mover:
+				return 12*(g.dist(mover.z,target.z)-g.dist(z,target.z))
+			if target and z==target.z:
+				return 65
+		if victim and victim.s == 0:
+			if rule=="return" and victim.phantom: return 48
+			if rule=="gale" and victim.k in [11,32,51]: return 36
+			if rule=="breach" and victim.k in [61,63,123]: return 30
+			if z in marks: return 54
+		if mover and rule in ["muster","mirror"]:
+			if mover.z in marks: return -105
+			if z in marks: return 60
+		if rule=="beacon" and mover and mover.k in g.MACHINES:
+			return 22*(g.dist(mover.z,marks[0])-g.dist(z,marks[0]))
 		return 0
-	if rule=="beacon" and kind in ["card","skill"] and points[0]<3:
+
+	# Automated runs have the same deadlines, movement costs and failure rules.
+	if rule=="guard" and targets:
+		if kind=="hit" and z==marks[0] and g.units[cmd[1]].id!=targets[0]: return 170
+		if mover and mover.id==targets[0]:
+			return 240 if z==marks[0] else -170
+		if z==marks[0] and (mover or card in g.DB.ARMY or card in g.DB.BUILDINGS): return -200
+		if kind=="skill" and victim and victim.id in targets: return 120
+		if mover and g.dist(mover.z,marks[0])==1: return -60
+	if rule=="breach":
+		if (kind=="skill" or (kind=="card" and cmd.size()>3 and cmd[3])) and not g.paid:
+			return 200
+		if victim and victim.id in targets:
+			return 135 if g.paid else -190
+	if rule=="beacon" and kind in ["card","skill"]:
 		var energy = g.players[0].energy
 		var cost = g.H.COST if kind=="skill" else g.C[card].c
 		if energy>=2 and energy-cost<2 and card != g.DB.CRYSTAL:
 			return -260
-	if rule=="gale" and g.round_number()%2==0 and g.heroes[0].z%9>1:
+	if rule=="muster" and kind=="hit" and z in marks:
+		return 180
+	if rule=="gale" and mover:
+		if mover.k==32 and targets.any(func(id):
+			var tower=present(g,id)
+			return tower and g.dist(mover.z,tower.z)>=2 and g.dist(mover.z,tower.z)<=4):
+			return -140
+		if mover.k==12 and points[0]==1 and wind_row==int(mover.z/9):
+			if int(z/9)!=wind_row and g.free_cell(z-1): return 190
+		if mover.k==12 and mover.z%9==1 and z%9>1:
+			return 95
+	if rule=="gale" and g.round_number()%2==0:
 		if z==g.heroes[0].z-1 and (kind=="skill" or card==11):
-			return 96
+			return 180
+		if mover and mover.k==12: return -175
 	if rule=="mirror":
 		if kind=="skill" and z in marks and g.heroes[0].z in marks:
 			return 1200
 		if card in g.DB.ARMY and z in marks: return -40
 	if rule in ["muster","mirror","beacon"]:
+		var tribe = "兽人" if rule=="muster" else "龙裔"
 		if z in marks and card in g.DB.ARMY:
-			return 195
+			return 195 if card in g.DB.TRIBES[tribe] else -120
 		if z in marks and card in g.DB.BUILDINGS:
 			return -145
 		if mover and not mover.phantom:
-			if rule in ["mirror","beacon"] and mover.z in marks:
-				return -190
-			if z in marks:
-				return 195
+			if rule=="mirror" and mover.k!=12: return -70 if z in marks else 0
+			if rule!="mirror" and mover.k not in g.DB.TRIBES[tribe]:
+				if rule=="muster" and mover.k==12:
+					return -120 if marks.any(func(a):return g.dist(a,z)<3) else 0
+				return -95 if z in marks else 0
+			if mover.z in marks: return -190
+			if z in marks: return 195
 			var seek = 0
 			for n in marks:
-				if n not in g.units:
+				if n not in g.units or g.units[n].s==1:
 					seek = maxi(seek,g.dist(mover.z,n)-g.dist(z,n))
-			return 21*seek
-	if rule in ["escort","return"]:
+			return 38*seek
+	if rule in ["escort","return"] and (rule=="return" or targets):
 		var transport = g.heroes[0] if rule=="return" else present(g,targets[0])
 		if transport == null: return 0
 		var goal = marks[0]
+		if rule=="return":
+			if card in [117,119]:
+				var near = int(card==119 and g.dist(z,goal)==1)
+				for n in cmd[4]:
+					if g.dist(n,goal)==1: near+=1
+				if z==goal or goal in cmd[4] or near==0: return -320
+				return 260*near if g.dist(transport.z,goal)<=1 else -260
+			if mover and mover.phantom:
+				if g.dist(mover.z,goal)==1: return -220
+				if g.dist(z,goal)==1: return 160
 		if mover == transport or (card==22 and transport.k==12):
 			var gain = g.dist(transport.z,goal)-g.dist(z,goal)
 			return 410 if z==goal else 108*gain
@@ -296,7 +448,7 @@ func expedition_score(g, cmd):
 			return 140
 		if z == goal and (mover or card in g.DB.BUILDINGS or card in g.DB.ARMY):
 			return -140
-		if z%9>transport.z%9 and z>=37 and z<=43 and transport.z<goal:
+		if z>transport.z and z>=37 and z<=43 and transport.z<goal:
 			if card in g.DB.ARMY or card in g.DB.BUILDINGS or mover:
 				return -65
 	return 0

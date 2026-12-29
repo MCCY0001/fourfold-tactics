@@ -121,6 +121,8 @@ static func chapters(h):
 	var label = page.get("goal","用现有手牌和棋子，在本次行动结束前击败对方英雄")
 	Kit.label(h,label,913,674,595,22,h.GOLD,false,true)
 	h.txt(m.Game.THEMES[page.realm]+"   ·   "+(h.D.DECKS[page.decks[0]].name if story else "固定手牌"),913,720,20,h.MUTED)
+	if story:
+		Kit.label(h,"双方英雄须存活",1285,720,220,20,h.MUTED,true)
 	Kit.button(h,"page_background",Rect2(879,787,263,70),"读相关故事",Kit.Role.NORMAL,false,true,22)
 	Kit.button(h,"begin",Rect2(1166,782,378,78),"重演此战" if story else "解开残局",Kit.Role.PRIMARY,false,true,26)
 
@@ -177,15 +179,7 @@ static func bracket(h):
 # describes the next input, while the result screen reports what happened.
 static func goal_label(g):
 	var o = g.objective
-	var label = o.label(g)
-	match o.rule:
-		"muster": label = "抵达鼓印  %d / %d" % [o.SIGNALS.size()-o.marks.size(),o.SIGNALS.size()]
-		"escort": label = "护送粮车到路标"
-		"gale": label = "偶数轮起风  ·  左侧筑墙"
-		"return": label = "夜纱取麦壳" if 41 in o.marks else "夜纱回渡口"
-	if o.limit > 0 and o.rule != "guard":
-		label += "   ·   限 %d 轮" % o.limit
-	return label
+	return o.label(g) + (" · %d轮" % o.limit if o.limit > 0 else "")
 
 
 static func target(h):
