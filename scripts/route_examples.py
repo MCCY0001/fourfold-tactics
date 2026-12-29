@@ -19,7 +19,7 @@ for k in ROUTES:
 
 output=folder/"examples"
 output.mkdir(exist_ok=True)
-env=dict(os.environ,FJ_LEAGUE_DIR=str(output),FJ_TEST="1")
+env=dict(os.environ,FOURFOLD_TACTICS_LEAGUE_DIR=str(output),FOURFOLD_TACTICS_TEST="1")
 subprocess.run([env["GODOT"],"--headless","-s","tests/expansion_league.gd","--","0","1","43129","--job=new","--stats",
                 "--replay="+",".join(map(str,sorted(expect)))],env=env,cwd=ROOT,check=True)
 for number,(key,v) in expect.items():

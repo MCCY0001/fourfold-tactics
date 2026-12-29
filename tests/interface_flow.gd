@@ -13,7 +13,7 @@ var path = "user://ui-flow-%d-%d.cfg" % [OS.get_process_id(),Time.get_ticks_usec
 
 
 func _initialize():
-	OS.set_environment("FJ_TEST","1")
+	OS.set_environment("FOURFOLD_TACTICS_TEST","1")
 	call_deferred("run")
 
 

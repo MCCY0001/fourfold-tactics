@@ -1055,7 +1055,7 @@ func grid():
 			payment = m.choice_payments[0]
 		elif option.begins_with("cost_"):
 			payment = int(option.trim_prefix("cost_"))
-	if g.side == 0 and g.winner < 0 and m.wait <= 0:
+	if not choosing and g.side == 0 and g.winner < 0 and m.wait <= 0:
 		if z in m.focus_path:
 			var a = m.focused
 			for dst in m.focus_path[z]:

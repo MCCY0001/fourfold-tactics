@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 engine="${GODOT:-godot}"
-export FJ_TEST=1
+export FOURFOLD_TACTICS_TEST=1
 mkdir -p build/logs
 "$engine" --headless --import >build/logs/import.log 2>&1 || { tail -40 build/logs/import.log; exit 1; }
 if grep -E 'SCRIPT ERROR|^ERROR:' build/logs/import.log; then exit 1; fi

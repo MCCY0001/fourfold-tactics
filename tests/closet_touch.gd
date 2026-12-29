@@ -97,7 +97,7 @@ func swipe_setup(p, delta):
 
 
 func run():
-	OS.set_environment("FJ_TEST", "1")
+	OS.set_environment("FOURFOLD_TACTICS_TEST", "1")
 	m = load("res://main.tscn").instantiate()
 	root.add_child(m)
 	h = m.hud

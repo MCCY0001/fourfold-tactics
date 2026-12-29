@@ -16,7 +16,7 @@ function Invoke-ProjectGit {
 
 Push-Location (Split-Path -Parent $PSScriptRoot)
 try {
-    $repo = 'MCCY0001/fangjing-tactics'
+    $repo = 'MCCY0001/fourfold-tactics'
     $allowed = @("https://github.com/$repo.git", "https://github.com/$repo", "git@github.com:$repo.git")
     $pushUrls = @(Invoke-ProjectGit remote get-url --push --all origin)
     if ($pushUrls.Count -ne 1 -or $pushUrls[0] -notin $allowed -or

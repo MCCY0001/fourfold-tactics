@@ -26,14 +26,14 @@ var loop_report := 0
 var failed := false
 
 func _initialize():
-	OS.set_environment("FJ_TEST","1")
-	stem = OS.get_environment("FJ_TAKE")
-	mode = OS.get_environment("FJ_MODE")
+	OS.set_environment("FOURFOLD_TACTICS_TEST","1")
+	stem = OS.get_environment("FOURFOLD_TACTICS_TAKE")
+	mode = OS.get_environment("FOURFOLD_TACTICS_MODE")
 	call_deferred("run")
 
 func run():
 	if stem.is_empty() or DisplayServer.get_name()=="headless" or AudioServer.get_driver_name()=="Dummy":
-		printerr("Real desktop display, sound device and FJ_TAKE required.")
+		printerr("Real desktop display, sound device and FOURFOLD_TACTICS_TAKE required.")
 		quit(2)
 		return
 	print("HARDWARE ",DisplayServer.get_name()," ",AudioServer.get_driver_name()," ",AudioServer.get_mix_rate()," ", Engine.get_version_info().string)

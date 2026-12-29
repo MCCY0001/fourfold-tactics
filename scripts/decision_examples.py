@@ -21,7 +21,7 @@ for name in ROUTES:
 def reproduce(kind,numbers,job):
     path=folder/"ai-examples"/kind
     path.mkdir(exist_ok=True,parents=True)
-    env=dict(os.environ,FJ_TEST="1",FJ_LEAGUE_DIR=str(path))
+    env=dict(os.environ,FOURFOLD_TACTICS_TEST="1",FOURFOLD_TACTICS_LEAGUE_DIR=str(path))
     subprocess.run([env["GODOT"],"--headless","-s","tests/expansion_league.gd","--","0","1","43129",
                     *job,"--stats","--replay="+",".join(map(str,sorted(set(numbers))))],check=True,cwd=ROOT,env=env)
     return path

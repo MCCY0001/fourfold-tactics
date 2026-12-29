@@ -14,7 +14,8 @@ var flash = 2
 var shake = 2
 var reduced_motion = false
 var full = false
-const CURRENT = "user://fangjing-v4.cfg"
+const CURRENT = "user://fourfold-tactics-v4.cfg"
+const LEGACY_V4 = "user://fangjing-v4.cfg"
 const PREVIOUS = "user://fangjing-v3.cfg"
 var path = CURRENT
 var volatile_mode = false
@@ -64,13 +65,19 @@ func make_deck(label, numbers):
 	}
 
 
+static func profile_source(current, older):
+	if not FileAccess.file_exists(current):
+		for legacy in older:
+			if FileAccess.file_exists(legacy):
+				return legacy
+	return current
+
+
 func read_data(m):
 	if volatile_mode:
 		return
 	var config = ConfigFile.new()
-	var source = path
-	if path == CURRENT and not FileAccess.file_exists(path):
-		source = PREVIOUS if FileAccess.file_exists(PREVIOUS) else OLD
+	var source = profile_source(path,[LEGACY_V4,PREVIOUS,OLD]) if path == CURRENT else path
 	var code = config.load(source)
 	if code == ERR_FILE_NOT_FOUND:
 		return

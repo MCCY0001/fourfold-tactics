@@ -21,7 +21,7 @@ func _initialize():
 		return
 	dest = args[0].path_join(args[1] + ".json")
 	DirAccess.make_dir_recursive_absolute(args[0])
-	OS.set_environment("FJ_TEST", "1")
+	OS.set_environment("FOURFOLD_TACTICS_TEST", "1")
 	call_deferred("run")
 
 

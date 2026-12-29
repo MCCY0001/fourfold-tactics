@@ -15,7 +15,7 @@ var measure = false
 
 
 func _initialize():
-	OS.set_environment("FJ_TEST", "1")
+	OS.set_environment("FOURFOLD_TACTICS_TEST", "1")
 	var args = OS.get_cmdline_user_args()
 	if DisplayServer.get_name() == "headless" or args.is_empty():
 		printerr("A real graphics device and an output directory are required")

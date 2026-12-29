@@ -520,7 +520,7 @@ export {X,Y,Z,O,add,sub,mul,mix,frame,rot,cross,dot,norm,len,place,at,axis,bead,
 if(direct){
 const {verts,bevelField}=bake(pieces)
 // Use standard per-vertex linear RGB plus material properties, editable under named part nodes.
-let gltf={asset:{version:"2.0",generator:"Fangjing • Leon sculpt"},scene:0,scenes:[{nodes:[],name:"Leon"}],nodes:[],meshes:[],materials:[],accessors:[],bufferViews:[],buffers:[]}
+let gltf={asset:{version:"2.0",generator:"Fourfold Tactics • Leon sculpt"},scene:0,scenes:[{nodes:[],name:"Leon"}],nodes:[],meshes:[],materials:[],accessors:[],bufferViews:[],buffers:[]}
 let chunks=[],bytes=0
 function accessor(data,k,pos=false){
  let buf=Buffer.from(new Float32Array(data).buffer)

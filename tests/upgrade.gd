@@ -13,7 +13,7 @@ func check(v, text):
 
 
 func _initialize():
-	OS.set_environment("FJ_TEST", "1")
+	OS.set_environment("FOURFOLD_TACTICS_TEST", "1")
 	call_deferred("verify")
 
 
@@ -21,6 +21,9 @@ func verify():
 	var m = load("res://main.tscn").instantiate()
 	root.add_child(m)
 	var path = "user://test-migration-" + str(Time.get_ticks_usec()) + ".cfg"
+	var renamed = path + ".new-name"
+	check(Store.CURRENT.ends_with("fourfold-tactics-v4.cfg"), "renamed profile")
+	check(Store.profile_source(renamed,[path]) == renamed, "fresh install")
 	for dim in [33, 41]:
 		var old = ConfigFile.new()
 		var saved = []
@@ -45,6 +48,8 @@ func verify():
 		check(p.hero == 6 and p.outfits[6] == 2 and p.volume == 53 and not m.animals, "cosmetics")
 		check(m.previous == (7 if dim == 33 else -1), "eighth realm or invalid fallback")
 		check(p.save(m), "save")
+		check(Store.profile_source(renamed,[path]) == path, "existing v4 fallback")
+		check(Store.profile_source(path,[renamed]) == path, "new name first")
 		var q = Store.new()
 		q.path = path
 		q.read_data(m)

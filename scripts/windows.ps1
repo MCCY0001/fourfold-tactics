@@ -47,7 +47,7 @@ function Install-GodotFiles {
     }
 }
 
-function Invoke-Fangjing {
+function Invoke-FourfoldTactics {
     param([string]$Tag, [string[]]$Options, [string]$Expected = '', [string]$Executable = $Editor)
     Write-Host "Running $Tag"
     $log = Join-Path $Logs "$Tag.log"
@@ -81,15 +81,15 @@ if ($Task -eq 'Editor') {
     return
 }
 
-$previousTest = $env:FJ_TEST
+$previousTest = $env:FOURFOLD_TACTICS_TEST
 try {
-    $env:FJ_TEST = '1'
-    Invoke-Fangjing 'import' @('--path', '.', '--import')
+    $env:FOURFOLD_TACTICS_TEST = '1'
+    Invoke-FourfoldTactics 'import' @('--path', '.', '--import')
     if ($Task -in @('Test','Verify')) {
         $suites = @(Get-Content -LiteralPath (Join-Path $PSScriptRoot 'headless-suites.txt') | Where-Object { $_ })
         if ($suites.Count -eq 0) { throw 'Empty test suite list' }
         foreach ($suite in $suites) {
-            Invoke-Fangjing $suite @('--path', '.', '-s', "tests/$suite.gd", '--quit-after', '5000') '^(PASS |[A-Z_]+_OK |HORNED_HEROES headless |(TOUCH|CHECKS|UPGRADE|STAGING) [0-9]+ ERRORS 0)'
+            Invoke-FourfoldTactics $suite @('--path', '.', '-s', "tests/$suite.gd", '--quit-after', '5000') '^(PASS |[A-Z_]+_OK |HORNED_HEROES headless |(TOUCH|CHECKS|UPGRADE|STAGING) [0-9]+ ERRORS 0)'
         }
     }
     if ($Task -in @('Build','Verify')) {
@@ -99,25 +99,26 @@ try {
         # Godot reads assets lazily using offsets from the PCK opened at startup.
         # Replacing it under a running game breaks later model and audio loads.
         $relative = 'build/Windows'
-        $target = Join-Path $Root 'build\Windows\Fangjing.exe'
-        if (Get-Process -Name Fangjing -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $target }) {
+        $target = Join-Path $Root 'build\Windows\FourfoldTactics.exe'
+        $otherBuild = Get-ChildItem -Path 'build/Windows/*.exe' -ErrorAction SilentlyContinue | Where-Object { $_.FullName -ne $target }
+        if ($otherBuild -or (Get-Process -Name FourfoldTactics -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $target })) {
             $relative = 'build/Windows-' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff')
-            Write-Host "Game is running. Exporting separately to $relative"
+            Write-Host "Existing game in output directory. Exporting separately to $relative"
         }
         $Dist = Join-Path $Root $relative
         New-Item -ItemType Directory -Path $Dist -Force | Out-Null
-        Invoke-Fangjing 'export' @('--path', '.', '--export-release', 'Windows', "$relative/Fangjing.exe")
-        foreach ($name in @('Fangjing.exe','Fangjing.pck')) {
+        Invoke-FourfoldTactics 'export' @('--path', '.', '--export-release', 'Windows', "$relative/FourfoldTactics.exe")
+        foreach ($name in @('FourfoldTactics.exe','FourfoldTactics.pck')) {
             if ((Get-Item -LiteralPath (Join-Path $Dist $name)).Length -le 0) { throw "Empty $name" }
         }
-        foreach ($license in @('assets\GODOT.txt','assets\OFL.txt','assets\FangjingBrush.txt','assets\FangjingRoman.txt','docs\Godot-COPYRIGHT.txt')) {
+        foreach ($license in @('assets\GODOT.txt','assets\OFL.txt','assets\FourfoldSerif.txt','assets\FourfoldRoman.txt','docs\Godot-COPYRIGHT.txt')) {
             Copy-Item -LiteralPath (Join-Path $Root $license) -Destination $Dist -Force
         }
         if ($Task -eq 'Verify') {
-            Invoke-Fangjing 'run-export' @('--fixed-fps','40','--quit-after','7200','--','--autoplay') '^SMOKE_OK' (Join-Path $Dist 'Fangjing.exe')
+            Invoke-FourfoldTactics 'run-export' @('--fixed-fps','40','--quit-after','7200','--','--autoplay') '^SMOKE_OK' (Join-Path $Dist 'FourfoldTactics.exe')
         }
         Write-Host "Windows x64 output: $Dist"
     }
 } finally {
-    $env:FJ_TEST = $previousTest
+    $env:FOURFOLD_TACTICS_TEST = $previousTest
 }

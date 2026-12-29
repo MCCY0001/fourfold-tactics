@@ -113,7 +113,7 @@ func finish_for_ui():
 
 
 func exercise():
-	OS.set_environment("FJ_TEST", "1")
+	OS.set_environment("FOURFOLD_TACTICS_TEST", "1")
 	m = load("res://main.tscn").instantiate()
 	root.add_child(m)
 	await settle()

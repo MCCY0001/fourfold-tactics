@@ -10,7 +10,7 @@ var g
 
 
 func _initialize():
-	OS.set_environment("FJ_TEST", "1")
+	OS.set_environment("FOURFOLD_TACTICS_TEST", "1")
 	call_deferred("run")
 
 

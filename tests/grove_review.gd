@@ -14,7 +14,7 @@ var is_grove = false
 
 
 func _initialize():
-	OS.set_environment("FJ_TEST", "1")
+	OS.set_environment("FOURFOLD_TACTICS_TEST", "1")
 	if DisplayServer.get_name() == "headless" or OS.get_cmdline_user_args().is_empty():
 		printerr("A graphics device and an output directory are required")
 		quit(1)

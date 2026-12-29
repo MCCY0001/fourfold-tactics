@@ -89,7 +89,7 @@ def run(root, folder, workers, name, expected, seed, params):
     out = folder / name
     out.mkdir(exist_ok=True)
     args = [str(workers),str(seed),*params.split()]
-    env = dict(os.environ, FJ_TEST="1", FJ_LEAGUE_DIR=str(out))
+    env = dict(os.environ, FOURFOLD_TACTICS_TEST="1", FOURFOLD_TACTICS_LEAGUE_DIR=str(out))
     print(datetime.now().strftime("%T"),"START",name,expected,seed,params,flush=True)
     def shard(i):
         data = out/f"league-{i}.ndjson"

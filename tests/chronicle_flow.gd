@@ -1,6 +1,6 @@
 extends SceneTree
 ## Real profile format, disposable path, real touch/keyboard events. Never
-## open or replace user://fangjing-v4.cfg, even on first-launch tests.
+## open or replace user://fourfold-tactics-v4.cfg, even on first-launch tests.
 const Main = preload("res://main.tscn")
 const C = preload("res://data/campaign.gd")
 const Text = preload("res://data/chronicle.gd")
@@ -49,7 +49,7 @@ func leave():
 
 
 func opening():
-	OS.set_environment("FJ_TEST","0")
+	OS.set_environment("FOURFOLD_TACTICS_TEST","0")
 	enter()
 	check(m.story_view.panel=="opening" and not m.profile.prologue_seen,"real first entry")
 	key(KEY_RIGHT,true)
@@ -283,6 +283,6 @@ func run():
 	cup()
 	leave()
 	DirAccess.remove_absolute(path)
-	OS.set_environment("FJ_TEST","1")
+	OS.set_environment("FOURFOLD_TACTICS_TEST","1")
 	print("CHRONICLE_FLOW_OK ",count," ERRORS ",failed)
 	quit(int(failed>0))

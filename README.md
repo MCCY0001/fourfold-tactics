@@ -1,10 +1,10 @@
-# 方境战纪 · Fangjing Tactics
+# 方境战纪 · Fourfold Tactics
 
 八族最后一次大举出兵，为的是争一座桥。如今，两军交战，开场只来了两个人。剩下的，都在牌里。
 
 《方境战纪》是一款离线单机回合制卡牌战棋。你指挥左侧蓝方，电脑指挥右侧红方。带二十张牌自由切磋，或走进[《八方盟约》](docs/八方盟约.md)，重演断桥、冬关和月镜水庭的故事。
 
-[最新版本](https://github.com/MCCY0001/fangjing-tactics/releases/latest) · [安卓 APK](https://github.com/MCCY0001/fangjing-tactics/releases/download/v1.3.1/Fangjing-Android-1.3.1.apk) · [完整玩法](docs/试玩说明.md) · [168 张牌一览](docs/全卡牌一览.md) · [开发指南](docs/开发指南.md)
+[最新版本](https://github.com/MCCY0001/fourfold-tactics/releases/latest) · [安卓 APK](https://github.com/MCCY0001/fourfold-tactics/releases/download/v1.3.1/Fangjing-Android-1.3.1.apk) · [完整玩法](docs/试玩说明.md) · [168 张牌一览](docs/全卡牌一览.md) · [开发指南](docs/开发指南.md)
 
 **在 Windows 接着开发**请克隆 `main`。在项目根目录用 PowerShell 运行 `.\scripts\windows.ps1 Editor`，首次启动自动准备 Godot 4.5.1。资源导入后按 F5 运行。已有标准版编辑器也可以直接导入 [project.godot](project.godot)。[Windows 开发与打包步骤](docs/开发指南.md#windows-x64)
 
@@ -12,13 +12,13 @@
 
 ## 下载和安装
 
-从 [v1.3.1 发布页](https://github.com/MCCY0001/fangjing-tactics/releases/tag/v1.3.1) 的 **Assets** 下载对应文件。仓库为私有时，请先登录有权限的 GitHub 账号。安装包包含引擎和资源，游玩无需另装 Godot。GitHub 自动生成的 Source code 用于开发。
+从 [v1.3.1 发布页](https://github.com/MCCY0001/fourfold-tactics/releases/tag/v1.3.1) 的 **Assets** 下载对应文件。仓库为私有时，请先登录有权限的 GitHub 账号。安装包包含引擎和资源，游玩无需另装 Godot。GitHub 自动生成的 Source code 用于开发。
 
 | 平台 | 下载 | 打开方式 |
 | --- | --- | --- |
-| Android | [通用 APK](https://github.com/MCCY0001/fangjing-tactics/releases/download/v1.3.1/Fangjing-Android-1.3.1.apk) | 在手机的下载目录点开，按系统提示安装，横屏游玩 |
-| macOS | [通用 ZIP](https://github.com/MCCY0001/fangjing-tactics/releases/download/v1.3.1/Fangjing-macOS-1.3.1.zip) | 解压后打开「方境战纪.app」，支持 Apple Silicon 和 Intel |
-| Windows x64 | [Windows ZIP](https://github.com/MCCY0001/fangjing-tactics/releases/download/v1.3.1/Fangjing-Windows-x64-1.3.1.zip) | 完整解压，保留同目录下的 Fangjing.pck，运行 Fangjing.exe |
+| Android | [通用 APK](https://github.com/MCCY0001/fourfold-tactics/releases/download/v1.3.1/Fangjing-Android-1.3.1.apk) | 在手机的下载目录点开，按系统提示安装，横屏游玩 |
+| macOS | [通用 ZIP](https://github.com/MCCY0001/fourfold-tactics/releases/download/v1.3.1/Fangjing-macOS-1.3.1.zip) | 解压后打开「方境战纪.app」，支持 Apple Silicon 和 Intel |
+| Windows x64 | [Windows ZIP](https://github.com/MCCY0001/fourfold-tactics/releases/download/v1.3.1/Fangjing-Windows-x64-1.3.1.zip) | 完整解压，保留同目录下的 .pck 资源包，运行解压出的 .exe |
 
 安卓包面向 Android 7.0 及以上、支持 OpenGL ES 3.0 的设备，含 arm64-v8a、armeabi-v7a 和 x86_64。历史发布包以下载页为准，本地 1.3.9 试玩包约 251 MiB。若浏览器没有下载权限，可先在电脑下载再传到手机。系统要求授权时，只为本次使用的文件管理器或浏览器开启安装权限，安装完成后可关闭。
 
@@ -87,8 +87,8 @@
 安装 Godot **4.5.1 标准版**，将可执行文件配置为 `godot`。用 Git 克隆后，在项目管理器中导入根目录的 `project.godot`，按 F5 运行。无需 .NET、数据库或在线服务。
 
 ```bash
-git clone https://github.com/MCCY0001/fangjing-tactics.git
-cd fangjing-tactics
+git clone https://github.com/MCCY0001/fourfold-tactics.git
+cd fourfold-tactics
 godot --headless --import
 bash scripts/test.sh
 ```
@@ -108,4 +108,4 @@ bash scripts/test.sh
 
 ## 资源与授权
 
-项目使用 Godot 4.5.1 和 Noto Sans SC。参见 [Godot 许可](assets/GODOT.txt)、[第三方组件声明](docs/Godot-COPYRIGHT.txt)和[字体许可](assets/OFL.txt)。游戏插画与场景纹理由生成工具辅助制作。仓库尚未为游戏代码和美术指定开源许可。
+项目使用 Godot 4.5.1。参见 [Godot 许可](assets/GODOT.txt)、[第三方组件声明](docs/Godot-COPYRIGHT.txt)和字体许可（[Noto Sans SC](assets/OFL.txt)、[Noto Serif SC](assets/FourfoldSerif.txt)、[Cinzel](assets/FourfoldRoman.txt)）。游戏插画与场景纹理由生成工具辅助制作。仓库尚未为游戏代码和美术指定开源许可。

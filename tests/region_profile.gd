@@ -21,7 +21,7 @@ func _initialize():
 		return
 	stem = args[0].path_join(args[1])
 	DirAccess.make_dir_recursive_absolute(args[0])
-	OS.set_environment("FJ_TEST", "1")
+	OS.set_environment("FOURFOLD_TACTICS_TEST", "1")
 	for j in range(2, args.size()):
 		if not args[j].is_valid_int() or int(args[j]) not in range(8):
 			printerr("Invalid arena ", args[j])

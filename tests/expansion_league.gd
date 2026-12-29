@@ -202,8 +202,8 @@ func _init():
 	if D.LIST.size()!=168 or workers<=0 or worker<0 or worker>=workers:
 		quit(2)
 		return
-	if OS.has_environment("FJ_LEAGUE_DIR"):
-		trace_dir = OS.get_environment("FJ_LEAGUE_DIR")
+	if OS.has_environment("FOURFOLD_TACTICS_LEAGUE_DIR"):
+		trace_dir = OS.get_environment("FOURFOLD_TACTICS_LEAGUE_DIR")
 	else:
 		trace_dir += "/%s-%d" % ["_".join(args.slice(3)),initial_seed]
 	DirAccess.make_dir_recursive_absolute(trace_dir)

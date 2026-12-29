@@ -95,7 +95,7 @@ func _ready():
 	if OS.get_cmdline_user_args().has("--capture"):
 		await get_tree().create_timer(.5).timeout
 		await RenderingServer.frame_post_draw
-		print("REVIEW ", get_viewport().get_texture().get_image().save_png(OS.get_environment("FJ_SHOT")))
+		print("REVIEW ", get_viewport().get_texture().get_image().save_png(OS.get_environment("FOURFOLD_TACTICS_SHOT")))
 		get_tree().quit()
 
 

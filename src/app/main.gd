@@ -20,7 +20,7 @@ var touch = preload("res://src/app/touch_pointer.gd").new()
 var keyboard_owner: LineEdit
 var keyboard_switch_until := 0
 var handheld = (
-	OS.has_feature("android") or OS.has_feature("handheld") or OS.get_environment("FJ_TOUCH_TEST") == "1"
+	OS.has_feature("android") or OS.has_feature("handheld") or OS.get_environment("FOURFOLD_TACTICS_TOUCH_TEST") == "1"
 )
 var world = Node3D.new()
 var cam = Camera3D.new()
@@ -475,7 +475,7 @@ func _ready():
 	set_layout()
 	var args = OS.get_cmdline_user_args()
 	profile.volatile_mode = (
-		args.has("--capture") or args.has("--autoplay") or args.has("--figures") or OS.get_environment("FJ_TEST") == "1"
+		args.has("--capture") or args.has("--autoplay") or args.has("--figures") or OS.get_environment("FOURFOLD_TACTICS_TEST") == "1"
 	)
 	profile.read_data(self)
 	normal_layout = layout
@@ -511,8 +511,8 @@ func _ready():
 		if profile.volatile_mode:
 			profile.guide_enabled = false
 		opponent = 2
-		var which = int(OS.get_environment("FJ_FIELD"))
-		layout = clampi(int(OS.get_environment("FJ_GRID")), 0, 2) if OS.has_environment("FJ_GRID") else 1
+		var which = int(OS.get_environment("FOURFOLD_TACTICS_FIELD"))
+		layout = clampi(int(OS.get_environment("FOURFOLD_TACTICS_GRID")), 0, 2) if OS.has_environment("FOURFOLD_TACTICS_GRID") else 1
 		start(67, which)
 		g.players[0].hand = [9, 15, 5, 17]
 		g.turn = 5
@@ -545,7 +545,7 @@ func _ready():
 func capture():
 	await get_tree().create_timer(1.7).timeout
 	await RenderingServer.frame_post_draw
-	var path = OS.get_environment("FJ_SHOT")
+	var path = OS.get_environment("FOURFOLD_TACTICS_SHOT")
 	print(
 		"Scene ",
 		screen,

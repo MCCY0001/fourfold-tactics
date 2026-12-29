@@ -265,35 +265,7 @@ func menu_action(r, label, hot, large = false):
 	ThemeKit.primary(self, r, label, hot, pressing(button_at(r.get_center())), 31 if large else 24, large)
 
 
-const BRUSH = preload("res://assets/FangjingBrush.ttf")
-const ROMAN = preload("res://assets/FangjingRoman.ttf")
-
-
-func wordmark():
-	var crest = Vector2(290, 80)
-	wings(crest, 40, 119, EDGE)
-	for side in [-1, 1]:
-		draw_line(crest + Vector2(0, 28), crest + Vector2(side * 25, 5), EDGE, 2., true)
-		diamond(crest + Vector2(side * 169, 0), 2.5, GOLD)
-	draw_set_transform(crest + Vector2(0, -5), 0., Vector2.ONE * 2.25)
-	home_symbol(Vector2.ZERO, 1)
-	draw_set_transform(Vector2.ZERO)
-	jewel(crest - Vector2(0, 4), 6, Color("44d9f0"))
-	var title = "方境战纪"
-	var p = Vector2(48, 220)
-	for offset in [6, 3, 0]:
-		var ink = Color(["fff3c4","edaa46","542911"][offset / 3])
-		draw_string_outline(BRUSH, p + Vector2(0, offset), title, HORIZONTAL_ALIGNMENT_CENTER, 484, 116, 3, ink)
-		draw_string(BRUSH, p + Vector2(0, offset), title, HORIZONTAL_ALIGNMENT_CENTER, 484, 116, ink)
-	var english = "FANGJING  TACTICS"
-	var x = 290. - (ROMAN.get_string_size(english, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + (english.length() - 1) * 4.) * .5
-	for letter in english:
-		draw_string(ROMAN, Vector2(x, 276), letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("ffd584"))
-		x += ROMAN.get_string_size(letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 4.
-	for side in [-1, 1]:
-		var point = Vector2(290 + side * 188, 267)
-		diamond(point, 4., GOLD)
-		draw_line(point, point + Vector2(side * 26, 0), EDGE, 1.5)
+const Wordmark = preload("res://src/ui/wordmark.gd")
 
 
 func cover_lights():
@@ -314,7 +286,7 @@ func home():
 	wash(Rect2(0,0,435,900),Color("051322fa"),Color("061526d6"))
 	wash(Rect2(435,0,308,900),Color("061526d6"),Color("06152600"))
 	wash(Rect2(0,724,1600,176),Color("060d1a00"),Color("050b1877"),true)
-	wordmark()
+	Wordmark.draw(self,m.tick,m.animals and not m.profile.reduced_motion)
 	var newcomer = m.previous < 0 and m.profile.guide_enabled and not m.profile.guide_done
 	for i in HOME_ITEMS.size():
 		var r = Rect2(88,335,404,84)
