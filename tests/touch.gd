@@ -167,6 +167,74 @@ func inspect_library(hud):
 	expect(not game.book and hud.section == "home", "return to home")
 
 
+func keyboard_back(hud):
+	game.lobby()
+	hud.edit_deck(-1)
+	var name_field = hud.input
+	var search = hud.deck_filter
+	name_field.text = "北门"
+	name_field.grab_focus()
+	game.track_mobile_keyboard(name_field, false)
+	expect(name_field.has_focus(), "hardware keyboard or delayed opening keeps focus")
+	game.track_mobile_keyboard(name_field, true)
+	game.track_mobile_keyboard(name_field, true)
+	expect(name_field.has_focus() and game.keyboard_owner == name_field, "visible keyboard keeps its editor")
+	# A return from the OS hides the keyboard before the game gets Back.
+	game._process(.01)
+	expect(not name_field.has_focus() and game.keyboard_owner == null, "hiding the keyboard finishes only the edit")
+	expect(hud.section == "editor" and hud.modal == "" and name_field.text == "北门", "preserve draft after keyboard dismissal")
+	game.system_back()
+	expect(hud.modal == "discard", "next Back reaches the unsaved changes prompt")
+	game.system_back()
+	expect(hud.modal == "" and name_field.text == "北门", "cancel returns to the renamed draft")
+
+	name_field.grab_focus()
+	game.track_mobile_keyboard(name_field, true)
+	search.show()
+	search.costs = [2]
+	search.text = "弓"
+	search.search(search.text)
+	search.grab_focus()
+	game.track_mobile_keyboard(search, true)
+	game.track_mobile_keyboard(search, true)
+	game.track_mobile_keyboard(search, false)
+	expect(search.has_focus(), "old keyboard closing cannot blur a new field")
+	game.track_mobile_keyboard(search, true)
+	game.keyboard_switch_until -= game.KEYBOARD_SWITCH_MS + 1
+	game.track_mobile_keyboard(search, false)
+	expect(not search.has_focus() and search.text == "弓" and search.costs == [2], "keep search criteria when the keyboard closes")
+	search.grab_focus()
+	game.track_mobile_keyboard(search, true)
+	name_field.grab_focus()
+	for h in [448, 376, 0, 390, 448]:
+		game.track_mobile_keyboard(name_field, h > 0)
+	expect(name_field.has_focus() and name_field.text == "北门", "a transient zero height during reverse handoff keeps focus")
+	name_field.release_focus()
+	game.track_mobile_keyboard(null, false)
+	expect(game.keyboard_switch_until == 0, "ending editing clears the previous handoff")
+	search.grab_focus()
+	game.track_mobile_keyboard(search, true)
+	search.release_focus()
+	game.track_mobile_keyboard(null, false)
+	name_field.grab_focus()
+	game.track_mobile_keyboard(name_field, false)
+	expect(name_field.has_focus(), "explicit completion leaves no pending dismissal")
+	# Switching fields must not queue a hide behind the other field's show.
+	var close_requests = []
+	name_field.focus_exited.connect(func(): close_requests.append(name_field.virtual_keyboard_enabled), CONNECT_ONE_SHOT)
+	search.focus_exited.connect(func(): close_requests.append(search.virtual_keyboard_enabled), CONNECT_ONE_SHOT)
+	tap(search.get_rect().get_center())
+	expect(search.has_focus() and name_field.virtual_keyboard_enabled, "switch to search and restore name keyboard policy")
+	tap(name_field.get_rect().get_center())
+	expect(name_field.has_focus() and search.virtual_keyboard_enabled, "switch back to name and restore search keyboard policy")
+	expect(close_requests == [false, false], "no late keyboard hide in either direction")
+	expect(name_field.text == "北门" and search.text == "弓" and hud.draft.is_empty(), "switching edits neither text nor cards")
+	name_field.release_focus()
+	search.reset()
+	search.hide()
+	hud.go("home")
+
+
 func inspect_lists(hud):
 	game.lobby()
 	hud.go("editor")
@@ -607,6 +675,7 @@ func run():
 	expect(friend.z==40 and friend.ap==2,"an empty tap after a shift cannot spend AP")
 	card_drag_ownership()
 	unit_gestures()
+	keyboard_back(hud)
 	inspect_lists(hud)
 	print("TOUCH ", count, " ERRORS ", failures)
 	quit(int(failures > 0))

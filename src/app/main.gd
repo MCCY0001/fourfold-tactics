@@ -9,6 +9,7 @@ const Model = preload("res://src/world/models.gd")
 const HUD = preload("res://src/ui/lobby.gd")
 const SoundEffects = preload("res://src/app/sound.gd")
 const DB = preload("res://data/cards.gd")
+const KEYBOARD_SWITCH_MS = 500
 var g = Game.new()
 var model = Model.new()
 var hud = HUD.new()
@@ -16,6 +17,8 @@ var impact = preload("res://src/ui/impact.gd").new()
 var feedback = preload("res://src/ui/battle_fx.gd").new()
 var sound = SoundEffects.new()
 var touch = preload("res://src/app/touch_pointer.gd").new()
+var keyboard_owner: LineEdit
+var keyboard_switch_until := 0
 var handheld = (
 	OS.has_feature("android") or OS.has_feature("handheld") or OS.get_environment("FJ_TOUCH_TEST") == "1"
 )
@@ -1303,9 +1306,33 @@ func finish_approach():
 		if g.valid_attack_choice(unit,pay): command("hit", plan.from, plan.to, plan.plus,pay)
 
 
+# Android consumes Back when it hides the soft keyboard. Finish only the
+# edit that actually opened it, without falling through to menu navigation.
+func track_mobile_keyboard(field: LineEdit, visible_keyboard: bool):
+	if field == null:
+		keyboard_owner = null
+		keyboard_switch_until = 0
+		return
+	if keyboard_owner != null and field != keyboard_owner:
+		# The previous IME can still be closing when the next field is
+		# focused. A temporary zero height must not cancel the new edit.
+		keyboard_switch_until = Time.get_ticks_msec() + KEYBOARD_SWITCH_MS
+		keyboard_owner = null
+	if visible_keyboard:
+		keyboard_owner = field
+	elif keyboard_owner == field and Time.get_ticks_msec() >= keyboard_switch_until:
+		keyboard_owner = null
+		keyboard_switch_until = 0
+		field.release_focus()
+
+
 func _process(delta):
 	if closing:
 		return
+	if handheld and (screen == "menu" or book or keyboard_owner != null):
+		var field = get_viewport().gui_get_focus_owner() as LineEdit
+		var can_show = field != null and DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD)
+		track_mobile_keyboard(field, can_show and DisplayServer.virtual_keyboard_get_height() > 0)
 	hud.rules.elapsed += delta
 	if story_view.panel != "":
 		if story_view.panel != "goal":
@@ -1774,6 +1801,15 @@ func settings_action(action):
 	hud.buttons.clear()
 
 
+# Let the new LineEdit update the open keyboard. Closing the old one
+# here can enqueue a late Android hide over the new field.
+func hand_off_mobile_keyboard(previous: LineEdit):
+	if previous.has_focus() and previous.virtual_keyboard_enabled:
+		previous.virtual_keyboard_enabled = false
+		previous.release_focus()
+		previous.virtual_keyboard_enabled = true
+
+
 func _input(e):
 	if e is InputEventMouseButton or e is InputEventMouseMotion or e is InputEventScreenTouch:
 		hud.keyboard_id = ""
@@ -1874,6 +1910,11 @@ func _input(e):
 				return
 			if e.button_index == MOUSE_BUTTON_RIGHT and bar.dismiss():
 				return
+			if handheld and bar == hud.deck_filter and bar.visible and hud.input.visible and e.button_index == MOUSE_BUTTON_LEFT:
+				if bar.get_rect().has_point(e.position):
+					hand_off_mobile_keyboard(hud.input)
+				elif hud.input.get_rect().has_point(e.position):
+					hand_off_mobile_keyboard(bar)
 			if bar.get_rect().has_point(e.position):
 				bar.menu = ""
 				return
