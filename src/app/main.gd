@@ -135,7 +135,7 @@ const TEXTURES = [
 func next_terrain():
 	if Campaign.fixed(strategy):
 		return Campaign.chapters(strategy)[stage].realm
-	if strategy == 0 and realm_choice >= 0 and realm_choice < Game.THEMES.size():
+	if strategy in [Campaign.DUEL, Campaign.TUTORIAL] and realm_choice >= 0 and realm_choice < Game.THEMES.size():
 		return realm_choice
 	if cycle.is_empty():
 		cycle = range(Game.THEMES.size())
@@ -671,14 +671,15 @@ func begin_run():
 
 
 func start(number = 0, theme_id = -1, opening = false, starter = -1):
-	if screen == "menu" or strategy == Campaign.DUEL:
+	if screen == "menu" or strategy in [Campaign.DUEL, Campaign.TUTORIAL]:
 		normal_layout = layout
 	var loadout = journey.loadout(self,number,theme_id)
 	if not DB.compatible(loadout.counts,loadout.race):
 		hud.tip("牌组含其他职业的牌，请更换英雄或编辑牌组")
 		return
 	mark_key = []
-	guide.reset()
+	hud.release_studio()
+	guide.reset(strategy == Campaign.TUTORIAL)
 	ending_puzzle = false
 	clear_objects()
 	clear_focus()
@@ -1565,6 +1566,7 @@ func _notification(what):
 		restore_drag(touch.unit_drag)
 		touch.reset()
 		hud.viewer.cancel()
+		hud.setup_drag.clear()
 		hud.dismiss_preview()
 		scenic = false
 		dragging_view = false
@@ -1640,6 +1642,7 @@ func touch_input(event):
 	if pointer == null:
 		return
 	if pointer is InputEventMouseButton and pointer.canceled:
+		hud.setup_drag.clear()
 		restore_drag(previous)
 		if pressed >= 0 or dragging:
 			clear_focus()
@@ -1805,9 +1808,6 @@ func settings_action(action):
 			battle_options_open = action == "battle_options"
 		"guide_notes":
 			guide.open_notes(self)
-		"guide_toggle":
-			guide.toggle(self)
-			sound.fx("tap")
 		"mixer":
 			hud.mix_open = true
 			if screen=="battle": sound.fx("tap")

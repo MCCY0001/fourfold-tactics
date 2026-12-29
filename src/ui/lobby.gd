@@ -28,6 +28,9 @@ var statue
 var section = "home"
 var slot = -1
 var page_start = 0
+var setup_drag = {}
+var mode_slide = 0.
+var mode_since = 0.
 const Workshop = preload("res://src/ui/deck_workshop.gd")
 var draft = []
 var undo_decks = []
@@ -67,7 +70,16 @@ func _ready():
 	deck_filter.changed.connect(func(): expiry = 0)
 
 
+func release_studio():
+	if studio != null:
+		studio.queue_free()
+		studio = null
+		statue = null
+
+
 func go(next):
+	mode_slide = 0.
+	setup_drag.clear()
 	hall_skill_open = false
 	deck_open = false
 	pressed_id = ""
@@ -82,10 +94,8 @@ func go(next):
 		tiles.queue_free()
 		tiles = null
 		tile_key.clear()
-	if studio != null and section not in ["heroes","decks"]:
-		studio.queue_free()
-		studio = null
-		statue = null
+	if section not in ["heroes","decks","setup"]:
+		release_studio()
 	input.visible = section == "editor"
 	modal = ""
 	buttons.clear()
@@ -361,7 +371,13 @@ func sync_setup():
 	var picks = ready_decks()
 	if m.deck not in picks:
 		m.deck = picks[0]
-	page_start = int(picks.find(m.deck) / 6) * 6
+	page_start = clampi(picks.find(m.deck)-2,0,maxi(0,picks.size()-CampaignView.ROWS))
+	if not CampaignView.custom_loadout(m):
+		release_studio()
+		return
+	var race = m.profile.hero
+	viewer.reset()
+	build_model(race,Wardrobe.expand(m.profile.outfits[race],race),CampaignView.HERO_RECT)
 
 
 func choice_frame(id, r, selected):
@@ -416,68 +432,12 @@ func opponent_picker():
 
 
 func setup():
-	draw_rect(Rect2(16,16,1568,868),Color("0817297a"))
-	ThemeKit.button(self,"prev",Rect2(46,28,150,62),"‹  返回",ThemeKit.Role.LINK)
-	wings(Vector2(800,58),125,90,EDGE)
-	ThemeKit.label(self,"出战准备",450,73,700,ThemeKit.TITLE,GOLD,true,true)
-	if m.strategy == m.Campaign.DUEL:
-		ThemeKit.button(self,"guide_toggle",Rect2(1319,29,218,59),"首战指引",
-			ThemeKit.Role.TOGGLE,m.profile.guide_enabled,true,21)
+	title_bar("出战准备")
 	if CampaignView.tabs(self):
 		return
-
-	var race = m.profile.hero
-	var spec = H.ALL[race]
-	ThemeKit.label(self,"出战英雄",74,269,196,ThemeKit.SECTION,GOLD,false,true)
-	Metal.trim_line(self,260,214,397,Color(EDGE,.62))
-	var face = Rect2(74,295,339,450)
-	ThemeKit.panel(self,face.grow(3))
-	hero_portrait({"race":race},face)
-	wash(Rect2(74,470,339,227),Color("06132500"),Color("061325fb"),true)
-	draw_rect(Rect2(74,697,339,48),Color("061325fb"))
-	ThemeKit.edge(self,face.grow(2),ThemeKit.BRASS,28.)
-	ThemeKit.label(self,spec.name,98,594,152,37,CREAM,false,true)
-	ThemeKit.label(self,spec.race,98+spec.name.length()*38+12,591,128,21,MUTED)
-	skill_art(race,Vector2(119,636),22.)
-	ThemeKit.label(self,spec.skill,154,644,164,23,GOLD,false,true)
-	cost_badge(H.COST,Vector2(367,635),18.)
-	rules.draw(self,spec.desc,Rect2(98,668,294,66),20)
-	for i in 8:
-		var r = Rect2(434+(i%2)*106,295+int(i/2)*115,99,105)
-		var active = i == race
-		choice_frame("hero_"+str(i),r,active)
-		art(200+i,r.grow(-5),1. if active or r.has_point(mouse) else .8)
-		if active:
-			ThemeKit.check_seal(self,r.end-Vector2(14,14),14.)
-
-	var picks = ready_decks()
-	var d = m.profile.get_deck(m.deck)
-	ThemeKit.label(self,"出战牌组",682,269,152,ThemeKit.SECTION,GOLD,false,true)
-	Metal.trim_line(self,260,820,465,Color(EDGE,.62))
-	if picks.size() > 6:
-		ThemeKit.button(self,"earlier",Rect2(1321,229,60,54),"‹",ThemeKit.Role.NORMAL,false,page_start>0,29)
-		ThemeKit.label(self,"%d / %d" % [int(page_start/6)+1,ceili(picks.size()/6.)],1381,264,85,20,MUTED,true)
-		ThemeKit.button(self,"later",Rect2(1466,229,60,54),"›",ThemeKit.Role.NORMAL,false,page_start+6<picks.size(),29)
-	for j in mini(6,picks.size()-page_start):
-		var id = picks[page_start+j]
-		var item = m.profile.get_deck(id)
-		var r = Rect2(682+j%2*429,295+int(j/2)*118,415,104)
-		var pos = r.position
-		var selected = m.deck == id
-		choice_frame("pick"+str(id),r,selected)
-		art(item.pics[0],Rect2(pos+Vector2(9,7),Vector2(96,90)))
-		var line = item.get("tag","自建牌组  ·  "+item.kind)
-		ThemeKit.label(self,item.name,pos.x+121,pos.y+43,245,25,CREAM,false,true)
-		ThemeKit.label(self,line,pos.x+121,pos.y+77,277,19,ThemeKit.TEAL if selected else MUTED)
-		if selected:
-			ThemeKit.check_seal(self,Vector2(r.end.x-26,pos.y+29))
-	# The loadout is still visible when the selected card set is on another page.
-	Metal.trim_line(self,664,682,844,Color(EDGE,.66))
-	ThemeKit.label(self,d.name,683,718,265,22,CREAM,false,true)
-	ThemeKit.label(self,"%d 张" % d.counts.reduce(func(total,value):return total+value,0),953,717,95,21,ThemeKit.TEAL)
-	ThemeKit.button(self,"deck_list",Rect2(1100,682,202,62),"查看牌表",ThemeKit.Role.NORMAL,false,true,21)
-	ThemeKit.button(self,"decks",Rect2(1321,682,205,62),"管理牌组",ThemeKit.Role.NORMAL,false,true,21)
-	Metal.trim_line(self,768,73,1454,EDGE)
+	setup_hero()
+	setup_decks()
+	Metal.trim_line(self,768,60,1480,EDGE)
 	if m.strategy == m.Campaign.FESTIVAL:
 		var host = g.THEMES[g.THEME_ART.find(m.journey.host(m.profile.year))]
 		ThemeKit.label(self,"方境 %d 年   ·   %s主办     /     历届夺冠 %d 次" % [m.profile.year,host,m.profile.cups],76,836,1000,23,CREAM)
@@ -492,7 +452,79 @@ func setup():
 		ThemeKit.button(self,"foe",Rect2(609,790,305,70),foe+"  ›",ThemeKit.Role.NORMAL,false,true,22)
 	buttons.begin = Rect2(1100,784,426,82)
 	var ready = "报名大典" if m.strategy==m.Campaign.FESTIVAL else "出战"
+	if m.strategy == m.Campaign.TUTORIAL:
+		ready = "开始引导"
 	menu_action(buttons.begin,ready,buttons.begin.has_point(mouse),true)
+
+
+func setup_hero():
+	var race = m.profile.hero
+	var spec = H.ALL[race]
+	var area = CampaignView.HERO_RECT
+	var tint = Color(spec.hue)
+	CampaignView.heading(self,"选英雄",438,554)
+	draw_texture_rect(shadow_map,area.grow(90),false,Color(tint,.44))
+	var center = area.get_center()
+	for radius in [179,187]:
+		draw_arc(center,radius,0,TAU,96,Color(tint,.42),1.5,true)
+	for j in 12:
+		jewel(center+Vector2.from_angle(j*TAU/12.)*183.,5 if j%3==0 else 3,tint)
+	ThemeKit.label(self,spec.role,470,185,490,19,GOLD,true,true)
+	ThemeKit.label(self,spec.name,470,223,490,32,CREAM,true,true)
+	draw_set_transform(viewer.floor_point(area),0,Vector2(1,.19))
+	draw_circle(Vector2.ZERO,140,Color(INK,.9))
+	for radius in [135,143]:
+		draw_arc(Vector2.ZERO,radius,0,TAU,96,tint,2.)
+	draw_set_transform(Vector2.ZERO)
+	draw_model(area)
+	for step in [-1,1]:
+		var id = "hero_"+str(posmod(race+step,H.ALL.size()))
+		var r = Rect2(682+step*239,386,66,84)
+		buttons[id] = r
+		var hot = r.has_point(mouse) or keyboard_id == id
+		var p = r.get_center() + Vector2.DOWN*(2 if pressing(id) else 0)
+		draw_circle(p,29,ThemeKit.HOVER if hot else ThemeKit.INSET,true,-1.,true)
+		draw_circle(p,29,GOLD if hot else ThemeKit.LINE,false,1.5,true)
+		arrow(p+Vector2.RIGHT*step*4,GOLD,step)
+	skill_art(race,Vector2(508,690),32.)
+	cost_badge(H.COST,Vector2(532,665),15.)
+	ThemeKit.label(self,spec.skill,566,668,390,22,GOLD,false,true)
+	rules.draw(self,spec.desc,Rect2(566,680,391,61),20)
+
+
+func setup_decks():
+	var picks = ready_decks()
+	var count = CampaignView.ROWS
+	CampaignView.heading(self,"选牌组",1025,485)
+	for j in mini(count,picks.size()-page_start):
+		var id = picks[page_start+j]
+		var item = m.profile.get_deck(id)
+		var r = Rect2(1025,171+j*98,487,86)
+		var pos = r.position
+		var selected = m.deck == id
+		choice_frame("pick"+str(id),r,selected)
+		art(item.pics[0],Rect2(pos+Vector2(8,7),Vector2(87,72)))
+		ThemeKit.label(self,item.name,pos.x+113,pos.y+37,309,23,CREAM,false,true)
+		ThemeKit.label(self,item.get("tag",item.kind),pos.x+113,pos.y+68,355,18,ThemeKit.TEAL if selected else MUTED)
+		if selected:
+			ThemeKit.check_seal(self,Vector2(r.end.x-32,pos.y+31),14.)
+	if picks.size() > count:
+		var track = Rect2(1531,225,5,370)
+		var size_y = track.size.y*count/picks.size()
+		var at = track.position.y+(track.size.y-size_y)*page_start/(picks.size()-count)
+		draw_rect(track,ThemeKit.INSET)
+		Metal.cut(self,Rect2(1530,at,7,size_y),3,ThemeKit.TEAL)
+		for step in [-1,1]:
+			var id = "earlier" if step<0 else "later"
+			var r = Rect2(1512,386+step*216,48,48)
+			var enabled = page_start>0 if step<0 else page_start+count<picks.size()
+			if enabled:
+				buttons[id] = r
+			var p = r.get_center()
+			var color = (GOLD if r.has_point(mouse) else CREAM) if enabled else ThemeKit.LINE
+			draw_polyline(PackedVector2Array([p+Vector2(-8,-4*step),p+Vector2(0,4*step),p+Vector2(8,-4*step)]),color,2.5,true)
+	ThemeKit.button(self,"deck_list",Rect2(1025,678,236,66),"查看牌表",ThemeKit.Role.NORMAL,false,true,21)
+	ThemeKit.button(self,"decks",Rect2(1277,678,235,66),"管理牌组",ThemeKit.Role.NORMAL,false,true,21)
 
 
 func draw_loadout():
@@ -706,6 +738,89 @@ func back():
 			go("home")
 
 
+func scroll_decks(step):
+	page_start = clampi(page_start+step,0,maxi(0,ready_decks().size()-CampaignView.ROWS))
+	buttons.clear()
+
+
+func mode_offset():
+	if m.profile.reduced_motion:
+		return 0.
+	return mode_slide * (1.-smoothstep(0.,.2,m.tick-mode_since))
+
+
+func step_mode(step):
+	var order = CampaignView.ORDER
+	var i = posmod(order.find(m.strategy)+step,order.size())
+	if m.strategy != order[i]:
+		activate("game"+str(order[i]))
+
+
+func step_hero(step):
+	if CampaignView.custom_loadout(m):
+		activate("hero_"+str(posmod(m.profile.hero+step,H.ALL.size())))
+
+
+# Touch events arrive here as mouse events too. Defer a row click until release
+# so dragging the list never changes the deck that will be taken into battle.
+func setup_input(e):
+	if e is InputEventKey and e.pressed and not e.echo:
+		setup_drag.clear()
+		match e.keycode:
+			KEY_UP, KEY_DOWN: step_mode(1 if e.keycode == KEY_DOWN else -1)
+			KEY_LEFT, KEY_RIGHT: step_hero(1 if e.keycode == KEY_RIGHT else -1)
+			KEY_ENTER, KEY_KP_ENTER: activate("begin")
+			_: return false
+		return true
+	if not (e is InputEventMouseButton or e is InputEventMouseMotion):
+		return false
+	if not setup_drag.is_empty():
+		var delta = e.position-setup_drag.start
+		var lane = setup_drag.lane
+		if e is InputEventMouseMotion or (e.button_index == MOUSE_BUTTON_LEFT and not e.pressed):
+			if lane == "decks":
+				var rows = roundi(-delta.y/88.)
+				if rows != setup_drag.rows:
+					scroll_decks(rows-setup_drag.rows)
+					setup_drag.rows = rows
+			if delta.length() > 18:
+				setup_drag.moved = true
+			if e is InputEventMouseButton:
+				var drag = setup_drag
+				setup_drag = {}
+				if not e.canceled:
+					if lane == "hero" and absf(delta.x)>48:
+						step_hero(-signi(int(delta.x)))
+					elif lane == "modes" and absf(delta.y)>45:
+						step_mode(-signi(int(delta.y))*maxi(1,roundi(absf(delta.y)/98.)))
+					elif not drag.moved and drag.id != "" and button_at(e.position)==drag.id:
+						activate(drag.id)
+			return true
+		setup_drag.clear()
+	if not e is InputEventMouseButton or not e.pressed:
+		return false
+	var lane = ""
+	if CampaignView.MODES_RECT.has_point(e.position):
+		lane = "modes"
+	elif CampaignView.custom_loadout(m):
+		if CampaignView.DECKS_RECT.has_point(e.position):
+			lane = "decks"
+		elif CampaignView.HERO_RECT.grow(6).has_point(e.position):
+			lane = "hero"
+	if lane == "":
+		return false
+	if e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+		var step = 1 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1
+		if lane == "decks": scroll_decks(step)
+		elif lane == "modes": step_mode(step)
+		else: step_hero(step)
+		return true
+	if e.button_index == MOUSE_BUTTON_LEFT:
+		setup_drag = {"lane":lane,"start":e.position,"id":button_at(e.position),"rows":0,"moved":false}
+		return true
+	return false
+
+
 func handle(e):
 	if deck_open:
 		if e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_ESCAPE,KEY_ENTER,KEY_KP_ENTER]:
@@ -713,6 +828,8 @@ func handle(e):
 		elif e is InputEventMouseButton and e.pressed:
 			if e.button_index == MOUSE_BUTTON_RIGHT or (e.button_index == MOUSE_BUTTON_LEFT and button_at(e.position) == "close_list"):
 				back()
+		return
+	if section == "setup" and modal == "" and setup_input(e):
 		return
 	if e is InputEventMouseMotion:
 		menu_focus = -1
@@ -736,16 +853,13 @@ func handle(e):
 				m.fullscreen()
 			elif e.keycode == KEY_C and section != "editor":
 				m.book = true
-			elif section in ["home", "setup"]:
-				var home_page = section == "home"
-				var index = menu_focus if menu_focus >= 0 else (0 if home_page else m.strategy)
+			elif section == "home":
+				var index = maxi(menu_focus,0)
 				if e.keycode in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN]:
 					var step = -1 if e.keycode in [KEY_LEFT, KEY_UP] else 1
-					menu_focus = clampi(index + step, 0, HOME_ITEMS.size() - 1 if home_page else m.Campaign.MODES.size()-1)
-					if not home_page:
-						activate("game" + str(menu_focus))
+					menu_focus = clampi(index + step, 0, HOME_ITEMS.size() - 1)
 				elif e.keycode in [KEY_ENTER, KEY_KP_ENTER]:
-					activate(HOME_ITEMS[index][0] if home_page else "begin")
+					activate(HOME_ITEMS[index][0])
 		return
 	if not (e is InputEventMouseButton and e.pressed):
 		return
@@ -773,6 +887,9 @@ func handle(e):
 
 
 func activate(id):
+	if id in ["mode_up","mode_down"]:
+		step_mode(-1 if id == "mode_up" else 1)
+		return
 	m.sound.fx("tap")
 	hall_skill_open = id == "hall_skill" and not hall_skill_open
 	if id.begins_with("level_"):
@@ -833,6 +950,8 @@ func activate(id):
 			m.deck = D.change_race(m.deck,race)
 		m.profile.hero = race
 		if section == "setup":
+			if old_hero != race and m.deck not in D.ROUTES[race]:
+				m.deck = D.ROUTES[race][0]
 			sync_setup()
 		buttons.clear()
 		if not m.save_options():
@@ -845,10 +964,17 @@ func activate(id):
 			go("decks")
 			tip("已选用"+H.ALL[race].name)
 	elif id.begins_with("game"):
-		m.strategy = int(id.substr(4))
+		var order = CampaignView.ORDER
+		var target = int(id.substr(4))
+		var distance = order.find(target)-order.find(m.strategy)
+		var half = order.size()*.5
+		mode_slide = wrapf(mode_offset()+distance,-half,half)
+		mode_since = m.tick
+		m.strategy = target
 		menu_focus = m.strategy
 		m.journey.resume_page(m)
 		m.normal_layout = m.layout
+		sync_setup()
 		buttons.clear()
 	elif id.begins_with("episode_"):
 		m.journey.pick(m.strategy,int(id.trim_prefix("episode_")))
@@ -919,6 +1045,7 @@ func activate(id):
 						m.profile.year -= 1
 						tip(m.profile.last_issue)
 					modal = ""
+					sync_setup()
 					buttons.clear()
 					return
 				if modal == "delete":
@@ -966,6 +1093,8 @@ func activate(id):
 			"book":
 				m.book = true
 			"modes":
+				if section == "home" and m.previous < 0 and m.profile.guide_enabled and not m.profile.guide_done:
+					m.strategy = m.Campaign.TUTORIAL
 				m.normal_layout = m.layout
 				go("setup")
 			"settings":
@@ -973,12 +1102,12 @@ func activate(id):
 			"decks":
 				return_to = section
 				go("decks")
-			"earlier":
-				page_start = maxi(0, page_start - (6 if section == "setup" else 4))
-			"later":
-				var step = 6 if section == "setup" else 4
-				if page_start + step < (ready_decks().size() if section == "setup" else visible_decks().size()):
-					page_start += step
+			"earlier", "later":
+				var step = -1 if id == "earlier" else 1
+				if section == "setup":
+					scroll_decks(step)
+				else:
+					page_start = clampi(page_start+step*4,0,int((visible_decks().size()-1)/4)*4)
 			"new", "plus":
 				edit_deck(-1)
 			"copy":
@@ -1031,8 +1160,6 @@ func activate(id):
 				go("realms")
 			"foe":
 				go("opponents")
-			"guide_toggle":
-				m.guide.toggle(m)
 			"deck_list":
 				deck_open = true
 				buttons.clear()
@@ -1078,7 +1205,7 @@ func build_model(race, look, area):
 	studio.add_child(statue)
 	studio.size = Vector2i(area.size * 1.6)
 	viewer.fit(statue,area)
-	if section == "decks":
+	if section in ["decks","setup"]:
 		# Full turns need extra room for cloaks and tails. The deck preview only idles.
 		viewer.zoom = clampf(viewer.span / 1.78,1.,1.24)
 	viewer.apply(studio.get_camera_3d(), statue)

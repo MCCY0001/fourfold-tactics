@@ -5,6 +5,7 @@ const Kit = preload("res://src/ui/command_theme.gd")
 const D = preload("res://data/cards.gd")
 const SIDE = Rect2(1245, 151, 334, 222)
 const CLOSED = Vector2(-1,-1)
+var running = false
 var notes_open = false
 var notes_direct = false
 var progress = {}
@@ -35,7 +36,8 @@ var hint_started = -1.
 var hint_title = ""
 
 
-func reset():
+func reset(tutorial = false):
+	running = tutorial
 	totals = {"card":0, "walk":0, "hit":0}
 	opening = true
 	reset_lessons()
@@ -82,13 +84,13 @@ func close_notes(m):
 
 
 func active(m):
-	return (m.profile.guide_enabled or supplement) and m.strategy == m.Campaign.DUEL
+	return running and m.strategy == m.Campaign.TUTORIAL
 
 
 func toggle(m):
-	var turning_on = not (m.profile.guide_enabled or supplement)
+	running = not running
 	reset_lessons()
-	m.profile.guide_enabled = turning_on
+	m.profile.guide_enabled = running
 	if m.profile.guide_enabled:
 		m.profile.guide_done = false
 	if not m.save_options():
@@ -679,7 +681,7 @@ func paint_hint(h, title, description, is_opening, enter):
 	Kit.panel(h,SIDE,Kit.BRASS)
 	h.Metal.seal(h,Vector2(1280,184),17.,Kit.CHOSEN)
 	h.jewel(Vector2(1280,184),9.,Kit.TEAL)
-	Kit.label(h,"首战指引",1309,191,93,18,Kit.GOLD)
+	Kit.label(h,"新人引导",1309,191,93,18,Kit.GOLD)
 	h.draw_set_transform(Vector2.ZERO)
 	Kit.label(h,title,1266,233,293,25,Kit.CREAM,false,true)
 	h.rules.draw(h,description,Rect2(1266,250,290,76 if is_opening else 110),20)

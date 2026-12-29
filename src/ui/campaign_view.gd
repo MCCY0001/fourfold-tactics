@@ -1,38 +1,81 @@
 extends RefCounted
-## One mode strip, a page selector for fixed casts and the live cup bracket.
+## Five slots rotate around the active mode. The other columns follow its format.
 const Kit = preload("res://src/ui/command_theme.gd")
 const C = preload("res://data/campaign.gd")
 const Book = preload("res://data/chronicle.gd")
 const Story = preload("res://src/ui/story_view.gd")
-const ICONS = [33,45,4,79,38]
+const ICONS = [33,45,4,79,38,6]
+const ORDER = [C.TUTORIAL,C.DUEL,C.FLAGS,C.STORY,C.PUZZLE,C.FESTIVAL]
+const MODES_RECT = Rect2(56,166,347,588)
+const HERO_RECT = Rect2(510,224,410,410)
+const DECKS_RECT = Rect2(1025,169,520,489)
+const ROWS = 5
+
+
+static func heading(h,label,x,width):
+	Kit.label(h,label,x,139,width,25,Kit.GOLD,true,true)
+	for side in [-1,1]:
+		var center = x+width*.5
+		h.draw_line(Vector2(center+side*77,131),Vector2(center+side*(width*.5-9),131),Kit.LINE,1.)
+		h.jewel(Vector2(center+side*73,131),4,Kit.BRASS)
+
+
+static func custom_loadout(m):
+	return not C.fixed(m.strategy) and not (m.strategy == C.FESTIVAL and not m.profile.festival.is_empty())
+
+
+static func mode_wheel(h):
+	var origin = MODES_RECT.get_center()
+	var focus = ORDER.find(h.m.strategy)
+	var offset = h.mode_offset()
+	var half = ORDER.size()*.5
+	for i in ORDER.size():
+		var slot = wrapf(i-focus+offset,-half,half)
+		var distance = absf(slot)
+		if distance >= 2.5:
+			continue
+		var emphasis = 1. - smoothstep(0.,1.,distance)
+		var outer = smoothstep(1.,2.,distance)
+		var size = Vector2(310,86) + Vector2(38,26)*emphasis - Vector2(34,12)*outer
+		var y = minf(distance,1.)*115. + clampf(distance-1.,0.,1.)*96.
+		# Fold the leaving row into the edge of the wheel, clear of the arrows.
+		var exit = smoothstep(2.,2.5,distance)
+		y = signf(slot)*(y+20.*exit)
+		size.y -= 32.*exit
+		var center = (origin + Vector2.DOWN*y).round()
+		var rect = Rect2(center-size*.5,size)
+		var mode = ORDER[i]
+		var on = focus == i
+		var hot = rect.has_point(h.mouse)
+		h.choice_frame("game"+str(mode),rect,on)
+		var art = Rect2(rect.position+Vector2(8,7),Vector2(size.y+14,size.y-14))
+		h.source_art(ICONS[mode],art,1. if on else .74-outer*.18)
+		var fade = Rect2(art.position+Vector2.RIGHT*art.size.x*.45,art.size*Vector2(.55,1))
+		h.wash(fade,Color("0c1b2c00"),Kit.CHOSEN if on else (Kit.HOVER if hot else Kit.INSET))
+		var font_size = roundi(24+5*emphasis-3*outer)
+		var ink = Kit.TEAL if on else (Kit.SUB if outer>.5 and not hot else Kit.CREAM)
+		Kit.label(h,C.MODES[mode],art.end.x+5,center.y+roundi(font_size*.36),145,font_size,ink,true,on)
+		if on:
+			Kit.check_seal(h,Vector2(rect.end.x-31,center.y),14.)
+	for side in [-1,1]:
+		var p = origin+Vector2.DOWN*side*274
+		var hit = Rect2(p-Vector2(62,20),Vector2(124,40))
+		h.buttons["mode_up" if side<0 else "mode_down"] = hit
+		var tip = Vector2.UP*side*4
+		h.draw_polyline(PackedVector2Array([p+tip+Vector2.LEFT*10,p-tip,p+tip+Vector2.RIGHT*10]),Kit.GOLD if hit.has_point(h.mouse) else Kit.SUB,3.,true)
 
 
 static func tabs(h):
 	var m = h.m
-	for i in C.MODES.size():
-		var x = 74+293*i
-		var on = m.strategy == i
-		var id = "game"+str(i)
-		var rect = Rect2(x,110,280,91)
-		h.choice_frame(id,rect,on)
-		h.source_art(ICONS[i],Rect2(x+7,117,83,77),1. if on else .72)
-		h.wash(Rect2(x+52,117,39,77),Color("0c1b2c00"),Kit.CHOSEN if on else (Kit.HOVER if rect.has_point(h.mouse) else Kit.INSET))
-		Kit.label(h,C.MODES[i],x+104,164,148,26,Kit.CREAM if on else Kit.SUB,false,on)
-		if on:
-			Kit.check_seal(h,Vector2(x+254,155),13.)
+	heading(h,"选模式",56,347)
+	mode_wheel(h)
 	if C.fixed(m.strategy):
 		chapters(h)
-		return true
-	if m.strategy == C.FESTIVAL and not m.profile.festival.is_empty():
+	elif not custom_loadout(m):
 		bracket(h)
-		return true
-	var note = "击败对方英雄" if m.strategy==C.DUEL else "先夺 4 枚旗印，或击败对方英雄"
-	if m.strategy==C.DUEL and m.profile.guide_enabled:
-		note = "英雄和牌组已备好，可直接出战"
-	if m.strategy == C.FESTIVAL:
-		note = "连胜三场夺冠，每场保留剩余生命"
-	Kit.label(h,note,222,65,357,19,Kit.SUB,false)
-	return false
+	else:
+		return false
+	return true
 
 
 static func chapters(h):
@@ -42,45 +85,43 @@ static func chapters(h):
 	var i = m.journey.selected(m.strategy)
 	var mask = m.journey.clear_mask(m)
 	var page = pages[i]
-	Kit.panel(h,Rect2(74,242,537,620),Kit.LINE)
-	Kit.label(h,"选择章节" if story else "选择残局",105,298,285,27,h.GOLD,false,true)
+	heading(h,"选章节" if story else "选残局",438,407)
+	heading(h,"战役" if story else "题面",879,665)
 	var count = 0
 	for j in pages.size():
 		var done = (mask & (1 << j)) != 0
 		count += int(done)
-		var r = Rect2(100,322+j*64,484,54)
+		var r = Rect2(438,171+j*73,407,64)
 		var pos = r.position
 		h.choice_frame("episode_"+str(j),r,i==j)
-		h.mid("%02d" % (j+1),pos.x+4,pos.y+34,56,18,h.GOLD)
-		h.source_art(pages[j].card,Rect2(pos.x+65,pos.y+5,50,44),1.)
-		Kit.label(h,pages[j].title,pos.x+133,pos.y+36,269,22,h.CREAM,false,i==j)
+		h.mid("%02d" % (j+1),pos.x+3,pos.y+39,49,18,h.GOLD)
+		h.source_art(pages[j].card,Rect2(pos.x+52,pos.y+6,58,52),1.)
+		Kit.label(h,pages[j].title,pos.x+126,pos.y+40,232,21,h.CREAM,false,i==j)
 		if done:
-			Kit.check_seal(h,pos+Vector2(445,27),12.)
-	Kit.label(h,"已通过  %d / %d" % [count,pages.size()],399,296,182,21,Kit.TEAL,true)
-	var r = Rect2(636,242,890,620)
-	Kit.panel(h,r)
-	var art = Rect2(645,251,872,297)
+			Kit.check_seal(h,pos+Vector2(378,32),12.)
+	Kit.label(h,"已通过  %d / %d" % [count,pages.size()],438,823,407,21,Kit.TEAL,true)
+	Kit.panel(h,Rect2(879,171,665,581))
+	var art = Rect2(888,180,647,245)
 	if story:
 		Story.picture(h,page.art,art)
 	else:
 		h.source_art(page.card,art,1.)
-	h.wash(Rect2(645,327,872,223),Color("07142700"),Color("081629"),true)
-	h.txt(page.get("date","制牌师的习题  /  第 %d 题" % (i+1)),681,447,21,h.GOLD)
-	Kit.label(h,page.title,680,513,498,43,h.CREAM,false,true)
+	h.wash(Rect2(888,241,647,184),Color("07142700"),Color("081629"),true)
+	h.txt(page.get("date","制牌师的习题  /  第 %d 题" % (i+1)),912,351,20,h.GOLD)
+	Kit.label(h,page.title,912,404,588,36,h.CREAM,false,true)
 	for seat in 2:
 		var race = page.cast[seat]
-		var x = 1224+148*seat
-		h.art(200+race,Rect2(x,466,58,58))
-		h.draw_rect(Rect2(x,466,58,58),h.BLUE if seat==0 else h.RED,false,2.)
-		Kit.label(h,"我方" if seat==0 else "对方",x+68,484,74,17,h.BLUE if seat==0 else h.RED)
-		Kit.label(h,h.H.ALL[race].name,x+68,519,78,21,h.CREAM)
-	h.paragraph(page.brief,680,589,792,24,h.CREAM,3)
-	h.Metal.trim_line(h,661,681,799,h.EDGE)
+		var x = 914+290*seat
+		h.art(200+race,Rect2(x,444,58,58))
+		h.draw_rect(Rect2(x,444,58,58),h.BLUE if seat==0 else h.RED,false,2.)
+		Kit.label(h,("我方  " if seat==0 else "对方  ")+h.H.ALL[race].name,x+74,481,202,21,h.BLUE if seat==0 else h.RED)
+	h.paragraph(page.brief,913,546,592,21,h.CREAM,3)
+	h.Metal.trim_line(h,626,914,592,h.EDGE)
 	var label = page.get("goal","用现有手牌和棋子，在本次行动结束前击败对方英雄")
-	Kit.label(h,label,681,707,794,25,h.GOLD,false,true)
-	h.txt(m.Game.THEMES[page.realm]+"   ·   "+(h.D.DECKS[page.decks[0]].name if story else "固定手牌"),682,748,20,h.MUTED)
-	Kit.button(h,"page_background",Rect2(679,774,244,65),"读相关故事",Kit.Role.NORMAL,false,true,22)
-	Kit.button(h,"begin",Rect2(1116,770,367,72),"重演此战" if story else "解开残局",Kit.Role.PRIMARY,false,true,26)
+	Kit.label(h,label,913,674,595,22,h.GOLD,false,true)
+	h.txt(m.Game.THEMES[page.realm]+"   ·   "+(h.D.DECKS[page.decks[0]].name if story else "固定手牌"),913,720,20,h.MUTED)
+	Kit.button(h,"page_background",Rect2(879,787,263,70),"读相关故事",Kit.Role.NORMAL,false,true,22)
+	Kit.button(h,"begin",Rect2(1166,782,378,78),"重演此战" if story else "解开残局",Kit.Role.PRIMARY,false,true,26)
 
 
 static func stage_label(tour):
@@ -93,43 +134,42 @@ static func bracket(h):
 	var choosing = t.choice < 0
 	var choice = m.journey.route if choosing else t.choice
 	var hero = h.H.ALL[t.race]
-	Kit.panel(h,Rect2(75,246,1451,612))
-	h.hero_portrait({"race":t.race},Rect2(108,279,402,542))
-	h.wash(Rect2(108,567,402,254),Color("06122000"),Color("061220"),true)
-	Kit.label(h,hero.name+"   ·   "+hero.role,135,742,357,28,h.CREAM,false,true)
-	Kit.label(h,"当前生命 %d    ·    已胜 %d 场" % [t.hp,t.round],135,793,347,22,h.GOLD)
-	Kit.label(h,"方境 %d 年大典" % m.profile.year,573,319,478,35,h.GOLD,false,true)
-	Kit.label(h,stage_label(t),1063,315,396,24,Kit.TEAL,true,true)
-	var prompt = "选择对手和补给。出发后，本场选择就会锁定。" if choosing else "参赛牌组和对手已锁定。继续大典将从本场开局打起。"
-	Kit.label(h,prompt,575,376,897,23,Kit.SUB)
+	heading(h,"参赛英雄",440,415)
+	heading(h,"选路线" if choosing else "本场对手",886,658)
+	Kit.panel(h,Rect2(440,171,415,581))
+	h.hero_portrait({"race":t.race},Rect2(450,181,395,561))
+	h.wash(Rect2(450,514,395,228),Color("06122000"),Color("061220"),true)
+	Kit.label(h,hero.name+"   ·   "+hero.role,468,661,360,27,h.CREAM,true,true)
+	Kit.label(h,"当前生命 %d    ·    已胜 %d 场" % [t.hp,t.round],468,711,360,22,h.GOLD,true)
+	Kit.panel(h,Rect2(886,171,658,581))
+	Kit.label(h,"方境 %d 年大典" % m.profile.year,913,240,300,30,h.GOLD,false,true)
+	Kit.label(h,stage_label(t),1210,239,300,23,Kit.TEAL,true,true)
+	h.Metal.trim_line(h,277,913,605,Kit.LINE)
 	for route in ([0,1] if choosing else [choice]):
 		var race = m.journey.next_foe(t,route)
 		var arena = m.journey.venue(m,route)
-		var y = 422+route*139 if choosing else 456
-		var row = Rect2(573,y,888,119)
+		var y = 313+route*210 if choosing else 408
+		var row = Rect2(912,y,606,181)
 		if choosing:
 			h.choice_frame("tour_path_"+str(route),row,choice==route)
 			if choice == route:
-				Kit.check_seal(h,Vector2(row.end.x-35,row.get_center().y))
+				Kit.check_seal(h,Vector2(row.end.x-33,y+34))
 		else:
 			Kit.field(h,row,false,false)
-		h.art(200+race,Rect2(585,y+10,99,99))
-		h.txt(h.H.ALL[race].name+"  ·  "+m.Game.THEMES[arena],711,y+47,27,h.CREAM)
-		h.txt(h.D.DECKS[h.D.ROUTES[race][t.round]].name,712,y+89,21,h.MUTED)
+		h.art(200+race,Rect2(929,y+22,136,136))
+		h.txt(h.H.ALL[race].name+"  ·  "+m.Game.THEMES[arena],1090,y+47,25,h.CREAM)
+		h.txt(h.D.DECKS[h.D.ROUTES[race][t.round]].name,1090,y+82,21,h.MUTED)
 		var hp = m.journey.health(t,route)
 		var gain = hp-t.hp
 		var prize = ("休整" if route==0 else "披甲")+"    恢复 %d 点生命" % gain
 		if gain==0:
 			prize = "生命已满" if route==0 else "披甲   ·   生命已满"
-		Kit.label(h,prize if t.round else "揭幕战",1093,y+47,294,22,h.GOLD)
+		Kit.label(h,prize if t.round else "揭幕战",1090,y+120,390,21,h.GOLD)
 		var armor = "    护甲 4" if route==1 else ""
-		Kit.label(h,"入场生命  %d" % hp + armor,1093,y+89,295,21,h.CREAM)
-	if not choosing:
-		Kit.label(h,"连胜三场夺冠，战败则本届结束。",575,655,856,22,Kit.SUB)
-	h.Metal.trim_line(h,713,575,883,Kit.LINE)
-	Kit.button(h,"withdraw",Rect2(575,746,198,71),"退出本届",Kit.Role.DANGER_ACTION,false,true,22)
-	Kit.button(h,"deck_list",Rect2(798,746,230,71),"本届牌组",Kit.Role.NORMAL,false,true,22)
-	Kit.button(h,"begin",Rect2(1108,740,353,80),"确认出发" if choosing else "继续大典",Kit.Role.PRIMARY,false,true,27)
+		Kit.label(h,"入场生命  %d" % hp + armor,1090,y+152,390,20,h.CREAM)
+	Kit.button(h,"withdraw",Rect2(56,788,233,70),"退出本届",Kit.Role.DANGER_ACTION,false,true,22)
+	Kit.button(h,"deck_list",Rect2(440,788,415,70),"本届牌组",Kit.Role.NORMAL,false,true,22)
+	Kit.button(h,"begin",Rect2(1118,783,426,80),"确认出发" if choosing else "继续大典",Kit.Role.PRIMARY,false,true,27)
 
 
 # Show the same objective nouns as the chapter selector. The small banner

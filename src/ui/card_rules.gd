@@ -82,13 +82,36 @@ func fit(text, bounds, size):
 
 # Derive the hit area from the same font, line breaks and size used to paint.
 # Keep punctuation outside the hit area and numeric amounts inside it.
-func draw(h, text, rect, size = 18, interactive = false):
+func draw(h, text, rect, size = 18, interactive = false, centered = false):
 	var hovered = ""
 	var anchor = Rect2()
 	size = fit(text, rect.size, size)
 	var rows = lines(text, rect.size.x, size)
+	# Prefer complete sentences in the preview when they fit the same line budget.
+	if centered and rows.size() > 1 and "。" in text:
+		var phrases = []
+		var parts = text.split("。")
+		for i in parts.size():
+			if not parts[i].is_empty():
+				var sentence = parts[i]+("。" if i+1<parts.size() else "")
+				var wrapped = lines(sentence,rect.size.x,size)
+				# Balance a short last line without shrinking the type or adding rows.
+				if wrapped.size() > 1:
+					var balanced = lines(sentence,rect.size.x*.78,size)
+					if balanced.size() == wrapped.size():
+						wrapped = balanced
+				phrases.append_array(wrapped)
+		if phrases.size() == rows.size():
+			rows = phrases
 	var pos = rect.position + Vector2(0, size)
+	if centered:
+		pos.y += maxf(0., (rect.size.y-rows.size()*(size+5))*.5)
 	for row in rows:
+		if centered:
+			var last = row.back()
+			var face = emphasis if last[1] else body
+			var width = last[2]+face.get_string_size(last[0],HORIZONTAL_ALIGNMENT_LEFT,-1,size).x
+			pos.x = rect.position.x + roundf((rect.size.x-width)*.5)
 		for span in row:
 			var font = emphasis if span[1] else body
 			var at = pos + Vector2(span[2], 0)

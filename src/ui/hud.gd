@@ -885,8 +885,10 @@ func draw_preview():
 		var point = m.board_c[target.z]
 		center.x = clampf(point.x + (298 if point.x < 800 else -298),244,1356)
 	var zoom = 1. if m.touch.active >= 0 or not pinned.is_empty() or m.profile.reduced_motion else lerpf(.91,1.,smoothstep(0.,.105,m.tick-preview_since))
-	var text_size = 20 if hovering_unit else 18
-	var height = 454. if description.is_empty() else 469.+minf(124.,rules.lines(description,336,text_size).size()*(text_size+5))
+	var text_size = 21
+	var face_width = 276.
+	var text_width = face_width-8.
+	var height = 454. if description.is_empty() else 459.+minf(130.,rules.lines(description,text_width,text_size).size()*(text_size+5))
 	if hero: height=492.
 	var panel = Rect2(-184,-height*.5,368,height)
 	var layout = {}
@@ -902,7 +904,7 @@ func draw_preview():
 		hero_card(u,panel,tint)
 	else:
 		box(panel,INK,tint)
-		var face = Rect2(-138,panel.position.y+17,276,368)
+		var face = Rect2(-face_width*.5,panel.position.y+17,face_width,368)
 		full_card(k,face,true,1.,true,u)
 		var y = face.end.y+38
 		if u:
@@ -911,7 +913,7 @@ func draw_preview():
 		elif caption != "":
 			mid(caption,-176,y,352,18,tint)
 		if not description.is_empty():
-			rules.draw(self,description,Rect2(-168,y+13,336,panel.end.y-y-30),text_size)
+			rules.draw(self,description,Rect2(-text_width*.5,y+11,text_width,panel.end.y-y-24),text_size,false,true)
 	var explain = terms and m.tick - preview_since >= rules.DELAY
 	if hovering_unit:
 		transform_card(Vector2.ZERO,0,Vector2.ONE*zoom)
@@ -1526,15 +1528,13 @@ func battle_options():
 	var tabs = ["战斗","声音","帮助"]
 	for i in tabs.size():
 		ThemeKit.tabs(self,"options_tab_"+str(i),Rect2(492+i*210,214,196,58),tabs[i],battle_tab==i,23)
-	var duel = m.strategy == m.Campaign.DUEL
+	var duel = m.strategy in [m.Campaign.DUEL,m.Campaign.TUTORIAL]
 	match battle_tab:
 		0:
-			option_row("动画速度",316)
+			option_row("动画速度",339)
 			for i in 2:
-				ThemeKit.tabs(self,"speed_"+str(i),Rect2(876+118*i,316,114,54),"×"+str(i+1),int(m.haste)==i,22)
-			option_switch("reduce_motion","减弱动效",402,m.profile.reduced_motion)
-			if duel:
-				option_switch("guide_toggle","首战指引",488,m.guide.active(m))
+				ThemeKit.tabs(self,"speed_"+str(i),Rect2(876+118*i,339,114,54),"×"+str(i+1),int(m.haste)==i,22)
+			option_switch("reduce_motion","减弱动效",453,m.profile.reduced_motion)
 		1:
 			option_switch("sound","声音",316,not m.quiet)
 			option_row("总音量",402)

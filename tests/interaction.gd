@@ -156,8 +156,25 @@ func exercise():
 	key(KEY_H)
 	expect(not m.hud.controls_open, "old shortcut retired")
 	key(KEY_ENTER)
-	key(KEY_RIGHT)
+	var order = m.hud.CampaignView.ORDER
+	var focus = order.find(m.strategy)
+	for direction in [1,-1]:
+		for i in order.size():
+			var wheel = m.hud.CampaignView.MODES_RECT.get_center()
+			click(wheel,true,MOUSE_BUTTON_WHEEL_DOWN if direction>0 else MOUSE_BUTTON_WHEEL_UP)
+			focus = posmod(focus+direction,order.size())
+			await create_timer(.24).timeout
+			await RenderingServer.frame_post_draw
+			expect(m.strategy==order[focus],"wheel cycles in both directions")
+			var current = m.hud.buttons["game"+str(m.strategy)]
+			expect(current.get_center().distance_to(wheel)<1.,"mode settles at center")
+	if m.strategy == m.Campaign.TUTORIAL:
+		key(KEY_DOWN)
+	key(KEY_DOWN)
 	expect(m.hud.section == "setup" and m.strategy == 1, "keyboard mode selection")
+	await settle()
+	expect(m.hud.studio != null and "guide_toggle" not in m.hud.buttons,"3D preparation without guide toggle")
+	key(KEY_LEFT)
 	await press("hero_6")
 	await press("deck_list")
 	await settle()
@@ -169,6 +186,7 @@ func exercise():
 	await press("pick17")
 	await press("game0")
 	expect(m.deck == 17 and m.profile.hero == 6 and m.strategy == 0, "changing mode keeps picks")
+	key(KEY_RIGHT)
 	await press("hero_0")
 	await press("pick4")
 	key(KEY_ESCAPE)
@@ -421,7 +439,7 @@ func exercise():
 	await press("game1")
 	await press("earlier")
 	await press("later")
-	expect(m.hud.page_start == 6 and m.deck == preload("res://data/cards.gd").PRESETS, "custom deck page")
+	expect(m.hud.page_start == 3 and m.deck == preload("res://data/cards.gd").PRESETS, "custom deck page")
 	await press("begin")
 	await settle()
 	expect(
@@ -487,9 +505,10 @@ func exercise():
 	await press("prev")
 	await press("modes")
 	await press("game0")
-	# The third class preset can leave the selected starter on page two.
-	if m.hud.page_start >= 6:
-		await press("earlier")
+	await settle()
+	click(m.hud.CampaignView.DECKS_RECT.get_center(),true,MOUSE_BUTTON_WHEEL_DOWN)
+	await settle()
+	expect("pick2" in m.hud.buttons,"wheel scrolls to neutral deck")
 	await press("pick2")
 	expect(m.deck == 2, "deck selection")
 	expect(m.layout == 1, "blitz kept classic size")

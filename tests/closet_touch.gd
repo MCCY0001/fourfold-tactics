@@ -84,6 +84,18 @@ func view_gestures():
 	check(v.fingers.is_empty(), "lost focus")
 
 
+func draw_setup():
+	await process_frame
+	await RenderingServer.frame_post_draw
+
+
+func swipe_setup(p, delta):
+	touch_at(0,p,"down")
+	touch_at(0,p+delta,"move")
+	touch_at(0,p+delta,"up")
+	await draw_setup()
+
+
 func run():
 	OS.set_environment("FJ_TEST", "1")
 	m = load("res://main.tscn").instantiate()
@@ -138,8 +150,31 @@ func run():
 	await tap("yes")
 	check(m.profile.outfits[7] == [4, 5, 4, 5, 4, 5], "cancel")
 	await tap("modes")
-	await tap("game0")
+	await tap("game5")
+	await draw_setup()
+	check(m.strategy==m.Campaign.TUTORIAL and "guide_toggle" not in h.buttons,"dedicated tutorial")
+	var wheel = h.CampaignView.MODES_RECT.get_center()
+	await swipe_setup(wheel,Vector2(0,104))
+	check(m.strategy==m.Campaign.FESTIVAL, "mode wraps to last")
+	await swipe_setup(wheel,Vector2(0,-104))
+	m._process(.23)
+	await draw_setup()
+	check(m.strategy==m.Campaign.TUTORIAL and h.buttons.game5.get_center().distance_to(wheel)<1., "mode wraps to center")
+	check(h.buttons.game5.size.y>h.buttons.game0.size.y and h.buttons.game0.size.y>h.buttons.game1.size.y, "mode focus scale")
+	var hero = h.CampaignView.HERO_RECT.get_center()
+	await swipe_setup(hero,Vector2(-160,0))
+	check(m.profile.hero==0 and "pick4" in h.buttons and "pick18" not in h.buttons, "hero swipe wraps to human routes")
+	var decks = h.CampaignView.DECKS_RECT.get_center()
+	var start_deck = m.deck
+	await swipe_setup(decks,Vector2(0,-205))
+	check(h.page_start==2 and m.deck==start_deck and "pick3" in h.buttons, "deck swipe never picks the pressed row")
+	await tap("pick3")
+	await swipe_setup(hero,Vector2(153,0))
+	check(m.profile.hero==7 and m.deck==18 and h.page_start==0 and "pick18" in h.buttons, "return to matching preset from neutral deck")
+	await swipe_setup(h.CampaignView.MODES_RECT.get_center(),Vector2(0,-97))
+	check(m.strategy==m.Campaign.DUEL, "mode swipe")
 	await tap("begin")
+	check(not m.guide.active(m) and h.studio==null, "normal duel drops preview and never starts lessons")
 	check(m.intro.active, "duel intro")
 	touch_at(0, Vector2(800, 450), "down")
 	touch_at(0, Vector2(800, 450), "up")

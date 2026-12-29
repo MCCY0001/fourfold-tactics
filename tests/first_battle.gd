@@ -57,7 +57,7 @@ func settle():
 			break
 
 
-func board(hand, energy = 1, race = 0, mode = C.DUEL):
+func board(hand, energy = 1, race = 0, mode = C.TUTORIAL):
 	m.profile.hero = race
 	m.deck = 4 + 2 * race
 	m.layout = 1
@@ -70,7 +70,7 @@ func board(hand, energy = 1, race = 0, mode = C.DUEL):
 	m.hud.g = g
 	m.hud.buttons.clear()
 	m.feedback.settle()
-	if mode == C.DUEL:
+	if mode in [C.DUEL,C.TUTORIAL]:
 		p.energy = energy
 		p.cap = energy
 		p.hand = hand.duplicate()
@@ -80,6 +80,7 @@ func board(hand, energy = 1, race = 0, mode = C.DUEL):
 
 
 func tutorial_profile():
+	m.strategy = C.TUTORIAL
 	var path = "user://ux-check-%d-%d.cfg" % [OS.get_process_id(), Time.get_ticks_usec()]
 	var current = m.profile
 	var profile = Profile.new()
@@ -229,13 +230,14 @@ func hand_and_lesson():
 	check(m.profile.guide_done and not m.profile.guide_enabled and guide.supplement, "lesson complete")
 	check(guide.totals == {"card": 1, "walk": 1, "hit": 1}, "only player's real actions counted")
 	check(commands.size() == 5 and g.winner < 0, "guide never submits an action")
-	board([137])
+	board([137],1,0,C.DUEL)
 	check(
 		not guide.active(m) and advice().is_empty() and guide.notice == "" and guide.progress.is_empty(),
 		"no repetition next match"
 	)
-	guide.toggle(m)
-	check(guide.active(m) and not m.profile.guide_done, "guide can be restarted")
+	board([137],1,0,C.TUTORIAL)
+	check(guide.active(m) and m.profile.guide_done, "explicit tutorial replays after completion")
+	check(not guide.supplement and guide.progress.is_empty(), "fresh lesson on replay")
 	guide.open_notes(m)
 	var frozen = m.tick
 	m._process(2.)
@@ -705,7 +707,7 @@ func terrain_and_resources():
 		g.realm.forecast = [] if realm == g.Realm.GROVE else [29]
 		g.realm.cells = []
 		g.grass = []
-		guide.reset()
+		guide.reset(true)
 		hints.dirty = true
 		var forecast = advice()
 		check(

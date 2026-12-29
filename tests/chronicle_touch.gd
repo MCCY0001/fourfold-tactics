@@ -136,6 +136,8 @@ func run():
 		check(reader.volume==i,"volume by title")
 	await press("back")
 	await press("modes")
+	await press("mode_down")
+	m._process(.25)
 	await press("game2")
 	for i in 8:
 		await press("episode_"+str(i))
@@ -190,6 +192,8 @@ func run():
 	await press("menu")
 	await press("leave")
 	await press("modes")
+	await press("mode_up")
+	m._process(.25)
 	await press("game3")
 	await press("episode_0")
 	await press("begin")

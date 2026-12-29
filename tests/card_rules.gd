@@ -33,7 +33,7 @@ func check_text(k):
 		expected.append(D.action_text(parts[i]))
 	check(labels == expected, ["keyword hit areas exclude punctuation",k,labels])
 	# Preview with an energy warning, selected card, gallery, redraw, AI and deck editor.
-	for spec in [[384,135,18], [304,92,15], [390,145,20], [276,125,18], [296,78,18], [865,54,18], [466,207,25]]:
+	for spec in [[268,142,21], [304,92,15], [390,145,20], [276,125,18], [296,78,18], [865,54,18], [466,207,25]]:
 		var size = rules.fit(text, Vector2(spec[0], spec[1]), spec[2])
 		var rows = rules.lines(text, spec[0], size)
 		var result = ""

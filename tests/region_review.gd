@@ -67,8 +67,8 @@ func pose(amount, pan = Vector3.ZERO, look = false, orbit = Vector2.ZERO):
 	m.update_ground(.01)
 
 
-func battle(mode, opening = false):
-	m.strategy = m.Campaign.DUEL
+func battle(mode, opening = false, tutorial = false):
+	m.strategy = m.Campaign.MODES.find("新人引导") if tutorial and "新人引导" in m.Campaign.MODES else m.Campaign.DUEL
 	m.stage = 0
 	m.layout = mode
 	m.start(412, theme, opening, 0)
@@ -402,7 +402,7 @@ func gate_input():
 		for touch in [false, true]:
 			m.handheld = touch
 			m.star_bits = prior & ~bit
-			battle(layout)
+			battle(layout,false,true)
 			m.feedback.settle()
 			m.touch.active = -1
 			await frame()
@@ -484,6 +484,9 @@ func skill_cache(id):
 		check(available == (not targets.is_empty()), "skill targets " + state)
 		if state == "restored":
 			h.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+		# Tap ripples advance on wall time even while the simulation is paused.
+		if "pointer" in h:
+			h.pointer.ripples.clear()
 		var panels = h.panels
 		h.panels = {}
 		var direct = await frame()
