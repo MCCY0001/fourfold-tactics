@@ -3,6 +3,12 @@ extends RefCounted
 # The rules have settled before a shot is drawn. All visual changes use its landing cue.
 const D = preload("res://data/cards.gd")
 const THRESHOLD = 5
+# Seconds at normal speed. A blocked blow keeps its contact beat. At five
+# damage the pause is twice the former hero hit for each weapon family.
+const HIT_STOP = [0., .034, .055, .082, .115, .152]
+const STRIKE_STOP = [.054, .060, .082, .116, .156, .204]
+const HEAVY_STOP = [.083, .089, .114, .154, .205, .262]
+const KICK = [0., .09, .21, .39, .66, 1.]
 const LEVEL = [0., .41, 1.]
 var shake_at = -1.
 var shake_gain = 0.
@@ -35,19 +41,35 @@ func reset():
 	contacts.clear()
 
 
+func tier(e):
+	if e.t != "hit" or e.get("source","") in ["血契","献祭","消散"]:
+		return 0
+	# Use the damage number after mitigation, including overkill on troops.
+	var amount = e.dmg if e.unit.k in D.BUILDINGS else e.get("force",e.dmg)
+	return clampi(amount,0,THRESHOLD)
+
+
 func strength(e):
-	if e.t != "hit" or e.get("source", "") != "" or e.unit.k in D.BUILDINGS:
+	var level = tier(e)
+	if not level or e.get("source","") == "疲劳":
 		return 0.
-	var force = e.get("force", e.dmg)
-	if force < THRESHOLD:
-		return 0.
-	return (1. if e.unit.k == 12 else .55) * clampf(1. + .07 * (force - THRESHOLD), 1., 1.28)
+	var weight = 1. if e.unit.k == 12 else (.45 if e.unit.k in D.BUILDINGS else .55)
+	return KICK[level] * weight
+
+
+func hit_pause(level, style, reduced):
+	if reduced:
+		return minf(HIT_STOP[level],.034)
+	if style == "":
+		return HIT_STOP[level]
+	return HEAVY_STOP[level] if style in ["axe","hammer","scythe","siege"] else STRIKE_STOP[level]
 
 
 # Group simultaneous hits before touching animation time. This keeps splash damage
 # from summing across targets and keeps subsequent breaks, pushes and traps in order.
 func schedule(m, first_cue, first_film, speed):
 	var beats = {}
+	var gains = {}
 	var lethal = {}
 	var strikes = {}
 	for i in range(first_cue, m.cues.size()):
@@ -57,18 +79,16 @@ func schedule(m, first_cue, first_film, speed):
 			lethal[task.time] = task
 		if e.has("strike"):
 			strikes[task.time] = e.strike
-		var gain = strength(e)
-		if gain > 0 or lethal.has(task.time) or strikes.has(task.time):
-			beats[task.time] = maxf(gain, beats.get(task.time, 0.))
+		var level = tier(e)
+		if level > 0 or lethal.has(task.time) or strikes.has(task.time):
+			beats[task.time] = maxi(level,beats.get(task.time,0))
+			gains[task.time] = maxf(strength(e),gains.get(task.time,0.))
 	var times = beats.keys()
 	times.sort()
 	var shift = 0.
 	for moment in times:
 		var at = moment + shift
-		var span = (.028 + .048 * beats[moment]) * speed
-		if strikes.has(moment):
-			var heavy = strikes[moment] in ["axe", "hammer", "scythe", "siege"]
-			span = maxf(span, ((.083 if heavy else .054) + .048 * beats[moment]) * speed)
+		var span = hit_pause(beats[moment],strikes.get(moment,""),m.profile.reduced_motion) * speed
 		if lethal.has(moment):
 			var last = lethal[moment]
 			span = FREEZE
@@ -85,16 +105,17 @@ func schedule(m, first_cue, first_film, speed):
 				if strikes.has(moment):
 					task.strike = strikes[moment]
 					task.hold = span
-				if strength(task.event) > 0.:
+				if tier(task.event) > 0:
 					task.hold = span
-					if not sent:
-						task.shake = beats[moment]
+					if not sent and strength(task.event) == gains[moment]:
+						task.shake = gains[moment]
+						task.heavy = beats[moment] == THRESHOLD and gains[moment] > 0.
 						sent = true
 		for i in range(first_film, m.films.size()):
 			var f = m.films[i]
 			if f.at > at + .00001:
 				f.at += span
-			elif f.kind in ["swing", "cast", "move"] and f.at + f.len >= at - .00001:
+			elif f.kind in ["swing", "cast", "move", "deploy", "structure"] and sample(f,at) <= f.len + .00001:
 				if not f.has("stops"):
 					f.stops = []
 				f.stops.append(Vector2(at, span))
@@ -145,7 +166,7 @@ func contact(m, task):
 		shake_at = now
 		shake_gain = task.shake
 		stop_until = now + task.hold
-	if e.get("source", "") != "":
+	if tier(e) == 0 or e.get("source","") == "疲劳":
 		return
 	var hero = e.unit.k == 12
 	var cap = m.g.maxhp(e.unit)
@@ -156,7 +177,7 @@ func contact(m, task):
 	if not m.animals:
 		return
 	var gain = strength(e)
-	var hard = e.get("force", e.dmg) >= THRESHOLD
+	var hard = tier(e) == THRESHOLD
 	if hero or hard:
 		var n = roundi(5. + 8. * gain + (risk * risk * 15. if hero else 0.))
 		m.burst(m.point(e.z) + Vector3.UP * .52, "ff5e38" if hero else "ffaf46", n)

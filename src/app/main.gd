@@ -30,9 +30,10 @@ var chosen = -1
 var casting = ""
 var enhanced = false
 var special_shots = {}
-var blood_target = -1
+var choice_target = -1
 var card_picks = []
-var attack_payment = -1
+var choice_payments = []
+var choice_plus = false
 var anchor = -1
 var focus_path = {}
 var marks = []
@@ -764,7 +765,7 @@ func enhancement():
 	if chosen >= 0 and chosen < g.players[0].hand.size():
 		var k = g.players[0].hand[chosen]
 		if k in [59,60,64,121,122]:
-			return "血契 · 支付 %d 生命" % g.blood_price(k)
+			return "血契 %d" % g.blood_price(k)
 	if focused in g.units and g.units[focused].s == 0:
 		return g.alt_name(g.units[focused])
 	return ""
@@ -844,8 +845,7 @@ func play_card(z, drop_position = null):
 	guide.dismiss()
 	var k = g.players[0].hand[chosen]
 	if k in [59,60,64,121,122] and not enhanced and g.heroes[0].hp > g.blood_price(k):
-		blood_target = z
-		hud.dismiss_preview()
+		open_choice(z)
 		return
 	if anchor < 0:
 		if k < 89 and k not in [47,71,75]:
@@ -883,9 +883,9 @@ func clear_focus():
 	hud.dismiss_preview()
 	enhanced = false
 	special_shots.clear()
-	blood_target = -1
+	choice_target = -1
 	card_picks = []
-	attack_payment = -1
+	choice_payments.clear()
 	anchor = -1
 	casting = ""
 	chosen = -1
@@ -913,12 +913,11 @@ func select_unit(z, manual = true):
 
 func refresh_attacks(u):
 	marks = g.strikes(u)
-	approaches = g.attack_approaches(u, focus_path, marks, enhanced,attack_payment)
+	approaches = g.attack_approaches(u, focus_path, marks, enhanced)
 	special_shots.clear()
 	if not enhanced and g.alt_name(u) != "":
-		# Preserve the normal attack at the center of each target. Each extra
-		# button has a legal path of its own (moving may lose workshop range).
-		var alternate = g.attack_approaches(u, focus_path, marks, true,attack_payment)
+		# Normal and enhanced attacks can require different approach cells.
+		var alternate = g.attack_approaches(u, focus_path, marks, true)
 		for z in marks:
 			alternate[z] = u.z
 		for z in alternate:
@@ -1280,23 +1279,73 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 			clear_focus()
 
 
-func special_attack(z):
-	if z not in special_shots or z not in marks or focused not in g.units:
-		return
-	enhanced = true
-	if special_shots[z] != focused:
-		approaches[z] = special_shots[z]
-	attack_target(z)
+func open_choice(z):
+	choice_target = z
+	hud.dismiss_preview()
+	hud.buttons.clear()
 
 
 func attack_target(z):
-	if z not in approaches:
-		command("hit", focused, z, enhanced, attack_payment)
+	if z in special_shots:
+		open_choice(z)
+	else:
+		choose_payment(z,enhanced)
+
+
+func attack_origin(z, plus):
+	return special_shots[z] if plus and z in special_shots else approaches.get(z,focused)
+
+
+func choose_payment(z, plus):
+	# Check optional armor/trap costs at the actual firing position.
+	var actor = g.units[focused]
+	var origin = attack_origin(z,plus)
+	if actor.k in [111,151]:
+		var board = g
+		if origin != focused:
+			board = g.observed(0).preview_copy()
+			if not board.act("walk",focused,origin) or origin not in board.units:
+				return
+		choice_payments = board.attack_options(board.units[origin])
+		if not choice_payments.is_empty():
+			choice_plus = plus
+			open_choice(z)
+			return
+	commit_attack(z,plus,-1)
+
+
+func resolve_choice(action):
+	var z = choice_target
+	var payment = -1
+	if action.begins_with("cost_"):
+		payment = int(action.trim_prefix("cost_"))
+		if payment not in choice_payments:
+			return
+	elif action not in ["normal","pay"]:
+		cancel()
 		return
-	var origin = focused
-	var dest = approaches[z]
-	var plan = {"from": dest, "to": z, "actor": g.units[origin].id, "target": g.units[z].id, "plus": enhanced, "payment": attack_payment}
-	command("walk", origin, dest)
+	elif action == "pay" and not choice_payments.is_empty():
+		if choice_payments.size() != 1:
+			return
+		payment = choice_payments[0]
+	choice_target = -1
+	hud.buttons.clear()
+	if chosen >= 0:
+		command("card",chosen,z,action=="pay")
+	elif choice_payments.is_empty():
+		choose_payment(z,action=="pay")
+	else:
+		choice_payments.clear()
+		commit_attack(z,choice_plus,payment)
+
+
+func commit_attack(z,plus,payment):
+	var dest = attack_origin(z,plus)
+	if dest == focused:
+		command("hit",focused,z,plus,payment)
+		return
+	var plan = {"from":dest, "to":z, "actor":g.units[focused].id, "target":g.units[z].id, "plus":plus, "payment":payment}
+	command("walk",focused,dest)
 	if can_finish_attack(plan):
 		queued_hit = plan
 
@@ -1470,9 +1519,10 @@ func cancel():
 	if hud.mix_open:
 		hud.mix_open = false
 		hud.buttons.clear()
-	elif blood_target >= 0:
+	elif choice_target >= 0:
 		sound.fx("cancel")
-		blood_target = -1
+		choice_target = -1
+		choice_payments.clear()
 		hud.buttons.clear()
 		guide.dismiss()
 	elif hud.controls_open:
@@ -1576,7 +1626,7 @@ func _notification(what):
 
 
 func can_inspect():
-	return screen == "battle" and g.winner < 0 and blood_target < 0 and story_view.panel == "" and not (intro.active or opening_hand.active or book or confirm or battle_settings or scenic or dragging_view)
+	return screen == "battle" and g.winner < 0 and choice_target < 0 and story_view.panel == "" and not (intro.active or opening_hand.active or book or confirm or battle_settings or scenic or dragging_view)
 
 
 func inspection_slot(pos):
@@ -1598,17 +1648,12 @@ func restore_drag(previous):
 	select_unit(previous.focus)
 	if g.side==0 and previous.focus in g.units and g.units[previous.focus].s==0:
 		enhanced = previous.plus
-		attack_payment = previous.payment
 		refresh_attacks(g.units[previous.focus])
 
 
 func finish_unit_drag(previous, pos):
 	var origin = previous.origin
 	if can_inspect() and g.side == 0 and wait <= 0 and origin in g.units and g.units[origin].id == previous.id and focused == origin:
-		var button = hud.button_at(pos)
-		if button.begins_with("special_") and int(button.trim_prefix("special_")) in special_shots:
-			special_attack(int(button.trim_prefix("special_")))
-			return
 		var dst = action_cell(pos)
 		if dst in marks:
 			attack_target(dst)
@@ -1713,7 +1758,7 @@ func touch_input(event):
 			# remains a no-op and never takes the camera from a second finger.
 			var source = subject.get("z",-1)
 			if board_press and source in g.units and g.units[source].s==0 and g.steps.is_empty() and chosen<0 and casting=="" and hud.pinned.is_empty():
-				touch.unit_drag = {"focus":focused,"origin":source,"id":g.units[source].id,"plus":enhanced,"payment":attack_payment}
+				touch.unit_drag = {"focus":focused,"origin":source,"id":g.units[source].id,"plus":enhanced}
 				touch.subject = {"aim":true}
 				if source != focused:
 					select_unit(source)
@@ -1874,7 +1919,7 @@ func _input(e):
 		else:
 			opening_hand.input(self, e)
 		return
-	if blood_target >= 0:
+	if choice_target >= 0:
 		var action = ""
 		if e is InputEventKey and e.pressed and not e.echo:
 			if e.keycode == KEY_E: action = "pay"
@@ -1888,10 +1933,7 @@ func _input(e):
 			get_viewport().set_input_as_handled()
 		else:
 			return
-		if action in ["normal","pay"]:
-			command("card",chosen,blood_target,action=="pay")
-		else:
-			cancel()
+		resolve_choice(action)
 		return
 	# Own the gesture through release, even when crossing a card, button or unit.
 	if dragging_view:
@@ -2211,15 +2253,6 @@ func _input(e):
 			else:
 				sound.fx("refuse")
 				guide.tell(self,"目标无效")
-		return
-	if action.begins_with("special_"):
-		special_attack(int(action.trim_prefix("special_")))
-		return
-	if action.begins_with("attack_pay_") and focused in g.units:
-		var n = int(action.trim_prefix("attack_pay_"))
-		attack_payment = -1 if attack_payment==n else n
-		refresh_attacks(g.units[focused])
-		mark_key = []
 		return
 	if action == "abort":
 		cancel()
@@ -2594,7 +2627,7 @@ func cue(task):
 	hud.life_change(e, 0.)
 	var healing = e.t == "heal"
 	var cl = "86ffae" if healing else "ff8566"
-	if e.get("source") not in ["疲劳","献祭","消散"]:
+	if e.get("source") not in ["疲劳","献祭","消散","血契"]:
 		floats.append({"z": z, "time": tick, "text": ("+" if healing else "−") + str(Game.displayed_amount(e)), "color": Color(cl)})
 	if healing:
 		sound.fx("spring" if e.has("provider_id") else "heal", -3.,1.,z)
@@ -2604,7 +2637,7 @@ func cue(task):
 	impact.contact(self, task)
 	if not e.dead and e.unit.k!=12 and e.get("source","")!="疲劳":
 		sound.material(e.unit.k,"hurt",z)
-	if task.has("shake") and impact.strength(e)>0. and not (e.dead and e.unit.k==12):
+	if task.get("heavy",false) and not (e.dead and e.unit.k==12):
 		sound.fx("heavy",-1.,1.,z)
 	if e.get("source") == "疲劳":
 		sound.fx("fatigue")

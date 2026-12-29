@@ -6,6 +6,18 @@ const DELAY = .30
 const GAP = 14
 const FRAME_PAD = 17.
 const TEXT_PAD = 4.
+const BALANCE_WIDTH = .93
+# Keep game terms together while still allowing Chinese text to wrap between words.
+const PHRASES = (
+	"行动点|行动阶段|行动|攻击次数|已侦察|未侦察|本次|下次|首次|每次|本轮|每轮|本阶段|回合|开始|结束|"
+	+ "己方|敌方|友方|英雄|友军|敌人|目标|单位|士兵|建筑|武器|陷阱|法术|机械|野兽|幻魂|生命|能量|护甲|"
+	+ "伤害|攻击|普攻|射程|耐久|技能|造成|受到|获得|恢复|回复|失去|消耗|支付|额外|选择|一个|一名|一击|"
+	+ "相邻|四邻|周围|身后|空格|原格|地面|移动|移至|移到|返回|召唤|部署|装备|消灭|击败|摧毁|触发|"
+	+ "可以|不能|至多|至少|直到|所有|随机|改为|免费|角色|剩余|变为|其他|紧邻|施加|射击|持有|首个|"
+	+ "布设|留下|自身|转给|推入|消散|结算|抵消|一次|一半|超过|最近|可见|满血|回血|障碍|"
+	+ "龙崽|龙巢|灯使|最高|费用|卡牌|没有|发起|减少|已有|原地|受损|阵亡|守卫|受伤|移入|同列"
+)
+var token = RegEx.new()
 var body = FontVariation.new()
 var emphasis = FontVariation.new()
 var cache = {}
@@ -14,6 +26,8 @@ var since = 0.
 
 
 func _init():
+	var terms = D.KEYWORDS.keys() + D.ACTIONS.keys() + D.TRIBES.keys()
+	token.compile("[+−-]?[0-9]+(?:[–~][0-9]+)?(?: ?[次点格张名个层轮份座])?|" + PHRASES + "|" + "|".join(terms) + "|(?s:.)")
 	body.base_font = FONT
 	body.variation_opentype = {2003265652: 450}
 	body.variation_embolden = .025
@@ -41,10 +55,9 @@ func lines(text, width, size):
 		if i % 2:
 			words.append([parts[i], true, parts[i]])
 			continue
-		for ch in parts[i]:
-			if not words.is_empty() and (ch in "，。；：、！？） " or
-					(ch.is_valid_int() and words.back()[0].right(1).is_valid_int()) or
-					(ch in "次点格张名个层轮" and words.back()[0].strip_edges().right(1).is_valid_int())):
+		for match0 in token.search_all(parts[i]):
+			var ch = match0.get_string()
+			if not words.is_empty() and (ch in "，。；：、！？） 」】　" or words.back()[0] in ["「","（","【"]):
 				words.back()[0] += ch
 			else:
 				words.append([ch, false])
@@ -93,10 +106,7 @@ func caption_rect(text, face: Rect2, gap, max_height, size):
 
 # Derive the hit area from the same font, line breaks and size used to paint.
 # Keep punctuation outside the hit area and numeric amounts inside it.
-func draw(h, text, rect, size = 18, interactive = false, centered = false):
-	var hovered = ""
-	var anchor = Rect2()
-	size = fit(text, rect.size, size)
+func layout(text, rect, size, centered = true):
 	var rows = lines(text, rect.size.x, size)
 	# Prefer complete sentences in the preview when they fit the same line budget.
 	if centered and rows.size() > 1 and "。" in text:
@@ -108,12 +118,27 @@ func draw(h, text, rect, size = 18, interactive = false, centered = false):
 				var wrapped = lines(sentence,rect.size.x,size)
 				# Balance a short last line without shrinking the type or adding rows.
 				if wrapped.size() > 1:
-					var balanced = lines(sentence,roundf(rect.size.x*.87),size)
+					var balanced = lines(sentence,roundf(rect.size.x*BALANCE_WIDTH),size)
 					if balanced.size() == wrapped.size():
 						wrapped = balanced
 				phrases.append_array(wrapped)
 		if phrases.size() == rows.size():
 			rows = phrases
+	return rows
+
+
+# Side-by-side detail views use the same measure as a caption under the card.
+func side_caption(h,text,area: Rect2,face_width,size):
+	var width = face_width-2.*TEXT_PAD
+	var height = minf(area.size.y,lines(text,width,size).size()*(size+5))
+	return draw(h,text,Rect2(area.get_center().x-width*.5,area.position.y,width,height),size,false,true)
+
+
+func draw(h, text, rect, size = 18, interactive = false, centered = false):
+	var hovered = ""
+	var anchor = Rect2()
+	size = fit(text, rect.size, size)
+	var rows = layout(text,rect,size,centered)
 	var pos = rect.position + Vector2(0, size)
 	if centered:
 		pos.y += maxf(0., (rect.size.y-rows.size()*(size+5))*.5)

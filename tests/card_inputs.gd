@@ -118,7 +118,7 @@ func run():
 		route.append(z)
 		click(m.board_c[z])
 		var depth = 0
-		var plus = m.blood_target >= 0
+		var plus = m.choice_target >= 0
 		if plus:
 			check(p.hand == [k] and p.energy == 10, "payment reserved")
 			var e = InputEventKey.new()
@@ -145,7 +145,7 @@ func run():
 		check(p.hand.is_empty() and cost == D.CARDS[k].c, "cost " + str(cost))
 		check(commands.size() == (2 if k in [96, 141] else 1), "count " + str(commands))
 		check(not plus or g.heroes[0].hp == start - g.blood_price(k), "blood")
-		check(m.chosen < 0 and m.anchor < 0 and m.blood_target < 0 and m.queued_step.is_empty(), "cleared")
+		check(m.chosen < 0 and m.anchor < 0 and m.choice_target < 0 and m.queued_step.is_empty(), "cleared")
 		checked += 1
 		if k % 5 == 0:
 			await process_frame

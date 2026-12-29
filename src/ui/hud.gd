@@ -503,9 +503,10 @@ func paint_interface():
 	if cinder:
 		cinder.hide()
 	fabric = false
+	mouse = m.touch.position if m.handheld or m.touch.active >= 0 else get_local_mouse_position()
+	hovered_choice = button_at(mouse) if m.choice_target >= 0 else ""
 	buttons.clear()
 	action_strip = Rect2()
-	mouse = m.touch.position if m.handheld or m.touch.active >= 0 else get_local_mouse_position()
 	if m.dragging:
 		mouse = m.drag_position
 	if not m.handheld and mouse.distance_to(m.guide.last_pointer) >= 5.:
@@ -543,8 +544,8 @@ func paint_interface():
 			return
 		battle()
 		m.impact.edges(self)
-		if m.blood_target >= 0:
-			blood_choice()
+		if m.choice_target >= 0:
+			action_choice()
 			return
 		if m.can_inspect():
 			m.guide.draw(self)
@@ -1042,9 +1043,18 @@ func grid():
 	RealmMarks.draw(self)
 	CampaignView.ground(self)
 	var z = -1 if m.dragging_view else m.action_cell(mouse)
-	var special = special_under_mouse()
-	if special >= 0:
-		z = special
+	var choosing = m.choice_target >= 0
+	var option = hovered_choice
+	if choosing:
+		z = m.choice_target
+	var plus = m.enhanced or option == "pay"
+	var payment = -1
+	if choosing and not m.choice_payments.is_empty():
+		plus = m.choice_plus
+		if option == "pay":
+			payment = m.choice_payments[0]
+		elif option.begins_with("cost_"):
+			payment = int(option.trim_prefix("cost_"))
 	if g.side == 0 and g.winner < 0 and m.wait <= 0:
 		if z in m.focus_path:
 			var a = m.focused
@@ -1102,7 +1112,7 @@ func grid():
 	gear.draw(self)
 	RealmMarks.charges(self)
 	var events = []
-	if g.side == 0 and m.wait <= 0 and g.winner < 0:
+	if g.side == 0 and m.wait <= 0 and g.winner < 0 and (not choosing or option not in ["","cancel_choice"]):
 		if m.casting == "skill" and z in m.aim:
 			events = g.simulate("skill", -1, z)
 		elif m.chosen >= 0 and z in m.aim:
@@ -1114,10 +1124,10 @@ func grid():
 					events = test.events
 			else:
 				var picks = -1 if m.anchor < 0 else (z if key in [71,75] else m.card_picks+[z])
-				events = g.simulate("card",m.chosen,m.anchor if m.anchor >= 0 else z,m.enhanced,picks)
+				events = g.simulate("card",m.chosen,m.anchor if m.anchor >= 0 else z,plus,picks)
 		elif z in m.marks and m.focused in g.units:
-			var origin = m.special_shots[z] if special >= 0 else m.approaches.get(z, m.focused)
-			events = g.simulate("hit", m.focused, z, m.enhanced or special >= 0, m.attack_payment, -1 if origin == m.focused else origin)
+			var origin = m.attack_origin(z,plus)
+			events = g.simulate("hit", m.focused, z, plus, payment, -1 if origin == m.focused else origin)
 		elif z in g.steps and z in m.bonus_targets():
 			events = g.simulate("step", m.bonus_origin(z), z)
 	var totals = {}
@@ -1133,11 +1143,13 @@ func grid():
 				for step in ev.path:
 					draw_dashed_line(m.board_c[origin_cell], m.board_c[step], GOLD, 3, 6)
 					origin_cell = step
-				if dst == (m.special_shots if special >= 0 else m.approaches).get(z, -1):
+				if z in m.marks and dst == m.attack_origin(z,plus):
 					draw_dashed_line(m.board_c[dst], m.board_c[z], RED, 3, 6)
 			draw_circle(m.board_c[dst], 18, GOLD, false, 3)
 			if dst in g.ice:
 				m.status_fx.flake(self, m.board_c[dst] + Vector2(0, 25), 10., CREAM)
+		if ev.get("source","") == "血契" and choosing:
+			continue
 		if ev.t == "hit" or ev.t == "heal":
 			totals[ev.id] = totals.get(ev.id, 0) + (ev.dmg if ev.t == "heal" else -m.Game.displayed_amount(ev))
 			origin[ev.id] = ev.z
@@ -1317,7 +1329,7 @@ func battle():
 		var tag = "幻魂" if actor.phantom else C[actor.k].n
 		Metal.cut(self,Rect2(937,610,225,42),9,Color("0b192cf7"))
 		ThemeKit.label(self,tag,947,638,205,20,GOLD,true,true)
-	if m.pending_ai.is_empty():
+	if m.pending_ai.is_empty() and m.choice_target < 0:
 		details()
 	var show_skill = abilities() and m.casting != "skill"
 	if g.side == 0 and g.winner < 0 and m.wait <= 0:
@@ -1343,17 +1355,8 @@ func battle():
 				actions.append(travel_action("realm_travel",label,actor,exit_tile))
 				draw_dashed_line(m.board_c[actor.z],m.board_c[exit_tile],GOLD,3.,7.)
 				draw_circle(m.board_c[exit_tile],26.,GOLD,false,3.,true)
-			var row = 0
-			for n in g.attack_options(actor):
-				var pos = Vector2(1328,491+row*48)
-				row += 1
-				var dirs = {-9:"上",9:"下",-1:"左",1:"右"}
-				var caption = "耗 2 护甲 +2" if actor.k==111 else "拆%s陷阱 +2" % dirs[n-actor.z]
-				if m.attack_payment==n and actor.k==151:
-					draw_circle(m.board_c[n],27.,GOLD,false,3.,true)
-				btn("attack_pay_"+str(n),Rect2(pos,Vector2(136 if actor.k==111 else 114,44)),caption,m.attack_payment==n,true,17)
-		if not m.special_shots.is_empty() or m.enhanced:
-			special_actions()
+		if m.enhanced:
+			actions.append(["enhance",m.enhancement(),ThemeKit.Role.PRIMARY])
 		if g.steps.is_empty() and m.focused in g.units and g.units[m.focused].s == 0 and g.can_return(actor):
 			actions.append(travel_action("rewind","返回残影",actor,actor.shadow))
 		if not g.steps.is_empty() and m.chosen < 0 and m.casting == "":
@@ -1371,7 +1374,8 @@ func battle():
 				m.status_fx.step_marker(self, pos, m.bonus_origin(n), g.steps[n][1])
 				if g.steps[n][1] in ["维修","转甲"]:
 					mid("耗 1 甲修 2 血" if g.steps[n][1]=="维修" else "转移 2 甲",pos.x-92,pos.y+48,184,18,GOLD,true)
-		action_row(actions,prompt_text)
+		if m.choice_target < 0:
+			action_row(actions,prompt_text)
 	btn(
 		"next",
 		NEXT_RECT,
@@ -1398,31 +1402,17 @@ func next_label():
 	return "结束解题" if m.strategy == m.Campaign.PUZZLE else "结束行动"
 
 
-func shot_rect(z):
-	var p = m.board_c[z] + Vector2(27,-37)
-	p.y = clampf(p.y,106,561)
-	return Rect2(p-Vector2(39,19),Vector2(78,38))
-
-
-func special_under_mouse():
-	if m.dragging_view or g.side != 0 or m.wait > 0:
-		return -1
-	for z in m.special_shots:
-		if shot_rect(z).has_point(mouse):
-			return z
-	return -1
-
-
 # Match the centre of the life globe. Group the prompt and its controls
 # on a single line so multi-step cards never add a second row over the board.
 var action_strip = Rect2()
+var hovered_choice = ""
 const ACTION_WIDTHS = [[], [206], [204,204], [84,100,164]]
 
 
-func action_row(actions, hint):
+func action_row(actions, hint, choice = false):
 	if actions.is_empty():
 		return
-	var widths = ACTION_WIDTHS[actions.size()]
+	var widths = choice_widths(actions.size()) if choice else ACTION_WIDTHS[actions.size()]
 	var caption = 0. if hint == "" else maxf(128.,ceilf(bold.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT,-1,19).x)+40.)
 	var width = caption + 8 * (widths.size()-1)
 	for w in widths:
@@ -1456,61 +1446,36 @@ func travel_action(id, label, actor, dst):
 	return [id,caption,role]
 
 
-func special_actions():
-	var name0 = m.enhancement()
-	if name0 == "":
-		return
-	var special = special_under_mouse()
-	var origin = m.special_shots.get(special, m.approaches.get(m.action_cell(mouse), m.focused))
-	var effects = g.overload_from(g.units[m.focused], origin) if name0 == "超载" and m.focused in g.units else {}
-	var info = "将目标推向身后 1 格" if name0 == "击退" else g.AttackEffects.summary(effects)
-	if m.chosen >= 0:
-		info = ""
-	var r = Rect2(1260,388,285,87)
-	if m.chosen >= 0:
-		r.position = Vector2(1260,642)
-	buttons["enhance"] = r
-	ThemeKit.field(self,r,m.enhanced,r.has_point(mouse),pressing("enhance"))
-	if m.enhanced:
-		ThemeKit.tick(self,r.position+Vector2(33,28),10.)
-	mid(name0,r.position.x,r.position.y+(53 if info.is_empty() else 31),r.size.x,22,ThemeKit.TEAL if m.enhanced else GOLD)
-	mid(info,r.position.x,r.position.y+(57 if effects else 64),r.size.x,13 if info.length()>18 else 16,CREAM)
-	if effects:
-		mid("下次我方行动不能攻击",r.position.x,r.position.y+79,r.size.x,16,MUTED)
-	for z in m.special_shots:
-		var button = shot_rect(z)
-		var shot = g.overload_from(g.units[m.focused], m.special_shots[z]) if name0 == "超载" else {}
-		var id = "special_" + str(z)
-		draw_texture_rect(shadow_map,button.grow(13),false,Color(GOLD,.56))
-		btn(id,button,g.AttackEffects.short_label(shot) if name0=="超载" else "击退",true,true,16)
+func choice_widths(count):
+	if count == 3:
+		return [148,166,128]
+	var widths = []
+	widths.resize(count)
+	widths.fill(126)
+	return widths
 
 
-func blood_choice():
-	var target = m.board_c[m.blood_target]
-	var k = g.players[0].hand[m.chosen]
-	var life = g.blood_price(k)
-	var effects = {
-		121:["部署侍者","英雄获得 2 护甲"],122:["装备重弩","本阶段下一击 +2"],
-		59:["造成 2 点伤害","造成 4 点伤害"],60:["部署魔卫","首次攻击 +2"],
-		64:["攻击 +2，汲取 2","攻击 +4，汲取 3"]
-	}
+func choice_actions():
+	var actions = [["normal","普通",ThemeKit.Role.NORMAL]]
+	if m.choice_payments.is_empty():
+		var role = ThemeKit.Role.DANGER_ACTION if m.chosen >= 0 else ThemeKit.Role.PRIMARY
+		actions.append(["pay",m.enhancement(),role])
+	elif m.choice_payments.size() == 1:
+		var label = "耗甲 2" if g.units[m.focused].k == 111 else "拆陷阱"
+		actions.append(["pay",label,ThemeKit.Role.PRIMARY])
+	else:
+		var origin = m.attack_origin(m.choice_target,m.choice_plus)
+		var dirs = {-9:"上",9:"下",-1:"左",1:"右"}
+		for cell in m.choice_payments:
+			actions.append(["cost_"+str(cell),"拆"+dirs[cell-origin]+"陷阱",ThemeKit.Role.NORMAL])
+	actions.append(["cancel_choice","取消",ThemeKit.Role.NORMAL])
+	return actions
+
+
+func action_choice():
 	buttons.clear()
-	draw_rect(ThemeKit.SHEET,Color("04072169"))
-	var x = clampf(target.x-268.,30.,1034.)
-	var y = clampf(target.y+56. if target.y<345 else target.y-235.,78.,465.)
-	var p = Vector2(x,y)
-	draw_circle(target,30.,GOLD,false,2.,true)
-	ThemeKit.panel(self,Rect2(p,Vector2(536,176)))
-	ThemeKit.label(self,C[k].n,x+23,y+39,278,22,GOLD,false,true)
-	ThemeKit.button(self,"blood_back",Rect2(x+327,y+8,190,49),"‹  返回重选",ThemeKit.Role.LINK,false,true,19)
-	for i in 2:
-		var r = Rect2(p+Vector2(19+i*258,64),Vector2(240,92))
-		var id = "normal" if i==0 else "pay"
-		buttons[id] = r
-		ThemeKit.field(self,r,false,r.has_point(mouse),pressing(id))
-		var amount = "普通" if i == 0 else "血契  %d → %d 生命" % [g.heroes[0].hp,g.heroes[0].hp-life]
-		ThemeKit.label(self,amount,r.position.x+6,y+102,228,21,CREAM if i==0 else ThemeKit.DANGER,true,true)
-		ThemeKit.label(self,effects[k][i],r.position.x+6,y+136,228,18,MUTED,true)
+	draw_circle(m.board_c[m.choice_target],31.,GOLD,false,2.5,true)
+	action_row(choice_actions(),"",true)
 
 
 func result_panel():

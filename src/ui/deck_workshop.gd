@@ -246,11 +246,11 @@ static func editor(h):
 	Kit.panel(h,Rect2(47,731,1032,136),Kit.LINE)
 	h.art(selected,Rect2(62,747,102,103))
 	h.cost_badge(d.c,Vector2(79,765),17.)
-	Kit.label(h,d.n,188,773,866,22,Kit.GOLD,false,true)
+	Kit.label(h,d.n,188,773,866,22,Kit.GOLD,true,true)
 	var text = D.mechanic(selected)
 	if text.is_empty():
 		text = D.PURPOSE[selected]
-	h.rules.draw(h,text,Rect2(188,787,866,71),19)
+	h.rules.draw(h,text,Rect2(188,787,866,71),19,false,true)
 	var active = inspected != "" and bar.menu == "" and h.modal == "" and h.inspecting_slot()
 	if h.rules.ready(["deck",inspected,selected] if active else [],h.m.tick):
 		h.rules.notes(h,selected,h.buttons[inspected],false,1600 if inspected.begins_with("cut") else 1100,Vector2(219,721))
@@ -269,7 +269,7 @@ static func detail(h):
 	Kit.label(h,"%d / %d 张" % [h.draft.count(k),D.cap(k)],1125,201+shift,200,23,Kit.SUB,true)
 	Metal.trim_line(h,234+shift,670,627,Kit.BRASS)
 	var text = D.full_rule(k)
-	var y = h.rules.draw(h,text,Rect2(674,260+shift,622,160),24)+16
+	var y = h.rules.side_caption(h,text,Rect2(674,260+shift,622,160),card_rect.size.x,22)+16
 	h.rules.definitions(h,k,Rect2(674,y,622,612-y),20)
 	if reason != "":
 		Kit.label(h,reason,676,649-shift,619,21,Kit.GOLD,true)

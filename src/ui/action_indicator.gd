@@ -104,15 +104,10 @@ func preview(h):
 		return action(h,"travel",m.focused,dst) if dst>=0 else []
 	if button == "rewind":
 		return action(h, "return", m.focused, -1)
-	var special = button.begins_with("special_")
-	if special:
-		z = int(button.trim_prefix("special_"))
 	if z in m.marks:
-		var origins = m.special_shots if special else m.approaches
-		var origin = origins.get(z, m.focused)
+		var origin = m.approaches.get(z, m.focused)
 		var arrows = action(h, "hit", origin, z)
-		if not special:
-			arrows[0][1] = pos
+		arrows[0][1] = pos
 		if origin != m.focused:
 			arrows.push_front([m.focused, origin, MOVE])
 		return arrows

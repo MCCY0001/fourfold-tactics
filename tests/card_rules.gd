@@ -33,10 +33,10 @@ func check_text(k):
 		expected.append(D.action_text(parts[i]))
 	check(labels == expected, ["keyword hit areas exclude punctuation",k,labels])
 	# Preview, selected card, gallery, redraw, AI and deck editor.
-	for spec in [[268,130,21], [268,92,18], [301,145,20], [226,125,19], [208,115,18], [865,54,18], [466,207,25]]:
+	for spec in [[268,130,21], [268,92,18], [301,145,20], [226,125,19], [208,115,18], [866,71,19], [250,178,21], [329,160,22], [233,160,22]]:
 		var rule = D.mechanic(k) if spec[0] in [268,226,208] else D.full_rule(k)
 		var size = rules.fit(rule, Vector2(spec[0], spec[1]), spec[2])
-		var rows = rules.lines(rule, spec[0], size)
+		var rows = rules.layout(rule,Rect2(0,0,spec[0],spec[1]),size)
 		var result = ""
 		var fits = rows.size() * (size + 5) <= spec[1]
 		for row in rows:
@@ -204,6 +204,9 @@ func _init():
 		var caption = rules.caption_rect("**斜走**。",face,14.,115.,18)
 		check(caption.get_center().x==face.get_center().x and caption.size.x==face.size.x-8.,"aligned caption")
 		check(caption.position.y==face.end.y+14. and caption.size.y==23.,"short caption stays near card")
+	for word in ["英雄","攻击","行动点","伤害","护甲","陷阱","2 次","+2","击退","超载"]:
+		var rows = rules.lines("我方"+word,54,18)
+		check(rows.size()==2 and rows[1][0][0]==word,["keep word",word])
 	for row in rules.lines("本次行动已攻击 2 次，伤害 +2。",170,18):
 		check(not row[0][0].begins_with("次"), "amount and unit stay together")
 	check_catalogue()

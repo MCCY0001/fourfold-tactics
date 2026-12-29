@@ -760,8 +760,14 @@ func exercise():
 	m.g.spawn(4, 1, 40)
 	m.sync()
 	m.select_unit(39)
-	await press("special_40")
-	expect(engine.rest and m.g.units[40].hp == 7 - m.DB.CARDS[50].atk - 2, "one tap overload")
+	click(m.board_c[40])
+	await settle()
+	expect(m.choice_target == 40 and not engine.rest and m.hud.buttons.size()==3,"overload waits for choice")
+	await press("cancel_choice")
+	expect(m.choice_target < 0 and m.focused==39 and engine.ap==2,"cancel keeps attacker")
+	click(m.board_c[40])
+	await press("pay")
+	expect(engine.rest and m.g.units[40].hp == 7 - m.DB.CARDS[50].atk - 2, "confirm overload")
 	m.start(67,0)
 	m.g.obstacles = []
 	m.g.players[0].hand = [96]

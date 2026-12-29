@@ -411,11 +411,12 @@ func card_detail(h):
 	var origin = tribe if page == UNITS else D.action_text(term)
 	h.txt(origin + "   /   " + d.n, 725, 204, 32, h.GOLD)
 	Metal.trim_line(h, 237, 719, 790, h.EDGE)
-	h.full_card(detail, Rect2(730, 263, 258, 365), true, 1., true)
-	Kit.label(h,D.type_line(detail)+"    ·    "+D.RANKS[d.rank],1030,304,465,23,h.GOLD)
-	Kit.label(h,D.info(detail),1030,352,465,20,Kit.ARMOR)
-	h.rules.draw(h,D.full_rule(detail),Rect2(1030,380,465,188),23)
-	Kit.button(h,"to_term",Rect2(1030,570,355,60),"返回「%s」" % origin,Kit.Role.NORMAL,false,true,21)
+	var face = Rect2(730, 263, 258, 365)
+	h.full_card(detail, face, true, 1., true)
+	Kit.label(h,D.type_line(detail)+"    ·    "+D.RANKS[d.rank],1030,304,465,23,h.GOLD,true)
+	Kit.label(h,D.info(detail),1030,352,465,20,Kit.ARMOR,true)
+	h.rules.side_caption(h,D.full_rule(detail),Rect2(1030,380,465,178),face.size.x,21)
+	Kit.button(h,"to_term",Rect2(1085,570,355,60),"返回「%s」" % origin,Kit.Role.NORMAL,false,true,21)
 	h.rules.definitions(h,detail,Rect2(727,650,774,179),20)
 
 

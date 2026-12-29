@@ -563,6 +563,29 @@ func silhouette_picks():
 
 
 func choices():
+	for kind in [50,82,111,151]:
+		board([],5,0,C.DUEL)
+		var actor = g.spawn(kind,0,39)
+		actor.ap = 2
+		if kind == 111: actor.armor = 2
+		if kind == 151: g.traps[30] = {"s":0,"k":13}
+		var target = g.spawn(4,1,40)
+		m.sync()
+		m.select_unit(39)
+		m.attack_target(40)
+		check(m.choice_target==40 and actor.ap==2 and target.hp==7,["wait before attacking",kind])
+		check(m.hud.choice_actions().size()==3,["three actions",kind])
+		key(KEY_ESCAPE)
+		check(m.focused==39 and actor.ap==2 and m.choice_target<0,["abort attack",kind])
+		m.attack_target(40)
+		key(KEY_E)
+		settle()
+		check(actor.ap==1 and target.hp<7,["resolve attack",kind])
+		if kind==50: check(actor.rest,"overload rests")
+		if kind==82: check(target.z==41,"push after choice")
+		if kind==111: check(actor.armor==0,"pay armor")
+		if kind==151: check(30 not in g.traps,"pay selected trap")
+
 	board([59], 5, D.crest(59))
 	g.spawn(4, 1, 38)
 	m.sync()
@@ -570,10 +593,10 @@ func choices():
 	var hp = hero.hp
 	key(KEY_1)
 	click(m.board_c[38])
-	check(m.blood_target == 38 and commands.is_empty(), "unpaid blood contract")
+	check(m.choice_target == 38 and commands.is_empty(), "unpaid blood contract")
 	key(KEY_ESCAPE)
 	check(
-		m.chosen == 0 and m.blood_target < 0 and 38 in m.aim and hero.hp == hp and p.energy == 5,
+		m.chosen == 0 and m.choice_target < 0 and 38 in m.aim and hero.hp == hp and p.energy == 5,
 		"blood back keeps original card"
 	)
 	click(m.board_c[38])
