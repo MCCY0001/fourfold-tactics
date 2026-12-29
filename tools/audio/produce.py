@@ -450,6 +450,6 @@ if __name__=="__main__":
     profiles=cues.make(module)
     pack()
     cues.describe(profiles,module)
-    manifest = dict(version=3,session="Eight realms / chamber music, location sound design, foley and Mandarin voice",
+    manifest = dict(version=4,session="Eight realms / chamber music, location sound design, foley and Mandarin voice",
                     date="2026-12-29", rate=HZ,inputs=CREDITS, outputs=OUTPUTS)
     (HERE/'sources.json').write_text(json.dumps(manifest,indent=2,ensure_ascii=False)+'\n')

@@ -37,9 +37,7 @@ func build(key):
 			return pair
 		if base:
 			return base
-	# Canyon keeps the original project cue exclusively. Any damaged or
-	# missing regional resource also falls back to the local release track.
-	elif key in Catalog.MAPS and key!="canyon":
+	elif key in Catalog.MAPS:
 		var score=Catalog.looped(Catalog.REGIONS+key+"_score.ogg")
 		if score:
 			return score
@@ -158,8 +156,6 @@ func update(s, dt, duck_gain, modal):
 		# Ride the written accents into the mix over approximately one bar.
 		if current=="forest":
 			beat = {"opening":.23,"middle":.56,"tension":.92}.get(phase,0.)
-		if current=="canyon":
-			target*=1.14
 		if game.strategy==game.Campaign.PUZZLE:
 			target*=.86
 		elif game.strategy==game.Campaign.STORY:

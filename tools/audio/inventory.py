@@ -50,7 +50,7 @@ def stats(x,sr,full=True):
 def usage(p):
     if p.parent.stem=="realms":
         return "regional."+p.stem
-    if p.name=="duel.ogg":return "canyon / fallback"
+    if p.name=="duel.ogg":return "regional fallback"
     if p.parent.stem=='grove':
         return 'sample.'+p.stem
     if p.parent.stem=='combat':

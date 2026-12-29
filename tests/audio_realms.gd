@@ -51,7 +51,9 @@ func board_switches():
 		var track=d.decks[key].p.stream
 		if i==0: track=track.get_sync_stream(0)
 		paths[track.resource_path]=true
-		expect(track.loop and track.get_length()>(88. if i==6 else 120.),[i,"complete track"])
+		expect(track.loop and track.get_length()>120.,[i,"complete track"])
+		if i!=FX.GROVE:
+			expect(track.resource_path==A.REGIONS+key+"_score.ogg",[i,"dedicated regional recording"])
 		expect(s.ambience.air.bus=="Ambience" and s.ambience.weir.bus=="Ambience" and s.ambience.region==i,[i,"two active layers"])
 		expect(s.ambience.weir is AudioStreamPlayer2D and s.ambience.air is AudioStreamPlayer,[i,"space"])
 		for bed in [s.ambience.air,s.ambience.weir]:
@@ -76,6 +78,8 @@ func board_switches():
 		s._process(2.)
 		expect(not s.ambience.air and not weir.stream and d.decks.keys()==["hall"],[i,"release"])
 	expect(paths.size()==24,"eight different pieces and 16 location loops")
+	var fallback=d.build("unknown")
+	expect(fallback.loop and fallback.resource_path==A.ROOT+"duel.ogg","original cue remains a fallback")
 	for i in [3,1,0,2,4,6,5,7,7,0]:
 		scene(i)
 		s._process(.075)
@@ -383,12 +387,40 @@ func voice_and_mask():
 		s.troop_line(55,false,u.id)
 		expect(s.voices.speaker==u.id and s.troop_speech.stream!=null,[i,"approved voice"])
 		s.stop_voice()
+		for missing in [137,139,149]:
+			for fallen in [false,true]:
+				s.troop_line(missing,fallen)
+				expect(s.voices.reserve.is_empty() and not s.voices.busy(s),[missing,fallen,"no borrowed voice"])
+		var sentry=g.spawn(89,0,38)
+		s.troop_line(89,false,sentry.id)
+		expect(s.voices.speaker==sentry.id and s.troop_speech.stream.resource_path.ends_with("/89_in.ogg"),[i,"sentry enters"])
+		s.stop_voice()
 		s.troop_line(89,true)
-		expect(s.voices.reserve.is_empty() and not s.voices.busy(s),"gap stays empty")
-		s.troop_line(89,false,u.id)
-		expect(s.voices.speaker==u.id,"single verified line")
+		expect(s.troop_speech.playing and s.troop_speech.stream.resource_path.ends_with("/89_out.ogg"),[i,"sentry falls"])
 		m.lobby()
 		expect(not s.voices.busy(s) and s.milestone=="","nothing crosses scenes")
+
+
+func sentry_battle():
+	scene(FX.DRUM)
+	var target=g.spawn(89,1,38)
+	target.hp=1
+	g.heroes[0].w=2
+	g.heroes[0].dur=3
+	g.realm.cells=[37,43]
+	m.sync()
+	s.stop_voice()
+	g.simulate("hit",37,38)
+	expect(not s.voices.busy(s),"sentry preview stays silent")
+	m.command("hit",37,38)
+	expect(not s.voices.busy(s),"no speech before impact")
+	flush()
+	expect(38 not in g.units and "effect6" in s.last_fx,"lethal drum strike")
+	expect(s.troop_speech.playing and s.troop_speech.stream.resource_path.ends_with("/89_out.ogg"),"fallen sentry speaks on impact")
+	s.stop_voice()
+	m.advance_visuals()
+	expect(not s.voices.busy(s),"redraw cannot repeat the last count")
+	m.lobby()
 
 
 func exercise():
@@ -412,6 +444,7 @@ func exercise():
 	status()
 	public_entries()
 	voice_and_mask()
+	sentry_battle()
 	s.release_audio()
 	print("AUDIO_REALMS_OK ",checks," ERRORS ",errors)
 	var until=Time.get_ticks_msec()+260

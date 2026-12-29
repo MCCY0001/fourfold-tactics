@@ -72,6 +72,8 @@ func run():
 		fields(mode=="locations")
 	elif mode=="states":
 		states()
+	elif mode=="sentry":
+		sentry()
 
 func command(c):
 	print("MOVE ",snap()," ",m.g.turn," ",c," ",m.g.heroes[0].hp," ",m.g.heroes[1].hp," ",m.g.events.map(func(e):return [e.t,e.get("k",-1),e.get("dmg",0)]))
@@ -116,7 +118,7 @@ func step():
 		printerr("TIMEOUT")
 		finish(1)
 		return
-	if mode in ["stress","victory","locations","landmarks","states"]:
+	if mode in ["stress","victory","locations","landmarks","states","sentry"]:
 		return
 	if mode=="forest_loop" or mode.begins_with("region") or mode=="hall_loop":
 		forest_loop(now)
@@ -195,7 +197,7 @@ func forest_loop(now):
 	if elapsed>=loop_report:
 		print("FOREST_CLOCK " if mode=="forest_loop" else "TRACK_CLOCK ",now," ",elapsed," ",p.get_playback_position()," ",cycle," ",-1 if hall else m.g.turn," ",director.phase)
 		loop_report+=5
-	if elapsed>=(2. if mode=="forest_loop" else 1.)*cycle+13.:
+	if elapsed>=(2. if mode in ["forest_loop","region6"] else 1.)*cycle+13.:
 		print("FOREST_END " if mode=="forest_loop" else "TRACK_END ",now," cycle=",cycle," key=",key)
 		finish()
 
@@ -298,6 +300,53 @@ func fields(scenic):
 			await create_timer(8.).timeout
 	print("FIELDS_END ",snap()," ",mode," failed=",failed)
 	finish()
+
+
+# A controlled board. Both lines must come from real deployment and
+# combat commands. Only the opposing sentry falls to the drum-enhanced attack.
+func sentry():
+	await create_timer(1.).timeout
+	m.profile.hero=2
+	m.deck=9
+	m.opponent=5
+	m.layout=1
+	m.start(2407,6)
+	var g=m.g
+	g.obstacles=[]
+	g.realm.cells=[37,43]
+	g.players[0].energy=10
+	g.players[0].cap=10
+	g.players[0].hand=[89]
+	g.spawn(89,1,46).hp=1
+	g.heroes[0].w=2
+	g.heroes[0].dur=3
+	m.sync()
+	await beat(6.)
+	m.pick_card(0)
+	await beat(.35)
+	m.command("card",0,38)
+	await sentry_cue("in")
+	await beat(3.2)
+	m.command("hit",37,46)
+	await sentry_cue("out")
+	await beat(3.)
+	if 38 not in g.units or g.units[38].k!=89 or 46 in g.units or not g.realm.used.has(37):
+		failed=true
+		push_error("Sentry fixture did not resolve")
+	print("SENTRY_END ",snap()," failed=",failed)
+	finish()
+
+
+func sentry_cue(tag):
+	var player=m.sound.troop_speech
+	var deadline=snap()+2.5
+	while snap()<deadline:
+		if player.playing and player.stream.resource_path.ends_with("/89_"+tag+".ogg"):
+			print("SENTRY ",snap()," ",player.stream.resource_path)
+			return
+		await process_frame
+	failed=true
+	push_error("Missing sentry cue "+tag)
 
 
 func states():

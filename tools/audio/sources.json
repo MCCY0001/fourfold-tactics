@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "session": "Eight realms / chamber music, location sound design, foley and Mandarin voice",
   "date": "2026-12-29",
   "rate": 48000,
@@ -194,6 +194,12 @@
       "sha256": "fdc02e12fde29bb42e25b38ce15fef77ae5e7e52562008f47664f43567e5ee3e",
       "hz": 48000,
       "frames": 216000,
+      "source": "Sound / original"
+    },
+    "pair89": {
+      "sha256": "13a98a9b46efceadc73ad81e5afc558b0fe5973bcd2d6b1dcd79c81cdfd3eb08",
+      "hz": 48000,
+      "frames": 1440000,
       "source": "Sound / original"
     },
     "pair138": {
@@ -693,6 +699,20 @@
       "hz": 48000,
       "lufs": -18.95
     },
+    "canyon_score": {
+      "file": "assets/audio/realms/canyon_score.ogg",
+      "sources": [
+        "hall",
+        "brook_bow",
+        "brook_harp",
+        "brook_pizz",
+        "brook_wind",
+        "pulse"
+      ],
+      "frames": 6336000,
+      "hz": 48000,
+      "lufs": -18.94
+    },
     "mirror_score": {
       "file": "assets/audio/realms/mirror_score.ogg",
       "sources": [
@@ -953,6 +973,16 @@
       "frames": 45288,
       "hz": 24000,
       "lufs": -17.87
+    },
+    "89_out": {
+      "file": "assets/audio/troops/89_out.ogg",
+      "sources": [
+        "troop89",
+        "pair89"
+      ],
+      "frames": 31076,
+      "hz": 24000,
+      "lufs": -17.88
     },
     "138_in": {
       "file": "assets/audio/troops/138_in.ogg",

@@ -48,7 +48,7 @@
 87,渡魂使,in,随我过河。,assets/audio/troops/87_in.ogg,existing,
 87,渡魂使,out,船，靠岸了。,assets/audio/troops/87_out.ogg,existing,
 89,岗楼新兵,in,我来数过桥的人！,assets/audio/troops/89_in.ogg,edited take,troop89
-89,岗楼新兵,out,少了一个……,,unclear,
+89,岗楼新兵,out,少了一个……,assets/audio/troops/89_out.ogg,edited take,troop89 pair89
 90,苔原雪貂,in,雪地我最熟！,assets/audio/troops/90_in.ogg,existing,
 90,苔原雪貂,out,藏不住啦。,assets/audio/troops/90_out.ogg,existing,
 91,补铆小车,in,铆钉管够！,assets/audio/troops/91_in.ogg,existing,

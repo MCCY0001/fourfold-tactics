@@ -441,15 +441,14 @@ func check_lines():
 		var expected_pair = k not in [137,139,149]
 		for tag in ["in","out"]:
 			var path = "res://assets/audio/troops/%d_%s.ogg" % [k,tag]
-			var expected = expected_pair and not (k==89 and tag=="out")
-			check(ResourceLoader.exists(path)==expected,["voice placement",k,tag])
+			check(ResourceLoader.exists(path)==expected_pair,["voice placement",k,tag])
 			if ResourceLoader.exists(path):
 				var sample = load(path)
 				check(sample.get_length() > .2 and not sample.loop, ["voice",k,tag])
 				takes += 1
-		check(takes == (1 if k==89 else 2 if expected_pair else 0), ["voice coverage",k])
+		check(takes == (2 if expected_pair else 0), ["voice coverage",k])
 		recorded += takes
-	check(recorded==151,"151 vetted Mandarin lines")
+	check(recorded==152,"152 vetted Mandarin lines")
 	print("VOICE_COVERAGE ",recorded,"/",m.DB.ARMY.size()*2)
 
 

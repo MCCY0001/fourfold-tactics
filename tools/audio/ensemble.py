@@ -1,4 +1,4 @@
-"""Written accompanying parts for the hall and six regional performances.
+"""Written accompanying parts for the hall and seven regional performances.
 
 Pitch and phrase plans are independent of simulation. Harmony, meters and
 accents refer to the edited arrangements, not the prompts of the studio takes.
@@ -11,6 +11,7 @@ import mido
 import soundfile as sf
 from scipy import signal
 import old_road
+import canyon
 from old_road_score import midi
 
 # position and duration in notated eighth notes, velocity, part, deviation in ms
@@ -71,6 +72,7 @@ PLANS={
         (15,"Catch","G/D Dm7 A7sus4 D5"),(22,"Brass","Dm A7 Dm C"),
         (29,"Two crews","Dm G C/D Dm"),(36,"Joining","D5 G/D Am7 Dm"),
         (43,"Return","Dm C/D G/D D5"),(49,"Brake","A5 D5")]),
+    "canyon":canyon.PLAN,
     "mirror":("镜中另一岸",80,4,4,46,"D minor pentatonic",[
         (1,"A reflection","D5 Gsus2 C6 A5"),(5,"Second face","D5 A5 C6 Gsus2"),
         (9,"Ripple","Dm Dm9 C6 Am"),(17,"Echo","D5 C6 Gsus2 D5"),
@@ -80,6 +82,7 @@ PLANS={
 }
 PROGRAM={"harp":46,"bow":42,"pizz":45,"reply":73,"skin":None}
 ACCENT={
+ "canyon":canyon.ACCENT,
  "hall":(8,18,-4,11,17,-9), "fjord":(-8,9,16,13,10,-6,21,6),
  "altar":(-9,15,11,16,0,24,-7,16,3,-13), "ferry":(9,24,16,9,21,-6),
  "capital":(-7,15,8,-15,5,18,11,-7), "foundry":(-3,6,0,8,3,9,-1,4),
@@ -88,6 +91,7 @@ ACCENT={
 # Match the conductor to performed landmarks. Units are seconds of pickup
 # relative to the nominal beat, not a time-stretch of the ensemble recording.
 RUBATO={
+ "canyon":canyon.LEAN,
  "hall":[(1,.017),(14,.309),(15,.33),(30,.23),(33,.02),(49,.06),(56,-.015),(64,.09),(71,.017)],
  "fjord":[(1,.012),(10,.035),(16,.019),(20,.03),(27,.0),(30,.021),(36,.012)],
  "altar":[(1,-.02),(7,-.02),(18,-.03),(27,-.012),(33,-.02)],
@@ -171,18 +175,23 @@ class Chart:
             direct.append(mido.MetaMessage("text",text=chord))
             tick=pos
         direct.append(mido.MetaMessage("end_of_track",time=total-tick))
-        for idx,(part,program) in enumerate(PROGRAM.items()):
+        programs=PROGRAM if self.key!="canyon" else dict(PROGRAM,ground=43,drum=None)
+        for idx,(part,program) in enumerate(programs.items()):
             notes=sorted([e for e in self.notes if e.part==part],key=lambda e:e.time)
             if not notes:
                 continue
             tr=seq.add_track(part)
-            ch=9 if part=="skin" else idx
+            ch=9 if program is None else idx
             if program is not None:
                 tr.append(mido.Message("program_change",channel=ch,program=program))
             events=[]
             previous={}
             for n in notes:
-                pitch={"palm":36,"rim":37,"roll":38,"tip":39}[n.note] if part=="skin" else midi(n.note)
+                if program is None:
+                    kit=canyon.DRUM_NOTES[part] if self.key=="canyon" else {"palm":36,"rim":37,"roll":38,"tip":39}
+                    pitch=kit[n.note]
+                else:
+                    pitch=midi(n.note)
                 start=max(0,round(n.time*480/self.eighth))
                 stop=min(total,start+round(n.length*480))
                 assert start<stop,(self.key,n)
@@ -356,6 +365,7 @@ CONTOURS={
     "mirror":[(0,.5),(17,1.1),(23,.2),(26,-3.6),(51,-2.95),(58,-.9),(65,1.3),(83,.9),(102,1.4),(112,-.2),(126,1.6),(141,0.)]
 }
 DEPTH={
+  "canyon":(-.7,3.25,-1.8,4.6,0.),
   "hall":(-1.25,-.5,-2.,-1.6,-2.9),
   "fjord":(-1.,-1.1,-1.5,-1.8,-3.),
   "altar":(-1.25,-.15,-1.4,-2.,-2.5),
@@ -370,7 +380,7 @@ HZ=48000
 def read_chart(k):
     chart=Chart(k)
     parts={"hall":hall,"fjord":fjord,"altar":altar,"ferry":ferry,
-           "capital":capital,"foundry":foundry,"mirror":mirror}
+           "capital":capital,"foundry":foundry,"canyon":canyon.write,"mirror":mirror}
     parts[k](chart)
     chart.notes.sort(key=lambda e:(e.time,e.part))
     return chart
@@ -378,6 +388,8 @@ def read_chart(k):
 
 def recorded(p,c,n):
     """Keep the original ensemble, breathe under the returning harp attack."""
+    if c.key=="canyon":
+        return canyon.calls(p,c,n)
     source=c.key if c.key=="hall" else c.key+"_score"
     x=p.load(source)
     x=p.eq(x,39,15300)
@@ -398,10 +410,17 @@ def recorded(p,c,n):
 def perform(p,c,part,n):
     """Articulation follows duration and neighbouring score events."""
     events=[v for v in c.notes if v.part==part]
+    if c.key=="canyon" and part in canyon.DRUM_NOTES:
+        return canyon.drums(p,c,part,n)
+    ground=part=="ground"
+    if ground:
+        part="bow"
     mono=np.zeros(n,dtype='float32')
     sources={}
     used={}
     levels=dict(zip(PROGRAM,DEPTH[c.key]))
+    if ground:
+        levels["bow"]=2.1
     for i,e in enumerate(events):
         d=e.seconds
         at=e.time
@@ -421,6 +440,9 @@ def perform(p,c,part,n):
             choices=sorted(old_road.STRINGS[part],key=lambda q:abs(np.log2(q[2]/freq)))
             choices=[q for q in choices if abs(np.log2(freq/q[2]))<abs(np.log2(freq/choices[0][2]))+.031]
             a,b,hz=choices[seen%len(choices)]
+            if c.key=="canyon" and airy and e.note=="E4" and (e.bar in (9,17,35,38,57,81) or e.length>3):
+                # Less vibrato on the held E and the first of a pair of calls.
+                a,b,hz=8.31,10.58,366.
             speed=round(freq/hz,3)
             if (a,speed) not in sources:
                 x=p.sample(old_road.NAMES[part],a,b,45 if part in ("bow","pizz") else 122,14100,.0005,.023)
@@ -430,17 +452,21 @@ def perform(p,c,part,n):
                 connected=(i+1<len(events) and -.15<events[i+1].time-at-d<.155 and events[i+1].note!=e.note)
                 if connected:
                     d=events[i+1].time-at
-                pre=.09 if airy else .142
-                rel=.095 if connected else .24
-                if not bow:
-                    rel*=.72
-                pre=min(d*.26,pre)
-                rel=min(d*.43,rel)
-                n0=round((d+pre*.56+rel*(.58 if connected else .19))*HZ)
-                offset=int(min(max(0.,len(raw)/HZ-d-.38),.175)*HZ*(seen%3)/2)
-                clip=p.soften(old_road.extend(raw[offset:],n0,freq),pre,rel)
-                clip*=np.interp(np.linspace(0,1,n0),[0,.3,.58,1],[.78,1.,1.09,.93 if connected else .56])
-                at-=pre*.63
+                if c.key=="canyon":
+                    clip,lead=canyon.sustain(p,raw,d,freq,connected,events[i-1] if i else None,e)
+                    at-=lead
+                else:
+                    pre=.09 if airy else .142
+                    rel=.095 if connected else .24
+                    if not bow:
+                        rel*=.72
+                    pre=min(d*.26,pre)
+                    rel=min(d*.43,rel)
+                    n0=round((d+pre*.56+rel*(.58 if connected else .19))*HZ)
+                    offset=int(min(max(0.,len(raw)/HZ-d-.38),.175)*HZ*(seen%3)/2)
+                    clip=p.soften(old_road.extend(raw[offset:],n0,freq),pre,rel)
+                    clip*=np.interp(np.linspace(0,1,n0),[0,.3,.58,1],[.78,1.,1.09,.93 if connected else .56])
+                    at-=pre*.63
                 if bow and midi(e.note)>=57:
                     gain-=1.65
             else:
@@ -456,7 +482,7 @@ def perform(p,c,part,n):
         mono[start:start+end]+=g*clip[:end]
         if end<len(clip):
             mono[:len(clip)-end]+=g*clip[end:]
-    pan=old_road.PAN[part]
+    pan=-.08 if ground else old_road.PAN[part]
     dry=(mono[:,None]*np.sqrt([1-pan,1+pan])).astype('float32')
     # Early wall reflections in the acoustic room. Circular sends retain tails.
     send=p.eq(mono,140,5100)
@@ -472,12 +498,16 @@ def render(p,key,folder):
     c=read_chart(key)
     n=round(c.length*HZ)
     y=recorded(p,c,n)
+    if key=="canyon":
+        y=canyon.space(p,y,"hall")
     overlay=np.zeros_like(y)
     # Two simultaneous instruments can peak at a note onset. Apply the same
     # slow limiter envelope to the two printable stems to retain nullability.
     voices={}
     for part in dict.fromkeys(e.part for e in c.notes):
         voices[part]=perform(p,c,part,n)
+        if key=="canyon":
+            canyon.space(p,voices[part],part)
         overlay+=voices[part]
     mixed=y+overlay
     gain=p.amp(-18.97-p.METER.integrated_loudness(mixed))
@@ -501,8 +531,9 @@ def render(p,key,folder):
         sound*=f[:,None]
         assert abs(sound).max()<1.,(key,part)
         sf.write(p.MASTERS/(name+'_part_'+part+'.wav'),sound,HZ,subtype='PCM_24')
-    instruments=sorted(set(old_road.NAMES.get(i.part,"pulse") for i in c.notes))
-    source="hall" if key=="hall" else key+"_score"
+    names=dict(old_road.NAMES,ground="brook_bow",skin="pulse",drum="pulse")
+    instruments=sorted({names[i.part] for i in c.notes})
+    source="hall" if key in ("hall","canyon") else key+"_score"
     p.print_track(name,mixed," ".join([source]+instruments),p.GROVE if key=="hall" else folder,quality=.55)
     if key=="hall":
         sf.write(p.MASTERS/"theme.wav",p.soften(mixed[:24*HZ],.004,.79),HZ,subtype="PCM_24")

@@ -246,7 +246,7 @@ def describe(roster,p):
             key=f"{k}_{direction}"
             path=p.AUDIO/"troops"/(key+".ogg")
             has=path.exists()
-            state="edited take" if has and key in p.OUTPUTS else ("existing" if has else ("unclear" if k==89 else "voice unavailable"))
+            state="edited take" if has and key in p.OUTPUTS else ("existing" if has else "voice unavailable")
             records.append([k,CARDS[k]["n"],direction,lines[k][j],path if has else "",state,
                             " ".join(p.OUTPUTS[key]["sources"]) if key in p.OUTPUTS else ""])
     table("voices.csv",["id","unit","line","text","source","state","recordings"],records)

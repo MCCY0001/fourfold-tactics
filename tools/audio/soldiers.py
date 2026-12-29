@@ -25,6 +25,8 @@ CUTS={
     "58_in":[("troop58",.405,1.637)],
     "58_out":[("pair58",2.554,3.492),("troop58",3.249,3.601)],
     "89_in":[("troop89",.113,.931),("troop89",1.073,2.096)],
+    "89_out":[("troop89",2.724,3.159),("troop89",.343,.405),("troop89",1.626,1.687),
+              ("pair89",3.712,3.835),("troop89",3.706,4.116)],
     "138_in":[("pair138",.067,1.032),("pair138",1.397,2.127)],
     "138_out":[("pair138",3.019,3.691),("pair138",3.949,4.973)],
     "140_in":[("troop140",.045,.696),("troop140",.783,1.632)],
@@ -88,6 +90,40 @@ def inflect(y,key):
     return call(man,"Get resynthesis (overlap-add)").values[0,:len(y)].astype('float32')
 
 
+def sentry(p,clips):
+    """Comp the sentry's last count from his two takes. Times below are local."""
+    shao,liquid,vowel,pickup,ge=clips
+
+    def pitch(x,points,floor=75,ceiling=285):
+        m=call(pm.Sound(x.astype(float),p.HZ),"To Manipulation",.005,floor,ceiling)
+        tier=call(m,"Extract pitch tier")
+        call(tier,"Remove points between",0,len(x)/p.HZ)
+        for t,f in points:
+            call(tier,"Add point",t,f)
+        call([tier,m],"Replace pitch tier")
+        return call(m,"Get resynthesis (overlap-add)").values[0,:len(x)]
+
+    def join(a,b,t):
+        n=round(t*p.HZ)
+        fade=np.sin(np.linspace(0,np.pi/2,n))**2
+        return np.r_[a[:-n],a[-n:]*fade[::-1]+b[:n]*fade,b[n:]]
+
+    # Half third tone. The lateral from 来 and the vowel from 的 in the
+    # entrance take replace the extraneous syllables before the number.
+    shao=pitch(p.peak(shao,-6),[(0,160),(.168,161),(.214,151),(.282,118),(.349,105),(.383,104),(.434,119)])
+    le=join(p.peak(liquid,-14.5),p.peak(vowel,-11.3),.009)
+    le=pitch(le,[(.003,121),(.044,139),(.084,149),(len(le)/p.HZ-.001,144)],71,312)
+    head=join(shao,le,.018)
+    # Only 一 comes from the pickup. Match its much higher register to
+    # the main take, then let the rising tone settle into a softer 个.
+    yi=p.peak(p.varispeed(pickup,.87),-9.9)
+    yi=pitch(yi,[(0,132),(.053,140),(.079,162),(.121,178),(.15,172)])
+    ge=pitch(p.peak(ge,-10.8),[(.035,149),(.089,142),(.157,123),(.207,99),(.236,92)])
+    first=np.r_[p.soften(head,.007,.023),np.zeros(round(.085*p.HZ)),p.soften(yi,.004,.009)]
+    count=np.r_[p.soften(first,.006,.007),p.soften(p.varispeed(ge,.953),.003,.013)]
+    return p.varispeed(count,.951).astype("float32")
+
+
 def line(p,key):
     k=int(key.split('_')[0])
     chunks=[]
@@ -108,8 +144,9 @@ def line(p,key):
             front=p.peak(p.soften(np.r_[h,h[::-1]],.024,.02),-29.2)
             x=np.r_[front,x[3800:]]
 
-        chunks.append(p.soften(x,.004,.011))
-    y=inflect(p.eq(np.concatenate(chunks),83,10900),key)
+        chunks.append(x if key=="89_out" else p.soften(x,.004,.011))
+    take=sentry(p,chunks) if key=="89_out" else np.concatenate(chunks)
+    y=inflect(p.eq(take,83,10900),key)
     y+=p.eq(y,1900,4400)*.17
     if k in [46,31]:
         y=p.varispeed(y,.932)

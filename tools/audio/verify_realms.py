@@ -47,10 +47,54 @@ def unpack(name,markers):
     return n,song.length
 
 
+def canyon_score(c,row):
+    """The second dotted quarter of bar 52 is an unanswered call."""
+    song=mido.MidiFile(p.HERE/"scores"/"canyon.mid")
+    meter=next(m for m in song.tracks[0] if m.type=="time_signature")
+    assert (meter.numerator,meter.denominator,c.bpm,c.bars)==(6,8,80,88)
+    assert c.length==132 and abs(song.length-c.length)<.0005
+    assert {t.name for t in song.tracks[1:]}=={"drum","skin","ground","bow","reply","pizz","harp"}
+    eighth=song.ticks_per_beat//2
+    end=c.width*c.bars*eighth
+    for track in song.tracks[1:]:
+        kit=ensemble.canyon.DRUM_NOTES.get(track.name)
+        tick=0
+        events=[]
+        for msg in track:
+            tick+=msg.time
+            if msg.type in ("note_on","note_off"):
+                if kit:
+                    assert msg.channel==9
+                events.append((tick,msg.note,msg.velocity if msg.type=="note_on" else 0))
+        assert tick==end,track.name
+        # On repeated pitches the earlier gate closes one tick before
+        # the next attack, even when two adjacent notes share a slur.
+        next_on={}
+        expected=[]
+        for n in reversed(c.notes):
+            if n.part!=track.name:
+                continue
+            pitch=kit[n.note] if kit else ensemble.midi(n.note)
+            start=max(0,round(n.time*eighth/c.eighth))
+            stop=min(start+round(n.length*eighth),next_on.get(pitch,end+1)-1,end)
+            expected.extend(((start,pitch,n.velocity),(stop,pitch,0)))
+            next_on[pitch]=start
+        assert sorted(events)==sorted(expected),track.name
+    gap=(51*c.width+3)*c.eighth
+    assert not any(e.time<gap+.75 and e.time+e.seconds>gap for e in c.notes)
+    x=check_old_road.read(row["file"],row["frames"])
+    start=round(gap*p.HZ)
+    span=round(.75*p.HZ)
+    rms=lambda y: np.sqrt(np.mean(y**2))
+    side=min(rms(x[start-span:start]),rms(x[start+span:start+2*span]))
+    assert rms(x[start:start+span])<side*.25
+    print("CANYON_OK",round(song.length,2),"seconds, rest",gap,"to",gap+.75)
+
+
 def assets(originals=None,masters=None):
     manifest=json.loads((p.HERE/"sources.json").read_text())
     scores=json.loads((p.HERE/"scores.json").read_text())
-    assert scores.keys()==ensemble.PLANS.keys()
+    assert scores.keys()==ensemble.PLANS.keys()==(set(realms.NAMES[1:])|{"hall"})
     n=0
     for name,row in manifest["inputs"].items():
         path=Path(row["source"])
@@ -86,10 +130,13 @@ def assets(originals=None,masters=None):
     voices=table("voices")
     assert len(voices)==158
     missing={(int(r["id"]),r["line"]) for r in voices if not r["source"]}
-    assert missing=={(89,"out")}|{(k,t) for k in (137,139,149) for t in ("in","out")}
+    assert missing=={(k,t) for k in (137,139,149) for t in ("in","out")}
     for row in voices:
         expected=p.AUDIO/"troops"/(row["id"]+"_"+row["line"]+".ogg")
         assert bool(row["source"])==expected.is_file()
+    sentry=manifest["outputs"]["89_out"]
+    assert sentry["sources"]==["troop89","pair89"] and sentry["hz"]==24000
+    assert sf.info(sentry["file"]).channels==1 and -20<sentry["lufs"]<-16
     print("INVENTORY_OK",len(files),"files",len(slices),"slices",len(voices)-len(missing),"lines")
     for key,s in scores.items():
         chart=ensemble.read_chart(key)
@@ -101,6 +148,9 @@ def assets(originals=None,masters=None):
         assert abs(secs-chart.length)<.0005 and s["frames"]==round(chart.length*48000)
         row=manifest["outputs"][s["mix"]]
         assert -20<=row["lufs"]<=-16 and row["frames"]==s["frames"]
+        if key=="canyon":
+            assert row["file"]==str(p.AUDIO/"realms"/"canyon_score.ogg")
+            canyon_score(chart,row)
         if masters:
             def read(name):
                 return check_old_road.read(masters/(s["mix"]+name+".wav"),s["frames"])
@@ -141,7 +191,6 @@ def actual(folder,logs,tag,names):
         else:
             label="region"+str(realms.NAMES.index(key))
             src=p.AUDIO/"realms"/(key+"_score.ogg")
-            if key=="canyon":src=p.AUDIO/"duel.ogg"
             if key=="forest":
                 src=p.GROVE/"old_road.ogg"
                 if (folder/(tag+"-forest_loop.wav")).exists():label="forest_loop"
@@ -162,7 +211,7 @@ def actual(folder,logs,tag,names):
         hint=float(re.search(r'(?:TRACK|FOREST)_BEGIN (\S+)',log)[1])
         length=len(song)/sr
         windows=(5,10,19.,.32*length,.53*length,.76*length,length-7,length-2,length+3,length+7)
-        repeats=2 if label=="forest_loop" else 1
+        repeats=2 if label in ("forest_loop","region6") else 1
         offsets=[]
         for cycle in range(1,repeats+1):
             # Sample the actual cycle. The reference wraps, the capture does
