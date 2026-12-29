@@ -106,9 +106,11 @@ func update(m, pos, dt = 1.):
 	ghost.scale *= maxf(.001, rise)
 
 
-func land(m, z, k, rate):
+func land(m, z, k, rate, play_cast=true):
 	if k in D.SPELLS:
-		m.sound.fx("cast" + str(k), -1.)
+		# A mirror gate borrows the transit pulse but has its own arrival sound.
+		if play_cast:
+			m.sound.fx("cast" + str(k), -1.,1.,z)
 		var force = SpellFX.QUAKE.get(k, 0.)
 		if force > 0.:
 			m.impact.shake_at = m.tick

@@ -549,7 +549,8 @@ func collection():
 
 func settings():
 	title_bar("游戏设置")
-	btn("controls", Rect2(1190, 47, 235, 61), control_label())
+	btn("mixer", Rect2(1054, 47, 195, 61), "分项音量")
+	btn("controls", Rect2(1266, 47, 220, 61), control_label())
 	box(Rect2(225, 202, 1150, 588), INK)
 	var labels = ["屏幕模式", "声音总开关", "总音量", "战斗动画", "方境格线", "天气和环境特效", "受击红光与低血警告", "重击震屏"]
 	var levels = ["关闭", "轻柔", "标准"]
@@ -1010,6 +1011,9 @@ func activate(id):
 				var saved = m.save_options()
 				go(hero_from)
 				tip("已选用 " + H.ALL[trying].name + " · 装扮已保存" if saved else "已选用，但本地保存失败")
+			"mixer":
+				m.settings_action(id)
+				return
 			"controls":
 				controls_open = true
 				return

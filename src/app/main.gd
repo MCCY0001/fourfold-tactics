@@ -138,6 +138,7 @@ func save_options():
 func set_volume():
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.0001, profile.volume / 100.0)))
 	AudioServer.set_bus_mute(0, quiet or profile.volume == 0)
+	sound.configure()
 
 
 func fullscreen():
@@ -361,7 +362,7 @@ func update_ground(delta):
 var closing = false
 
 
-func finish():
+func finish(exit_code=0):
 	if closing:
 		return
 	closing = true
@@ -372,7 +373,7 @@ func finish():
 		var drain_until = Time.get_ticks_msec() + 260
 		while Time.get_ticks_msec() < drain_until:
 			await get_tree().process_frame
-	get_tree().quit()
+	get_tree().quit(exit_code)
 
 
 # Use the battle camera and its actual light/material variants on first load.
@@ -629,7 +630,6 @@ func start(number = 0, theme_id = -1, opening = false, starter = -1):
 	hud.bursts.clear()
 	world.show()
 	screen = "battle"
-	sound.music("duel")
 	# A second finger press can arrive before the first draw of the battlefield.
 	# Deck and mode buttons must never intercept a long press on the hero.
 	hud.buttons.clear()
@@ -682,6 +682,7 @@ func start(number = 0, theme_id = -1, opening = false, starter = -1):
 		return
 	hud.mobile_panels(OS.has_feature("android") and scenery == 0)
 	journey.install(self)
+	sound.music("duel")
 	rim.covenant.build(self)
 	sync()
 	prepare_combat()
@@ -749,6 +750,7 @@ func update_picks(k):
 func back_pick():
 	if chosen < 0 or anchor < 0:
 		return
+	sound.fx("cancel",-3.)
 	guide.dismiss()
 	var k = g.players[0].hand[chosen]
 	if not card_picks.is_empty():
@@ -861,6 +863,7 @@ func toggle_enhancement():
 	if chosen >= 0 and not enhanced:
 		var life = g.blood_price(g.players[0].hand[chosen])
 		if g.heroes[0].hp <= life:
+			sound.fx("refuse")
 			guide.tell(self,"血契至少需要 %d 点生命，可照常出牌" % (life+1))
 			return
 	enhanced = not enhanced
@@ -876,6 +879,7 @@ func prepare_skill():
 	if targets.is_empty():
 		clear_focus()
 		guide.tell(self,hud.turn_hints.skill_issue(g))
+		sound.fx("refuse")
 		return
 	guide.dismiss()
 	feedback.settle()
@@ -900,6 +904,7 @@ func pick_card(i):
 		# A rejected replacement cannot leave the previous card armed.
 		clear_focus()
 		guide.tell(self,issue)
+		sound.fx("refuse")
 		guide.last_pointer = hud.press_pos
 		return false
 	feedback.settle()
@@ -907,6 +912,7 @@ func pick_card(i):
 	clear_focus()
 	guide.first_hit = []
 	chosen = i
+	sound.fx("lift")
 	aim = g.targets(k,0)
 	return true
 
@@ -928,6 +934,7 @@ var retired = []
 
 
 func clear_objects():
+	hud.mix_open = false
 	touch.reset()
 	sound.reset()
 	thinking = null
@@ -1136,7 +1143,11 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 		for u in g.units.values():
 			if not g.hidden_at(u.z,0):
 				hud.prior_units[u.id]=u.duplicate()
+	sound.snapshot()
 	if not g.act(t, a, z, plus, choice, true):
+		sound.before.clear()
+		if local:
+			sound.fx("refuse")
 		if not local:
 			ai_failures += 1
 			if t != "end": command("end")
@@ -1289,7 +1300,7 @@ func _process(delta):
 	var was_waiting = wait > 0.
 	wait = maxf(0.0, wait - wait_delta)
 	if was_waiting and wait == 0. and g.winner >= 0:
-		sound.fx("victory" if g.winner == 0 else "defeat")
+		sound.result(g.winner == 0)
 	if wait <= 0 and not queued_step.is_empty():
 		# This displacement is the final stage of the card, not a manual move.
 		if queued_step[1] in g.steps:
@@ -1341,7 +1352,11 @@ func _process(delta):
 
 
 func cancel():
-	if blood_target >= 0:
+	if hud.mix_open:
+		hud.mix_open = false
+		hud.buttons.clear()
+	elif blood_target >= 0:
+		sound.fx("cancel")
 		blood_target = -1
 		hud.buttons.clear()
 		guide.dismiss()
@@ -1361,6 +1376,7 @@ func cancel():
 	elif anchor >= 0:
 		back_pick()
 	elif casting != "" or chosen >= 0 or dragging:
+		sound.fx("cancel")
 		clear_focus()
 	elif g.side == 0 and not g.steps.is_empty() and queued_step.is_empty() and wait <= 0:
 		if bonus_actor >= 0:
@@ -1404,7 +1420,7 @@ func system_back():
 		return
 	if book:
 		hud.book_back()
-	elif hud.controls_open or confirm or battle_settings:
+	elif hud.controls_open or hud.mix_open or confirm or battle_settings:
 		cancel()
 	elif screen == "menu":
 		if hud.input.has_focus():
@@ -1571,7 +1587,7 @@ func touch_input(event):
 				if source != focused:
 					select_unit(source)
 				if g.units[source].k != 12:
-					sound.unit(g.units[source].k,"select",-8.)
+					sound.unit(g.units[source].k,"select",-8.,source)
 				return
 			touch.subject = {}
 			if not subject.has("i"):
@@ -1599,6 +1615,48 @@ func touch_input(event):
 	get_viewport().push_input(pointer, true)
 
 
+func mix_action(action):
+	if action == "mix_back":
+		cancel()
+		return
+	if action == "mix_focus" and not handheld:
+		profile.mute_unfocused = not profile.mute_unfocused
+	elif action == "mix_mute":
+		quiet = not quiet
+	elif action == "mix_defaults":
+		quiet = false
+		profile.volume = 80
+		profile.mute_unfocused = true
+		for bus in profile.mix:
+			profile.mix[bus] = 100
+	elif action.begins_with("mix_"):
+		var pieces = action.split("_")
+		if pieces.size()!=3 or not pieces[1].is_valid_int():
+			return
+		var index = int(pieces[1])
+		if index<0 or index>=hud.MIX_GROUPS.size():
+			return
+		var name = hud.MIX_GROUPS[index]
+		var value = profile.volume if index==0 else profile.mix[name]
+		match pieces[2]:
+			"down": value -= 10
+			"up": value += 10
+			_:
+				if not pieces[2].is_valid_int():
+					return
+				value = int(pieces[2]) * 10
+		if index==0:
+			profile.volume = clampi(value,0,100)
+			quiet = false
+		else:
+			profile.mix[name] = clampi(value,0,100)
+	else:
+		return
+	set_volume()
+	save_options()
+	sound.fx("tap",-3.)
+
+
 func settings_action(action):
 	if guide.notes_open:
 		if action == "notes_close":
@@ -1610,6 +1668,9 @@ func settings_action(action):
 		"guide_toggle":
 			guide.toggle(self)
 			sound.fx("tap")
+		"mixer":
+			hud.mix_open = true
+			if screen=="battle": sound.fx("tap")
 		"controls":
 			hud.controls_open = true
 		"resume":
@@ -1688,6 +1749,16 @@ func _input(e):
 		return
 	if e is InputEventScreenTouch or e is InputEventScreenDrag:
 		touch_input(e)
+		return
+	if hud.mix_open:
+		if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_ESCAPE:
+			cancel()
+		elif e is InputEventMouseButton and e.pressed:
+			if e.button_index==MOUSE_BUTTON_RIGHT:
+				cancel()
+			elif e.button_index==MOUSE_BUTTON_LEFT:
+				mix_action(hud.button_at(e.position))
+		get_viewport().set_input_as_handled()
 		return
 	if hud.controls_open:
 		if e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_ESCAPE:
@@ -1848,6 +1919,7 @@ func _input(e):
 			if valid and not confirm and g.side == 0 and g.winner < 0 and wait <= 0.:
 				play_card(g.heroes[0].z)
 			else:
+				sound.fx("cancel")
 				clear_focus()
 		elif dragging:
 			deployment.clear()
@@ -1855,6 +1927,7 @@ func _input(e):
 			if not confirm and g.side == 0 and g.winner < 0 and chosen >= 0 and dest in aim:
 				play_card(dest)
 			else:
+				sound.fx("cancel" if dest < 0 else "refuse")
 				clear_focus()
 				guide.tell(self,"已取消出牌" if dest < 0 else "目标无效，已收回手牌")
 		pressed = -1
@@ -1964,12 +2037,14 @@ func _input(e):
 		elif action == "back_pick":
 			back_pick()
 		elif action == "abort":
+			sound.fx("cancel")
 			clear_focus()
 		else:
 			var aimed = action_cell(pos)
 			if aimed in aim:
 				play_card(aimed)
 			else:
+				sound.fx("refuse")
 				guide.tell(self,"请点选高亮目标，或返回上一步")
 		return
 	if action.begins_with("special_"):
@@ -2004,24 +2079,26 @@ func _input(e):
 	var i = hud.card_at(pos)
 	if i >= 0:
 		if handheld and i == chosen:
+			sound.fx("cancel")
 			clear_focus()
 			return
 		if pick_card(i):
 			pressed = chosen
 			down = pos
-			sound.fx("card")
 		return
 	var z = action_cell(pos)
 	if casting != "":
 		if z in aim:
 			command("skill", -1, z)
 		else:
+			sound.fx("cancel" if z < 0 else "refuse")
 			clear_focus()
 			guide.tell(self,"已取消技能" if z < 0 else "目标无效，已取消技能")
 	elif chosen >= 0:
 		if z in aim:
 			play_card(z)
 		else:
+			sound.fx("cancel" if z<0 else "refuse")
 			clear_focus()
 			guide.tell(self,"已取消出牌" if z < 0 else "目标无效，已收回手牌")
 	elif z in marks:
@@ -2031,7 +2108,7 @@ func _input(e):
 	else:
 		select_unit(z)
 		if focused==z and z in g.units and g.units[z].k!=12:
-			sound.unit(g.units[z].k,"select",-7.)
+			sound.unit(g.units[z].k,"select",-7.,z)
 		else:
 			sound.fx("tap")
 
@@ -2181,6 +2258,7 @@ func finish_spell():
 	var skip = g.events.size()
 	var resources = feedback.snapshot(g)
 	var wards = history.ward_snapshot(g)
+	sound.snapshot()
 	g.finish_magic()
 	journey.settle(self)
 	history.record(g, cast.t, {}, null, wards)
@@ -2192,6 +2270,7 @@ func finish_spell():
 
 func finish_fatigue():
 	var skip = g.events.size()
+	sound.snapshot()
 	g.finish_fatigue(g.side)
 	journey.settle(self)
 	var loss = g.fatigue_loss()
@@ -2205,15 +2284,16 @@ var last_chime = -10.
 
 
 func realm_chime():
-	# An already occupied tile can fire as the new layout appears.
+	# Published layout and real effects use separate cooldowns. The new
+	# tiles may already have occupants when the ribbon is displayed.
 	if tick-last_chime < .32: return
 	last_chime=tick
-	sound.unit(scenery,"realm",-5.)
+	sound.region_cue("rise")
 
 
 func realm_effect(kind, z, dest = -1):
 	rim.props.trigger(kind,z,tick,dest)
-	realm_chime()
+	sound.region_cue(kind,z)
 
 
 func cue(task):
@@ -2225,29 +2305,51 @@ func cue(task):
 			var body = bodies[e.move.id]
 			body.position = point(z)
 			body.visible = not e.move.hidden
-		if e.kind != "":
+		if e.get("move",{}).get("silent",false):
+			return
+		if e.has("move") and e.kind=="mirror":
+			rim.props.trigger(e.kind,z,tick,e.dest)
+			sound.region_cue("arrival",z)
+		elif e.kind != "":
 			realm_effect(e.kind,z,e.dest)
 		return
 	if e.t == "silent_cast":
 		finish_spell()
 		return
 	if e.t == "release_audio":
-		sound.release(e.k, e.ranged)
+		sound.release(e.k, e.ranged, z)
 		return
 	if e.t == "weapon_audio":
-		sound.weapon(e.weapon, e.phase, e.rate)
+		sound.weapon(e.weapon, e.phase, e.rate,z)
 		return
 	if e.t == "unit_audio":
-		sound.unit(e.k,e.action,e.gain)
+		sound.unit(e.k,e.action,e.gain,z)
 		return
 	if e.get("source") == "地火":
 		realm_effect("fire",z)
 	elif e.get("source") == "魂火":
 		realm_effect("soul",z)
+	if e.t == "status_audio":
+		var unit=g.units.get(z)
+		if unit and unit.id==e.id and not g.hidden_at(z,0):
+			sound.fx(e.key,-3.,1.,z)
+		return
+	if e.t == "travel_audio":
+		sound.region_cue("arrival",z)
+		return
+	if e.t == "motion_audio":
+		sound.fx(e.key,-4.,1.,z)
+		return
+	if e.t == "defence_audio":
+		sound.fx(e.key,0.,1.,z)
+		return
 	if e.t == "armour":
 		if e.flag:
 			realm_effect("flag",z)
 		if e.amount:
+			sound.fx("armour",-1.,1.,z)
+			if e.amount==e.before:
+				sound.fx("armour_crack",-8.,1.,z)
 			hud.armour_change(e)
 			burst(p+Vector3.UP*.47,"91dfff",6)
 		return
@@ -2274,14 +2376,14 @@ func cue(task):
 				finish_spell()
 			if e.landing in DB.ARMY or e.landing in DB.BUILDINGS:
 				if z in g.grass and e.landing in DB.ARMY: realm_effect("grass",z)
-				sound.unit(e.landing,"deploy")
+				sound.unit(e.landing,"deploy",-4.,z)
 				if e.landing in DB.ARMY and not e.get("phantom",false):
-					sound.troop_line(e.landing,false)
+					sound.troop_line(e.landing,false,g.units[z].id if z in g.units else -1)
 			elif e.get("wall", false):
-				sound.unit(11,"deploy")
+				sound.unit(11,"deploy",-4.,z)
 			elif e.landing in DB.WEAPONS:
-				sound.weapon(e.landing, "equip", shot_speed)
-			deployment.land(self, z, e.landing, shot_speed)
+				sound.weapon(e.landing, "equip", shot_speed,z)
+			deployment.land(self, z, e.landing, shot_speed,not e.get("realm_travel",false))
 		impact_time = tick
 		ground_fx.set_shader_parameter("element", e.get("landing", -1))
 		ground_fx.set_shader_parameter("impact", Vector2(p.x, p.z - .19))
@@ -2289,6 +2391,7 @@ func cue(task):
 		burst(p + Vector3.UP * .44, tint, 8)
 		return
 	if e.t == "trigger":
+		sound.fx("trap",0.,1.,z)
 		burst(p, e.tint, 11)
 		return
 	hud.life_change(e, 0.)
@@ -2297,26 +2400,29 @@ func cue(task):
 	if e.get("source") != "疲劳":
 		floats.append({"z": z, "time": tick, "text": ("+" if healing else "−") + str(Game.displayed_amount(e)), "color": Color(cl)})
 	if healing:
-		sound.fx("spring" if e.has("provider_id") else "heal", -4.)
+		sound.fx("spring" if e.has("provider_id") else "heal", -3.,1.,z)
 		burst(p + Vector3.UP * .35, cl, 6)
 		return
 	impact.contact(self, task)
+	if not e.dead and e.unit.k!=12 and e.get("source","")!="疲劳":
+		sound.material(e.unit.k,"hurt",z)
+	if task.has("shake") and impact.strength(e)>0. and not (e.dead and e.unit.k==12):
+		sound.fx("heavy",-1.,1.,z)
 	if e.get("source") == "疲劳":
 		sound.fx("fatigue")
 	if e.dead and e.unit.k == 12:
 		sound.music("")
-		sound.stop_voice()
 		sound.fx("final")
 	elif e.unit.k == 12 and e.get("source") != "疲劳":
 		sound.fx("hurt" + str(e.unit.race), -1.)
 	elif e.dead and e.unit.k in DB.ARMY:
-		sound.unit(e.unit.k,"loss",-3.)
+		sound.unit(e.unit.k,"loss",-3.,z)
 		if not e.unit.phantom and e.get("source","") != "消散":
 			sound.troop_line(e.unit.k,true)
 	elif e.dead and e.unit.k in DB.BUILDINGS:
-		sound.unit(e.unit.k,"loss",-2.)
+		sound.unit(e.unit.k,"loss",-2.,z)
 	elif e.get("source") != "疲劳" and not task.has("strike"):
-		sound.fx("hit", -4.)
+		sound.fx("hit", -4.,1.,z)
 	if e.get("source", "") not in ["", "疲劳", "地火", "魂火"]:
 		floats.append({"z": z, "time": tick, "text": e.source, "color": GOLD_FX, "label": true})
 	var building = e.unit.k in DB.BUILDINGS
@@ -2422,7 +2528,7 @@ func play_events(t, attacker, rate, skip = 0):
 			continue
 		match e.t:
 			"crystal":
-				sound.fx("turn", -3., 1.21)
+				sound.fx("charge", -3.)
 				burst(point(e.z) + Vector3.UP * .86, "ffd65d", 13)
 			"swing":
 				var swing = prepare_strike(e, attacker, rate)
@@ -2452,18 +2558,20 @@ func play_events(t, attacker, rate, skip = 0):
 				var mover = bodies.get(e.id)
 				if mover == null:
 					continue
-				if mover.get_meta("card") in DB.ARMY:
-					queue_cue({"t":"unit_audio","k":mover.get_meta("card"),"action":"move","gain":-7.,"z":dest},start_at)
 				if e.get("blink",false): teleport = 71
+				if mover.get_meta("card") in DB.ARMY and teleport not in SpellFX.TELEPORT and t in ["walk","step"]:
+					queue_cue({"t":"unit_audio","k":mover.get_meta("card"),"action":"move","gain":-7.,"z":dest},start_at)
 				if teleport in SpellFX.TELEPORT:
 					hit_at = SpellFX.duration(teleport) * rate
 					SpellFX.transit(self, teleport, mover, dest, hit_at)
 					queue_cue({"t": "impact", "z": dest, "landing": teleport,
+						"realm_travel":t=="travel",
 						"tint": deployment.tint(teleport).to_html(false)}, hit_at)
 					wait = maxf(wait, hit_at + .24 * rate)
 					teleport = -1
 				else:
-					sound.fx("place", -9., 1.34)
+					if mover.get_meta("card")==12 and t in ["walk","step"]:
+						sound.fx("place",-9.,1.34,dest)
 					var fly = mover.get_meta("card") in Game.FLY
 					var mesh = mover.get_child(0).get_child(0)
 					# A bonus step emits a walk event. A summoned phantom doesn't.
@@ -2488,13 +2596,17 @@ func play_events(t, attacker, rate, skip = 0):
 						mesh.position.y = 0.
 					wait = maxf(wait, start_at + length + .012 * rate)
 					hit_at = start_at + itinerary.get("arrival", length)
+					if forced:
+						queue_cue({"t":"motion_audio","key":"repel","z":e.origin},start_at)
+						queue_cue({"t":"motion_audio","key":"land","z":dest},hit_at)
 				var kind = ""
 				if e.id in g.realm.halted and dest in g.realm.cells:
 					kind = "ice"
 				if t == "travel":
 					var effect = "mirror" if e.get("blink",false) else "rail"
 					queue_cue({"t":"arrival","kind":effect,"z":e.origin,"dest":dest},start_at)
-					if effect == "mirror": kind = effect
+					if effect=="mirror": kind=effect
+					else: queue_cue({"t":"travel_audio","z":dest},hit_at)
 				if e.origin in g.grass:
 					queue_cue({"t":"arrival","kind":"grass","z":e.origin,"dest":dest},start_at)
 				if dest in g.grass:
@@ -2570,6 +2682,7 @@ func play_events(t, attacker, rate, skip = 0):
 		queue_cue({"t": "exhaustion", "z": g.heroes[g.side].z}, feedback.deal_time() + feedback.FATIGUE_DURATION)
 	if t != "arrival" or not g.fatigue_loss():
 		structure_motion(hit_at, rate)
+	sound.bind_defences(self,first_cue)
 	impact.schedule(self, first_cue, first_film, rate)
 	if t != "arrival":
 		advance_visuals()
@@ -2583,7 +2696,11 @@ func structure_motion(delay, rate):
 			continue
 		var k = body.get_meta("card")
 		if k in DB.BUILDINGS:
-			queue_cue({"t":"unit_audio","k":k,"action":"work","gain":-7.,"z":0},delay)
+			for u in g.units.values():
+				if u.id==id:
+					if sound.public_work(g,u):
+						queue_cue({"t":"unit_audio","k":k,"action":"work","gain":-7.,"z":u.z},delay)
+					break
 		if k in [25, 10]:
 			continue
 		body.get_child(0).get_child(0).set_meta("pulse", Vector2(tick + delay, .43 * rate))

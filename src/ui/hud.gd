@@ -486,7 +486,9 @@ func _draw():
 		var age = m.tick - m.landed
 		if m.animals and age < .48:
 			draw_rect(Rect2(0, 0, 1600, 900), Color(.026, .038, .067, .8 * (1. - smoothstep(0., .48, age))))
-	if controls_open:
+	if mix_open:
+		mixer_panel()
+	elif controls_open:
 		control_reference()
 	elif m.confirm:
 		prompt()
@@ -1394,26 +1396,63 @@ func battle_options():
 	buttons.clear()
 	draw_rect(ThemeKit.SHEET,Color("061021c4"))
 	var tutorial = m.strategy == m.Campaign.DUEL
-	var top = 124 if tutorial else 165
-	var bottom = 776 if tutorial else 735
+	var top = 80 if tutorial else 121
+	var bottom = 820 if tutorial else 779
 	ThemeKit.panel(self,Rect2(463,top,674,bottom-top))
 	ThemeKit.label(self,"对战设置",465,top+74,670,36,GOLD,true,true)
 	Metal.trim_line(self,top+106,537,526,EDGE)
 	var opts = [
-		["sound","声音    "+("关" if m.quiet else "开")],
-		["speed","动画速度    "+("×2" if m.haste else "×1")],
-		["controls",control_label()],["book","游戏百科"],
-		["realm_story",g.THEMES[m.scenery]+" · 由来"],["menu","返回主菜单"]
+		["sound","声音    "+("关" if m.quiet else "开")],["mixer","分项音量"],
+		["controls",control_label()],["speed","动画速度    "+("×2" if m.haste else "×1")],
+		["book","游戏百科"],["realm_story",g.THEMES[m.scenery]+" · 由来"]
 	]
 	for i in opts.size():
 		var r = Rect2(519+289*(i%2),top+137+88*int(i/2),273,70)
-		var role = ThemeKit.Role.DANGER_ACTION if opts[i][0]=="menu" else ThemeKit.Role.NORMAL
-		ThemeKit.button(self,opts[i][0],r,opts[i][1],role,false,true,22)
+		ThemeKit.button(self,opts[i][0],r,opts[i][1],ThemeKit.Role.NORMAL,false,true,22)
 	if tutorial:
 		ThemeKit.button(self,"guide_notes",Rect2(808,top+401,273,68),"战斗要点",ThemeKit.Role.NORMAL,false,true,22)
 		ThemeKit.button(self,"guide_toggle",Rect2(519,top+401,273,68),"首战指引    "+("开" if m.guide.active(m) else "关"),
 			ThemeKit.Role.TOGGLE,m.guide.active(m),true,22)
+	ThemeKit.button(self,"menu",Rect2(519,top+(489 if tutorial else 401),562,68),"返回主菜单",ThemeKit.Role.DANGER_ACTION,false,true,22)
 	ThemeKit.button(self,"resume",Rect2(519,bottom-128,562,79),"继续战斗",ThemeKit.Role.PRIMARY,false,true,27)
+
+
+var mix_open = false
+const MIX_GROUPS = ["Master","Music","Combat","Ambience","UI","Voice"]
+const MIX_LABELS = ["总音量","音乐与结算","战斗音效","环境声","界面音效","角色语音"]
+
+
+func mixer_panel():
+	buttons.clear()
+	draw_rect(Rect2(0,0,1600,900),Color("041020e4"))
+	ThemeKit.panel(self,Rect2(299,70,1002,760))
+	ThemeKit.label(self,"分项音量",299,149,1002,38,GOLD,true,true)
+	if not m.handheld:
+		ThemeKit.button(self,"mix_focus",Rect2(998,101,233,52),"失焦静音    "+("开" if m.profile.mute_unfocused else "关"),ThemeKit.Role.TOGGLE,m.profile.mute_unfocused,true,19)
+	Metal.trim_line(self,178,360,880,EDGE)
+	for i in MIX_GROUPS.size():
+		var value=m.profile.volume if i==0 else m.profile.mix[MIX_GROUPS[i]]
+		var y=205+i*79
+		var hue=GOLD if i==0 else Metal.TEAL
+		jewel(Vector2(388,y+30),7.,hue)
+		txt(MIX_LABELS[i],416,y+39,24,CREAM)
+		ThemeKit.button(self,"mix_%d_down"%i,Rect2(571,y,72,61),"−",ThemeKit.Role.NORMAL,false,value>0,28)
+		for n in 10:
+			var pos=Rect2(668+39*n,y+17,33,26)
+			Metal.cut(self,pos,4,Color("344152"))
+			var percent=clampf((value-n*10)/10.,0.,1.)
+			if percent>0.:
+				var bar=Rect2(pos.position,Vector2(pos.size.x*percent,pos.size.y))
+				Metal.cut(self,bar,minf(bar.size.x*.4,4.),hue)
+			buttons["mix_%d_%d"%[i,n+1]]=Rect2(pos.position.x-3,y,39,61)
+		mid(str(value)+"%",1063,y+39,86,22,GOLD)
+		ThemeKit.button(self,"mix_%d_up"%i,Rect2(1160,y,72,61),"＋",ThemeKit.Role.NORMAL,false,value<100,24)
+	Metal.trim_line(self,690,360,880,EDGE)
+	ThemeKit.button(self,"mix_mute",Rect2(363,720,248,68),"开启声音" if m.quiet else "全部静音",ThemeKit.Role.NORMAL,m.quiet)
+	ThemeKit.button(self,"mix_defaults",Rect2(636,720,250,68),"恢复默认")
+	ThemeKit.button(self,"mix_back",Rect2(914,720,321,68),"完成",ThemeKit.Role.PRIMARY,false,true,25)
+	if m.profile.last_issue!="":
+		mid(m.profile.last_issue,300,813,1000,17,RED)
 
 
 func prompt():

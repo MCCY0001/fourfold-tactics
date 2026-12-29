@@ -8,6 +8,8 @@ upgrade
 staging
 touch
 feedback
+audio_mix
+audio_realms
 action_indicator
 card_rules
 card_inputs
