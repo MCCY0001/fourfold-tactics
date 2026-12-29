@@ -16,6 +16,10 @@ func _initialize():
 
 
 func showroom():
+	if DirAccess.make_dir_recursive_absolute("res://build") != OK:
+		push_error("Cannot create review directory")
+		quit(1)
+		return
 	for key in OS.get_cmdline_user_args():
 		if key == "audit":
 			for page in ceili(catalogue.size() / 8.):
@@ -61,7 +65,8 @@ func sheet(key, page = -1):
 		cols = 4
 		rows = 4
 		unit = 404
-		cell = 1.62
+		# Reserve the same headroom for both runs. Tall horns used to spill into the previous row.
+		cell = 2.04
 	if lineup:
 		cols = 4
 		rows = 6
@@ -232,8 +237,10 @@ func sheet(key, page = -1):
 					img.blend_rect(layer, rect, rect.position)
 		else:
 			img.blend_rect(layer, Rect2i(Vector2i.ZERO, view.size), Vector2i.ZERO)
-	img.save_png("res://build/" + key + ".png")
+	var result = img.save_png("res://build/" + key + ".png")
 	img.resize(cols * 305, rows * 305, Image.INTERPOLATE_LANCZOS)
-	img.save_png("res://build/" + key + "-s.png")
+	if result != OK or img.save_png("res://build/" + key + "-s.png") != OK:
+		push_error("Cannot save review sheet " + key)
+		quit(1)
 	view.queue_free()
 

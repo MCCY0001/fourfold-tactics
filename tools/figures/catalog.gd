@@ -16,6 +16,15 @@ const CATALOGUE = "res://docs/棋子资产清单.csv"
 const CLOSET = "res://docs/装扮资产清单.csv"
 const REVIEW = {"重":"重点重做", "优":"局部优化", "保":"保留轮廓"}
 const STUDIES = ["H0","H1","H2","H5","4","32","33","34","35","38"]
+# Historical notes in audit.txt are preserved. Progress refers to production changes.
+const RETOUCHED = [
+	5, 6, 7, 30, 31, 42, 46, 47, 50, 55, 58, 66, 73, 76, 78, 84,
+	89, 91, 92, 93, 94, 95, 96, 97, 98, 107, 109, 111, 112, 113, 114, 115,
+	117, 121, 124, 125, 127, 128, 129, 130, 132, 133, 134, 135, 136, 137, 138, 139,
+	140, 141, 143, 145, 146, 148, 149, 150, 153, 155, 157, 158, 160, 161, 163, 165, 167, 168,
+	9, 11, 26, 44, 49, 63, 68, 74, 80, 102, 106, 108,
+	1, 3, 17, 36, 37, 39, 104, 116, 147, 162
+]
 const MISSILES = ["箭","法弹","弹石","弩矢","塔箭","猎隼","短矛","兽夹"]
 const FINISHES = ["底色","亮钢","鎏金","晶石","光源","肖像肤色","五官","皮革","布","木","骨","发与绒","锻钢","暖合金","肤色"]
 const SEAMS = ["额冠/蓝绶/王旗披风","矿灯/背带/矿篓","嫩枝环/叶披巾/箭囊","","","樱簪/侧腰结/毛尾"]
@@ -295,6 +304,8 @@ func add_record(k, hero = -1, phantom = false):
 	joints.sort()
 	var check = notes.get(key, ["生成对象", "无独立组牌位"])
 	var status = "样板待确认" if key in STUDIES else "沿用"
+	if hero > 0 or (hero < 0 and k in RETOUCHED):
+		status = "二轮局修 · 见角色精修审查"
 	if key in STUDIES:
 		producer = "tools/figures/atelier.mjs + roster.mjs"
 		test += " / 样板实拍与动作"
@@ -306,6 +317,16 @@ func add_record(k, hero = -1, phantom = false):
 		" ".join(joints),pace,timeline,source,target,shader,str(props),"三角形" if shader == "sculpt" else "实例块",
 		check[0],check[1],status,"项目原画与原创几何 · 未指定开源许可，见 README",test,
 		pigments_text,str(board),face,loadout,sound])
+
+
+func retouched_item(r, slot, item):
+	match slot:
+		1: return (r in [1,2] and item > 0) or (r in [3,4,6,7] and item == 0) or r == 5
+		2: return (r == 5 and item > 0) or (r == 3 and item == 0)
+		3: return r == 5
+		4: return (r in [3,5] and item > 0) or (r == 2 and item in [2,5])
+		5: return r in [3,4,6,7]
+	return false
 
 
 func export_rows(file, rows):
@@ -327,7 +348,7 @@ func export_rows(file, rows):
 func _initialize():
 	if "--check" in OS.get_cmdline_user_args(): check_finishes()
 	for line in FileAccess.get_file_as_string("res://tools/figures/audit.txt").split("\n",false):
-		var columns = line.split(" ", true, 2)
+		var columns = line.trim_suffix("\r").split(" ", true, 2)
 		require(not notes.has(columns[0]), "重复 " + columns[0])
 		notes[columns[0]] = [REVIEW[columns[1]],columns[2]]
 	records.append(["编号","名称","类别","故乡","身份或能力","设定","规则","实际原画","图集格0–7","模型","编辑入口","动作绑定",
@@ -347,6 +368,8 @@ func _initialize():
 				if "H%d" % r in STUDIES:
 					if item.id == 0: progress = "本色样板"
 					elif slot == 5: progress = "背饰样板"
+				if retouched_item(r,slot,item.id):
+					progress = "二轮局修"
 				outfits.append([H.ALL[r].name, str(r), W.SLOTS[slot], str(slot), str(item.id), item.name,
 					W.collection_name(r,item.set_id), item.story, item.cloth, item.trim,"assets/sculpts/h%d.res" % r,
 					" ".join(matches),progress])

@@ -2400,7 +2400,7 @@ func prepare_strike(e, unit, rate):
 		var figure = actor_mesh.get_meta("sculpt") if actor_mesh.has_meta("sculpt") else null
 		var handoff = unit.k in [93, 145, 150]
 		var bolt
-		if figure != null and figure.study and (unit.k == 32 or style == "bow"):
+		if figure != null and ((figure.study and unit.k == 32) or style == "bow"):
 			bolt = model.payload(figure, unit.k == 32)
 		else:
 			bolt = model.thrown_prop(figure) if handoff else model.projectile(kind, unit.s)
@@ -2412,9 +2412,11 @@ func prepare_strike(e, unit, rate):
 		if style in ["bow", "crossbow", "throw", "falcon", "gun"] or w == 40:
 			# Sample the actual nock or focus even when a fast frame skips it.
 			start_pt = Motion.animate(model, swing, swing.release)
-			if figure.study and style=="bow":
-				var shaft = figure.joints.ammo.global_basis
-				bolt.set_meta("launch_frame",Basis.looking_at(shaft.x.normalized(),shaft.y.normalized()))
+			if style=="bow":
+				var mounted = figure.variant==148
+				var shaft = figure.joints["riderAmmo" if mounted else "ammo"].global_basis
+				var forward = shaft.z if mounted else shaft.x
+				bolt.set_meta("launch_frame",Basis.looking_at(forward.normalized(),shaft.y.normalized()))
 			if w == 40:
 				start_pt = figure.joints.grip.to_global(figure.weapon_tip())
 			Motion.animate(model, swing, swing.len)

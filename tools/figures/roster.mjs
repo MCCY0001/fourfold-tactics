@@ -194,6 +194,10 @@ function head(r,job=0){
  }
  if(r===6){
   lathe([[-52,33,37],[-40,50,51],[-12,57,59],[19,58,54],[35,50,47],[46,33,30],[49,11,12]],['20284e','2b5798','2279cc','379fe4','2662a5','438fea'],12)
+  if(!job)for(let i=-2;i<=2;i++)for(let j=0;j<3;j++){
+   const p=[18*i,28-j*19,-45+i*i*3]
+   leaf(p,add(p,[i*6,-31,-19]),13,j%2?'285997/a':'4287c5/a')
+  }
   const jaw=([x,y,z],key)=>{
    let a=key==='Strike'?.32:key==='Focus'?.052:key==='Hurt'?.026:0
    return [x,-23+(y+23)*cos(a)-(z-14)*sin(a),14+(z-14)*cos(a)+(y+23)*sin(a)]
@@ -287,6 +291,21 @@ function head(r,job=0){
   for(let j=0;j<5;j++)feather([s*(40+(-1)**j*6),-12-j*10,47+j*2],[s*(40-(-1)**j*7),-33-j*10,48+j*2],10,hair[r])
   rod([s*40,-61,57],[s*40,-68,57],9,gold)
   feather([s*40,-65,57],[s*40,-96,54],11,silver)
+ }
+ if(!job&&r===3){
+  for(let i=-4;i<=4;i++){
+   const x=i*11,z=-43+1.15*i*i
+   pipe([[x*.56,42,-17],[x,19,z],[x,-19,z-6],[x*1.29,-52,z-10],[x*1.33,-72+abs(i)*6,z-19]],
+    [10,14,15,11,1],i%2?'361930/h':'491b2a/h',8)
+  }
+  for(const s of ss){
+   pipe([[s*41,20,21],[s*45,0,28],[s*42,-19,26],[s*34,-41,25]],[10,9,7,.3],'361930/h')
+   spike([s*5,-38,41],[s*8,-63,47],7,'321725/h')
+  }
+ }
+ if(!job&&r===4)for(const s of ss){
+  pipe([[s*34,23,7],[s*48,5,3],[s*51,-26,17],[s*49,-54,30],[s*58,-80,23]],[12,13,11,9,2],'38202b/h')
+  rod([s*50,-43,25],[s*49,-52,29],11,bronze,9)
  }
  if(r===3)for(let s of ss){
   for(let j=0;j<3;j++){
@@ -455,12 +474,39 @@ function body(r,k){
 function chest(r,n,c,e,k){
  let [a,w,h,y]=specs[r],d=r===4?51:r===2||r===5?33:42
  part('1'+n+'.torso')
+ if(!k&&n&&(r===5||r===2)){
+  // Same fitted waist and rib sections. The fox wears a wrap jacket;
+  // the archer has an overlapping leaf yoke and a single quiver strap.
+  const fox=r===5,fabric=c+'/t',lining=tint(fabric,.53)
+  lathe([[82,35,32],[96,35,34],[111,35,34],[132,42,38],[153,45,41],[165,35,33],[177,27,26]],
+   [lining,fabric,tint(fabric,.82),fabric,fabric,lining],18)
+  lathe([[88,40,38],[92,42,40],[101,42,40],[105,39,37]],[e,fox?lining:'69422e/l',e],16)
+  if(fox){
+   lathe([[145,36,36],[152,42,42],[159,43,41],[166,39,38],[173,32,33]], [lining,fabric,tint(fabric,1.3),lining],16)
+   pipe([[35,161,22],[19,147,40],[-4,130,41],[-25,111,30],[-32,102,22]],[6,6,5,4,3],e,7,Z,.43)
+   for(const s of ss)leaf([19,98,37],[19+s*19,108,34-s*9],8,fabric)
+   brooch([19,98,39],7,gem[r],e)
+   if(n===3||n===5)for(let i=0;i<5;i++)leaf([-18,139,37],[-18+12*sin(i*1.257),139+12*cos(i*1.257),40],4,e)
+  }else{
+   for(const s of ss)for(let i=0;i<3;i++)leaf([s*(35-i*8),162-i*6,24+i*6],[s*(19-i*8),133-i*6,40+i*2],11,i===1?e:fabric)
+   pipe([[-40,162,-15],[-38,153,29],[-19,134,44],[4,117,40],[29,96,28]],5,'664332/l',8,Z,.5)
+   brooch([0,97,42],10,gem[r],e)
+  }
+  return
+ }
  lathe([[87,w,34],[95,w+1,36],[117,w+3,d],[y,w+11,d],[y+16,w+3,34],[y+20,w-7,31]], [line[r],c,c,tint(c,1.2),line[r]],14)
  for(let i=0;i<3;i++){
   let h0=110+i*13
   shell(-102,102,12,[[h0,w+i*3,d+1+i],[h0+3,w+4+i*3,d+3+i],[h0+14,w+5+i*3,d+4+i]],[line[r],n||r===2||r===4?c:plate[r]],t=>-7*cos(t))
  }
- if(r===4||r===5||r===1||[5,30,55].includes(k)){
+ if(r===1&&!k){
+  shell(-51,51,10,[[103,w+9,d+5],[134,w+12,d+11],[154,w+9,d+10]],['643325/l',tint(c,.72)],t=>-6*cos(t))
+  for(const s of ss){
+   pipe([[s*31,137,48],[s*35,157,39],[s*36,168,4],[s*35,148,-31]],[9,8,8,7],hide,7,Z,.55)
+   block([s*31,141,49],17,11,7,e,2)
+   block([s*29,113,46],29,24,12,strap,4)
+  }
+ }else if(r===4||r===5||[5,30,55].includes(k)){
   for(let s of ss)at([0,133,d+8],()=>{
    block([0,0,0],w*2+41,14,8,hide,3)
    for(let j of [-1,1])block([j*32,0,4],6,16,4,e,1)
@@ -479,6 +525,15 @@ function chest(r,n,c,e,k){
   sphere([s*35,142,15],39,36,29,'869f17')
   pipe([[s*57,157,-5],[s*46,179,3],[s*20,176,10]],[21,21,26],'81a019')
  }
+ if(!k&&!n)for(const s of ss){
+  if(r===3){
+   for(let i=0;i<3;i++)pipe([[s*5,111+11*i,47],[s*27,118+11*i,46],[s*48,120+11*i,30]],[3,6,3],'301f30/a',6)
+   pipe([[s*5,111,49],[s*20,116,48],[s*17,124,49],[s*35,133,42]],[.6,2,1.6,.3],'ff5521/e',5)
+  }
+  if(r===6)for(let i=0;i<3;i++)leaf([s*35,154-11*i,36],[s*9,127-10*i,55],13,i%2?'6390c1/a':'acd5f3/a')
+  if(r===7)pipe([[s*47,164,23],[s*32,142,51],[s*7,130,56],[s*30,111,47]],[7,8,7,3],'aa60cc/t',8)
+  if(r===4)pipe([[s*21,95,53],[s*48,94,46],[s*61,94,14],[s*57,94,-28]],[7,9,9,7],'5d3424/l')
+ }
  if(n)for(let s of ss)for(let j=0;j<1+n%3;j++){
   let p=[s*(13+j*9),116+3*j,d+5-j]
   if(n%2)leaf(p,add(p,[s*(9+n),21,0]),6,e)
@@ -488,6 +543,24 @@ function chest(r,n,c,e,k){
 function shoulders(r,n,c,e,k){
  let [a,w,h,y]=specs[r]
  part('2'+n+'.torso')
+ if(!k&&n&&r===5){
+  for(const s of ss)at([s*a,y,0],()=>{
+   const drop=[0,28,18,36,24,32][n]
+   lathe([[-drop,29,33],[4-drop,32,36],[3,30,34],[17,26,27],[22,14,14]],[e,c+'/t',tint(c,1.14)+'/t',c+'/t'],12)
+   for(let j=0;j<(n%3)+1;j++)leaf([s*5,11,30],[s*(25+j*5),4-drop+6*j,24-j*4],6,e)
+   if(n===1||n===3)for(const t of ss)leaf([0,3,33],[t*22,15,31],9,c+'/t')
+  })
+  return
+ }
+ if(!k&&!n&&r===3){
+  for(const s of ss)at([s*a,y,0],()=>{
+   lathe([[-14,42,47],[-9,45,49],[10,40,46],[18,38,42],[33,24,28],[37,9,16]],
+    [bronze,'3f2e40/a',gold,'49364b/a','281c32/a'],9)
+   for(let i=-1;i<=1;i++)spike([s*23,15,i*21],[s*(54-8*abs(i)),38-5*abs(i),i*34],13,'352437/a',5)
+   brooch([s*9,3,46],9,'ef3619',bronze)
+  })
+  return
+ }
  if(!n&&[0,1,3,6].includes(r)){
   let width=r===1?1.06:1
   clone('20.torso','07',([x,cy,z])=>[x*width+(a-73*width)*Math.sign(x),cy+y-149,z],
@@ -531,6 +604,14 @@ function shoulders(r,n,c,e,k){
 function skirt(r,n,c,e,k){
  let [a,w]=specs[r],robe=r===7||[8,87,84].includes(k),low=robe?32:61-(n%3)*4
  part('3'+n+'.skirt')
+ if(!k&&n&&r===5){
+  lathe([[65,44,36],[82,40,35],[94,36,33]],tint(c,.62)+'/t')
+  for(const s of ss)for(let i=0;i<4;i++){
+   const end=58-i*7-(n%3)*4
+   shell(s*(18+i*40),s*(61+i*40),6,[[end,57,50],[end+3,57,50],[89,40,38]],[e,i%2?c+'/t':tint(c,.8)+'/t'],(v,t)=>8*sin(t*PI))
+  }
+  return
+ }
  lathe([[low+1,w+13,47],[80,w+7,41],[99,w,37]],tint(c,.68))
  for(let i=0;i<8;i++){
   let lo=low+3*(i%2)
@@ -556,94 +637,171 @@ function feet(r,n,c,e,k){
    let w=big?34:r===2||r===5?22:27
    slab([[0,w,31,9,0,6],[4,w+1,35,8,0,7],[10,w+1,35,8,0,7],[22,w-1,31,9,0,6],[30,w-7,23,8]], [dark,iron,c,c])
    lathe([[18,w-6,w-7],[22,w-4,w-4],[39,w-2,w-3],[46,w-1,w-3],[48,w-3,w-5]], [line[r],c,e,tint(c,.7)],10)
-   if(r===6||r===4||n===2&&r!==5)for(let i=-1;i<=1;i++){
+   if(!k&&r===3&&n>0){
+    for(const t of ss)slab([[0,12,18,4,t*14,32],[8,13,19,5,t*14,32],[23,11,13,4,t*11,27]],['261523/a',tint(c,.66)])
+   }
+   if(r===6||r===4||n===2&&r!==5&&r!==3&&r!==2)for(let i=-1;i<=1;i++){
     let x=i*(w*.61)
     sphere([x,17,29],12,13,18,c)
     pipe([[x,19,36],[x,16,48],[x,6,56]],[9,8,.4],r===6?ivory:steel,7)
    }
    if(r===3)for(let side of ss)leaf([side*16,9,25],[side*28,42,22],8,n?e:fire)
+   if(r===5&&n){
+    if(n===1||n===3)for(const z of [-13,23])block([0,4,z],43,8,12,'603428/w',2)
+    if(n===3)for(const t of ss)sphere([t*17,34,16],6,6,6,gold)
+   }
    if(r===5)for(let j of [-1,1])pipe([[j*18,38,1],[j*8,33,22],[-j*12,21,33],[-j*20,14,29]],4,n?e:turq)
    if(r===1)for(let j of ss)sphere([j*19,16,45],4,4,4,gold)
    if(r===3)for(let j of ss)pipe([[0,26,33],[j*9,23,37],[j*22,10,38]],3,n?e:fire)
    if(r===1||n===1||n===3)block([0,17,38],w*1.5,15,12,e,5)
    if(r===2||n>=3)brooch([0,37,w-2],8,gem[r],e)
-   if(r===4||r===5||n===5)for(let i=0;i<10;i++){
+   if(!k&&r===2&&n===2)for(const t of ss)leaf([t*13,12,35],[t*20,36,14],6,e,X)
+   if(r===4||n===5&&![2,5].includes(r))for(let i=0;i<10;i++){
     let t=PI*i/5
     feather([sin(t)*(w-5),51,cos(t)*(w-5)],[sin(t)*(w+6),28,cos(t)*(w+6)],10,n?e:ivory)
    }
-   if(n===4)spike([0,19,-20],[0,15,-46],8,e)
+   if(n===4&&r!==5)spike([0,19,-20],[0,15,-46],8,e)
   },s*24)
  }
 }
 
 
-function back(r,n,c,e,k){
- part('5'+n+'.cape')
- if(r===5){
-  part('5'+n+'.tail')
-  for(let j=0;j<(n===5?9:1);j++){
-   let d=(j-4)*.4,fan=n===5?d:0
-   let p=[[-4,78,-22],[-32,66,-71],[-66+42*fan,66,-109],[-89+64*fan,83+12*fan,-125],[-106+79*fan,114+18*fan,-110],[-107+88*fan,149+17*fan,-89]]
-   if(n!==5)for(let i=-2;i<=2;i++){
-    let q=p.map(([x,y,z],j)=>[x+sin(.47*j)*i*14,y+i*8,z+i*8])
-    pipe(q,[11,26,27,21,16,1],['b396c2','cbafd6',silver,pearl,ivory],8)
-   }
-   pipe(p,(n===5?[10,18,22,24,18,1]:[16,31,43,44,31,1]),['c3aacf','d3bcdc',pearl,n?e:ivory,pearl],10)
-   if(n!==5)for(let v=-2;v<=2;v++)feather([-74+v*9,76,-83],[-103+v*18,121-abs(v)*4,-80],17,pearl)
-  }
-  part('5'+n+'.cape')
-  if(!n){rod([0,72,-29],[0,83,-46],19,turq);return}
+// Back pieces are authored against the shoulder blades, not at the cape hem.
+// Put hardware on the torso and reserve the cloth channel for flexible spans.
+function houseBack(r,n,c,e){
+ const rigid=()=>part('5'+n+'.torso')
+ const moving=()=>part('5'+n+'.cape')
+ const ash='342433/a', bone='f2d4a3/b', leather='653128/l'
+ rigid()
+ for(const s of ss){
+  pipe([[s*28,157,-19],[s*34,147,-37],[s*29,121,-44],[s*20,103,-38]],[7,8,7,6],leather,7)
+  rod([s*29,134,-35],[s*29,134,-53],9,n?e:bronze,8)
  }
- if(n>0&&(r===1||[4,7].includes(r)&&n===1||n===4&&[2,3,7].includes(r))||[47,84].includes(k)){
-  at([0,120,-56],()=>{
-   block(O,86,79,48,c,9)
-   for(let j of ss)block([0,j*29,0],90,8,52,e,3)
-   for(let i=0;i<2+n;i++){
-    let x=(i-(n+1)*.5)*11
-    if(n===2||n===4)spike([x,26,0],[x*1.35,71+i%2*15,-6],10,e)
-    else rod([x,29,0],[x,65+7*(i%2),-9],6,e)
-   }
-   brooch([0,0,-25],16,gem[r],e,180)
+ if(r===3&&n===4){
+  at([0,127,-67],()=>{
+   lathe([[-48,19],[-39,32],[-29,34],[18,34],[28,32],[38,17],[47,16],[51,20]],
+    [ash,e,'72351d/a',e,ash,bronze,e],12)
+   for(const s of ss)pipe([[s*15,39,0],[s*36,31,0],[s*41,6,0],[s*31,-8,0]],5,iron)
+   lathe([[48,16],[55,14],[57,8]],'ffb335/c',8)
+   brooch([0,0,-34],13,'ff9727',gold,180)
   })
- }else if(n&&[2,3,6].includes(r)||n===5&&r===0||n===2&&r===4){
-  for(let s of ss){
-   pipe([[s*19,124,-23],[s*58,157,-55],[s*96,188,-71],[s*143,189,-83]],[11,9,7,2],e)
-   for(let i=0;i<5+n;i++){
-    let a=[s*(29+i*8),142+i*5,-54-i*2]
-    let b=[s*(74+i*9),51+i*(10+n),-82-i*4]
-    leaf(a,b,17,i%2?c:tint(c,1.38))
-    pipe([a,b],[3,1],e)
-   }
-  }
- }else if(n&&[5,7].includes(r)){
-  ring([0,152,-63],89+n*4,5,e)
-  for(let j=0;j<7+n;j++){
-   let t=j*PI*2/(7+n)
-   brooch([sin(t)*(89+n*4),152+cos(t)*(89+n*4),-63],10,c.slice(0,6),e,180)
-  }
- }else if(n===1&&r===0||n===3&&[0,4].includes(r)){
-  for(let s of ss)at([s*26,90,-58],()=>{
-   rod([0,0,0],[0,173,0],4,e)
-   spike([0,171,0],[0,192,0],9,gold)
-   block([s*27,132,-4],54,78,6,c,2)
-   brooch([s*28,132,-8],17,gem[r],e,180)
-   for(let i=0;i<3;i++)spike([s*(11+i*16),94,-4],[s*(11+i*16),74,-6],9,c,4)
-  },0,-s*14)
- }else{
-  clone('5'+n+'.cape','05',([x,y,z])=>[x*(r===2?.86:r===4?1.1:.98),y+(n===4?Math.max(0,125-y)*.34:0),z-(r===4?12:0)+(n-2)*sin(x*.07)*3],v=>v.endsWith('/g')?e:tint(c,v==='11246a'?.63:1))
-  if(n)for(let i=0;i<n;i++)brooch([(i-(n-1)/2)*22,83,-110],8,gem[r],e,180)
+  return
  }
- if((r===2||k===5)&&(!n||n===2)){
-  at([-62,145,-48],()=>{
-   lathe([[-43,20],[25,23],[34,24],[38,24]],[hide,strap,gold])
-   for(let j=-1;j<=1;j++){
-    rod([j*13,21,0],[j*13,84,0],2,oak)
-    for(let s of ss)leaf([j*13,61,0],[j*13+s*7,82,0],4,ivory)
+ if(r===3||r===6){
+  const dragon=r===6
+  const rib=dragon?(n?e:'b9ebff/a'):n===5?bone:ash
+  const web=dragon?(n?c+'/c':'3477cd/c'):n?c+'/t':'8e152f/t'
+  const height=[0,14,-9,23,18,5][n]
+  const flare=[0,-7,12,5,-10,15][n]
+  moving()
+  for(const s of ss){
+   const root=[s*21,130,-35],joint=[s*60,158,-64],peak=[s*(99+flare),188+height,-87]
+   pipe([root,joint,peak],[13,11,7],rib,8)
+   if(dragon){
+    for(let j=0;j<6;j++){
+     const a=mix(root,peak,.16+j*.157)
+     const b=[s*(42+j*18+flare),36+height*.4+j*(13+n*.5),-116-j*3]
+     const edge=n===4?'c9edff/c':j%2?tint(web,1.28):web
+     leaf(a,b,17,edge)
+     pipe([a,mix(a,b,.45),b],[4,3,.3],j%2?rib:'94eaff/c',5)
+     feather(add(a,[0,2,4]),add(a,[s*18,-31,-23]),12,rib)
+    }
+    spike(joint,add(peak,[s*23,19,-12]),9,rib)
+   }else{
+    const top=[root,joint,peak,[s*(131+flare),151+height,-100]]
+    const tips=[[s*13,78,-76],[s*42,37,-117],[s*88,67,-127],[s*(139+flare),103,-120]]
+    for(let i=0;i<4;i++){
+     const a=top[i],b=tips[i]
+     if(i<3){
+      const bend=add(mix(b,tips[i+1],.52),[0,20,-6])
+      if(n!==5)loft([[a,mix(a,top[i+1],.5),top[i+1]],[b,bend,tips[i+1]]],i%2?tint(web,.73):web,false,false)
+      pipe([a,top[i+1]],[8,6],rib,7)
+      pipe([b,bend,tips[i+1]],[1.6,2,1.6],n?e:'d54a29/t',5)
+     }
+     pipe([a,mix(a,b,.53),b],[6,4,.7],rib,7)
+     if(n===5)leaf(a,b,10,'51d4ff/c')
+    }
+    spike(peak,add(peak,[s*8,19,-3]),6,bone)
    }
-  },0,28)
+  }
+  return
+ }
+ if(r===4&&n){
+  if(n===1||n===3){
+   at([0,133,-70],()=>{
+    lathe([[-34,44],[-29,47],[-23,45],[23,45],[29,47],[34,44]],[bone,e,c+'/w',e,bone],14)
+    for(let j=0;j<10;j++){
+     const p=(a,y)=>[47*cos(a*PI/5),y,47*sin(a*PI/5)]
+     pipe([p(j,-28),p(j+.5,28),p(j+1,-28)],2.1,leather,5)
+    }
+   },0,0,90)
+   for(const s of ss){
+    rod([s*22,84,-108],[s*57,172,-95],4,oak)
+    sphere([s*57,172,-95],9,9,9,bone)
+    if(n===3)spike([s*39,158,-108],[s*62,182,-122],9,bone)
+   }
+  }else if(n===2){
+   lathe([[55,16,16,0,-61],[69,23,22,0,-61],[156,24,25,0,-61],[183,17,17,0,-61]],[bronze,c+'/w',e],8)
+   for(const s of ss){
+    pipe([[s*12,159,-66],[s*43,165,-72],[s*56,197,-74]],[15,10,1],bone)
+    rod([0,129,-87],[s*21,143,-77],5,e)
+    rod([0,112,-87],[s*21,126,-77],5,e)
+   }
+   brooch([0,155,-85],11,'ff5221',bronze,180)
+  }else{
+   for(const s of ss)rod([s*36,97,-51],[-s*36,140,-51],7,leather)
+   if(n===4)for(const j of [-1,0,1]){
+    const t=[j*57,228-abs(j)*22,-69]
+    rod([-j*20,62,-48],t,5,oak)
+    spike(t,add(t,[j*11,51,-4]),12,steel)
+   }else{
+    rod([0,78,-58],[0,258,-74],6,oak)
+    rod([-54,232,-74],[54,232,-74],5,bone)
+    moving()
+    for(const s of ss){
+     loft([[[0,229,-74],[s*47,229,-74],[s*47,229,-78],[0,229,-78]],
+      [[0,167,-91],[s*43,153,-98],[s*43,153,-102],[0,167,-95]],
+      [[s*14,116,-111],[s*36,90,-132],[s*36,90,-136],[s*14,116,-115]]],c+'/t')
+     spike([s*16,240,-78],[s*28,277,-85],10,bone)
+    }
+    sphere([0,234,-82],24,23,16,bone)
+    for(const s of ss)sphere([s*9,236,-96],6,5,3,ash)
+   }
+  }
+  return
+ }
+ if(r===7&&n){
+  const lamp=(p,size)=>at(p,()=>scale(size,size,size,()=>{
+   lathe([[-47,6],[-38,26],[-31,23],[19,24],[23,31],[39,10],[42,6]],[e,ash,n===4?'ffa23d/c':'6bead9/c',e,c+'/a',e],8)
+   for(let i=0;i<4;i++)at(O,()=>rod([0,-33,24],[0,21,24],3,ash),i*90)
+   ring([0,49,0],9,2,e)
+   spike([0,-40,0],[0,-69,0],6,e)
+  }))
+  if(n===1||n===4){
+   pipe([[0,131,-36],[0,194,-64],[0,192,-99],[0,175,-100]],[8,5,5,3],n===4?'744529/w':e)
+   lamp([0,120,-100],1)
+  }else{
+   ring([0,152,-78],94,4,e)
+   for(const s of ss){
+    pipe([[s*26,136,-40],[s*53,104,-66],[s*76,96,-78]],5,c+'/a')
+    if(n===3)lamp([s*94,132,-78],.46)
+    if(n===5)spike([s*89,155,-78],[s*122,155,-78],11,e)
+   }
+   for(let j=0;j<8;j++)brooch([94*sin(j*PI/4),152+94*cos(j*PI/4),-78],9,c.slice(0,6),e,180)
+  }
+  return
+ }
+ moving()
+ for(let j=-4;j<=4;j++){
+  const fur=r===4,x=j*13,fall=fur?60+abs(j)*6+(j%2)*7:24+abs(j)*10
+  const path=[[x*.58,152,-34],[x*.96,132,-59],[x*1.25,104,-77],[x*1.63,fall,-113+cos(j*3)*8]]
+  pipe(path,[9,15,16,fur?4:8],fur?(j%2?'57382a/t':'714731/t'):j%2?'622682/t':'9836be/t',7,Z,.36)
+  if(fur)feather(path[0],add(path[1],[x*.23,-23,-25]),15,j%2?'c59b73/t':'e3c39d/t')
+  else pipe(path.map(p=>add(p,[4,0,-5])),[1,2,1,.3],j%2?'d786f4/t':gold,5)
  }
 }
-const slots=[crown,chest,shoulders,skirt,feet,back]
+
+const slots=[crown,chest,shoulders,skirt,feet,houseBack]
 function outfit(r,n,k=0){
  if(study&&!n&&!k)return baseSet(r,clone)
  const color=cloth[r]
@@ -796,8 +954,8 @@ function memento(r){
  },18)
 }
 
-function actor(r,k=0,replaceBow=false){
- if(k)return infantry(k,r,{study,replaceBow,head,body,arms,crown,ring,sphere,leaf,feather,brooch,spike,horn,tint,specs,scale,pieces})
+function actor(r,k=0,replaceBow=false,foxMuzzle=null,expanded=false){
+ if(k)return infantry(k,r,{study,replaceBow,foxMuzzle,expanded,head,body,arms,crown,ring,sphere,leaf,feather,brooch,spike,horn,tint,specs,scale,pieces})
  if(!k&&r===0){
   clone('body.skull',p=>p.group.startsWith('01')&&p.name.startsWith('Hair'))
   part('body.skull')
@@ -844,6 +1002,7 @@ function weapon(k){
    if(k===35)for(let j=0;j<3;j++)leaf(path[1],add(path[1],[-14-j*14,s*(38-j*9),1]),9,jade)
   }
   haft(-22,22,hide,8)
+  if(!crossbow)rod([3,20,2],[3,20,16],2.2,bronze,7)
   if(crossbow){block([0,13,8],19,22,116,oak,5);block([0,15,12],25,26,23,steel,4)}
   part('weapon.string')
   rod(O,[0,1,0],1.15,ivory,6,1.15,0)
@@ -872,30 +1031,48 @@ function weapon(k){
    }
   },-14,90)
   brooch([0,117,44],24,k===34?'ffd222':'32bbff',gold)
- }else if([3,37,39].includes(k)){
+ }else if(k===39){
+  haft(-133,116,'26365a/l',9)
+  lathe([[57,10],[70,15],[89,13],[101,25],[113,21],[127,13]],[gold,'355688/a',gold,bronze,silver],8)
+  for(const s of [-1,0,1]){
+   const tip=s?182:218
+   const section=[[0,87,9],[s*29,110,13],[s*41,130,9],[s*45,149,15],[s*47,tip,.12]]
+   loft(section.map(([x,y,w])=>[[x-w,y,0],[x,y,w*.62],[x+w,y,0],[x,y,-w*.62]]),
+    (j,i)=>['c4faff/c','358eee/c','79cfff/c','e3faff/a'][i])
+   if(s)brooch([0,106,s*23],16,'2ebfff',gold,s>0?0:180)
+  }
+  return
+ }else if([3,37].includes(k)){
   haft(-133,144,k===37?'77382b':hide,10)
   for(let y of [-105,42,58,72])rod([0,y-4,0],[0,y+4,0],13,gold)
   at([0,112,0],()=>{
-   axeBlade(1,k===37?iron:steel,silver)
-   if(k===37||k===3){
-    axeBlade(-1,iron,silver)
-    for(let s of ss)at([s*32,0,9],()=>{for(let a of [-1,1])at(O,()=>block(O,9,45,4,k===37?jade:bronze,1),0,a*40)})
+   // The siege axe has a poll. The orc's stone blade has a bound heel.
+   if(k===3){
+    axeBlade(1,steel,silver)
+    block([-23,0,0],35,46,26,iron,5)
+    block([-42,0,0],13,56,32,smoke,4)
    }else{
-    plaque([[-16,-11],[-59,10],[-75,14],[-47,32],[-20,26],[0,13]],8,16,steel,4)
-    spike([0,7,0],[0,61,0],17,silver)
+    const section=[[-64,22,.2],[-42,42,27],[-21,39,36],[6,38,43],[34,39,38],[56,33,32],[61,23,.2]]
+    loft(section.map(([y,x,w])=>[[x-w,y,0],[x-w*.87,y,13],[x+w*.5,y,9],[x+w,y,0],[x+w*.5,y,-9],[x-w*.87,y,-13]]),
+     (j,i)=>i===2||i===3?steel:j%2?iron:smoke)
+    for(const z of ss)pipe([[24,37,z*11],[51,20,z*11],[33,18,z*12],[46,-8,z*11]],[2,4,4,1],fire)
+    for(let i=-2;i<=2;i++)rod([0,11*i-3,0],[0,11*i+5,0],21,strap)
    }
    block(O,32,75,26,iron,6)
    for(let y of [-32,32])block([0,y,0],37,10,33,gold,3)
-   brooch([0,0,14],19,k===39?ice:gold.slice(0,6))
+   brooch([0,0,14],19,gold.slice(0,6))
   })
  }else if(k===36){
-  haft(-81,42,hide,9)
-  loft([[34,24],[79,35],[146,31],[191,29],[235,.1]].map(([y,w])=>[[-w,y,0],[0,y,11],[w,y,0],[0,y,-11]]),[iron,steel,steel,iron])
+  haft(-104,42,'51212a/l',9)
+  const spine=[[34,19,0],[69,26,0],[89,24,2],[115,30,-2],[130,24,1],[171,27,4],[208,18,6],[235,.3,11]]
+  loft(spine.map(([y,w,x])=>[[-w+x,y,0],[-w*.65+x,y,7],[x,y,11],[x+w*.8,y,6],[x+w,y,0],[x+w*.8,y,-6],[x,y,-11],[x-w*.65,y,-7]]),
+   (j,i)=>['ffab32/e','ec411a/e','492a37/a','20172a/a','3c2334/a','582637/a','f44c1b/e','ffc547/e'][i])
   for(const s of ss){
-   pipe([[0,33,0],[s*57,50,0],[s*69,82,0]],[16,12,1],iron)
-   pipe([[0,43,s*11],[s*10,113,s*9],[-s*9,161,s*9],[0,219,0]],[5,4,3,1],'ff6416/e')
+   pipe([[0,39,0],[s*32,47,0],[s*54,67,0],[s*60,88,0]],[14,12,8,1],'2e2031/a',7)
+   pipe([[s*31,49,0],[s*49,42,0],[s*57,26,0]],[11,8,.3],iron)
+   for(let i=0;i<3;i++)spike([19,80+40*i,0],[34-i*3,103+40*i,s*2],7,'38253a/a',5)
+   brooch([0,44,s*13],16,'ff5011',gold,s===1?0:180)
   }
-  brooch([0,38,14],17,'ff5b0a/e',gold)
   return
  }else if(k===18){
   haft(-118,126,iron,8)
@@ -1001,6 +1178,7 @@ function fittings(k){
   for(const s of ss){
    pipe([[0,133,s*9],[0,151,s*11],[0,164,s*9],[0,207,s*1.7]],[3,3,2,.2],honey)
    for(let i=0;i<2;i++)leaf([s*4,114,0],[s*(27+13*i),169-22*i,-2],10,i?gold:turq)
+   pipe([[s*11,123,-2],[s*25,137,-2],[s*35,165,-3],[s*37,181,-4]],[6,7,4,.1],silver)
    brooch([0,124,s*16],12,'16e5ea',gold,s===1?0:180)
    pipe([[0,108,0],[s*16,103,-7],[s*24,86,-10],[s*39,81,-8],[s*51,83,-9]],[3,8,7,5,.1],s===1?turq:'54dbea',6,Z,.23)
   }
@@ -1027,20 +1205,10 @@ function fittings(k){
     }
    },0,0,-s*90)
   },-14,90)
- }else if([3,37,39].includes(k)){
-  wrap(-121,28,10,k===39?frost:strap)
-  for(const s of ss){
-   if(k===39&&s===-1){
-    for(let j=0;j<3;j++)spike([-27-j*11,129+j*3,0],[-43-j*12,151+j*5,0],8,ice)
-    continue
-   }
-   for(const z of ss){
-    const p=[[37,55],[49,34],[54,0],[49,-34],[37,-55]]
-    pipe(p.map(([x,y])=>[s*x,112+y,z*8]),[.5,2,2.5,2,.5],k===39?arc:k===37?gold:iron)
-    if(k===39)for(let j=-1;j<=1;j++)leaf([15,112+j*13,z*9],[47,112+j*25,z*8],6,j===0?ice:silver)
-   }
-   if(k===37)for(let j=-1;j<=1;j++)spike([s*23,118+j*19,1],[s*15,134+j*23,1],8,bronze)
-   for(let y of [80,144])rod([s*12,y,15],[s*12,y,20],3,iron,6)
+ }else if([3,37].includes(k)){
+  wrap(-121,28,10,strap)
+  if(k===3)for(const z of ss){
+   pipe([[37,167,z*8],[49,146,z*8],[54,112,z*8],[49,78,z*8],[37,57,z*8]],[.5,2,2.5,2,.5],iron)
   }
  }else if(k===36||k===18){
   wrap(-102,54,8,k===36?bronze:'9e2241')
@@ -1067,7 +1235,7 @@ function fittings(k){
  }
 }
 
-function special(k){
+function special(k,design=k){
  if(study&&k===32)return catapult()
  part('body.torso')
  if(k===32){
@@ -1154,6 +1322,9 @@ function special(k){
    part('body.shin'+s)
    rod([-s*52,89,0],[-s*56,21,0],23,iron)
    block([-s*54,63,16],52,39,37,brass,8)
+   rod([-s*72,96,-13],[-s*72,29,-1],7,steel)
+   rod([-s*72,63,-7],[-s*72,28,-1],10,charcoal)
+   rod([-s*76,67,12],[-s*85,67,12],13,iron)
    part('body.leg'+s)
    block([-s*55,23,14],74,42,83,brass,8)
    block([-s*55,11,19],80,17,93,charcoal,7)
@@ -1218,6 +1389,11 @@ function special(k){
    part('body.hoof'+i+'_'+s)
    let a=[-s*31,107,i*63],b=[-s*39,60,i*68-13],p=[-s*39,21,i*74+2]
    rod(a,b,23,c,9,16);rod(b,p,13,c)
+   if(bird&&i<0){
+    sphere(p,22,20,25,c)
+    for(let j=-1;j<=1;j++)sphere(add(p,[j*12,-7,16]),9,11,16,'d89451')
+    continue
+   }
    block(p,34,36,41,horse?iron:bird?gold:'355689/m',7)
    if(horse)rod(add(p,[0,12,0]),add(p,[0,21,0]),19,steel)
    if(!horse)rod(add(p,[0,12,0]),add(p,[0,24,0]),19,bird?bronze:ice)
@@ -1251,6 +1427,7 @@ function special(k){
    if(!horse)for(let j=0;j<4;j++)feather([s*32,212-j*12,97],[s*60,221-j*11,37],15,bird?ivory:frost)
   }
   if(bird)pipe([[0,201,130],[0,197,163],[0,183,185],[0,168,185]],[23,19,11,1],gold)
+  else if(horse)lathe([[162,19,28,0,144],[169,33,42,0,147],[179,38,47,0,146],[196,36,46,0,143],[211,29,37,0,133]],[hide,'e5bfaa','f5dccc',c],14)
   else slab([[163,27,35,12,0,139],[177,38,48,11,0,143],[196,38,46,9,0,144],[205,28,38,8,0,133]],[horse?hide:silver,c,c])
   if(!horse){
    for(let s of ss){
@@ -1310,6 +1487,7 @@ function special(k){
     sphere([s*42,230,-21],24,19,25,gold)
     rod([s*34,185,-6],[s*59,136,21],19,iron)
     block([s*59,125,28],32,26,39,steel,5)
+    pipe([[s*62,175,8],[s*76,139,4],[s*76,112,7],[s*76,111,47],[s*76,139,42],[s*62,175,8]],4,bronze)
    }
    brooch([0,221,21],13,'127fea')
    part('body.grip')
@@ -1319,8 +1497,11 @@ function special(k){
   }else for(let s of ss){
    part('body.wing'+(-s))
    if(!bird){
-    const shoulder=[s*38,152,27],elbow=[s*115,240,8],tip=[s*199,292,-58]
-    const edge=[[41,132,-73],[77,113,-117],[113,128,-144],[146,153,-130],[181,193,-106],[199,292,-58]].map(([x,y,z])=>[x*s,y,z])
+    const spread=design===97?17:design===167?-29:design===168?-12:0
+    const lift=design===97?-32:design===167?36:design===168?19:0
+    const shoulder=[s*38,152,27],elbow=[s*(115+spread*.6),240+lift*.65,8]
+    const edge=[[41,132,-73],[77,113,-117],[113,128,-144],[146,153,-130],[181,193,-106],[199,292,-58]].map(([x,y,z],i)=>[(x+spread*i/5)*s,y+lift*i/5,z])
+    const tip=edge[5]
     for(let i=0;i<5;i++){
      const a=edge[i],b=edge[i+1],v=add(mix(a,b,.5),[-s*3,21,-2])
      const root=i===0?shoulder:elbow
@@ -1420,6 +1601,7 @@ function windShape(id,r,k){
   return shift(p,ramp(92-hem,3,soft?60:35),s*(soft?9:4),3+side*s*2,p[2]>0?5+side*s*4:-9+side*s*4)
  }
  if(joint==='cape'){
+  if(!k&&(r===3||r===6))return (p,s)=>shift(p,ramp(-p[2],55,133),s*9,5+s*7,-8+s*2)
   if(k===87)return (p,s)=>shift(p,ramp(153-p[1],12,129),16*s,9+8*s,-22)
   if(k===47||r===1&&id[1]!=='0')return (p,s)=>shift(p,ramp(p[1],140,186),s*4,2*s,-4)
   if(r===5&&id[1]==='0'&&!k)return null
@@ -1440,7 +1622,9 @@ const linear=v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4
 const table=key=>Object.fromEntries([...fs.readFileSync('src/world/expansion_art.gd','utf8')
  .split('const '+key+' = {')[1].split('}')[0].matchAll(/(\d+):\s*(\d+)/g)].map(m=>[+m[1],+m[2]]))
 const variants=table('TROOPS')
+const selection=process.argv.find(arg=>arg.startsWith('--only='))?.slice(7).split(',')
 function pack(name,build){
+ if(selection&&!selection.includes(name))return
  study=studyPacks.includes(name)
  if(process.argv.includes('--study')&&!study)return
  if(process.argv.includes('--expansion')&&name[0]!=='v'&&!['rack','weapons'].includes(name))return

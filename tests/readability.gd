@@ -151,7 +151,30 @@ func inspect_actor(k,side):
 		if armed:
 			expect(rig.joints.grip.visible and loaded.distance_to(rig.joints.grip.global_position)>.05,[k,"draw back"])
 			expect(rig.joints.grip.global_position.distance_to(f.muzzle)<.02,[k,"hand socket"])
-		if k == 148: expect(rig.joints.riderAmmo.visible,"mounted nock")
+		if k == 135:
+			var knot = Vector3(-69,261,56)
+			expect((joints.grip.transform * knot).distance_to(joints.loop.transform * knot)<.01,[k,side,"rope knot"])
+		if k == 89:
+			var shaft = joints.grip.transform
+			expect(joints["palm-1"].position.distance_to(shaft * Vector3(0,108,0)) < .01,[k,side,"forward grip"])
+		if k in SHOTS[0]:
+			var mounted = k == 148
+			var load = joints.riderAmmo if mounted else joints.ammo
+			var cord = joints.riderCord1 if mounted else joints.string1
+			var palm = joints.riderHand1 if mounted else joints["palm-1"]
+			var tail = Vector3.ZERO if mounted else Vector3(-63,0,0)
+			var tip = Vector3(0,0,193) if mounted else Vector3(114,0,0)
+			var knot = cord.transform * Vector3.UP
+			expect(load.visible and knot.distance_to(load.transform*tail)<.01,[k,side,"nock"])
+			expect(palm.position.distance_to(knot)<.01,[k,side,"release hand"])
+			expect(shots[0].body.get_child(0).mesh==load.get_child(0).mesh,[k,side,"arrow mesh"])
+			expect(load.to_global(tip).distance_to(f.muzzle)<.01,[k,side,"tip handoff"])
+			if mounted:
+				expect(joints.grip.position.x < -65.,[k,side,"horse clearance"])
+			else:
+				var rest = joints.grip.transform*Vector3(0,24,12)
+				var axis = load.basis.x.normalized()
+				expect((rest-knot).cross(axis).length()<.02,[k,side,"arrow rest"])
 		if expected >= 0 and not shots.is_empty():
 			expect(not shots[0].body.visible and h.visible_life(target)==80,[k,"before launch"])
 		await capture(3,side)

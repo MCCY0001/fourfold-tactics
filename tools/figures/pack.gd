@@ -12,13 +12,16 @@ func stream(f, type, width, count):
 
 func _initialize():
 	var study = ["h0","h1","h2","h5","u4","u32","weapons"]
-	var selected = "study" in OS.get_cmdline_user_args()
+	var requested = OS.get_cmdline_user_args()
+	var selected = not requested.is_empty()
+	if selected and requested[0] != "study":
+		study.assign(requested)
 	DirAccess.make_dir_recursive_absolute("res://assets/sculpts")
 	var files = DirAccess.get_files_at("res://build/sculpts")
 	if selected:
 		for id in study:
 			if id + ".bin" not in files:
-				printerr("Missing study model ", id)
+				printerr("Missing model ", id)
 				quit(1)
 				return
 	for path in files:

@@ -57,7 +57,7 @@ const brass='ab6226/p', gold='e7a22e/p', gilt='ffce58/p', light='ffec9b/p', copp
 const hide='6f3f33/l', chestnut='955238/l', russet='b46b42/l', seam='432432/l', cord='dba764/t'
 const oak='885032/w', larch='ae6736/w', bark='603428/w', gun='373343/a'
 const leafGem='6eda42/c', moon='24e3ee/c', sapphire='258bff/c'
-const spans=[72,79,53,0,0,50], waists=[51,61,35,0,0,37], ankles=[54,62,39,0,0,46]
+const spans=[72,79,53,0,0,50], waists=[51,61,35,0,0,35], ankles=[54,62,39,0,0,46]
 const sized=(x,y,z,f)=>place(([u,v,w])=>[x*u,y*v,z*w],f)
 const pin=(p,r=2.1,c=gilt)=>{
  if(!field||r>=3.4)bead(p,r,r,r,c,6,3)
@@ -517,20 +517,21 @@ function leaves(){
  }
 }
 function doublet(r){
- const fox=r===5, w=waists[r],h=fox?142:150
+ const fox=r===5, w=waists[r],h=150
  lathe([[81,w+1,32],[94,w,33],[113,w,34],[132,w+7,38],[h+3,w+10,41],[h+15,w,33],[h+27,27,26]],
   fox?[lining,velvet,'4f3440/t','583946/t',velvet,teal]:[spruce,pine,spruce,pine,pine,spruce],18)
  const c=fox?teal:pine,edge=fox?jade:moss
  for(let s of sides){
   line([[s*22,99,29],[s*24,119,31],[s*35,139,26],[s*39,h+8,10]],1.4,fox?chestnut:russet)
-  strap([[s*37,h+15,19],[s*25,h+7,34],[s*9,h-2,44],[-s*11,h-16,41]],8,fox?'305666/t':moss,fox?snow:cream)
+  if(!fox)strap([[s*37,h+15,19],[s*25,h+7,34],[s*9,h-2,44],[-s*11,h-16,41]],8,moss,cream)
  }
  if(!fox){
   strap([[-54,150,-53],[-46,160,-29],[-41,162,4],[-40,153,25],[-32,139,33],[-14,124,39],[6,110,38],[35,94,14]],6,hide,cord)
   socket([-8,131,44],8,11,leafGem)
  }else{
-  strap([[39,h+10,18],[31,h+1,31],[-8,112,40],[-31,102,30]],6,seam,russet)
-  pin([22,133,42],3,gold)
+  // One folded front with a side fastening. Keep the scarf clear of the obi.
+  strap([[37,154,18],[25,145,36],[8,136,43],[-10,126,40],[-28,107,25]],4,velvet,chestnut)
+  socket([24,144,38],5,7,moon)
   sashBow([-22,96,34],teal,gold)
  }
  lathe([[h-1,29,35,0,-2,-.19],[h+9,41,40,0,1,-.19],[h+15,42,41,0,2,-.12],[h+22,38,39,0,1,-.07],[h+28,35,35],[h+34,30,32]],
@@ -550,11 +551,11 @@ function splitSkirt(r){
   const a=s*(.26+j*.92)
   panel([0,.46,.82,.91,.982,1],7,(u,t)=>{
    const b=a+s*((1.15*u-.19)+t*.32)
-   const length=(fox?48:49)+9*j-14*u+sin(PI*u)*5
+   const length=fox?36+14*j+7*u+4*sin(PI*u):49+9*j-14*u+sin(PI*u)*5
    const radius=40+(fox?21:23)*t+t*sin(t*3)*3
    return [sin(b)*radius,89-length*t,cos(b)*(40+17*t)+2*cos(u*PI*3)]
   },(k,i)=>k===4?seam:k===3||i===0?hem:k===2&&j===0?(fox?teal:moss):i<=2?face:c,2.5,c)
-  if(j===0){
+  if(j===0&&!fox){
    const tip=[s*32,44,49]
    line([[s*11,87,42],[s*20,65,45],tip],[1,.91,.47],fox?jade:gold)
    frond(add(tip,[0,13,0]),add(tip,[s*9,3,-3]),3.5,fox?teal:moss,fox?jade:spring)
@@ -1010,6 +1011,7 @@ function recurve(){
   pin([-62,s*148,0],4.9,gilt)
  }
  handle(-24,24,7.15,hide)
+ rod([3,20,2],[3,20,16],2.2,brass,7)
  // Nock, shaft, head and fletching are also the airborne mesh. The local
  // arrow tip is x=114. The hook sits 63 units behind the ammo origin.
  piece('weapon.string')
@@ -1180,7 +1182,7 @@ const cuts = {
  h0:{waist:.868,ribs:.968,hips:.885,sleeve:.925,boot:.924,hem:8},
  h1:{waist:.926,ribs:.98,hips:.917,sleeve:.952,boot:.949,hem:6.5},
  h2:{waist:.845,ribs:.93,hips:.85,sleeve:.883,boot:.89,hem:11},
- h5:{waist:.86,ribs:.946,hips:.859,sleeve:.895,boot:.89,hem:10},
+ h5:{waist:.845,ribs:.93,hips:.85,sleeve:.883,boot:.89,hem:11},
  u4:{waist:.885,ribs:.953,hips:.895,sleeve:.914,boot:.924,hem:8}
 }
 export function tailor(parts,name,r){

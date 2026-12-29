@@ -766,6 +766,8 @@ func projectile(siege, side, fast):
 		var knot = f.joints.string1.transform*Vector3.UP
 		expect(knot.distance_to(f.joints["palm-1"].position)<.01,"string hand")
 		expect(knot.distance_to(load.transform*Vector3(-63.,0.,0.))<.01,"nock")
+		var rest = f.joints.grip.transform*Vector3(0,24,12)
+		expect((rest-knot).cross(load.basis.x).length()<.01,"shaft above knuckles")
 		expect(load.global_basis.x.normalized().dot(swing.dir)>.99,"aim")
 	expect(m.hud.visible_life(foe)==hp and not shot.body.visible,"pre-contact life")
 	m._process(.00002)
@@ -792,7 +794,7 @@ func spell_and_exit():
 	expect(film.has("order") and film.k==57,"forest arrow")
 	m._process(film.len*Spell.LAUNCH)
 	var f = model(hero).get_meta("sculpt")
-	var at = f.joints.grip.to_global(Vector3(0,0,9))
+	var at = f.joints.grip.to_global(Vector3(0,24,12))
 	expect(film.start.distance_to(at)<.005,["magic anchor",film.start,at])
 	var old = m.bodies[hero.id]
 	start(0)

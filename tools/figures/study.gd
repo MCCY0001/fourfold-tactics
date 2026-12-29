@@ -438,13 +438,13 @@ func battle():
 	m.wait = 0.
 	m.haste = false
 	await frames(16)
-	issue("card",0,38)
-	await frames(31)
-	issue("skill",-1,40)
-	await frames(34)
-	issue("hit",40,41)
-	await frames(34)
-	issue("hit",40,41)
+	# 隔冰的两刃 changed with the second campaign. Follow its checked solution,
+	# including the choice of landing tile, without shortening any cue.
+	for step in preload("res://tests/chronicle_rules.gd").PLAYS[m.stage]:
+		var count = commands.size()
+		m.command.callv(step)
+		require(commands.size()==count+1,["puzzle move",step,g.last])
+		await frames(ceili(m.wait*FPS)+4)
 	await frames(166)
 	require(g.winner==0, "puzzle outcome")
 

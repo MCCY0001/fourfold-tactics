@@ -1,0 +1,467 @@
+索引,名称,类型,初审,优先级,问题位置与处理,仍见差距,复拍结论,原画一致性,轮廓与比例,模型结构,材质与纹理,装备与握持,动画质量,连续状态,实战可读性,工程品质,静帧索引,动态取证,自动化依据
+H0,莱昂,英雄,A,—,蓝绶、额冠、卷发和王旗可独立辨识，保留关节与服装基准,—,单件保留,达标,达标,达标,达标,尚未验证,尚未验证,尚未验证,达标,达标,H0-art.png · H0-front/quarter/side/back.png · hall0.png,battle.mp4,catalog · sculpts · figure_study
+H1,铜锤,英雄,B,P1,备用胸甲误用兽人交叉带，换厚革围裙、并行肩带和分隔工具袋,—,局部复拍,达标,达标,达标,达标,尚未验证,尚未验证,尚未验证,达标,达标,H1-art.png · H1-front/quarter/side/back.png · hall1.png,battle.mp4,catalog · sculpts · figure_study
+H2,希芙,英雄,B,P1,上身备用款缺箭囊承重关系，换单斜带和叶领，抬高箭台避开握拳,—,局部复拍,达标,达标,达标,达标,达标,达标,尚未验证,达标,达标,H2-art.png · H2-front/quarter/side/back.png · hall2.png,battle.mp4,catalog · sculpts · figure_study
+H3,烬角,英雄,C,P0,背面通用披风挤占翼根，重做带肋翼膜、骨翼、硫磺罐和带刺肩甲,—,局部复拍,达标,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,H3-art.png · H3-front/quarter/side/back.png · hall3.png,H3-action0…8.png,catalog · sculpts
+H4,格隆,英雄,C,P0,战团背饰缺鼓、旗和矛架实物，补背架与发束，交叉皮带留给战团,—,局部复拍,达标,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,H4-art.png · H4-front/quarter/side/back.png · hall4.png,H4-action0…8.png,catalog · sculpts
+H5,铃,英雄,C,P0,前胸双叉与兽人雷同，按希芙的腰胸截面改成单襟、侧扣、短袖、分片裙,—,局部复拍,达标,达标,达标,达标,尚未验证,尚未验证,尚未验证,达标,达标,H5-art.png · H5-front/quarter/side/back.png · hall5.png,battle.mp4,catalog · sculpts · figure_study
+H6,霜翼,英雄,C,P0,背披替代冰翼，武器读成斧，改分层晶羽与冰戟，胸前补鳞,—,局部复拍,达标,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,H6-art.png · H6-front/quarter/side/back.png · hall6.png,H6-action0…8.png,catalog · sculpts
+H7,夜纱,英雄,C,P0,提灯和环形背饰错读成披风，分离灯架、悬环与软纱,—,局部复拍,达标,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,H7-art.png · H7-front/quarter/side/back.png · hall7.png,H7-action0…8.png,catalog · sculpts
+0,长剑,武器,A,—,长直剑身与护手完整,—,单件保留,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/0-art.png · 0-old.png · 0-new.png,—,catalog · weapon_actions
+1,林地长弓,武器,B,P1,握点上方增加横向箭台，统一实箭挂点,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/1-art.png · 1-old.png · 1-new.png,—,catalog · weapon_actions
+2,双刃,武器,A,—,保留双曲短刃,—,单件保留,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/2-art.png · 2-old.png · 2-new.png,—,catalog · weapon_actions
+3,破城斧,武器,C,P0,双月斧与图中单刃冲突，改厚背单刃与锤尾,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/3-art.png · 3-old.png · 3-new.png,—,catalog · weapon_actions
+17,贯风枪,武器,B,P2,矛尖周围补金银细翼，保留缨结,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/17-art.png · 17-old.png · 17-new.png,—,catalog · weapon_actions
+18,赤月镰,武器,A,—,保留红月弧刃与长柄,—,单件保留,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/18-art.png · 18-old.png · 18-new.png,—,catalog · weapon_actions
+19,雷鸣锤,武器,A,—,锤面与雷纹分开,—,单件保留,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/19-art.png · 19-old.png · 19-new.png,—,catalog · weapon_actions
+20,猎影弩,武器,A,—,弩身、弦与矢保留,—,单件保留,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/20-art.png · 20-old.png · 20-new.png,—,catalog · weapon_actions
+33,狮心剑,武器,A,—,金狮与蓝柄为主识别，保留,—,单件保留,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/33-art.png · 33-old.png · 33-new.png,—,catalog · weapon_actions
+34,熔炉战槌,武器,A,—,双端锤头、符印与长柄完整,—,单件保留,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/34-art.png · 34-old.png · 34-new.png,—,catalog · weapon_actions
+35,翠叶长弓,武器,B,P1,调整掌上箭台、弦心、箭轴与释放交接,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/35-art.png · 35-old.png · 35-new.png,—,catalog · weapon_actions
+36,焚狱刃,武器,C,P0,曲镰与黑色火刃不符，改熔纹脊刃并更新刃尖,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/36-art.png · 36-old.png · 36-new.png,—,catalog · weapon_actions
+37,裂山斧,武器,C,P0,旧双斧与破城斧雷同，换单侧岩刃、绑缚与红刻印,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/37-art.png · 37-old.png · 37-new.png,—,catalog · weapon_actions
+38,流光双刃,武器,A,—,双曲刃与月色刃线保留,—,单件保留,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/38-art.png · 38-old.png · 38-new.png,—,catalog · weapon_actions
+39,霜牙戟,武器,C,P0,旧为双斧，按霜翼原画改冰晶三叉并修戟尖,单卡是弧刃，英雄立绘为三叉,仍待修复,待修复,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/39-art.png · 39-old.png · 39-new.png,—,catalog · weapon_actions
+40,星蚀权杖,武器,A,—,月牙托座与紫晶保留,—,单件保留,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/40-art.png · 40-old.png · 40-new.png,—,catalog · weapon_actions
+99,短柄木锤,武器,A,—,木锤与束箍保留,—,单件保留,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/99-art.png · 99-old.png · 99-new.png,—,catalog · weapon_actions
+104,银脊长戟,武器,B,P2,枪尖增设细翼，保留单侧长戟刃,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/104-art.png · 104-old.png · 104-new.png,—,catalog · weapon_actions
+116,丧钟长镰,武器,D,P0,只有钟和杆缺镰刃，补内弧刃、脊片和尾钩,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/116-art.png · 116-old.png · 116-new.png,—,catalog · weapon_actions
+122,燃血重弩,武器,A,—,红弩与重弦保持,—,单件保留,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/122-art.png · 122-old.png · 122-new.png,—,catalog · weapon_actions
+147,踏风短弓,武器,B,P1,藤叶短弓补箭台并贯通箭矢交接,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/147-art.png · 147-old.png · 147-new.png,—,catalog · weapon_actions
+159,追月短刀,武器,A,—,追月刃与双握把保留,—,单件保留,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/159-art.png · 159-old.png · 159-new.png,—,catalog · weapon_actions
+162,冰脊长弓,武器,B,P1,晶棱弓补箭台和弦心交接,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/162-art.png · 162-old.png · 162-new.png,—,catalog · weapon_actions
+164,撞岩重锤,武器,A,—,重锤方形打击面与束箍保留,—,单件保留,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/164-art.png · 164-old.png · 164-new.png,—,catalog · weapon_actions
+13,捕兽夹,法术,A,—,齿列与触发盘。保留原事件及实体寿命,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/13-art.png · 13-old.png · 13-new.png,—,catalog · effects
+14,缚藤符,法术,A,—,绿藤与触发环。保留原事件及实体寿命,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/14-art.png · 14-old.png · 14-new.png,—,catalog · effects
+15,爆裂弹,法术,A,—,炮弹、引信和火星。保留原事件及实体寿命,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/15-art.png · 15-old.png · 15-new.png,—,catalog · effects
+16,寒霜弹,法术,A,—,寒冰箭簇。保留原事件及实体寿命,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/16-art.png · 16-old.png · 16-new.png,—,catalog · effects
+21,回春术,法术,A,—,嫩芽与治疗环。保留原事件及实体寿命,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/21-art.png · 21-old.png · 21-new.png,—,catalog · effects
+22,闪现,法术,A,—,闪现环与空间切口。保留原事件及实体寿命,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/22-art.png · 22-old.png · 22-new.png,—,catalog · effects
+23,进军号角,法术,A,—,黄铜号角与挂绳。保留原事件及实体寿命,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/23-art.png · 23-old.png · 23-new.png,—,catalog · effects
+24,碎岩术,法术,A,—,飞石与火尾。保留原事件及实体寿命,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/24-art.png · 24-old.png · 24-new.png,—,catalog · effects
+41,并肩迎敌,法术,A,—,并列盾徽。保留原事件及实体寿命,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/41-art.png · 41-old.png · 41-new.png,—,catalog · effects
+43,晨光祷言,法术,A,—,金盾与光芒。保留原事件及实体寿命,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/43-art.png · 43-old.png · 43-new.png,—,catalog · effects
+48,铆接护板,法术,A,—,铆钉、装甲板和锤。保留原事件及实体寿命,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/48-art.png · 48-old.png · 48-new.png,—,catalog · effects
+52,雷铸齐射,法术,A,—,齐射弹组。保留原事件及实体寿命,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/52-art.png · 52-old.png · 52-new.png,—,catalog · effects
+53,鹰眼印记,法术,A,—,鹰首与眼部标记。保留原事件及实体寿命,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/53-art.png · 53-old.png · 53-new.png,—,catalog · effects
+57,逐星箭,法术,A,—,蓝色追星箭。保留原事件及实体寿命,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/57-art.png · 57-old.png · 57-new.png,—,catalog · effects
+59,赤焰敕令,法术,A,—,卷轴与火印。保留原事件及实体寿命,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/59-art.png · 59-old.png · 59-new.png,—,catalog · effects
+64,暮火契约,法术,A,—,暮色卷轴与绿色符印。保留原事件及实体寿命,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/64-art.png · 64-old.png · 64-new.png,—,catalog · effects
+65,破阵令,法术,A,—,战团拳套。保留原事件及实体寿命,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/65-art.png · 65-old.png · 65-new.png,—,catalog · effects
+70,背水冲锋,法术,A,—,破旗与冲锋方向。保留原事件及实体寿命,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/70-art.png · 70-old.png · 70-new.png,—,catalog · effects
+71,回影步,法术,A,—,狐影与回身环。保留原事件及实体寿命,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/71-art.png · 71-old.png · 71-new.png,—,catalog · effects
+75,镜中伏击,法术,A,—,镜片与狐面。保留原事件及实体寿命,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/75-art.png · 75-old.png · 75-new.png,—,catalog · effects
+77,冰川降临,法术,A,—,冰棱带。保留原事件及实体寿命,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/77-art.png · 77-old.png · 77-new.png,—,catalog · effects
+79,龙翼风暴,法术,A,—,环形翼龙风暴。保留原事件及实体寿命,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/79-art.png · 79-old.png · 79-new.png,—,catalog · effects
+85,怨灵低语,法术,A,—,幽魂手势与声波。保留原事件及实体寿命,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/85-art.png · 85-old.png · 85-new.png,—,catalog · effects
+88,黄昏挽歌,法术,A,—,召唤符与实际幻魂分开。保留原事件及实体寿命,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/88-art.png · 88-old.png · 88-new.png,—,catalog · effects
+100,投石索,法术,A,—,投索与石弹。保留原事件及实体寿命,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/100-art.png · 100-old.png · 100-new.png,—,catalog · effects
+101,破片重弹,法术,A,—,破片与引信。保留原事件及实体寿命,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/101-art.png · 101-old.png · 101-new.png,—,catalog · effects
+103,山崩,法术,A,—,碎石与冰锥。保留原事件及实体寿命,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/103-art.png · 103-old.png · 103-new.png,—,catalog · effects
+119,渡口夜潮,法术,A,—,潮涌与灵体。保留原事件及实体寿命,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/119-art.png · 119-old.png · 119-new.png,—,catalog · effects
+131,试刃礼,法术,A,—,试刃仪式卷轴。保留原事件及实体寿命,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/131-art.png · 131-old.png · 131-new.png,—,catalog · effects
+144,王都总动员,法术,A,—,盾列与旗帜。保留原事件及实体寿命,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/144-art.png · 144-old.png · 144-new.png,—,catalog · effects
+154,碎镜飞刃,法术,A,—,蓝色镜片飞刃。保留原事件及实体寿命,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/154-art.png · 154-old.png · 154-new.png,—,catalog · effects
+156,合月围猎,法术,A,—,双刃与合月环。保留原事件及实体寿命,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/156-art.png · 156-old.png · 156-new.png,—,catalog · effects
+9,兵营,建筑,C,P0,蓝瓦屋与营帐不符，改坡面布片、系绳、营钉、门帘与脊柱,—,局部复拍,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/9-art.png · 9-old.png · 9-new.png,field.mp4 158–160s · units-20.png · units.csv 159/160,catalog · readability
+10,箭塔,建筑,B,P1,保留城垛、横弩与射口,塔身相对卡面较矮,仍待修复,待修复,待修复,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/10-art.png · 10-old.png · 10-new.png,field.mp4 160–162s · units-21.png · units.csv 161/162,catalog · readability
+11,石墙,建筑,B,P2,墙面增加拱门、门闩和门框，保留城砖及盾徽,—,局部复拍,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/11-art.png · 11-old.png · 11-new.png,field.mp4 162–164s · units-21.png · units.csv 163/164,catalog · readability
+25,疗愈泉,建筑,A,—,水色、泉口与池座能读出治疗功能,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/25-art.png · 25-old.png · 25-new.png,field.mp4 164–166s · units-21.png · units.csv 165/166,catalog · readability
+26,铸剑炉,建筑,B,P1,铁砧缺锻件，加入热剑坯、剑格和握柄,—,局部复拍,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/26-art.png · 26-old.png · 26-new.png,field.mp4 166–168s · units-21.png · units.csv 167/168,catalog · readability
+27,金矿,建筑,A,—,斜撑矿道和满载矿车成立,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/27-art.png · 27-old.png · 27-new.png,field.mp4 168–170s · units-22.png · units.csv 169/170,catalog · readability
+28,霜晶塔,建筑,A,—,冰晶簇与高塔识别清楚,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/28-art.png · 28-old.png · 28-new.png,field.mp4 170–172s · units-22.png · units.csv 171/172,catalog · readability
+29,雷纹碑,建筑,A,—,裂纹石碑保留，法术光与石座分层,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/29-art.png · 29-old.png · 29-new.png,field.mp4 172–174s · units-22.png · units.csv 173/174,catalog · readability
+44,巡礼堂,建筑,B,P1,原为简棚，补门内尖拱、边柱与拱心徽,—,局部复拍,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/44-art.png · 44-old.png · 44-new.png,field.mp4 174–176s · units-22.png · units.csv 175/176,catalog · readability
+45,白狮战旗,建筑,A,—,单杆蓝金战旗与双月战旗分开,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/45-art.png · 45-old.png · 45-new.png,field.mp4 176–178s · units-23.png · units.csv 177/178,catalog · readability
+49,熔芯炮台,建筑,B,P1,炮口原为方块，增加分段炮箍和旗座,—,局部复拍,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/49-art.png · 49-old.png · 49-new.png,field.mp4 178–180s · units-23.png · units.csv 179/180,catalog · readability
+51,蒸汽工坊,建筑,A,—,齿轮与双烟道分明，保留工作轴,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/51-art.png · 51-old.png · 51-new.png,field.mp4 180–182s · units-23.png · units.csv 181/182,catalog · readability
+54,望月哨台,建筑,A,—,弦月焦点与观测平台保留,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/54-art.png · 54-old.png · 54-new.png,field.mp4 182–184s · units-23.png · units.csv 183/184,catalog · readability
+56,风径石门,建筑,A,—,石拱包围风环，保留门洞与林木,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/56-art.png · 56-old.png · 56-new.png,field.mp4 184–186s · units-24.png · units.csv 185/186,catalog · readability
+62,猩红祭坛,建筑,A,—,杯口、红晶与祭台有层次,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/62-art.png · 62-old.png · 62-new.png,field.mp4 186–188s · units-24.png · units.csv 187/188,catalog · readability
+63,逆流血池,建筑,B,P2,血池中补盘旋上涌的暗流,—,局部复拍,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/63-art.png · 63-old.png · 63-new.png,field.mp4 188–190s · units-24.png · units.csv 189/190,catalog · readability
+68,战痕图腾,建筑,B,P1,图腾木柱补出突出的兽吻、交错长牙与眉骨,—,局部复拍,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/68-art.png · 68-old.png · 68-new.png,field.mp4 190–192s · units-24.png · units.csv 191/192,catalog · readability
+69,断牙战鼓,建筑,A,—,横置战鼓、鼓架与鼓槌保留,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/69-art.png · 69-old.png · 69-new.png,field.mp4 192–194s · units-25.png · units.csv 193/194,catalog · readability
+72,月镜台,建筑,A,—,月镜、木座与挂件完整,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/72-art.png · 72-old.png · 72-new.png,field.mp4 194–196s · units-25.png · units.csv 195/196,catalog · readability
+74,双月战旗,建筑,C,P0,单杆合幅误读为一旗，改双杆蓝底与独立月纹,—,局部复拍,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/74-art.png · 74-old.png · 74-new.png,field.mp4 196–198s · units-25.png · units.csv 197/198,catalog · readability
+80,风暴龙塔,建筑,B,P1,龙首增加后弯金角和牙齿，保留分节颈与塔座,—,局部复拍,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/80-art.png · 80-old.png · 80-new.png,field.mp4 198–200s · units-25.png · units.csv 199/200,catalog · readability
+81,寒霜祭坛,建筑,A,—,低矮祭坛与高晶塔有高度差,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/81-art.png · 81-old.png · 81-new.png,field.mp4 200–202s · units-26.png · units.csv 201/202,catalog · readability
+83,归魂灯,建筑,A,—,灯室与冷光灯芯可辨,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/83-art.png · 83-old.png · 83-new.png,field.mp4 202–204s · units-26.png · units.csv 203/204,catalog · readability
+86,叹息钟楼,建筑,A,—,屋檐、钟和横梁分离,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/86-art.png · 86-old.png · 86-new.png,field.mp4 204–206s · units-26.png · units.csv 205/206,catalog · readability
+102,城垛重弩,建筑,C,P0,弩床上方浮标无承托，接回转台,—,局部复拍,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/102-art.png · 102-old.png · 102-new.png,field.mp4 206–208s · units-26.png · units.csv 207/208,catalog · readability
+105,铆钉路障,建筑,A,—,路障与石墙以铆钉加固板区分,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/105-art.png · 105-old.png · 105-new.png,field.mp4 208–210s · units-27.png · units.csv 209/210,catalog · readability
+106,山腹要塞,建筑,B,P1,炮台加实心连接与环形炮口，保留双城垛,—,局部复拍,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/106-art.png · 106-old.png · 106-new.png,field.mp4 210–212s · units-27.png · units.csv 211/212,catalog · readability
+108,双膛火炮,建筑,B,P1,双管按管径分别加箍，校正旗座,—,局部复拍,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/108-art.png · 108-old.png · 108-new.png,field.mp4 212–214s · units-27.png · units.csv 213/214,catalog · readability
+110,巡修机棚,建筑,A,—,双烟囱与修理工棚区分清楚,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/110-art.png · 110-old.png · 110-new.png,field.mp4 214–216s · units-27.png · units.csv 215/216,catalog · readability
+118,墓园路标,建筑,A,—,双向木牌、灯与信件保留,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/118-art.png · 118-old.png · 118-new.png,field.mp4 216–218s · units-28.png · units.csv 217/218,catalog · readability
+126,熔岩门廊,建筑,A,—,铁链、暗石与岩浆门可区分,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/126-art.png · 126-old.png · 126-new.png,field.mp4 218–220s · units-28.png · units.csv 219/220,catalog · readability
+142,行军旗台,建筑,A,—,旗台与单杆战旗靠侧柱区分,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/142-art.png · 142-old.png · 142-new.png,field.mp4 220–222s · units-28.png · units.csv 221/222,catalog · readability
+166,山巅龙巢,建筑,A,—,巢中蛋与山座保留,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/166-art.png · 166-old.png · 166-new.png,field.mp4 222–224s · units-28.png · units.csv 223/224,catalog · readability
+4,盾兵,士兵 · 人类,A,—,盾面狮纹、蓝缨和缺口均能读出，保留原剑盾及内把,—,单件保留,达标,达标,达标,达标,达标,达标,尚未验证,达标,达标,compare/4-art.png · 4-old.png · 4-new.png,field.mp4 0–2s · units-01.png · units.csv 1/2,catalog · readability · sculpts · figure_study
+5,弓箭手,士兵 · 人类,B,P1,保留人族兜帽，去双带、拉长林纹战衣，与短装精灵区分，实箭交接,—,局部复拍,达标,达标,达标,尚未验证,达标,尚未验证,尚未验证,尚未验证,达标,compare/5-art.png · 5-old.png · 5-new.png,field.mp4 2–4s · units-01.png · units.csv 3/4,catalog · readability
+6,疾风骑士,士兵 · 人类,B,P1,马吻方硬且脚无铁镫，收圆鼻端，接马镫与鞍带,—,局部复拍,达标,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/6-art.png · 6-old.png · 6-new.png,field.mp4 4–6s · units-01.png · units.csv 5/6,catalog · readability
+7,狮鹫,士兵 · 野兽,B,P1,鹰爪沿用到后肢，改后腿为狮掌，保留前爪和飞羽,—,局部复拍,达标,达标,达标,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/7-art.png · 7-old.png · 7-new.png,field.mp4 6–8s · units-01.png · units.csv 7/8,catalog · readability
+8,霜法师,士兵 · 人类,A,—,保留霜蓝兜帽、长须与冰星杖,—,单件保留,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/8-art.png · 8-old.png · 8-new.png,field.mp4 8–10s · units-02.png · units.csv 9/10,catalog · readability
+30,狂战士,士兵 · 人类,B,P1,加厚灰白毛肩与外层毛束，保留红须和双手斧,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/30-art.png · 30-old.png · 30-new.png,field.mp4 10–12s · units-02.png · units.csv 11/12,catalog · readability
+31,执旗卫,士兵 · 人类,B,P1,放大旗幅、延伸分尾与狮纹，保留旗杆握点,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/31-art.png · 31-old.png · 31-new.png,field.mp4 12–14s · units-02.png · units.csv 13/14,catalog · readability
+32,投石车,士兵 · 机械,A,—,绳缚石、绞盘、支架和轮组齐全，保留投臂轨迹,—,单件保留,达标,达标,达标,达标,达标,达标,尚未验证,达标,达标,compare/32-art.png · 32-old.png · 32-new.png,field.mp4 14–16s · units-02.png · units.csv 15/16,catalog · readability · sculpts · figure_study
+42,白石卫队,士兵 · 人类,B,P1,盾面突出白石塔徽，校正里侧握点,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/42-art.png · 42-old.png · 42-new.png,field.mp4 16–18s · units-03.png · units.csv 17/18,catalog · readability
+46,曙光骑士长,士兵 · 人类,B,P1,曙光金星盾与蓝披风保留，内把改与掌心连接,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/46-art.png · 46-old.png · 46-new.png,field.mp4 18–20s · units-03.png · units.csv 19/20,catalog · readability
+47,岩钉工兵,士兵 · 矮人,B,P1,短锤、护目镜与橘须保留，工装按工兵重新收束,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/47-art.png · 47-old.png · 47-new.png,field.mp4 20–22s · units-03.png · units.csv 21/22,catalog · readability
+50,赤铜机甲,士兵 · 机械,B,P1,保留铜肩轴与蓝炉心，加腿侧液压杆、套管和轴销,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/50-art.png · 50-old.png · 50-new.png,field.mp4 22–24s · units-03.png · units.csv 23/24,catalog · readability
+55,林间斥候,士兵 · 精灵,B,P1,保留长耳、短衣与窄弓，重排肩带和箭台，以裙长和耳形区别于 5 号,—,局部复拍,达标,达标,达标,尚未验证,达标,尚未验证,尚未验证,尚未验证,达标,compare/55-art.png · 55-old.png · 55-new.png,field.mp4 24–26s · units-04.png · units.csv 25/26,catalog · readability
+58,暮林追猎者,士兵 · 精灵,B,P1,压暗外袍，保留白发与月色弓，校准箭与手的位置,—,局部复拍,达标,达标,达标,尚未验证,达标,尚未验证,尚未验证,尚未验证,达标,compare/58-art.png · 58-old.png · 58-new.png,field.mp4 26–28s · units-04.png · units.csv 27/28,catalog · readability
+60,烙印魔卫,士兵 · 恶魔,A,—,保留黑角封面盔、暗甲与焰纹长剑,—,单件保留,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/60-art.png · 60-old.png · 60-new.png,field.mp4 28–30s · units-04.png · units.csv 29/30,catalog · readability
+61,饮血蝠群,士兵 · 野兽,A,—,多只小蝠分展双翼，保留群体轮廓,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/61-art.png · 61-old.png · 61-new.png,field.mp4 30–32s · units-04.png · units.csv 31/32,catalog · readability
+66,破门先锋,士兵 · 兽人,B,P1,加宽单侧钢肩与破门刺，保留另一侧裸臂,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/66-art.png · 66-old.png · 66-new.png,field.mp4 32–34s · units-05.png · units.csv 33/34,catalog · readability
+67,血斧斗士,士兵 · 兽人,A,—,双血斧、尖牙和红肩构成识别点，保留,—,单件保留,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/67-art.png · 67-old.png · 67-new.png,field.mp4 34–36s · units-05.png · units.csv 35/36,catalog · readability
+73,绕背狐卫,士兵 · 灵狐,B,P1,橘狐短装去交叉束带，保留赤围巾和短刃,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/73-art.png · 73-old.png · 73-new.png,field.mp4 36–38s · units-05.png · units.csv 37/38,catalog · readability
+76,千面剑客,士兵 · 灵狐,B,P2,保留白面和双剑，调整前襟、佩带与枫纹袖片,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/76-art.png · 76-old.png · 76-new.png,field.mp4 38–40s · units-05.png · units.csv 39/40,catalog · readability
+78,冰川守卫,士兵 · 龙裔,B,P1,冰晶盾内把与手贴合，保留冰冠和银鳞,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/78-art.png · 78-old.png · 78-new.png,field.mp4 40–42s · units-06.png · units.csv 41/42,catalog · readability
+82,霜暴巨龙,士兵 · 龙裔,A,—,保留蓝色棘冠、翼膜和四足，作为霜龙基准,—,单件保留,达标,达标,达标,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/82-art.png · 82-old.png · 82-new.png,field.mp4 42–44s · units-06.png · units.csv 43/44,catalog · readability
+84,守墓人,士兵 · 幽魂,B,P1,调整兜帽祭衣与提灯侧轮廓，保留掘墓铲,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/84-art.png · 84-old.png · 84-new.png,field.mp4 44–46s · units-06.png · units.csv 45/46,catalog · readability
+87,渡魂使,士兵 · 幽魂,A,—,黑袍、船首、灯与桨共同识别，保留,—,单件保留,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/87-art.png · 87-old.png · 87-new.png,field.mp4 46–48s · units-06.png · units.csv 47/48,catalog · readability
+89,岗楼新兵,士兵 · 人类,C,P0,旗卫底型缺横枪，换宽檐铁盔、下颌带与短衫，前手锁枪杆，重做蓄势和前刺,—,局部复拍,达标,达标,尚未验证,尚未验证,达标,尚未验证,尚未验证,尚未验证,达标,compare/89-art.png · 89-old.png · 89-new.png,field.mp4 48–50s · units-07.png · units.csv 49/50,catalog · readability
+90,苔原雪貂,士兵 · 野兽,A,—,保留贴地长躯、黑尾尖和雪毛,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/90-art.png · 90-old.png · 90-new.png,field.mp4 50–52s · units-07.png · units.csv 51/52,catalog · readability
+91,补铆小车,士兵 · 机械,B,P1,货箱近似其他工车，补车轴、侧麦徽、护栏,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/91-art.png · 91-old.png · 91-new.png,field.mp4 52–54s · units-07.png · units.csv 53/54,catalog · readability
+92,岩盾矿工,士兵 · 矮人,B,P1,与工兵共用外套，增加矿灯帽与皮披肩，保留长镐,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/92-art.png · 92-old.png · 92-new.png,field.mp4 54–56s · units-07.png · units.csv 55/56,catalog · readability
+93,荆棘投矛手,士兵 · 精灵,B,P1,斥候衣装与投手不分，改为金色束发、投掷侧开衩、护臂和独立备矛,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/93-art.png · 93-old.png · 93-new.png,field.mp4 56–58s · units-08.png · units.csv 57/58,catalog · readability
+94,灰烬小鬼,士兵 · 恶魔,C,P0,沿用重甲魔卫显得笨重，改短角、小鬼脸和短战裙,卡面火焰包裹双手，模型主要以单侧火球表现,仍待修复,待修复,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/94-art.png · 94-old.png · 94-new.png,field.mp4 58–60s · units-08.png · units.csv 59/60,catalog · readability
+95,碎骨猎手,士兵 · 兽人,B,P1,旧猎帽与卡面束发不符，改皮草肩、牙坠和绑带骨棒,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/95-art.png · 95-old.png · 95-new.png,field.mp4 60–62s · units-08.png · units.csv 61/62,catalog · readability
+96,山道信使,士兵 · 灵狐,D,P0,保留已有信封、鞍袋，补红披肩,卡面双足信使，当前为四足狐，改骨架待确认,仍待修复,待修复,待修复,待修复,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/96-art.png · 96-old.png · 96-new.png,field.mp4 62–64s · units-08.png · units.csv 63/64,catalog · readability
+97,赤崖翼龙,士兵 · 龙裔,B,P1,赤崖翼龙与霜龙同翼姿，降低肘尖并横展翼缘,—,局部复拍,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/97-art.png · 97-old.png · 97-new.png,field.mp4 64–66s · units-09.png · units.csv 65/66,catalog · readability
+98,提灯游魂,士兵 · 幽魂,B,P1,提灯者由深色兜帽改浅色灵布与亮边，保留提灯与发光眼,下半身仍是深色实袍，原画向下散开为光雾,仍待修复,待修复,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/98-art.png · 98-old.png · 98-new.png,field.mp4 66–68s · units-09.png · units.csv 67/68,catalog · readability
+107,引火炮手,士兵 · 矮人,B,P1,与岩钉工兵同身，补护身皮裙，保留手炮口,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/107-art.png · 107-old.png · 107-new.png,field.mp4 68–70s · units-09.png · units.csv 69/70,catalog · readability
+109,滚轮护工,士兵 · 机械,C,P0,臂端悬针缺维修机构，增加起重臂、卷轴、支撑与热钳,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/109-art.png · 109-old.png · 109-new.png,field.mp4 70–72s · units-09.png · units.csv 71/72,catalog · readability
+111,履带破城机,士兵 · 机械,B,P1,履带上方缺承重，增炮座斜撑和两侧护板,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/111-art.png · 111-old.png · 111-new.png,field.mp4 72–74s · units-10.png · units.csv 73/74,catalog · readability
+112,金砧巨像,士兵 · 机械,B,P1,金锤和铜甲保留，重做膝面、侧轴和胫甲扣,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/112-art.png · 112-old.png · 112-new.png,field.mp4 74–76s · units-10.png · units.csv 75/76,catalog · readability
+113,拾骨侍者,士兵 · 幽魂,C,P0,旧持短杖，改为探出四指骨爪，掌下悬绿焰,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/113-art.png · 113-old.png · 113-new.png,field.mp4 76–78s · units-10.png · units.csv 77/78,catalog · readability
+114,长明魂弓手,士兵 · 幽魂,C,P0,弦与飞箭原先用不同挂点，统一为实箭离手，保留紫兜帽,—,局部复拍,达标,达标,达标,尚未验证,达标,尚未验证,尚未验证,尚未验证,达标,compare/114-art.png · 114-old.png · 114-new.png,field.mp4 78–80s · units-10.png · units.csv 79/80,catalog · readability
+115,低语信使,士兵 · 幽魂,B,P1,加厚毛领，补背后低语灵的侧面五官，保持生者与幽影双轮廓,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/115-art.png · 115-old.png · 115-new.png,field.mp4 80–82s · units-11.png · units.csv 81/82,catalog · readability
+117,薄暮引魂者,士兵 · 幽魂,B,P1,蓝绿斗篷与引魂杖保留，重整同源袍身,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/117-art.png · 117-old.png · 117-new.png,field.mp4 82–84s · units-11.png · units.csv 83/84,catalog · readability
+120,冥河领航者,士兵 · 幽魂,A,—,斗笠、船舷和双灯区别于渡魂使，保留,—,单件保留,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/120-art.png · 120-old.png · 120-new.png,field.mp4 84–86s · units-11.png · units.csv 85/86,catalog · readability
+121,血印侍者,士兵 · 恶魔,C,P0,重盔遮蔽血印侍者面孔，改短角翼、赤肤和印牌,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/121-art.png · 121-old.png · 121-new.png,field.mp4 86–88s · units-11.png · units.csv 87/88,catalog · readability
+123,暗河水蛭,士兵 · 野兽,A,—,保留环形口器与分段虫体，复数形态符合卡图,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/123-art.png · 123-old.png · 123-new.png,field.mp4 88–90s · units-12.png · units.csv 89/90,catalog · readability
+124,噬夜翼魔,士兵 · 恶魔,C,P0,旧重甲与翼魔不符，调整绿面、展开的尖翼和分摆,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/124-art.png · 124-old.png · 124-new.png,field.mp4 90–92s · units-12.png · units.csv 91/92,catalog · readability
+125,灰庭哨卫,士兵 · 恶魔,B,P1,沿用魔卫重甲，改分层灰甲与碎裂裙片,仍能看见双腿和持矛，原画下身为浮空石片,仍待修复,待修复,待修复,待修复,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/125-art.png · 125-old.png · 125-new.png,field.mp4 92–94s · units-12.png · units.csv 93/94,catalog · readability
+127,深井刑官,士兵 · 恶魔,C,P0,魔卫头部误配，重做深井兜帽和长袍，保留判秤,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/127-art.png · 127-old.png · 127-new.png,field.mp4 94–96s · units-12.png · units.csv 95/96,catalog · readability
+128,深渊君主,士兵 · 恶魔,B,P1,君主沿用哨卫衣装，补火冠、胸部焰纹和红甲垂片,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/128-art.png · 128-old.png · 128-new.png,field.mp4 96–98s · units-13.png · units.csv 97/98,catalog · readability
+129,攻门斧手,士兵 · 兽人,B,P1,攻门斧手和先锋同胸，重做皮甲下摆，保留斧和角箍,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/129-art.png · 129-old.png · 129-new.png,field.mp4 98–100s · units-13.png · units.csv 99/100,catalog · readability
+130,裂隙战车,士兵 · 机械,C,P0,裸露撞木像货车，添支承木架、拱顶与撞杆约束,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/130-art.png · 130-old.png · 130-new.png,field.mp4 100–102s · units-13.png · units.csv 101/102,catalog · readability
+132,血痕卫士,士兵 · 兽人,B,P1,补重叠钢腹甲，保留红痕与双刺肩,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/132-art.png · 132-old.png · 132-new.png,field.mp4 102–104s · units-13.png · units.csv 103/104,catalog · readability
+133,荒原奔卒,士兵 · 兽人,B,P1,近似重步兵，换窄腰斜带、轻披和抬矛姿,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/133-art.png · 133-old.png · 133-new.png,field.mp4 104–106s · units-14.png · units.csv 105/106,catalog · readability
+134,先锋号手,士兵 · 兽人,B,P1,拉长象牙号，加箍带和齿坠，出手抬号至嘴边,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,达标,尚未验证,尚未验证,达标,compare/134-art.png · 134-old.png · 134-new.png,field.mp4 106–108s · units-14.png · units.csv 107/108,catalog · readability
+135,狼鞍突骑,士兵 · 兽人,C,P0,旧骑手与鞍具脱节且持枪，补脸、鞍具和带重坠的套索，出手绕绳结摆动,套索有回摆，绳身仍偏硬,仍待修复,达标,达标,达标,尚未验证,尚未验证,待修复,尚未验证,尚未验证,达标,compare/135-art.png · 135-old.png · 135-new.png,field.mp4 108–110s · units-14.png · units.csv 109/110,catalog · readability
+136,旌牙统领,士兵 · 兽人,B,P1,补牙饰与红色长垂片，保留首领战旗,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/136-art.png · 136-old.png · 136-new.png,field.mp4 110–112s · units-14.png · units.csv 111/112,catalog · readability
+137,执盾扈从,士兵 · 人类,B,P2,旧白石卫队换色，改露额卷发、分片短军服和蓝底金盾,盾面为叶纹，卡面是狮纹,仍待修复,待修复,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/137-art.png · 137-old.png · 137-new.png,field.mp4 112–114s · units-15.png · units.csv 113/114,catalog · readability
+138,方阵长枪手,士兵 · 人类,C,P0,持矛者缺大盾，补星盾与面颊侧甲，去除旗卫辫发，重排枪盾姿势,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/138-art.png · 138-old.png · 138-new.png,field.mp4 114–116s · units-15.png · units.csv 115/116,catalog · readability
+139,随军医师,士兵 · 人类,D,P0,旧骑士装备掩盖医师，换人族面孔、白头巾、白袍、药箱和腰侧药管,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/139-art.png · 139-old.png · 139-new.png,field.mp4 116–118s · units-15.png · units.csv 117/118,catalog · readability
+140,晨钟卫士,士兵 · 人类,B,P1,原手钟替代长剑，改为封闭盔、长剑与星盾，将钟缩至腰侧,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/140-art.png · 140-old.png · 140-new.png,field.mp4 118–120s · units-15.png · units.csv 119/120,catalog · readability
+141,王城募兵官,士兵 · 人类,C,P0,盾兵改为露额蓄须、长蓝袍、指令卷和前伸的指挥手,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,达标,尚未验证,尚未验证,达标,compare/141-art.png · 141-old.png · 141-new.png,field.mp4 120–122s · units-16.png · units.csv 121/122,catalog · readability
+143,逐日重骑,士兵 · 人类,C,P0,与疾风骑士近似，补马面甲、颈披甲、金翼盔和蓝披,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/143-art.png · 143-old.png · 143-new.png,field.mp4 122–124s · units-16.png · units.csv 123/124,catalog · readability
+145,猎隼使,士兵 · 精灵,B,P1,猎隼遮脸，降低托臂并换长披风、银白长发和厚手套，露出隼首,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/145-art.png · 145-old.png · 145-new.png,field.mp4 124–126s · units-16.png · units.csv 125/126,catalog · readability
+146,林冠望哨,士兵 · 精灵,B,P1,望筒保留，去掉斗笠，紫色追猎袍改苔绿披衣、金边垂片和浅金长发,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/146-art.png · 146-old.png · 146-new.png,field.mp4 126–128s · units-16.png · units.csv 127/128,catalog · readability
+148,穿林骑射手,士兵 · 精灵,C,P0,箭口在箭杆中段，补鞍座与挽弓肘，按卡面保留白马并加额饰、改银发，实箭从箭尖交接,—,局部复拍,达标,达标,达标,尚未验证,达标,尚未验证,尚未验证,尚未验证,达标,compare/148-art.png · 148-old.png · 148-new.png,field.mp4 128–130s · units-17.png · units.csv 129/130,catalog · readability
+149,林地幼狼,士兵 · 野兽,B,P1,青光毛色上补背部流光,原画为光带狼，实体轮廓仍比卡面厚重,仍待修复,待修复,待修复,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/149-art.png · 149-old.png · 149-new.png,field.mp4 130–132s · units-17.png · units.csv 131/132,catalog · readability
+150,驯兽师,士兵 · 精灵,B,P1,驯兽师与斥候背挂雷同，换工具负载、束袖与皮裙，保留捕兽夹,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/150-art.png · 150-old.png · 150-new.png,field.mp4 132–134s · units-17.png · units.csv 133/134,catalog · readability
+151,棘背山猫,士兵 · 野兽,A,—,保留耳簇、斑点、外露尖齿,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/151-art.png · 151-old.png · 151-new.png,field.mp4 134–136s · units-17.png · units.csv 135/136,catalog · readability
+152,长夜狼王,士兵 · 野兽,A,—,保留深色鬃毛、红披和大型狼躯,—,单件保留,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/152-art.png · 152-old.png · 152-new.png,field.mp4 136–138s · units-18.png · units.csv 137/138,catalog · readability
+153,镜湖行者,士兵 · 灵狐,B,P1,还原白狐，去掉斗笠，换蓝色开衩旅衣、围巾、挎包与裹腕,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/153-art.png · 153-old.png · 153-new.png,field.mp4 138–140s · units-18.png · units.csv 139/140,catalog · readability
+155,侧翼刀客,士兵 · 灵狐,B,P1,白面具换橘狐头，保留镰钩与斗笠，补笠绳、深色长披和分层袖甲,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/155-art.png · 155-old.png · 155-new.png,field.mp4 140–142s · units-18.png · units.csv 141/142,catalog · readability
+157,雾尾追迹者,士兵 · 灵狐,B,P1,改灰白毛、绿兜披、银灰臂甲与短摆，保留爪刃,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/157-art.png · 157-old.png · 157-new.png,field.mp4 142–144s · units-18.png · units.csv 143/144,catalog · readability
+158,引路灯使,士兵 · 灵狐,D,P0,旧狐兵头形与持灯少女不符，改人面狐耳、靛蓝花纹宽袖、红腰结与灯笼,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/158-art.png · 158-old.png · 158-new.png,field.mp4 144–146s · units-19.png · units.csv 145/146,catalog · readability
+160,夜巡医卫,士兵 · 灵狐,B,P1,换棕狐口鼻和髻发，补紫披、草药袋和浅色绷带卷,—,局部复拍,达标,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/160-art.png · 160-old.png · 160-new.png,field.mp4 146–148s · units-19.png · units.csv 147/148,catalog · readability
+161,霜径幼龙,士兵 · 龙裔,C,P0,狼吻套在幼龙上，重做鳞吻、鼻孔和眉脊,—,局部复拍,达标,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/161-art.png · 161-old.png · 161-new.png,field.mp4 148–150s · units-19.png · units.csv 149/150,catalog · readability
+163,风峡枪兵,士兵 · 龙裔,C,P0,原盾与冰川守卫相同，补红披、龙纹盾和前送长枪,原画为杆端方形盾刃，当前按既有动作分手执枪与盾,仍待修复,待修复,达标,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,尚未验证,达标,compare/163-art.png · 163-old.png · 163-new.png,field.mp4 150–152s · units-19.png · units.csv 151/152,catalog · readability
+165,护巢龙崽,士兵 · 龙裔,C,P0,旧犬鼻与背蛋不符，改龙吻和下颌前护蛋双爪,已用双爪护蛋，站姿仍比原画舒展,仍待修复,待修复,待修复,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/165-art.png · 165-old.png · 165-new.png,field.mp4 152–154s · units-20.png · units.csv 153/154,catalog · readability
+167,鸣雷翼龙,士兵 · 龙裔,B,P1,抬高折翼和雷角，区别霜暴巨龙,卡面为飞行俯冲，现有待机仍为四足落地,仍待修复,待修复,待修复,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/167-art.png · 167-old.png · 167-new.png,field.mp4 154–156s · units-20.png · units.csv 155/156,catalog · readability
+168,焰冠古龙,士兵 · 龙裔,B,P1,上提翼尖与焰冠呼应，保留金红翼骨,卡面为腾空展翼，待机轮廓仍较接近鸣雷翼龙,仍待修复,待修复,待修复,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,compare/168-art.png · 168-old.png · 168-new.png,field.mp4 156–158s · units-20.png · units.csv 157/158,catalog · readability
+幻魂,幻魂,召唤物 · 幽魂,A,—,青色浮灵、面罩与尾焰单独验证，区别于 88 号法术,—,单件保留,不适用,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,phantom.png,field.mp4 224–226s · units-29.png · units.csv 225/226,catalog · readability
+169,幸运水晶,法术 · 对局生成,A,—,后手补能水晶独立展示，保留现有获取事件。保留原事件及实体寿命,—,单件保留,不适用,达标,尚未验证,尚未验证,不适用,尚未验证,尚未验证,尚未验证,达标,169.png,—,catalog · effects
+H0:0:0,誓约冠,装扮 · 莱昂 · 头饰,A,—,莱昂 · 头饰 · 00.skull。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H0-items.png 第1行第1列,H0-fit0.png · 混搭静帧,catalog · sculpts
+H0:0:1,狮王盔,装扮 · 莱昂 · 头饰,A,—,莱昂 · 头饰 · 01.skull。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H0-items.png 第1行第2列,H0-fit1.png · 混搭静帧,catalog · sculpts
+H0:0:2,银羽冠,装扮 · 莱昂 · 头饰,A,—,莱昂 · 头饰 · 02.skull。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H0-items.png 第1行第3列,H0-fit2.png · 混搭静帧,catalog · sculpts
+H0:0:3,破晓盔,装扮 · 莱昂 · 头饰,A,—,莱昂 · 头饰 · 03.skull。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H0-items.png 第1行第4列,H0-fit3.png · 混搭静帧,catalog · sculpts
+H0:0:4,赤缨盔,装扮 · 莱昂 · 头饰,A,—,莱昂 · 头饰 · 04.skull。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H0-items.png 第1行第5列,H0-fit4.png · 混搭静帧,catalog · sculpts
+H0:0:5,翠玉誓冠,装扮 · 莱昂 · 头饰,A,—,莱昂 · 头饰 · 05.skull。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H0-items.png 第1行第6列,H0-fit5.png · 混搭静帧,catalog · sculpts
+H0:1:0,蓝狮袍,装扮 · 莱昂 · 上身,A,—,莱昂 · 上身 · 10.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H0-items.png 第2行第1列,H0-fit2.png · 混搭静帧,catalog · sculpts
+H0:1:1,日轮铠,装扮 · 莱昂 · 上身,A,—,莱昂 · 上身 · 11.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H0-items.png 第2行第2列,H0-fit3.png · 混搭静帧,catalog · sculpts
+H0:1:2,星铁甲,装扮 · 莱昂 · 上身,A,—,莱昂 · 上身 · 12.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H0-items.png 第2行第3列,H0-fit4.png · 混搭静帧,catalog · sculpts
+H0:1:3,晨星甲,装扮 · 莱昂 · 上身,A,—,莱昂 · 上身 · 13.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H0-items.png 第2行第4列,H0-fit5.png · 混搭静帧,catalog · sculpts
+H0:1:4,边城皮甲,装扮 · 莱昂 · 上身,A,—,莱昂 · 上身 · 14.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H0-items.png 第2行第5列,H0-fit0.png · 混搭静帧,catalog · sculpts
+H0:1:5,湖卫锁甲,装扮 · 莱昂 · 上身,A,—,莱昂 · 上身 · 15.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H0-items.png 第2行第6列,H0-fit1.png · 混搭静帧,catalog · sculpts
+H0:2:0,骑士肩,装扮 · 莱昂 · 肩甲,A,—,莱昂 · 肩甲 · 20.pauldron-1 20.pauldron1。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H0-items.png 第3行第1列,H0-fit5.png · 混搭静帧,catalog · sculpts
+H0:2:1,狮首肩,装扮 · 莱昂 · 肩甲,A,—,莱昂 · 肩甲 · 21.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H0-items.png 第3行第2列,H0-fit0.png · 混搭静帧,catalog · sculpts
+H0:2:2,羽卫肩,装扮 · 莱昂 · 肩甲,A,—,莱昂 · 肩甲 · 22.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H0-items.png 第3行第3列,H0-fit1.png · 混搭静帧,catalog · sculpts
+H0:2:3,双狮肩,装扮 · 莱昂 · 肩甲,A,—,莱昂 · 肩甲 · 23.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H0-items.png 第3行第4列,H0-fit2.png · 混搭静帧,catalog · sculpts
+H0:2:4,碎盾肩,装扮 · 莱昂 · 肩甲,A,—,莱昂 · 肩甲 · 24.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H0-items.png 第3行第5列,H0-fit3.png · 混搭静帧,catalog · sculpts
+H0:2:5,白隼翼肩,装扮 · 莱昂 · 肩甲,A,—,莱昂 · 肩甲 · 25.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H0-items.png 第3行第6列,H0-fit4.png · 混搭静帧,catalog · sculpts
+H0:3:0,链甲裙,装扮 · 莱昂 · 下身,A,—,莱昂 · 下身 · 30.skirt。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H0-items.png 第4行第1列,H0-fit4.png · 混搭静帧,catalog · sculpts
+H0:3:1,金甲裙,装扮 · 莱昂 · 下身,A,—,莱昂 · 下身 · 31.skirt。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H0-items.png 第4行第2列,H0-fit5.png · 混搭静帧,catalog · sculpts
+H0:3:2,誓约裙,装扮 · 莱昂 · 下身,A,—,莱昂 · 下身 · 32.skirt。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H0-items.png 第4行第3列,H0-fit0.png · 混搭静帧,catalog · sculpts
+H0:3:3,王庭战裙,装扮 · 莱昂 · 下身,A,—,莱昂 · 下身 · 33.skirt。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H0-items.png 第4行第4列,H0-fit1.png · 混搭静帧,catalog · sculpts
+H0:3:4,斥候裤,装扮 · 莱昂 · 下身,A,—,莱昂 · 下身 · 34.skirt。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H0-items.png 第4行第5列,H0-fit2.png · 混搭静帧,catalog · sculpts
+H0:3:5,湖卫甲裙,装扮 · 莱昂 · 下身,A,—,莱昂 · 下身 · 35.skirt。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H0-items.png 第4行第6列,H0-fit3.png · 混搭静帧,catalog · sculpts
+H0:4:0,卫兵靴,装扮 · 莱昂 · 足部,A,—,莱昂 · 足部 · 40.leg-1 40.leg1。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H0-items.png 第5行第1列,H0-fit3.png · 混搭静帧,catalog · sculpts
+H0:4:1,狮爪靴,装扮 · 莱昂 · 足部,A,—,莱昂 · 足部 · 41.leg-1 41.leg1。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H0-items.png 第5行第2列,H0-fit4.png · 混搭静帧,catalog · sculpts
+H0:4:2,银骑靴,装扮 · 莱昂 · 足部,A,—,莱昂 · 足部 · 42.leg-1 42.leg1。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H0-items.png 第5行第3列,H0-fit5.png · 混搭静帧,catalog · sculpts
+H0:4:3,曙光胫,装扮 · 莱昂 · 足部,A,—,莱昂 · 足部 · 43.leg-1 43.leg1。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H0-items.png 第5行第4列,H0-fit0.png · 混搭静帧,catalog · sculpts
+H0:4:4,马刺靴,装扮 · 莱昂 · 足部,A,—,莱昂 · 足部 · 44.leg-1 44.leg1。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H0-items.png 第5行第5列,H0-fit1.png · 混搭静帧,catalog · sculpts
+H0:4:5,水纹靴,装扮 · 莱昂 · 足部,A,—,莱昂 · 足部 · 45.leg-1 45.leg1。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H0-items.png 第5行第6列,H0-fit2.png · 混搭静帧,catalog · sculpts
+H0:5:0,王旗披风,装扮 · 莱昂 · 背饰,A,—,莱昂 · 背饰 · 50.cape。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H0-items.png 第6行第1列,H0-fit1.png · 混搭静帧,catalog · sculpts
+H0:5:1,凯旋旗,装扮 · 莱昂 · 背饰,A,—,莱昂 · 背饰 · 51.cape 51.carry。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H0-items.png 第6行第2列,H0-fit2.png · 混搭静帧,catalog · sculpts
+H0:5:2,夜巡斗篷,装扮 · 莱昂 · 背饰,A,—,莱昂 · 背饰 · 52.cape。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H0-items.png 第6行第3列,H0-fit3.png · 混搭静帧,catalog · sculpts
+H0:5:3,黎明军旗,装扮 · 莱昂 · 背饰,A,—,莱昂 · 背饰 · 53.cape 53.carry。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H0-items.png 第6行第4列,H0-fit4.png · 混搭静帧,catalog · sculpts
+H0:5:4,烽火短披,装扮 · 莱昂 · 背饰,A,—,莱昂 · 背饰 · 54.cape。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H0-items.png 第6行第5列,H0-fit5.png · 混搭静帧,catalog · sculpts
+H0:5:5,湖光长披,装扮 · 莱昂 · 背饰,A,—,莱昂 · 背饰 · 55.cape。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H0-items.png 第6行第6列,H0-fit0.png · 混搭静帧,catalog · sculpts
+H1:0:0,矿灯盔,装扮 · 铜锤 · 头饰,A,—,铜锤 · 头饰 · 00.skull。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H1-items.png 第1行第1列,H1-fit0.png · 混搭静帧,catalog · sculpts
+H1:0:1,锻铁镜,装扮 · 铜锤 · 头饰,A,—,铜锤 · 头饰 · 01.skull。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H1-items.png 第1行第2列,H1-fit1.png · 混搭静帧,catalog · sculpts
+H1:0:2,晶矿盔,装扮 · 铜锤 · 头饰,A,—,铜锤 · 头饰 · 02.skull。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H1-items.png 第1行第3列,H1-fit2.png · 混搭静帧,catalog · sculpts
+H1:0:3,潮铜盔,装扮 · 铜锤 · 头饰,A,—,铜锤 · 头饰 · 03.skull。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H1-items.png 第1行第4列,H1-fit3.png · 混搭静帧,catalog · sculpts
+H1:0:4,护焰镜,装扮 · 铜锤 · 头饰,A,—,铜锤 · 头饰 · 04.skull。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H1-items.png 第1行第5列,H1-fit4.png · 混搭静帧,catalog · sculpts
+H1:0:5,炭星盔,装扮 · 铜锤 · 头饰,A,—,铜锤 · 头饰 · 05.skull。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H1-items.png 第1行第6列,H1-fit5.png · 混搭静帧,catalog · sculpts
+H1:1:0,炉匠甲,装扮 · 铜锤 · 上身,A,—,铜锤 · 上身 · 10.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H1-items.png 第2行第1列,H1-fit2.png · 混搭静帧,catalog · sculpts
+H1:1:1,熔铜甲,装扮 · 铜锤 · 上身,B,P1,铜锤 · 上身 · 11.torso。围裙与独立工具袋,—,局部复拍,不适用,达标,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H1-items.png 第2行第2列,H1-fit3.png · 混搭静帧,catalog · sculpts
+H1:1:2,深井甲,装扮 · 铜锤 · 上身,B,P1,铜锤 · 上身 · 12.torso。围裙与独立工具袋,—,局部复拍,不适用,达标,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H1-items.png 第2行第3列,H1-fit4.png · 混搭静帧,catalog · sculpts
+H1:1:3,深潜铠,装扮 · 铜锤 · 上身,B,P1,铜锤 · 上身 · 13.torso。围裙与独立工具袋,—,局部复拍,不适用,达标,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H1-items.png 第2行第4列,H1-fit5.png · 混搭静帧,catalog · sculpts
+H1:1:4,焊匠皮衣,装扮 · 铜锤 · 上身,B,P1,铜锤 · 上身 · 14.torso。围裙与独立工具袋,—,局部复拍,不适用,达标,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H1-items.png 第2行第5列,H1-fit0.png · 混搭静帧,catalog · sculpts
+H1:1:5,玄铁重铠,装扮 · 铜锤 · 上身,B,P1,铜锤 · 上身 · 15.torso。围裙与独立工具袋,—,局部复拍,不适用,达标,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H1-items.png 第2行第6列,H1-fit1.png · 混搭静帧,catalog · sculpts
+H1:2:0,铆钉肩,装扮 · 铜锤 · 肩甲,A,—,铜锤 · 肩甲 · 20.pauldron-1 20.pauldron1。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H1-items.png 第3行第1列,H1-fit5.png · 混搭静帧,catalog · sculpts
+H1:2:1,炉管肩,装扮 · 铜锤 · 肩甲,A,—,铜锤 · 肩甲 · 21.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H1-items.png 第3行第2列,H1-fit0.png · 混搭静帧,catalog · sculpts
+H1:2:2,晶簇肩,装扮 · 铜锤 · 肩甲,A,—,铜锤 · 肩甲 · 22.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H1-items.png 第3行第3列,H1-fit1.png · 混搭静帧,catalog · sculpts
+H1:2:3,水轮肩,装扮 · 铜锤 · 肩甲,A,—,铜锤 · 肩甲 · 23.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H1-items.png 第3行第4列,H1-fit2.png · 混搭静帧,catalog · sculpts
+H1:2:4,黄铜护肩,装扮 · 铜锤 · 肩甲,A,—,铜锤 · 肩甲 · 24.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H1-items.png 第3行第5列,H1-fit3.png · 混搭静帧,catalog · sculpts
+H1:2:5,排焰肩,装扮 · 铜锤 · 肩甲,A,—,铜锤 · 肩甲 · 25.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H1-items.png 第3行第6列,H1-fit4.png · 混搭静帧,catalog · sculpts
+H1:3:0,皮围裙,装扮 · 铜锤 · 下身,A,—,铜锤 · 下身 · 30.skirt。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H1-items.png 第4行第1列,H1-fit4.png · 混搭静帧,catalog · sculpts
+H1:3:1,铸锭裙,装扮 · 铜锤 · 下身,A,—,铜锤 · 下身 · 31.skirt。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H1-items.png 第4行第2列,H1-fit5.png · 混搭静帧,catalog · sculpts
+H1:3:2,铁匠裙,装扮 · 铜锤 · 下身,A,—,铜锤 · 下身 · 32.skirt。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H1-items.png 第4行第3列,H1-fit0.png · 混搭静帧,catalog · sculpts
+H1:3:3,潜井围裙,装扮 · 铜锤 · 下身,A,—,铜锤 · 下身 · 33.skirt。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H1-items.png 第4行第4列,H1-fit1.png · 混搭静帧,catalog · sculpts
+H1:3:4,皮工具裙,装扮 · 铜锤 · 下身,A,—,铜锤 · 下身 · 34.skirt。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H1-items.png 第4行第5列,H1-fit2.png · 混搭静帧,catalog · sculpts
+H1:3:5,黑铁挡裙,装扮 · 铜锤 · 下身,A,—,铜锤 · 下身 · 35.skirt。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H1-items.png 第4行第6列,H1-fit3.png · 混搭静帧,catalog · sculpts
+H1:4:0,矿工靴,装扮 · 铜锤 · 足部,A,—,铜锤 · 足部 · 40.leg-1 40.leg1。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H1-items.png 第5行第1列,H1-fit3.png · 混搭静帧,catalog · sculpts
+H1:4:1,重锤靴,装扮 · 铜锤 · 足部,A,—,铜锤 · 足部 · 41.leg-1 41.leg1。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H1-items.png 第5行第2列,H1-fit4.png · 混搭静帧,catalog · sculpts
+H1:4:2,磁石靴,装扮 · 铜锤 · 足部,A,—,铜锤 · 足部 · 42.leg-1 42.leg1。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H1-items.png 第5行第3列,H1-fit5.png · 混搭静帧,catalog · sculpts
+H1:4:3,锚钉靴,装扮 · 铜锤 · 足部,A,—,铜锤 · 足部 · 43.leg-1 43.leg1。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H1-items.png 第5行第4列,H1-fit0.png · 混搭静帧,catalog · sculpts
+H1:4:4,熔金靴,装扮 · 铜锤 · 足部,A,—,铜锤 · 足部 · 44.leg-1 44.leg1。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H1-items.png 第5行第5列,H1-fit1.png · 混搭静帧,catalog · sculpts
+H1:4:5,火花胫,装扮 · 铜锤 · 足部,A,—,铜锤 · 足部 · 45.leg-1 45.leg1。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H1-items.png 第5行第6列,H1-fit2.png · 混搭静帧,catalog · sculpts
+H1:5:0,矿篓,装扮 · 铜锤 · 背饰,A,—,铜锤 · 背饰 · 50.cape。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H1-items.png 第6行第1列,H1-fit1.png · 混搭静帧,catalog · sculpts
+H1:5:1,双烟炉,装扮 · 铜锤 · 背饰,A,—,铜锤 · 背饰 · 51.carry。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H1-items.png 第6行第2列,H1-fit2.png · 混搭静帧,catalog · sculpts
+H1:5:2,蓝晶箱,装扮 · 铜锤 · 背饰,A,—,铜锤 · 背饰 · 52.carry。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H1-items.png 第6行第3列,H1-fit3.png · 混搭静帧,catalog · sculpts
+H1:5:3,蒸汽背炉,装扮 · 铜锤 · 背饰,A,—,铜锤 · 背饰 · 53.carry。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H1-items.png 第6行第4列,H1-fit4.png · 混搭静帧,catalog · sculpts
+H1:5:4,矿镐架,装扮 · 铜锤 · 背饰,A,—,铜锤 · 背饰 · 54.carry。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H1-items.png 第6行第5列,H1-fit5.png · 混搭静帧,catalog · sculpts
+H1:5:5,双膛熔炉,装扮 · 铜锤 · 背饰,A,—,铜锤 · 背饰 · 55.carry。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H1-items.png 第6行第6列,H1-fit0.png · 混搭静帧,catalog · sculpts
+H2:0:0,嫩枝环,装扮 · 希芙 · 头饰,A,—,希芙 · 头饰 · 00.skull。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H2-items.png 第1行第1列,H2-fit0.png · 混搭静帧,catalog · sculpts
+H2:0:1,日桂冠,装扮 · 希芙 · 头饰,A,—,希芙 · 头饰 · 01.skull。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H2-items.png 第1行第2列,H2-fit1.png · 混搭静帧,catalog · sculpts
+H2:0:2,月芽冠,装扮 · 希芙 · 头饰,A,—,希芙 · 头饰 · 02.skull。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H2-items.png 第1行第3列,H2-fit2.png · 混搭静帧,catalog · sculpts
+H2:0:3,鸢尾花冠,装扮 · 希芙 · 头饰,A,—,希芙 · 头饰 · 03.skull。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H2-items.png 第1行第4列,H2-fit3.png · 混搭静帧,catalog · sculpts
+H2:0:4,鹿枝环,装扮 · 希芙 · 头饰,A,—,希芙 · 头饰 · 04.skull。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H2-items.png 第1行第5列,H2-fit4.png · 混搭静帧,catalog · sculpts
+H2:0:5,潮月花簪,装扮 · 希芙 · 头饰,A,—,希芙 · 头饰 · 05.skull。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H2-items.png 第1行第6列,H2-fit5.png · 混搭静帧,catalog · sculpts
+H2:1:0,林地衣,装扮 · 希芙 · 上身,A,—,希芙 · 上身 · 10.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H2-items.png 第2行第1列,H2-fit2.png · 混搭静帧,catalog · sculpts
+H2:1:1,金叶甲,装扮 · 希芙 · 上身,B,P1,希芙 · 上身 · 11.torso。单斜背带和叶领,—,局部复拍,不适用,达标,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H2-items.png 第2行第2列,H2-fit3.png · 混搭静帧,catalog · sculpts
+H2:1:2,暮林衣,装扮 · 希芙 · 上身,B,P1,希芙 · 上身 · 12.torso。单斜背带和叶领,—,局部复拍,不适用,达标,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H2-items.png 第2行第3列,H2-fit4.png · 混搭静帧,catalog · sculpts
+H2:1:3,藤花衣,装扮 · 希芙 · 上身,B,P1,希芙 · 上身 · 13.torso。单斜背带和叶领,—,局部复拍,不适用,达标,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H2-items.png 第2行第4列,H2-fit5.png · 混搭静帧,catalog · sculpts
+H2:1:4,护林衫,装扮 · 希芙 · 上身,B,P1,希芙 · 上身 · 14.torso。单斜背带和叶领,—,局部复拍,不适用,达标,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H2-items.png 第2行第5列,H2-fit0.png · 混搭静帧,catalog · sculpts
+H2:1:5,碧泉袍,装扮 · 希芙 · 上身,B,P1,希芙 · 上身 · 15.torso。单斜背带和叶领,—,局部复拍,不适用,达标,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H2-items.png 第2行第6列,H2-fit1.png · 混搭静帧,catalog · sculpts
+H2:2:0,青叶肩,装扮 · 希芙 · 肩甲,A,—,希芙 · 肩甲 · 20.pauldron-1 20.pauldron1。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H2-items.png 第3行第1列,H2-fit5.png · 混搭静帧,catalog · sculpts
+H2:2:1,枫叶肩,装扮 · 希芙 · 肩甲,A,—,希芙 · 肩甲 · 21.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H2-items.png 第3行第2列,H2-fit0.png · 混搭静帧,catalog · sculpts
+H2:2:2,月羽肩,装扮 · 希芙 · 肩甲,A,—,希芙 · 肩甲 · 22.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H2-items.png 第3行第3列,H2-fit1.png · 混搭静帧,catalog · sculpts
+H2:2:3,紫藤肩,装扮 · 希芙 · 肩甲,A,—,希芙 · 肩甲 · 23.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H2-items.png 第3行第4列,H2-fit2.png · 混搭静帧,catalog · sculpts
+H2:2:4,苔枝肩,装扮 · 希芙 · 肩甲,A,—,希芙 · 肩甲 · 24.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H2-items.png 第3行第5列,H2-fit3.png · 混搭静帧,catalog · sculpts
+H2:2:5,翠羽肩,装扮 · 希芙 · 肩甲,A,—,希芙 · 肩甲 · 25.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H2-items.png 第3行第6列,H2-fit4.png · 混搭静帧,catalog · sculpts
+H2:3:0,游猎裙,装扮 · 希芙 · 下身,A,—,希芙 · 下身 · 30.skirt。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H2-items.png 第4行第1列,H2-fit4.png · 混搭静帧,catalog · sculpts
+H2:3:1,秋叶裙,装扮 · 希芙 · 下身,A,—,希芙 · 下身 · 31.skirt。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H2-items.png 第4行第2列,H2-fit5.png · 混搭静帧,catalog · sculpts
+H2:3:2,藤蔓裙,装扮 · 希芙 · 下身,A,—,希芙 · 下身 · 32.skirt。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H2-items.png 第4行第3列,H2-fit0.png · 混搭静帧,catalog · sculpts
+H2:3:3,落英裙,装扮 · 希芙 · 下身,A,—,希芙 · 下身 · 33.skirt。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H2-items.png 第4行第4列,H2-fit1.png · 混搭静帧,catalog · sculpts
+H2:3:4,蕨叶裤,装扮 · 希芙 · 下身,A,—,希芙 · 下身 · 34.skirt。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H2-items.png 第4行第5列,H2-fit2.png · 混搭静帧,catalog · sculpts
+H2:3:5,流泉裙,装扮 · 希芙 · 下身,A,—,希芙 · 下身 · 35.skirt。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H2-items.png 第4行第6列,H2-fit3.png · 混搭静帧,catalog · sculpts
+H2:4:0,鹿皮靴,装扮 · 希芙 · 足部,A,—,希芙 · 足部 · 40.leg-1 40.leg1。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H2-items.png 第5行第1列,H2-fit3.png · 混搭静帧,catalog · sculpts
+H2:4:1,踏叶靴,装扮 · 希芙 · 足部,A,—,希芙 · 足部 · 41.leg-1 41.leg1。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H2-items.png 第5行第2列,H2-fit4.png · 混搭静帧,catalog · sculpts
+H2:4:2,静风靴,装扮 · 希芙 · 足部,B,P1,希芙 · 足部 · 42.leg-1 42.leg1。调整鞋头、踝口或绑带，取消误用的爪饰,—,局部复拍,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H2-items.png 第5行第3列,H2-fit5.png · 混搭静帧,catalog · sculpts
+H2:4:3,花露履,装扮 · 希芙 · 足部,A,—,希芙 · 足部 · 43.leg-1 43.leg1。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H2-items.png 第5行第4列,H2-fit0.png · 混搭静帧,catalog · sculpts
+H2:4:4,苔行靴,装扮 · 希芙 · 足部,A,—,希芙 · 足部 · 44.leg-1 44.leg1。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H2-items.png 第5行第5列,H2-fit1.png · 混搭静帧,catalog · sculpts
+H2:4:5,涟漪履,装扮 · 希芙 · 足部,B,P1,希芙 · 足部 · 45.leg-1 45.leg1。调整鞋头、踝口或绑带，取消误用的爪饰,—,局部复拍,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H2-items.png 第5行第6列,H2-fit2.png · 混搭静帧,catalog · sculpts
+H2:5:0,叶披巾,装扮 · 希芙 · 背饰,A,—,希芙 · 背饰 · 50.cape 50.carry。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H2-items.png 第6行第1列,H2-fit1.png · 混搭静帧,catalog · sculpts
+H2:5:1,蝶翼,装扮 · 希芙 · 背饰,A,—,希芙 · 背饰 · 51.cape 51.carry。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H2-items.png 第6行第2列,H2-fit2.png · 混搭静帧,catalog · sculpts
+H2:5:2,星羽箭囊,装扮 · 希芙 · 背饰,A,—,希芙 · 背饰 · 52.carry。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H2-items.png 第6行第3列,H2-fit3.png · 混搭静帧,catalog · sculpts
+H2:5:3,夜蝶翅,装扮 · 希芙 · 背饰,A,—,希芙 · 背饰 · 53.cape 53.carry。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H2-items.png 第6行第4列,H2-fit4.png · 混搭静帧,catalog · sculpts
+H2:5:4,幼苗篓,装扮 · 希芙 · 背饰,A,—,希芙 · 背饰 · 54.carry。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H2-items.png 第6行第5列,H2-fit5.png · 混搭静帧,catalog · sculpts
+H2:5:5,孔雀羽扇,装扮 · 希芙 · 背饰,A,—,希芙 · 背饰 · 55.carry。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H2-items.png 第6行第6列,H2-fit0.png · 混搭静帧,catalog · sculpts
+H3:0:0,黑曜环,装扮 · 烬角 · 头饰,A,—,烬角 · 头饰 · 00.skull。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H3-items.png 第1行第1列,H3-fit0.png · 混搭静帧,catalog · sculpts
+H3:0:1,熔心角,装扮 · 烬角 · 头饰,A,—,烬角 · 头饰 · 01.skull。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H3-items.png 第1行第2列,H3-fit1.png · 混搭静帧,catalog · sculpts
+H3:0:2,冥焰冠,装扮 · 烬角 · 头饰,A,—,烬角 · 头饰 · 02.skull。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H3-items.png 第1行第3列,H3-fit2.png · 混搭静帧,catalog · sculpts
+H3:0:3,焰心王角,装扮 · 烬角 · 头饰,A,—,烬角 · 头饰 · 03.skull。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H3-items.png 第1行第4列,H3-fit3.png · 混搭静帧,catalog · sculpts
+H3:0:4,灰角盔,装扮 · 烬角 · 头饰,A,—,烬角 · 头饰 · 04.skull。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H3-items.png 第1行第5列,H3-fit4.png · 混搭静帧,catalog · sculpts
+H3:0:5,蓝焰角,装扮 · 烬角 · 头饰,A,—,烬角 · 头饰 · 05.skull。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H3-items.png 第1行第6列,H3-fit5.png · 混搭静帧,catalog · sculpts
+H3:1:0,烙印甲,装扮 · 烬角 · 上身,B,P1,烬角 · 上身 · 10.torso。烙甲分层,—,局部复拍,不适用,达标,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H3-items.png 第2行第1列,H3-fit2.png · 混搭静帧,catalog · sculpts
+H3:1:1,炎狱甲,装扮 · 烬角 · 上身,A,—,烬角 · 上身 · 11.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H3-items.png 第2行第2列,H3-fit3.png · 混搭静帧,catalog · sculpts
+H3:1:2,暗血甲,装扮 · 烬角 · 上身,A,—,烬角 · 上身 · 12.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H3-items.png 第2行第3列,H3-fit4.png · 混搭静帧,catalog · sculpts
+H3:1:3,炭心甲,装扮 · 烬角 · 上身,A,—,烬角 · 上身 · 13.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H3-items.png 第2行第4列,H3-fit5.png · 混搭静帧,catalog · sculpts
+H3:1:4,熔炉战皮,装扮 · 烬角 · 上身,A,—,烬角 · 上身 · 14.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H3-items.png 第2行第5列,H3-fit0.png · 混搭静帧,catalog · sculpts
+H3:1:5,冷焰铠,装扮 · 烬角 · 上身,A,—,烬角 · 上身 · 15.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H3-items.png 第2行第6列,H3-fit1.png · 混搭静帧,catalog · sculpts
+H3:2:0,魔岩肩,装扮 · 烬角 · 肩甲,B,P1,烬角 · 肩甲 · 20.torso。带刺肩甲适配翼根,—,局部复拍,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H3-items.png 第3行第1列,H3-fit5.png · 混搭静帧,catalog · sculpts
+H3:2:1,骨刺肩,装扮 · 烬角 · 肩甲,A,—,烬角 · 肩甲 · 21.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H3-items.png 第3行第2列,H3-fit0.png · 混搭静帧,catalog · sculpts
+H3:2:2,咒火肩,装扮 · 烬角 · 肩甲,A,—,烬角 · 肩甲 · 22.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H3-items.png 第3行第3列,H3-fit1.png · 混搭静帧,catalog · sculpts
+H3:2:3,血晶肩,装扮 · 烬角 · 肩甲,A,—,烬角 · 肩甲 · 23.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H3-items.png 第3行第4列,H3-fit2.png · 混搭静帧,catalog · sculpts
+H3:2:4,骨片肩,装扮 · 烬角 · 肩甲,A,—,烬角 · 肩甲 · 24.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H3-items.png 第3行第5列,H3-fit3.png · 混搭静帧,catalog · sculpts
+H3:2:5,寒刃肩,装扮 · 烬角 · 肩甲,A,—,烬角 · 肩甲 · 25.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H3-items.png 第3行第6列,H3-fit4.png · 混搭静帧,catalog · sculpts
+H3:3:0,灰烬裙,装扮 · 烬角 · 下身,A,—,烬角 · 下身 · 30.skirt。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H3-items.png 第4行第1列,H3-fit4.png · 混搭静帧,catalog · sculpts
+H3:3:1,火纹裙,装扮 · 烬角 · 下身,A,—,烬角 · 下身 · 31.skirt。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H3-items.png 第4行第2列,H3-fit5.png · 混搭静帧,catalog · sculpts
+H3:3:2,熔岩裙,装扮 · 烬角 · 下身,A,—,烬角 · 下身 · 32.skirt。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H3-items.png 第4行第3列,H3-fit0.png · 混搭静帧,catalog · sculpts
+H3:3:3,裂岩裙,装扮 · 烬角 · 下身,A,—,烬角 · 下身 · 33.skirt。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H3-items.png 第4行第4列,H3-fit1.png · 混搭静帧,catalog · sculpts
+H3:3:4,铜链裙,装扮 · 烬角 · 下身,A,—,烬角 · 下身 · 34.skirt。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H3-items.png 第4行第5列,H3-fit2.png · 混搭静帧,catalog · sculpts
+H3:3:5,磷火裙,装扮 · 烬角 · 下身,A,—,烬角 · 下身 · 35.skirt。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H3-items.png 第4行第6列,H3-fit3.png · 混搭静帧,catalog · sculpts
+H3:4:0,炭火足,装扮 · 烬角 · 足部,A,—,烬角 · 足部 · 40.leg-1 40.leg1。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H3-items.png 第5行第1列,H3-fit3.png · 混搭静帧,catalog · sculpts
+H3:4:1,裂地蹄,装扮 · 烬角 · 足部,B,P1,烬角 · 足部 · 41.leg-1 41.leg1。调整鞋头、踝口或绑带，取消误用的爪饰,—,局部复拍,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H3-items.png 第5行第2列,H3-fit4.png · 混搭静帧,catalog · sculpts
+H3:4:2,幽炎蹄,装扮 · 烬角 · 足部,B,P1,烬角 · 足部 · 42.leg-1 42.leg1。调整鞋头、踝口或绑带，取消误用的爪饰,—,局部复拍,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H3-items.png 第5行第3列,H3-fit5.png · 混搭静帧,catalog · sculpts
+H3:4:3,焦土蹄,装扮 · 烬角 · 足部,B,P1,烬角 · 足部 · 43.leg-1 43.leg1。调整鞋头、踝口或绑带，取消误用的爪饰,—,局部复拍,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H3-items.png 第5行第4列,H3-fit0.png · 混搭静帧,catalog · sculpts
+H3:4:4,金环蹄,装扮 · 烬角 · 足部,B,P1,烬角 · 足部 · 44.leg-1 44.leg1。调整鞋头、踝口或绑带，取消误用的爪饰,—,局部复拍,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H3-items.png 第5行第5列,H3-fit1.png · 混搭静帧,catalog · sculpts
+H3:4:5,霜焰蹄,装扮 · 烬角 · 足部,B,P1,烬角 · 足部 · 45.leg-1 45.leg1。调整鞋头、踝口或绑带，取消误用的爪饰,—,局部复拍,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H3-items.png 第5行第6列,H3-fit2.png · 混搭静帧,catalog · sculpts
+H3:5:0,夜翅,装扮 · 烬角 · 背饰,C,P0,烬角 · 背饰 · 50.cape 50.torso。旧披风轮廓与背饰名不符，按「夜翅」重建实物与背架,—,局部复拍,不适用,达标,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H3-items.png 第6行第1列,H3-fit1.png · 混搭静帧,catalog · sculpts
+H3:5:1,熔岩翼,装扮 · 烬角 · 背饰,C,P0,烬角 · 背饰 · 51.cape 51.torso。旧披风轮廓与背饰名不符，按「熔岩翼」重建实物与背架,—,局部复拍,不适用,达标,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H3-items.png 第6行第2列,H3-fit2.png · 混搭静帧,catalog · sculpts
+H3:5:2,冥焰翼,装扮 · 烬角 · 背饰,C,P0,烬角 · 背饰 · 52.cape 52.torso。旧披风轮廓与背饰名不符，按「冥焰翼」重建实物与背架,—,局部复拍,不适用,达标,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H3-items.png 第6行第3列,H3-fit3.png · 混搭静帧,catalog · sculpts
+H3:5:3,炼狱翼,装扮 · 烬角 · 背饰,C,P0,烬角 · 背饰 · 53.cape 53.torso。旧披风轮廓与背饰名不符，按「炼狱翼」重建实物与背架,—,局部复拍,不适用,达标,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H3-items.png 第6行第4列,H3-fit4.png · 混搭静帧,catalog · sculpts
+H3:5:4,硫磺罐,装扮 · 烬角 · 背饰,C,P0,烬角 · 背饰 · 54.torso。旧披风轮廓与背饰名不符，按「硫磺罐」重建实物与背架,—,局部复拍,不适用,达标,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H3-items.png 第6行第5列,H3-fit5.png · 混搭静帧,catalog · sculpts
+H3:5:5,苍炎骨翼,装扮 · 烬角 · 背饰,C,P0,烬角 · 背饰 · 55.cape 55.torso。旧披风轮廓与背饰名不符，按「苍炎骨翼」重建实物与背架,—,局部复拍,不适用,达标,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H3-items.png 第6行第6列,H3-fit0.png · 混搭静帧,catalog · sculpts
+H4:0:0,猎骨箍,装扮 · 格隆 · 头饰,A,—,格隆 · 头饰 · 00.skull。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H4-items.png 第1行第1列,H4-fit0.png · 混搭静帧,catalog · sculpts
+H4:0:1,獠牙冠,装扮 · 格隆 · 头饰,A,—,格隆 · 头饰 · 01.skull。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H4-items.png 第1行第2列,H4-fit1.png · 混搭静帧,catalog · sculpts
+H4:0:2,祭司羽,装扮 · 格隆 · 头饰,A,—,格隆 · 头饰 · 02.skull。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H4-items.png 第1行第3列,H4-fit2.png · 混搭静帧,catalog · sculpts
+H4:0:3,战誓骨冠,装扮 · 格隆 · 头饰,A,—,格隆 · 头饰 · 03.skull。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H4-items.png 第1行第4列,H4-fit3.png · 混搭静帧,catalog · sculpts
+H4:0:4,猎鹰羽,装扮 · 格隆 · 头饰,A,—,格隆 · 头饰 · 04.skull。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H4-items.png 第1行第5列,H4-fit4.png · 混搭静帧,catalog · sculpts
+H4:0:5,荒原骨面,装扮 · 格隆 · 头饰,A,—,格隆 · 头饰 · 05.skull。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H4-items.png 第1行第6列,H4-fit5.png · 混搭静帧,catalog · sculpts
+H4:1:0,兽皮甲,装扮 · 格隆 · 上身,B,P1,格隆 · 上身 · 10.torso。束带承重,—,局部复拍,不适用,达标,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H4-items.png 第2行第1列,H4-fit2.png · 混搭静帧,catalog · sculpts
+H4:1:1,战鼓甲,装扮 · 格隆 · 上身,A,—,格隆 · 上身 · 11.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H4-items.png 第2行第2列,H4-fit3.png · 混搭静帧,catalog · sculpts
+H4:1:2,夜兽甲,装扮 · 格隆 · 上身,A,—,格隆 · 上身 · 12.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H4-items.png 第2行第3列,H4-fit4.png · 混搭静帧,catalog · sculpts
+H4:1:3,赤鼓战甲,装扮 · 格隆 · 上身,A,—,格隆 · 上身 · 13.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H4-items.png 第2行第4列,H4-fit5.png · 混搭静帧,catalog · sculpts
+H4:1:4,棕熊皮衣,装扮 · 格隆 · 上身,A,—,格隆 · 上身 · 14.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H4-items.png 第2行第5列,H4-fit0.png · 混搭静帧,catalog · sculpts
+H4:1:5,夜狼战甲,装扮 · 格隆 · 上身,A,—,格隆 · 上身 · 15.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H4-items.png 第2行第6列,H4-fit1.png · 混搭静帧,catalog · sculpts
+H4:2:0,兽骨肩,装扮 · 格隆 · 肩甲,A,—,格隆 · 肩甲 · 20.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H4-items.png 第3行第1列,H4-fit5.png · 混搭静帧,catalog · sculpts
+H4:2:1,狼牙肩,装扮 · 格隆 · 肩甲,A,—,格隆 · 肩甲 · 21.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H4-items.png 第3行第2列,H4-fit0.png · 混搭静帧,catalog · sculpts
+H4:2:2,战纹肩,装扮 · 格隆 · 肩甲,A,—,格隆 · 肩甲 · 22.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H4-items.png 第3行第3列,H4-fit1.png · 混搭静帧,catalog · sculpts
+H4:2:3,獠牙肩,装扮 · 格隆 · 肩甲,A,—,格隆 · 肩甲 · 23.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H4-items.png 第3行第4列,H4-fit2.png · 混搭静帧,catalog · sculpts
+H4:2:4,毛皮肩,装扮 · 格隆 · 肩甲,A,—,格隆 · 肩甲 · 24.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H4-items.png 第3行第5列,H4-fit3.png · 混搭静帧,catalog · sculpts
+H4:2:5,狼牙刺肩,装扮 · 格隆 · 肩甲,A,—,格隆 · 肩甲 · 25.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H4-items.png 第3行第6列,H4-fit4.png · 混搭静帧,catalog · sculpts
+H4:3:0,兽皮裙,装扮 · 格隆 · 下身,A,—,格隆 · 下身 · 30.skirt。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H4-items.png 第4行第1列,H4-fit4.png · 混搭静帧,catalog · sculpts
+H4:3:1,铜片裙,装扮 · 格隆 · 下身,A,—,格隆 · 下身 · 31.skirt。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H4-items.png 第4行第2列,H4-fit5.png · 混搭静帧,catalog · sculpts
+H4:3:2,祭典裙,装扮 · 格隆 · 下身,A,—,格隆 · 下身 · 32.skirt。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H4-items.png 第4行第3列,H4-fit0.png · 混搭静帧,catalog · sculpts
+H4:3:3,血誓束裙,装扮 · 格隆 · 下身,A,—,格隆 · 下身 · 33.skirt。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H4-items.png 第4行第4列,H4-fit1.png · 混搭静帧,catalog · sculpts
+H4:3:4,生皮裤,装扮 · 格隆 · 下身,A,—,格隆 · 下身 · 34.skirt。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H4-items.png 第4行第5列,H4-fit2.png · 混搭静帧,catalog · sculpts
+H4:3:5,荒狼裙,装扮 · 格隆 · 下身,A,—,格隆 · 下身 · 35.skirt。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H4-items.png 第4行第6列,H4-fit3.png · 混搭静帧,catalog · sculpts
+H4:4:0,行军靴,装扮 · 格隆 · 足部,A,—,格隆 · 足部 · 40.leg-1 40.leg1。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H4-items.png 第5行第1列,H4-fit3.png · 混搭静帧,catalog · sculpts
+H4:4:1,重踏靴,装扮 · 格隆 · 足部,A,—,格隆 · 足部 · 41.leg-1 41.leg1。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H4-items.png 第5行第2列,H4-fit4.png · 混搭静帧,catalog · sculpts
+H4:4:2,狼爪靴,装扮 · 格隆 · 足部,A,—,格隆 · 足部 · 42.leg-1 42.leg1。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H4-items.png 第5行第3列,H4-fit5.png · 混搭静帧,catalog · sculpts
+H4:4:3,踏阵靴,装扮 · 格隆 · 足部,A,—,格隆 · 足部 · 43.leg-1 43.leg1。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H4-items.png 第5行第4列,H4-fit0.png · 混搭静帧,catalog · sculpts
+H4:4:4,猎人靴,装扮 · 格隆 · 足部,A,—,格隆 · 足部 · 44.leg-1 44.leg1。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H4-items.png 第5行第5列,H4-fit1.png · 混搭静帧,catalog · sculpts
+H4:4:5,疾狼爪,装扮 · 格隆 · 足部,A,—,格隆 · 足部 · 45.leg-1 45.leg1。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H4-items.png 第5行第6列,H4-fit2.png · 混搭静帧,catalog · sculpts
+H4:5:0,战皮,装扮 · 格隆 · 背饰,C,P0,格隆 · 背饰 · 50.cape 50.torso。旧披风轮廓与背饰名不符，按「战皮」重建实物与背架,—,局部复拍,不适用,达标,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H4-items.png 第6行第1列,H4-fit1.png · 混搭静帧,catalog · sculpts
+H4:5:1,背鼓,装扮 · 格隆 · 背饰,C,P0,格隆 · 背饰 · 51.torso。旧披风轮廓与背饰名不符，按「背鼓」重建实物与背架,—,局部复拍,不适用,达标,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H4-items.png 第6行第2列,H4-fit2.png · 混搭静帧,catalog · sculpts
+H4:5:2,先祖图腾,装扮 · 格隆 · 背饰,C,P0,格隆 · 背饰 · 52.torso。旧披风轮廓与背饰名不符，按「先祖图腾」重建实物与背架,—,局部复拍,不适用,达标,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H4-items.png 第6行第3列,H4-fit3.png · 混搭静帧,catalog · sculpts
+H4:5:3,震天鼓,装扮 · 格隆 · 背饰,C,P0,格隆 · 背饰 · 53.torso。旧披风轮廓与背饰名不符，按「震天鼓」重建实物与背架,—,局部复拍,不适用,达标,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H4-items.png 第6行第4列,H4-fit4.png · 混搭静帧,catalog · sculpts
+H4:5:4,长矛架,装扮 · 格隆 · 背饰,C,P0,格隆 · 背饰 · 54.torso。旧披风轮廓与背饰名不符，按「长矛架」重建实物与背架,—,局部复拍,不适用,达标,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H4-items.png 第6行第5列,H4-fit5.png · 混搭静帧,catalog · sculpts
+H4:5:5,狼魂骨旗,装扮 · 格隆 · 背饰,C,P0,格隆 · 背饰 · 55.cape 55.torso。旧披风轮廓与背饰名不符，按「狼魂骨旗」重建实物与背架,—,局部复拍,不适用,达标,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H4-items.png 第6行第6列,H4-fit0.png · 混搭静帧,catalog · sculpts
+H5:0:0,樱簪,装扮 · 铃 · 头饰,A,—,铃 · 头饰 · 00.skull。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H5-items.png 第1行第1列,H5-fit0.png · 混搭静帧,catalog · sculpts
+H5:0:1,赤结,装扮 · 铃 · 头饰,A,—,铃 · 头饰 · 01.skull。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H5-items.png 第1行第2列,H5-fit1.png · 混搭静帧,catalog · sculpts
+H5:0:2,月铃,装扮 · 铃 · 头饰,A,—,铃 · 头饰 · 02.skull。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H5-items.png 第1行第3列,H5-fit2.png · 混搭静帧,catalog · sculpts
+H5:0:3,花灯钗,装扮 · 铃 · 头饰,A,—,铃 · 头饰 · 03.skull。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H5-items.png 第1行第4列,H5-fit3.png · 混搭静帧,catalog · sculpts
+H5:0:4,潮音簪,装扮 · 铃 · 头饰,A,—,铃 · 头饰 · 04.skull。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H5-items.png 第1行第5列,H5-fit4.png · 混搭静帧,catalog · sculpts
+H5:0:5,幻月梳,装扮 · 铃 · 头饰,A,—,铃 · 头饰 · 05.skull。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H5-items.png 第1行第6列,H5-fit5.png · 混搭静帧,catalog · sculpts
+H5:1:0,青羽织,装扮 · 铃 · 上身,B,P1,铃 · 上身 · 10.torso。同游侠腰线，撤交叉带，改为侧扣单襟,—,局部复拍,不适用,达标,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H5-items.png 第2行第1列,H5-fit2.png · 混搭静帧,catalog · sculpts
+H5:1:1,红羽织,装扮 · 铃 · 上身,B,P1,铃 · 上身 · 11.torso。同游侠腰线，撤交叉带，改为侧扣单襟,—,局部复拍,不适用,达标,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H5-items.png 第2行第2列,H5-fit3.png · 混搭静帧,catalog · sculpts
+H5:1:2,夜羽织,装扮 · 铃 · 上身,B,P1,铃 · 上身 · 12.torso。同游侠腰线，撤交叉带，改为侧扣单襟,—,局部复拍,不适用,达标,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H5-items.png 第2行第3列,H5-fit4.png · 混搭静帧,catalog · sculpts
+H5:1:3,朱灯小袖,装扮 · 铃 · 上身,B,P1,铃 · 上身 · 13.torso。同游侠腰线，撤交叉带，改为侧扣单襟,—,局部复拍,不适用,达标,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H5-items.png 第2行第4列,H5-fit5.png · 混搭静帧,catalog · sculpts
+H5:1:4,雨燕羽织,装扮 · 铃 · 上身,B,P1,铃 · 上身 · 14.torso。同游侠腰线，撤交叉带，改为侧扣单襟,—,局部复拍,不适用,达标,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H5-items.png 第2行第5列,H5-fit0.png · 混搭静帧,catalog · sculpts
+H5:1:5,梦蝶衣,装扮 · 铃 · 上身,B,P1,铃 · 上身 · 15.torso。同游侠腰线，撤交叉带，改为侧扣单襟,—,局部复拍,不适用,达标,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H5-items.png 第2行第6列,H5-fit1.png · 混搭静帧,catalog · sculpts
+H5:2:0,云袖,装扮 · 铃 · 肩甲,A,—,铃 · 肩甲 · 20.pauldron-1 20.pauldron1。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H5-items.png 第3行第1列,H5-fit5.png · 混搭静帧,catalog · sculpts
+H5:2:1,狐火袖,装扮 · 铃 · 肩甲,B,P1,铃 · 肩甲 · 21.torso。肩袖分片避开披领,—,局部复拍,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H5-items.png 第3行第2列,H5-fit0.png · 混搭静帧,catalog · sculpts
+H5:2:2,月绒袖,装扮 · 铃 · 肩甲,B,P1,铃 · 肩甲 · 22.torso。肩袖分片避开披领,—,局部复拍,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H5-items.png 第3行第3列,H5-fit1.png · 混搭静帧,catalog · sculpts
+H5:2:3,蝶结袖,装扮 · 铃 · 肩甲,B,P1,铃 · 肩甲 · 23.torso。肩袖分片避开披领,—,局部复拍,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H5-items.png 第3行第4列,H5-fit2.png · 混搭静帧,catalog · sculpts
+H5:2:4,青纱袖,装扮 · 铃 · 肩甲,B,P1,铃 · 肩甲 · 24.torso。肩袖分片避开披领,—,局部复拍,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H5-items.png 第3行第5列,H5-fit3.png · 混搭静帧,catalog · sculpts
+H5:2:5,灵蝶袖,装扮 · 铃 · 肩甲,B,P1,铃 · 肩甲 · 25.torso。肩袖分片避开披领,—,局部复拍,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H5-items.png 第3行第6列,H5-fit4.png · 混搭静帧,catalog · sculpts
+H5:3:0,束腿裤,装扮 · 铃 · 下身,B,P1,铃 · 下身 · 30.skirt。重裁分摆与侧开衩,—,局部复拍,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H5-items.png 第4行第1列,H5-fit4.png · 混搭静帧,catalog · sculpts
+H5:3:1,绯袴,装扮 · 铃 · 下身,B,P1,铃 · 下身 · 31.skirt。重裁分摆与侧开衩,—,局部复拍,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H5-items.png 第4行第2列,H5-fit5.png · 混搭静帧,catalog · sculpts
+H5:3:2,流云袴,装扮 · 铃 · 下身,B,P1,铃 · 下身 · 32.skirt。重裁分摆与侧开衩,—,局部复拍,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H5-items.png 第4行第3列,H5-fit0.png · 混搭静帧,catalog · sculpts
+H5:3:3,祭典袴,装扮 · 铃 · 下身,B,P1,铃 · 下身 · 33.skirt。重裁分摆与侧开衩,—,局部复拍,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H5-items.png 第4行第4列,H5-fit1.png · 混搭静帧,catalog · sculpts
+H5:3:4,靛蓝袴,装扮 · 铃 · 下身,B,P1,铃 · 下身 · 34.skirt。重裁分摆与侧开衩,—,局部复拍,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H5-items.png 第4行第5列,H5-fit2.png · 混搭静帧,catalog · sculpts
+H5:3:5,紫霞裙,装扮 · 铃 · 下身,B,P1,铃 · 下身 · 35.skirt。重裁分摆与侧开衩,—,局部复拍,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H5-items.png 第4行第6列,H5-fit3.png · 混搭静帧,catalog · sculpts
+H5:4:0,白足袋,装扮 · 铃 · 足部,A,—,铃 · 足部 · 40.leg-1 40.leg1。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H5-items.png 第5行第1列,H5-fit3.png · 混搭静帧,catalog · sculpts
+H5:4:1,赤木屐,装扮 · 铃 · 足部,B,P1,铃 · 足部 · 41.leg-1 41.leg1。调整鞋头、踝口或绑带，取消误用的爪饰,—,局部复拍,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H5-items.png 第5行第2列,H5-fit4.png · 混搭静帧,catalog · sculpts
+H5:4:2,踏影履,装扮 · 铃 · 足部,B,P1,铃 · 足部 · 42.leg-1 42.leg1。调整鞋头、踝口或绑带，取消误用的爪饰,—,局部复拍,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H5-items.png 第5行第3列,H5-fit5.png · 混搭静帧,catalog · sculpts
+H5:4:3,金铃屐,装扮 · 铃 · 足部,B,P1,铃 · 足部 · 43.leg-1 43.leg1。调整鞋头、踝口或绑带，取消误用的爪饰,—,局部复拍,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H5-items.png 第5行第4列,H5-fit0.png · 混搭静帧,catalog · sculpts
+H5:4:4,雨行屐,装扮 · 铃 · 足部,B,P1,铃 · 足部 · 44.leg-1 44.leg1。调整鞋头、踝口或绑带，取消误用的爪饰,—,局部复拍,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H5-items.png 第5行第5列,H5-fit1.png · 混搭静帧,catalog · sculpts
+H5:4:5,踏梦履,装扮 · 铃 · 足部,B,P1,铃 · 足部 · 45.leg-1 45.leg1。调整鞋头、踝口或绑带，取消误用的爪饰,—,局部复拍,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H5-items.png 第5行第6列,H5-fit2.png · 混搭静帧,catalog · sculpts
+H5:5:0,流苏,装扮 · 铃 · 背饰,A,—,铃 · 背饰 · 50.cape 50.tail。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H5-items.png 第6行第1列,H5-fit1.png · 混搭静帧,catalog · sculpts
+H5:5:1,结绳,装扮 · 铃 · 背饰,A,—,铃 · 背饰 · 51.carry 51.tail。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H5-items.png 第6行第2列,H5-fit2.png · 混搭静帧,catalog · sculpts
+H5:5:2,镜月轮,装扮 · 铃 · 背饰,A,—,铃 · 背饰 · 52.carry 52.tail。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H5-items.png 第6行第3列,H5-fit3.png · 混搭静帧,catalog · sculpts
+H5:5:3,浮灯轮,装扮 · 铃 · 背饰,A,—,铃 · 背饰 · 53.carry 53.tail。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H5-items.png 第6行第4列,H5-fit4.png · 混搭静帧,catalog · sculpts
+H5:5:4,纸伞,装扮 · 铃 · 背饰,A,—,铃 · 背饰 · 54.carry 54.tail。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H5-items.png 第6行第5列,H5-fit5.png · 混搭静帧,catalog · sculpts
+H5:5:5,九尾流光,装扮 · 铃 · 背饰,A,—,铃 · 背饰 · 55.carry 55.tail。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H5-items.png 第6行第6列,H5-fit0.png · 混搭静帧,catalog · sculpts
+H6:0:0,冰角环,装扮 · 霜翼 · 头饰,A,—,霜翼 · 头饰 · 00.skull。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H6-items.png 第1行第1列,H6-fit0.png · 混搭静帧,catalog · sculpts
+H6:0:1,日珊冠,装扮 · 霜翼 · 头饰,A,—,霜翼 · 头饰 · 01.skull。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H6-items.png 第1行第2列,H6-fit1.png · 混搭静帧,catalog · sculpts
+H6:0:2,冰棱冠,装扮 · 霜翼 · 头饰,A,—,霜翼 · 头饰 · 02.skull。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H6-items.png 第1行第3列,H6-fit2.png · 混搭静帧,catalog · sculpts
+H6:0:3,潮汐龙冠,装扮 · 霜翼 · 头饰,A,—,霜翼 · 头饰 · 03.skull。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H6-items.png 第1行第4列,H6-fit3.png · 混搭静帧,catalog · sculpts
+H6:0:4,雪脊角,装扮 · 霜翼 · 头饰,A,—,霜翼 · 头饰 · 04.skull。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H6-items.png 第1行第5列,H6-fit4.png · 混搭静帧,catalog · sculpts
+H6:0:5,幻晶冠,装扮 · 霜翼 · 头饰,A,—,霜翼 · 头饰 · 05.skull。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H6-items.png 第1行第6列,H6-fit5.png · 混搭静帧,catalog · sculpts
+H6:1:0,冰鳞甲,装扮 · 霜翼 · 上身,B,P1,霜翼 · 上身 · 10.torso。叠鳞护胸,—,局部复拍,不适用,达标,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H6-items.png 第2行第1列,H6-fit2.png · 混搭静帧,catalog · sculpts
+H6:1:1,熔鳞甲,装扮 · 霜翼 · 上身,A,—,霜翼 · 上身 · 11.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H6-items.png 第2行第2列,H6-fit3.png · 混搭静帧,catalog · sculpts
+H6:1:2,极光甲,装扮 · 霜翼 · 上身,A,—,霜翼 · 上身 · 12.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H6-items.png 第2行第3列,H6-fit4.png · 混搭静帧,catalog · sculpts
+H6:1:3,渊海鳞甲,装扮 · 霜翼 · 上身,A,—,霜翼 · 上身 · 13.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H6-items.png 第2行第4列,H6-fit5.png · 混搭静帧,catalog · sculpts
+H6:1:4,风雪胸甲,装扮 · 霜翼 · 上身,A,—,霜翼 · 上身 · 14.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H6-items.png 第2行第5列,H6-fit0.png · 混搭静帧,catalog · sculpts
+H6:1:5,暮色晶甲,装扮 · 霜翼 · 上身,A,—,霜翼 · 上身 · 15.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H6-items.png 第2行第6列,H6-fit1.png · 混搭静帧,catalog · sculpts
+H6:2:0,霜甲肩,装扮 · 霜翼 · 肩甲,A,—,霜翼 · 肩甲 · 20.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H6-items.png 第3行第1列,H6-fit5.png · 混搭静帧,catalog · sculpts
+H6:2:1,龙脊肩,装扮 · 霜翼 · 肩甲,A,—,霜翼 · 肩甲 · 21.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H6-items.png 第3行第2列,H6-fit0.png · 混搭静帧,catalog · sculpts
+H6:2:2,冰棱肩,装扮 · 霜翼 · 肩甲,A,—,霜翼 · 肩甲 · 22.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H6-items.png 第3行第3列,H6-fit1.png · 混搭静帧,catalog · sculpts
+H6:2:3,层叠龙鳞肩,装扮 · 霜翼 · 肩甲,A,—,霜翼 · 肩甲 · 23.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H6-items.png 第3行第4列,H6-fit2.png · 混搭静帧,catalog · sculpts
+H6:2:4,冰帆肩,装扮 · 霜翼 · 肩甲,A,—,霜翼 · 肩甲 · 24.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H6-items.png 第3行第5列,H6-fit3.png · 混搭静帧,catalog · sculpts
+H6:2:5,虹晶肩,装扮 · 霜翼 · 肩甲,A,—,霜翼 · 肩甲 · 25.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H6-items.png 第3行第6列,H6-fit4.png · 混搭静帧,catalog · sculpts
+H6:3:0,鳞片裙,装扮 · 霜翼 · 下身,A,—,霜翼 · 下身 · 30.skirt。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H6-items.png 第4行第1列,H6-fit4.png · 混搭静帧,catalog · sculpts
+H6:3:1,金鳞裙,装扮 · 霜翼 · 下身,A,—,霜翼 · 下身 · 31.skirt。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H6-items.png 第4行第2列,H6-fit5.png · 混搭静帧,catalog · sculpts
+H6:3:2,极冰裙,装扮 · 霜翼 · 下身,A,—,霜翼 · 下身 · 32.skirt。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H6-items.png 第4行第3列,H6-fit0.png · 混搭静帧,catalog · sculpts
+H6:3:3,海潮战裙,装扮 · 霜翼 · 下身,A,—,霜翼 · 下身 · 33.skirt。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H6-items.png 第4行第4列,H6-fit1.png · 混搭静帧,catalog · sculpts
+H6:3:4,覆雪鳞裙,装扮 · 霜翼 · 下身,A,—,霜翼 · 下身 · 34.skirt。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H6-items.png 第4行第5列,H6-fit2.png · 混搭静帧,catalog · sculpts
+H6:3:5,水晶裙,装扮 · 霜翼 · 下身,A,—,霜翼 · 下身 · 35.skirt。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H6-items.png 第4行第6列,H6-fit3.png · 混搭静帧,catalog · sculpts
+H6:4:0,龙爪,装扮 · 霜翼 · 足部,A,—,霜翼 · 足部 · 40.leg-1 40.leg1。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H6-items.png 第5行第1列,H6-fit3.png · 混搭静帧,catalog · sculpts
+H6:4:1,赤铜胫,装扮 · 霜翼 · 足部,A,—,霜翼 · 足部 · 41.leg-1 41.leg1。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H6-items.png 第5行第2列,H6-fit4.png · 混搭静帧,catalog · sculpts
+H6:4:2,玄冰胫,装扮 · 霜翼 · 足部,A,—,霜翼 · 足部 · 42.leg-1 42.leg1。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H6-items.png 第5行第3列,H6-fit5.png · 混搭静帧,catalog · sculpts
+H6:4:3,深海龙爪,装扮 · 霜翼 · 足部,A,—,霜翼 · 足部 · 43.leg-1 43.leg1。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H6-items.png 第5行第4列,H6-fit0.png · 混搭静帧,catalog · sculpts
+H6:4:4,雪原胫,装扮 · 霜翼 · 足部,A,—,霜翼 · 足部 · 44.leg-1 44.leg1。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H6-items.png 第5行第5列,H6-fit1.png · 混搭静帧,catalog · sculpts
+H6:4:5,幻晶爪,装扮 · 霜翼 · 足部,A,—,霜翼 · 足部 · 45.leg-1 45.leg1。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H6-items.png 第5行第6列,H6-fit2.png · 混搭静帧,catalog · sculpts
+H6:5:0,霜翼,装扮 · 霜翼 · 背饰,C,P0,霜翼 · 背饰 · 50.cape 50.torso。旧披风轮廓与背饰名不符，按「霜翼」重建实物与背架,—,局部复拍,不适用,达标,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H6-items.png 第6行第1列,H6-fit1.png · 混搭静帧,catalog · sculpts
+H6:5:1,霞翼,装扮 · 霜翼 · 背饰,C,P0,霜翼 · 背饰 · 51.cape 51.torso。旧披风轮廓与背饰名不符，按「霞翼」重建实物与背架,—,局部复拍,不适用,达标,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H6-items.png 第6行第2列,H6-fit2.png · 混搭静帧,catalog · sculpts
+H6:5:2,极光翼,装扮 · 霜翼 · 背饰,C,P0,霜翼 · 背饰 · 52.cape 52.torso。旧披风轮廓与背饰名不符，按「极光翼」重建实物与背架,—,局部复拍,不适用,达标,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H6-items.png 第6行第3列,H6-fit3.png · 混搭静帧,catalog · sculpts
+H6:5:3,海渊翼,装扮 · 霜翼 · 背饰,C,P0,霜翼 · 背饰 · 53.cape 53.torso。旧披风轮廓与背饰名不符，按「海渊翼」重建实物与背架,—,局部复拍,不适用,达标,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H6-items.png 第6行第4列,H6-fit4.png · 混搭静帧,catalog · sculpts
+H6:5:4,冰帆翼,装扮 · 霜翼 · 背饰,C,P0,霜翼 · 背饰 · 54.cape 54.torso。旧披风轮廓与背饰名不符，按「冰帆翼」重建实物与背架,—,局部复拍,不适用,达标,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H6-items.png 第6行第5列,H6-fit5.png · 混搭静帧,catalog · sculpts
+H6:5:5,折光翼,装扮 · 霜翼 · 背饰,C,P0,霜翼 · 背饰 · 55.cape 55.torso。旧披风轮廓与背饰名不符，按「折光翼」重建实物与背架,—,局部复拍,不适用,达标,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H6-items.png 第6行第6列,H6-fit0.png · 混搭静帧,catalog · sculpts
+H7:0:0,渡魂巾,装扮 · 夜纱 · 头饰,A,—,夜纱 · 头饰 · 00.skull。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H7-items.png 第1行第1列,H7-fit0.png · 混搭静帧,catalog · sculpts
+H7:0:1,灯冠,装扮 · 夜纱 · 头饰,A,—,夜纱 · 头饰 · 01.skull。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H7-items.png 第1行第2列,H7-fit1.png · 混搭静帧,catalog · sculpts
+H7:0:2,夜纱冠,装扮 · 夜纱 · 头饰,A,—,夜纱 · 头饰 · 02.skull。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H7-items.png 第1行第3列,H7-fit2.png · 混搭静帧,catalog · sculpts
+H7:0:3,引渡冕,装扮 · 夜纱 · 头饰,A,—,夜纱 · 头饰 · 03.skull。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H7-items.png 第1行第4列,H7-fit3.png · 混搭静帧,catalog · sculpts
+H7:0:4,旧灯纱,装扮 · 夜纱 · 头饰,A,—,夜纱 · 头饰 · 04.skull。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H7-items.png 第1行第5列,H7-fit4.png · 混搭静帧,catalog · sculpts
+H7:0:5,空梦冠,装扮 · 夜纱 · 头饰,A,—,夜纱 · 头饰 · 05.skull。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H7-items.png 第1行第6列,H7-fit5.png · 混搭静帧,catalog · sculpts
+H7:1:0,祭衣,装扮 · 夜纱 · 上身,B,P1,夜纱 · 上身 · 10.torso。祭衣折边,—,局部复拍,不适用,达标,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H7-items.png 第2行第1列,H7-fit2.png · 混搭静帧,catalog · sculpts
+H7:1:1,烛火衣,装扮 · 夜纱 · 上身,A,—,夜纱 · 上身 · 11.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H7-items.png 第2行第2列,H7-fit3.png · 混搭静帧,catalog · sculpts
+H7:1:2,星蚀衣,装扮 · 夜纱 · 上身,A,—,夜纱 · 上身 · 12.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H7-items.png 第2行第3列,H7-fit4.png · 混搭静帧,catalog · sculpts
+H7:1:3,渡魂法衣,装扮 · 夜纱 · 上身,A,—,夜纱 · 上身 · 13.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H7-items.png 第2行第4列,H7-fit5.png · 混搭静帧,catalog · sculpts
+H7:1:4,守墓衣,装扮 · 夜纱 · 上身,A,—,夜纱 · 上身 · 14.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H7-items.png 第2行第5列,H7-fit0.png · 混搭静帧,catalog · sculpts
+H7:1:5,深渊长袍,装扮 · 夜纱 · 上身,A,—,夜纱 · 上身 · 15.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H7-items.png 第2行第6列,H7-fit1.png · 混搭静帧,catalog · sculpts
+H7:2:0,烟缕,装扮 · 夜纱 · 肩甲,A,—,夜纱 · 肩甲 · 20.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H7-items.png 第3行第1列,H7-fit5.png · 混搭静帧,catalog · sculpts
+H7:2:1,引魂肩,装扮 · 夜纱 · 肩甲,A,—,夜纱 · 肩甲 · 21.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H7-items.png 第3行第2列,H7-fit0.png · 混搭静帧,catalog · sculpts
+H7:2:2,月蚀肩,装扮 · 夜纱 · 肩甲,A,—,夜纱 · 肩甲 · 22.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H7-items.png 第3行第3列,H7-fit1.png · 混搭静帧,catalog · sculpts
+H7:2:3,幽潮肩,装扮 · 夜纱 · 肩甲,A,—,夜纱 · 肩甲 · 23.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H7-items.png 第3行第4列,H7-fit2.png · 混搭静帧,catalog · sculpts
+H7:2:4,纸钱肩,装扮 · 夜纱 · 肩甲,A,—,夜纱 · 肩甲 · 24.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H7-items.png 第3行第5列,H7-fit3.png · 混搭静帧,catalog · sculpts
+H7:2:5,星尘肩,装扮 · 夜纱 · 肩甲,A,—,夜纱 · 肩甲 · 25.torso。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H7-items.png 第3行第6列,H7-fit4.png · 混搭静帧,catalog · sculpts
+H7:3:0,雾裾,装扮 · 夜纱 · 下身,A,—,夜纱 · 下身 · 30.skirt。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H7-items.png 第4行第1列,H7-fit4.png · 混搭静帧,catalog · sculpts
+H7:3:1,流火裾,装扮 · 夜纱 · 下身,A,—,夜纱 · 下身 · 31.skirt。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H7-items.png 第4行第2列,H7-fit5.png · 混搭静帧,catalog · sculpts
+H7:3:2,冥河裾,装扮 · 夜纱 · 下身,A,—,夜纱 · 下身 · 32.skirt。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H7-items.png 第4行第3列,H7-fit0.png · 混搭静帧,catalog · sculpts
+H7:3:3,碧波裾,装扮 · 夜纱 · 下身,A,—,夜纱 · 下身 · 33.skirt。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H7-items.png 第4行第4列,H7-fit1.png · 混搭静帧,catalog · sculpts
+H7:3:4,残帛裾,装扮 · 夜纱 · 下身,A,—,夜纱 · 下身 · 34.skirt。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H7-items.png 第4行第5列,H7-fit2.png · 混搭静帧,catalog · sculpts
+H7:3:5,夜幕裾,装扮 · 夜纱 · 下身,A,—,夜纱 · 下身 · 35.skirt。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H7-items.png 第4行第6列,H7-fit3.png · 混搭静帧,catalog · sculpts
+H7:4:0,魂火,装扮 · 夜纱 · 足部,A,—,夜纱 · 足部 · 40.wisps。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H7-items.png 第5行第1列,H7-fit3.png · 混搭静帧,catalog · sculpts
+H7:4:1,烛影,装扮 · 夜纱 · 足部,A,—,夜纱 · 足部 · 41.wisps。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H7-items.png 第5行第2列,H7-fit4.png · 混搭静帧,catalog · sculpts
+H7:4:2,萤群,装扮 · 夜纱 · 足部,A,—,夜纱 · 足部 · 42.wisps。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H7-items.png 第5行第3列,H7-fit5.png · 混搭静帧,catalog · sculpts
+H7:4:3,引魂焰,装扮 · 夜纱 · 足部,A,—,夜纱 · 足部 · 43.wisps。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H7-items.png 第5行第4列,H7-fit0.png · 混搭静帧,catalog · sculpts
+H7:4:4,残烛,装扮 · 夜纱 · 足部,A,—,夜纱 · 足部 · 44.wisps。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H7-items.png 第5行第5列,H7-fit1.png · 混搭静帧,catalog · sculpts
+H7:4:5,梦火,装扮 · 夜纱 · 足部,A,—,夜纱 · 足部 · 45.wisps。保留原分件与映射，见单件格及混搭图,—,单件保留,不适用,尚未验证,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H7-items.png 第5行第6列,H7-fit2.png · 混搭静帧,catalog · sculpts
+H7:5:0,轻纱,装扮 · 夜纱 · 背饰,C,P0,夜纱 · 背饰 · 50.cape 50.torso。旧披风轮廓与背饰名不符，按「轻纱」重建实物与背架,—,局部复拍,不适用,达标,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H7-items.png 第6行第1列,H7-fit1.png · 混搭静帧,catalog · sculpts
+H7:5:1,引魂灯,装扮 · 夜纱 · 背饰,C,P0,夜纱 · 背饰 · 51.torso。旧披风轮廓与背饰名不符，按「引魂灯」重建实物与背架,—,局部复拍,不适用,达标,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H7-items.png 第6行第2列,H7-fit2.png · 混搭静帧,catalog · sculpts
+H7:5:2,回响环,装扮 · 夜纱 · 背饰,C,P0,夜纱 · 背饰 · 52.torso。旧披风轮廓与背饰名不符，按「回响环」重建实物与背架,—,局部复拍,不适用,达标,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H7-items.png 第6行第3列,H7-fit3.png · 混搭静帧,catalog · sculpts
+H7:5:3,归魂灯轮,装扮 · 夜纱 · 背饰,C,P0,夜纱 · 背饰 · 53.torso。旧披风轮廓与背饰名不符，按「归魂灯轮」重建实物与背架,—,局部复拍,不适用,达标,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H7-items.png 第6行第4列,H7-fit4.png · 混搭静帧,catalog · sculpts
+H7:5:4,旧提灯,装扮 · 夜纱 · 背饰,C,P0,夜纱 · 背饰 · 54.torso。旧披风轮廓与背饰名不符，按「旧提灯」重建实物与背架,—,局部复拍,不适用,达标,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H7-items.png 第6行第5列,H7-fit5.png · 混搭静帧,catalog · sculpts
+H7:5:5,虚空星环,装扮 · 夜纱 · 背饰,C,P0,夜纱 · 背饰 · 55.torso。旧披风轮廓与背饰名不符，按「虚空星环」重建实物与背架,—,局部复拍,不适用,达标,尚未验证,尚未验证,尚未验证,不适用,尚未验证,尚未验证,达标,H7-items.png 第6行第6列,H7-fit0.png · 混搭静帧,catalog · sculpts

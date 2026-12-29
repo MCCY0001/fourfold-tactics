@@ -3,7 +3,8 @@ extends RefCounted
 ## existing visual clock. No timers, gameplay events, or mutable pose caches.
 const HEROES = [0, 1, 2, 5]
 const SUBJECTS = [4, 32]
-const HEAD = [235.,217.,234.,0.,0.,221.]
+const HEAD = [235.,217.,234.,224.,222.,221.,222.,234.]
+const ARROW_REST = Vector3(0.,24.,12.)
 const STEP_SIZE = [122.,111.,125.,0.,0.,128.]
 const WATCH = [Vector2(.084,.212),Vector2(.096,.242),Vector2(.082,.217),Vector2.ZERO,Vector2.ZERO,Vector2(.056,.164)]
 const STANCE = .308
@@ -338,11 +339,11 @@ static func bow(f, aim, draw, after):
 	var release = smoothstep(0.,.38,after) if after >= 0. else 0.
 	var arch = maxf(draw, 1.-release) if after>=0. else draw
 	var distance = 62. + (41. if f.weapon == 35 else 36.) * arch
-	var offset = atan(9./distance)
-	var peak = Vector3(-40. if f.race==5 else -45.,HEAD[f.race]-39.,(78. if f.race==5 else 81.)+distance)
+	var offset = atan(ARROW_REST.z/distance)
+	var peak = Vector3(-40. if f.race==5 else -45.,HEAD[f.race]-39.-ARROW_REST.y,(78. if f.race==5 else 81.)+distance)
 	peak += Vector3(10.,-5.,-9.) * release
 	var target = Transform3D(Basis(Vector3.UP,-PI*.5+offset),peak)
-	var ready = Transform3D(Basis(Vector3.UP,-.558),Vector3(-2.,f.FRAME[f.race][1]+8.,133.))
+	var ready = Transform3D(Basis(Vector3.UP,-.558),Vector3(-2.,f.FRAME[f.race][1]+1.,133.))
 	return f.rest.interpolate_with(ready,aim).interpolate_with(target,arch*aim)
 
 
@@ -350,15 +351,18 @@ static func bow_string(f, a, b, draw, after, aim):
 	var stretch = 41. if f.weapon==35 else 36.
 	var release = smoothstep(0.,.38,after) if after>=0. else 0.
 	var arch = maxf(draw,1.-release) if after>=0. else draw
-	var hook = a * Vector3(-62.-stretch*arch,0.,0.)
+	var hook = a * Vector3(-62.-stretch*arch,ARROW_REST.y,0.)
 	var follow = sin(PI*clampf(after/.71,0.,1.))
 	var weight = smoothstep(.02,.43,aim) * (1.-smoothstep(.24,.78,after))
 	var recoil = Vector3(-37.,4.,-23.) * follow
 	if after >= 0.:
-		hook = Vector3(-49. if f.race==5 else -54.,HEAD[f.race]-39.,78.39 if f.race==5 else 81.39)
+		var distance = 62.+stretch
+		var depth = distance*(1.-cos(atan(ARROW_REST.z/distance)))
+		hook = Vector3(-40. if f.race==5 else -45.,HEAD[f.race]-39.,78. if f.race==5 else 81.)
+		hook += Vector3(-ARROW_REST.z,0.,depth)
 	var hand = Transform3D(Basis.from_euler(Vector3(-1.09,.35+.35*follow,.25)),hook+recoil)
 	var held = b.interpolate_with(hand,weight)
-	held.origin.z += 26.*sin(PI*weight)
+	held.origin.z += 46.*sin(PI*weight)
 	return held
 
 
@@ -527,7 +531,7 @@ static func gesture(f, u, spell, self_target, skill, release):
 	# different weapon or from the centre of a concealed actor's grid cell.
 	var socket = a * f.weapon_tip()
 	if archer:
-		socket = a * Vector3(0.,0.,9.)
+		socket = a * ARROW_REST
 	elif free:
 		socket = (a if sign_hand==1 else b) * Vector3(0.,-14.,5.)
 	elif f.weapon in f.TWIN:

@@ -381,7 +381,7 @@ static func animate(model, f, elapsed, tip_only = false):
 			angle = .22 * wind - .168 * cut
 			stride = .44 * cut
 			twist = .24 * cut
-	if figure != null and figure.study and style == "bow":
+	if figure != null and style == "bow":
 		# Shoulders turn under the head. Keep the shaft on the firing line
 		# even during the last frame before the string starts to recoil.
 		twist = 0.

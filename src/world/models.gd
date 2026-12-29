@@ -691,13 +691,18 @@ func thrown_prop(figure):
 # Use the very same authored load in flight as on the knots / launcher.
 # Flight tracks the tip of the arrow and the centre of the stone respectively.
 func payload(figure, rock):
-	var source = (figure.joints.stone if rock else figure.joints.ammo).get_child(0)
+	var mounted = figure.variant == 148
+	var socket = "stone" if rock else "riderAmmo" if mounted else "ammo"
+	var source = figure.joints[socket].get_child(0)
 	var holder = Node3D.new()
 	var part = released_mesh(source)
 	if rock:
 		# Siege flight applies the launcher scale to the holder in main.gd.
 		part.basis = Basis.IDENTITY * figure.SCALE
 		part.position = -(part.basis * Vector3(0.,264.5,-107.5))
+	elif mounted:
+		part.basis = Basis(Vector3.UP,PI) * figure.global_basis.z.length()
+		part.position = -(part.basis * Vector3(0,0,193))
 	else:
 		part.basis = Basis(Vector3.UP,PI*.5) * figure.global_basis.x.length()
 		part.position = -(part.basis * Vector3(114.,0.,0.))

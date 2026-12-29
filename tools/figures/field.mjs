@@ -44,9 +44,10 @@ export function lion(p,scale,angle=0){
 
 export function infantry(k,r,tools){
  const {head,body,arms,crown,ring,sphere,leaf,feather,brooch,spike,horn,tint,specs,scale}=tools
- const [a,w,h,y,f]=specs[r], [cloth,metal,edge,glove,coat]=livery[k]
+ const [a,w,h,y,f]=specs[r], [cloth,metal,edge,glove,coat]=k===58&&!tools.expanded?
+  ['312747','272238/m','9587af/m','31253b','211b31']:livery[k]
  const ranger=[5,55,58].includes(k),ferryman=k===87,grave=k===84
- const low=ferryman?30:grave?13:long.includes(k)?20:k===55||k===73?69:51
+ const low=ferryman?30:grave?13:long.includes(k)?20:k===55||k===73?69:k===5?32:51
  body(r,k)
  arms(r,k)
  if(k===4&&tools.study){
@@ -128,7 +129,7 @@ export function infantry(k,r,tools){
     for(let j=0;j<3;j++)pipe([[s*29,37-j*12,42],[s*48,18-j*14,34],[s*59,-5-j*12,12],[s*69,-40-j*8,-20]],[1,5,7,.3],tint(fabric,j%2?1.5:.77))
    }
    for(let j=0;j<3;j++)lathe([[-76+j*8,57,47],[-67+j*8,69,51],[-57+j*8,53,48]],tint(fabric,1+j*.14))
-  }else if(k===76){
+  }else if(k===76&&!tools.foxMuzzle){
    sphere([0,2,0],48,53,46,'e3dae5')
    for(let j=-4;j<=4;j++)pipe([[j*8,40,20],[j*11,27,-28],[j*12,9,-56],[j*12,-25,-87],[j*14,-42+abs(j)*4,-132],[j*16,-32,-161]],[8,13,15,12,9,.3],j%2?'cfbfd5':'fff3f3')
    for(const s of ss){
@@ -145,8 +146,8 @@ export function infantry(k,r,tools){
    }
    sphere([0,-25,75],6,3,3,'40202b')
    pipe([[0,31,48],[0,17,58],[0,9,61]],[1,4,1],red)
-  }else if(k===73){
-   const rust='cc5c20'
+  }else if(k===73||tools.foxMuzzle){
+   const rust=tools.foxMuzzle||'cc5c20'
    lathe([[-42,12,19,0,23],[-26,39,49,0,18],[-6,51,52,0,9],[23,48,44],[43,33,32],[52,9,8]],[bone,bone,rust,rust,rust],12)
    lathe([[-37,13,17,0,61],[-25,24,30,0,63],[-16,18,27,0,62],[1,9,12,0,56]],[bone,bone,rust],10)
    sphere([0,-21,91],8,6,6,black)
@@ -198,8 +199,25 @@ export function infantry(k,r,tools){
  const d=r===4?48:40
  lathe([[y+4,w+4,32],[y+21,w,36],[h-42,30,25],[h-32,23,23]],[metal,cloth,cloth])
  lathe([[82,w,36],[100,w+2,38],[y-9,a*.83,d],[y+8,a*.81,d],[y+21,w*.72,32]],[coat,metal,metal,tint(metal,1.25)])
- if(ranger||[30,42,47,66,67,73,76,84].includes(k))for(const s of ss){
-  const leather=[73,76,67].includes(k)?cloth:strap
+ if(ranger||[42,47,73,76,84].includes(k)){
+  // Quiver, tool sling, surcoat and kimono have different load paths.
+  if(ranger){
+   if(!tools.replaceBow)pipe([[-48,156,-46],[-44,164,6],[-28,147,39],[0,122,47],[32,96,29]],6,strap,7,Z,.48)
+   for(let j=0;j<(k===55?4:2);j++)leaf([32,152-j*6,33],[4+j*13,122-j*4,49],10,k===58?'796499/t':k===55?'678034/t':'44352a/l')
+  }else if(k===42){
+   for(const s of ss)pipe([[s*51,157,31],[s*29,140,44],[0,125,49]],[6,5,3],gilt)
+  }else if(k===47){
+   plaque([[-32,146],[32,146],[44,98],[-44,98]],46,6,'733b27/l',3)
+   for(const s of ss)pipe([[s*42,155,-11],[s*27,149,47],[s*24,127,52]],6,strap)
+  }else if(k===84){
+   for(let i=-2;i<=2;i++)rod([i*9,145,46],[i*8,126+Math.abs(i)*3,48],3,edge)
+  }else{
+   pipe([[36,159,19],[21,141,39],[0,129,46],[-27,103,35]],6,cloth,8,Z,.55)
+   pipe([[34,154,20],[20,136,41],[0,124,45],[-27,99,35]],2,edge)
+  }
+ }
+ if([30,66,67].includes(k))for(const s of ss){
+  const leather=k===67?cloth:strap
   pipe([[s*w,154,18],[s*w*.52,139,d+1],[0,122,d+3],[-s*w*.65,100,34]],[8,8,8,6],leather,7,Z,.46)
   block([s*w*.49,139,d+5],9,9,3,edge,1)
  }
@@ -237,11 +255,19 @@ export function infantry(k,r,tools){
    }
    for(let j=-1;j<=1;j++)sphere([j*16,4,36-abs(j)*5],3,3,3,edge)
   }
+  if(k===30){
+   for(let j=-2;j<=2;j++)feather([s*9,18,12*j],[s*(54-4*abs(j)),-29+5*abs(j),j*21],18,j%2?'a08c80':bone,Y)
+  }
+  if(k===66&&s<0&&!tools.expanded){
+   lathe([[-23,48,46],[-18,49,49],[6,49,48],[28,35,39],[39,20,24]],[silver,iron,'514556/m',rim],9)
+   for(let j=-1;j<=1;j++)spike([-29,7,21*j],[-59,47,36*j],12,steel)
+  }
   if(k===76){
    for(let j=0;j<3;j++){
     const v=[s*(11+j*7),-18,-8-j*5]
     pipe([v,[s*(21+j*6),-36,-37],[s*(32+j*8),-58,-56],[s*(32+j*12),-78,-95]],[10,16,18,8],j===1?'c22a25':'9e1a22',8,X,.48)
     leaf([s*(29+j*8),-55,-57],[s*(33+j*8),-71,-79],5,gilt,X)
+    if(!tools.expanded&&j===2)for(let i=-2;i<=2;i++)leaf([s*50,-41,-44],[s*(50+17*sin(.71*i)),-41-18*cos(.71*i),-49],4,gilt)
    }
   }
   if([8,30,67].includes(k))for(let j=-3;j<=3;j++){
@@ -322,8 +348,8 @@ export function infantry(k,r,tools){
   }
   for(let s of ss)block([s*31,121,-86],10,75,9,copper,2)
  }else{
-  const length=k===73?78:ferryman?137:grave?139:k===76?125:112
-  const width=k===73?34:a*(k===76?1.65:1.22)
+  const length=({5:81,55:57,58:129,73:78,76:125,42:86,46:138,87:137,84:139,67:131})[k]??112
+  const width=k===73?34:a*(k===76?1.65:k===55?.86:k===58?1.42:1.22)
   for(let j=0;j<8;j++){
    const grid=(i,t)=>{
     const u=i/4-1
@@ -368,6 +394,7 @@ function equipment(k,{sphere,leaf,ring,brooch,spike,tint}){
  }
  if([4,42,46,78].includes(k)){
   part('body.shield')
+  for(const s of ss)pipe([[s*15,0,5],[s*15,0,-14],[0,0,-14]],5,strap)
   const frost=k===78,tower=k===42,sunburst=k===46
   const h=frost?96:tower?87:71,w=frost?59:tower?51:48
   const outline=[[0,h],[w,h*.77],[w*.86,-h*.31],[w*.53,-h*.72],[0,-h],[-w*.53,-h*.72],[-w*.86,-h*.31],[-w,h*.77]]
@@ -408,6 +435,7 @@ function equipment(k,{sphere,leaf,ring,brooch,spike,tint}){
   if(!curved)brooch([0,33,10],10,heavy?'ff4712':'3277ce')
  }else if([5,55,58].includes(k)){
   const magic=k===58
+  rod([3,20,2],[3,20,16],2.2,copper,7)
   haft(-21,21)
   for(const s of ss){
    const limb=[[0,s*15,0],[11,s*55,0],[8,s*85,0],[-15,s*123,0],[-46,s*139,0],[-62,s*148,0]]
@@ -449,13 +477,13 @@ function equipment(k,{sphere,leaf,ring,brooch,spike,tint}){
    pipe([[0,y,0],[-21,y-7,1],[-34,y-16,-5]],[4,5,1],pale)
   }
   for(let j=0;j<9;j++){
-   const point=(i,h)=>[i*14,h+7*sin(.66*i),7*sin(.77*i)]
-   const rows=[100,104,179,183].map(y=>[point(j,y),point(j+1,y),add(point(j+1,y),[0,0,-3]),add(point(j,y),[0,0,-3])])
+   const point=(i,h)=>[i*17,h+9*sin(.66*i),7*sin(.77*i)]
+   const rows=[82,87,183,188].map(y=>[point(j,y),point(j+1,y),add(point(j+1,y),[0,0,-3]),add(point(j,y),[0,0,-3])])
    loft(rows,[gilt,j%3?'1642aa':'15388c',gilt])
   }
-  lion([49,146,7],2.2)
-  lion([49,146,-10],2.2,180)
-  for(const y of [105,154])pipe([[124,y,2],[151,y-4,11],[183,y+9,0]],[13,13,.1],navy,7,Z,.12)
+  lion([62,138,7],3.25)
+  lion([62,138,-10],3.25,180)
+  for(const y of [105,154])pipe([[151,y,2],[179,y-4,11],[202,y+9,0]],[13,13,.1],navy,7,Z,.12)
  }else if(k===47){
   haft(-49,99,9)
   block([0,95,0],90,46,41,steel,5)

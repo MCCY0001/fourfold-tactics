@@ -212,7 +212,7 @@ func dress(u, equipped_id = null):
 		attach("upper" + s, parts["body.upper"])
 		attach("lower" + s, parts["body.lower"])
 		var open = s == "-1" and race == 7 and weapon == 40
-		var grasp = weapon >= 0 and (s == "1" or weapon in HEAVY or weapon in TWIN or weapon in [20, 107] or joints.has("tool") or (study and joints.has("shield")))
+		var grasp = weapon >= 0 and (s == "1" or variant == 89 or weapon in HEAVY or weapon in TWIN or weapon in [20, 107] or joints.has("tool") or (study and joints.has("shield")))
 		relaxed[int(s)] = not (grasp or open or joints.has("shield") or rig_id == 66)
 		var hand = "relaxed" if relaxed[int(s)] else "closed"
 		if open:
@@ -401,6 +401,14 @@ func bind_pose():
 		left_basis = Basis.IDENTITY
 	rest = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, roll) * Basis(Vector3.RIGHT, tilt), right)
 	free = Transform3D(left_basis, left)
+	if variant in [89,125,133,138,163]:
+		rest.origin = Vector3(span+13.,shoulder-19.,65.)
+		rest.basis = Basis.from_euler(Vector3(.37 if variant==133 else .18,-.08,-.12))
+	if variant == 89:
+		rest = Transform3D(Basis(Vector3.UP,-.96) * Basis(Vector3.RIGHT,1.24),Vector3(49.,104.,55.))
+	if variant == 145:
+		rest.origin = Vector3(106,122,103)
+		rest.basis = Basis.IDENTITY
 	if variant == 107:
 		rest.origin.x = 23.
 		free = rest.translated_local(Vector3(-27.,-4.,39.))
@@ -432,12 +440,12 @@ func arm(side, palm):
 	var shoulder = Vector3(frame[0] * side, frame[1], 0) + shoulder_shift
 	var loose = relaxed[side]
 	var wrist = palm * (Vector3(0, 10, 0) if loose else Vector3(-5 * side, -5, -14))
-	if study:
+	if study or weapon in BOW:
 		shoulder = Character.shoulder(self, side, wrist)
 	var ray = wrist - shoulder
 	var dir = ray.normalized()
 	var pole = Vector3(.092 * side, -.1, -1.) if loose else Vector3(.65 * side, -1., -.31)
-	if study:
+	if study or weapon in BOW:
 		pole = Character.elbow_pole(self, side, loose, dir)
 	var bend = (pole - dir * dir.dot(pole)).normalized()
 	var d = maxf(1., ray.length())
@@ -508,7 +516,7 @@ func head_pose(nod = 0., yaw = 0., tilt = 0., focus = 0.):
 
 
 func breathe(offset):
-	if study:
+	if study or weapon in BOW:
 		Character.torso(self, offset, 0.)
 		return
 	shoulder_shift = offset
@@ -869,7 +877,9 @@ func set_hands(a, b, draw = 0., after = -1., aim = 0.):
 			arm(-1, b)
 			return Vector3.ZERO
 		joints.grip.transform = a
-	if weapon in HEAVY:
+	if variant == 89:
+		b = a.translated_local(Vector3.UP * 108.)
+	elif weapon in HEAVY:
 		b = a.translated_local(Vector3.DOWN * support)
 	elif weapon in TWIN:
 		joints.second.transform = b
@@ -887,35 +897,26 @@ func set_hands(a, b, draw = 0., after = -1., aim = 0.):
 		var crossbow = weapon == 20
 		var snap = sin(maxf(0., after) * PI * 4.) * exp(-after * 6.)
 		var pull = (41. if weapon==35 else 36.)*draw
-		var nock = Vector3(0,14,-42+68*snap) if crossbow else Vector3(-62-pull+15*snap,0,0)
+		var nock = Vector3(0,14,-42+68*snap) if crossbow else Vector3(-62-pull+15*snap,Character.ARROW_REST.y,0)
 		for s in [-1, 1]:
 			var tip = Vector3(88.8 * s, 14, 62) if crossbow else Vector3(-62, 148 * s, 0)
 			link("string" + str(s), a * tip, a * nock, 1.)
-		if not crossbow:
-			var hook = a * Vector3(-62-pull,0,0)
-			# Off hand follows the nock until release, then pulls back as
-			# the string snaps forward independently.
-			var loose = smoothstep(0.,.19,after)*(1.-smoothstep(.19,.7,after)) if after>=0. else 0.
-			if study:
-				b = Character.bow_string(self,a,b,draw,after,aim)
-			else:
-				b.origin = b.origin.lerp(hook,smoothstep(0.,.36,aim))+Vector3(-9.,7.,-42.)*loose
-				b.basis = b.basis.slerp(a.basis * Basis(Vector3.RIGHT, -1.51), aim)
+		if not crossbow and race >= 0:
+			b = Character.bow_string(self,a,b,draw,after,aim)
 		var shaft = a.translated_local(nock)
-		if not crossbow and after<0.:
-			var seat = smoothstep(.04,.32,aim)
-			shaft.origin += a.basis*Vector3(-12.,29.,18.)*(1.-seat)
 		if crossbow:
 			shaft.basis *= Basis(Vector3.UP, -PI * .5)
-		if study and not crossbow:
-			# Pass through the nock and the rest on the side of the bow.
-			shaft.basis *= Basis(Vector3.UP, -atan(9./(62.+pull)))
-			shaft.origin += shaft.basis.x * 63.
-		else:
 			shaft.origin += shaft.basis.x * 63. + shaft.basis.z * 9.
+		else:
+			# The hand brings the nock to the string. Keep the shaft above
+			# the knuckles and rotate it through the side rest during draw.
+			if after < 0. and aim > 0.:
+				shaft.origin = b.origin
+			shaft.basis *= Basis(Vector3.UP, -atan(Character.ARROW_REST.z/(62.+pull)))
+			shaft.origin += shaft.basis.x * 63.
 		joints.ammo.transform = shaft
-		joints.ammo.visible = variant not in BOW_SUBSTITUTES and (crossbow or aim > .045) and after < 0.
-		release = shaft * Vector3(114 if study and not crossbow else 102, 0, 0)
+		joints.ammo.visible = variant not in BOW_SUBSTITUTES and (crossbow or aim > .26) and after < 0.
+		release = shaft * Vector3(102 if crossbow else 114, 0, 0)
 	if race >= 0:
 		arm(1, a)
 		arm(-1, b)
@@ -929,6 +930,11 @@ func weapon_tip():
 		if weapon == 33: return Vector3.UP * 202.
 		if weapon == 34: return Vector3(76.,104.,0.)
 	match variant:
+		89: return Vector3.UP * 220.
+		125: return Vector3.UP * 167.
+		133: return Vector3.UP * 222.
+		138: return Vector3.UP * 249.
+		163: return Vector3.UP * 252.
 		93: return Vector3.UP * 193.
 		145: return Vector3(0.,48.,18.)
 		146: return Vector3(0.,12.,123.)
@@ -942,9 +948,10 @@ func weapon_tip():
 		67: return Vector3(51, 96, 0)
 		84: return Vector3.DOWN * 159.
 	match weapon:
-		18, 36: return Vector3(101, 103, 0)
+		18: return Vector3(101, 103, 0)
+		36: return Vector3(11,235,0)
 		17: return Vector3.UP * 214.
-		39: return Vector3.UP * 178.
+		39: return Vector3.UP * 218.
 		3, 37: return Vector3(68, 137, 0)
 		19, 34: return Vector3(57, 124, 0)
 		2, 38: return Vector3(-22, 159, 0)
@@ -1078,20 +1085,35 @@ func pole_motion(wind, cut, follow):
 
 # Mounted archer. Endpoints live in rider space, independent of the horse's yaw.
 func rider_draw(face, draw, after):
-	var grip = Vector3(-63.,209.,39.).lerp(Vector3(-32.,239.,100.),face)
-	var bow = Transform3D(Basis(Vector3.UP, .19 * (1.-face)), grip)
+	# Solve in the saddle's frame even while galloping. The bow passes
+	# outside the horse's ear and the string hand stays on the near cheek.
+	var saddle = joints.carry.transform
+	var grip = Vector3(-85.,210.,39.).lerp(Vector3(-73.,232.,111.),face)
+	var bow = saddle * Transform3D(Basis(Vector3.UP,.31*(1.-face)),grip)
 	joints.grip.transform = bow
-	var snap = sin(maxf(0.,after) * PI * 4.) * exp(-maxf(0.,after) * 7.)
-	var nock = bow * Vector3(0.,0.,-61. - 43. * draw + 16. * snap)
+	var snap = sin(maxf(0.,after)*PI*4.) * exp(-maxf(0.,after)*7.)
+	var nock = bow * Vector3(0.,18.,-61.-43.*draw+16.*snap)
+	var hook = nock
+	if after>=0.:
+		hook = saddle * Vector3(-73.,250.,7.)
+		hook += saddle.basis * Vector3(14.,4.,-34.)*sin(PI*clampf(after/.72,0.,1.))
+	var pull = smoothstep(.02,.52,face)*(1.-smoothstep(.28,.88,after))
 	for s in [-1,1]:
-		var socket = Vector3(32.*s,224,2)
-		var palm = grip if s < 0 else Vector3(63,209,39).lerp(nock if after < 0. else Vector3(23.,239.,-14.),face)
-		link("riderArm"+str(s),socket,palm,1.)
-		joints["riderHand"+str(s)].position = palm
+		var socket = saddle * Vector3(32.*s,224,2)
+		var palm = bow.origin if s<0 else (saddle*Vector3(57,199,38)).lerp(hook,pull)
+		if s>0:
+			palm += saddle.basis.z*42.*sin(PI*pull)
+		var midpoint = (socket+palm)*.5
+		var pole = saddle.basis*Vector3(s*.5,-.75 if s<0 else .1,-.8)
+		var bend = pole.slide(socket.direction_to(palm)).normalized()
+		var elbow = midpoint+bend*sqrt(maxf(16.,58.*58.-midpoint.distance_squared_to(palm)))
+		link("riderArm"+str(s),socket,elbow,1.)
+		link("riderCuff"+str(s),elbow,palm,1.)
+		joints["riderHand"+str(s)].transform = Transform3D(bow.basis,palm)
 		link("riderCord"+str(s),bow * Vector3(0.,107.*s,-46.),nock,1.)
 	joints.riderAmmo.transform = Transform3D(bow.basis,nock)
-	joints.riderAmmo.visible = after < 0.
-	return to_global(nock + bow.basis.z * 93.) if is_inside_tree() else Vector3.ZERO
+	joints.riderAmmo.visible = after < 0. and face>=.52
+	return to_global(nock + bow.basis.z * 193.) if is_inside_tree() else Vector3.ZERO
 
 
 # Move the actual prop from a hand socket to its flight path. The return
@@ -1153,8 +1175,15 @@ func action(rot, wrist, wind, cut, settle, draw, after, face, sample, reverse = 
 		var socket = Vector3(-63, 209, 39)
 		var lance = Basis(Vector3.RIGHT, -.32 * wind + .39 * cut)
 		var swing = Transform3D(lance, socket - lance * socket)
-		if sample:
-			return to_global(swing * Vector3(-63, 287, 236))
+		if variant == 135:
+			var knot = Vector3(-69,261,56)
+			var drag = Basis(Vector3.RIGHT,.21*wind - .24*cut + .27*settle)
+			var loop = swing * Transform3D(drag,knot - drag*knot)
+			if sample:
+				return to_global(loop * Vector3(-122,292,210))
+			joints.loop.transform = loop
+		elif sample:
+			return to_global(swing * Vector3(-63,287,236))
 		joints.grip.transform = swing
 		return Vector3.ZERO
 	if race < 0:
@@ -1211,10 +1240,7 @@ func action(rot, wrist, wind, cut, settle, draw, after, face, sample, reverse = 
 		a.basis = Basis(Vector3.RIGHT, -1.64 * wind - .43 * cut) * rest.basis
 		b.origin.z -= 13. * cut
 	elif weapon in BOW:
-		var extension = smoothstep(.0, .82, draw)
-		a.basis = rest.basis.slerp(Basis(Vector3.UP, -PI * .5), face)
-		a.origin = rest.origin.lerp(Vector3(19, 165, 103 + 15 * extension), face)
-		a.origin += Vector3(0., 6. * settle, -8. * settle)
+		a = Character.bow(self,face,draw,after)
 	elif study and weapon == 20:
 		a = Character.crossbow(self,face,wind,settle)
 	elif weapon == 20:
@@ -1265,7 +1291,30 @@ func action(rot, wrist, wind, cut, settle, draw, after, face, sample, reverse = 
 			b.origin += Vector3(12, 28, 25) * wind + Vector3(-14, 9, -31) * cut
 	else:
 		b.origin += Vector3(-5, 17, -19) * cut
-	if study and weapon in [0,33]:
+	if variant in [134,141]:
+		var active = clampf(wind+cut,0.,1.)
+		if variant == 134:
+			# Raise the mouthpiece to the near tusk before sounding the horn.
+			var raised = Basis(Vector3.UP,-.62) * Basis(Vector3.RIGHT,.87)
+			var mouth = Vector3(27.,Character.HEAD[4]-16.,73.)
+			a = rest.interpolate_with(Transform3D(raised,mouth+raised.y*30.),active)
+		else:
+			a = rest.interpolate_with(Transform3D(Basis(Vector3.RIGHT,-.18),Vector3(75.,164.,114.)),active)
+			b = free.translated(Vector3(12.,19.,26.)*active)
+	elif variant in [89,125,133,138,163]:
+		# Keep the spear outside the shield rim. Set, drive and settle
+		# using the existing lance timing, including interrupted recovery.
+		var active = clampf(wind+cut,0.,1.)
+		var h = FRAME[race][1]
+		var x = FRAME[race][0]+12.
+		var load_pose = Transform3D(Basis(Vector3.RIGHT,1.28),Vector3(x,h-29.,27.))
+		var thrust = Transform3D(Basis(Vector3.RIGHT,1.61),Vector3(x-19.,h-7.,115.))
+		if variant == 89:
+			load_pose = Transform3D(Basis(Vector3.UP,-.92)*Basis(Vector3.RIGHT,1.19),Vector3(61.,96.,40.))
+			thrust = Transform3D(Basis(Vector3.UP,-.59)*Basis(Vector3.RIGHT,1.52),Vector3(18.,129.,89.))
+		a = rest.interpolate_with(load_pose.interpolate_with(thrust,cut/maxf(.001,active)),active)
+		b = free.translated(Vector3(-4.,13.,16.)*wind + Vector3(-8.,6.,-14.)*cut)
+	elif study and weapon in [0,33]:
 		var active = clampf(wind+cut,0.,1.)
 		var arc = cut/maxf(.001,active)
 		var shoulder = FRAME[race]
@@ -1282,23 +1331,21 @@ func action(rot, wrist, wind, cut, settle, draw, after, face, sample, reverse = 
 		if rig_id==4:
 			b.origin += Vector3(4,17,12)*wind + Vector3(-12,7,-22)*cut
 			b.basis = Basis(Vector3.UP,-.29*wind-.37*cut)*free.basis
-	elif study and weapon in BOW:
-		a = Character.bow(self,face,draw,after)
 	elif study and weapon in TWIN:
 		var blades = Character.blades(self,wind,cut,follow,reverse)
 		a = blades[0]
 		b = blades[1]
 	elif study and weapon==-1:
 		a.origin += Vector3(21.*wind,0.,32.*cut+8.*wind)
-	if relaxed[-1] and weapon >= 0 and not (study and weapon in BOW):
+	if relaxed[-1] and weapon >= 0 and weapon not in BOW:
 		b = swing_hand(-1, .59 * wind - .68 * cut, .45 * wind - .74 * cut, 18. * wind + 13. * cut + 5. * settle)
 	if sample:
 		return to_global((b if reverse and study and weapon in TWIN else a) * weapon_tip())
 	hitting = true
-	if not wincing and study:
+	if not wincing and (study or weapon in BOW):
 		Character.attack(self,wind,cut,follow,face,draw,after,reverse)
 	elif not wincing:
-		var drive = weapon in [19, 34, 46, 3, 37] or weapon in POLES
+		var drive = weapon in [19, 34, 46, 3, 37] or weapon in POLES or variant in [89,125,133,138,163]
 		var lift = (11. if drive else 2.) * wind
 		var weight = Vector3(0, lift - (9. if drive else 1.6) * cut, (12. if drive else 2.4) * cut)
 		if weapon in POLES:
@@ -1316,7 +1363,7 @@ func action(rot, wrist, wind, cut, settle, draw, after, face, sample, reverse = 
 			track = .45 * wind + .36 * cut
 		head_pose(.063 * wind + pitch * cut, track, (.07 if race == 5 else .025) * wind)
 	curl_fingers(1, face)
-	curl_fingers(-1, draw * (.58 if study else 1.) if weapon in BOW else .54 * face)
+	curl_fingers(-1, (.24 * smoothstep(.16,.43,face) + .34 * draw) * (1.-smoothstep(0.,.17,after)) if weapon in BOW else .54 * face)
 	var arrow = set_hands(a, b, draw, after, face)
 	return to_global(arrow) if weapon in BOW or weapon == 20 else Vector3.ZERO
 
@@ -1387,7 +1434,7 @@ func recover():
 		joints.arm.transform = Transform3D.IDENTITY
 	if race < 0 and variant != 148:
 		for label in joints:
-			if label in ["grip", "hand-1", "piston-1", "skull"] or label.begins_with("wing"):
+			if label in ["grip", "loop", "hand-1", "piston-1", "skull"] or label.begins_with("wing"):
 				joints[label].transform = Transform3D.IDENTITY
 	hitting = false
 	idle(0., false)
@@ -1484,7 +1531,12 @@ func turn(label, axis, angle, stretch):
 	if label=="arm" and joints.has("haul"):
 		haul(xf)
 	if label == "carry" and rig_id == 6 and joints.has("grip"):
-		joints.grip.transform = xf
+		if variant==148:
+			rider_draw(0.,0.,-1.)
+		else:
+			joints.grip.transform = xf
+			if variant == 135:
+				joints.loop.transform = xf
 
 
 func haul(arm):

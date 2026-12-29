@@ -188,8 +188,8 @@ func run():
 			if real_id in [93, 145, 146, 150]:
 				expect(not f.joints.has("ammo") and not f.joints.has("string1") and f.weapon == real_id, "no inherited bow parts")
 				if real_id == 93: expect(f.joints.has("spares"), "spare javelins")
-			expect(f.joints.has("shield") == (k in [4, 42, 46, 78]), "shield")
-			expect(f.joints.has("tool") == (k in [47, 84] and real_id != 107), "nail or lantern")
+			expect(f.joints.has("shield") == (real_id in [4,42,46,78,137,138,139,140,163]), "shield")
+			expect(f.joints.has("tool") == (real_id == 141 or (k in [47,84] and real_id != 107)), "tool, lantern or order scroll")
 			expect(f.joints.has("tail") == (k == 73), "fox tail")
 			expect(f.joints.has("second") == (k in [67, 76]), "paired weapons")
 			expect(f.joints.has("skiff") == (real_id in [87,120]), "ferryman")

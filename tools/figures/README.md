@@ -63,11 +63,44 @@ godot --headless -s tools/figures/study.gd -- build/study/cards catalogue ../bef
 
 最后一条命令要求两个版本各有一套 `audit00.png` 至 `audit20.png`。它按士兵、建筑、武器、法术的图册顺序从实拍图取出原画、旧模型和当前模型，每三列为一组，另存各格供逐张查阅。上例假设旧工程位于 `../before`。命令中的目录也可换为绝对路径。
 
+## 第二轮局部烘焙和逐项证据
+
+按资源名选择时，生成器和打包器使用相同列表。扩展兵种复用母版几何，改动共用函数时还要重烘受影响的派生件。例子只生成两位英雄、一名射手和两组武器。选取范围不改变战斗用资源的路径。
+
+```powershell
+node tools/figures/roster.mjs --only=h2,h5,v148,weapons,rack
+godot --headless -s tools/figures/pack.gd -- h2 h5 v148 weapons rack
+godot --headless -s tools/figures/catalog.gd
+godot --headless -s tools/figures/catalog.gd -- --check
+godot --headless -s tests/figure_study.gd -- --clearance
+```
+
+使用 71058dd 和本轮工作树分别运行。把下文的目录替换成同一绝对路径根下的 before 与 after。两版必须共用此次的 sheet.gd、study.gd 和 inspection.gd 副本，确保同一画幅完整收进高塔和翼尖。inspection.gd 的路径以工程根目录为准，它继承工程内 study.gd 的公共取景方法。实战录像末尾使用当前战役的残局回归解法，两版战役数据和解法必须相符。每版还要用上文的 audit、plates、boards、lineup、seams、battle 命令，把 audit*.png 和录像放到对应的取证目录。
+
+```powershell
+godot --resolution 1600x900 --fixed-fps 30 --audio-driver Dummy -s tools/figures/inspection.gd -- build/review/after
+godot --resolution 1600x900 --fixed-fps 30 --write-movie build/review/after/field.avi -s tools/figures/inspection.gd -- reel
+godot --resolution 1600x900 --fixed-fps 30 --audio-driver Dummy -s tests/readability.gd -- build/review/after
+godot --resolution 1600x900 --disable-vsync -s tests/frame_probe.gd -- build/review/after/probe.json
+```
+
+以下命令在两版都拍完后从新版工程根目录运行。FFmpeg 只做等速转码。Python 3 仅负责将人工审查记录和文件链接写入本地网页。打开 index.html 时保留同级 before、after、compare 三个子目录。
+
+```powershell
+foreach ($phase in 'before','after') {
+  foreach ($reel in 'battle','field') {
+    ffmpeg -i "build/review/$phase/$reel.avi" -c:v libx264 -crf 17 -pix_fmt yuv420p -c:a aac -movflags +faststart "build/review/$phase/$reel.mp4"
+  }
+}
+godot --headless -s tools/figures/study.gd -- build/review/compare catalogue build/review/before build/review/after
+python tools/figures/gallery.py build/review
+```
+
 ## 修改模型
 
 - `tools/leon_preview/sculpt.mjs` 提供几何基元、狮心剑、部分人族护甲以及环境遮蔽计算。旧的独立莱昂样机保留初稿，仅供对照。
 - `tools/figures/roster.mjs` 负责八族造型、六部位各六件装扮、兵种与武器。局部坐标为 +Y 朝上、+Z 朝前。双手武器共用一根轴，握持点为武器局部原点，柄沿 Y 轴。
-- `tools/figures/field.mjs` 负责 18 个步兵角色的服装、头部和专属道具。骑士、狮鹫、赤铜机甲、蝠群、霜暴巨龙和额外召唤的幻魂由 `roster.mjs` 的 `special` 生成。盾兵和投石车的样板细节由 `atelier.mjs` 生成。卡面优先使用 `Cards.TALE_ART`，其余以 `Cards.FOLIO` 中的实际位置为准，`sheet.gd -- compare` 会按图鉴顺序输出三页原画与战场模型对照图。
+- `tools/figures/field.mjs` 负责 18 个步兵角色的服装、头部和专属道具。骑士、狮鹫、赤铜机甲、蝠群、霜暴巨龙和额外召唤的幻魂由 `roster.mjs` 的 `special` 生成。盾兵和投石车的样板细节由 `atelier.mjs` 生成。卡面优先使用 `Cards.TALE_ART`，其余以 `Cards.FOLIO` 中的实际位置为准，`sheet.gd -- compare` 会按图鉴顺序每页输出八组原画与战场模型对照图。
 - `roster.mjs` 的 `windShape` 生成布料、辫梢、兽尾和其他可动部件的两端形态。运行时 `sculpt.gd` 的 `flow` 按步幅混合，`run_grip` 根据武器调整手腕姿势。修改专属武器时同步检查 `TROOPS`、`bind_pose` 和 `weapon_motion.gd` 的攻击动作。
 - `catalog.gd -- --check` 同时遍历棋子近景和棋盘两档网格，检查每个三角面的三个材质编号相同、遮蔽量落在 0 到 1 之间。入场光球使用独立着色器。面部检查要在开启多重采样时放大看脸颊、眉心与下巴。
 - 换材质时在分界处拆开顶点。`sculpt.gdshader` 在顶点阶段从 `UV2.y` 拆出材质编号。三个相同编号插值后，片元用 `floor(material_id + 0.5)` 还原。若直接从插值后的遮蔽通道取整，面部边缘可能出现异色。Android 模拟器的密集场景中，`flat` 插值限定符有明显的帧时间开销。改动这段时要在同一批棋子上交替测试，并核对脸颊、金属镶边和阵营颜色。
