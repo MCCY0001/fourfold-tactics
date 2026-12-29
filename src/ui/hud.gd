@@ -886,11 +886,14 @@ func draw_preview():
 		center.x = clampf(point.x + (298 if point.x < 800 else -298),244,1356)
 	var zoom = 1. if m.touch.active >= 0 or not pinned.is_empty() or m.profile.reduced_motion else lerpf(.91,1.,smoothstep(0.,.105,m.tick-preview_since))
 	var text_size = 21
-	var face_width = 276.
-	var text_width = face_width-8.
-	var height = 454. if description.is_empty() else 459.+minf(130.,rules.lines(description,text_width,text_size).size()*(text_size+5))
-	if hero: height=492.
-	var panel = Rect2(-184,-height*.5,368,height)
+	var face = Rect2(-138,rules.FRAME_PAD,276,368)
+	var body = rules.caption_rect(description,face,49.,130.,text_size)
+	var height = 454. if description.is_empty() else body.end.y+25.
+	var width = face.size.x+2.*rules.FRAME_PAD
+	if hero:
+		height = 492.
+		width = 368.
+	var panel = Rect2(-width*.5,-height*.5,width,height)
 	var layout = {}
 	var notes = {}
 	if hovering_unit:
@@ -904,16 +907,17 @@ func draw_preview():
 		hero_card(u,panel,tint)
 	else:
 		box(panel,INK,tint)
-		var face = Rect2(-face_width*.5,panel.position.y+17,face_width,368)
+		face.position.y += panel.position.y
+		body.position.y += panel.position.y
 		full_card(k,face,true,1.,true,u)
 		var y = face.end.y+38
 		if u:
-			mid(caption,-176,y,192,19 if hovering_unit else 17,tint)
-			mid(life_text(u),16,y,160,text_size,life_color(u))
+			ThemeKit.label(self,caption,face.position.x,y,145,19 if hovering_unit else 17,tint,true)
+			ThemeKit.label(self,life_text(u),9,y,129,text_size,life_color(u),true,true)
 		elif caption != "":
-			mid(caption,-176,y,352,18,tint)
+			mid(caption,face.position.x,y,face.size.x,18,tint)
 		if not description.is_empty():
-			rules.draw(self,description,Rect2(-text_width*.5,y+11,text_width,panel.end.y-y-24),text_size,false,true)
+			rules.draw(self,description,body,text_size,false,true)
 	var explain = terms and m.tick - preview_since >= rules.DELAY
 	if hovering_unit:
 		transform_card(Vector2.ZERO,0,Vector2.ONE*zoom)
@@ -1194,9 +1198,7 @@ func hand(live = 0):
 		if can:
 			var ink = ThemeKit.GOLD if m.chosen == i else ThemeKit.TEAL
 			ThemeKit.edge(self,r.grow(2),ink,15.,2.7)
-			if m.chosen == i:
-				ThemeKit.check_seal(self,r.position+Vector2(r.size.x-14,15),12.)
-			else:
+			if m.chosen != i:
 				draw_line(Vector2(r.position.x+19,r.end.y+1),r.end+Vector2(-19,1),ink,3.,true)
 
 
@@ -1231,19 +1233,22 @@ func drag_face():
 	transform_card()
 
 
+const SELECTION_TEXT_WIDTH = 268.
+const SELECTION_WIDTH = SELECTION_TEXT_WIDTH + 2.*InterfaceRules.FRAME_PAD
+
+
 func selection_panel(k):
 	if k == D.CRYSTAL: return Rect2()
-	var lines = 0 if m.dragging else rules.lines(D.mechanic(k),294,18).size()
+	var lines = 0 if m.dragging else rules.lines(D.mechanic(k),SELECTION_TEXT_WIDTH,18).size()
 	var height = (66. if m.anchor >= 0 else 104.) + lines*23.
 	if m.guide.card_lesson(m,k) != "":
 		height += 61.
-	return Rect2(1245,177,334,height)
+	return Rect2(1580-SELECTION_WIDTH,177,SELECTION_WIDTH,height)
 
 
 func details():
 	var pos = m.action_cell(mouse) if not m.handheld or m.dragging else -1
 	var index = m.chosen
-	var x = 1248
 	if index >= 0:
 		var k = g.players[0].hand[index]
 		if k == D.CRYSTAL: return
@@ -1254,31 +1259,33 @@ func details():
 			color = RED
 			label = "松手取消"
 		ThemeKit.panel(self,rect,color)
-		ThemeKit.label(self,C[k].n,1265,215,242,20,MUTED)
-		cost_badge(C[k].c,Vector2(1543,206),16.)
+		var x = rect.position.x+rules.FRAME_PAD
+		ThemeKit.label(self,C[k].n,x+34,215,SELECTION_TEXT_WIDTH-68,20,MUTED,true)
+		cost_badge(C[k].c,Vector2(rect.end.x-34,206),16.)
 		if m.anchor < 0:
-			ThemeKit.label(self,label,1265,256,294,24,color,false,true)
+			ThemeKit.label(self,label,x,256,SELECTION_TEXT_WIDTH,24,color,true,true)
 		if not m.dragging:
 			var lesson = m.guide.card_lesson(m,k)
 			var y = 232 if m.anchor >= 0 else 270
 			if lesson != "":
-				rules.draw(self,lesson,Rect2(1265,y,294,54),20)
+				rules.draw(self,lesson,Rect2(x,y,SELECTION_TEXT_WIDTH,54),20,false,true)
 				y += 61
 			if not D.mechanic(k).is_empty():
-				rules.draw(self,D.mechanic(k),Rect2(1265,y,294,rect.end.y-y),18,m.can_inspect())
+				rules.draw(self,D.mechanic(k),Rect2(x,y,SELECTION_TEXT_WIDTH,rect.end.y-y-10),18,m.can_inspect(),true)
 		return
 	if pos in g.traps and not g.units.has(pos):
 		var trap = g.traps[pos]
-		box(Rect2(x, 211, 332, 92), INK)
+		var rect = Rect2(1580-SELECTION_WIDTH,211,SELECTION_WIDTH,92)
+		box(rect, INK)
 		mid(
 			("我方" if trap.s == 0 else "敌方") + " · " + C[trap.k].n,
-			x,
+			rect.position.x,
 			247,
-			332,
+			rect.size.x,
 			22,
 			BLUE if trap.s == 0 else RED
 		)
-		rules.draw(self, C[trap.k].desc, Rect2(x + 13, 253, 305, 44), 15)
+		rules.draw(self,C[trap.k].desc,Rect2(rect.position.x+rules.FRAME_PAD,253,SELECTION_TEXT_WIDTH,44),15,false,true)
 		return
 
 
@@ -2060,7 +2067,6 @@ func gallery():
 		rules.ready([],m.tick)
 		gallery_filter.empty_state(self,Rect2(48,241,1502,546))
 		return
-	ThemeKit.label(self,"共 %d 张" % cards.size(),54,862,275,21,ThemeKit.SUB)
 	if m.entry not in view:
 		m.entry = view[0]
 	var active = m.entry
@@ -2075,15 +2081,18 @@ func gallery():
 		if k == m.entry:
 			ThemeKit.edge(self,r.grow(4),ThemeKit.TEAL,22.,3.)
 	ThemeKit.pager(self,Rect2(425,827,258,54),int(gallery_start/18),ceili(cards.size()/18.),"pgprev","pgnext")
-	ThemeKit.panel(self,Rect2(1105,105,449,765),ThemeKit.LINE)
-	buttons["artwork"] = Rect2(1175,143,309,418)
+	var face = Rect2(1175,143,309,418)
+	ThemeKit.panel(self,face.grow_individual(30,38,30,309),ThemeKit.LINE)
+	buttons["artwork"] = face
 	full_card(active,buttons.artwork,false,1.,true)
 	var kind = D.unit_type(active)
 	if kind.is_empty():
 		kind = D.CATEGORIES[D.category(active)]
-	ThemeKit.label(self,kind,1105,599,449,20,ThemeKit.ARMOR,true,true)
-	rules.draw(self,D.full_rule(active),Rect2(1134,621,390,145),20,gallery_filter.menu == "")
-	ThemeKit.button(self,"card_tale",Rect2(1127,785,404,60),"牌中往事",ThemeKit.Role.NORMAL,false,true,20)
+	ThemeKit.label(self,kind,face.position.x,599,face.size.x,20,ThemeKit.ARMOR,true,true)
+	var text = D.full_rule(active)
+	var body = rules.caption_rect(text,face,60.,145.,20)
+	rules.draw(self,text,body,20,gallery_filter.menu == "",true)
+	ThemeKit.button(self,"card_tale",Rect2(face.position.x,785,face.size.x,60),"牌中往事",ThemeKit.Role.NORMAL,false,true,20)
 
 
 func weather(t, biome):

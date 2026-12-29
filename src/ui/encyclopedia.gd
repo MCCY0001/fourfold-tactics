@@ -335,7 +335,7 @@ func dictionary(h):
 	h.rules.draw(h,meaning(term),Rect2(722,253,785,102),26)
 	Kit.label(h,EXAMPLES[term],722,391,785,22,Kit.ARMOR)
 	var total = examples().size()
-	Kit.label(h,"相关卡牌  ·  %d" % total if total else "没有符合数值的例牌",722,451,462,24,Kit.GOLD,false,true)
+	Kit.label(h,"相关卡牌" if total else "没有符合数值的例牌",722,451,462,24,Kit.GOLD,false,true)
 	Kit.pager(h,Rect2(1240,413,270,52),int(offset/PAGE_SIZE),ceili(float(total)/PAGE_SIZE),"prev_examples","next_examples")
 	var cards = visible_examples()
 	for i in cards.size():

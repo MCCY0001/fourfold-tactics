@@ -1,8 +1,8 @@
 extends RefCounted
 
 const D = preload("res://data/cards.gd")
-const PANEL = Rect2(1248, 151, 332, 435)
-const FACE = Rect2(1306, 199, 216, 288)
+const Rules = preload("res://src/ui/card_rules.gd")
+const FACE = Rect2(1580-216-Rules.FRAME_PAD, 199, 216, 288)
 const MOVE = Color("ffcd61")
 const ATTACK = Color("ff6254")
 const TARGET = Color("66e3ff")
@@ -224,12 +224,15 @@ func show_card(h, k, docked=false):
 	var pose = card_pose(age,h.m.profile.reduced_motion)
 	h.transform_card(pose.origin,0.,pose.get_scale())
 	var text = D.mechanic(k)
-	var panel = FACE.grow(12.) if text.is_empty() else Rect2(1248,185,332,399)
+	var panel = FACE.grow(Rules.FRAME_PAD)
+	var caption = h.rules.caption_rect(text,FACE,14.,115.,18)
+	if not text.is_empty():
+		panel.end.y = caption.end.y+Rules.FRAME_PAD
 	h.draw_texture_rect(h.shadow_map,panel.grow(32),false,Color("030816dd"))
 	h.ThemeKit.panel(h,panel,h.frame_color(k))
 	h.full_card(k, FACE, true)
 	if not text.is_empty():
-		h.rules.draw(h,text,Rect2(1266,501,296,72),18)
+		h.rules.draw(h,text,caption,18,false,true)
 	h.transform_card()
 
 

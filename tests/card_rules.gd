@@ -23,7 +23,7 @@ func check_text(k):
 	for i in range(1, parts.size(), 2):
 		check(parts[i].get_slice(" ", 0) in D.KEYWORDS or parts[i] in D.TIMINGS or parts[i] in D.ACTIONS, parts[i])
 	var labels = []
-	for row in rules.lines(D.full_rule(k),390,20):
+	for row in rules.lines(D.full_rule(k),301,20):
 		for span in row:
 			if span[1]:
 				labels.append(span[3])
@@ -32,10 +32,11 @@ func check_text(k):
 	for i in range(1,parts.size(),2):
 		expected.append(D.action_text(parts[i]))
 	check(labels == expected, ["keyword hit areas exclude punctuation",k,labels])
-	# Preview with an energy warning, selected card, gallery, redraw, AI and deck editor.
-	for spec in [[268,142,21], [304,92,15], [390,145,20], [276,125,18], [296,78,18], [865,54,18], [466,207,25]]:
-		var size = rules.fit(text, Vector2(spec[0], spec[1]), spec[2])
-		var rows = rules.lines(text, spec[0], size)
+	# Preview, selected card, gallery, redraw, AI and deck editor.
+	for spec in [[268,130,21], [268,92,18], [301,145,20], [226,125,19], [208,115,18], [865,54,18], [466,207,25]]:
+		var rule = D.mechanic(k) if spec[0] in [268,226,208] else D.full_rule(k)
+		var size = rules.fit(rule, Vector2(spec[0], spec[1]), spec[2])
+		var rows = rules.lines(rule, spec[0], size)
 		var result = ""
 		var fits = rows.size() * (size + 5) <= spec[1]
 		for row in rows:
@@ -44,7 +45,7 @@ func check_text(k):
 				var w = font.get_string_size(span[0], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 				fits = fits and span[2] + w <= spec[0] + 1
 				result += span[0]
-		check(fits and result == D.rule_text(k), [k, spec, size, rows.size()])
+		check(fits and result == rule.replace("**",""), [k, spec, size, rows.size()])
 
 
 func reset():
@@ -199,6 +200,12 @@ func check_cast_conditions():
 
 
 func _init():
+	for face in [Rect2(Vector2.ZERO,preload("res://src/ui/opening_hand.gd").CARD),preload("res://src/ui/action_indicator.gd").FACE]:
+		var caption = rules.caption_rect("**斜走**。",face,14.,115.,18)
+		check(caption.get_center().x==face.get_center().x and caption.size.x==face.size.x-8.,"aligned caption")
+		check(caption.position.y==face.end.y+14. and caption.size.y==23.,"short caption stays near card")
+	for row in rules.lines("本次行动已攻击 2 次，伤害 +2。",170,18):
+		check(not row[0][0].begins_with("次"), "amount and unit stay together")
 	check_catalogue()
 	check(D.KEYWORDS.size() == 24, "24 automatic terms")
 	for k in D.LIST:

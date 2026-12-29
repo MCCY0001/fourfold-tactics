@@ -18,7 +18,6 @@ var turntable:
 		return viewer.angle
 	set(value):
 		viewer.angle = value
-var hall_skill_open = false
 var hero_from = "home"
 var trials = {}
 var tiles
@@ -80,7 +79,6 @@ func release_studio():
 func go(next):
 	mode_slide = 0.
 	setup_drag.clear()
-	hall_skill_open = false
 	deck_open = false
 	pressed_id = ""
 	viewer.reset()
@@ -213,7 +211,7 @@ func remember_look():
 		trials[trying] = outfit.duplicate()
 
 
-func save_looks(pick, all_heroes):
+func save_looks(pick, all_heroes, stay_in_hall = false):
 	var race = m.profile.hero
 	var before = m.deck
 	var previous = m.profile.outfits.duplicate(true)
@@ -231,6 +229,10 @@ func save_looks(pick, all_heroes):
 		m.profile.hero = race
 		m.profile.outfits = previous
 		tip("装扮没能保存，试穿已保留" if not trials.is_empty() else "未能选用英雄，请检查存档")
+		return
+	if stay_in_hall:
+		trials.erase(trying)
+		expiry = 0.
 		return
 	trials.clear()
 	go(hero_from)
@@ -462,7 +464,7 @@ func setup_hero():
 	var spec = H.ALL[race]
 	var area = CampaignView.HERO_RECT
 	var tint = Color(spec.hue)
-	CampaignView.heading(self,"选英雄",438,554)
+	CampaignView.heading(self,"英雄",438,554)
 	draw_texture_rect(shadow_map,area.grow(90),false,Color(tint,.44))
 	var center = area.get_center()
 	for radius in [179,187]:
@@ -495,7 +497,7 @@ func setup_hero():
 func setup_decks():
 	var picks = ready_decks()
 	var count = CampaignView.ROWS
-	CampaignView.heading(self,"选牌组",1025,485)
+	CampaignView.heading(self,"牌组",1025,485)
 	for j in mini(count,picks.size()-page_start):
 		var id = picks[page_start+j]
 		var item = m.profile.get_deck(id)
@@ -705,9 +707,6 @@ func persist():
 
 
 func back():
-	if hall_skill_open:
-		hall_skill_open = false
-		return
 	if deck_open:
 		deck_open = false
 		buttons.clear()
@@ -835,7 +834,6 @@ func handle(e):
 		menu_focus = -1
 	if section == "heroes" and modal == "":
 		if viewer.mouse(e):
-			hall_skill_open = false
 			return
 		if e is InputEventKey and e.pressed:
 			viewer.cancel()
@@ -882,7 +880,10 @@ func handle(e):
 	if modal != "" and id not in ["yes","no","keep_all","detail_add","detail_remove"]:
 		return
 	if section == "heroes" and e.double_click and id == "race"+str(trying):
-		id = "choosehero"
+		m.sound.fx("tap")
+		if trying != m.profile.hero or trying in trials:
+			save_looks(true,false,true)
+		return
 	activate(id)
 
 
@@ -891,7 +892,6 @@ func activate(id):
 		step_mode(-1 if id == "mode_up" else 1)
 		return
 	m.sound.fx("tap")
-	hall_skill_open = id == "hall_skill" and not hall_skill_open
 	if id.begins_with("level_"):
 		var params = id.split("_")
 		var amount = int(params[2])
@@ -1311,20 +1311,15 @@ func deck_hero():
 	ThemeKit.label(self,spec.name,area.position.x,156,area.size.x,28,ThemeKit.TEAL if hot else GOLD,true,true)
 
 
+const HALL_DESCRIPTION = Rect2(552,778,318,72)
+
+
 func hall_skill():
-	var icon = Rect2(455,754,78,78)
-	buttons["hall_skill"] = icon
-	if hall_skill_open or (not m.handheld and icon.has_point(mouse)):
-		draw_texture_rect(shadow_map,icon.grow(26),false,ThemeKit.TEAL if hall_skill_open else GOLD)
-	skill_art(trying,icon.get_center(),35.)
-	cost_badge(H.COST,icon.position+Vector2(69,8),16.)
-	if hall_skill_open:
-		var spec = H.ALL[trying]
-		wash(Rect2(437,480,536,120),Color("06132500"),Color("061325f5"),true)
-		draw_rect(Rect2(437,600,536,138),Color("061325f5"))
-		ThemeKit.label(self,spec.skill,460,624,270,24,GOLD,false,true)
-		ThemeKit.label(self,"间隔 1 次我方行动",744,623,210,19,CREAM,true)
-		rules.draw(self,spec.desc,Rect2(460,644,488,90),21)
+	var spec = H.ALL[trying]
+	skill_art(trying,Vector2(494,797),35.)
+	cost_badge(H.COST,Vector2(524,766),16.)
+	ThemeKit.label(self,spec.skill,552,773,318,22,GOLD,false,true)
+	rules.draw(self,spec.desc,HALL_DESCRIPTION,20)
 
 
 func biography_icon():

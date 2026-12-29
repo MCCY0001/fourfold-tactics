@@ -209,13 +209,14 @@ func check_ui():
 	expect(effects.layout(h.inspect_effects(u)).is_empty(),"expired status")
 	var many=[[[D.CARDS[2].n,"连攻","耐久 2/6",2]],[],[]]
 	for i in 16: many[1+i%2].append(["状态","效果","时机"])
-	var panel=Rect2(-184,-284,368,568)
 	var frame=Rect2(0,0,1600,900)
 	expect(h.hover_top(0,400.)>=94. and h.hover_top(900.,400.)+400.<=558.,"edge rows keep HUD clearance")
 	for zoom in [.76,1.,1.84]:
 		m.zoom=zoom
 		m.position_view()
 		for subject in [u,g.heroes[0],g.heroes[1]]:
+			var width0 = 368. if subject==g.heroes[0] or subject==g.heroes[1] else 276.+2.*h.rules.FRAME_PAD
+			var panel=Rect2(-width0*.5,-284,width0,568)
 			var at=m.board_c[subject.z]
 			for groups in [[[],[],[]],[[],[["圣盾","挡伤","消耗"]],[]],many]:
 				var columns=effects.layout(groups)

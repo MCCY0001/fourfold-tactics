@@ -264,8 +264,11 @@ func draw(h):
 				h.draw_line(p-edge,p+edge,h.RED,10.,true)
 			h.ThemeKit.badge(h,Rect2(p+Vector2(-79,50),Vector2(158,48)),"换掉",h.ThemeKit.DANGER,22)
 		if not leaving and elapsed >= .115*i:
-			h.mid(h.D.type_line(k),p.x-138,582,276,19,h.GOLD)
-			h.rules.draw(h, h.D.mechanic(k), Rect2(p.x - 138, 598, 276, 125), 18)
+			var face = Rect2(center(i)-CARD*.5,CARD)
+			h.mid(h.D.type_line(k),face.position.x,582,CARD.x,19,h.GOLD)
+			var text = h.D.mechanic(k)
+			var caption = h.rules.caption_rect(text,face,58.,125.,19)
+			h.rules.draw(h,text,caption,19,false,true)
 	var hovered = card_at(h.mouse) if h.inspecting_slot() else -1
 	if h.rules.ready(["opening", hovered] if hovered >= 0 else [], h.m.tick):
 		var row = Rect2(center(0) - Vector2(138, 156), Vector2(276 + 288 * (original.size() - 1), 493))

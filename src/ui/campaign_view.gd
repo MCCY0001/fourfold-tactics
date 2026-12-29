@@ -14,10 +14,11 @@ const ROWS = 5
 
 static func heading(h,label,x,width):
 	Kit.label(h,label,x,139,width,25,Kit.GOLD,true,true)
+	var gap = 17+label.length()*13
 	for side in [-1,1]:
 		var center = x+width*.5
-		h.draw_line(Vector2(center+side*77,131),Vector2(center+side*(width*.5-9),131),Kit.LINE,1.)
-		h.jewel(Vector2(center+side*73,131),4,Kit.BRASS)
+		h.draw_line(Vector2(center+side*(gap+4),131),Vector2(center+side*(width*.5-9),131),Kit.LINE,1.)
+		h.jewel(Vector2(center+side*gap,131),4,Kit.BRASS)
 
 
 static func custom_loadout(m):
@@ -67,7 +68,7 @@ static func mode_wheel(h):
 
 static func tabs(h):
 	var m = h.m
-	heading(h,"选模式",56,347)
+	heading(h,"模式",56,347)
 	mode_wheel(h)
 	if C.fixed(m.strategy):
 		chapters(h)
@@ -85,7 +86,7 @@ static func chapters(h):
 	var i = m.journey.selected(m.strategy)
 	var mask = m.journey.clear_mask(m)
 	var page = pages[i]
-	heading(h,"选章节" if story else "选残局",438,407)
+	heading(h,"章节" if story else "残局",438,407)
 	heading(h,"战役" if story else "题面",879,665)
 	var count = 0
 	for j in pages.size():
@@ -135,7 +136,7 @@ static func bracket(h):
 	var choice = m.journey.route if choosing else t.choice
 	var hero = h.H.ALL[t.race]
 	heading(h,"参赛英雄",440,415)
-	heading(h,"选路线" if choosing else "本场对手",886,658)
+	heading(h,"路线" if choosing else "本场对手",886,658)
 	Kit.panel(h,Rect2(440,171,415,581))
 	h.hero_portrait({"race":t.race},Rect2(450,181,395,561))
 	h.wash(Rect2(450,514,395,228),Color("06122000"),Color("061220"),true)

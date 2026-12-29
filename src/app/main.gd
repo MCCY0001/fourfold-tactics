@@ -1622,7 +1622,6 @@ func finish_unit_drag(previous, pos):
 func touch_input(event):
 	if screen == "menu" and hud.section == "heroes" and not (book or confirm) and hud.modal == "":
 		if touch.active == -1 and hud.viewer.touch(event):
-			hud.hall_skill_open = false
 			get_viewport().set_input_as_handled()
 			return
 	var on_board = can_inspect() and not dragging and pressed < 0 and hud.pinned.is_empty() and not hud.over_panel(event.position) and hud.card_at(event.position) < 0 and hud.button_at(event.position) == ""

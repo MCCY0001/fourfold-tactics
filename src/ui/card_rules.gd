@@ -4,6 +4,8 @@ const D = preload("res://data/cards.gd")
 const FONT = preload("res://assets/font.ttf")
 const DELAY = .30
 const GAP = 14
+const FRAME_PAD = 17.
+const TEXT_PAD = 4.
 var body = FontVariation.new()
 var emphasis = FontVariation.new()
 var cache = {}
@@ -41,7 +43,8 @@ func lines(text, width, size):
 			continue
 		for ch in parts[i]:
 			if not words.is_empty() and (ch in "，。；：、！？） " or
-					(ch.is_valid_int() and words.back()[0].right(1).is_valid_int())):
+					(ch.is_valid_int() and words.back()[0].right(1).is_valid_int()) or
+					(ch in "次点格张名个层轮" and words.back()[0].strip_edges().right(1).is_valid_int())):
 				words.back()[0] += ch
 			else:
 				words.append([ch, false])
@@ -80,6 +83,14 @@ func fit(text, bounds, size):
 	return size
 
 
+# Keep the first line just below the card, even if the neighbouring card
+# has more lines. The same bounds drive both the frame and keyword hit areas.
+func caption_rect(text, face: Rect2, gap, max_height, size):
+	var width = face.size.x - TEXT_PAD*2.
+	var height = minf(max_height, lines(text,width,size).size()*(size+5))
+	return Rect2(face.position.x+TEXT_PAD,face.end.y+gap,width,height)
+
+
 # Derive the hit area from the same font, line breaks and size used to paint.
 # Keep punctuation outside the hit area and numeric amounts inside it.
 func draw(h, text, rect, size = 18, interactive = false, centered = false):
@@ -97,7 +108,7 @@ func draw(h, text, rect, size = 18, interactive = false, centered = false):
 				var wrapped = lines(sentence,rect.size.x,size)
 				# Balance a short last line without shrinking the type or adding rows.
 				if wrapped.size() > 1:
-					var balanced = lines(sentence,rect.size.x*.78,size)
+					var balanced = lines(sentence,roundf(rect.size.x*.87),size)
 					if balanced.size() == wrapped.size():
 						wrapped = balanced
 				phrases.append_array(wrapped)
@@ -111,7 +122,11 @@ func draw(h, text, rect, size = 18, interactive = false, centered = false):
 			var last = row.back()
 			var face = emphasis if last[1] else body
 			var width = last[2]+face.get_string_size(last[0],HORIZONTAL_ALIGNMENT_LEFT,-1,size).x
-			pos.x = rect.position.x + roundf((rect.size.x-width)*.5)
+			# The right half of a full-width stop is empty. Centre the ink
+			# without moving a tightly wrapped line outside the card.
+			var slack = maxf(0.,rect.size.x-width)
+			var optical = minf(size*.25,slack*.5) if last[0].ends_with("。") else 0.
+			pos.x = rect.position.x + roundf(slack*.5+optical)
 		for span in row:
 			var font = emphasis if span[1] else body
 			var at = pos + Vector2(span[2], 0)
