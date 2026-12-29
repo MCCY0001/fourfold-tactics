@@ -236,6 +236,9 @@ func inspect_lists(hud):
 
 
 func board_gestures():
+	# Godot's default Android scroll deadzone can drop every drag when
+	# the two contacts move symmetrically. Injected events bypass that filter.
+	expect(ProjectSettings.get_setting("input_devices/pointing/android/disable_scroll_deadzone", false), "Android delivers fixed-center pinches")
 	var center = game.board_c[38]
 	var second = center + Vector2(240, 0)
 	var hero = game.g.heroes[0]
@@ -259,6 +262,22 @@ func board_gestures():
 		game.zoom_goal = 1.
 		game.pan_offset = Vector3.ZERO
 		game.position_view()
+	# Replay a 200 -> 320 span with a fixed midpoint on each axis.
+	var midpoint = game.board_c[40]
+	for axis in [Vector2.RIGHT, Vector2.DOWN]:
+		finger(midpoint - axis * 100, true)
+		finger(midpoint + axis * 100, true, 1)
+		for i in range(1, 11):
+			drag(midpoint - axis * (100 + 6 * i))
+			drag(midpoint + axis * (100 + 6 * i), 1)
+		expect(is_equal_approx(game.zoom, 1.6) and game.cell(midpoint) == 40, "pinch follows span without shifting the center tile")
+		finger(midpoint + axis * 160, false, 1)
+		finger(midpoint - axis * 160, false)
+		expect(not game.touch.pinching and before == [hero.z, hero.ap, game.g.turn, game.g.players[0].energy, game.focused], "fixed-center pinch only changes view")
+		game.zoom = 1.
+		game.zoom_goal = 1.
+		game.pan_offset = Vector3.ZERO
+		game.position_view()
 	finger(center, true)
 	drag(second)
 	drag(center)
@@ -272,6 +291,33 @@ func board_gestures():
 	finger(center, false)
 	expect(hero.z == 37 and not game.touch.pinching, "cancel three fingers")
 	game.clear_focus()
+
+
+func card_drag_ownership():
+	for release_first in [false, true]:
+		game.start(123, 0)
+		game.wait = 0.
+		var p = game.g.players[0]
+		p.hand = [137]
+		p.energy = 1
+		game.sync()
+		game.hud.buttons = {}
+		var dest = game.board_c[38]
+		var other = game.board_c[41]
+		finger(game.hud.card_rect(0).get_center(), true)
+		drag(dest)
+		finger(game.board_c[40], true, 1)
+		drag(other, 1)
+		expect(game.dragging and not game.touch.pinching and game.drag_position == dest and game.zoom == 1., "second finger cannot steer the card or camera")
+		if not release_first:
+			finger(other, false, 1)
+			expect(game.dragging and p.energy == 1 and 38 not in game.g.units, "second finger cannot commit a card")
+		finger(dest, false)
+		if release_first:
+			drag(game.board_c[39], 1)
+			finger(game.board_c[39], false, 1)
+		expect(38 in game.g.units and p.energy == 0 and p.hand.is_empty(), "only original finger commits the card")
+		expect(game.touch.active < 0 and game.touch.fingers.is_empty() and not game.dragging and not game.confirm, "last release has no leftover gesture")
 
 
 func unit_gestures():
@@ -370,12 +416,19 @@ func run():
 	game.system_back()
 	expect(game.focused < 0 and not game.confirm, "Android back clears selection first")
 	finger(card, true)
+	drag(card + Vector2(5, -4))
+	expect(not game.dragging and game.chosen == -1, "small motion does not turn a hold into a drag")
 	expect(hud.preview_at(card).is_empty() and game.chosen == -1, "touch down defers selection")
 	game.touch.started_ms -= game.touch.HOLD_MS + 1
 	expect(hud.preview_at(card).get("k") == 9, "hold hand to inspect")
 	drag(game.board_c[38])
 	finger(game.board_c[38], false)
 	expect(game.chosen == -1 and p.energy == 10 and 38 not in game.g.units, "hold cannot become drop")
+	finger(card, true)
+	drag(card + Vector2(4, 2))
+	finger(card + Vector2(-3, 1), false)
+	expect(game.chosen == 0 and 38 in game.aim and not game.dragging and p.energy == 10, "tap with slight movement only selects the card")
+	game.system_back()
 	tap(card)
 	expect(game.chosen == 0 and 38 in game.aim, "tap card")
 	var cell = game.board_c[38]
@@ -552,6 +605,7 @@ func run():
 	expect(game.focused==-1 and friend.ap==2,"a card shifting a ready unit leaves no focus")
 	tap(game.board_c[41])
 	expect(friend.z==40 and friend.ap==2,"an empty tap after a shift cannot spend AP")
+	card_drag_ownership()
 	unit_gestures()
 	inspect_lists(hud)
 	print("TOUCH ", count, " ERRORS ", failures)
