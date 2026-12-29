@@ -7,53 +7,118 @@ const HEAD = [235.,217.,234.,0.,0.,221.]
 const STEP_SIZE = [122.,111.,125.,0.,0.,128.]
 const WATCH = [Vector2(.084,.212),Vector2(.096,.242),Vector2(.082,.217),Vector2.ZERO,Vector2.ZERO,Vector2(.056,.164)]
 const STANCE = .308
+# Pins on both the hunting and blood crossbows sit at x = +/-33, z = -5.
+const CROSSBOW_SUPPORT = Vector3(-33,7,-5)
+const CROSSBOW_LEVEL = [141.,77.,104.,0.,0.,123.]
 
 
 static func included(rig, race, variant):
 	return variant < 0 and ((rig == 12 and race in HEROES) or rig in SUBJECTS)
 
 
+static func catch_height(race, weapon):
+	# Preview and actual landing must agree even when the card is dragged.
+	return 10. if weapon==20 and race in HEROES else 44.
+
+
 static func ready_pose(f):
-	# Small hand offsets, different guards and different counterweights.
+	# Fit each guard to the shoulders and the space below the beard or
+	# braids. Weapon IDs here describe grip families, not card artwork.
 	var a = f.rest
 	var b = f.free
-	var height = f.FRAME[f.race][1]
-	var span = f.FRAME[f.race][0]
-	var low = f.race == 1
+	var r = f.race
+	var w = f.weapon
+	var h = f.FRAME[r][1]
+	var span = f.FRAME[r][0]
 	if f.rig_id == 4:
-		a.origin = Vector3(span+5.,height-26.,62.)
+		a.origin = Vector3(span+5.,h-26.,62.)
 		a.basis = Basis.from_euler(Vector3(.17,-.18,-.16))
 		b.origin = Vector3(-span+16.,108.,76.)
 		b.basis = Basis(Vector3.UP,-.13)
-	elif f.weapon in f.BOW:
-		a.origin = Vector3(span+43.,height+13.,83.)
+	elif w in f.BOW:
+		a.origin = Vector3(span+43.,h+13.,83.)
 		a.basis = Basis.from_euler(Vector3(.13,.076,-.11))
-		if f.race == 2:
+		if r == 2:
 			a.origin += Vector3(3.,9.,4.)
 			a.basis = Basis.from_euler(Vector3(.127,.052,-.17))
-	elif f.weapon in [19,34]:
+	elif w in [19,34]:
 		# Leave daylight between the head of the hammer and the temple.
-		a.origin = Vector3(42.,height-14.,78.)
-		a.basis = Basis.from_euler(Vector3(.12,-.24,-1.01 if low else -.93))
-		if low:
-			a.origin = Vector3(32.,height-9.,110.)
+		a.origin = Vector3(42.,h-14.,78.)
+		a.basis = Basis.from_euler(Vector3(.12,-.24,-.93))
+		if r==1:
+			a.origin = Vector3(32.,h-9.,110.)
 			a.basis = Basis.from_euler(Vector3(.016,-.04,-1.056))
-	elif f.weapon in f.TWIN:
-		# High outside guard and low return. Present the flat of the
-		# near blade, clear of the durability badge and the far wrist.
-		var light = f.race == 5
-		a.origin = Vector3(span+6.,height+(4. if light else -10.),75.)
-		b.origin = Vector3(-span-17.,height-(35. if light else 41.),64.)
-		a.basis = Basis.from_euler(Vector3(.076,-.76,-.33))
-		b.basis = Basis.from_euler(Vector3(-.09,-.62,.47))
-	elif f.weapon in [0,33]:
-		a.origin += Vector3(-3, -4 if low else 3, -8.)
-		a.basis = Basis.from_euler(Vector3(.089 if not low else .21,-.16,-.17 if f.race!=5 else -.25))
-		if f.race == 0:
-			a.origin += Vector3(-8,9,2)
+		elif r==2:
+			a.origin = Vector3(31.,h-17.,106.)
+			a.basis = Basis.from_euler(Vector3(.14,-.21,-1.025))
+	elif w in f.TWIN:
+		# High outside guard and low return. Keep both edges outside
+		# the beard as the hands come together.
+		if r in [1,2]:
+			a.origin = Vector3(span+28.,h-17.,86.)
+			b.origin = Vector3(-span-26.,h-35.,83.)
+			a.basis = Basis.from_euler(Vector3(.15,-.29,-.53))
+			b.basis = Basis.from_euler(Vector3(.12,-.28,.58))
+		else:
+			a.origin = Vector3(span+6.,h+(4. if r==5 else -10.),75.)
+			b.origin = Vector3(-span-17.,h-(35. if r==5 else 41.),64.)
+			a.basis = Basis.from_euler(Vector3(.076,-.76,-.33))
+			b.basis = Basis.from_euler(Vector3(-.09,-.62,.47))
+	elif w in [0,33]:
+		if r==0:
+			a.origin += Vector3(-11.,12.,-6.)
 			a.basis = Basis.from_euler(Vector3(.064,-.46,-.223))
+		else:
+			a.origin = Vector3(span+22.,h-26.,91. if r in [1,2] else 82.)
+			a.basis = Basis.from_euler(Vector3(.13,.34,-.31))
+	elif w in [3,37] or w in f.POLES:
+		# Carry the haft about its midpoint. Turn the scythe's inner
+		# edge away from the temple, including the reverse-bladed variant.
+		var depth = 109. if r==1 else 102. if r==2 else 90.
+		var roll = -1.01 if w in f.POLES else -.94
+		var axes = Basis(Vector3.BACK,roll) * Basis(Vector3.RIGHT,.13) * Basis(Vector3.UP,.46 if w==18 else -.32)
+		var mid = Vector3(1.,h-32.,depth)
+		a = Transform3D(axes,mid+axes.y*f.support*.5)
+	elif w==20:
+		# Brace below the beard. A high cheek weld would hide the sight.
+		var drop = 69. if r==1 else 53. if r==2 else 47.
+		a.origin = Vector3(18.,h-drop,88. if r==1 else 101.)
+		a.basis = Basis.from_euler(Vector3(-.125,-.18,-.01))
+	elif w==40:
+		a.origin = Vector3(span+28.,h-12.,75.)
+		a.basis = Basis.from_euler(Vector3(.12,-.13,-.44))
 	f.rest = a
 	f.free = b
+
+
+static func crossbow(f, aim, wind, recoil):
+	var r = f.race
+	var angle = Basis.from_euler(Vector3(-.22 if r==1 else -.12,-.03,0.))
+	var level = Transform3D(angle,Vector3(19.,CROSSBOW_LEVEL[r],88. if r==1 else 105.))
+	var a = f.rest.interpolate_with(level,aim)
+	a.origin += Vector3(0.,2.*wind-6.*recoil,-9.*recoil)
+	a.basis = Basis(Vector3.RIGHT,-.09*recoil) * a.basis
+	return a
+
+
+static func carry_crossbow(f, weight, lag, beat):
+	var a = f.rest
+	a.origin += Vector3(5.,-3.+3.*beat,-4.+3.*lag)*weight
+	a.basis = Basis.from_euler(Vector3(.053*beat,-.12,.075*lag)*weight) * a.basis
+	return a
+
+
+static func staff(f, wind, cut, follow):
+	var extent = f.FRAME[f.race][0]
+	var h = f.FRAME[f.race][1]
+	var high = Vector3(extent+39.,h+33.,68.)
+	var project = Vector3(extent*.79,h+3.,111.)
+	var active = clampf(wind+cut,0.,1.)
+	var arc = cut/maxf(.001,active)
+	var axis = Basis.from_euler(Vector3(-.19,-.12,-.58)).slerp(Basis.from_euler(Vector3(1.13,-.33,-.16)),arc)
+	var p = high.lerp(project,arc)+Vector3(14.,8.,14.)*sin(PI*arc)
+	p += Vector3(-4.,-14.,-8.)*follow
+	return f.rest.interpolate_with(Transform3D(axis,p),active)
 
 
 # Move the shoulder girdle about the belt. A rigid torso carries its
@@ -152,7 +217,16 @@ static func elbow_pole(f, side, loose, dir):
 static func align_segment(a, b, start, end):
 	var axis = (b-a).normalized()
 	var stretch = (end-start).length() / (b-a).length() - 1.
-	var rot = Basis(Quaternion(axis, (end-start).normalized()))
+	var direction = (end-start).normalized()
+	var dot = axis.dot(direction)
+	var rot: Basis
+	if dot > .99999:
+		# Near parallel the engine's shortest-arc constructor can round
+		# to identity. Keep the small swing as the first foot lifts.
+		var cross = axis.cross(direction)
+		rot = Basis(Quaternion(cross.x, cross.y, cross.z, 1. + dot).normalized())
+	else:
+		rot = Basis(Quaternion(axis, direction))
 	var along = Basis.IDENTITY
 	along.x += axis * axis.x * stretch
 	along.y += axis * axis.y * stretch
@@ -307,6 +381,12 @@ static func blades(f, wind, cut, follow, reverse):
 		var hand = f.rest if s==1 else f.free
 		var load = Vector3(s*(f.FRAME[f.race][0]+30.),f.FRAME[f.race][1]+(18. if lead else -5.),48.)
 		var finish = Vector3(s*(11. if lead else 26.),f.FRAME[f.race][1]+(1. if lead else -27.),104. if lead else 91.)
+		if f.race in [1,2]:
+			load.x += s*14.
+			load.z += 17.
+			finish.z += 17.
+			# Let the long pommel pass below the beard even on the alternate swing.
+			finish.y -= 45. if f.race==1 else 39.
 		var pull = Basis.from_euler(Vector3(-.46,s*.56,-s*.65))
 		var slash = Basis(Vector3.UP,-s*(.24 if lead else .56)-s*.36*follow)
 		slash *= Basis(Vector3.RIGHT,(1.56 if lead else 1.25)+follow*.32)
@@ -332,7 +412,7 @@ static func attack(f, wind, cut, follow, aim, draw, after, reverse):
 		lean = -.051*brace
 		roll = .027*draw
 		shift = Vector3(-11.,6.,21.)*brace
-	elif f.weapon in [34,19]:
+	elif f.weapon in [34,19,3,37]:
 		shift = Vector3(0.,12.*wind-7.*cut,10.*wind+14.*cut)
 		turn = .083*wind-.066*cut
 		lean = -.025*wind+.118*cut
@@ -350,7 +430,7 @@ static func attack(f, wind, cut, follow, aim, draw, after, reverse):
 	f.head_pose(.055*wind+(.125 if low else .064)*cut,line,roll*.58,wind+cut+.4*follow)
 	if f.weapon in f.BOW:
 		clear_string(f,maxf(draw,aim*.89) if after<0. else 1.-smoothstep(.04,.79,after))
-	elif f.weapon in [19,34]:
+	elif f.weapon in f.HEAVY or f.weapon in f.TWIN:
 		clear_beard(f,wind+cut)
 	f.emote(0.,wind,cut)
 	f.flow(3.1*wind+1.8*cut,.41*wind+.55*cut+.19*follow)
@@ -431,15 +511,18 @@ static func gesture(f, u, spell, self_target, skill, release):
 			hand.basis = outward*hand.basis
 			if s==1: a = hand
 			else: b = hand
-	elif f.weapon in [19,34]:
+	elif f.weapon == 20:
+		a.origin += Vector3(-1.,-2. if f.race==1 else 4.,1.)*charge
+		a.basis = Basis.from_euler(Vector3(-.062*flare,-.092*charge,0.))*f.rest.basis
+	elif f.weapon in [3,37,19,34]:
 		a = f.overhead(charge*(1.-flare),flare,0.,charge,true)
 	else:
 		if f.weapon in f.BOW:
 			a.origin += Vector3(5.,8.,6.)*charge
 			a.basis = Basis(Vector3.RIGHT,.19*flare)*f.rest.basis
 		else:
-			a.origin += Vector3(-7.,16.,9.)*charge
-			a.basis = Basis(Vector3.RIGHT,.73*flare-.26*charge)*f.rest.basis
+			a.origin += Vector3(6.,12.,6.)*charge
+			a.basis = Basis(Vector3.RIGHT,.47*flare-.04*charge)*f.rest.basis
 	# Magic launches beside the resting arrow, never from the origin of a
 	# different weapon or from the centre of a concealed actor's grid cell.
 	var socket = a * f.weapon_tip()
@@ -480,7 +563,7 @@ static func cast(f, u, spell, self_target, lead, skill, release):
 	torso(f,dip,twist,roll,.065*flare)
 	f.head_pose(nod,lead-.24*twist,roll,charge)
 	if pose.archer: clear_string(f,maxf(pose.draw,charge*.89))
-	elif f.weapon in [19,34]: clear_beard(f,charge+flare)
+	elif f.weapon in f.HEAVY: clear_beard(f,charge+flare)
 	f.emote(0.,charge,(.89 if spell else .26)*maxf(flare,charge*.78))
 	f.flow(3.5*u,.47*charge)
 	for s in [-1,1]: f.curl_fingers(s,0.)
@@ -528,6 +611,10 @@ static func guard(f, power, defence, dead):
 	var c = f.free.translated(Vector3(16.,22.,12.)*weight)
 	c.basis = Basis.from_euler(Vector3(-.21*weight,.21*weight,0.))*c.basis
 	var a = f.rest.translated(Vector3(1.,12.,-12.)*weight)
+	if f.weapon==20:
+		a.origin += Vector3(-2.,-14.,5.)*weight
+	elif f.weapon in [3,37] or f.weapon in f.POLES:
+		a.origin.z += (2. if f.race==1 else 15.)*weight
 	if f.weapon in f.BOW or f.weapon in [19,34]:
 		a.origin.z += 17.*weight
 	if f.weapon in [19,34] and f.race==1:

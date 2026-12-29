@@ -20,6 +20,7 @@ const MISSILES = ["箭","法弹","弹石","弩矢","塔箭","猎隼","短矛","�
 const FINISHES = ["底色","亮钢","鎏金","晶石","光源","肖像肤色","五官","皮革","布","木","骨","发与绒","锻钢","暖合金","肤色"]
 const SEAMS = ["额冠/蓝绶/王旗披风","矿灯/背带/矿篓","嫩枝环/叶披巾/箭囊","","","樱簪/侧腰结/毛尾"]
 var finish_cache = {}
+var triangles_checked = 0
 var model = Models.new()
 var notes = {}
 var records = []
@@ -61,16 +62,58 @@ func trigger(k, style, missile, figure):
 	return "格心前移 0.29，升高 0.62"
 
 
+# Each vertex exports its own integer pigment. Interpolating three equal
+# IDs keeps the face constant. The fragment shader rounds away float error.
+static func finish_code(a: float, b: float, c: float) -> int:
+	if not is_finite(a) or a < 0. or a >= FINISHES.size()*2:
+		return -1
+	var code = floori(a*.5)
+	var low = code*2
+	var high = low+1
+	return code if a<=high and b>=low and b<=high and c>=low and c<=high else -1
+
+
 func pigments(mesh, seen):
 	if not mesh in finish_cache:
 		var ids = {}
-		var uv = mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]
-		for i in range(0,uv.size(),3):
-			var code = floori(uv[i].y*.5+.00001)
-			require(code>=0 and code<FINISHES.size(),"材质越界")
-			ids[code] = true
+		for part in mesh.get_surface_count():
+			var arrays = mesh.surface_get_arrays(part)
+			var uv = arrays[Mesh.ARRAY_TEX_UV2]
+			var index = arrays[Mesh.ARRAY_INDEX]
+			if uv == null or mesh.surface_get_primitive_type(part) != Mesh.PRIMITIVE_TRIANGLES:
+				require(false,[mesh.resource_path,part,"缺少棋子材质或三角面"])
+				continue
+			var count = index.size() if index!=null else uv.size()
+			if count%3 != 0:
+				require(false,[mesh.resource_path,part,"三角面不完整"])
+				continue
+			for i in range(0,count,3):
+				var a = uv[index[i] if index!=null else i].y
+				var b = uv[index[i+1] if index!=null else i+1].y
+				var c = uv[index[i+2] if index!=null else i+2].y
+				var code = finish_code(a,b,c)
+				if code < 0:
+					require(false,[mesh.resource_path,part,i,"面内材质不一致或遮蔽越界",a,b,c])
+					break
+				triangles_checked+=1
+				ids[code] = true
 		finish_cache[mesh] = ids
 	seen.merge(finish_cache[mesh])
+
+
+func check_finishes():
+	# The entry orbs use orb.gdshader and do not carry a sculpt material ID.
+	var seen = {}
+	for file in DirAccess.get_files_at("res://assets/sculpts"):
+		if not file.ends_with(".res") or file=="orbs.res":
+			continue
+		var pack = load("res://assets/sculpts/"+file)
+		var layers = [pack]
+		if pack.has_meta("board"): layers.append(pack.get_meta("board"))
+		for layer in layers:
+			for item in layer.get_item_list():
+				pigments(layer.get_item_mesh(item),seen)
+	print("SCULPT_MATERIALS ",finish_cache.size()," meshes, ",triangles_checked," triangles, ",seen.size()," finishes")
 
 
 func materials(seen):
@@ -282,6 +325,7 @@ func export_rows(file, rows):
 
 
 func _initialize():
+	if "--check" in OS.get_cmdline_user_args(): check_finishes()
 	for line in FileAccess.get_file_as_string("res://tools/figures/audit.txt").split("\n",false):
 		var columns = line.split(" ", true, 2)
 		require(not notes.has(columns[0]), "重复 " + columns[0])
@@ -299,9 +343,13 @@ func _initialize():
 				var matches = parts.keys().filter(func(label): return label.begins_with(prefix))
 				matches.sort()
 				require(not matches.is_empty(), [r, prefix])
+				var progress = "兼容沿用"
+				if "H%d" % r in STUDIES:
+					if item.id == 0: progress = "本色样板"
+					elif slot == 5: progress = "背饰样板"
 				outfits.append([H.ALL[r].name, str(r), W.SLOTS[slot], str(slot), str(item.id), item.name,
 					W.collection_name(r,item.set_id), item.story, item.cloth, item.trim,"assets/sculpts/h%d.res" % r,
-					" ".join(matches),"本色样板" if item.id == 0 and "H%d" % r in STUDIES else "兼容沿用"])
+					" ".join(matches),progress])
 	for k in D.LIST:
 		require(notes.has(str(k)), ["缺原版评估",k])
 		add_record(k)

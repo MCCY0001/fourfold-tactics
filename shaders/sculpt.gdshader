@@ -13,6 +13,9 @@ uniform float crystallize = 0.;
 uniform vec4 fracture = vec4(0.);
 uniform vec4 spark : source_color = vec4(0.);
 varying vec3 local_point;
+// UV2.y packs 2 * material + occlusion. MSAA can sample outside
+// a triangle at a silhouette. Only occlusion varies across its face.
+varying float material_id;
 varying vec3 surface_point;
 
 mat2 spin(float a) {
@@ -49,6 +52,7 @@ void vertex(){
         VERTEX = anchor.xyz + v;
     }
     local_point = VERTEX;
+    material_id = floor(UV2.y * .5);
     surface_point = (MODEL_MATRIX * vec4(VERTEX,1.)).xyz;
 }
 
@@ -66,8 +70,12 @@ void fragment(){
     float rim=max(0.,dot(n,l));
     float right=max(0.,dot(n,r));
     vec3 lit=mix(vec3(.61,.54,.62),vec3(1.24,1.16,1.10),key*.82+up*.18);
-    float m=floor(UV2.y*.5+.00001);
-    float occlusion=clamp(UV2.y-2.*m,0.,1.);
+    float finish=floor(material_id+.5);
+    float occlusion=clamp(UV2.y-2.*finish,0.,1.);
+    // Keep the baked finish separate from the shared lighting class.
+    // Leather through alloy (7–13) receive venue tint and shadows like
+    // class 0. Skin (14), portraits (5) and linework (6) keep studio light.
+    float m=(finish>=7. && finish<14.)?0.:finish;
     vec3 c=surface*lit;
     vec3 base=c;
     vec3 high=vec3(1.,.98,.86);
@@ -82,7 +90,7 @@ void fragment(){
     vec3 footprint=fwidth(local_point);
     float fine=1.-smoothstep(.45,2.65,max(max(footprint.x,footprint.y),footprint.z));
     float spec=max(0.,dot(n,normalize(v+k)));
-    if(m>=7.){
+    if(finish>=7.){
         vec3 p=local_point;
         vec3 dye=pow(COLOR.rgb,vec3(.45455));
         float edge=pow(1.-abs(n.z),3.);
@@ -90,16 +98,16 @@ void fragment(){
         float reflection=pow(rim,4.)*.6+pow(right,4.)*.44;
         float detail=0.;
         c=dye*bounce;
-        if(m==14.){
+        if(finish==14.){
             // Rose bounce beneath the cheek and a softer, wider light on skin.
             float face=dot(n,normalize(vec3(-.35,.55,.87)));
             c=dye*mix(vec3(.85,.65,.69),vec3(1.03,.995,.981),smoothstep(-.65,.85,face));
             c+=vec3(.078,.047,.035)*pow(spec,19.)+vec3(.17,.07,.04)*edge;
             c*=1.-occlusion*.09;
         }else{
-            if(m==12. || m==13.){
+            if(finish==12. || finish==13.){
                 // Broad reflected band and a narrow bevel on steel / warm alloy.
-                high=m==13.?vec3(1.,.78,.34):vec3(.94,.94,1.);
+                high=finish==13.?vec3(1.,.78,.34):vec3(.94,.94,1.);
                 float horizon=smoothstep(-.16,.14,n.y-.19*n.x);
                 float band=pow(max(0.,1.-abs(n.y-.21*n.x-.39)),13.);
                 float line=pow(spec,78.)*.36+pow(spec,14.)*.18;
@@ -112,20 +120,20 @@ void fragment(){
                 detail=.011*sin(p.y*1.4+p.x*.31);
             }else{
                 float gloss=.036;
-                if(m==7.){ // leather
+                if(finish==7.){ // leather
                     gloss=.119;
                     detail=.022*sin(1.56*p.y+.7*p.x)*cos(1.82*p.x+.92*p.z);
-                }else if(m==8.){ // woven cloth
+                }else if(finish==8.){ // woven cloth
                     detail=.017*sin(dot(p,vec3(1.6,1.3,.32)))*sin(.7*p.y-.66*p.x+p.z);
                     c+=dye*edge*.19;
-                }else if(m==9.){ // timber
+                }else if(finish==9.){ // timber
                     float grain=.76*p.y+.31*p.x+.18*sin(.25*p.z)+.65*sin(.14*p.x);
                     detail=.045*sin(grain)+.033*cos(2.7*grain);
                     c+=dye*(.06*sin(grain*.38)+.05)+vec3(.042,.027,.013);
                     c+=vec3(.117,.078,.049)*glint*border;
-                }else if(m==10.){ // horn and bone
+                }else if(finish==10.){ // horn and bone
                     gloss=.094;
-                }else if(m==11.){ // hair or fur
+                }else if(finish==11.){ // hair or fur
                     gloss=.071;
                     float strand=sin(p.x*.82+p.z*.69+.91*sin(p.y*.12));
                     detail=.028*strand;

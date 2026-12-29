@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import {expansion} from './expansion.mjs'
 import {infantry,gloves,lion} from './field.mjs'
 import {portrait} from './portrait.mjs'
-import {studyPacks,signatures,hairDetails,baseSet,vambrace,gripHand,signatureWeapon,catapult,legs,field,atDistance,tailor,keepsake,drape} from './atelier.mjs'
+import {studyPacks,signatures,hairDetails,baseSet,alternateBack,vambrace,gripHand,signatureWeapon,catapult,legs,field,atDistance,tailor,keepsake,drape} from './atelier.mjs'
 import {channels,targets,eyeRig,morph,mouth} from './expressions.mjs'
 import {fileURLToPath} from 'node:url'
 import {X,Y,Z,O,add,sub,mul,mix,cross,dot,norm,place,at,bead,pipe,plaque,lathe,slab,loft,block,rod,piece,shell,diamond,pieces,bake,swordSpace} from '../leon_preview/sculpt.mjs'
@@ -665,7 +665,8 @@ function outfit(r,n,k=0){
   if(!n&&r===4&&slot===5)c='69401f'
   let e=n?trim[r][n]+'/g':r===2?'c3db27':r===5?'d28a50/m':r===4?'d79237/g':gold
   if(k&&!([46,47,78].includes(k)))e=k===8?ice:k===87?turq:steel
-  slots[slot](r,n,c,e,k)
+  if(study&&!k&&slot===5)alternateBack(r,n,c,e)
+  else slots[slot](r,n,c,e,k)
  }
 }
 // Limb meshes in rest space. The longitudinal axis of both arm links is +Y,

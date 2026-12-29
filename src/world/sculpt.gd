@@ -276,7 +276,7 @@ func weapon_preview(k, hero = -1):
 		relaxed = {1: false, -1: false}
 		bind_pose()
 		race = -1
-		var lift = Vector3(0., 44., 9.)
+		var lift = Vector3(0., Character.catch_height(hero,weapon), 9.)
 		set_hands(rest.translated(lift), free.translated(lift))
 		return
 	var a = Transform3D(Basis(Vector3.BACK, -.48), Vector3.ZERO)
@@ -501,6 +501,10 @@ func head_pose(nod = 0., yaw = 0., tilt = 0., focus = 0.):
 			yaw -= Character.WATCH[race].y*watch
 	var rot = Basis.from_euler(Vector3(nod - chin, yaw, tilt))
 	joints.skull.transform = Transform3D(rot, neck - rot * neck + shoulder_shift)
+	if study and rig_id==12 and weapon>=0:
+		# A small chin tuck for guards that cross below the braids.
+		if (race==1 and weapon not in [19,34]) or (race==2 and weapon not in BOW):
+			joints.skull.position += Vector3(-2.,3.,-9.)
 
 
 func breathe(offset):
@@ -694,13 +698,21 @@ func run_grip(a, phase, weight):
 			offset = Vector3(0, 17 + 14 * swing, 25 * swing)
 			angles = Vector3(-.34 * lag, 0., .07 * swing)
 	if study:
-		if weapon in TWIN:
+		if weapon == 20:
+			return Character.carry_crossbow(self,weight,lag,beat)
+		elif weapon in [3,37] or weapon in POLES:
+			offset = Vector3(4.*swing,4.+4.*beat,3.+3.*swing)
+			angles = Vector3(.051*beat,-.052*lag,-.08+.035*swing)
+		elif weapon in [0,33] and race!=0:
+			offset = Vector3(15.,-14.+7.*swing,-18.+12.*swing)
+			angles = Vector3(-.36+.16*lag,-.055,-.34)
+		elif weapon in TWIN:
 			offset = Vector3(14.,-14.+10.*swing,-9.+22.*swing)
 			angles = Vector3(-.41+.29*lag,.32,-.39)
 		elif weapon in BOW:
 			offset = Vector3(4.,-12.+5.*beat,3.+9.*swing)
 			angles = Vector3(.32+.071*lag,.04,-.17)
-		elif weapon in [19,34] and race==1:
+		elif weapon in [19,34] and race in [1,2]:
 			offset = Vector3(4.*swing,4.+6.*beat,2.*swing)
 			angles = Vector3(.044*beat,-.045*lag,-.09+.026*swing)
 	a.origin += offset * weight
@@ -862,7 +874,8 @@ func set_hands(a, b, draw = 0., after = -1., aim = 0.):
 	elif weapon in TWIN:
 		joints.second.transform = b
 	elif weapon == 20:
-		b = a.translated_local(Vector3(-9, -6, 38))
+		# Follow the stock pin during catch, sighting, recoil and guard.
+		b = a.translated_local(Character.CROSSBOW_SUPPORT if study else Vector3(-9,-6,38))
 	if joints.has("shield"):
 		joints.shield.transform = b.translated_local(Vector3.BACK * (21. if study else 14.))
 	if joints.has("tool"):
@@ -953,7 +966,8 @@ func catch_weapon(t, previous = {}):
 	var raise = smoothstep(.0, .46, t)
 	var lower = smoothstep(CATCH, 1., t)
 	var impact = sin(PI * smoothstep(CATCH, .82, t))
-	var shift = Vector3(0., 44. * (1. - lower) - 18. * impact, 9. * (1. - lower))
+	var height = Character.catch_height(race,weapon) if study else 44.
+	var shift = Vector3(0., height * (1. - lower) - 18. * impact, 9. * (1. - lower))
 	var a = rest.translated(shift)
 	var b = free.translated(shift if weapon in TWIN else Vector3.ZERO)
 	breathe(Vector3(0., 5. * raise * (1. - lower) - 10. * impact, 0.))
@@ -981,16 +995,21 @@ func overhead(wind, cut, settle, face, forging = false):
 		var low = race==1
 		var h = FRAME[race][1]
 		var base_mid = rest*(Vector3.DOWN*half)
-		var gather_mid = Vector3(16.,h+30.,116. if low else 97.)
-		var contact_mid = Vector3(-3.,h+(-6. if low else 14.),114. if low else 97.)
+		var depth = 116. if low else 113. if race==2 else 97.
+		if forging and weapon in [3,37] and race in [0,5]:
+			depth -= 16.
+		var gather_mid = Vector3(16.,h+30.,depth)
+		var contact_mid = Vector3(-3.,h+(-6. if low else -19. if race==2 else 14.),114. if low else depth)
 		var bow = sin(PI*arc)
 		var tilt = lerpf(-.18,1.236 if low else 1.065,arc)
 		var cant = lerpf(-1.164,-1.19,arc) if low else lerpf(-1.14,-.71,arc)
 		if forging:
 			# A short downward tap to set the keystone. No combat lunge.
-			contact_mid = Vector3(-5.,h-29.,114. if low else 97.)
+			contact_mid = Vector3(-5.,h-29.,114. if low else depth)
 			tilt = 1.59*arc
 			cant = lerpf(-1.115,-1.161,arc) if low else lerpf(-.984,-.34,arc)
+		if race==2:
+			cant = lerpf(-1.12,-1.22,arc)
 		var next = Basis(Vector3.RIGHT,tilt) * Basis(Vector3.BACK,cant) * Basis(Vector3.UP,-PI*.5)
 		var axes = rest.basis.slerp(next,active)
 		var pivot = base_mid.lerp(gather_mid.lerp(contact_mid,arc)+Vector3(6.,11.,-3.)*bow,active)
@@ -1037,6 +1056,22 @@ func pole_motion(wind, cut, follow):
 		yaw = lerpf(1.09, .62, drive) - .29 * follow
 		pitch = lerpf(.86 * hook, 1.47, drive) + .18 * follow
 		roll = lerpf(-1.86, -2.88, drive) + .32 * follow * hook
+	if study:
+		if weapon in [17,39]:
+			if race in [1,2]:
+				point.y -= (36. if race==1 else 29.) + (11. if weapon==39 else 0.)
+				point.z += 22.*(1.-drive)
+		else:
+			if race in [1,2]:
+				point.y -= lerpf(19.,43. if race==1 else 28.,drive)
+			# A low recovery sweeps the rear hand under the beard.
+			if race==1 and weapon==18:
+				point.y -= 9.*follow
+			if weapon==36:
+				point.y -= 16.*(1.-drive)
+				if race==1:
+					point.x -= 4.*(1.-drive)
+			point.z += 29.*(1.-drive)
 	var axis = Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch) * Basis(Vector3.UP, roll)
 	return Transform3D(rest.basis.slerp(axis, weight), rest.origin.lerp(point, weight) - Vector3.BACK * 17. * follow)
 
@@ -1144,7 +1179,7 @@ func action(rot, wrist, wind, cut, settle, draw, after, face, sample, reverse = 
 	var follow = smoothstep(.0, .32, after) * (1. - smoothstep(.32, 1., after))
 	if weapon in POLES:
 		a = pole_motion(wind, cut, follow)
-	elif weapon in [19, 34]:
+	elif weapon in [19, 34] or (study and weapon in [3,37]):
 		a = overhead(wind, cut, settle, face)
 	elif weapon in [46, 3, 37]:
 		# Two-handed overhead arc. The face of the head is local +X.
@@ -1180,6 +1215,8 @@ func action(rot, wrist, wind, cut, settle, draw, after, face, sample, reverse = 
 		a.basis = rest.basis.slerp(Basis(Vector3.UP, -PI * .5), face)
 		a.origin = rest.origin.lerp(Vector3(19, 165, 103 + 15 * extension), face)
 		a.origin += Vector3(0., 6. * settle, -8. * settle)
+	elif study and weapon == 20:
+		a = Character.crossbow(self,face,wind,settle)
 	elif weapon == 20:
 		a.origin += Vector3(-15. * face, 31. * face - 19. * settle, 1. * face - 22. * settle)
 		a.basis = Basis(Vector3.RIGHT, -.12 * wind + .31 * settle) * rest.basis
@@ -1202,6 +1239,8 @@ func action(rot, wrist, wind, cut, settle, draw, after, face, sample, reverse = 
 		var weight = clampf(wind + cut, 0., 1.)
 		a.basis = rest.basis.slerp(high.slerp(low, cut / maxf(.001, weight)), weight)
 		a.origin += Vector3(9, 57, -32) * wind + Vector3(-39, -3, 28) * cut + Vector3(-17, -23, -14) * follow
+	elif study and weapon == 40:
+		a = Character.staff(self,wind,cut,follow)
 	elif weapon in [40, 42, 44]:
 		a.origin += Vector3(-19 * face, 46 * wind + 7 * cut, -24 * wind + 23 * cut)
 		a.basis = Basis(Vector3.RIGHT, -.47 * wind + .96 * cut) * rest.basis
@@ -1232,6 +1271,9 @@ func action(rot, wrist, wind, cut, settle, draw, after, face, sample, reverse = 
 		var shoulder = FRAME[race]
 		var high = Vector3(shoulder[0]+49.,shoulder[1]+50.,54.)
 		var low = Vector3(.54*shoulder[0],shoulder[1]-12.,106.)
+		if race in [1,2]:
+			low.y -= 14.
+			low.z = 122.
 		var first = Basis.from_euler(Vector3(-.39,.18,-.39))
 		var last = Basis(Vector3.UP,-.49-.38*follow)*Basis(Vector3.RIGHT,1.47+.38*follow)
 		var point = high.lerp(low,arc)+Vector3(24.,16.,20.)*sin(PI*arc)

@@ -1257,3 +1257,414 @@ export function keepsake(r){
   }
  },r===0?12:19)
 }
+
+// Removable back pieces use the same bare shoulder and waist sockets in every
+// outfit. Rear-view coordinates in this section: +Z points away from the spine.
+// A fitted frame (carry) stays on the upper body. A flag, cloak or ribbon
+// (cape) is free below its top seam. Neither depends on a matching coat.
+function harness(width,depth,top,low,edge=brass){
+ for(const s of sides){
+  const x=width*s
+  strap([[x*1.14,top-5,12],[x*1.12,top+2,27],[x,top,depth-4],
+   [x,top-9,depth],[x,low+6,depth],[x*.84,low,depth-6],[x*.7,low,16]],5.2,hide)
+  for(const h of [top-10,low+8]){
+   block([x,h,depth],13,8,6,edge,1.3)
+   pin([x,h,depth+3],1.6,mail)
+  }
+ }
+ for(const h of [top-12,low+7])rod([-width,h,depth],[width,h,depth],3.4,bark,8)
+}
+
+function royalStandard(n,c,edge){
+ const pair=n===1
+ piece('5'+n+'.carry')
+ harness(26,56,159,98)
+ for(const s of pair?sides:[-1]){
+  const seat=[s*26,99,56],angle=pair?-s*14:10
+  at(seat,()=>{
+   // One closed heel and a separated upper collar support each pole.
+   rod(O,[0,168,0],3.9,larch,9,3.3)
+   lathe([[-7,6],[-4,8],[13,8],[15,6]],[brass,hide,edge],10)
+   for(const h of [6,43,144,160])rod([0,h-2.4,0],[0,h+2.4,0],h<50?6.2:5.1,edge,10)
+   lathe([[162,3],[172,8],[185,.25]],[brass,gilt],6)
+   rod([0,154,0],[s*(pair?58:75),154,0],2.5,brass,8)
+   pin([s*(pair?58:75),154,0],4,edge)
+  },0,angle,13)
+  const upper=add(seat,rot(rot([0,43,0],X,13),Z,angle))
+  rod([s*26,147,55],upper,5.6,hide,8)
+  if(!pair){
+   strap([[26,111,56],[0,127,63],upper],5.4,hide,cord)
+   socket([5,122,65],7,8,sapphire)
+  }
+ }
+ piece('5'+n+'.cape')
+ for(const s of pair?sides:[-1]){
+  at([s*26,99,56],()=>{
+   const length=pair?82:113, width=pair?54:72
+   function ripple(u,v){
+    const wave=sin(u*PI*3+v*1.6)*(.3+5.1*v)
+    const notch=pair?15*abs(u*2-1):18*(1-abs(u*2-1))
+    return [s*(3+u*width+2*v),154-(length+notch)*v,1+wave]
+   }
+   panel([0,.055,.31,.73,.90,.969,1],16,ripple,(j,i)=>i===0||i===15||j===0||j===5?edge:j===4?brass:c,2.4,c)
+   for(let u of [.12,.5,.88]){
+    const [x]=ripple(u,0)
+    rod([x-2,154,0],[x+2,154,0],3.7,hide,8)
+   }
+   // The crest follows the same corrugation as the flag.
+   place(([x,y,z])=>add(ripple(.5+x*s/width,.44-y/length),[0,0,z*.58+1.25]),()=>{
+    if(pair)herald(O,.89,false)
+    else{
+     for(let i=-3;i<=3;i++){
+      const a=i*.45
+      frond([sin(a)*11,cos(a)*11,1],[sin(a)*29,cos(a)*30,1],3.8,gold,gilt)
+     }
+     bead([0,2,1],12,12,2,gold,10,4)
+     for(let j=0;j<3;j++)line([[-23+j*5,-4-j*6,2],[0,-5-j*6,2],[23-j*5,-4-j*6,2]],1.6,edge)
+    }
+   })
+  },0,pair?-s*14:10,13)
+ }
+}
+
+function courtCape(n,c,edge){
+ piece('5'+n+'.cape')
+ const short=n===4, lake=n===5
+ // Nightwatch wraps the shoulders. The short mantle has a V-slit for
+ // riding, and the long one carries two embroidered waterlines.
+ function fold(x,t){
+  const pleat=sin(x*PI*4-.3+t*.45)*5
+  const bottom=short?67+16*abs(x)+24*max(0,1-abs(x)*5):
+   lake?21+20*x*x+5*cos(x*PI*3):35+23*abs(x)+10*x
+  return [x*(55+t*(lake?48:short?33:25))+t*t*(short?-6:9),
+   159+(bottom-159)*t-(1-t)*5*abs(x),
+   38+(short?60:81)*t+10*sin(PI*t)-13*x*x+pleat*(.46+.85*t)]
+ }
+ panel([0,.09,.33,.64,.88,.93,.974,1],32,(u,v)=>fold(2*u-1,v),
+  (j,i)=>j===6||i===0||i===31?edge:j===4?brass:c,2.9,short?'471e32/t':navy)
+ for(const s of sides){
+  strap([[s*38,153,12],[s*39,156,26],fold(s*.66,.08)],6,hide)
+  socket(add(fold(s*.66,.08),[0,0,1]),5,6,edge)
+ }
+ if(lake){
+  for(let j=0;j<2;j++)line(steps(41,i=>add(fold((i-20)*.045,.70+j*.09+.031*cos(i*PI/6)),[0,0,1])),1.4,edge)
+ }
+ if(short){
+  for(const s of sides)line([fold(s*.9,.54),fold(s*.52,.78),fold(s*.21,.59)],2.1,edge)
+ }else{
+  place(([x,y,z])=>add(fold(x/73,.414-y/130),[0,0,z+1]),()=>{
+   if(lake)herald(O,.92,false)
+   else{
+    pipe(steps(17,i=>{const a=(i-8)*.25;return [-20*cos(a),20*sin(a),1]}),
+     steps(17,i=>.38+5.6*sin(PI*i/16)),silver,6,Z,.26)
+    for(const [x,y,w] of [[2,8,4.6],[16,-1,3.2],[-2,-8,2.5]])at([x,y,1],()=>plaque(diamond(w,1.48*w),1.5,2,edge,.3))
+   }
+  })
+ }
+}
+
+// A cast frame bears the weight. The stacks have open, flared collars.
+// Only a firebox and raw crystals use a luminous finish.
+function flue(p,rise,band){
+ at(p,()=>{
+  lathe([[0,9],[5,11],[9,9],[rise-8,8],[rise-6,11],[rise,11],[rise,7],[rise-11,6]],
+   [iron,brass,gun,copper,band,brass,black],10)
+  lathe([[rise-12,6],[rise-10,6]],black,10)
+ })
+}
+function pressureDial(p){
+ at(p,()=>{
+  bead(O,11,11,5,brass,12,5)
+  bead([0,0,3],8.8,8.8,3,snow,10,4)
+  for(let i=-2;i<=2;i++)pin([sin(i*.73)*7,cos(i*.73)*7,5.7],.83,gun)
+  line([[-2,-2,6],[3.2,5,6]],1.18,'ad3422/l')
+  pin([0,0,6.6],1.64,iron)
+ })
+}
+function foundry(n,c,edge){
+ piece('5'+n+'.carry')
+ harness(29,55,151,92,n===5?copper:brass)
+ // Space the upper valves off the hair, with two rails under the rear case.
+ const depth=n===4?96:84
+ for(const s of sides){
+  block([s*24,115,65],8,64,31,oak,2)
+  for(const h of [99,137])rod([s*25,h,53],[s*25,h,depth-1],4.5,brass,8)
+ }
+ at([0,111,depth],()=>{
+  if(n===4){
+   // Two staggered pick heads, each shaft passing through the leather rack.
+   block([0,0,-5],71,75,15,bark,4)
+   for(const s of sides){
+    at([s*4,7+s*5,8+s*6],()=>{
+     rod([0,-55,0],[0,57,0],4.8,oak,9)
+     for(const h of [-53,-37,42,55])rod([0,h-2,0],[0,h+2,0],5.6,brass,9)
+     pipe([[-50,35,0],[-26,48,0],[-7,50,0],[10,50,0],[31,47,0],[43,42,0]],
+      [1,6.2,7.8,7.8,7,11],s===1?silver:steel,7,Z,.75)
+     block([0,50,0],16,15,14,brass,3)
+     pin([0,50,7],2.4,edge)
+     line([[31,48,5],[42,42,8]],2,silver)
+    },0,s*33)
+   }
+   for(const h of [-23,23]){
+    strap([[-34,h,-5],[-35,h,12],[-26,h,21],[27,h,21],[36,h,12],[34,h,-5]],7,c,edge)
+    block([0,h,20],14,15,3,brass,2)
+    pin([0,h,23],2.6,gilt)
+   }
+  }else if(n===2){
+   // Faceted ore emerges from an open box with an inner lip and corner guards.
+   slab([[-37,34,18,4],[-30,42,25,5],[17,44,26,5],[20,46,28,6],
+    [28,46,28,6],[28,39,21,5],[10,37,18,5]],[brass,c,brass,steel,edge,iron])
+   for(const s of sides)block([s*31,-6,26],6,53,5,brass,1.5)
+   for(const j of [-1,1,0])at([j*21,15,7+abs(j)*4],()=>{
+    const h=j===0?65:47+j*5
+    lathe([[-7,9],[17,14],[h-20,11],[h,1]],[navy,'207ea3/a','68e7fb/c'],6)
+    frond([4,18,13],[0,h-5,3],2.8,'4194cf/a','d6fbff/b')
+   },0,-j*16,22)
+   strap([[0,-36,15],[0,-31,27],[0,19,27]],8,hide)
+   socket([0,0,29],9,12,'54cfff/c')
+  }else if(n===3){
+   // A sprung horizontal boiler, with straps under the cylinder and a feed pipe.
+   block([0,-15,-6],79,54,20,iron,7)
+   at([0,3,11],()=>{
+    lathe([[-48,19],[-43,27],[-36,28],[36,28],[43,27],[48,19]],[brass,c,gun,c,brass],16)
+    for(const h of [-30,30])rod([0,h-4,0],[0,h+4,0],30,copper,14)
+   },0,90)
+   flue([24,23,14],42,edge)
+   pipe([[-40,-18,14],[-45,17,17],[-40,32,14],[-27,38,10],[-16,38,13],[-16,24,9]],4.6,brass,8)
+   pressureDial([0,4,38])
+   for(const s of sides)pin([s*29,5,41],3,edge)
+  }else if(n===1){
+   block(O,79,70,36,c,6)
+   block([0,29,0],89,12,45,brass,4)
+   for(const s of sides){
+    flue([s*25,33,11],42,edge)
+    block([s*30,-3,18],6,50,6,copper,2)
+   }
+   block([0,-10,19],48,31,6,mail,3)
+   for(let j=-1;j<=1;j++)block([0,-11+j*8,23],37,3.1,2,'fe7c26/c',.83)
+   pressureDial([0,15,22])
+   block([0,-33,0],84,9,39,brass,3)
+  }else{
+   block([0,0,-8],82,64,15,iron,5)
+   for(const s of sides)at([s*23,0,16],()=>{
+    lathe([[-39,15],[-33,21],[-25,21],[19,21],[30,17],[35,9]],[brass,copper,c,iron,brass],12)
+    flue([0,31,0],26,brass)
+    for(let j=-1;j<=1;j++)block([0,j*10-3,20],22,5,4,'ff6711/c',2)
+    for(const h of [-27,17])rod([0,h-2,0],[0,h+2,0],22,brass,12)
+   })
+   pipe([[-23,-30,11],[-23,-40,15],[-18,-44,19],[18,-44,19],[23,-40,15],[23,-30,11]],4.2,copper)
+   ring([0,22,20],10,2.2,brass)
+   for(const s of sides)rod([s*7,29,20],[-s*7,15,20],1.7,brass,6)
+   rod([0,22,2],[0,22,23],4,brass)
+  }
+ })
+}
+
+// Each wing has a common root and separate membranes either side of
+// the stiff radial veins. The night moth has a lower swallow tail.
+function moth(s,night,c,edge){
+ const root=[s*10,133,62]
+ const lobes=night?
+  [[[7,8],[44,45],[83,59],[130,62],[107,12],[85,-8],[19,-11]],
+   [[11,-2],[74,-10],[89,-25],[95,-96],[72,-63],[42,-54],[13,-28]]]:
+  [[[7,8],[33,52],[68,76],[98,79],[111,60],[107,28],[94,4],[58,-9],[11,-8]],
+   [[11,-3],[56,-6],[79,-20],[74,-49],[46,-64],[24,-48],[9,-22]]]
+ for(const shape of lobes){
+  const border=shape.map(([x,y])=>add(root,[s*x,y,.28*x+.11*y]))
+  const span=border.length-1
+  const vein=(i,t)=>add(mix(root,border[i],t),[0,0,8*sin(t*PI)*sin(i*PI/span)])
+  const rings=[.03,.51,.77,.91,1].map(t=>{
+   const face=border.map((_,i)=>vein(i,t))
+   return [...face,...face.slice().reverse().map(p=>add(p,[0,0,-2.7]))]
+  })
+  const dark=night?'371e5d/t':'663715/t'
+  loft(rings,(j,i)=>j===3?dark:j===2?edge:j===1&&i%2===0?(night?'b376d8/t':'f2ab4d/t'):c,false)
+  for(let i=0;i<=span;i++)line([root,vein(i,.51),border[i]],[2.6,1.58,1.05],dark)
+  line(border,1.84,dark)
+  const eye=vein(3,.64)
+  for(const [z,w,h,pigment] of [[.2,9,12,dark],[1.7,6,8,edge],[3,3.3,5,night?lilac:teal]])
+   bead(add(eye,[0,0,z]),w,h,1.9,pigment,8,4)
+ }
+}
+
+function groveKit(n,c,edge){
+ piece('5'+n+'.carry')
+ harness(19,47,151,103,brass)
+ if(n===1||n===3){
+  for(const s of sides){
+   rod([s*18,142,46],[s*10,132,64],5.4,oak,9)
+   rod([s*19,110,46],[s*10,132,64],4,hide,7)
+   pin([s*10,133,62],7,brass)
+  }
+  // The lower membrane can trail behind the runner, the hinge cannot.
+  piece('5'+n+'.cape')
+  for(const s of sides)moth(s,n===3,c,edge)
+ }else if(n===2){
+  // The star quiver seats diagonally between two broad leather loops.
+  strap([[20,144,41],[32,151,68],[39,152,97]],7,hide,cord)
+  strap([[-19,110,44],[-12,104,68],[-8,91,91]],6,hide)
+  at([16,118,89],()=>{
+   lathe([[-53,11],[-47,19],[-38,18],[28,22],[38,25],[45,25],[45,19],[22,16]],
+    [brass,hide,c,hide,edge,silver,seam],14)
+   for(const h of [-36,28])rod([0,h-3,0],[0,h+3,0],h<0?19:23,brass,12)
+   for(const s of sides)frond([0,-33,17],[s*14,10,16],5,moss,edge)
+   socket([0,3,21],7,12,'81c9fd/c')
+   for(let j=-1;j<=1;j++)at([11*j,28,5-abs(j)*5],()=>{
+    const reach=57-j*6
+    rod(O,[0,reach,0],1.65,oak,7)
+    for(const s of sides)frond([0,reach-23,0],[s*5,reach-1,0],3.7,silver,edge)
+    pin([0,reach,0],2.3,edge)
+   },j*25,-7*j)
+  },0,-32,13)
+ }else if(n===4){
+  // Wicker around an open hollow. New shoots rise above the rim.
+  at([0,112,64],()=>{
+   lathe([[-34,23,15],[-29,28,17],[25,37,23],[29,31,17],[20,29,16]],
+    [hide,bark,larch,seam],12)
+   for(let j=0;j<5;j++){
+    const w=28.6+2.3*j
+    pipe(steps(21,k=>{
+     const a=tau*k/20,d=1.4*cos(PI*(j+k))
+     return [(w+d)*sin(a),-26+12.6*j,(w*.64+d)*cos(a)]
+    }),j===4?4.2:3.8,j===4?c:j%2?larch:'cd9050/w',5,Y)
+   }
+   for(let i=0;i<10;i++){
+    const a=tau*i/10
+    rod([28*sin(a),-29,18*cos(a)],[38*sin(a),26,24*cos(a)],2.5,oak,6)
+   }
+   for(const j of [-1,1,0]){
+    const sprout=[j*21,49+(j===0?16:j*7),40+4*j]
+    const stem=[j*17,35,22]
+    pipe([[j*14,16,5],stem,sprout],[2.8,2,1],moss)
+    for(const s of sides)frond(mix(stem,sprout,.76),add(sprout,[s*(21+j*6),20,23]),11,pine,s===1?edge:spring,Z,true)
+   }
+  })
+ }else{
+  // Each peacock eye belongs to its own feather, following its shaft.
+  at([0,116,60],()=>{
+   for(let j=-3;j<=3;j++)at([0,0,-abs(j)*2],()=>{
+    const h=111-abs(j)*7.5
+    frond([0,2,0],[0,h,3],14,teal,j%2?c:'287e66/t')
+    rod(O,[0,h-15,8],1.52,brass,6)
+    for(const [z,w,y,pigment] of [[6,13,21,spring],[8,10,16,edge],[11,7,12,blue],[13,5,7,navy]])
+     bead([0,h-17,z],w,y,3,pigment,9,5)
+   },0,j*19,34)
+   for(const s of sides)rod([0,0,3],[s*19,-8,-14],6,brass)
+   socket([0,4,6],13,17,leafGem)
+  })
+ }
+}
+
+// Bell's knot and ceremonial equipment use the obi rather than a metal
+// backpack. The tail root has its own lower-body joint in every variant.
+function nineBrushes(){
+ // The inner plumes rise behind the shoulders, and the side
+ // plumes sweep out, then curl inwards. Keep the roots together.
+ for(const j of [0,-1,1,-2,2,-3,3,-4,4]){
+  const angle=.42*j, fringe=abs(j)%2, radius=132+17*fringe
+  const fan=(width,turn,z)=>[width*sin(angle+turn),61+width*cos(angle+turn),z+abs(j)*8+10*fringe-14]
+  const path=[[j*2,77,-29],[j*6,70,-65],[j*12,61,-122+abs(j)*6],
+   fan(67,-.084,-155),fan(102,-.04,-180),fan(radius-8,.045,-170),fan(radius,.143,-151)]
+  const colors=['a483a6/h','c09dcb/h','d4b6e1/h',lavender,lilac,'ffb3d7/h']
+  pipe(path,[6,8,11,12,15,8,.37],colors,10)
+  for(const side of sides)pipe(path.slice(2).map(([x,y,z],i)=>{
+   const offset=side*[5,8,12,9,5][i]
+   return [x+offset*cos(angle),y-offset*sin(angle),z-5-2*i]
+  }),[3.5,5.2,6.7,4.5,.16],[lavender,lilac,'fff7fc/h','ffa6d8/h'],5)
+  const tuft=path.slice(3).map(([x,y,z],i)=>[x-5*cos(angle),y+5*sin(angle),z-[8,15,11,3][i]])
+  pipe(tuft,[5.2,7.5,5.3,.32],[lilac,'ffd5ed/h','ff99c9/h'],6)
+  pipe([path[3],fan(93,.074,-167),fan(radius-16,.17,-151)],[6,6.8,.2],[lavender,lilac],6)
+ }
+}
+function parasol(c,edge){
+ // Closed oiled paper canopy. Alternate ridge and valley radii along
+ // the bamboo ribs and bind the folded paper a third of the way up.
+ const base=[-99,96,75],angle=74,slope=6
+ const support=h=>add(base,rot(rot([0,h,0],X,slope),Z,angle))
+ for(const [height,x] of [[-55,-17],[-33,-31]]){
+  const point=support(height)
+  strap([[x,107,24],[x-14,101,46],point],6.4,hide)
+ }
+ at(base,()=>{
+  rod([0,-77,0],[0,91,0],3.4,larch)
+  rod([0,-78,0],[0,-60,0],5.5,teal)
+  for(const h of [-76,-60,76,85])rod([0,h-2,0],[0,h+2,0],5.8,edge,9)
+  const rows=[[-18,27],[-13,28],[10,19],[18,18],[53,13],[74,5]]
+  const point=([y,r],j)=>{
+   const a=tau*j/24
+   const w=r*(j%2?.69:1)
+   return [sin(a)*w,y,cos(a)*w]
+  }
+  loft(rows.map(row=>steps(24,j=>point(row,j))),(k,i)=>k===0?teal:k===4?edge:(i%4<2?snow:i%2?edge:c))
+  for(let i=0;i<24;i+=2)line(rows.map(row=>point(row,i)),.69,brass)
+  for(const [h,w] of [[-55,6],[-33,6]])rod([0,h-4,0],[0,h+4,0],w,hide,12)
+  rod([0,8,0],[0,15,0],20,'aa374b/t',12)
+  at([-18,10,0],()=>tassel(O,1,.73),0,-angle,-slope)
+ },0,angle,slope)
+}
+function moonWheel(n,c,edge){
+ const r=n===2?31:33
+ // Hang the wheel at the free hip, below the ends of the hair.
+ for(const s of sides)pipe([[-22+8*s,108,24],[-47+7*s,99,51],[-76+14*s,103,78]],3.6,brass,7)
+ at([-76,77,78],()=>{
+  ring(O,r,4.3,n===2?edge:bark,0,32)
+  if(n===2){
+   pipe(steps(20,i=>{const a=i/19*4.27+1.82;return [25*cos(a),25*sin(a),1]}),
+    steps(20,i=>.9+sin(i/19*PI)*7.8),'a7cbfa/a',7,Z,.49)
+   line([[0,31,0],[1,11,4]],1.4,cord)
+   socket([1,6,4],6,8,moon)
+   tassel([1,0,6],1,.37)
+  }else{
+   for(let j=-1;j<=1;j++){
+    const a=j*1.29
+    const x=sin(a)*r,y=cos(a)*r
+    rod([x,y,0],[x,y-11,5],1.6,edge,6)
+    at([x,y-22,6],()=>{
+     lathe([[-17,5],[-13,9],[-11,13],[10,13],[13,9],[16,5]],
+      [brass,c,'ffae50/c',c,brass],8)
+     for(const s of sides)rod([s*8,-12,9],[s*8,11,9],1.44,hide,6)
+     line([[0,-15,0],[0,-22,0]],[2,3.8],c)
+    })
+   }
+  }
+  for(const s of sides)pin([14*s,28,1],5.4,brass)
+ })
+}
+function moonKit(n,c,edge){
+ piece('5'+n+'.tail')
+ if(n===5)nineBrushes()
+ else bush()
+ piece('5'+n+'.carry')
+ at(O,()=>{
+  strap([[-31,108,10],[-23,110,34],[-4,111,42],[23,108,35],[31,107,11]],6.4,c)
+  if(n===4)parasol(c,edge)
+  else if(n===2||n===3)moonWheel(n,c,edge)
+  else{
+   const base=n===1?[-23,116,42]:[0,118,43]
+   at(base,()=>{
+    const thread=i=>{
+     const a=i*tau/48
+     return [21*sin(2*a),14*sin(3*a+.72),3+4*cos(5*a)]
+    }
+    pipe(steps(49,thread),3.2,c,7)
+    line(steps(49,i=>add(thread(i),[0,0,2.7])),.8,edge)
+    socket([0,0,8],6,7,n===5?moon:gold)
+    if(n===1)for(const s of sides)tassel([s*13,-9,5],s,.78)
+   })
+  }
+ },180)
+}
+
+export function alternateBack(r,n,base,trim){
+ const c=base.slice(0,6)+'/t'
+ const edge=trim.slice(0,6)+'/p'
+ if(r===5)return moonKit(n,c,edge)
+ at(O,()=>{
+  if(r===0){
+   if(n===1||n===3)royalStandard(n,c,edge)
+   else courtCape(n,c,edge)
+  }else if(r===1)foundry(n,base.slice(0,6)+'/a',edge)
+  else if(r===2)groveKit(n,c,edge)
+  else throw Error('No study pattern for hero '+r)
+ },180)
+}

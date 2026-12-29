@@ -138,6 +138,9 @@ func inspect_hands(f, label):
 			drift = maxf(drift,(j.grip.transform*(Vector3.DOWN*f.support)).distance_to(j["palm-1"].position))
 		if f.weapon in f.TWIN:
 			drift = maxf(drift,j.second.position.distance_to(j["palm-1"].position))
+		if f.weapon==20:
+			# The near stock pin is a cylinder centred on (-33, y, -5).
+			drift = maxf(drift,(j.grip.transform*Vector3(-33,7,-5)).distance_to(j["palm-1"].position))
 		if j.has("shield"):
 			drift = maxf(drift,(j.shield.transform*(Vector3.FORWARD*21.)).distance_to(j["palm-1"].position))
 		worst_grip = maxf(worst_grip,drift)
@@ -260,6 +263,61 @@ func collision_data(mesh):
 	return entry
 
 
+# A back item may meet the coat through a pole socket or wing hinge.
+# Check actual neutral triangles at the current pose, in both directions.
+func mating_edges(a, b, relative):
+	if not (relative*a.bounds).intersects(b.bounds): return false
+	var lines = relative*a.lines
+	for i in range(0,lines.size(),2):
+		if b.bounds.intersects_segment(lines[i],lines[i+1])==null: continue
+		if not b.surface.intersect_segment(lines[i],lines[i+1]).is_empty(): return true
+	return false
+
+
+func touches_joint(f, first, second):
+	var from = f.joints.get(first)
+	var to = f.joints.get(second)
+	if not from or not to: return false
+	for left in from.get_children():
+		for right in to.get_children():
+			var a = collision_data(left.mesh)
+			var b = collision_data(right.mesh)
+			var relative = (to.transform*right.transform).affine_inverse()*(from.transform*left.transform)
+			if mating_edges(a,b,relative) or mating_edges(b,a,relative.affine_inverse()):
+				return true
+	return false
+
+
+func back_items():
+	var total = 0
+	for race in Subjects.HEROES:
+		room.actor = race
+		room.gear = 33+race
+		room.mode = 2
+		for id in W.items(race,5):
+			if id == 0: continue
+			room.suit = [0,0,0,0,0,id]
+			for field in [false,true]:
+				room.rebuild(field)
+				var f = room.figure
+				var item = f.joints.get("carry",f.joints.get("cape"))
+				expect(item and touches_joint(f,item.name,"torso"),[race,id,field,"back attachment"])
+				if f.joints.has("carry") and f.joints.has("cape"):
+					expect(touches_joint(f,"cape","carry"),[race,id,"cloth to frame"])
+				if race==5:
+					expect(touches_joint(f,"tail","skirt"),[race,id,"tail root"])
+				room.at = room.film.release/room.film.len
+				room.sample()
+				expect(item and item.transform.is_equal_approx(f.joints.torso.transform),[race,id,"load follows shoulders"])
+				for part in ["carry","cape","tail"]:
+					expect(not touches_joint(f,part,"skull"),[race,id,part,"head clearance at release"])
+				total += 1
+	room.suit = 0
+	collision_cache.clear()
+	expect(total==40,"twenty alternate backs at both distances")
+	print("BACK_ITEMS ",total," assemblies")
+
+
 func test_clearance(f, label):
 	var head = f.joints.skull
 	var skull = head.transform.affine_inverse()
@@ -285,6 +343,7 @@ func test_clearance(f, label):
 
 
 func clearance():
+	var before = clearance_poses
 	for actor in Subjects.HEROES+[8+D.ARMY.find(4)]:
 		room.actor=actor
 		room.suit=0
@@ -303,7 +362,51 @@ func clearance():
 						if action==8 and room.at<room.figure.CATCH: continue
 						test_clearance(room.figure,[actor,field,gear,action,i])
 	collision_cache.clear()
-	print("CLEARANCE ",clearance_poses," poses")
+	print("CLEARANCE ",clearance_poses-before," poses")
+
+
+# Off-class equipment must clear the head, not merely hit the palm marker.
+# Include the returning hook below the beard and the opposite twin-blade lead.
+func alternate_equipment():
+	var probes = [
+		[2,0,0,.38], [1,1,2,.51], [2,2,2,.48], [0,3,2,.25],
+		[1,17,0,.28], [1,18,2,35./48.], [2,19,2,.66], [2,20,2,.57],
+		[1,33,0,.52], [2,34,7,.52], [1,35,2,.53], [1,36,2,.36],
+		[5,37,2,.23], [1,38,2,.58], [2,39,6,.42], [5,40,2,.3],
+		[2,99,1,.55], [1,104,2,.63], [5,116,0,.4], [1,122,7,.42],
+		[0,147,2,.46], [2,159,2,.5], [1,162,2,.48], [2,164,2,.56],
+	]
+	var before = clearance_poses
+	var covered = {}
+	room.suit = 0
+	for probe in probes:
+		room.actor = probe[0]
+		room.gear = probe[1]
+		room.mode = probe[2]
+		covered[room.gear] = true
+		for board in [false,true]:
+			room.rebuild(board)
+			var f = room.figure
+			if f.weapon in f.TWIN:
+				room.film.reverse = true
+			room.at = probe[3]
+			room.sample()
+			inspect_hands(f,probe)
+			test_clearance(f,probe)
+	expect(clearance_poses-before==probes.size()*2,"all weapon and face probes")
+	expect(covered.size()==D.WEAPONS.size() and D.WEAPONS.all(func(k):return covered.has(k)),"every weapon")
+	for r in Subjects.HEROES:
+		for id in [20,122]:
+			var f = rig(r,id,8)
+			room.at = f.CATCH
+			room.sample()
+			var preview = Models.Sculpt.new()
+			preview.weapon_preview(id,r)
+			expect(preview.joints.grip.transform.is_equal_approx(f.joints.grip.transform),[r,id,"crossbow catch"])
+			inspect_hands(f,[r,id,"crossbow catch"])
+			(preview as Node3D).free()
+	print("ALTERNATE_EQUIPMENT ",clearance_poses-before," poses, ",covered.size()," weapons")
+	collision_cache.clear()
 
 
 func route(r,side,layout):
@@ -459,6 +562,41 @@ func landings():
 			expect(g.units[z].k==k and g.heroes[0].z==origin,"deployment preserved")
 			await process_frame
 	m.haste = false
+
+
+func turning_stride():
+	# A short first step on a right-angle path can rotate the thigh by
+	# less than a milliradian. Check both ends in sculpt space, including
+	# the first few frames after the turn into the route.
+	for item in [[0,1],[2,2],[1,0],[5,1],[-1,2]]:
+		var r = item[0]
+		var u = start(maxi(0,r),item[1])
+		if r < 0:
+			u = g.spawn(4,0,u.z+1)
+			u.birth = g.turn-1
+			u.ap = D.CARDS[4].ap
+			m.sync()
+		var f = model(u).get_meta("sculpt")
+		var target = u.z+10
+		var path = g.routes(u).get(target,[])
+		expect(path==[u.z+1,target],[r,"two orthogonal steps",path])
+		m.command("walk",u.z,target)
+		var gap = 0.
+		var stretch = 0.
+		for i in 135:
+			m._process(1./90.)
+			for s in [-1,1]:
+				var id = str(s)
+				var x = -s*f.FRAME[f.race][4]
+				var knee = Vector3(x*.93,56.,13.)
+				var ankle = Vector3(x,24.,0.)
+				var shin = f.joints["shin"+id].transform
+				gap = maxf(gap,(shin*knee).distance_to(f.joints["thigh"+id].transform*knee))
+				gap = maxf(gap,(shin*ankle).distance_to(f.joints["leg"+id].transform*ankle))
+				stretch = maxf(stretch,absf((shin*knee).distance_to(shin*ankle)/knee.distance_to(ankle)-1.))
+		expect(gap<.003 and stretch<.025,[r,"knee and ankle",gap,stretch])
+		expect(u.z==target and m.bodies[u.id].position.is_equal_approx(m.point(target)),[r,"corner arrival"])
+		await process_frame
 
 
 func healing_to_walk():
@@ -680,6 +818,8 @@ func run():
 	identities()
 	borrowed_bows()
 	posing()
+	alternate_equipment()
+	back_items()
 	fitting()
 	if "--clearance" in OS.get_cmdline_user_args(): clearance()
 	for r in Subjects.HEROES+[-1]:
@@ -697,6 +837,7 @@ func run():
 	g = m.g
 	await scale_contract()
 	await landings()
+	await turning_stride()
 	await ward_push()
 	await healing_to_walk()
 	await responses()

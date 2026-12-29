@@ -31,6 +31,12 @@ godot --headless -s tests/figure_study.gd -- --clearance
 
 [美术与动画规范](../../docs/角色美术与动画设计规范.md)解释坐标、握点、动作和性能预算。[棋子资产清单](../../docs/棋子资产清单.csv)与[装扮资产清单](../../docs/装扮资产清单.csv)由运行时工厂生成。人工观察保留在 `audit.txt`，每行依次写稳定编号、评估档和具体依据。同一编号只能出现一次。
 
+替换背饰从 `atelier.mjs` 的 `alternateBack()` 进入。它只服务四位样板英雄。本色仍使用 `baseSet()`。背饰按永久 ID 选择，第六槽的网格前缀为 `5` 加上实际形状编号。`carry` 跟随躯干，`cape` 用于带垂感的衣片，`tail` 用于尾部。背架坐标以观察者从背面看为准，建模出口绕 Y 轴转回工程的 +Z 朝前。铃的尾巴直接使用工程坐标。
+
+换装时先固定同一个动作时刻，只切换背饰，检查肩胛、腰后、握把与发梢的空隙。`back_items()` 检查近景和棋盘共 40 次装配，改动挂架时也要检查旗杆、翼根与披风是否仍有承托。保持原先的永久编号、部位和布色表。
+
+常规回归用 `alternate_equipment()` 检查 24 件武器在近景与棋盘中的 48 个换握姿势，包括反手领击的双刃。调整弩机横臂时，同时核对 `Character.CROSSBOW_SUPPORT`、`Character.catch_height()`、`Sculpt.set_hands()` 与预览接装。如果新卡借用已有动作，应同时验证牌面 ID 对应的实际武器网格和借用的握持位置。
+
 `--clearance` 会额外抽查默认装备的头部与武器和手部网格相交。单独运行常规回归时省略该参数。改动近景或棋盘网格，需要重新跑一次带此参数的检查。
 
 ### 复拍与验收
@@ -63,6 +69,8 @@ godot --headless -s tools/figures/study.gd -- build/study/cards catalogue ../bef
 - `tools/figures/roster.mjs` 负责八族造型、六部位各六件装扮、兵种与武器。局部坐标为 +Y 朝上、+Z 朝前。双手武器共用一根轴，握持点为武器局部原点，柄沿 Y 轴。
 - `tools/figures/field.mjs` 负责 18 个步兵角色的服装、头部和专属道具。骑士、狮鹫、赤铜机甲、蝠群、霜暴巨龙和额外召唤的幻魂由 `roster.mjs` 的 `special` 生成。盾兵和投石车的样板细节由 `atelier.mjs` 生成。卡面优先使用 `Cards.TALE_ART`，其余以 `Cards.FOLIO` 中的实际位置为准，`sheet.gd -- compare` 会按图鉴顺序输出三页原画与战场模型对照图。
 - `roster.mjs` 的 `windShape` 生成布料、辫梢、兽尾和其他可动部件的两端形态。运行时 `sculpt.gd` 的 `flow` 按步幅混合，`run_grip` 根据武器调整手腕姿势。修改专属武器时同步检查 `TROOPS`、`bind_pose` 和 `weapon_motion.gd` 的攻击动作。
+- `catalog.gd -- --check` 同时遍历棋子近景和棋盘两档网格，检查每个三角面的三个材质编号相同、遮蔽量落在 0 到 1 之间。入场光球使用独立着色器。面部检查要在开启多重采样时放大看脸颊、眉心与下巴。
+- 换材质时在分界处拆开顶点。`sculpt.gdshader` 在顶点阶段从 `UV2.y` 拆出材质编号。三个相同编号插值后，片元用 `floor(material_id + 0.5)` 还原。若直接从插值后的遮蔽通道取整，面部边缘可能出现异色。Android 模拟器的密集场景中，`flat` 插值限定符有明显的帧时间开销。改动这段时要在同一批棋子上交替测试，并核对脸颊、金属镶边和阵营颜色。
 - `tools/figures/portrait.mjs` 按头部截面投影眼睑、虹膜、眉线和面纹。龙裔和幽魂的眼窝在 roster 中单独定义。肤色和五官使用独立的明暗控制，见 `shaders/sculpt.gdshader`。
 - `tools/figures/expressions.mjs` 生成六个面部形态键。每个英雄单独控制眨眼、蓄力、攻击、受伤和左右视线。放松的手掌另有收指、指向和张掌三个形态键。表情权重写入具体实例，共享网格保持不变。
 - `roster.mjs` 的 `proportions` 调整各族腰线，双脚和头顶保持原位。修改时同步核对 `sculpt.gd` 的 `HIP_LIFT`、`ARM_DROP` 和 `ARM_SPREAD`，调整落手高度和掌心到身体的距离。注意 `leg1` 与 `palm-1` 在同一侧。
