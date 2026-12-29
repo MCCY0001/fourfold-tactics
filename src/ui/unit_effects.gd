@@ -100,6 +100,9 @@ static func terrain(g,u,good,bad,next,owner):
 			bad.append(["被侦察","敌方全队可锁定","最后一名侦察者离开或阵亡后解除"])
 	if u.id in g.realm.halted:
 		bad.append(["踏冰","不能移动或瞬移","持续到"+team(g.side)+"行动结束"])
+	if u.z in g.realm.forecast or u.z in g.sprouts:
+		var entry = [R.FORECAST[g.terrain],R.SHORT[g.terrain],"下轮生效"]
+		(bad if g.terrain in [R.ICE,R.FIRE] else good).append(entry)
 	if u.z not in g.realm.cells:
 		return
 	var left = "离格或换位解除"
@@ -107,9 +110,13 @@ static func terrain(g,u,good,bad,next,owner):
 		R.FLAG:
 			if u.id not in g.realm.used:
 				good.append(["王旗","护甲后每轮首次减伤 1","离格失效"])
+			else:
+				good.append(["王旗","本轮已减伤","下轮重置"])
 		R.DRUM:
 			if g.drum_ready(u):
 				good.append(["战鼓","本格每轮首击 +1","离格失效"])
+			else:
+				good.append(["战鼓","本格本轮已触发","下轮重置"])
 		R.FIRE:
 			bad.append(["地火",owner+"行动结束时受伤 1",left])
 		R.RAIL,R.MIRROR:
@@ -118,6 +125,8 @@ static func terrain(g,u,good,bad,next,owner):
 				var effect = "传送，每方每轮 1 次" if portal else "每轮可滑行 1 格"
 				if not g.free_cell(g.realm.exit_at(g.terrain,u.z)): effect="出口被占，暂不可用"
 				good.append(["月镜" if portal else "矿轨",effect,left])
+			else:
+				good.append(["月镜" if portal else "矿轨","本轮已传送" if portal else "本轮已滑行","下轮重置"])
 
 
 static func passives(g,u,good):

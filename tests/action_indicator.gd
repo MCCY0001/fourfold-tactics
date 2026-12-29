@@ -32,6 +32,9 @@ func check_trajectory():
 	var guide = hud.indicator
 	var origin = Vector2(800,46)
 	var dst = guide.FACE.get_center()
+	for t in [0.,.1,.4,.7]:
+		var still = guide.card_pose(t,true)
+		check(still*dst==dst and still.get_scale()==Vector2.ONE,"reduced reveal is always docked")
 	var last = origin
 	var scale0 = .16
 	var step = INF

@@ -51,6 +51,9 @@ static func create(race):
 
 
 static func place(m,intro,hero,orb):
+	if m.profile.reduced_motion:
+		orb.hide()
+		return
 	var t = intro.age
 	if t < -intro.SWEEP + .08: return
 	var growth = smoothstep(2.65,3.14,t)
@@ -74,6 +77,8 @@ static func place(m,intro,hero,orb):
 
 
 static func draw(h, intro, hero, at, dest, flight, shrink):
+	if h.m.profile.reduced_motion:
+		return
 	var race = hero.race
 	var age = intro.age
 	var arrival = clampf((age-intro.ARRIVAL)/(intro.DURATION-intro.ARRIVAL),0.,1.)

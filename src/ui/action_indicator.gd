@@ -162,7 +162,7 @@ func draw(h):
 		var end = m.board_c[arrow[1]] if arrow[1] is int else arrow[1]
 		var card = not cmd.is_empty() and cmd[0]=="card"
 		if card:
-			var line = card_arrow(m,arrow[1],1.-m.wait/m.aim_time())
+			var line = card_arrow(m,arrow[1],1. if m.profile.reduced_motion else 1.-m.wait/m.aim_time())
 			start = line[0]
 			end = line[1]
 			if start.distance_to(end)<8.:
@@ -172,7 +172,7 @@ func draw(h):
 		if start.distance_to(end) < 12.:
 			h.draw_circle(start,29.,Color(arrow[2],opacity),false,3.,true)
 			continue
-		if not cmd.is_empty() and not card:
+		if not cmd.is_empty() and not card and not m.profile.reduced_motion:
 			var progress = 1. - m.wait / m.aim_time()
 			end = start.lerp(end,lerpf(.12,1.,smoothstep(0.,.76,progress)))
 		draw_arc_arrow(h, start, end, arrow[2], opacity,card)
@@ -180,7 +180,9 @@ func draw(h):
 
 # The remaining wait also pauses when menus open. Reading and aiming
 # have separate clocks, and staging a second target never replays the pop.
-func card_pose(age):
+func card_pose(age, reduced = false):
+	if reduced:
+		return Transform2D.IDENTITY
 	var t = clampf(age/.7,0.,1.)
 	var progress = t*(2.-t)
 	var scale0 = lerpf(.16,1.,progress)
@@ -190,12 +192,12 @@ func card_pose(age):
 
 func show_card(h, k, docked=false):
 	var age = h.m.AI_REVEAL if docked else h.m.AI_REVEAL-h.m.wait/h.m.ai_speed
-	var pose = card_pose(age)
+	var pose = card_pose(age,h.m.profile.reduced_motion)
 	h.transform_card(pose.origin,0.,pose.get_scale())
 	var text = D.mechanic(k)
 	var panel = FACE.grow(12.) if text.is_empty() else Rect2(1248,185,332,399)
 	h.draw_texture_rect(h.shadow_map,panel.grow(32),false,Color("030816dd"))
-	h.box(panel,h.INK,h.frame_color(k))
+	h.ThemeKit.panel(h,panel,h.frame_color(k))
 	h.full_card(k, FACE, true)
 	if not text.is_empty():
 		h.rules.draw(h,text,Rect2(1266,501,296,72),18)

@@ -81,7 +81,15 @@ static func sample(m, f, u):
 	var k = f.k
 	var t = flight(u)
 	var size = smoothstep(.01, .27, u) * f.size
-	var rot = Vector3(-.51, m.current_pan.x, .14 * sin(TAU * u))
+	var rot = Vector3(-.51,m.current_pan.x,.14*sin(TAU*u))
+	if m.profile.reduced_motion:
+		# Retain the destination, timing and sound, with no cross-board spin.
+		o.position = f.end
+		o.rotation = Vector3(-.51,m.current_pan.x,0.)
+		o.scale = Vector3.ONE*f.size*.63
+		if u>=1.:
+			o.queue_free()
+		return
 	if k in TELEPORT:
 		var phase = u if f.source else 1. - u
 		size *= 1. - smoothstep(.43, .68, phase)
@@ -174,7 +182,7 @@ static func draw(h, ghost, cell):
 		if f.k in FLYING:
 			SPARK.projectile(h, f, flight(u))
 			stream(h, f, flight(u))
-		var width = m.tile.x * f.body.scale.x / m.spacing.x
+		var width = minf(m.tile.x*1.06,m.tile.x*f.body.scale.x/m.spacing.x)
 		if width > 4.:
 			aura(h, f.k, p, width, f.tint, u, minf(1., width / 48.))
 
@@ -254,7 +262,7 @@ static func pulse(h, fx, t):
 	var m = h.m
 	var foot = m.board_c[fx.z]
 	var p = m.cam.unproject_position(m.point(fx.z) + Vector3.UP * .58)
-	var r = m.tile.x
+	var r = m.tile.x * (.82 if m.deployment.pulses.size()>2 else 1.)
 	var c = fx.color
 	var a = 1. - t
 	var rise = 1. - pow(a, 3.)

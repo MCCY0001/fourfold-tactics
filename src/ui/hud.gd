@@ -38,6 +38,7 @@ var bold = FontVariation.new()
 var reading = FontVariation.new()
 const ThemeKit = preload("res://src/ui/command_theme.gd")
 var pressed_id = ""
+var keyboard_id = ""
 var pressed_at = -1.
 var press_pos = Vector2(-1,-1)
 
@@ -367,54 +368,17 @@ var turn_hints = preload("res://src/ui/turn_hints.gd").new()
 
 
 func btn(id, r, label, primary = false, enabled = true, sz = 21):
-	if m.handheld:
-		label = (
-			label
-			. replace("   [E]", "")
-			. replace("   [R]", "")
-			. replace("   [Esc]", "")
-			. replace("   Esc", "")
-		)
+	if id != "next":
+		ThemeKit.button(self,id,r,label,ThemeKit.Role.NORMAL,primary,enabled,sz)
+		return
 	if enabled:
 		buttons[id] = r
 	var hot = r.has_point(mouse) and enabled
-	var tab = id.begins_with("tab") or id.begins_with("group") or id.begins_with("look")
-	var wood = id in ["modes", "heroes", "decks", "book", "settings", "exit"] and r.size.x >= 200
-	if id == "next":
-		var ready = enabled and turn_hints.drained and m.can_inspect() and m.strategy != m.Campaign.PUZZLE
-		if not panels.is_empty() and not ready:
-			panel_copy("next", [label, hot, enabled])
-		else:
-			Metal.action_button(self,r,label,hot,enabled,ready)
-		return
-	elif tab:
-		var c = Color("14616b") if primary else Color("34252c")
-		Metal.cut(self, r, 10, GOLD if primary or hot else EDGE.darkened(.28))
-		Metal.cut(self, r.grow(-2), 9, c.lightened(.11) if hot else c)
-		draw_line(
-			Vector2(r.position.x + 9, r.end.y - 5),
-			r.end - Vector2(9, 5),
-			Metal.TEAL if primary else EDGE.darkened(.36),
-			2.
-		)
-		if primary:
-			jewel(Vector2(r.get_center().x, r.end.y - 3), 6., Metal.TEAL)
+	var ready = enabled and turn_hints.drained and m.can_inspect() and m.strategy != m.Campaign.PUZZLE
+	if not panels.is_empty() and not ready:
+		panel_copy("next",[label,hot,enabled])
 	else:
-		Metal.plaque(self, r, primary, hot, enabled, wood)
-	var cx = r.position.x
-	var cy = r.get_center().y + sz * .33 - 1
-	if r.size.x >= 170 and sz * label.length() > r.size.x - 18:
-		sz = mini(sz, maxi(15, floori((r.size.x - 18) / float(label.length()))))
-	mid(label, cx + 1, cy + 2, r.size.x, sz, Color("1c101ad9"), true)
-	mid(
-		label,
-		cx,
-		cy,
-		r.size.x,
-		sz,
-		(Color("fff4c7") if primary or hot else CREAM) if enabled else MUTED,
-		true
-	)
+		Metal.action_button(self,r,label,hot,enabled,ready)
 
 
 func next_arrows(p, enabled):
@@ -429,7 +393,75 @@ func next_arrows(p, enabled):
 var cinder
 
 
+# Traverse only the topmost rendered layer, including its native text boxes.
+# Action buttons use their real center, so keyboard and pointer cannot diverge.
+func focus_key(e):
+	if not (m.screen=="menu" or m.book or m.battle_settings or m.confirm or m.story_view.panel=="goal" or m.g.winner>=0):
+		keyboard_id = ""
+		return false
+	if not e.pressed or e.echo:
+		return false
+	if e.keycode not in [KEY_TAB,KEY_ENTER,KEY_KP_ENTER,KEY_SPACE]:
+		keyboard_id = ""
+		return false
+	var line = get_viewport().gui_get_focus_owner()
+	if e.keycode != KEY_TAB:
+		if line is LineEdit or keyboard_id=="" or not buttons.has(keyboard_id):
+			return false
+		var pos = buttons[keyboard_id].get_center()
+		if button_at(pos)!=keyboard_id:
+			keyboard_id = ""
+			return true
+		keyboard_id = ""
+		for down in [true,false]:
+			var event = InputEventMouseButton.new()
+			event.button_index = MOUSE_BUTTON_LEFT
+			event.position = pos
+			event.pressed = down
+			m._input(event)
+		return true
+	var ids = []
+	var bar = active_filter()
+	if bar!=null and bar.visible and bar.menu=="":
+		ids.append(bar)
+		if bar==deck_filter and m.hud.input.visible:
+			ids.append(m.hud.input)
+	for id in buttons:
+		if button_at(buttons[id].get_center())==id:
+			ids.append(id)
+	if ids.is_empty():
+		return true
+	var index = ids.find(line) if line is LineEdit else ids.find(keyboard_id)
+	if line is LineEdit:
+		line.release_focus()
+	if index<0:
+		index = ids.size()-1 if e.shift_pressed else 0
+		# A first confirmation must leave the current battle intact.
+		for safe in ["stay","resume_goal"]:
+			if ids.has(safe):
+				index = ids.find(safe)
+				break
+	else:
+		index = posmod(index+(-1 if e.shift_pressed else 1),ids.size())
+	if ids[index] is LineEdit:
+		keyboard_id = ""
+		ids[index].grab_focus()
+	else:
+		keyboard_id = ids[index]
+	queue_redraw()
+	return true
+
+
 func _draw():
+	paint_interface()
+	if keyboard_id!="":
+		if buttons.has(keyboard_id):
+			ThemeKit.edge(self,buttons[keyboard_id].grow(3),ThemeKit.CREAM,16.,3.)
+		else:
+			keyboard_id = ""
+
+
+func paint_interface():
 	if paint_slot != "":
 		paint_panel()
 		return
@@ -540,7 +572,7 @@ func over_panel(pos):
 
 
 func subject_at(pos):
-	if not m.g.grass.is_empty(): g = m.player_view()
+	g = m.player_view()
 	if button_at(pos) != "":
 		return {}
 	if m.feedback.HEADER.has_point(pos) and pos.x < m.feedback.FOE.x + 37.:
@@ -560,18 +592,21 @@ func subject_at(pos):
 	var z = m.cell(pos)
 	if z not in g.units and z in g.traps:
 		return {"z": z, "k": g.traps[z].k}
-	# The top of a model projects above its tile. Keep actual movement on the ground grid.
 	if z not in g.units:
-		for unit in g.units.values():
-			var offset = pos - m.board_c[unit.z]
-			var height = 1.02 if unit.k == 12 or unit.k in D.BUILDINGS else .82
-			if absf(offset.x) <= m.tile.x * .31 and offset.y < 0 and offset.y >= -m.tile.y * height:
-				z = unit.z
-				break
+		z = m.raised_unit_at(pos,z,g)
 	if z in g.units:
 		var u = g.units[z]
 		return {"z": z, "k": u.k, "id": u.id}
 	return {}
+
+
+# Keep unit / hand hit-testing opaque to terrain. A public square is the
+# same inspection whether there is no occupant or an unscouted ambush.
+func inspect_at(pos):
+	var target = subject_at(pos)
+	if not target.is_empty() or button_at(pos)!="" or over_panel(pos):
+		return target
+	return RealmMarks.tile(g,m.cell(pos))
 
 
 func dismiss_preview():
@@ -598,31 +633,40 @@ func preview_at(pos):
 	if m.feedback.fatigue_active(m) or (not m.feedback.overflow.is_empty() and m.tick < m.feedback.started + m.feedback.deal_time()):
 		return {}
 	if not pinned.is_empty():
+		if pinned.has("tile") and pinned != RealmMarks.tile(m.player_view(),pinned.tile):
+			dismiss_preview()
+			return {}
 		if pinned.has("id") and (m.g.hidden_at(pinned.z,0) or g.units.get(pinned.z, {}).get("id") != pinned.id):
 			dismiss_preview()
 			return {}
 		return pinned
 	if m.touch.active >= 0 or m.handheld:
-		if m.touch.is_holding() and m.touch.subject == subject_at(m.touch.origin):
+		if m.touch.is_holding() and m.touch.subject == inspect_at(m.touch.origin):
 			return m.touch.subject
+		return {}
+	# Keep the board clear while choosing the next part of a command.
+	# Right-click and touch hold above still provide explicit inspection.
+	if m.anchor >= 0 or not g.steps.is_empty():
 		return {}
 	# A stationary cursor must not hide feedback. Pinned cards and holds take priority.
 	if m.wait > 0 and m.tick < m.feedback.started + m.feedback.deal_time():
 		return {}
 	if not m.feedback.banner_title(m).is_empty() and m.wait > 0:
 		return {}
-	var target = subject_at(pos)
+	var target = inspect_at(pos)
 	if target == dismissed and not dismissed.is_empty():
 		return {}
 	dismissed = {}
 	if pos.distance_to(m.guide.last_pointer) < 5. and m.guide.last_pointer != m.guide.CLOSED:
+		return {}
+	if target.has("tile") and (m.wait>0. or m.chosen>=0 or m.casting!="" or m.focused>=0 or not g.steps.is_empty()):
 		return {}
 	if target.has("i"):
 		if g.side == 0 and m.feedback.progress(m.tick,target.i) < 1.:
 			return {}
 		if m.chosen == target.i:
 			return {}
-	elif target.has("z") and (target.z in m.aim or target.z in m.marks or target.z in m.focus_path):
+	elif target.has("z") and (m.chosen >= 0 or m.casting != "" or target.z in m.marks or target.z in m.focus_path):
 		# Keep previews of consequences legible during targeting. Long press
 		# and pinned inspection above still provide the complete card.
 		return {}
@@ -777,6 +821,9 @@ func draw_preview():
 		showing = target
 		preview_since = m.tick
 	if target.is_empty(): return
+	if target.has("tile"):
+		RealmMarks.inspect(self,target)
+		return
 	var k = target.k
 	var u = g.units.get(target.z) if target.has("id") else null
 	if target.has("id") and (u == null or u.id != target.id or (u.s == 1 and m.visible_cover(u))):
@@ -800,7 +847,7 @@ func draw_preview():
 	elif not statuses:
 		var point = m.board_c[target.z]
 		center.x = clampf(point.x + (298 if point.x < 800 else -298),244,1356)
-	var zoom = 1. if m.touch.active >= 0 or not pinned.is_empty() else lerpf(.91,1.,smoothstep(0.,.105,m.tick-preview_since))
+	var zoom = 1. if m.touch.active >= 0 or not pinned.is_empty() or m.profile.reduced_motion else lerpf(.91,1.,smoothstep(0.,.105,m.tick-preview_since))
 	var text_size = 20 if hovering_unit else 18
 	var height = 454. if description.is_empty() else 469.+minf(124.,rules.lines(description,336,text_size).size()*(text_size+5))
 	if hero: height=492.
@@ -972,7 +1019,16 @@ func grid():
 				if n in g.units:
 					draw_arc(m.board_c[n],m.tile.y*.35,0.,TAU,32,ThemeKit.GOLD,3.,true)
 				elif n not in g.units and not m.dragging:
-					jewel(m.board_c[n],5.,Color("ffdb85de"))
+					if m.anchor >= 0:
+						# During a second pick the model below may cover the
+						# ground. Keep a small, high-contrast aim point above it.
+						var radius = clampf(m.tile.y*.18,9.,14.)
+						var spot = m.board_c[n]
+						draw_circle(spot,radius,Color("091829d9"),true,-1.,true)
+						draw_circle(spot,radius,ThemeKit.GOLD,false,2.,true)
+						jewel(spot,radius*.68,ThemeKit.GOLD)
+					else:
+						jewel(m.board_c[n],5.,Color("ffdb85de"))
 		if z >= 0 and z not in g.units:
 			hover_cell(z)
 	m.status_fx.draw(self)
@@ -1272,7 +1328,7 @@ func battle():
 				var pos = Vector2(1328,491+row*48)
 				row += 1
 				var dirs = {-9:"上",9:"下",-1:"左",1:"右"}
-				var caption = "耗 2 甲增伤" if actor.k==111 else "拆%s陷阱 +2" % dirs[n-actor.z]
+				var caption = "耗 2 护甲 +2" if actor.k==111 else "拆%s陷阱 +2" % dirs[n-actor.z]
 				if m.attack_payment==n and actor.k==151:
 					draw_circle(m.board_c[n],27.,GOLD,false,3.,true)
 				btn("attack_pay_"+str(n),Rect2(pos,Vector2(136 if actor.k==111 else 114,44)),caption,m.attack_payment==n,true,17)
@@ -1348,18 +1404,20 @@ func special_actions():
 	var special = special_under_mouse()
 	var origin = m.special_shots.get(special, m.approaches.get(m.action_cell(mouse), m.focused))
 	var effects = g.overload_from(g.units[m.focused], origin) if name0 == "超载" and m.focused in g.units else {}
-	var info = "命中后将目标推开一格" if name0 == "击退" else g.AttackEffects.summary(effects)
+	var info = "将目标推向身后 1 格" if name0 == "击退" else g.AttackEffects.summary(effects)
 	if m.chosen >= 0:
 		info = ""
 	var r = Rect2(1260,388,285,87)
 	if m.chosen >= 0:
 		r.position = Vector2(1260,642)
 	buttons["enhance"] = r
-	Metal.plaque(self,r,m.enhanced,r.has_point(mouse),true)
-	mid(name0,r.position.x,r.position.y+(53 if info.is_empty() else 35),r.size.x,22,GOLD)
+	ThemeKit.field(self,r,m.enhanced,r.has_point(mouse),pressing("enhance"))
+	if m.enhanced:
+		ThemeKit.tick(self,r.position+Vector2(33,28),10.)
+	mid(name0,r.position.x,r.position.y+(53 if info.is_empty() else 31),r.size.x,22,ThemeKit.TEAL if m.enhanced else GOLD)
 	mid(info,r.position.x,r.position.y+(57 if effects else 64),r.size.x,13 if info.length()>18 else 16,CREAM)
 	if effects:
-		mid("下次我方行动时禁攻",r.position.x,r.position.y+78,r.size.x,14,MUTED)
+		mid("下次我方行动不能攻击",r.position.x,r.position.y+79,r.size.x,16,MUTED)
 	for z in m.special_shots:
 		var button = shot_rect(z)
 		var shot = g.overload_from(g.units[m.focused], m.special_shots[z]) if name0 == "超载" else {}
@@ -1405,12 +1463,10 @@ func battle_options():
 	if m.guide.notes_open:
 		m.guide.draw_notes(self)
 		return
-	buttons.clear()
-	draw_rect(ThemeKit.SHEET,Color("061021c4"))
 	var tutorial = m.strategy == m.Campaign.DUEL
-	var top = 80 if tutorial else 121
-	var bottom = 820 if tutorial else 779
-	ThemeKit.panel(self,Rect2(463,top,674,bottom-top))
+	var top = 61 if tutorial else 111
+	var bottom = 839 if tutorial else 789
+	ThemeKit.shade(self,Rect2(463,top,674,bottom-top))
 	ThemeKit.label(self,"对战设置",465,top+74,670,36,GOLD,true,true)
 	Metal.trim_line(self,top+106,537,526,EDGE)
 	var opts = [
@@ -1425,8 +1481,15 @@ func battle_options():
 		ThemeKit.button(self,"guide_notes",Rect2(808,top+401,273,68),"战斗要点",ThemeKit.Role.NORMAL,false,true,22)
 		ThemeKit.button(self,"guide_toggle",Rect2(519,top+401,273,68),"首战指引    "+("开" if m.guide.active(m) else "关"),
 			ThemeKit.Role.TOGGLE,m.guide.active(m),true,22)
-	ThemeKit.button(self,"menu",Rect2(519,top+(489 if tutorial else 401),562,68),"返回主菜单",ThemeKit.Role.DANGER_ACTION,false,true,22)
-	ThemeKit.button(self,"resume",Rect2(519,bottom-128,562,79),"继续战斗",ThemeKit.Role.PRIMARY,false,true,27)
+	var lower = top+(489 if tutorial else 401)
+	ThemeKit.button(self,"reduce_motion",Rect2(519,lower,273,66),"减弱动效",ThemeKit.Role.TOGGLE,m.profile.reduced_motion,true,22)
+	ThemeKit.button(self,"menu",Rect2(808,lower,273,66),"返回主菜单",ThemeKit.Role.DANGER_ACTION,false,true,22)
+	if m.profile.last_issue != "":
+		ThemeKit.label(self,m.profile.last_issue,518,bottom-151,563,18,ThemeKit.DANGER,true)
+	else:
+		var note = "已暂停天气动画、震屏和受击闪光" if m.profile.reduced_motion else "减弱动效可暂停天气动画、震屏和受击闪光"
+		ThemeKit.label(self,note,518,bottom-151,563,18,ThemeKit.SUB,true)
+	ThemeKit.button(self,"resume",Rect2(519,bottom-115,562,79),"继续战斗",ThemeKit.Role.PRIMARY,false,true,27)
 
 
 var mix_open = false
@@ -1446,19 +1509,20 @@ func mixer_panel():
 		var value=m.profile.volume if i==0 else m.profile.mix[MIX_GROUPS[i]]
 		var y=205+i*79
 		var hue=GOLD if i==0 else Metal.TEAL
-		jewel(Vector2(388,y+30),7.,hue)
-		txt(MIX_LABELS[i],416,y+39,24,CREAM)
-		ThemeKit.button(self,"mix_%d_down"%i,Rect2(571,y,72,61),"−",ThemeKit.Role.NORMAL,false,value>0,28)
+		jewel(Vector2(345,y+30),7.,hue)
+		txt(MIX_LABELS[i],365,y+39,24,CREAM)
+		ThemeKit.button(self,"mix_%d_down"%i,Rect2(513,y,72,61),"−",ThemeKit.Role.NORMAL,false,value>0,28)
 		for n in 10:
-			var pos=Rect2(668+39*n,y+17,33,26)
+			var segment=Rect2(599+48*n,y,48,61)
+			var pos=segment.grow_individual(-3,-17,-3,-18)
 			Metal.cut(self,pos,4,Color("344152"))
 			var percent=clampf((value-n*10)/10.,0.,1.)
 			if percent>0.:
 				var bar=Rect2(pos.position,Vector2(pos.size.x*percent,pos.size.y))
 				Metal.cut(self,bar,minf(bar.size.x*.4,4.),hue)
-			buttons["mix_%d_%d"%[i,n+1]]=Rect2(pos.position.x-3,y,39,61)
-		mid(str(value)+"%",1063,y+39,86,22,GOLD)
-		ThemeKit.button(self,"mix_%d_up"%i,Rect2(1160,y,72,61),"＋",ThemeKit.Role.NORMAL,false,value<100,24)
+			buttons["mix_%d_%d"%[i,n+1]]=segment
+		mid(str(value)+"%",1084,y+39,86,22,GOLD)
+		ThemeKit.button(self,"mix_%d_up"%i,Rect2(1180,y,72,61),"＋",ThemeKit.Role.NORMAL,false,value<100,24)
 	Metal.trim_line(self,690,360,880,EDGE)
 	ThemeKit.button(self,"mix_mute",Rect2(363,720,248,68),"开启声音" if m.quiet else "全部静音",ThemeKit.Role.NORMAL,m.quiet)
 	ThemeKit.button(self,"mix_defaults",Rect2(636,720,250,68),"恢复默认")
@@ -1493,9 +1557,7 @@ func control_label():
 
 
 func control_reference():
-	buttons.clear()
-	draw_rect(Rect2(0, 0, 1600, 900), Color("061021de"))
-	box(Rect2(208, 86, 1184, 728), INK, GOLD)
+	ThemeKit.shade(self,Rect2(208,86,1184,728))
 	mid(control_label(), 208, 168, 1184, 39, GOLD)
 	Metal.trim_line(self, 199, 270, 1060, EDGE)
 	var bindings = [
@@ -1505,16 +1567,17 @@ func control_reference():
 		["技能图标", "选择英雄技能"], ["结束行动", "交给对手行动"],
 		["双指开合", "放大或缩小方境"], ["双指拖动", "平移方境"],
 		["拖动模型", "在殿堂旋转英雄"], ["双指开合", "在殿堂缩放模型"],
-		["双击模型", "恢复殿堂视角"], ["系统返回", "取消选择或返回上页"]
+		["双点模型", "恢复殿堂视角"], ["系统返回", "取消选择或返回上页"],
+		["长按卡面", "查阅卡牌效果和关键词"], ["左右滑动", "在《八方盟约》中翻页"]
 	] if m.handheld else [
 		["点击或拖动", "选牌后点目标或拖放出牌"], ["悬停 / 右键", "查看牌面 / 固定棋子详情"],
 		["1 – 8", "选择对应手牌"], ["Q", "选择英雄技能"],
 		["E", "切换超载、血契或击退"], ["R", "回到残影"],
-		["C", "结束行动，菜单中开关图鉴"], ["Esc / 右键空地", "取消选择或返回"],
+		["C", "战斗中结束行动，菜单中开关百科"], ["Esc / 右键空地", "取消选择或返回"],
 		["G", "切换格线强度"], ["L", "查看最新战斗记录"],
 		["滚轮", "缩放方境"], ["拖动中键", "平移方境"],
-		["双击中键", "恢复方境视角"], ["按住 Tab", "移动鼠标环视方境"],
-		["方向键 / 回车", "选择菜单项 / 确认"], ["F11", "切换全屏"]
+		["双击中键", "恢复方境视角"], ["战斗中按住 Tab", "移动鼠标环视方境"],
+		["Tab / 回车", "在菜单和弹窗中切换焦点 / 确认"], ["F11", "切换全屏"]
 	]
 	var gap = 460. / (bindings.size() / 2)
 	for j in bindings.size():
@@ -1522,8 +1585,8 @@ func control_reference():
 		var y = 216 + (int(j / 2) + .5) * gap
 		Metal.cut(self, Rect2(x, y - 21, 160, 42), 9, Color("1b4557"))
 		mid(bindings[j][0], x, y + 7, 160, 20, GOLD)
-		txt(bindings[j][1], x + 179, y + 7, 21, CREAM)
-	btn("control_back", Rect2(652, 704, 296, 68), "返回设置", true)
+		ThemeKit.label(self,bindings[j][1],x+179,y+7,356,21,CREAM)
+	ThemeKit.button(self,"control_back",Rect2(652,704,296,68),"返回设置",ThemeKit.Role.PRIMARY)
 
 
 const TALE_SHEETS = [
@@ -1829,17 +1892,29 @@ func short_stats(k):
 
 
 func book_back():
+	buttons.clear()
+	rules.ready([],m.tick)
+	if library.page == library.CARDS and library.reader.card < 0 and gallery_terms >= 0:
+		gallery_terms = -1
+		return
 	var close = library.back()
-	rules.ready([], m.tick)
-	gallery_terms = -1
+	gallery_terms = m.entry if library.restore_index else -1
+	library.restore_index = false
 	if close:
 		m.book = false
+		if m.story_view.return_to_goal:
+			m.story_view.return_to_goal = false
+			m.battle_settings = false
+			m.story_view.objective(m)
 
 
 func book_click(pos):
 	var id = button_at(pos)
 	var reader = library.reader
 	if library.page == library.CARDS and reader.card < 0 and gallery_filter.handle(id):
+		if id!="":
+			m.sound.fx("tap")
+		buttons.clear()
 		return
 	if id == "back":
 		book_back()
@@ -1862,14 +1937,24 @@ func book_click(pos):
 		return
 	elif id == "artwork":
 		artwork = m.entry
+	elif id == "relax_filter":
+		if gallery_filter.recovery == "":
+			m.group = 0
+			gallery_filter.reset()
+		else:
+			if gallery_filter.recovery == "category":
+				m.group = 0
+			gallery_filter.relax()
 	elif id == "mechanics":
 		gallery_terms = -1 if gallery_terms == m.entry else m.entry
 	elif id.begins_with("item"):
 		m.entry = int(id.substr(4))
 		gallery_terms = -1
 	elif id == "pgprev":
+		gallery_terms = -1
 		gallery_start = maxi(0, gallery_start - 18)
 	elif id == "pgnext":
+		gallery_terms = -1
 		gallery_start += 18
 	elif id == "resetbook":
 		m.group = 0
@@ -1883,70 +1968,62 @@ func book_click(pos):
 
 
 func gallery():
-	# Recess the folio leaves to keep the art clear of the binding.
-	box(Rect2(34, 234, 1061, 596), Color("131721cc"), EDGE)
-	for i in 6:
-		var p = Vector2(1104, 243 + i * 104)
-		draw_line(p - Vector2(19, 0), p + Vector2(18, 0), Metal.INSET, 10)
-		draw_line(p - Vector2(19, 2), p + Vector2(18, -2), EDGE, 5)
-		draw_line(p - Vector2(19, 4), p + Vector2(18, -4), GOLD, 1)
-	for j in 5:
-		btn(
-			"tab" + str(j),
-			Rect2(55 + j * 166, 110, 154, 51),
-			D.CATEGORIES[j] if j == 0 else "%s %d" % [D.CATEGORIES[j], D.GROUPS[j - 1].size()],
-			j == m.group,
-			true,
-			20
-		)
-	btn("resetbook", Rect2(923, 110, 154, 51), "清空筛选", false, true, 19)
+	for j in D.CATEGORIES.size():
+		ThemeKit.tabs(self,"tab"+str(j),Rect2(49+j*166,105,155,55),D.CATEGORIES[j],j==m.group,21)
+	ThemeKit.button(self,"resetbook",Rect2(922,105,158,55),"清除筛选",ThemeKit.Role.LINK,false,true,20)
 	gallery_filter.bar(self)
 	var cards = gallery_filter.cards(m.group)
 	if gallery_start >= cards.size():
 		gallery_start = 0
-	var view = cards.slice(gallery_start, gallery_start + 18)
+	var view = cards.slice(gallery_start,gallery_start+18)
+	ThemeKit.label(self,"共 %d 张" % cards.size(),54,862,275,21,ThemeKit.SUB)
 	if view.is_empty():
-		rules.ready([], m.tick)
-		mid("没有匹配的卡牌，取消某一项条件或清空筛选", 0, 430, 1600, 24, MUTED)
+		rules.ready([],m.tick)
+		gallery_filter.empty_state(self,Rect2(48,241,1502,546))
 		return
 	if m.entry not in view:
 		m.entry = view[0]
 		gallery_terms = -1
 	var active = m.entry
 	var inspected = -1
+	var expanded = gallery_terms == m.entry
 	for j in view.size():
 		var k = view[j]
-		var r = Rect2(57 + j % 6 * 176, 243 + int(j / 6) * 195, 145, 181)
-		buttons["item" + str(k)] = r
-		if r.has_point(mouse):
+		var r = Rect2(57+j%6*176,247+int(j/6)*190,145,175)
+		buttons["item"+str(k)] = r
+		var over = not expanded and gallery_filter.menu == "" and r.has_point(mouse) and inspecting_slot()
+		if over:
 			active = k
 			inspected = k
-		full_card(k, r, k == m.entry or r.has_point(mouse), 1., true)
-	btn("pgprev", Rect2(441, 836, 65, 45), "‹", false, gallery_start > 0, 26)
-	mid("%d / %d" % [int(gallery_start / 18) + 1, ceili(cards.size() / 18.)], 515, 865, 94, 20, CREAM)
-	btn("pgnext", Rect2(614, 836, 65, 45), "›", false, gallery_start + 18 < cards.size(), 26)
+		full_card(k,r,over,1.,true)
+		if k == m.entry:
+			ThemeKit.edge(self,r.grow(4),ThemeKit.TEAL,22.,3.)
+			ThemeKit.check_seal(self,r.position+Vector2(11,98),13.)
+	ThemeKit.pager(self,Rect2(425,827,258,54),int(gallery_start/18),ceili(cards.size()/18.),"pgprev","pgnext")
+	ThemeKit.label(self,"长按预览，轻点选中" if m.handheld else "悬停预览，点击选中",742,862,330,19,MUTED,true)
+	ThemeKit.panel(self,Rect2(1105,105,449,765),ThemeKit.LINE)
 	var d = C[active]
-	var col = frame_color(active)
-	box(Rect2(1114, 112, 436, 759), Color("101c30fa"), col.darkened(.24))
-	buttons["artwork"] = Rect2(1200, 171, 264, 377) if active in D.CARD_KEYWORDS else Rect2(1180, 174, 304, 434)
-	full_card(active, buttons.artwork, true, 1., true)
-	mid(D.type_line(active), 1114, buttons.artwork.end.y + 39, 436, 20, GOLD)
-	var y = buttons.artwork.end.y + 54
-	card_text(D.mechanic(active), d.story, Rect2(1143, y, 378, 776 - y), 18)
-	btn("card_tale",Rect2(1139,783,188 if active in D.CARD_KEYWORDS else 385,56),"牌中往事",true,true,19)
-	if buttons.artwork.has_point(mouse):
-		inspected = active
-	var expanded = gallery_terms == active
-	var key = ["gallery", active] if inspected >= 0 and gallery_filter.menu == "" and inspecting_slot() else []
-	var auto_show = rules.ready(key, m.tick)
-	if active in D.CARD_KEYWORDS:
-		btn("mechanics", Rect2(1338, 783, 186, 56), "收起释义" if expanded else "机制", false, true, 18)
-		if (expanded or auto_show) and gallery_filter.menu == "":
-			var slot = buttons["item" + str(active)]
-			var anchor = Rect2(1114, 134, 436, 737)
-			if slot.has_point(mouse) and mouse.x > 730:
-				anchor = slot
-			rules.notes(self, active, anchor, true, 1600., Vector2(202, 824))
+	var words = library.card_words.get(active,[])
+	if expanded:
+		rules.ready([],m.tick)
+		library.card_index(self,active)
+	else:
+		var preview = active != m.entry
+		ThemeKit.label(self,"预览" if preview else "已选",1129,152,87,18,ThemeKit.GOLD if preview else ThemeKit.TEAL)
+		ThemeKit.label(self,D.type_line(active)+"   ·   "+D.RANKS[d.rank],1213,152,305,20,CREAM,true)
+		buttons["artwork"] = Rect2(1194,180,271,367)
+		full_card(active,buttons.artwork,false,1.,true)
+		ThemeKit.label(self,D.info(active),1123,592,413,19,ThemeKit.ARMOR,true)
+		rules.draw(self,D.full_rule(active),Rect2(1134,617,390,147),20)
+		if buttons.artwork.has_point(mouse):
+			inspected = active
+		var key = ["gallery",active] if inspected >= 0 and gallery_filter.menu == "" and inspecting_slot() else []
+		if rules.ready(key,m.tick):
+			rules.notes(self,active,buttons["item"+str(active)],false,1101.,Vector2(235,817))
+	var has_words = not words.is_empty()
+	ThemeKit.button(self,"card_tale",Rect2(1127,785,184 if has_words else 402,60),"牌中往事",ThemeKit.Role.NORMAL,false,true,20)
+	if has_words:
+		ThemeKit.button(self,"mechanics",Rect2(1323,785,207,60),"返回卡面" if expanded else "查看关键词",ThemeKit.Role.NORMAL,expanded,true,20)
 
 
 func open_selected_terms():

@@ -12,6 +12,7 @@ var mute_unfocused = true
 var mix = {"Music":100,"Combat":100,"Ambience":100,"UI":100,"Voice":100}
 var flash = 2
 var shake = 2
+var reduced_motion = false
 var full = false
 const CURRENT = "user://fangjing-v4.cfg"
 const PREVIOUS = "user://fangjing-v3.cfg"
@@ -139,6 +140,8 @@ func read_data(m):
 	m.haste = bool(config.get_value("settings", "fast", false))
 	m.quiet = bool(config.get_value("settings", "quiet", false))
 	m.animals = bool(config.get_value("settings", "effects", true))
+	var reduce = config.get_value("settings", "reduced_motion", false)
+	reduced_motion = reduce is bool and reduce
 	full = bool(config.get_value("settings", "full", false))
 	volume = clampi(int(config.get_value("settings", "volume", 80)), 0, 100)
 	var focus_option = config.get_value("audio","mute_unfocused",true)
@@ -179,7 +182,8 @@ func save(m):
 		"grid": m.grid_level,
 		"fast": m.haste,
 		"quiet": m.quiet,
-		"effects": m.animals,
+		"effects": m.environment_enabled,
+		"reduced_motion": reduced_motion,
 		"full": full,
 		"volume": volume,
 		"flash": flash,
@@ -212,6 +216,8 @@ func verify_write(file, m):
 		check.load(file) == OK
 		and check.get_value("settings","volume") == volume
 		and check.get_value("settings","quiet") == m.quiet
+		and check.get_value("settings","reduced_motion") == reduced_motion
+		and check.get_value("settings","effects") == m.environment_enabled
 		and check.get_value("audio","mute_unfocused") == mute_unfocused
 		and mix.keys().all(func(k): return check.get_value("audio",k) == mix[k])
 		and check.get_value("storage", "decks", null) == decks

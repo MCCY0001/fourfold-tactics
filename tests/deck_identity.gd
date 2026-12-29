@@ -15,6 +15,21 @@ static func load_lists():
 
 
 func _init():
+	for i in D.PRESETS:
+		var race = maxi(0,D.deck_race(i))
+		var deck = D.preset(i,race)
+		var curve = []
+		curve.resize(D.MAX_COST)
+		curve.fill(0)
+		for k in D.LIST:
+			if not deck.counts[k]:
+				continue
+			var price = D.CARDS[k].c
+			check(price>=1 and price<=D.MAX_COST and D.allowed(k,race),[i,k,"visible on cost curve"])
+			curve[price-1] += deck.counts[k]
+		check(curve.reduce(func(a,b):return a+b,0)==D.DECK_SIZE,[i,"workshop shows full set"])
+		for field in ["tag","goal","start","cost"]:
+			check(not "回合" in D.action_text(deck.get(field,"")),[i,"consistent timing",field])
 	var rows = load_lists()
 	var seen = []
 	var game = preload("res://src/core/battle.gd").new()

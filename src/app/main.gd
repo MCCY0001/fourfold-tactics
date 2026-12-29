@@ -98,7 +98,14 @@ var change_time = 0.0
 var grid_level = 1
 var layout = 1
 var profile = preload("res://src/app/profile.gd").new()
-var animals = true
+# The motion preference suppresses ambient movement without losing the
+# player's weather option, including across a save while it is enabled.
+var environment_enabled = true
+var animals:
+	get:
+		return environment_enabled and not profile.reduced_motion
+	set(value):
+		environment_enabled = value
 var previous = -1
 var strategy = 0
 var normal_layout = 1
@@ -150,6 +157,7 @@ func fullscreen():
 
 
 func lobby():
+	story_view.return_to_goal = false
 	guide.reset()
 	ending_puzzle = false
 	hud.mobile_panels(false)
@@ -321,7 +329,7 @@ func position_view():
 	var offset = Vector3(0, 58 * sin(pitch), 58 * cos(pitch))
 	cam.position = center + offset.rotated(Vector3.UP, yaw)
 	cam.look_at(center)
-	var shake = impact.offset(tick, profile.shake)
+	var shake = impact.offset(tick,0 if profile.reduced_motion else profile.shake)
 	cam.translate_object_local(Vector3(shake.x, shake.y, 0))
 	for z in 81:
 		board_c[z] = cam.unproject_position(Vector3((z % 9 - 4) * spacing.x, 0, (int(z / 9) - 4) * spacing.y))
@@ -606,19 +614,48 @@ func cell(pos):
 	return y * 9 + x if x >= 0 and x < 9 and y >= 0 and y < 9 and g.inside(y * 9 + x) else -1
 
 
+# Use public board data for both inspection and commands. Only the lower
+# edge of the cell above a model belongs to its silhouette. Keep the centre
+# available for terrain, and allow the first rank to extend above the board.
+func raised_unit_at(pos, z, board = null):
+	if z >= 0 and pos.y < board_c[z].y + tile.y * .16:
+		return -1
+	if board == null:
+		board = player_view()
+	if z in board.units or z in board.traps:
+		return -1
+	for unit in board.units.values():
+		var offset = pos - board_c[unit.z]
+		var height = 1.02 if unit.k == 12 or unit.k in DB.BUILDINGS else .82
+		if absf(offset.x) <= tile.x * .31 and offset.y < 0 and offset.y >= -tile.y * height:
+			return unit.z
+	return -1
+
+
+func board_blocked(pos):
+	return hud.over_panel(pos) or hud.card_at(pos) >= 0 or hud.button_at(pos) != ""
+
+
 func action_cell(pos):
-	var z = drop_cell(pos)
-	if z < 0 or (z in g.units and not g.hidden_at(z,0)) or marks.is_empty() or z in g.steps:
+	if board_blocked(pos):
+		return -1
+	var z = cell(pos)
+	if z in aim or z in g.steps:
 		return z
-	# The head of a target can project over the empty tile immediately behind it.
-	var target = hud.subject_at(pos).get("z", -1)
-	return target if target in marks else z
+	var targeting = chosen >= 0 or casting != ""
+	var selecting = not targeting and g.steps.is_empty() and z not in focus_path
+	if not targeting and not selecting and marks.is_empty():
+		return z
+	var target = raised_unit_at(pos,z)
+	if target < 0:
+		return z
+	if targeting:
+		return target if target in aim else z
+	return target if selecting or target in marks else z
 
 
 func drop_cell(pos):
-	if hud.over_panel(pos) or hud.card_at(pos) >= 0 or hud.button_at(pos) != "":
-		return -1
-	return cell(pos)
+	return -1 if board_blocked(pos) else cell(pos)
 
 
 func begin_run():
@@ -1142,6 +1179,7 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 		return
 	var local = g.side == 0
 	var wards = history.ward_snapshot(g)
+	var expiring = history.due(g) if t=="end" else []
 	var crystal = t == "card" and local and a >= 0 and a < g.players[0].hand.size() and g.players[0].hand[a] == DB.CRYSTAL
 	var before = g.units[a].duplicate() if t == "hit" and g.units.has(a) else {}
 	var defender = g.units.get(z) if t == "hit" else null
@@ -1181,6 +1219,8 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 		hud.indicator.release(arrows, tick)
 	if g.pending_magic.is_empty():
 		history.record(g, t, before, defender, wards)
+		if not expiring.is_empty():
+			history.elapsed(g,expiring)
 	clear_focus()
 	guide.observe(self,"crystal" if crystal else t,local)
 	guide.last_pointer = hud.press_pos if local else hud.mouse
@@ -1488,7 +1528,7 @@ func inspection_slot(pos):
 	var button = hud.button_at(pos)
 	if book and hud.artwork < 0 and (button.begins_with("item") or button == "artwork"):
 		return button
-	if screen == "menu" and hud.section == "editor" and hud.modal == "" and (button.begins_with("add") or button.begins_with("cut")):
+	if screen == "menu" and hud.section == "editor" and hud.modal == "" and (button.begins_with("add") or button.begins_with("cut") or button.begins_with("inspect_")):
 		return button
 	return ""
 
@@ -1551,6 +1591,16 @@ func touch_input(event):
 		if pointer is InputEventMouseButton and not pointer.pressed:
 			finish_unit_drag(previous,pointer.position)
 		return
+	if subject.has("page"):
+		if pointer is InputEventMouseButton and not pointer.pressed and book and hud.library.page == hud.library.WORLD:
+			var step = touch.page_step(pointer.position)
+			if step:
+				hud.library.reader.turn(hud,step)
+		return
+	if book and hud.library.page == hud.library.WORLD and hud.library.reader.PAPER.has_point(pointer.position) and story_view.panel == "":
+		if pointer is InputEventMouseButton and pointer.pressed:
+			touch.subject = {"page":true}
+			return
 	# Reserve the gesture until release. Holding a card never edits the deck or redraws it.
 	if pointer is InputEventMouseButton and pointer.pressed:
 		var slot = inspection_slot(pointer.position)
@@ -1586,14 +1636,14 @@ func touch_input(event):
 				get_viewport().push_input(pointer,true)
 			return
 	if pointer is InputEventMouseButton and pointer.pressed and can_inspect():
-		touch.subject = hud.subject_at(pointer.position)
+		touch.subject = hud.inspect_at(pointer.position)
 		if on_board or not touch.subject.is_empty():
 			touch.actionable = g.side == 0 and wait <= 0
 			return
 	if board_press or not subject.is_empty():
 		if held_long or not actionable or not can_inspect() or g.side != 0 or wait > 0:
 			return
-		if subject != hud.subject_at(touch.origin):
+		if subject != hud.inspect_at(touch.origin):
 			touch.reset()
 			return
 		var moved = pointer.position.distance_to(touch.origin) > touch.SLOP
@@ -1710,6 +1760,9 @@ func settings_action(action):
 			set_volume()
 			save_options()
 			sound.fx("tap")
+		"reduce_motion":
+			profile.reduced_motion = not profile.reduced_motion
+			save_options()
 		"speed":
 			haste = not haste
 			save_options()
@@ -1719,6 +1772,8 @@ func settings_action(action):
 
 
 func _input(e):
+	if e is InputEventMouseButton or e is InputEventMouseMotion or e is InputEventScreenTouch:
+		hud.keyboard_id = ""
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 		hud.press_feedback(e.position)
 	elif e is InputEventScreenTouch and e.pressed and e.index == 0:
@@ -1726,7 +1781,8 @@ func _input(e):
 	if closing or (screen == "battle" and g.winner >= 0 and wait > 0):
 		return
 	if story_view.panel != "":
-		story_view.input(self,e)
+		if not (story_view.panel == "goal" and e is InputEventKey and hud.focus_key(e)):
+			story_view.input(self,e)
 		get_viewport().set_input_as_handled()
 		return
 	if intro.active or (opening_hand.active and opening_hand.phase==opening_hand.LOTS):
@@ -1772,6 +1828,9 @@ func _input(e):
 	if e is InputEventScreenTouch or e is InputEventScreenDrag:
 		touch_input(e)
 		return
+	if e is InputEventKey and hud.focus_key(e):
+		get_viewport().set_input_as_handled()
+		return
 	if hud.mix_open:
 		if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_ESCAPE:
 			cancel()
@@ -1805,6 +1864,11 @@ func _input(e):
 			if bar.has_focus():
 				return
 		elif e is InputEventMouseButton and e.pressed:
+			if bar.menu!="" and e.button_index==MOUSE_BUTTON_LEFT and not hud.button_at(e.position).begins_with("pick_"):
+				bar.dismiss()
+				hud.buttons.clear()
+				get_viewport().set_input_as_handled()
+				return
 			if e.button_index == MOUSE_BUTTON_RIGHT and bar.dismiss():
 				return
 			if bar.get_rect().has_point(e.position):
@@ -1895,7 +1959,7 @@ func _input(e):
 			journey.proceed(self)
 		elif e.keycode == KEY_F11:
 			fullscreen()
-		elif e.keycode == KEY_G and screen == "battle":
+		elif e.keycode == KEY_G and screen == "battle" and not confirm and g.winner < 0:
 			grid_level = (grid_level + 1) % 3
 			save_options()
 		elif not confirm and screen == "battle" and g.winner < 0 and g.side == 0 and wait <= 0:
@@ -1925,7 +1989,7 @@ func _input(e):
 		return
 	var pos = e.position
 	if e.button_index == MOUSE_BUTTON_RIGHT and e.pressed:
-		var subject = hud.subject_at(pos) if can_inspect() and pressed < 0 else {}
+		var subject = hud.inspect_at(pos) if can_inspect() and pressed < 0 else {}
 		if not subject.is_empty():
 			hud.pin_preview(subject)
 		elif not hud.pinned.is_empty():
@@ -1945,13 +2009,16 @@ func _input(e):
 				clear_focus()
 		elif dragging:
 			deployment.clear()
-			var dest = drop_cell(pos)
+			var dest = action_cell(pos)
 			if not confirm and g.side == 0 and g.winner < 0 and chosen >= 0 and dest in aim:
 				play_card(dest)
 			else:
 				sound.fx("cancel" if dest < 0 else "refuse")
 				clear_focus()
-				guide.tell(self,"已取消出牌" if dest < 0 else "目标无效，已收回手牌")
+				if handheld and dest >= 0:
+					guide.tell(self,"落点无效，牌已收回。先点手牌，再点亮起的目标。")
+				else:
+					guide.tell(self,"已取消出牌" if dest < 0 else "目标无效，已收回手牌")
 		pressed = -1
 		dragging = false
 		return
@@ -2034,7 +2101,7 @@ func _input(e):
 		and chosen < 0
 		and casting == ""
 		and g.steps.is_empty()
-		and cell(pos) < 0
+		and action_cell(pos) < 0
 		and rim.activate(cam, pos, tick)
 	):
 		if rim.gate.awake == tick:
@@ -2109,6 +2176,11 @@ func _input(e):
 			down = pos
 		return
 	var z = action_cell(pos)
+	if z >= 0 and focused<0 and chosen<0 and casting=="" and g.steps.is_empty():
+		var subject = hud.inspect_at(pos)
+		if subject.has("tile"):
+			hud.pin_preview(subject)
+			return
 	if casting != "":
 		if z in aim:
 			command("skill", -1, z)
@@ -2421,7 +2493,7 @@ func cue(task):
 	hud.life_change(e, 0.)
 	var healing = e.t == "heal"
 	var cl = "86ffae" if healing else "ff8566"
-	if e.get("source") != "疲劳":
+	if e.get("source") not in ["疲劳","献祭","消散"]:
 		floats.append({"z": z, "time": tick, "text": ("+" if healing else "−") + str(Game.displayed_amount(e)), "color": Color(cl)})
 	if healing:
 		sound.fx("spring" if e.has("provider_id") else "heal", -3.,1.,z)
@@ -2440,7 +2512,8 @@ func cue(task):
 	elif e.unit.k == 12 and e.get("source") != "疲劳":
 		sound.fx("hurt" + str(e.unit.race), -1.)
 	elif e.dead and e.unit.k in DB.ARMY:
-		sound.unit(e.unit.k,"loss",-3.,z)
+		if e.get("source","") != "消散":
+			sound.unit(e.unit.k,"loss",-3.,z)
 		if not e.unit.phantom and e.get("source","") != "消散":
 			sound.troop_line(e.unit.k,true)
 	elif e.dead and e.unit.k in DB.BUILDINGS:

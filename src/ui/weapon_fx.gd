@@ -79,13 +79,14 @@ static func projectile(h, f, progress):
 	# Spells share this path but carry no physical ammunition type.
 	var strength = .44 if f.get("type",-1) in [5,6,7] else 1.
 	var previous
-	for j in 12:
+	var samples = 7 if h.m.tile.x<83 else 12
+	for j in samples:
 		var t = progress - j * .038
 		if t < 0.:
 			break
 		var world = f.start.lerp(f.end, t) + Vector3.UP * 4. * f.arc * t * (1. - t)
 		var pos = h.m.cam.unproject_position(world)
-		var power = (1. - j / 12.) * strength
+		var power = (1. - float(j)/samples) * strength
 		if j > 0:
 			h.draw_line(previous, pos, Color(f.tint, power * .77), 4. * power, true)
 		var shift = Vector2.from_angle(j * 2.4 + progress) * j * 1.24
@@ -100,10 +101,10 @@ static func contact(h, flash, age):
 	var center = h.m.cam.unproject_position(flash.point)
 	var power = 1. - t
 	var length = 1. - pow(power, 3.)
-	var extent = 61. if flash.heavy else 41.
+	var extent = minf(61. if flash.heavy else 41.,h.m.tile.x*(.61 if flash.heavy else .44))
 	var strength = .42 + .29 * h.m.profile.flash
 	mote(h, center, flash.tint, 18. if flash.heavy else 12., power * power * strength)
-	for j in (17 if flash.heavy else 10):
+	for j in (13 if flash.heavy else 6):
 		var angle = j * 2.39996
 		var direction = Vector2.from_angle(angle)
 		var reach = extent * length * (.54 + .18 * (j % 5))

@@ -28,6 +28,19 @@ func tap(p):
 		root.push_input(e,true)
 
 
+func swipe(from, to):
+	var down = InputEventScreenTouch.new()
+	down.position = from
+	down.pressed = true
+	root.push_input(down,true)
+	var drag = InputEventScreenDrag.new()
+	drag.position = to
+	root.push_input(drag,true)
+	var up = InputEventScreenTouch.new()
+	up.position = to
+	root.push_input(up,true)
+
+
 func press(id):
 	await draw()
 	check(h.buttons.has(id),["missing",id,h.buttons.keys()])
@@ -64,7 +77,20 @@ func run():
 	check(h.section=="heroes" and h.trying==5,"keep fitting")
 	await press("prev")
 	await press("book")
+	await press("card_tale")
+	await draw()
+	check(reader.card==0,"a weapon also has a readable story")
+	await press("back")
 	await press("tab4")
+	await press("item6")
+	await press("mechanics")
+	await press("lookup_冲锋")
+	check(h.library.term=="冲锋" and h.library.page==h.library.TERMS,"card to dictionary")
+	await press("example_6")
+	await press("back")
+	await press("back")
+	check(m.group==4 and m.entry==6 and h.gallery_terms==6,"back to card index")
+	await press("mechanics")
 	await press("item4")
 	await press("card_tale")
 	check(reader.card==4 and not h.active_filter(),"lore panel owns input")
@@ -73,7 +99,18 @@ func run():
 	tap(Vector2(100,100))
 	await press("related_volume")
 	check(reader.volume==1 and reader.return_card==4,"associated chapter")
+	await draw()
+	var first = reader.leaf
+	swipe(Vector2(954,343),Vector2(968,713))
+	check(reader.leaf==first,"vertical slip keeps page")
+	swipe(Vector2(954,343),Vector2(208,360))
+	check(reader.leaf==first+1 and reader.volume==1,"swipe ending in contents turns once")
+	swipe(Vector2(700,350),Vector2(1223,342))
+	check(reader.leaf==first,"reverse swipe")
 	await press("pgnext")
+	await press("font_size")
+	await press("font_size")
+	check(reader.leaf==first+1,"round-trip type size retains text")
 	await press("font_size")
 	await press("replay_opening")
 	await press("story_skip")
@@ -118,6 +155,9 @@ func run():
 	await press("goal_lore")
 	check(m.book and reader.card==69 and m.battle_settings,"mission card")
 	await press("back")
+	check(not m.battle_settings and m.story_view.panel=="goal","mission lore returns to objective")
+	await press("resume_goal")
+	await press("battle_settings")
 	await press("realm_story")
 	await draw()
 	check(m.book and reader.volume==4,"arena history")

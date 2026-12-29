@@ -93,6 +93,27 @@ func draw(h, text, rect, size = 18):
 	return pos.y - size
 
 
+func definitions(h, k, rect, size = 20):
+	var blocks = []
+	for word in D.CARD_KEYWORDS.get(k,[]):
+		blocks.append("**%s**　%s" % [D.note_label(k, word),D.meaning(word)])
+	var y = rect.position.y
+	if blocks.is_empty():
+		return y
+	var gap = 9.
+	var width = rect.size.x
+	while size > 15:
+		var total = -gap
+		for text in blocks:
+			total += lines(text,width,size).size()*(size+5)+gap
+		if total <= rect.size.y:
+			break
+		size -= 1
+	for text in blocks:
+		y = draw(h,text,Rect2(rect.position.x,y,width,rect.end.y-y),size)+gap
+	return y-gap
+
+
 func notes(h, k, anchor: Rect2, prefer_left = false, limit = 1600., area = Vector2(16, 884)):
 	var terms = D.CARD_KEYWORDS.get(k, [])
 	if terms.is_empty():
@@ -113,7 +134,7 @@ func note_stack(k,width,size):
 	var heights = []
 	var total = 0.
 	for term in D.CARD_KEYWORDS.get(k,[]):
-		var height = 49 + lines(D.KEYWORDS[term], width - 32, size).size() * (size + 5)
+		var height = 49 + lines(D.meaning(term), width - 32, size).size() * (size + 5)
 		heights.append(height)
 		total += height + 7
 	return {"height":total,"heights":heights,"size_px":size,"width":width}
@@ -130,8 +151,8 @@ func draw_notes(h,k,stack,origin):
 		var term = terms[i]
 		var rect = Rect2(x, y, width, heights[i])
 		h.draw_texture_rect(h.shadow_map, rect.grow(16), false, Color("050d19ab"))
-		h.box(rect, Color("102238"), h.EDGE)
+		h.ThemeKit.panel(h,rect,h.ThemeKit.LINE)
 		h.jewel(Vector2(x + 20, y + 22), 5, h.GOLD)
 		h.draw_string(emphasis, Vector2(x + 34, y + 29), D.note_label(k, term), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, h.GOLD)
-		draw(h, D.KEYWORDS[term], Rect2(x + 16, y + 37, width - 32, heights[i] - 45), size)
+		draw(h, D.meaning(term), Rect2(x + 16, y + 37, width - 32, heights[i] - 45), size)
 		y += heights[i] + 7

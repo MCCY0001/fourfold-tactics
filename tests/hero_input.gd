@@ -46,6 +46,21 @@ func play():
 	var testfile = "user://hero-test-" + str(Time.get_ticks_usec()) + ".cfg"
 	m.profile.path = testfile
 	m.profile.volatile_mode = false
+	press("heroes")
+	press("look2")
+	press("race5")
+	expect(m.profile.outfits[0]==0 and m.hud.trials.has(0),"switch retains unsaved fit")
+	press("race0")
+	expect(m.hud.outfit.count(2)==6,"switch back restores it")
+	key(KEY_ESCAPE)
+	expect(m.hud.modal=="leave_closet" and m.hud.studio!=null,"first escape asks")
+	key(KEY_ESCAPE)
+	expect(m.hud.modal=="" and m.hud.trials.has(0),"second escape resumes")
+	press("reset_view")
+	expect(not m.hud.viewer.manual and m.hud.viewer.zoom==1.,"explicit recenter")
+	key(KEY_ESCAPE)
+	press("yes")
+	expect(m.hud.section=="home" and m.hud.trials.is_empty() and m.profile.outfits[0]==0,"discard")
 	for i in 8:
 		press("heroes")
 		expect(m.hud.section == "heroes", "hero entry")

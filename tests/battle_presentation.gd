@@ -231,12 +231,20 @@ func wheel():
 
 func hidden_feedback():
 	var me=reset(R.GROVE)
+	m.sync()
+	m._process(.01)
+	var blank = m.hud.inspect_at(m.board_c[29])
+	var words = m.hud.RealmMarks.description(m.player_view(),blank)
+	check(blank.get("tile")==29 and words.size()==3,"public grass tooltip before ambush")
 	var ambush=g.spawn(4,1,29)
 	m.sync()
 	m.clear_focus()
 	m._process(.01)
 	check(not m.bodies[ambush.id].visible and 29 not in m.player_view().units,"model, shadow and bar hidden")
 	check(m.hud.subject_at(m.board_c[29]).is_empty(),"no inspection")
+	var covered = m.hud.inspect_at(m.board_c[29])
+	check(covered==blank and not covered.has("id") and not covered.has("k"),"empty grass and ambush have identical hit data")
+	check(words==m.hud.RealmMarks.description(m.player_view(),covered),"identical public text, including activation round")
 	m.select_unit(29)
 	check(m.focused==-1 and m.marks.is_empty(),"no direct selection")
 	var hp=ambush.hp

@@ -239,6 +239,8 @@ func trails(h):
 
 
 func sparks(h):
+	if h.m.profile.reduced_motion:
+		return
 	trails(h)
 	for flash in contacts:
 		WeaponFX.contact(h, flash, h.m.tick - flash.at)
@@ -274,6 +276,9 @@ func edges(h):
 		return
 	var hit = flash_gain * (1. - smoothstep(.012, .28, m.tick - flash_at))
 	var pulse = warning * (.29 + .17 * sin((m.tick * .82) * TAU))
+	if m.profile.reduced_motion:
+		hit = 0.
+		pulse = warning*.24
 	var alpha = minf(.81, .68 * hit + pulse) * level
 	if alpha <= .001:
 		return

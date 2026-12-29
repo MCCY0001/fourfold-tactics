@@ -9,6 +9,7 @@ const BACK = Rect2(78,785,178,64)
 const TITLES = ["断桥之冬","桥下的方格","八方盟约","英雄刻印","盟约之战","余生的分量","最后一张纸"]
 var panel = ""
 var cursor = 0
+var return_to_goal = false
 var since = 0.
 var lines = []
 var title = ""
@@ -25,6 +26,7 @@ static func picture(h, index, rect, tone = Color.WHITE):
 
 
 func show_panel(m, kind):
+	m.hud.keyboard_id = ""
 	panel = kind
 	cursor = 0
 	since = m.tick
@@ -50,7 +52,7 @@ func open_duel(m):
 		lines = C.RIDDLE_LINES[m.stage]
 	elif m.strategy == C.FESTIVAL:
 		var b = m.g.heroes[1].race
-		var part = ["初会","复赛","决胜"][m.stage]
+		var part = C.ROUNDS[m.stage]
 		title = "方境 %d 年大典  ·  " % m.profile.year +part
 		goal = "击败对方英雄" + ("，保留剩余生命进入下一战" if m.stage+1<C.FINALS else "，赢得本届大典")
 		lines = [C.OPENERS[b],C.ANSWERS[b]]
@@ -75,8 +77,8 @@ func objective(m):
 	if o == null: return
 	if m.strategy == C.FLAGS:
 		title = "双旗闪击"
-		goal = "先得四枚旗印，或击败对方英雄"
-		detail = "每次结束行动时，己方英雄和士兵每占一面金旗，获得一枚旗印。建筑与幻魂不能占旗。对方也按相同的规则得分。"
+		goal = "先夺 4 枚旗印，或击败对方英雄"
+		detail = "双方结束各自的行动时，英雄和士兵每占一面金旗就获得 1 枚旗印。建筑和幻魂不能占旗。"
 	else:
 		var page = chapter(m)
 		title = page.title
@@ -101,6 +103,8 @@ func close(m):
 func input(m, e):
 	var step = 0
 	if e is InputEventKey and e.pressed and not e.echo:
+		if panel == "goal" and e.keycode in [KEY_LEFT,KEY_RIGHT]:
+			return
 		if e.keycode in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE,KEY_RIGHT]:
 			step = 1
 		elif e.keycode == KEY_LEFT:
@@ -109,7 +113,7 @@ func input(m, e):
 			close(m)
 			return
 	elif (e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed) or (e is InputEventScreenTouch and e.index == 0 and e.pressed):
-		if SKIP.has_point(e.position):
+		if panel != "goal" and SKIP.has_point(e.position):
 			close(m)
 			return
 		step = -1 if cursor>0 and BACK.has_point(e.position) else 1
@@ -131,6 +135,7 @@ func input(m, e):
 			close(m)
 			m.battle_settings = true
 			m.book = true
+			return_to_goal = true
 			m.hud.library.open_tale(page.card)
 			return
 		if choice != "resume_goal":
@@ -148,19 +153,18 @@ func input(m, e):
 func draw(h):
 	var elapsed = h.m.tick - since if h.m.animals else 1.
 	if panel == "goal":
-		h.draw_rect(SCREEN, Color("030912c9"))
-		h.box(Rect2(285,213,1030,475),h.INK,h.GOLD)
+		h.ThemeKit.shade(h,Rect2(285,213,1030,475))
 		h.mid(title,315,292,970,42,h.GOLD,true)
 		h.Metal.trim_line(h,329,400,800,h.EDGE)
-		h.mid(goal,338,387,924,28,h.CREAM)
-		h.paragraph(detail,383,447,834,24,h.MUTED,4)
+		h.ThemeKit.label(h,goal,338,387,924,28,h.CREAM,true,true)
+		h.rules.draw(h,detail,Rect2(371,420,858,132),24)
 		var x = 663
 		if C.fixed(h.m.strategy):
-			h.btn("goal_lore",Rect2(350,583,273,69),h.C[chapter(h.m).card].n+" · 掌故",false,true,21)
+			h.ThemeKit.button(h,"goal_lore",Rect2(350,583,273,69),h.C[chapter(h.m).card].n+" · 往事",h.ThemeKit.Role.NORMAL,false,true,21)
 			if h.m.strategy == C.PUZZLE:
-				h.btn("restart_fragment",Rect2(663,583,274,69),"重置本题",false,true,23)
+				h.ThemeKit.button(h,"restart_fragment",Rect2(663,583,274,69),"重置本题",h.ThemeKit.Role.NORMAL,false,true,23)
 			x = 975
-		h.btn("resume_goal",Rect2(x,583,274,69),"继续战斗",true,true,24)
+		h.ThemeKit.button(h,"resume_goal",Rect2(x,583,274,69),"继续战斗",h.ThemeKit.Role.PRIMARY)
 		return
 	var opening = panel == "opening"
 	if opening:

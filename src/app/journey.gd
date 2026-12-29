@@ -229,7 +229,7 @@ func result_progress(m):
 			return "方境 %d 年三战全胜   ·   累计夺冠 %d 次" % [season,m.profile.cups]
 		return "已胜 %d / %d 场   ·   保留 %d 点生命" % [m.stage+1,C.FINALS,m.g.heroes[0].hp]
 	if m.strategy == C.FLAGS and m.g.objective:
-		return "旗印   我方 %d    对方 %d" % m.g.objective.points
+		return "旗印    我方 %d    对方 %d" % m.g.objective.points
 	return ""
 
 

@@ -147,6 +147,7 @@ func advice():
 func hand_and_lesson():
 	board([16, 137], 1)
 	var initial = advice()
+	check("费用" in initial[1],"introduce cost before first paid card")
 	check(
 		initial.size() == 3 and D.CARDS[137].n in initial[0] and initial[2] == m.hud.card_rect(1),
 		"first prompt points to playable card"
@@ -193,6 +194,7 @@ func hand_and_lesson():
 	settle()
 	var end = advice()
 	check(hints.drained and end.size() == 3 and end[2] == m.hud.NEXT_RECT, "done points to end")
+	check("一轮" in end[1] and "10 点" in end[1] and "新兵" not in end[1],"first end explains the round instead of repeating summon")
 	key(KEY_C)
 	check(g.side == 1 and advice().is_empty(), "no active guide on opponent side")
 	var hand_before = p.hand.size()
@@ -209,6 +211,8 @@ func hand_and_lesson():
 		refill.size() == 3 and "抽了 1 张牌" in refill[1] and ("能量补到 %d 点" % p.energy) in refill[1],
 		"hand and energy refill"
 	)
+	check("行动点" in refill[1] and "绿框" in refill[1],"connect draw with new action points")
+	check(refill[2] in [m.board_c[38],m.board_c[39]],"point to an actionable unit")
 	var foe = g.spawn(4, 1, 29)
 	m.sync()
 	m.select_unit(38)
@@ -257,6 +261,73 @@ func hand_and_lesson():
 
 func points_to(cue, target):
 	return cue.size() == 3 and typeof(cue[2]) == typeof(target) and cue[2] == target
+
+
+func first_steps():
+	var deal = m.opening_hand
+	deal.original = [0,4,5]
+	deal.marked = []
+	check("没有 1 费牌" in deal.opening_tip(false),"no cheap opener")
+	check("幸运水晶" in deal.opening_tip(true),"second seat can fund a 2 cost")
+	deal.original = [137,4,5]
+	check("留一张" in deal.opening_tip(false),"can keep a 1 cost")
+	deal.marked = [0]
+	check("选中" in deal.opening_tip(false),"warn before swapping all 1 costs")
+	deal.marked = []
+	board([16],1)
+	m.select_unit(37)
+	var cue = advice()
+	check(points_to(cue,m.board_c[38]),"one clear step towards public opponent")
+	g.traps[38]={"s":1,"k":13}
+	hints.dirty=true
+	m.select_unit(37)
+	cue=advice()
+	check(cue.size()==3 and cue[2]!=m.board_c[38],"no arrow onto known trap")
+	check(g.heroes[0].ap==1 and g.players[0].energy==1 and commands.is_empty(),"teaching neither moves nor pays")
+	board([],1)
+	var enemy = g.spawn(4,1,38)
+	enemy.shield = true
+	m.sync()
+	m.command("hit",37,38)
+	settle()
+	check("圣盾" in guide.first_hit[0] and enemy.hp==7,"blocked hit lesson respects actual result")
+
+
+func slowed_second_seat():
+	board([],1)
+	check(g.reset(0,0,11,1,0,[],false,[0,0],[],1,false),"late seat reset")
+	p=g.players[0]
+	p.hand=[9,10,15,22,D.CRYSTAL]
+	p.pile=[15]
+	g.players[1].hand=[16,9,10]
+	for cmd in [["walk",43,42],["end",-1,-1],["card",4,37],["card",3,39],["walk",39,40],["end",-1,-1],["card",0,40],["end",-1,-1]]:
+		var local = g.side==0
+		var kind = "crystal" if cmd[0]=="card" and g.players[g.side].hand[cmd[1]]==D.CRYSTAL else cmd[0]
+		check(g.act(cmd[0],cmd[1],cmd[2]),["valid second-seat sequence",cmd])
+		guide.observe(m,kind,local)
+	m.sync()
+	var cue=advice()
+	check(g.heroes[0].ap==0 and hints.actors.is_empty() and hints.playable.is_empty() and hints.skill_ready,"only skill is legal")
+	check(points_to(cue,m.feedback.ResourceArt.SKILL_RECT) and "技能" in cue[1] and "可出的牌" not in cue[1],"teach skill when slow leaves no other action")
+	for race in [0,4]:
+		board([],1)
+		check(g.reset(0,0,11,1,0,[],false,[race,0],[],1,false),"second seat keeps crystal")
+		p = g.players[0]
+		p.hand = [10,7,8,11,D.CRYSTAL]
+		p.pile = [6]
+		g.players[1].hand = [16,9,11]
+		for cmd in [["walk",43,42],["end",-1,-1],["card",3,28],["walk",37,38],["end",-1,-1],["walk",42,41],["card",0,38],["end",-1,-1]]:
+			var local = g.side==0
+			check(g.act(cmd[0],cmd[1],cmd[2]),["second-seat frost sequence",cmd])
+			guide.observe(m,cmd[0],local)
+		m.sync()
+		cue = advice()
+		var target = m.feedback.ResourceArt.SKILL_RECT if race==0 else m.hud.NEXT_RECT
+		check(hints.actors.is_empty() and hints.skill_ready==(race==0) and hints.playable==[3] and hints.after_crystal.is_empty(),"only crystal with no follow up")
+		check(points_to(cue,target) and ("技能" if race==0 else "结束行动") in cue[1],"draw recap skips unhelpful crystal")
+		check("行动点为 0" in cue[1],"explain a frozen turn")
+		m.tick += 5.
+		check(points_to(advice(),target) and D.CRYSTAL in p.hand,"keep a consistent recommendation")
 
 
 func opening_context():
@@ -338,6 +409,17 @@ func opening_context():
 
 
 func next_action_after_deploying():
+	board([137],1)
+	m.command("walk",37,38)
+	settle()
+	key(KEY_1)
+	click(m.board_c[39])
+	settle()
+	var done = advice()
+	check(hints.drained and "新兵" in done[1] and "一轮" in done[1],"when moving first, explain the last recruit")
+	click(m.board_c[39])
+	var selected = advice()
+	check("新兵" in selected[0] and "下次" in selected[1] and points_to(selected,m.hud.NEXT_RECT),"inspect a waiting recruit even with no actions")
 	# The last scout has spent its point. None of the prompts may send the
 	# player looking for a green frame that does not exist.
 	for extra in [[D.CRYSTAL], [D.CRYSTAL, 11], [11], []]:
@@ -351,6 +433,8 @@ func next_action_after_deploying():
 		click(m.board_c[39])
 		settle()
 		var free = advice()
+		if extra == [11]:
+			check("费用" not in free[1] and "下方是你的手牌" not in free[1],"avoid repeating orientation after a real play")
 		if extra == [D.CRYSTAL]:
 			check(points_to(free, m.hud.NEXT_RECT) and "水晶" in free[1], "can still save after a paid card")
 		m.select_unit(39)
@@ -430,6 +514,56 @@ func alternatives():
 	check(not guide.active(m) and advice().is_empty(), "non-duel goal owns instructions")
 
 
+func silhouette_picks():
+	board([141],6,D.crest(141))
+	var ally = g.spawn(4,0,39)
+	m.sync()
+	var head = m.board_c[39] - Vector2(0,m.tile.y*.68)
+	check(m.cell(head)==30 and m.action_cell(head)==39,"select a visible piece above its base")
+	check(m.action_cell(m.board_c[28])==28,"hero does not intercept empty tile center")
+	key(KEY_1)
+	click(m.board_c[38])
+	check(m.action_cell(head)==39 and m.action_cell(m.board_c[30])==30,"second pick resolves to visible model only")
+	click(head)
+	check(m.card_picks==[39] and p.energy==6,"model pick does not charge")
+	check(30 in m.aim and m.action_cell(head)==30,"a legal destination takes priority over a model")
+	click(m.board_c[30])
+	settle()
+	check(ally.z==30 and p.hand.is_empty() and p.energy==6-D.CARDS[141].c,"one deployment and one relocation")
+	board([],1)
+	g.spawn(138,0,14)
+	g.grass=[28]
+	m.sync()
+	var top = m.board_c[14]-Vector2(0,m.tile.y*.68)
+	check(m.cell(top)<0 and m.action_cell(top)==14,"top row head above board")
+	check(m.hud.inspect_at(top).get("z")==14,"same target for inspection")
+	m.hud.buttons["test_block"] = Rect2(top-Vector2(20,20),Vector2(40,40))
+	check(m.action_cell(top)==-1 and m.hud.inspect_at(top).is_empty(),"overlay prevents top-row selection")
+	m.hud.buttons.clear()
+	var centre=m.board_c[28]
+	check(m.hud.inspect_at(centre).get("tile")==28,"hero below does not cover terrain centre")
+	click(centre)
+	check(m.hud.pinned.get("tile")==28 and m.focused<0,"tap empty grass for details")
+	m.hud.dismiss_preview()
+	m.select_unit(37)
+	click(top)
+	check(m.focused==14 and m.action_cell(top)==14,"first rank accepts visible head when switching units")
+	board([16],4)
+	var target = g.spawn(4,1,39)
+	m.sync()
+	key(KEY_1)
+	check(m.action_cell(head)==39,"cast on visible enemy head")
+	m.cancel()
+	g.grass = [39]
+	m.sync()
+	check(g.hidden_at(39,0) and m.action_cell(head)==30,"a hidden model never redirects the pointer")
+	g.grass.clear()
+	g.spawn(5,0,30)
+	m.sync()
+	key(KEY_1)
+	check(m.action_cell(head)==30 and target.z==39,"occupied neighbor remains distinct")
+
+
 func choices():
 	board([59], 5, D.crest(59))
 	g.spawn(4, 1, 38)
@@ -473,6 +607,10 @@ func choices():
 	)
 	key(KEY_C)
 	check(m.anchor == 38 and g.side == 0, "cannot end through choice")
+	check(D.CARDS[4].n in guide.prompt(g,141,m.anchor,m.card_picks),"relocation names the chosen unit")
+	m.hud.hovering = m.hud.subject_at(m.board_c[39])
+	m.hud.hover_since = m.tick-1.
+	check(m.hud.preview_at(m.board_c[39]).is_empty(),"hovering the previous target cannot cover destinations")
 	click(m.board_c[37])
 	check(m.card_picks == [39] and guide.notice != "" and p.energy == 6, "invalid step stays recoverable")
 	key(KEY_ESCAPE)
@@ -639,9 +777,12 @@ func run():
 	m.executed.connect(func(cmd): commands.append(cmd))
 	tutorial_profile()
 	hand_and_lesson()
+	first_steps()
+	slowed_second_seat()
 	opening_context()
 	next_action_after_deploying()
 	alternatives()
+	silhouette_picks()
 	choices()
 	paused_guide()
 	terrain_and_resources()

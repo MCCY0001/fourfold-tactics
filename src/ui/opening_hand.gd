@@ -192,6 +192,28 @@ func draw_lots(h):
 		h.mid("你是先手" if first == 0 else "你是后手",0,718,1600,46,accent)
 
 
+func opening_tip(second):
+	var data = preload("res://data/cards.gd")
+	var retained_one = false
+	var has_one = false
+	var has_two = false
+	for i in original.size():
+		var cost = data.CARDS[original[i]].c
+		if cost == 1:
+			has_one = true
+			if i not in marked:
+				retained_one = true
+		elif cost == 2 and i not in marked:
+			has_two = true
+	if retained_one:
+		return "首轮有 1 点能量。看牌左上角的费用，可以先留一张 1 费牌。"
+	if has_one:
+		return "你选中了所有 1 费牌。想留一张，再点它一次。"
+	if second and has_two:
+		return "首轮有 1 点能量。用幸运水晶再加 1 点，够出 2 费牌。"
+	return "首轮有 1 点能量。没有 1 费牌，可以换掉高费牌，也能先走棋。"
+
+
 func draw(h):
 	if phase == LOTS:
 		draw_lots(h)
@@ -205,11 +227,11 @@ func draw(h):
 		h.mid(label + "    ·    起手换牌",0,94,1600,44,Color(h.GOLD,fade))
 		var tip = "点选要换掉的牌，再点一次撤销"
 		if h.m.guide.active(h.m):
-			tip = "首轮有 1 点能量。左上角是费用，建议留下 1 费牌。"
-			h.ThemeKit.label(h,"点要换掉的牌，再点一次撤销。也可以全部保留。",190,185,1220,20,Color(h.ThemeKit.SUB,fade),true)
+			tip = opening_tip(second)
+			h.ThemeKit.label(h,"点牌可换，再点一次撤销。只换这一次，也可以全部保留。",190,185,1220,20,Color(h.ThemeKit.SUB,fade),true)
 		h.ThemeKit.label(h,tip,190,143,1220,23,Color(h.CREAM,fade),true)
 		if second:
-			h.ThemeKit.label(h,"后手多一张幸运水晶，使用时获得 1 点能量",140,866,1320,20,Color(h.MUTED,fade),true)
+			h.ThemeKit.label(h,"对方先行动。你换牌后会得到一张幸运水晶，使用时获得 1 点能量",140,866,1320,20,Color(h.MUTED,fade),true)
 		for s in [-1,1]:
 			var a = Vector2(800 + 260*s,83)
 			h.draw_line(a, a + Vector2.RIGHT * 228 * s, Color(h.EDGE,fade), 2.)
@@ -217,6 +239,8 @@ func draw(h):
 	if leaving and second:
 		# The crystal arrives last. It never participates in the mulligan.
 		var t = smoothstep(hold_time() + .13, hold_time() + 1.01, elapsed)
+		if h.m.profile.reduced_motion:
+			t = 1. if t > .5 else 0.
 		if t > .002:
 			var dest = h.card_rect(original.size())
 			var p = Vector2(800,410).lerp(dest.get_center(), t) + Vector2(149,-124) * sin(t*PI)
@@ -233,22 +257,27 @@ func draw(h):
 		var spin = 0.
 		if not leaving:
 			var arrival = smoothstep(.115*i, .115*i + .38, elapsed)
+			if h.m.profile.reduced_motion:
+				arrival = 1.
 			p.y += 96. * (1. - arrival)
 			size = Vector2(maxf(.02,arrival), .82 + .18 * arrival)
 			var hot = rect(i).has_point(h.mouse) and not h.m.handheld
-			if hot:
+			if hot and not h.m.profile.reduced_motion:
 				p.y -= 9.
 			if hot or swap:
 				h.draw_texture_rect(h.shadow_map,Rect2(p - CARD*.5,CARD).grow(63.),false,h.RED if swap else h.BLUE)
 		else:
 			if swap:
 				var flip = smoothstep(i*.094,i*.094+.53,elapsed)
-				size.x = maxf(.02, absf(1.-2.*flip))
-				p.y -= sin(PI*flip)*38.
+				if not h.m.profile.reduced_motion:
+					size.x = maxf(.02, absf(1.-2.*flip))
+					p.y -= sin(PI*flip)*38.
 				if flip >= .5:
 					k = h.g.players[0].hand[i]
 			var t = smoothstep(hold_time()+.09*i,hold_time()+.09*i+.66,elapsed)
 			var dest = h.card_rect(i)
+			if h.m.profile.reduced_motion:
+				t = 1. if t>.5 else 0.
 			p = p.lerp(dest.get_center(), t)
 			size = size.lerp(dest.size/CARD, t)
 			spin = sin(PI*t)*.12
@@ -262,8 +291,7 @@ func draw(h):
 			for s in [-1,1]:
 				var edge = Vector2(s,1)*34.
 				h.draw_line(p-edge,p+edge,h.RED,10.,true)
-			h.Metal.plaque(h,Rect2(p+Vector2(-79,50),Vector2(158,48)),true,false,true)
-			h.mid("替 换", p.x-79, p.y+82,158,23,h.CREAM)
+			h.ThemeKit.badge(h,Rect2(p+Vector2(-79,50),Vector2(158,48)),"换掉",h.ThemeKit.DANGER,22)
 		if not leaving and elapsed >= .115*i:
 			h.mid(h.D.type_line(k),p.x-138,582,276,19,h.GOLD)
 			h.rules.draw(h, h.D.mechanic(k), Rect2(p.x - 138, 598, 276, 125), 18)

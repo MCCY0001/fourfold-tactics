@@ -145,6 +145,11 @@ func check_search():
 
 func check_catalogue():
 	var handbook=FileAccess.get_file_as_string("res://docs/全卡牌一览.md")
+	for group in D.TERM_GROUPS.values():
+		for word in group:
+			var label = D.action_text(word)+(" X" if word in D.NUMBERED else "")
+			check("| **"+label+"** | "+D.meaning(word)+" |" in handbook,["glossary",word])
+			check(D.meaning(word)==D.meaning(D.action_text(word)),["query alias",word])
 	var lines={}
 	# Git may check Markdown out with CRLF on Windows. Keep all cell text exact.
 	for line in handbook.replace("\r\n","\n").split("\n"):
@@ -155,10 +160,32 @@ func check_catalogue():
 	for k in D.LIST:
 		var c=D.CARDS[k]
 		var row=lines.get(c.n,[])
-		check(not row.is_empty() and row[1]==D.type_line(k) and row[2]==str(c.c) and row[3]==D.RANKS[c.rank] and row[5]==c.desc+" |",["card reference",k])
+		check(not row.is_empty() and row[1]==D.type_line(k) and row[2]==str(c.c) and row[3]==D.RANKS[c.rank] and row[5]==D.full_rule(k)+" |",["card reference",k])
+		check(D.full_rule(k)==D.action_text(c.desc) and not "回合" in D.full_rule(k),["single display timing",k])
 	var text=JSON.stringify([D.CARDS,D.PURPOSE,D.DECKS,D.TERM_GROUPS,D.KEYWORDS,D.TIMINGS])
 	for retired in ["军队","幻影","护盾","品质","**遗志**"]:
 		check(retired not in text,["retired label",retired])
+
+
+func check_cast_conditions():
+	var hints = preload("res://src/ui/turn_hints.gd")
+	for k in [41,64,65]:
+		g.reset(0,0,11,1,0,[],false,[D.CARDS[k].race,0])
+		g.players[0].energy = 10
+		var hero = g.heroes[0]
+		hero.ap = 2
+		check(hero.z in g.targets(k,0) and "行动点和攻击次数" in D.full_rule(k),["eligible ally", k])
+		hero.used = 1
+		check(g.targets(k,0).is_empty() and "还能攻击" in hints.card_issue(g,k),["spent attack", k])
+		hero.used = 0
+		hero.ap = 0
+		check(g.targets(k,0).is_empty() and "还能攻击" in hints.card_issue(g,k),["no AP", k])
+	g.reset(0,0,11,1,0,[],false,[5,6])
+	g.players[0].energy = 2
+	g.heroes[0].ap = 2
+	g.ice[38] = {"s":1,"until":g.turn+2}
+	check(g.act("skill",-1,38) and g.heroes[0].ap==1,"landing on frost still costs AP")
+	check("施放不消耗行动点" in g.H.ALL[5].desc,"spell cost independent of landing")
 
 
 func _init():
@@ -218,6 +245,7 @@ func _init():
 	check(not rules.ready([6], 1.) and not rules.ready([6], 1.29) and rules.ready([6], 1.31), "delay")
 	check(not rules.ready([38], 1.32) and not rules.ready([], 2.) and not rules.ready([38], 2.1), "reset")
 	check_search()
+	check_cast_conditions()
 	mirror()
 	check_flank()
 	print("CARD_RULES_OK ", checks, " ERRORS ", failures)

@@ -22,13 +22,40 @@ static func portrait(h, win, race, tint):
 	h.draw_colored_polygon(points, tint, uv, tex)
 
 
+# Report achieved progress only. In-play labels contain instructions such as
+# “粮车抵达金格” that would describe a victory on the results screen.
+static func expired(o):
+	match o.rule:
+		"muster": return "已抵达 %d / %d 处鼓印" % [o.SIGNALS.size()-o.marks.size(),o.SIGNALS.size()]
+		"escort": return "粮车未到金色路标"
+		"breach": return "已摧毁 %d / %d 道门廊" % [o.POST.size()-o.targets.size(),o.POST.size()]
+		"beacon": return "已点亮 %d / %d 盏航灯" % [o.points[0],o.LIGHTS.size()]
+		"mirror":
+			if o.points[0]: return "月镜只照见了人，缺少残影"
+			if o.points[1]: return "月镜只照见了残影，缺少英雄或士兵"
+			return "两面月镜都未点亮"
+		"return": return "夜纱尚未取回麦壳" if o.marks[0]==41 else "夜纱已取到麦壳，未回到渡口"
+	return "未完成目标"
+
+
 static func result_reason(m):
 	var g = m.g
 	if g.objective != null and g.objective.result != "":
 		if m.strategy == C.FLAGS:
 			return ("我方" if g.winner == 0 else "对方")+"先夺得 4 枚旗印"
 		if m.strategy == C.PUZZLE and g.winner != 0:
-			return "行动结束时，敌方英雄仍在场"
+			return "本次行动结束，对方英雄仍在场"
+		if g.objective.result=="错过期限":
+			return "时间已到，"+expired(g.objective)
+		if m.strategy==C.STORY and g.winner==0:
+			match g.objective.rule:
+				"guard": return "守住了桥头盾兵"
+				"muster": return "已抵达两处鼓印"
+				"escort": return "粮车已抵达金色路标"
+				"breach": return "已摧毁两道熔岩门廊"
+				"beacon": return "已点亮三盏航灯"
+				"mirror": return "两面月镜同时照见一人一影"
+				"return": return "夜纱已带着麦壳回到渡口"
 		return g.objective.result
 	var fallen = g.heroes[1-g.winner]
 	var loser = ("我方" if fallen.s == 0 else "对方") + g.H.ALL[fallen.race].name
@@ -53,7 +80,7 @@ static func draw(h):
 	var age = maxf(0., m.tick - m.impact.final_at - m.impact.FALL - m.impact.FREEZE - m.impact.RESULT_DELAY)
 	var t = age if m.animals else 1.
 	var show = smoothstep(0., .38, t)
-	var scale = .775 * (1. - .31 * (1. - show) + (.085 if win else .045) * sin(PI * show))
+	var scale = .775 * (1. - .24 * (1. - show) + (.065 if win else .025) * sin(PI * show))
 	var gold = Color("ffca53") if win else Color("fe6734")
 	var center = Vector2(800, 325 if win else 307)
 	var fade = smoothstep(0., .22, t)
@@ -102,7 +129,7 @@ static func draw(h):
 	var progress = m.journey.result_progress(m)
 	if m.guide.active(m) and not m.guide.totals.is_empty():
 		var actions = m.guide.totals
-		progress = "你出牌 %d 张    ·    移动 %d 次    ·    普攻 %d 次" % [actions.card,actions.walk,actions.hit]
+		progress = "出牌 %d 张    ·    移动 %d 次    ·    普攻 %d 次" % [actions.card,actions.walk,actions.hit]
 	h.ThemeKit.label(h,"第 %d 轮    ·    "%g.round_number()+detail,221,y,1158,26,Color(h.CREAM,done),true,true)
 	var label = "再来一局"
 	if C.fixed(m.strategy):

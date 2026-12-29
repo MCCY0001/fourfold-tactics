@@ -32,7 +32,7 @@ func clear():
 func begin(m):
 	clear()
 	active = true
-	age = -SWEEP
+	age = .65 if m.profile.reduced_motion else -SWEEP
 	speaker = -1
 	m.feedback.settle()
 	m.position_view()
@@ -63,6 +63,9 @@ func advance(m, delta):
 			age = minf(2.55, age + delta)
 			return
 	age += delta * (1.5 if m.haste else 1.)
+	if m.profile.reduced_motion and age >= 2.65:
+		finish(m)
+		return
 	for hero in m.g.heroes:
 		Arrival.place(m,self,hero,orbs[hero.s])
 	if age >= ARRIVAL:
@@ -131,7 +134,7 @@ func presentation(h):
 		var accent = Color("ff8673") if enemy else Color("76dcff")
 		var at = Vector2(1100, 234) if enemy else Vector2(500, 666)
 		var delay = .05 if enemy else .28
-		var enter = smoothstep(delay, delay + .42, age)
+		var enter = 1. if m.profile.reduced_motion else smoothstep(delay, delay + .42, age)
 		var dir = -1 if enemy else 1
 		if shrink < 1. and enter > 0.:
 			var pos = at - Vector2(dir * 1300. * (1. - enter), 0.)
@@ -143,9 +146,9 @@ func presentation(h):
 			for j in [-1, 1]:
 				h.draw_line(Vector2(0, j * 117), Vector2(dir * 650, j * 117), Color(accent, .65), 2.)
 				h.diamond(Vector2(dir * 650, j * 117), 6, h.GOLD)
-			h.mid(("敌方" if enemy else "我方") + "    /    " + spec.race + "    ·    " + spec.role, text_x, -62, 510, 21, accent)
+			h.mid(("对方" if enemy else "我方") + "    /    " + spec.race + "    ·    " + spec.role, text_x, -62, 510, 21, accent)
 			h.mid(spec.name, text_x, 9, 510, 54, h.CREAM)
-			var opacity = smoothstep(delay + .35, delay + .61, age)
+			var opacity = 1. if m.profile.reduced_motion else smoothstep(delay + .35, delay + .61, age)
 			h.mid("「" + LINES[hero.race] + "」", text_x, 78, 510, 26, Color(h.GOLD if side == speaker else Color.WHITE, opacity))
 			h.box(Rect2(-144, -144, 288, 288), h.INK, h.GOLD)
 			h.art(200 + hero.race, Rect2(-133, -133, 266, 266))

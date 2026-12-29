@@ -3,7 +3,10 @@ extends LineEdit
 ## Each collection owns its query, even when both share the same controls.
 const D = preload("res://data/cards.gd")
 const H = preload("res://data/heroes.gd")
+const Kit = preload("res://src/ui/command_theme.gd")
 signal changed
+var recovery = ""
+var recovery_label = ""
 var costs = []
 var rank = -1
 var race = -2
@@ -18,24 +21,12 @@ var results = []
 
 func setup(font, dictionary = false):
 	hide()
-	position = Vector2(55, 133)
-	size = Vector2(225, 50)
+	position = Vector2(49, 100)
+	size = Vector2(200, 55)
 	placeholder_text = "牌名、类别或效果"
 	max_length = 32
 	clear_button_enabled = true
-	add_theme_font_override("font", font)
-	add_theme_font_size_override("font_size", 19)
-	add_theme_color_override("font_color", Color("fff2cc"))
-	add_theme_color_override("font_placeholder_color", Color("d6bed0"))
-	for key in ["normal", "focus"]:
-		var frame = StyleBoxFlat.new()
-		frame.bg_color = Color("240e1d")
-		frame.border_color = Color("f9c969" if key == "focus" else "996339")
-		frame.set_border_width_all(2)
-		frame.set_corner_radius_all(6)
-		frame.content_margin_left = 11
-		frame.content_margin_right = 10
-		add_theme_stylebox_override(key, frame)
+	Kit.input_style(self,font,19)
 	text_changed.connect(search)
 	text_submitted.connect(func(_value): release_focus())
 	focus_entered.connect(func(): menu = "")
@@ -79,17 +70,19 @@ func reset():
 	search("")
 
 
-func matches(k, hero):
+func matches(k, hero, ignore = ""):
 	var d = D.CARDS[k]
 	if hero >= 0 and not D.allowed(k, hero):
 		return false
 	if (
-		(not costs.is_empty() and d.c not in costs)
-		or (race != -2 and d.race != race)
-		or (tribe != "" and k not in D.TRIBES[tribe])
-		or (rank >= 0 and d.rank != rank)
+		(ignore != "cost" and not costs.is_empty() and d.c not in costs)
+		or (ignore != "race" and race != -2 and d.race != race)
+		or (ignore != "unit" and tribe != "" and k not in D.TRIBES[tribe])
+		or (ignore != "rank" and rank >= 0 and d.rank != rank)
 	):
 		return false
+	if ignore == "query":
+		return true
 	for term in terms:
 		if term in lookup_words:
 			if not D.describes(k, term):
@@ -105,6 +98,8 @@ func cards(category, hero = -1):
 		cached_key = key
 		var source = D.LIST if category == 0 else D.GROUPS[category - 1]
 		results = source.filter(func(k): return matches(k, hero))
+		if results.is_empty():
+			suggest(source,hero)
 		if hero >= 0:
 			results.sort_custom(
 				func(a, b):
@@ -115,6 +110,43 @@ func cards(category, hero = -1):
 					)
 			)
 	return results
+
+
+# Compute a real escape route once per empty query. Loosening a filter
+# must never bypass the deck's profession constraint.
+func suggest(source, hero):
+	recovery = ""
+	var fields = {"cost":"费用","rank":"稀有度","race":"职业","unit":"单位类别","query":"搜索词","category":"卡牌类型"}
+	for key in fields:
+		var pool = D.LIST if key == "category" else source
+		if pool.any(func(k): return matches(k,hero,key)):
+			recovery = key
+			recovery_label = "清除"+fields[key] if key == "query" else "不限"+fields[key]
+			return
+
+
+func relax():
+	match recovery:
+		"cost": costs.clear()
+		"rank": rank = -1
+		"race": race = -2
+		"unit": tribe = ""
+		"query":
+			text = ""
+			terms = PackedStringArray()
+	changed.emit()
+
+
+func empty_state(h, area, hero = -1):
+	var center = area.get_center()
+	Kit.label(h,"没有符合条件的卡牌",area.position.x,center.y-58,area.size.x,28,Kit.CREAM,true,true)
+	var text_hint = "试试减少筛选条件，或换个搜索词。"
+	if recovery != "":
+		text_hint = "保留其他条件，"+recovery_label+"就能找到卡牌。"
+	if hero >= 0:
+		text_hint += "  可选"+H.ALL[hero].race+"牌和通用牌。"
+	Kit.label(h,text_hint,area.position.x,center.y-6,area.size.x,21,Kit.SUB,true)
+	Kit.button(h,"relax_filter",Rect2(center.x-139,center.y+39,278,64),recovery_label if recovery != "" else "清除全部条件",Kit.Role.PRIMARY)
 
 
 func dismiss():
@@ -156,28 +188,32 @@ func handle(id):
 
 
 func bar(h):
-	var y = position.y - 1
-	h.mid("费用", 284, y + 33, 48, 18, h.MUTED)
-	var pitch = mini(49, int(296 / D.MAX_COST))
-	for price in range(1, D.MAX_COST + 1):
-		var area = Rect2(336 + (price - 1) * pitch, y, pitch - 2, 51)
+	var y = position.y
+	h.mid("费用",251,y+35,46,18,h.MUTED)
+	var pitch = minf(51.,392./D.MAX_COST)
+	for price in range(1,D.MAX_COST+1):
+		var area = Rect2(300+(price-1)*pitch,y,pitch-1,55)
 		var sel = price in costs
-		h.buttons["cost_" + str(price)] = area
+		h.buttons["cost_"+str(price)] = area
 		var c = area.get_center()
 		if sel:
-			h.draw_texture_rect(h.shadow_map, area.grow(13), false, Color("ffbf48c0"))
-		h.cost_badge(price,c,minf(21.,pitch*.405),sel,area.has_point(h.mouse))
+			Kit.field(h,area,true,false)
+		h.cost_badge(price,c,minf(21.,pitch*.407),sel,area.has_point(h.mouse))
 		if sel:
-			h.draw_line(c + Vector2(-12, 24), c + Vector2(12, 24), h.GOLD, 3.)
-	dropdown(h, "filter_race", 637, y, race_label(race), race != -2)
-	dropdown(h, "filter_unit", 786, y, "单位类别" if tribe == "" else "单位·" + tribe, tribe != "")
-	dropdown(h, "filter_rank", 935, y, "全部稀有度" if rank < 0 else D.RANKS[rank], rank >= 0)
+			Kit.tick(h,c+Vector2(11,18),6.)
+	dropdown(h,"filter_race",698,y,race_label(race),race != -2)
+	dropdown(h,"filter_unit",828,y,"单位类别" if tribe == "" else tribe,tribe != "")
+	dropdown(h,"filter_rank",958,y,"稀有度" if rank < 0 else D.RANKS[rank],rank >= 0)
 
 
-func dropdown(h, id, x, y, label, active):
-	h.btn(id, Rect2(x, y, 141, 51), label + "  ", active, true, 18)
-	var c = Vector2(x + 116, y + 26)
-	h.draw_colored_polygon(PackedVector2Array([c + Vector2(-5, -3), c + Vector2(5, -3), c + Vector2(0, 3)]), h.GOLD)
+func dropdown(h,id,x,y,label,active):
+	var r = Rect2(x,y,125,55)
+	h.buttons[id] = r
+	Kit.field(h,r,active or menu==id,r.has_point(h.mouse),h.pressing(id))
+	Kit.label(h,label,x+5,y+35,92,19,Kit.TEAL if active else Kit.CREAM,true)
+	var c = Vector2(x+106,y+28)
+	var sign0 = -1 if menu == id else 1
+	h.draw_polyline(PackedVector2Array([c+Vector2(-6,-3*sign0),c+Vector2(0,3*sign0),c+Vector2(6,-3*sign0)]),Kit.GOLD,2.,true)
 
 
 func race_label(value):
@@ -192,22 +228,19 @@ func overlay(h, hero = -1):
 	var units = menu == "filter_unit"
 	if units:
 		items = [""] + D.TRIBES.keys()
-	var height = 18 + 55 * ceili(items.size() / 2.)
-	var y = position.y + 54
-	h.box(Rect2(690, y, 390, height), h.INK, h.GOLD)
+	var height = 21 + 62*ceili(items.size()/2.)
+	var y = position.y+60
+	var x = 618 if races else 656
+	h.buttons.clear()
+	Kit.panel(h,Rect2(x,y,425,height))
 	for j in items.size():
 		var v = items[j]
 		var title = "不限类别" if units and v == "" else str(v)
 		if not units:
 			title = race_label(v) if races else ("全部稀有度" if v < 0 else D.RANKS[v])
 		var id = ("pick_unit_" if units else "pick_race" if races else "pick_rank") + str(v)
-		h.btn(
-			id,
-			Rect2(701 + (j % 2) * 186, y + 10 + floori(j / 2.) * 55, 180, 49),
-			title,
-			v == (tribe if units else race if races else rank),
-			true,
-			19
-		)
+		var r = Rect2(x+13+(j%2)*203,y+12+floori(j/2.)*62,194,54)
+		var active = v == (tribe if units else race if races else rank)
+		Kit.tabs(h,id,r,title,active,20)
 		if races and v >= 0:
-			h.profession_crest(v, Vector2(712 + (j % 2) * 186, y + 17 + floori(j / 2.) * 55), 27.)
+			h.profession_crest(v,r.position+Vector2(12,10),30.)

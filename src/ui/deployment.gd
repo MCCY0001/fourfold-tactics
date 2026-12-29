@@ -51,7 +51,7 @@ func pin(m, k, z, side):
 
 
 func update(m, pos, dt = 1.):
-	cell = m.drop_cell(pos)
+	cell = m.action_cell(pos)
 	if cell < 0:
 		arrival = 0.
 		if ghost:
@@ -64,7 +64,7 @@ func update(m, pos, dt = 1.):
 		m.world.add_child(ghost)
 	arrival = minf(1.,arrival + dt * 7.4)
 	ghost.show()
-	var rise = smoothstep(0., 1., arrival)
+	var rise = 1. if m.profile.reduced_motion else smoothstep(0.,1.,arrival)
 	if k in D.WEAPONS:
 		var preview = ghost.get_child(0)
 		var hero = m.g.heroes[0]
@@ -112,7 +112,7 @@ func land(m, z, k, rate, play_cast=true):
 		if play_cast:
 			m.sound.fx("cast" + str(k), -1.,1.,z)
 		var force = SpellFX.QUAKE.get(k, 0.)
-		if force > 0.:
+		if force > 0. and not m.profile.reduced_motion:
 			m.impact.shake_at = m.tick
 			m.impact.shake_gain = force
 	if not m.animals:
@@ -139,11 +139,16 @@ func draw(h):
 			var a = i * PI * .5 + (m.tick if m.animals else 0.)
 			h.draw_arc(Vector2.ZERO, r + 5, a, a + .68, 12, ink, 3., true)
 		h.draw_set_transform(Vector2.ZERO)
+		if ok and m.dragging:
+			h.ThemeKit.tick(h,p+Vector2(r*.78,-r*.7),12.,ink)
 		if not ok:
 			for sign0 in [-1, 1]:
 				var v = Vector2(10, sign0 * 10)
 				h.draw_line(p - v, p + v, ink, 4., true)
-	SpellFX.draw(h, ghost, cell)
+	SpellFX.draw(h,ghost,cell)
+	if not m.animals:
+		pulses.clear()
+		return
 	for i in range(pulses.size() - 1, -1, -1):
 		var fx = pulses[i]
 		var length = .68 if fx.k in D.SPELLS else .42

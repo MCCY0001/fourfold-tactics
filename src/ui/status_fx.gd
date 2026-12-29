@@ -153,6 +153,12 @@ static func paint_guard(h,p,width,c,plated,alpha):
 
 
 static func rising(h, foot, r, t, c, count, mode):
+	# Keep a stable silhouette on crowded boards without burying the
+	# actor or its life badge under several overlapping particle loops.
+	if h.m.profile.reduced_motion:
+		count = mini(count,2)
+	elif h.m.tile.x < 85. or h.g.units.size() >= 10:
+		count = mini(count,4)
 	for j in count:
 		var a = fposmod(t * .96 + j * .382, 1.)
 		var side = 1 if j % 2 else -1
@@ -205,7 +211,7 @@ static func draw(h):
 		if not u.id in m.bodies:
 			continue
 		var body = m.bodies[u.id]
-		if not body.visible:
+		if not body.visible or (u.s==1 and m.visible_cover(u)):
 			continue
 		var t = now + .73 * u.id
 		var r = m.tile.x * (.98 if u.k == 12 or u.k in D.BUILDINGS else .81)

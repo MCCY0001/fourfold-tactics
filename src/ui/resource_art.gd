@@ -131,8 +131,12 @@ static func meter(h, id, value, capacity, radius, forecast = 0):
 	var x = 511. if energy else 1081.
 	var color = h.BLUE if energy else h.GOLD
 	var text = "%d / %d" % [value, capacity] if capacity else "—"
-	h.mid("能量" if energy else "行动点",609 if energy else 874,METER.y+7.,69,19,color)
-	h.mid(text,665 if energy else 945,METER.y+8.,77,21,h.CREAM)
+	if energy:
+		h.mid("能量",609,METER.y+7.,69,19,color)
+	else:
+		var label = "英雄行动点" if id == h.m.g.heroes[0].id else "行动点"
+		h.mid(label,858,METER.y+7.,105,18,color)
+	h.mid(text,665 if energy else 960,METER.y+8.,73,21,h.CREAM)
 	if capacity <= 0:
 		return
 	var pitch = minf((177. if energy else 143.) / capacity, 32.)
@@ -141,7 +145,8 @@ static func meter(h, id, value, capacity, radius, forecast = 0):
 		var p = Vector2(x + (i - (capacity - 1) * .5) * pitch, METER.y)
 		var glow = sin(PI * light)
 		h.draw_texture_rect(h.shadow_map, Rect2(p - Vector2(25, 25), Vector2(50, 50)), false, Color(color, .28 * light + .62 * glow))
-		p.y -= 3. * glow
+		if not h.m.profile.reduced_motion:
+			p.y -= 3. * glow
 		var planned=i<value and i>=value-forecast
 		var scale0 = (Vector2.ONE if energy else ARROW_SCALE)*(radius/16.)
 		if not energy: p.x += 3.*scale0.x

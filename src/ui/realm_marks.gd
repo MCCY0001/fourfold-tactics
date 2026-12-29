@@ -2,11 +2,69 @@ extends RefCounted
 ## Project only the tactical accents. The objects themselves live in the world.
 const Event = preload("res://src/core/realm_event.gd")
 const INK = Color("0b192a")
+const Kit = preload("res://src/ui/command_theme.gd")
+
+# These are public board features. Occupancy, including an unscouted ambush,
+# is deliberately absent from the identity, title, explanation and hit box.
+static func tile(g,z):
+	if z < 0:
+		return {}
+	var upcoming = z in g.sprouts or z in g.realm.forecast
+	if not upcoming and z not in g.grass and z not in g.realm.cells:
+		return {}
+	return {"tile":z,"terrain":g.terrain,"upcoming":upcoming,"round":g.round_number()}
+
+
+static func description(g, tile_info):
+	if tile_info.is_empty() or tile(g,tile_info.tile)!=tile_info:
+		return []
+	var k = tile_info.terrain
+	var z = tile_info.tile
+	var n = tile_info.round
+	var title = Event.FORECAST[k] if tile_info.upcoming else Event.TITLES[k]
+	var timing = "第 %d 轮生效" % (n+1) if tile_info.upcoming else "持续到第 %d 轮结束" % (n+1-n%2)
+	var text = [
+		"英雄或士兵入草可隐身。敌方英雄或士兵走到四邻就能侦察。出击会显形，群体伤害仍能命中。",
+		"地面角色踏入后停步，本次行动阶段不能再移动或瞬移。仍可攻击。",
+		"每方结束行动时，留在地火上的本方英雄和士兵受到 1 点伤害。",
+		"受伤的英雄或士兵进入时恢复 1 点生命。地块生效时也会治疗。每格限一次。",
+		"每个英雄或士兵每轮限一次。在王旗下受伤时，先扣护甲，再少受 1 点伤害。",
+		"站上矿轨，选中角色后点「矿轨滑行」，沿箭头免费移 1 格。每个角色每轮限一次，出口须为空。",
+		"英雄或士兵在此发起普攻时伤害 +1。每格每轮限一次。",
+		"选中镜上的英雄或士兵，点「月镜传送」到另一面空镜。不花行动点，每方每轮限一次。"
+	][k]
+	if not tile_info.upcoming:
+		if k in [Event.SOUL,Event.DRUM] and z in g.realm.used:
+			timing = "本格已消耗" if k==Event.SOUL else "本格本轮已触发"
+		elif k==Event.MIRROR and 0 in g.realm.used:
+			timing = "我方本轮已传送"
+	return [title,timing,text]
+
+
+static func inspect(h, tile_info):
+	var lines = description(h.g,tile_info)
+	if lines.is_empty():
+		h.dismiss_preview()
+		return
+	var p = h.m.board_c[tile_info.tile]
+	var x = 1129 if p.x < 800. else 34
+	var y = 397 if p.x<800. and h.m.guide.showing else clampf(p.y-108,98.,380.)
+	var box = Rect2(x,y,434,218)
+	Kit.panel(h,box,Color(Event.COLORS[tile_info.terrain]))
+	Kit.label(h,lines[0],x+23,y+49,168,24,Kit.GOLD,false,true)
+	Kit.label(h,lines[1],x+193,y+47,218,19,Kit.SUB,true)
+	h.draw_line(Vector2(x+22,y+66),Vector2(x+410,y+66),Kit.LINE,1.)
+	var pinned = h.pinned.has("tile")
+	h.rules.draw(h,lines[2],Rect2(x+22,y+84,391,94 if pinned else 117),20)
+	if pinned:
+		Kit.label(h,"再点一下收起",x+267,y+198,146,18,Kit.SUB,true)
+	h.draw_arc(p,h.m.tile.x*.33,0,TAU,36,Kit.GOLD,2.,true)
+
 
 
 static func draw(h):
 	var m = h.m
-	var g = m.g
+	var g = h.g
 	var props = m.rim.props
 	if g.winner >= 0:
 		return
@@ -60,8 +118,9 @@ static func draw(h):
 					var age = fposmod(t*1.5+.4*i,1.)
 					var q = p+Vector2(.23*sin(i*9.+age),-.4*age)*r
 					h.draw_line(q,q+Vector2.UP*5.,Color("ffca47",1.-age),2.,true)
-	for e in props.pulses:
-		draw_pulse(h,e,ink)
+	if not m.profile.reduced_motion:
+		for e in props.pulses:
+			draw_pulse(h,e,ink)
 
 
 static func draw_pulse(h,e,ink):

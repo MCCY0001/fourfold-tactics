@@ -24,10 +24,10 @@ const BURN = 2.94
 var overflow = []
 var sounded = -1
 var burned = -1
-const PLAYER_BANNER = 2.38
-const OPPONENT_BANNER = 2.26
-const ENTER = .56
-const LEAVE = .62
+const PLAYER_BANNER = 1.54
+const OPPONENT_BANNER = 1.37
+const ENTER = .32
+const LEAVE = .36
 var started = -10.
 var realm_cue = ""
 var realm_sounded = false
@@ -374,19 +374,23 @@ func draw_banner(h):
 	var enter = smoothstep(0., ENTER, age)
 	var leave = smoothstep(duration - LEAVE, duration, age)
 	var alpha = enter * (1. - leave)
-	var y = 186. if not overflow.is_empty() else 312.
+	var y = 169. if not overflow.is_empty() else 235.
 	var center = Vector2(800, y + 24 * (1. - enter) - 52 * leave)
 	var size = .82 + .18 * enter + .031 * sin(PI * enter) - .11 * leave
-	h.draw_set_transform(center, 0, Vector2.ONE * size)
+	if m.profile.reduced_motion:
+		center = Vector2(800,y)
+		size = 1.
+	var scale = .87 if not realm_cue.is_empty() else .8
+	h.draw_set_transform(center,0,Vector2.ONE*size*scale)
 	h.draw_texture_rect(
-		h.shadow_map, Rect2(-550, -204, 1100, 408), false, Color(Color("061129"), .94 * alpha)
+		h.shadow_map, Rect2(-485,-157,970,314),false,Color(Color("061129"),.83*alpha)
 	)
 	var edge = Color(h.GOLD, alpha)
 	var bright = Color(h.CREAM, alpha)
-	var spread = smoothstep(.12,.75,age) * (1.-leave)
+	var spread = (smoothstep(.08,.48,age)*(1.-leave)) if m.animals else 0.
 	var accent = Color(Realm.COLORS[m.g.terrain]) if not realm_cue.is_empty() else color
 	if m.animals:
-		for i in 34:
+		for i in 16:
 			var t = fposmod(i*.618+age*.43,1.)
 			var d = Vector2.from_angle(i*2.4)
 			var at = d*Vector2(220.+t*177.,61.+t*78.)
@@ -452,7 +456,7 @@ func draw_banner(h):
 			h.jewel(p,8.,bright)
 		else:
 			realm_glyph(h,p,age,alpha)
-		var glide = smoothstep(.33,1.46,age)
+		var glide = smoothstep(.18,1.02,age) if m.animals else 1.
 		h.jewel(Vector2(side*(184.-glide*151.),-51.),5.,bright)
 	var font_size = 37 if m.g.round_number()<10 else 34
 	var shift = 0 if realm_cue.is_empty() else -16

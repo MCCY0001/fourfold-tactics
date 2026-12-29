@@ -112,7 +112,7 @@ static func button(h, id, r, text, role = Role.NORMAL, selected = false, enabled
 	var x = r.position.x
 	var width = r.size.x
 	if role == Role.LINK:
-		ink = GOLD if hot else SUB
+		ink = (GOLD if hot else SUB) if enabled else QUIET
 		if hot:
 			Metal.cut(h,r,9.,Color("35546b77"))
 	elif role == Role.DANGER_ACTION:
@@ -133,3 +133,49 @@ static func button(h, id, r, text, role = Role.NORMAL, selected = false, enabled
 		if selected:
 			ink = TEAL
 	label(h,text,x+6,r.get_center().y+size*.34+(2 if pressed else 0),width-12,size,ink,true,selected or hot)
+
+
+static func input_style(control: LineEdit, face: Font, size = BODY):
+	control.add_theme_font_override("font", face)
+	control.add_theme_font_size_override("font_size", size)
+	control.add_theme_color_override("font_color", CREAM)
+	control.add_theme_color_override("font_placeholder_color", SUB)
+	control.add_theme_color_override("caret_color", GOLD)
+	control.add_theme_color_override("selection_color", CHOSEN)
+	for state in ["normal", "focus"]:
+		var frame = StyleBoxFlat.new()
+		frame.set_border_width_all(2 if state == "focus" else 1)
+		frame.bg_color = NAVY
+		frame.border_color = GOLD if state == "focus" else LINE
+		frame.set_corner_radius_all(4)
+		frame.content_margin_left = 12.
+		frame.content_margin_right = 12.
+		control.add_theme_stylebox_override(state, frame)
+
+
+# Keep one active hit map. A press behind a sheet cannot submit a choice.
+static func shade(h, bounds, tint = BRASS):
+	h.buttons.clear()
+	h.draw_rect(SHEET, Color("030c19d1"))
+	panel(h, bounds, tint)
+
+
+static func tabs(h, id, r, text, selected, size = BODY):
+	button(h,id,r,text,Role.NORMAL,selected,true,size)
+	if selected:
+		var p = Vector2(r.get_center().x,r.end.y)
+		h.draw_line(p - Vector2(19,0),p + Vector2(19,0),TEAL,3.)
+
+
+static func pager(h, r, index, total, prev_id, next_id):
+	if total <= 1:
+		return
+	var w = minf(68., r.size.x * .28)
+	button(h,prev_id,Rect2(r.position,Vector2(w,r.size.y)),"‹",Role.NORMAL,false,index > 0,32)
+	label(h,"%d / %d" % [index+1,total],r.position.x+w,r.get_center().y+7,r.size.x-w*2,BODY,SUB,true)
+	button(h,next_id,Rect2(r.end.x-w,r.position.y,w,r.size.y),"›",Role.NORMAL,false,index+1 < total,32)
+
+
+static func badge(h, r, text, color = GOLD, size = NOTE):
+	Metal.cut(h,r,6.,Color("081629f2"))
+	label(h,text,r.position.x+4,r.get_center().y+size*.34,r.size.x-8,size,color,true,true)

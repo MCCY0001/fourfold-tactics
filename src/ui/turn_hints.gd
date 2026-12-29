@@ -39,17 +39,21 @@ static func card_issue(g, k):
 	if k in [21,43]:
 		return "范围内没有受伤的友军"
 	if k == 23:
-		return "没有用过行动点的友军"
+		return "2 格内没有需要补回行动点的友军"
 	if k == 24:
 		return "范围内没有敌方建筑"
 	if k == 48:
 		return "范围内没有己方建筑"
 	if k in [13,14,119]:
-		return "范围内没有可用空格"
-	if k in [22,71,75]:
-		return "当前无法瞬移"
-	if k in [41,64,65,144]:
-		return "范围内没有能攻击的合适友军"
+		return "2 格内没有可布设陷阱的空格" if k!=119 else "2 格内没有可召唤幻魂的空格"
+	if k == 22:
+		return "英雄踏冰，本次不能瞬移" if g.heroes[0].id in g.realm.halted else "2 格内没有可瞬移的空格"
+	if k in [71,75]:
+		return "3 格内没有能瞬移的友军"
+	if k == 144:
+		return "3 格内没有还能攻击的己方人类"
+	if k in [41,64,65]:
+		return "3 格内没有还能攻击的友军"
 	if k == 52:
 		return "没有能攻击的机械或建筑"
 	if k == 70:
@@ -82,7 +86,7 @@ static func skill_issue(g):
 		0: return "3 格内没有受伤的友军"
 		1: return "2 格内没有可建造的空格"
 		4: return "2 格内没有能攻击的友军"
-		5: return "当前无法瞬移"
+		5: return "英雄踏冰，本次不能瞬移" if hero.id in g.realm.halted else "3 格内没有可瞬移的空格"
 	return "范围内没有可选敌人"
 
 

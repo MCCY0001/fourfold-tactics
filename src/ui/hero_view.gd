@@ -1,7 +1,7 @@
 extends RefCounted
 ## Camera state is local to the hall. All positions are in letterboxed
 ## viewport coordinates, the same logical space as the other menu controls.
-const RECT = Rect2(478, 261, 510, 367)
+const RECT = Rect2(437, 183, 536, 438)
 const DEFAULT_ANGLE = -.42
 const HEIGHT = 1.68
 var angle = DEFAULT_ANGLE

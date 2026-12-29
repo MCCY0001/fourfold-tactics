@@ -41,11 +41,16 @@ func settle():
 	await RenderingServer.frame_post_draw
 
 
-func wait_for_action():
-	var deadline = Time.get_ticks_msec() + 2500
-	while m.wait > 0. and Time.get_ticks_msec() < deadline:
+func wait_for_action(actor = null, destination = -1):
+	# Check the same 2.5 s animation budget in game time. A software
+	# renderer can take longer to draw a single frame than the whole move.
+	var started = m.tick
+	var watchdog = Time.get_ticks_msec()+120000
+	while m.wait>0. or (actor and not actor.position.is_equal_approx(m.point(destination))):
+		if m.tick-started >= 2.5 or Time.get_ticks_msec()>=watchdog:
+			break
 		await process_frame
-	expect(m.wait <= 0., "action recovered before next input")
+	expect(m.wait<=0. and m.tick-started<=2.5,"action recovered before next input")
 	await RenderingServer.frame_post_draw
 
 
@@ -55,6 +60,16 @@ func press(id):
 	var center = m.hud.buttons[id].get_center()
 	click(center)
 	click(center, false)
+
+
+func check_targets(prefix,count):
+	var h = m.hud
+	for n in range(1,count+1):
+		var id = prefix+str(n)
+		var rect = h.buttons.get(id,Rect2())
+		expect(minf(rect.size.x,rect.size.y)>=48., "control size "+id)
+		for edge in [rect.position+Vector2.ONE,rect.end-Vector2.ONE]:
+			expect(h.button_at(edge)==id, "hit inside "+id)
 
 
 func choose_hand():
@@ -224,6 +239,8 @@ func exercise():
 	await press("tab_book_3")
 	await press("lesson_5")
 	await press("tab_book_0")
+	await settle()
+	check_targets("cost_",8)
 	await press("cost_2")
 	await press("cost_3")
 	await press("tab2")
@@ -275,12 +292,25 @@ func exercise():
 	expect(m.hud.gallery_terms == -1, "return to card")
 	key(KEY_ESCAPE)
 	await press("settings")
+	await press("mixer")
+	await settle()
+	for row in m.hud.MIX_GROUPS.size():
+		check_targets("mix_%d_"%row,10)
+	await press("mix_back")
 	await press("controls")
 	await settle()
 	expect(m.hud.controls_open and m.hud.control_label() == "键位与操作", "keyboard guide")
 	expect(not m.poster.visible and m.hud.buttons.size() == 1, "poster paused and controls modal")
+	key(KEY_TAB)
+	expect(m.hud.keyboard_id=="control_back","tab stays on active modal")
+	key(KEY_ENTER)
+	expect(not m.hud.controls_open and m.hud.section=="settings","keyboard activates focused return")
+	await press("controls")
 	key(KEY_ESCAPE)
 	expect(not m.hud.controls_open and m.hud.section == "settings", "back to settings")
+	await press("reduce_motion")
+	expect(not m.animals and m.environment_enabled,"reduced ambient motion")
+	await press("reduce_motion")
 	await press("level_6_1")
 	await press("level_7_0")
 	expect(m.profile.flash == 1 and m.profile.shake == 0, "custom impact")
@@ -294,6 +324,35 @@ func exercise():
 	await press("new")
 	await settle()
 	expect(m.hud.buttons.has("add35") and not m.hud.buttons.has("add33"), "class filter")
+	check_targets("cost_",8)
+	expect(m.hud.deck_filter.get_rect().end.x < m.hud.buttons.cost_1.position.x,"price control clears search")
+	key(KEY_TAB)
+	expect(m.hud.deck_filter.has_focus(),"tab to search")
+	key(KEY_TAB)
+	expect(m.hud.input.has_focus(),"tab to deck name")
+	key(KEY_ESCAPE)
+	expect(not m.hud.input.has_focus() and m.hud.section=="editor","escape dismisses editing only")
+	await press("inspect_35")
+	await settle()
+	expect(m.hud.modal=="inspect" and not m.hud.input.visible and m.hud.draft.is_empty(),"preview cannot add")
+	expect(m.hud.buttons.size()==2 and m.hud.buttons.has("detail_add"),"card detail owns input")
+	key(KEY_TAB)
+	expect(m.hud.keyboard_id=="no","default keyboard choice is safe")
+	key(KEY_TAB)
+	expect(m.hud.keyboard_id=="detail_add","tab reaches only second action")
+	var reverse = InputEventKey.new()
+	reverse.pressed=true
+	reverse.keycode=KEY_TAB
+	reverse.shift_pressed=true
+	root.push_input(reverse,true)
+	expect(m.hud.keyboard_id=="no","reverse keyboard traversal")
+	key(KEY_ESCAPE)
+	await settle()
+	expect(m.hud.input.visible and m.hud.modal=="","editor restored")
+	await press("filter_unit")
+	await settle()
+	expect(not m.hud.buttons.has("save") and not m.hud.buttons.has("add35"),"overlay captures pointer")
+	key(KEY_ESCAPE)
 	await press("cost_4")
 	await settle()
 	expect(m.hud.buttons.has("add35") and not m.hud.buttons.has("add4"), "editor filter")
@@ -304,6 +363,11 @@ func exercise():
 	await press("add4")
 	await press("add4")
 	expect(m.hud.draft.size() == 3, "reject third copy")
+	await press("cut1")
+	await settle()
+	expect(m.hud.buttons.undo.size.y>=48 and not m.hud.buttons.undo.intersects(m.hud.input.get_rect()),"undo clears name field")
+	await press("undo")
+	expect(m.hud.draft.size()==3,"undo last removal")
 	await press("cut1")
 	await press("fill")
 	expect(m.hud.draft.size() == 20, "auto fill")
@@ -499,11 +563,7 @@ func exercise():
 	m.select_unit(36)
 	click(m.board_c[38])
 	var actor = m.bodies[m.g.heroes[0].id]
-	var deadline = Time.get_ticks_msec() + 2500
-	while (
-		(m.wait > 0 or not actor.position.is_equal_approx(m.point(38))) and Time.get_ticks_msec() < deadline
-	):
-		await process_frame
+	await wait_for_action(actor,38)
 	expect(m.wait <= 0 and actor.position.is_equal_approx(m.point(38)), "two steps before picking next card")
 	expect(m.g.heroes[0].ap == 1, "move")
 	var card = m.hud.card_rect(0).get_center()

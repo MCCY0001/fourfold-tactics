@@ -164,6 +164,33 @@ func check_expiry():
 		expect(effects.collect(g,u,0)[1].is_empty(),"rest expired")
 
 
+func visible_squares():
+	var h=m.hud
+	var realm=h.RealmMarks
+	for theme in range(1,8):
+		m.start(491,theme)
+		var g=m.g
+		var cell=29
+		g.obstacles=[]
+		g.realm.forecast=[cell,80-cell]
+		var upcoming=realm.tile(g,cell)
+		var label=realm.description(g,upcoming)
+		expect(upcoming.upcoming and label[0]==g.Realm.FORECAST[theme] and "生效" in label[1],"forecast timing")
+		g.realm.forecast=[]
+		g.realm.cells=[cell,80-cell]
+		expect(realm.description(g,upcoming).is_empty(),"stale forecast closed")
+		var live=realm.tile(g,cell)
+		expect(not live.upcoming and realm.description(g,live)[0]==g.Realm.TITLES[theme],"actual terrain name")
+		if theme==g.Realm.MIRROR:
+			g.realm.used[0]=true
+			expect("已传送" in realm.description(g,live)[1],"team charge shown")
+		if theme in [g.Realm.SOUL,g.Realm.DRUM]:
+			g.realm.used[cell]=true
+			expect("已" in realm.description(g,live)[1],"tile charge shown")
+		g.realm.cells=[]
+		expect(realm.tile(g,cell).is_empty(),"removed tile has no tooltip")
+
+
 func statuses():
 	m.start(491,0)
 	var g=m.g
@@ -310,6 +337,7 @@ func run_cases():
 	hidden_finale()
 	life_numbers()
 	check_expiry()
+	visible_squares()
 	statuses()
 	print("VITALS_OK ", n)
 	quit()

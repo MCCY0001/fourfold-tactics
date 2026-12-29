@@ -432,6 +432,51 @@ func check_realm_notices():
 		m._process(m.wait+1.)
 
 
+func boundary_feedback():
+	m.start(123,0)
+	var g=m.g
+	var logbook=m.history
+	g.obstacles=[]
+	g.summon_phantom(39)
+	g.units[39].expires=g.turn
+	m.sync()
+	pass_turn()
+	var expired=logbook.entries.filter(func(e):return e.actor.name=="幻魂")
+	check(expired.size()==1 and expired[0].verb=="到期" and expired[0].target.name=="消散" and expired[0].delta==0,"expiry is not a player kill")
+	m.start(123,0)
+	var u=g.spawn(125,0,38)
+	g.events.clear()
+	g.hit(u.z,u.hp,true,"献祭")
+	logbook.record(g,"card",{},null)
+	check(logbook.entries.size()==1 and logbook.entries[0].verb=="献祭","sacrifice credited once")
+	m.start(123,0)
+	g.grass=[29]
+	var foe=g.spawn(4,1,29)
+	foe.mark=g.turn
+	var ally=g.spawn(4,0,39)
+	ally.curse=g.turn
+	ally.curse_damage=2
+	m.sync()
+	pass_turn()
+	check(logbook.entries.size()==1 and logbook.entries[0].verb=="怨咒" and logbook.entries[0].target.name=="到期","public expiration, hidden status omitted")
+	pass_turn()
+	check(logbook.entries.size()==1,"expiry not repeated")
+	m.start(123,0)
+	var expected=[]
+	for reduced in [false,true]:
+		m.profile.reduced_motion=reduced
+		m.start(123,0)
+		m.wait=0.
+		g.players[0].hand=[4]
+		g.players[0].energy=2
+		m.command("card",0,38)
+		var outcome=[g.players[0].energy,g.players[0].hand.size(),g.units[38].hp,g.heroes[0].ap,logbook.entries.duplicate(true)]
+		if reduced:
+			check(expected==outcome,"motion preference does not affect command or log")
+		expected=outcome
+	m.profile.reduced_motion=false
+
+
 func check_lines():
 	var lines = preload("res://data/troop_voices.gd").LINES
 	var recorded = 0
@@ -577,5 +622,6 @@ func run():
 	check_forest_notice()
 	check_controls()
 	check_auto_attacks()
+	boundary_feedback()
 	print("FEEDBACK_OK " if failures == 0 else "FAIL feedback ", count, " ERRORS ", failures)
 	quit(int(failures > 0))

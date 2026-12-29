@@ -105,6 +105,13 @@ func translate(event):
 	return null
 
 
+func page_step(end: Vector2):
+	var delta = end-origin
+	if absf(delta.x) < 90. or absf(delta.x) < absf(delta.y)*1.5:
+		return 0
+	return 1 if delta.x < 0. else -1
+
+
 func is_holding():
 	# Once held, moving the finger must never start a drag or commit a tap.
-	return active >= 0 and not subject.is_empty() and not subject.has("aim") and Time.get_ticks_msec() - started_ms >= HOLD_MS
+	return active >= 0 and not subject.is_empty() and not subject.has("aim") and not subject.has("page") and Time.get_ticks_msec() - started_ms >= HOLD_MS

@@ -66,6 +66,30 @@ func ward_snapshot(g):
 	return wards
 
 
+# Compare the two public views of the turn boundary. Record only elapsed
+# effects on surviving actors. Spending, refreshing or losing sight cancels
+# that expiry and must not produce another hit or sound.
+func due(g):
+	var pending = []
+	for u in g.units.values():
+		if g.hidden_at(u.z,0):
+			continue
+		for key in ["mark","curse","shade_end"]:
+			if u[key] == g.turn and (key != "shade_end" or u.shadow >= 0):
+				pending.append([u.id,key,g.turn])
+	return pending
+
+
+func elapsed(g, pending):
+	var names = {"mark":"标记","curse":"怨咒","shade_end":"残影"}
+	for row in pending:
+		var u: Variant = unit_by_id(g,row[0])
+		if not u or u.hp<=0 or g.turn<=row[2] or g.hidden_at(u.z,0):
+			continue
+		if u.get(row[1],-1) == row[2]:
+			add(g,unit_label(u),names[row[1]],{"name":"到期"})
+
+
 func record(g, command, attacker, defender, wards = {}):
 	var hero = unit_label(g.heroes[g.side])
 	var source = hero
@@ -81,8 +105,8 @@ func record(g, command, attacker, defender, wards = {}):
 				entries.back().blocked = "圣盾"
 			else:
 				for e in g.protection:
-					if e.id == stopped and e.amount > 0 and not g.private_event(e,0):
-						entries.back().blocked = "挡%d"%e.amount
+					if e.id == stopped and (e.amount>0 or e.flag) and not g.private_event(e,0):
+						entries.back().blocked = "挡%d" % (e.amount+int(e.flag))
 						break
 	# Some deployment effects (repairs, healing) precede their card event.
 	for e in g.events:
@@ -131,6 +155,10 @@ func record(g, command, attacker, defender, wards = {}):
 			add(g, origin, "治疗", target, e.dmg, e)
 		elif e.source == "疲劳":
 			continue
+		elif e.source == "消散":
+			add(g,target,"到期",{"name":"消散"},0,e)
+		elif e.source == "献祭":
+			add(g,source,"献祭",target,0,e)
 		else:
 			if e.has("source_card"):
 				origin = card_label(e.source_card, 1 - e.unit.s)
@@ -138,11 +166,14 @@ func record(g, command, attacker, defender, wards = {}):
 				origin = {"name": e.source, "side": -1, "art": target.art}
 			add(g, origin, "击败" if e.dead else "攻击", target, -g.displayed_amount(e), e)
 	for event in g.protection:
-		if event.id == stopped or g.private_event(event,0) or event.amount <= 0:
+		if event.id == stopped or g.private_event(event,0):
 			continue
 		var unit = unit_by_id(g,event.id)
 		if unit and not g.hidden_at(unit.z,0):
-			add(g,unit_label(unit),"护甲抵挡",{"name":str(event.amount)})
+			if event.amount > 0:
+				add(g,unit_label(unit),"护甲抵挡",{"name":str(event.amount)})
+			if event.get("flag",false):
+				add(g,unit_label(unit),"王旗减伤",{"name":"1"})
 	for id in wards:
 		var unit = unit_by_id(g,id)
 		if id != stopped and unit and not unit.shield and not g.hidden_at(unit.z,0):
