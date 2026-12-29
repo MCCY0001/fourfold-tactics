@@ -115,6 +115,18 @@ static func weapon_beats(f):
 	return [["wind", lift * f.release], ["release", f.release if f.ranged else sweep * f.release]]
 
 
+# Shared by the combat clock and the generated catalogue. Dedicated styles
+# have their own timing even when their parent rig carries another weapon.
+static func strike_beats(card, style, w):
+	var beats = timing(style, -1 if card in STYLES else w)
+	if card==10: beats.x = .34
+	return beats
+
+
+static func troop_release(moment, ranged):
+	return moment * (1. if ranged else .58)
+
+
 static func timing(style, w):
 	# Small differences within a family give each weapon its own windup and recovery.
 	match w:
@@ -210,7 +222,7 @@ static func order_angle(body, direction):
 	return wrapf(atan2(-direction.z, direction.x) - atan2(-forward.z, forward.x), -PI, PI)
 
 
-static func signal_order(body, angle, spell, self_target, u):
+static func signal_order(body, angle, spell, self_target, u, skill = -1, release = .42):
 	var mesh = body.get_child(0).get_child(0)
 	var turn = smoothstep(0., .38, u)
 	body.rotation.y = angle * turn
@@ -219,7 +231,7 @@ static func signal_order(body, angle, spell, self_target, u):
 		body.rotation.y = 0.
 	if mesh.has_meta("sculpt"):
 		var lead = sin(TAU * u) * clampf(angle, -.29, .29) * mesh.get_meta("side_sign")
-		mesh.get_meta("sculpt").cast(u, spell, self_target, lead)
+		mesh.get_meta("sculpt").cast(u, spell, self_target, lead, skill, release)
 
 
 static func animate(model, f, elapsed, tip_only = false):
@@ -294,6 +306,13 @@ static func animate(model, f, elapsed, tip_only = false):
 			stride = .48 * cut - .13 * wind
 			lean = .061 * wind - .101 * cut
 			if mallet:
+				if figure != null and figure.study:
+					# The head clears the outside shoulder before the hips drive
+					# the flat of the hammer back onto the line to the target.
+					twist = .55*wind-(.53 if figure.race==1 else .36)*cut
+					if figure.race==1:
+						lean += .074*cut
+						lift += .032*cut
 				var brace = sin(PI * minf(1., aim / .32))
 				lift -= .049 * brace + .038 * recoil
 				lean -= .046 * brace + .049 * recoil
@@ -362,6 +381,11 @@ static func animate(model, f, elapsed, tip_only = false):
 			angle = .22 * wind - .168 * cut
 			stride = .44 * cut
 			twist = .24 * cut
+	if figure != null and figure.study and style == "bow":
+		# Shoulders turn under the head. Keep the shaft on the firing line
+		# even during the last frame before the string starts to recoil.
+		twist = 0.
+		lean = .28 * minf(reach,.39)
 	if elapsed >= f.len:
 		if figure != null:
 			figure.recover()
@@ -386,7 +410,7 @@ static func animate(model, f, elapsed, tip_only = false):
 	var rot = Basis(Vector3.RIGHT, roll) * Basis(Vector3.BACK, angle)
 	var shot = Vector3.ZERO
 	if figure != null and (figure.race >= 0 or f.k in [6, 7, 50, 61, 82]):
-		shot = figure.action(rot, wrist, wind, cut, settle, draw, after if elapsed >= f.release else -1., face, tip_only)
+		shot = figure.action(rot, wrist, wind, cut, settle, draw, after if elapsed >= f.release else -1., face, tip_only, f.get("reverse",false))
 		if tip_only:
 			return shot
 	if tip_only:
@@ -407,7 +431,9 @@ static func animate(model, f, elapsed, tip_only = false):
 		return mesh.to_global(rig.grip[0] + wrist + rot * tip)
 	for i in [-1, 1]:
 		model.turn(mesh, "leg" + str(i), Vector3.BACK, i * stride)
-	if style == "lance" and f.k == 12 and figure != null:
+	if figure != null and figure.study and figure.race >= 0:
+		figure.Character.brace(figure,mesh,wind,cut,follow,after if elapsed >= f.release else -1.,style in ["bow","crossbow"])
+	elif style == "lance" and f.k == 12 and figure != null:
 		# Stagger the footfalls on a long thrust. Plant the advancing boot
 		# early, let the back foot catch up, reverse the sequence on retreat.
 		var load_step = smoothstep(.42, .91, aim)

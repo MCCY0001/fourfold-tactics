@@ -2,6 +2,7 @@ extends Node3D
 ## Articulated, rigid 3D figures. Model space is in sculpt units, facing +Z.
 ## Use absolute joint transforms throughout so a missed frame or an interrupted
 ## attack can return directly to rest. The board's +X faces the opponent.
+const Character = preload("res://src/world/character_motion.gd")
 const Wardrobe = preload("res://data/wardrobe.gd")
 const Finish = preload("res://shaders/sculpt.gdshader")
 const AXES = Basis(Vector3(0, 0, -1), Vector3.UP, Vector3.RIGHT)
@@ -39,6 +40,11 @@ static var materials = {}
 var joints = {}
 var rig_id = -1
 var variant = -1
+var study = false
+var battle_view = false
+var motion_state = &"Idle"
+var reaction = Vector2.ZERO
+var relief = false
 const BOW_SUBSTITUTES = [93, 145, 146, 150]
 var race = -1
 var weapon = -1
@@ -47,6 +53,8 @@ var hitting = false
 var wincing = false
 var expression: MeshInstance3D
 var motion_parts = []
+var standing: MeshInstance3D
+var leg_parts: Array[MeshInstance3D] = []
 # Dozens of new actors can share the authored neutral surfaces. Godot
 # allocates per-instance morph buffers only on their first nonzero pose.
 static var rest_meshes = {}
@@ -62,14 +70,18 @@ const CATCH = .54
 const DROP_HEIGHT = 1.26
 
 
-static func library(id):
+static func library(id, board = false):
 	if not libraries.has(id):
 		var resource = load("res://assets/sculpts/%s.res" % id)
-		var meshes = {}
-		for i in resource.get_item_list():
-			meshes[resource.get_item_name(i)] = resource.get_item_mesh(i)
-		libraries[id] = meshes
-	return libraries[id]
+		for key in ["", "board"]:
+			if key and not resource.has_meta(key):
+				continue
+			var group = resource.get_meta(key) if key else resource
+			var meshes = {}
+			for i in group.get_item_list():
+				meshes[group.get_item_name(i)] = group.get_item_mesh(i)
+			libraries[id+key] = meshes
+	return libraries.get(id+"board",libraries[id]) if board else libraries[id]
 
 
 static func neutral(source):
@@ -133,13 +145,14 @@ func attach(label, mesh, sheen = 0):
 		finish.set_shader_parameter("sheen", sheen * .074)
 		materials[key] = finish
 	part.material_override = materials[key]
-	if label in ["tail", "cape"]:
-		cloth.bind(part, label == "tail", race)
+	if label in ["tail", "cape", "charm"]:
+		cloth.bind(part, label, race, study and race == 1)
 	joints[label].add_child(part)
 
 
 func wardrobe(id, slots, look, isolated = -1):
-	for key in library(id):
+	var meshes = library(id, defer_shapes and study)
+	for key in meshes:
 		var info = key.split(".")
 		var sheen = 0
 		if info[0] == "body":
@@ -156,10 +169,10 @@ func wardrobe(id, slots, look, isolated = -1):
 				sheen = maxi(0, item.rank - 1)
 				if item.set_id in [2, 3] and slots.count(item.set_id) == 6:
 					sheen += 2
-		attach("skull" if info[1] == "expression" else info[1], libraries[id][key], sheen)
+		attach("skull" if info[1] == "expression" else info[1], meshes[key], sheen)
 
 
-func dress(u):
+func dress(u, equipped_id = null):
 	rig_id = 88 if u.get("phantom", false) else u.k
 	team = -1 if u.s == 0 else 1
 	var slots = [0, 0, 0, 0, 0, 0]
@@ -175,12 +188,18 @@ func dress(u):
 	elif TROOPS.has(rig_id):
 		race = TROOPS[rig_id][0]
 		weapon = TROOPS[rig_id][1]
+	study = Character.included(rig_id, race, variant)
 	basis = AXES * Basis.from_scale(BUILD.get(variant if variant >= 0 else rig_id, Vector3.ONE)) * SCALE
 	# Mirror the throwing stance so the casting arm stays on the near
 	# shoulder for both armies instead of vanishing behind the hood.
 	if variant in [93,150]:
 		basis.x = -basis.x
 	wardrobe(id, slots, look)
+	if joints.has("planted"):
+		standing = joints.planted.get_child(0)
+		for label in ["leg1","leg-1","shin1","shin-1","thigh1","thigh-1"]:
+			leg_parts.append(joints[label].get_child(0))
+		set_planted(true)
 	if variant == 148:
 		rider_draw(0., 0., -1.)
 	if variant in BOW_SUBSTITUTES or variant == 107:
@@ -188,12 +207,12 @@ func dress(u):
 		weapon = variant
 	if race < 0:
 		return
-	var parts = library(id)
+	var parts = library(id, defer_shapes and study)
 	for s in ["1", "-1"]:
 		attach("upper" + s, parts["body.upper"])
 		attach("lower" + s, parts["body.lower"])
 		var open = s == "-1" and race == 7 and weapon == 40
-		var grasp = weapon >= 0 and (s == "1" or weapon in HEAVY or weapon in TWIN or weapon in [20, 107] or joints.has("tool"))
+		var grasp = weapon >= 0 and (s == "1" or weapon in HEAVY or weapon in TWIN or weapon in [20, 107] or joints.has("tool") or (study and joints.has("shield")))
 		relaxed[int(s)] = not (grasp or open or joints.has("shield") or rig_id == 66)
 		var hand = "relaxed" if relaxed[int(s)] else "closed"
 		if open:
@@ -201,12 +220,18 @@ func dress(u):
 		elif grasp:
 			hand = "fist"
 		attach("palm" + s, parts["body." + hand])
-	equip()
+	equip(u.get("w",-1) if equipped_id==null else equipped_id)
 	bind_pose()
 	idle(0., false)
 
 
-func equip():
+static func ammunition(armament, equipped_id):
+	# Troops 58/114 and bow 147 borrow the draw of 35, but use the
+	# standard longbow's original string and arrow.
+	return 1 if armament==35 and equipped_id!=35 else armament
+
+
+func equip(equipped_id = -1):
 	if weapon < 0:
 		return
 	# Troops bring card-specific props. Only heroes and drag previews
@@ -218,6 +243,7 @@ func equip():
 		attach("second", joints.grip.get_child(0).mesh)
 	elif weapon in BOW or weapon == 20:
 		var rack = library("weapons")
+		key = "w%d." % ammunition(weapon,equipped_id)
 		for s in ["1", "-1"]:
 			attach("string" + s, rack[key + "string"])
 		attach("ammo", rack[key + "ammo"])
@@ -242,7 +268,7 @@ func tile(r, slot, item):
 func weapon_preview(k, hero = -1):
 	if weapon < 0:
 		weapon = preload("res://src/world/expansion_art.gd").gear(k)
-		equip()
+		equip(k)
 		preload("res://src/world/expansion_art.gd").embellish_weapon(self,k)
 	if hero >= 0:
 		# Share the release pose with the live rig, without creating an extra hero.
@@ -382,12 +408,17 @@ func bind_pose():
 		rest = hanging(1)
 	if relaxed[-1]:
 		free = hanging(-1)
+	if study or (rig_id < 0 and race in Character.HEROES):
+		Character.ready_pose(self)
 
 
 func hanging(side):
 	var frame = FRAME[race]
 	var drop = ARM_DROP[race]
 	var spread = ARM_SPREAD[race]
+	if study:
+		drop += [4,3,4,0,0,1][race]
+		spread -= [6,4,6,0,0,5][race]
 	var center = Vector3(side * (frame[0] + spread), frame[1] - drop, 7 + 1.5 * side)
 	# A soft wrist break follows the forearm, thumb to the front.
 	return Transform3D(Basis.from_euler(Vector3(-.12, -.19 * side, -.045 * side)), center)
@@ -401,9 +432,13 @@ func arm(side, palm):
 	var shoulder = Vector3(frame[0] * side, frame[1], 0) + shoulder_shift
 	var loose = relaxed[side]
 	var wrist = palm * (Vector3(0, 10, 0) if loose else Vector3(-5 * side, -5, -14))
+	if study:
+		shoulder = Character.shoulder(self, side, wrist)
 	var ray = wrist - shoulder
 	var dir = ray.normalized()
 	var pole = Vector3(.092 * side, -.1, -1.) if loose else Vector3(.65 * side, -1., -.31)
+	if study:
+		pole = Character.elbow_pole(self, side, loose, dir)
 	var bend = (pole - dir * dir.dot(pole)).normalized()
 	var d = maxf(1., ray.length())
 	var a = frame[2]
@@ -414,10 +449,13 @@ func arm(side, palm):
 		var resting = Vector2(ARM_DROP[race] - 10., ARM_SPREAD[race]).length() + 2.2
 		var extension = smoothstep(resting, a + b, d)
 		var length = minf(a + b, maxf(resting, d + 1. + 7. * sin(extension * PI)))
-		a = length * .47
-		b = length * .53
+		var share = lerpf(.47,float(a)/(a+b),extension) if study else .47
+		a = length * share
+		b = length * (1.-share)
 	var along = (a * a - b * b + d * d) / (2. * d)
 	var elbow = shoulder + dir * along + bend * sqrt(maxf(0., a * a - along * along))
+	if study:
+		Character.pauldron(self,side,shoulder,elbow)
 	link("upper" + suffix, shoulder, elbow, 60.)
 	link("lower" + suffix, elbow, wrist, 60.)
 	if loose:
@@ -444,21 +482,31 @@ func emote(blink = 0., focus = 0., strike = 0., hurt = 0., gaze = 0.):
 	var left = 1.
 	for i in [3, 2, 1, 0, 4, 5]:
 		var value = clampf(weights[i], 0., left)
-		if not is_equal_approx(expression.get_blend_shape_value(i), value):
-			expression.set_blend_shape_value(i, value)
+		shape(expression, i, value)
 		left -= value
 
 
-func head_pose(nod = 0., yaw = 0., tilt = 0.):
+func head_pose(nod = 0., yaw = 0., tilt = 0., focus = 0.):
 	var neck = Vector3(0, FRAME[race][1] + 26, 0)
 	var chin = .073 if race == 6 else 0.
 	if rig_id != 12:
 		chin += .155 if rig_id in [5, 8, 55, 58, 84, 87] else .095
+	if battle_view and study and not wincing:
+		# Look across the field at rest. The neck leads back to the
+		# targeting line as the shoulders load, without tilting the feet.
+		var watch = 1.-smoothstep(0.,.84,focus)
+		chin += .066+.082*watch
+		if rig_id == 12:
+			chin += Character.WATCH[race].x*watch
+			yaw -= Character.WATCH[race].y*watch
 	var rot = Basis.from_euler(Vector3(nod - chin, yaw, tilt))
 	joints.skull.transform = Transform3D(rot, neck - rot * neck + shoulder_shift)
 
 
 func breathe(offset):
+	if study:
+		Character.torso(self, offset, 0.)
+		return
 	shoulder_shift = offset
 	joints.torso.position = offset
 
@@ -487,12 +535,19 @@ static func glance(t):
 	return right - left
 
 
+static func shape(part, channel, weight):
+	# A redundant blend write can still schedule a complete mesh update
+	# on compatibility renderers. Each instance owns its own weights.
+	if not is_equal_approx(part.get_blend_shape_value(channel), weight):
+		part.set_blend_shape_value(channel, weight)
+
+
 func curl_fingers(side, amount):
 	if relaxed[side]:
 		var hand = joints["palm" + str(side)].get_child(0)
-		hand.set_blend_shape_value(0, amount)
-		hand.set_blend_shape_value(1, 0.)
-		hand.set_blend_shape_value(2, 0.)
+		shape(hand, 0, amount)
+		shape(hand, 1, 0.)
+		shape(hand, 2, 0.)
 
 
 func swing_hand(side, amount, lag, rise):
@@ -505,11 +560,14 @@ func swing_hand(side, amount, lag, rise):
 func idle(phase, moving):
 	if race < 0 or hitting or wincing:
 		return
-	var clock = phase * [.91, .78, .96, .87, .83, 1.1, .77, .7][race]
+	motion_state = &"Idle"
+	var pace = [.91, .78, .96, .87, .83, 1.1, .77, .7][race]
+	var clock = phase * pace
 	var wave = sin(clock) if moving else 0.
 	var lag = sin(clock - .57) if moving else 0.
 	var drift = sin(clock * .47 + .5) if moving else 0.
-	breathe(Vector3(1.15 * drift, 1.95 * wave, .82 * lag))
+	if not study or not moving:
+		breathe(Vector3(1.15 * drift, 1.95 * wave, .82 * lag))
 	if expression != null and moving:
 		attention(phase / 3., wave)
 	else:
@@ -523,9 +581,48 @@ func idle(phase, moving):
 		a = swing_hand(1, -.091 * lag + .05 * drift, -.19 * wave, lag * 1.62)
 	if relaxed[-1]:
 		b = swing_hand(-1, .086 * wave - .061 * drift, .17 * lag, wave * 1.94)
-	curl_fingers(1, maxf(0., lag * .12))
-	curl_fingers(-1, maxf(0., wave * .1))
+	# The idle finger flex is sub-pixel on the board. Keep wrist motion
+	# and restore both relaxed hands after a cast, gesture or punch.
+	var fine = not (battle_view and study)
+	curl_fingers(1, maxf(0., lag * .12) if fine else 0.)
+	curl_fingers(-1, maxf(0., wave * .1) if fine else 0.)
+	if study and moving:
+		var before = shoulder_shift
+		Character.idle(self, phase, wave, drift, a, b)
+		joints.skull.position += shoulder_shift-before
+		if rig_id==12 and race in [1,2,5]:
+			# Beard and braid tips follow at low amplitude at rest. Sample
+			# them at 12 Hz from the phase clock, with no per-actor timer.
+			var sample_time = floorf(phase*4.)*.25 if battle_view else phase
+			var tail = sin(sample_time * pace * .47 + .5)
+			flow(sample_time*.58,.11+.058*tail)
+		return
+	if study and not moving:
+		flow(0.,0.)
 	set_hands(a, b)
+
+
+# Only the public armour / ward / heal cue can start a reaction. Damage,
+# movement, death and the actor's own attack always take priority.
+func feedback(now):
+	if reaction.y<=0.: return
+	var u = (now-reaction.x)/reaction.y
+	if u>=1. or wincing or hitting:
+		reaction = Vector2.ZERO
+		if motion_state in [&"Guard",&"Heal"]: idle(0.,false)
+		return
+	if u<0.: return
+	var pulse = sin(PI*u)
+	if relief:
+		motion_state = &"Heal"
+		emote(.56*pulse)
+		Character.torso(self,Vector3.UP*4.*pulse,.04*pulse)
+		head_pose(-.14*pulse,0.,.04*pulse)
+		set_hands(rest.translated(Vector3.UP*5.*pulse),free.translated(Vector3.UP*4.*pulse))
+	else:
+		motion_state = &"Guard"
+		emote(.0,.68*pulse)
+		Character.guard(self,pulse,true,0.)
 
 
 # Legacy shape keys still articulate earrings, crests and beards.
@@ -537,8 +634,8 @@ func flow(phase, weight):
 			continue
 		if not activate(part,weight): continue
 		var sway = sin(phase * channel[1] - channel[2])
-		part.set_blend_shape_value(0, weight * (.5 - .5 * sway))
-		part.set_blend_shape_value(1, weight * (.5 + .5 * sway))
+		shape(part, 0, weight * (.5 - .5 * sway))
+		shape(part, 1, weight * (.5 + .5 * sway))
 
 
 # All translations are relative to the authored grip, in sculpt units.
@@ -596,6 +693,16 @@ func run_grip(a, phase, weight):
 		41:
 			offset = Vector3(0, 17 + 14 * swing, 25 * swing)
 			angles = Vector3(-.34 * lag, 0., .07 * swing)
+	if study:
+		if weapon in TWIN:
+			offset = Vector3(14.,-14.+10.*swing,-9.+22.*swing)
+			angles = Vector3(-.41+.29*lag,.32,-.39)
+		elif weapon in BOW:
+			offset = Vector3(4.,-12.+5.*beat,3.+9.*swing)
+			angles = Vector3(.32+.071*lag,.04,-.17)
+		elif weapon in [19,34] and race==1:
+			offset = Vector3(4.*swing,4.+6.*beat,2.*swing)
+			angles = Vector3(.044*beat,-.045*lag,-.09+.026*swing)
 	a.origin += offset * weight
 	a.basis = Basis.from_euler(angles * weight) * a.basis
 	return a
@@ -609,7 +716,11 @@ func stride_pose(phase, weight, carry):
 	var swing = -cos(phase - .16) * weight
 	var follow = -cos(phase - .46) * weight
 	var reach = [.82, .63, .79, .87, .95, 1.07, .72, .55][race]
-	breathe(Vector3(0, .95 * weight * sin(phase * 2.), 0))
+	motion_state = &"Move" if weight > 0. else &"Idle"
+	if study:
+		Character.torso(self,Vector3(-3.*swing,-3.4*weight,1.5*weight),.138*follow,.043*swing,.068*weight)
+	else:
+		breathe(Vector3(0, .95 * weight * sin(phase * 2.), 0))
 	emote(0., weight * .27)
 	var a = run_grip(rest, phase, weight)
 	var b = free.translated(Vector3(0, -23, -67) * carry)
@@ -639,6 +750,7 @@ func stride_pose(phase, weight, carry):
 
 
 func turn_step(twist):
+	motion_state = &"Turn"
 	# The head initiates the turn while the outside foot lifts and the cape trails.
 	var local = twist * -team
 	head_pose(.025 * absf(local), .31 * local, -.038 * local)
@@ -651,6 +763,7 @@ func turn_step(twist):
 
 
 func defeat_pose(recoil, buckle, fall_back, sway = 0.):
+	motion_state = &"Death"
 	wincing = true
 	emote(buckle, 0., 0., recoil)
 	breathe(Vector3(0., 4. * recoil - 13. * buckle, -6. * recoil))
@@ -713,12 +826,18 @@ func knight_fall(variant, kneel, brace, drop, shock, bounce):
 	set_hands(a, b)
 
 
-func hurt(u, heavy):
-	if expression == null:
+func hurt(u, heavy, defended = false, dead = false):
+	if expression == null and not (study and rig_id == 4):
 		return
 	wincing = u < 1.
+	if motion_state != &"Death":
+		motion_state = &"Hit" if wincing else (&"Attack" if hitting else &"Idle")
 	var shock = smoothstep(0., .14, u) * (1. - smoothstep(.31, 1., u))
 	var power = shock * (.78 + .22 * heavy)
+	if study and not hitting:
+		emote(.0, .26*power if defended else .0, .0, .0 if defended else power)
+		Character.guard(self,power,defended,smoothstep(.19,1.,u) if dead else 0.)
+		return
 	emote(0., 0., 0., power)
 	breathe(Vector3(0, 2., -4.) * power)
 	var recoil = [-.17, -.09, -.13, -.11, -.12, -.156, -.085, -.098][race]
@@ -745,7 +864,7 @@ func set_hands(a, b, draw = 0., after = -1., aim = 0.):
 	elif weapon == 20:
 		b = a.translated_local(Vector3(-9, -6, 38))
 	if joints.has("shield"):
-		joints.shield.transform = b.translated_local(Vector3.BACK * 14.)
+		joints.shield.transform = b.translated_local(Vector3.BACK * (21. if study else 14.))
 	if joints.has("tool"):
 		joints.tool.transform = b
 	if variant == 93:
@@ -764,18 +883,26 @@ func set_hands(a, b, draw = 0., after = -1., aim = 0.):
 			# Off hand follows the nock until release, then pulls back as
 			# the string snaps forward independently.
 			var loose = smoothstep(0.,.19,after)*(1.-smoothstep(.19,.7,after)) if after>=0. else 0.
-			b.origin = b.origin.lerp(hook,smoothstep(0.,.36,aim))+Vector3(-9.,7.,-42.)*loose
-			b.basis = b.basis.slerp(a.basis * Basis(Vector3.RIGHT, -1.51), aim)
+			if study:
+				b = Character.bow_string(self,a,b,draw,after,aim)
+			else:
+				b.origin = b.origin.lerp(hook,smoothstep(0.,.36,aim))+Vector3(-9.,7.,-42.)*loose
+				b.basis = b.basis.slerp(a.basis * Basis(Vector3.RIGHT, -1.51), aim)
 		var shaft = a.translated_local(nock)
 		if not crossbow and after<0.:
 			var seat = smoothstep(.04,.32,aim)
 			shaft.origin += a.basis*Vector3(-12.,29.,18.)*(1.-seat)
 		if crossbow:
 			shaft.basis *= Basis(Vector3.UP, -PI * .5)
-		shaft.origin += shaft.basis.x * 63. + shaft.basis.z * 9.
+		if study and not crossbow:
+			# Pass through the nock and the rest on the side of the bow.
+			shaft.basis *= Basis(Vector3.UP, -atan(9./(62.+pull)))
+			shaft.origin += shaft.basis.x * 63.
+		else:
+			shaft.origin += shaft.basis.x * 63. + shaft.basis.z * 9.
 		joints.ammo.transform = shaft
 		joints.ammo.visible = variant not in BOW_SUBSTITUTES and (crossbow or aim > .045) and after < 0.
-		release = shaft * Vector3(102, 0, 0)
+		release = shaft * Vector3(114 if study and not crossbow else 102, 0, 0)
 	if race >= 0:
 		arm(1, a)
 		arm(-1, b)
@@ -784,6 +911,10 @@ func set_hands(a, b, draw = 0., after = -1., aim = 0.):
 
 # Model-space emitter on the fitted weapon, shared with blade trajectory sampling.
 func weapon_tip():
+	if study:
+		if rig_id == 4: return Vector3.UP * 161.
+		if weapon == 33: return Vector3.UP * 202.
+		if weapon == 34: return Vector3(76.,104.,0.)
 	match variant:
 		93: return Vector3.UP * 193.
 		145: return Vector3(0.,48.,18.)
@@ -818,6 +949,7 @@ func catch_weapon(t, previous = {}):
 		recover()
 		return
 	hitting = true
+	motion_state = &"Equip"
 	var raise = smoothstep(.0, .46, t)
 	var lower = smoothstep(CATCH, 1., t)
 	var impact = sin(PI * smoothstep(CATCH, .82, t))
@@ -841,9 +973,29 @@ func catch_weapon(t, previous = {}):
 
 # The striking face (+X) follows a single plane about the grip midpoint.
 # The cross-body shaft narrows at the brow. The wrists never orbit the head.
-func overhead(wind, cut, settle, face):
+func overhead(wind, cut, settle, face, forging = false):
 	var active = clampf(wind + cut, 0., 1.)
 	var arc = cut / active if active > .001 else 0.
+	if study:
+		var half = support*.5
+		var low = race==1
+		var h = FRAME[race][1]
+		var base_mid = rest*(Vector3.DOWN*half)
+		var gather_mid = Vector3(16.,h+30.,116. if low else 97.)
+		var contact_mid = Vector3(-3.,h+(-6. if low else 14.),114. if low else 97.)
+		var bow = sin(PI*arc)
+		var tilt = lerpf(-.18,1.236 if low else 1.065,arc)
+		var cant = lerpf(-1.164,-1.19,arc) if low else lerpf(-1.14,-.71,arc)
+		if forging:
+			# A short downward tap to set the keystone. No combat lunge.
+			contact_mid = Vector3(-5.,h-29.,114. if low else 97.)
+			tilt = 1.59*arc
+			cant = lerpf(-1.115,-1.161,arc) if low else lerpf(-.984,-.34,arc)
+		var next = Basis(Vector3.RIGHT,tilt) * Basis(Vector3.BACK,cant) * Basis(Vector3.UP,-PI*.5)
+		var axes = rest.basis.slerp(next,active)
+		var pivot = base_mid.lerp(gather_mid.lerp(contact_mid,arc)+Vector3(6.,11.,-3.)*bow,active)
+		pivot.y += 5.*settle
+		return Transform3D(axes,pivot+axes.y*half)
 	var wide = FRAME[race][0] / 79.
 	var height = FRAME[race][1]
 	var base = rest * (Vector3.DOWN * support * .5)
@@ -949,7 +1101,9 @@ func ranged_pose(a, b, wind, cut, face, after):
 	return to_global(a * offset)
 
 
-func action(rot, wrist, wind, cut, settle, draw, after, face, sample):
+func action(rot, wrist, wind, cut, settle, draw, after, face, sample, reverse = false):
+	if not sample and not wincing:
+		motion_state = &"Attack"
 	if variant == 148:
 		return rider_draw(face, draw, after)
 	if rig_id == 6:
@@ -1072,12 +1226,36 @@ func action(rot, wrist, wind, cut, settle, draw, after, face, sample):
 			b.origin += Vector3(12, 28, 25) * wind + Vector3(-14, 9, -31) * cut
 	else:
 		b.origin += Vector3(-5, 17, -19) * cut
-	if relaxed[-1] and weapon >= 0:
+	if study and weapon in [0,33]:
+		var active = clampf(wind+cut,0.,1.)
+		var arc = cut/maxf(.001,active)
+		var shoulder = FRAME[race]
+		var high = Vector3(shoulder[0]+49.,shoulder[1]+50.,54.)
+		var low = Vector3(.54*shoulder[0],shoulder[1]-12.,106.)
+		var first = Basis.from_euler(Vector3(-.39,.18,-.39))
+		var last = Basis(Vector3.UP,-.49-.38*follow)*Basis(Vector3.RIGHT,1.47+.38*follow)
+		var point = high.lerp(low,arc)+Vector3(24.,16.,20.)*sin(PI*arc)
+		point += Vector3(-21.,-17.,-8.)*follow
+		a = rest.interpolate_with(Transform3D(first.slerp(last,arc),point),active)
+		if rig_id==4:
+			b.origin += Vector3(4,17,12)*wind + Vector3(-12,7,-22)*cut
+			b.basis = Basis(Vector3.UP,-.29*wind-.37*cut)*free.basis
+	elif study and weapon in BOW:
+		a = Character.bow(self,face,draw,after)
+	elif study and weapon in TWIN:
+		var blades = Character.blades(self,wind,cut,follow,reverse)
+		a = blades[0]
+		b = blades[1]
+	elif study and weapon==-1:
+		a.origin += Vector3(21.*wind,0.,32.*cut+8.*wind)
+	if relaxed[-1] and weapon >= 0 and not (study and weapon in BOW):
 		b = swing_hand(-1, .59 * wind - .68 * cut, .45 * wind - .74 * cut, 18. * wind + 13. * cut + 5. * settle)
 	if sample:
-		return to_global(a * weapon_tip())
+		return to_global((b if reverse and study and weapon in TWIN else a) * weapon_tip())
 	hitting = true
-	if not wincing:
+	if not wincing and study:
+		Character.attack(self,wind,cut,follow,face,draw,after,reverse)
+	elif not wincing:
 		var drive = weapon in [19, 34, 46, 3, 37] or weapon in POLES
 		var lift = (11. if drive else 2.) * wind
 		var weight = Vector3(0, lift - (9. if drive else 1.6) * cut, (12. if drive else 2.4) * cut)
@@ -1096,12 +1274,12 @@ func action(rot, wrist, wind, cut, settle, draw, after, face, sample):
 			track = .45 * wind + .36 * cut
 		head_pose(.063 * wind + pitch * cut, track, (.07 if race == 5 else .025) * wind)
 	curl_fingers(1, face)
-	curl_fingers(-1, draw if weapon in BOW else .54 * face)
+	curl_fingers(-1, draw * (.58 if study else 1.) if weapon in BOW else .54 * face)
 	var arrow = set_hands(a, b, draw, after, face)
 	return to_global(arrow) if weapon in BOW or weapon == 20 else Vector3.ZERO
 
 
-func cast(u, spell = true, self_target = false, lead = 0.):
+func cast(u, spell = true, self_target = false, lead = 0., skill = -1, release = .42):
 	if expression == null:
 		return
 	if u >= 1.:
@@ -1109,6 +1287,10 @@ func cast(u, spell = true, self_target = false, lead = 0.):
 		return
 	hitting = true
 	if wincing:
+		return
+	motion_state = &"Cast" if spell else &"Deploy"
+	if study:
+		Character.cast(self,u,spell,self_target,lead,skill,release)
 		return
 	var lift = smoothstep(0., .38, u) * (1. - smoothstep(.62, 1., u))
 	var flare = smoothstep(.16, .42, u) * (1. - smoothstep(.58, .95, u))
@@ -1151,6 +1333,9 @@ func cast(u, spell = true, self_target = false, lead = 0.):
 
 
 func recover():
+	motion_state = &"Hit" if wincing else &"Idle"
+	if study:
+		flow(0.,0.)
 	if variant == 148:
 		rider_draw(0.,0.,-1.)
 	elif variant in [93,145,150]:
@@ -1166,14 +1351,31 @@ func recover():
 	idle(0., false)
 
 
+# Both representations share the same six sets of triangles. The cached
+# standing piece is never deformed, and switching needs no allocation.
+func set_planted(planted):
+	standing.visible = planted
+	for part in leg_parts:
+		part.visible = not planted
+
+
 func pose(label, xf):
 	if not joints.has(label):
 		return
 	var local = transform.affine_inverse() * xf * transform
 	joints[label].transform = local
+	if label=="arm" and joints.has("haul"):
+		haul(local)
 	if label.begins_with("leg"):
+		if standing:
+			var still = joints.leg1.transform.is_equal_approx(Transform3D.IDENTITY) and joints["leg-1"].transform.is_equal_approx(Transform3D.IDENTITY)
+			if standing.visible != still:
+				set_planted(still)
 		var suffix = label.substr(3)
 		if joints.has("shin" + suffix):
+			if study and joints.has("thigh" + suffix):
+				Character.knee(self, int(suffix), local)
+				return
 			var x = -int(suffix) * (FRAME[race][4] if race >= 0 else 56)
 			var ankle = Vector3(x, 24, 0)
 			var hip = Vector3(x * .68, 86 + (HIP_LIFT[race] if race >= 0 else 0), 0)
@@ -1237,11 +1439,27 @@ func turn(label, axis, angle, stretch):
 	var rot = AXES.transposed() * Basis(axis, angle) * Basis.from_scale(stretch) * AXES
 	var xf = Transform3D(rot, center - rot * center)
 	joints[label].transform = xf
+	if label=="arm" and joints.has("haul"):
+		haul(xf)
 	if label == "carry" and rig_id == 6 and joints.has("grip"):
 		joints.grip.transform = xf
 
 
+func haul(arm):
+	var spool = Vector3(0.,109.,-83.)
+	var hook = Vector3(0.,200.,-69.)
+	# Unclip before firing. The light cord runs back to the spool and
+	# reattaches only on the return stroke.
+	var end = arm*hook
+	var taut = 1.-smoothstep(-42.,16.,end.z)
+	joints.haul.visible = taut>.01
+	joints.haul.transform = Character.align_segment(spool,hook,spool,spool.lerp(end,maxf(.001,taut)))
+
+
 func collapse(t):
+	motion_state = &"Death"
+	if standing and standing.visible:
+		set_planted(false)
 	for child in get_children():
 		var angle = t * (1. + child.get_index() % 5)
 		child.basis = Basis(Vector3.RIGHT, angle) * maxf(.001, 1. - t * t)

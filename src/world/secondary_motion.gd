@@ -12,12 +12,16 @@ var wind = FastNoiseLite.new()
 var age = 0.
 
 
-func bind(part, tail, race):
+func bind(part, label, race, rigid = false):
+	var tail = label == "tail"
 	var paint = part.material_override.duplicate()
 	part.material_override = paint
 	var belt = Vector3(0., 96., -33.) if race == 5 else Vector3(0., 151., -92.)
 	var origin = belt if tail else Vector3(0., 159., -42.)
-	paint.set_shader_parameter("anchor", Vector4(origin.x, origin.y, origin.z, 1. if tail else 2.))
+	if label == "charm":
+		origin = Vector3(27.,104.,39.) if race==0 else Vector3(20.,104.,34.)
+	var mode = 0. if rigid else 3. if label=="charm" else 1. if tail else 2.
+	paint.set_shader_parameter("anchor", Vector4(origin.x, origin.y, origin.z, mode))
 	part.extra_cull_margin = 120.
 	paints.append(paint)
 

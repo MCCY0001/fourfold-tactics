@@ -13,11 +13,55 @@ $engine = ".\build\tools\godot-4.5.1\Godot_v4.5.1-stable_win64_console.exe"
 
 左右键切换角色，鼠标拖动旋转，滚轮缩放。英雄可切换待机、行走、攻击、受伤、眨眼、后撤、部署、施法和面部特写。选择空手后，切换英雄会保留空手模式。也可用 `-- --figures --bare` 直接进入空手预览。拖动进度条暂停到指定姿势，空格继续。使用 Esc 退出。导出后使用同样的参数 `Fangjing.exe -- --figures`。
 
+## 六个样板
+
+运行 `Fangjing.exe -- --figures --study` 或 `godot --path . -- --figures --study`。预览器把莱昂、希芙、铜锤、铃、盾兵和投石车排在同一列选择区，旁边显示原画。右上角可以一键转到正面、侧面和背面。按逗号或句号暂停并步进一个预览帧，进度条上的小刻线标出落脚、接住、释放或接触。场内动作仍以正式时间线为准。英雄右侧的“单件混搭”可以循环试穿每个槽位的六件装扮。暂停后换装仍停留在同一动作帧。选“整套换装”可回到套装列表。检查页不读写玩家拥有的装扮。
+
+`atelier.mjs` 按资源名选择六个样板，武器只处理 33、34、35、38。修改握点时，同步检查 `character_motion.gd`、`sculpt.gd` 和 `models.gd` 的负载朝向。更新服饰后复核同一英雄的六个槽位和混搭。盾兵与投石车用同一份几何源导出两档，第二次生成的 `@` 组写入资源的 `board` 子库。棋盘在创建单位时选档，预览器始终读完整模型。盾兵的 `@body.planted` 合并六段腿靴的原始数组，动作期间显示独立网格。`drape()` 依据 `mount()` 使用的同一轴线，给箭囊和剑鞘下面的布料写入活动权重。
+
+以下命令只更新七个样板资源。中间目录中其他兵种的旧数据不会混入。使用 Godot 4.5.1 和 Node.js，无需第三方包。生成器的 `--quick` 跳过遮蔽烘焙，只适合本地检查轮廓。
+
+```sh
+node tools/figures/roster.mjs --study
+godot --headless -s tools/figures/pack.gd -- study
+godot --headless -s tools/figures/catalog.gd
+godot --headless -s tools/figures/catalog.gd -- --check
+godot --headless -s tests/figure_study.gd -- --clearance
+```
+
+[美术与动画规范](../../docs/角色美术与动画设计规范.md)解释坐标、握点、动作和性能预算。[棋子资产清单](../../docs/棋子资产清单.csv)与[装扮资产清单](../../docs/装扮资产清单.csv)由运行时工厂生成。人工观察保留在 `audit.txt`，每行依次写稳定编号、评估档和具体依据。同一编号只能出现一次。
+
+`--clearance` 会额外抽查默认装备的头部与武器和手部网格相交。单独运行常规回归时省略该参数。改动近景或棋盘网格，需要重新跑一次带此参数的检查。
+
+### 复拍与验收
+
+旧版和新版均使用同一份 `study.gd`。`lineup` 在原始分辨率下取六个棋子的默认实战画面，`seams` 为每个样板拍摄胸腰或承重框架、背负连接和握持点。`fitting`、`responses`、`details` 和 `traps` 仅在含样板的新版本运行。对照时复制脚本到独立目录后，通过绝对路径指定脚本，分别从两个版本的工程根目录执行。以下命令需要真实图形设备。录像需要可写的输出目录。复拍时使用独立测试档案，战斗示例设置固定手牌、能量、地形与初始站位，出牌、移动、攻击和结算通过实际战斗指令。预览动作减速展示，实战按正常速度播放。
+
+```sh
+mkdir -p build/study
+godot --resolution 1600x900 --fixed-fps 30 -s tools/figures/study.gd -- build/study plates boards lineup
+godot --resolution 1600x900 --fixed-fps 30 --write-movie build/study/actions.avi -s tools/figures/study.gd -- build/study actions
+godot --resolution 1600x900 --fixed-fps 30 --write-movie build/study/battle.avi -s tools/figures/study.gd -- build/study battle
+godot --resolution 1600x900 --fixed-fps 30 --write-movie build/study/finales.avi -s tools/figures/study.gd -- build/study finales
+godot --resolution 1600x900 --fixed-fps 30 --write-movie build/study/turntable.avi -s tools/figures/study.gd -- build/study turntable
+godot --resolution 1600x900 --fixed-fps 30 --write-movie build/study/fitting.avi -s tools/figures/study.gd -- build/study fitting
+godot --resolution 1600x900 --fixed-fps 30 --write-movie build/study/responses.avi -s tools/figures/study.gd -- build/study responses
+godot --resolution 1600x900 --fixed-fps 30 -s tools/figures/study.gd -- build/study/seams seams
+godot --resolution 1600x900 --fixed-fps 30 --write-movie build/study/details.avi -s tools/figures/study.gd -- build/study details
+godot --resolution 1600x900 --fixed-fps 30 --write-movie build/study/traps.avi -s tools/figures/study.gd -- build/study traps
+godot --resolution 1600x900 -s tools/figures/sheet.gd -- audit
+godot --headless -s tools/figures/study.gd -- build/study/cards catalogue ../before/build build
+```
+
+用 `details` 慢看正式战斗命令的五段特写。每段 120 帧，前两段采样 0.74 秒的部署，后三段各采样 1.97 秒。依次检查盾兵屈膝、投臂回弹、圣盾破裂与击退、弓手和投石车从草丛出手。`traps` 另录两段后格带捕兽夹的重锤击退。分别保留存活与阵亡全程。特写关闭界面与声音，镜头更靠近单位。常速、战斗提示和原音效以 `battle` 为准。
+
+最后一条命令要求两个版本各有一套 `audit00.png` 至 `audit20.png`。它按士兵、建筑、武器、法术的图册顺序从实拍图取出原画、旧模型和当前模型，每三列为一组，另存各格供逐张查阅。上例假设旧工程位于 `../before`。命令中的目录也可换为绝对路径。
+
 ## 修改模型
 
 - `tools/leon_preview/sculpt.mjs` 提供几何基元、狮心剑、部分人族护甲以及环境遮蔽计算。旧的独立莱昂样机保留初稿，仅供对照。
 - `tools/figures/roster.mjs` 负责八族造型、六部位各六件装扮、兵种与武器。局部坐标为 +Y 朝上、+Z 朝前。双手武器共用一根轴，握持点为武器局部原点，柄沿 Y 轴。
-- `tools/figures/field.mjs` 负责 18 个步兵角色的服装、头部和专属道具。骑士、狮鹫、投石车、赤铜机甲、蝠群、霜暴巨龙和额外召唤的幻魂由 `roster.mjs` 的 `special` 生成。卡面优先使用 `Cards.TALE_ART`，其余以 `Cards.FOLIO` 中的实际位置为准，`sheet.gd -- compare` 会按图鉴顺序输出三页原画与战场模型对照图。
+- `tools/figures/field.mjs` 负责 18 个步兵角色的服装、头部和专属道具。骑士、狮鹫、赤铜机甲、蝠群、霜暴巨龙和额外召唤的幻魂由 `roster.mjs` 的 `special` 生成。盾兵和投石车的样板细节由 `atelier.mjs` 生成。卡面优先使用 `Cards.TALE_ART`，其余以 `Cards.FOLIO` 中的实际位置为准，`sheet.gd -- compare` 会按图鉴顺序输出三页原画与战场模型对照图。
 - `roster.mjs` 的 `windShape` 生成布料、辫梢、兽尾和其他可动部件的两端形态。运行时 `sculpt.gd` 的 `flow` 按步幅混合，`run_grip` 根据武器调整手腕姿势。修改专属武器时同步检查 `TROOPS`、`bind_pose` 和 `weapon_motion.gd` 的攻击动作。
 - `tools/figures/portrait.mjs` 按头部截面投影眼睑、虹膜、眉线和面纹。龙裔和幽魂的眼窝在 roster 中单独定义。肤色和五官使用独立的明暗控制，见 `shaders/sculpt.gdshader`。
 - `tools/figures/expressions.mjs` 生成六个面部形态键。每个英雄单独控制眨眼、蓄力、攻击、受伤和左右视线。放松的手掌另有收指、指向和张掌三个形态键。表情权重写入具体实例，共享网格保持不变。
@@ -28,7 +72,7 @@ $engine = ".\build\tools\godot-4.5.1\Godot_v4.5.1-stable_win64_console.exe"
 - `src/world/structures.gd` 中的 `deployment_yaw` 统一预览和落地朝向。建筑正面沿 +Z，弩和炮管沿 +X。调试时运行 `tests/roster.gd` 和 `tests/board_models.gd` 检查双方朝向、移动与手势。
 - `src/ui/figure_review.gd` 仅用于检查模型和动作。预览器放慢了动作，便于逐帧检查。
 
-修改建模代码或颜色后再运行以下命令。需要 Node.js，本次使用 v24，无需安装 npm 包。烘焙会更新 34 个资源文件，请在游戏不占用该项目时执行。
+全量重建会更新 91 个资源文件，建议在独立工作树里操作。下列 PowerShell 命令沿用上方的引擎路径。
 
 ```powershell
 node tools/figures/roster.mjs

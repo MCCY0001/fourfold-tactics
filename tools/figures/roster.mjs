@@ -4,12 +4,15 @@ import fs from 'node:fs'
 import {expansion} from './expansion.mjs'
 import {infantry,gloves,lion} from './field.mjs'
 import {portrait} from './portrait.mjs'
+import {studyPacks,signatures,hairDetails,baseSet,vambrace,gripHand,signatureWeapon,catapult,legs,field,atDistance,tailor,keepsake,drape} from './atelier.mjs'
 import {channels,targets,eyeRig,morph,mouth} from './expressions.mjs'
 import {fileURLToPath} from 'node:url'
 import {X,Y,Z,O,add,sub,mul,mix,cross,dot,norm,place,at,bead,pipe,plaque,lathe,slab,loft,block,rod,piece,shell,diamond,pieces,bake,swordSpace} from '../leon_preview/sculpt.mjs'
 process.chdir(fileURLToPath(new URL('../../',import.meta.url)))
 const {sin,cos,PI,abs,min,max,sqrt}=Math,rad=PI/180,ss=[-1,1]
 const base=pieces.splice(0)
+// Gate by output resource, never by the parent rig of an expansion troop.
+let study=false
 const gold='ffb51a/g',honey='ffdc59/g',bronze='a74b0e/g',dark='261828',iron='43394a/m',smoke='796981/m',steel='b1a6b8/m',ivory='ffebca',silver='e2daeb/m',hide='713922',strap='a85322',oak='8b491f',pearl='f8edff',jade='7dce25',fire='f52b28',ice='49cfff/c',frost='1081df/m',violet='b334f6',turq='0ca69c'
 const parseTable=key=>JSON.parse(fs.readFileSync('data/wardrobe.gd','utf8').split('const '+key+' = ')[1].split(/\r?\n\]/)[0]+']')
 const fabric=parseTable('FABRIC'),trim=parseTable('EDGE')
@@ -242,8 +245,9 @@ function head(r,job=0){
   }
   return
  }
- if(r===2||r===5)portrait(r,job)
- else scale(r===4?1.17:r===1?1.09:1,1,1,()=>portrait(r,job))
+ if(r===2||r===5)portrait(r,job,study)
+ else scale(r===4?1.17:r===1?1.09:1,1,1,()=>portrait(r,job,study,field))
+ if(study)hairDetails(r,job===4)
  if([5,8,30,31,42,46,55,58].includes(job))fieldHair(job)
  if(r===0&&job===4){
   for(let s of ss)for(let i=0;i<3;i++){
@@ -332,7 +336,7 @@ function head(r,job=0){
  }
  if(r===5){
   sphere([0,3,-12],55,55,49,'d4bfdf')
-  for(let i=-3;i<=3;i++){
+  if(!study)for(let i=-3;i<=3;i++){
    let a=i*.39,dx=sin(a),dz=-cos(a)
    pipe([[dx*26,41,dz*32-10],[dx*49,25,dz*51-10],[dx*51,3,dz*54-10],[dx*59,-13,dz*59-12],[dx*72,-21,dz*66-13]],[10,18,17,11,.16],i%2?'e5d7ee':pearl,8,Y)
    pipe([[dx*43,10,dz*39-7],[dx*53,-18,dz*49-9],[dx*61,-32,dz*52-14],[dx*66,-44,dz*64-14]],[12,17,13,.2],i%2?'d0bfdc':'e6ddf6',8,Y)
@@ -345,14 +349,14 @@ function head(r,job=0){
       (j,i)=>[2,3].includes(i)?(j===0?'db6570':j===1?'ff9a97':'f6bac1'):[1,4].includes(i)?'fff9fc':i>5?'dbc5e0':'f9eafa')
     for(let j=-1;j<=1;j++)feather([j*7,0,15],[j*9,26-abs(j)*4,14],7,'fff1e7')
    },s*14,-s*19)
-   for(let j=0;j<4;j++)feather([s*28,24-j*13,4],[s*(65+j*3),-12-j*13,-12],18,silver)
+   if(!study)for(let j=0;j<4;j++)feather([s*28,24-j*13,4],[s*(65+j*3),-12-j*13,-12],18,silver)
    for(let i=0;i<3;i++){
     pipe([[s*34,30,13],[s*(43+i*4),11,29-i*11],[s*(45+i*6),-17,34-i*14],[s*(45+i*9),-29,29-i*17],[s*(38+i*14),-53+i*9,40-i*21]],[9,14,13,10,.1],i%2?'dfd2e7':pearl)
    }
    pipe([[s*26,29,48],[s*39,20,44],[s*42,2,45],[s*42,-21,42],[s*35,-42,55]],[12,13,9,7,.3],['fff7fc','f7ecff','e8d6f0','fff4ff'],10)
    for(let i=0;i<3;i++)feather([s*30,44+i*3,10],[s*(42+i*4),56+i*4,14],7,'fff5ff')
    pipe([[s*45,1,44],[s*49,-11,37],[s*55,-24,26],[s*66,-29,6]],[3,9,7,.2],pearl)
-   if(s===-1)brooch([-45,22,52],8,ice,gold,-32)
+   if(s===-1&&!study)brooch([-45,22,52],8,ice,gold,-32)
   }
   for(let i=0;i<5;i++){
    let x=24-i*9
@@ -441,6 +445,7 @@ function body(r,k){
  let [a,w,h,y,f]=specs[r]
  part('body.torso')
  lathe([[65,w-2,31],[108,w*.97,34],[y,a*.8,37],[y+12,w*.82,33],[h-36,25,23]],line[r],12)
+ if(study)return legs(r)
  if(r!==7||k===84)for(let s of ss){
   part('body.shin'+(-s))
   rod([s*w*.55,84,0],[s*f,20,1],w*.39+2,line[r],10,19)
@@ -640,6 +645,7 @@ function back(r,n,c,e,k){
 }
 const slots=[crown,chest,shoulders,skirt,feet,back]
 function outfit(r,n,k=0){
+ if(study&&!n&&!k)return baseSet(r,clone)
  const color=cloth[r]
  for(let slot=0;slot<6;slot++){
   if(r===0&&!k&&!n){
@@ -667,6 +673,11 @@ function outfit(r,n,k=0){
 function arms(r,k=0){
  let c=k?gloves(k):[steel,'915540',hide,'c82722','84a523','86503a','498ad6','622c69'][r]
  let w=[23,24,17,22,27,18,24,21][r]
+ if(study){
+  vambrace(r,k===4)
+  gripHand(r,k===4)
+  if(field)return
+ }else{
  part('body.upper')
  lathe([[0,.72*w],[8,w],[41,w*.94],[54,.9*w],[60,.71*w]],r===4?skins[r]:line[r])
  sphere([0,9,0],w*1.11,w*1.01,w*1.1,r===4?skins[r]:line[r])
@@ -693,6 +704,7 @@ function arms(r,k=0){
   }
   pipe([[-15,-1,-5],[-19,8,3],[-16,17,13],[-10,15,18],[-5,9,19]],[8,9,8,8,5],c,8)
  })
+ }
  part('body.closed')
  sphere(O,w*.85,w*.78,w*.8,tint(c,.78))
  scale(w/22,w/22,w/22,()=>{
@@ -784,15 +796,17 @@ function memento(r){
 }
 
 function actor(r,k=0,replaceBow=false){
- if(k)return infantry(k,r,{replaceBow,head,body,arms,crown,ring,sphere,leaf,feather,brooch,spike,horn,tint,specs,scale,pieces})
+ if(k)return infantry(k,r,{study,replaceBow,head,body,arms,crown,ring,sphere,leaf,feather,brooch,spike,horn,tint,specs,scale,pieces})
  if(!k&&r===0){
   clone('body.skull',p=>p.group.startsWith('01')&&p.name.startsWith('Hair'))
   part('body.skull')
-  at([-4,235,1],()=>portrait(0),8.5)
+  at([-4,235,1],()=>portrait(0,0,study),8.5)
   clone('body.torso',p=>/^(Neck|Gambeson)/.test(p.name))
-  for(let s of ss)clone('body.shin'+(-s),p=>p.name==='Breeches.'+s)
+  if(study)legs(r)
+  else for(let s of ss)clone('body.shin'+(-s),p=>p.name==='Breeches.'+s)
  }else{body(r,k);head(r,k)}
- memento(r)
+ if(study)keepsake(r)
+ else memento(r)
  arms(r,k)
  outfit(r,0,k)
 }
@@ -809,6 +823,10 @@ function axeBlade(s,c,e){
  loft(rows,(j,i)=>i===2||i===3?e:c)
 }
 function weapon(k){
+ if(study&&signatures.includes(k)){
+  const grip=swordSpace([0,-50,0]),xx=norm(sub(swordSpace(X),swordSpace(O))),yy=norm(sub(swordSpace(Y),swordSpace(O))),zz=cross(xx,yy)
+  return signatureWeapon(k,clone,v=>[xx,yy,zz].map(a=>dot(a,sub(v,grip))))
+ }
  part('weapon.grip')
  if(k===33){
   const grip=swordSpace([0,-50,0]),xx=norm(sub(swordSpace(X),swordSpace(O))),yy=norm(sub(swordSpace(Y),swordSpace(O))),zz=cross(xx,yy)
@@ -1049,6 +1067,7 @@ function fittings(k){
 }
 
 function special(k){
+ if(study&&k===32)return catapult()
  part('body.torso')
  if(k===32){
   block([0,82,0],171,24,245,hide,8)
@@ -1334,6 +1353,7 @@ function proportions(parts,r){
  const ramp=(y,a,b)=>min(1,max(0,(y-a)/(b-a)))
  for(const part of parts){
   const joint=part.name.split('.')[1]
+  if(study&&joint.startsWith('shin'))continue
   if(!joint||!(/^(torso|shin-?1|skirt|tail)$/.test(joint)))continue
   const moved=new Map()
   const adjust=p=>{
@@ -1379,6 +1399,10 @@ function windShape(id,r,k){
  const [span,,height]=specs[r]
  if(joint==='skull'&&id[0]==='0'&&[5,8,55,84,87].includes(k))return (p,s)=>shift(p,ramp(-p[2],45,105),10*s,5+7*s,-8)
  if(id==='body.skull'){
+  if(study&&r===5)return (p,s)=>{
+   const ear=ramp(p[1]-height,49,93),lock=ramp(-p[2],44,115)*ramp(height-p[1],5,90)
+   return add(p,[s*(ear*4+lock*17),(-3+s*2)*ear+lock*(7+s*5),(-11+s*4)*ear-12*lock])
+  }
   if(r===1||[8,30].includes(k))return (p,s)=>shift(p,ramp(height-p[1],36,98)*ramp(p[2],26,46),10*s,5+5*s*Math.sign(p[0]),-5+3*s)
   if(r===2&&!k||k===31||k===58)return (p,s)=>shift(p,ramp(height-p[1],24,93)*ramp(abs(p[0]),23,37),11*s,3+4*s,-10)
   if(r===4)return (p,s)=>shift(p,ramp(-p[2],k===66?27:52,k===66?68:132),s*16,13+s*8,-10)
@@ -1416,15 +1440,20 @@ const table=key=>Object.fromEntries([...fs.readFileSync('src/world/expansion_art
  .split('const '+key+' = {')[1].split('}')[0].matchAll(/(\d+):\s*(\d+)/g)].map(m=>[+m[1],+m[2]]))
 const variants=table('TROOPS')
 function pack(name,build){
+ study=studyPacks.includes(name)
+ if(process.argv.includes('--study')&&!study)return
  if(process.argv.includes('--expansion')&&name[0]!=='v'&&!['rack','weapons'].includes(name))return
  const source=name[0]==='v'?variants[+name.slice(1)]:+name.slice(1)
  if(process.argv.includes('--sample')&&!['h0','h1','h2','weapons'].includes(name))return
  const chunks=[],meta=[]
  function flush(prefix=''){
-  const groups=new Map(),moving=[]
+  const groups=new Map(),moving=[], planted=[]
   const race=name[0]==='h'?+name.slice(1):role[source]
   if(race!==undefined)proportions(pieces,race)
+  if(study)tailor(pieces,name,race)
   for(const p of pieces.splice(0)){
+   if(field&&p.name==='00.skull')p.name='body.skull'
+   if(field&&p.name==='10.torso')p.name='body.torso'
    if(name[0]==='h'&&p.name==='body.skull'){
     p.faces=p.faces.filter(f=>{
      if(!f.vs.some(v=>targets.has(v)))return true
@@ -1442,21 +1471,29 @@ function pack(name,build){
    const {faces,verts,bevelField}=bake(batch,name[0]==='h'&&id[1]==='0'?28:14)
    const arrays=[[],[],[],[],[]], [pos,ns,colors,uv,uv2]=arrays
    for(const f of faces){
-    let [hex,kind='s']=f.color.split('/'),m='smgcefi'.indexOf(kind)
+    let [hex,kind='s']=f.color.split('/')
+    if(study&&(name!=='weapons'||signatures.includes(+prefix.slice(1)))&&(id.startsWith('body.')||id.startsWith('weapon.')||id[1]==='0')){
+     if(kind==='m')kind='a'
+     else if(kind==='g')kind='p'
+     else if(kind==='f')kind='k'
+     else if(kind==='s'&&id==='body.skull')kind='h'
+     else if(kind==='s'&&['body.relaxed','body.open','body.closed'].includes(id))kind='l'
+    }
+    const m='smgcefiltwbhapk'.indexOf(kind)
     if(!/^[a-f0-9]{6}$/i.test(hex)||m<0)throw Error(id+' bad color '+f.color)
     let rgb=hex.match(/../g).map(a=>parseInt(a,16)/255)
     for(let vi of [0,2,1]){
      let v=verts[f.ids[vi]],occ=v.occ/(v.weight||1),shadow=v.key/max(.8,v.kw)
      uv.push(bevelField(f,0,vi),bevelField(f,1,vi))
      uv2.push(bevelField(f,2,vi),2*m+min(1,occ*.86+shadow*.29))
-     let q=m>=4?1:max(.33,1-.63*occ-.28*shadow)
-     pos.push(...v.p);ns.push(...(kind==='f'?norm(add(mul(v.n,.45),mul(f.n,.55))):f.n))
-     colors.push(...rgb.map((c,k)=>linear(c*min(1,q+(1-q)*[.01,.015,.15][k]))),1)
+     let q=m>=4&&m<=6||kind==='k'?1:m>6?max(.52,1-.39*occ-.21*shadow):max(.33,1-.63*occ-.28*shadow)
+     pos.push(...v.p);ns.push(...(kind==='k'?norm(add(mul(v.n,.74),mul(f.n,.26))):kind==='f'?norm(add(mul(v.n,.45),mul(f.n,.55))):f.n))
+     colors.push(...rgb.map((c,k)=>linear(c*min(1,q+(1-q)*[.01,.015,.15][k]))),drape(name,id,v.p))
     }
    }
    const bend=windShape(id,race,'uv'.includes(name[0])?source:0)
    const keys=id==='body.expression'?channels:id==='body.relaxed'?['Clench','Point','Spread']:bend?['SwayLeft','SwayRight']:[]
-   meta.push([id.replace('weapon.',prefix+'.'),pos.length/3,keys])
+   meta.push([(field?'@':'')+id.replace('weapon.',prefix+'.'),pos.length/3,keys])
    for(const [k] of keys.entries()){
     const pts=[],normals=[]
     for(const f of faces){
@@ -1465,18 +1502,34 @@ function pack(name,build){
      for(let j of [0,2,1]){
       pts.push(...vs[j])
       const normal=dot(n,n)>.01?n:f.n
-      normals.push(...(bend&&f.color.endsWith('/f')?norm(add(mul(verts[f.ids[j]].n,.45),mul(normal,.55))):normal))
+      const skin=bend&&f.color.endsWith('/f')
+      const mixNormal=study?.74:.45
+      normals.push(...(skin?norm(add(mul(verts[f.ids[j]].n,mixNormal),mul(normal,1-mixNormal))):normal))
      }
     }
     arrays.push(pts,normals)
+   }
+   // Keep the exact same normals and baked shading as the articulated
+   // segments. A stationary shield guard needs just one draw for both legs.
+   if(field&&name==='u4'&&/\.(leg|shin|thigh)-?1$/.test(id)){
+    if(keys.length)throw Error('The standing mesh must be rigid: '+id)
+    planted.push(arrays)
    }
    for(let a of arrays){
     if(!a.every(Number.isFinite))throw Error(name+': '+id+' invalid vertex')
     chunks.push(Buffer.from(Float32Array.from(a).buffer))
    }
   }
+  if(planted.length){
+   if(planted.length!==6)throw Error('Incomplete standing pose')
+   meta.push(['@body.planted',planted.reduce((n,a)=>n+a[0].length/3,0),[]])
+   for(const channel of planted[0].keys()){
+    chunks.push(Buffer.from(Float32Array.from(planted.flatMap(a=>a[channel])).buffer))
+   }
+  }
  }
  build(flush)
+ if(name==='u4'||name==='u32')atDistance(()=>build(flush))
  fs.writeFileSync(destination+name+'.bin',Buffer.concat([Buffer.from(JSON.stringify(meta)+'\n'),...chunks]))
  console.log(name,meta.length,meta.reduce((s,m)=>s+m[1],0)/3,'triangles')
 }

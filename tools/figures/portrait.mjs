@@ -6,7 +6,7 @@ const {sin,cos,PI,abs,max,sqrt,pow}=Math
 const ink=c=>c+'/i'
 const step=(n,f)=>Array.from({length:n},(_,i)=>f(i/n))
 const tau=2*PI
-export function portrait(r,job=0){
+export function portrait(r,job=0,detail=false,field=false){
  const fox=r===5, warrior=r!==2&&!fox
  const chin=fox?-46:-49
  const contour=warrior?[
@@ -42,43 +42,72 @@ export function portrait(r,job=0){
    row[1]*=1-u*.043
   }
  }
+ // A continuous forehead / orbital socket / zygoma / chin surface. Project
+ // all eyelid and lip poses through the same function, including side glances.
+ const relief=(x,y)=>{
+  if(!detail)return 0
+  const at=(cx,cy,w,h)=>max(0,1-((abs(x)-cx)/w)**2-((y-cy)/h)**2)**2
+  return 2.8*at(24,-15,17,12)-1.35*at(20,-3,15,8)+1.8*at(18,7,19,9)
+       +1.7*at(0,-33,20,13)+1.1*at(0,-9,7,18)
+ }
  const curve=(w,d,x)=>d*sqrt(max(0,1-pow(abs(x)/w,2.35)))
  const profile=(x,y)=>{
   let b=contour.findIndex(v=>v[0]>=y)
   if(b<0)b=contour.length-1
   let [ay,aw,az,ad]=contour[max(0,b-1)],[by,bw,bz,bd]=contour[b],f=(y-ay)/(by-ay||1)
-  return az+(bz-az)*f+curve(aw+(bw-aw)*f,ad+(bd-ad)*f,x)
+  return az+(bz-az)*f+curve(aw+(bw-aw)*f,ad+(bd-ad)*f,x)+relief(x,y)
  }
- const rows=contour.map(([y,w,z,d])=>step(36,t=>{
+ const rows=contour.map(([y,w,z,d])=>step(field?24:detail?48:36,t=>{
   let x=w*sin(t*tau)
-  return [x,y,z+(cos(t*tau)<0?-1:1)*curve(w,d,x)]
+  return [x,y,z+(cos(t*tau)<0?-1:1)*curve(w,d,x)+(cos(t*tau)>0?relief(x,y):0)]
  }))
  const tone=['ffdab5','ffc18b',null,'ec433d','a6c731'][r]
  const shade=['ffb58c','f08b51',null,'b32236','769718'][r]
- loft(rows,(j,i)=>warrior?((j<2||i>8&&i<27?shade:tone)+'/f'):j<2?'ffe5e5/f':i>8&&i<27?'ffebe5/f':fox?'fff8f3/f':'fffaf7/f')
+ loft(rows,(j,i)=>{
+  if(!detail)return warrior?((j<2||i>8&&i<27?shade:tone)+'/f'):j<2?'ffe5e5/f':i>8&&i<27?'ffebe5/f':fox?'fff8f3/f':'fffaf7/f'
+  const shadow=j<2||(field?i>5&&i<18:i>11&&i<36)
+  return (warrior?(shadow?shade:tone):shadow?'f5bda9':fox?'ffe1cf':'ffe6d6')+'/f'
+ })
  const map=(x,y,d)=>[x,y,profile(x,y)+d]
  // Very shallow relief for clean silhouettes, including at side angles.
  function patch(points,z,color){
   let cx=0,cy=0
   for(const [x,y] of points){cx+=x/points.length;cy+=y/points.length}
-  let rings=[1,.76,.48,.2,.01].map(t=>points.map(([x,y])=>map(cx+(x-cx)*t,cy+(y-cy)*t,z)))
+  let rings=(field?[1,.57,.01]:[1,.76,.48,.2,.01]).map(t=>points.map(([x,y])=>map(cx+(x-cx)*t,cy+(y-cy)*t,z)))
   loft(rings,ink(color),false)
  }
  function oval(x,y,w,h,z,color){
-  patch(step(22,t=>[x+w*cos(t*tau),y+h*sin(t*tau)]),z,color)
+  patch(step(field?9:22,t=>[x+w*cos(t*tau),y+h*sin(t*tau)]),z,color)
  }
  function stroke(points,widths,z,color){
-  pipe(points.map(([x,y])=>map(x,y,z)),widths,ink(color),7,[0,0,1],.47)
+  pipe(points.map(([x,y])=>map(x,y,z)),widths,ink(color),field?4:7,[0,0,1],.47)
+ }
+ if(detail){
+  const w=r===1?9.2:warrior?6.5:4.5
+  const flesh=warrior?tone:fox?'ffdac4':'ffdfce'
+  const ridge=[[-21,.34,-.3],[-19,.96,3.8],[-16,1,warrior?8.6:6.2],[-12,.78,warrior?6:4],[-6,.58,2.8],[3,.76,-.34]]
+  loft(ridge.map(([y,a,d])=>step(12,t=>{
+   let x=w*a*sin(t*tau)
+   return map(x,y,(d+1)*cos(t*tau)-1)
+  })),(j,i)=>(j<1?(warrior?shade:'f0a997'):flesh)+'/f')
+  for(let s of [-1,1])stroke([[s*w*.23,-19.4],[s*w*.54,-19],[s*w*.82,-18.1]],[.16,.51,.13],2.44,r===1?'a65433':warrior?'bc6550':'dc8d7b')
+  stroke([[-w*.3,-15.7],[0,-15.4],[w*.37,-15.8]],[.1,.46,.08],warrior?8.68:6.23,'fff2d8')
+  if(warrior)stroke([[-6,-34.1],[-2,-34.8],[5,-34.2]],[.14,.61,.15],.87,'eb976f')
  }
  for(let s of [-1,1]){
   let ox=warrior?19.6:fox?18.8:18.5,oy=warrior?-5.5:fox?-6:-5
-  let pt=(x,y)=>[s*(ox+x),oy+y]
+  let pt=(x,y)=>[s*(ox+x*(detail&&role==='iris'?.87:1)),oy+y*(detail&&r!==1?.9:1)]
   const rig=eyeRig(r,s,ox,oy,profile)
   let role='white'
   const draw=fn=>role?rig(role,fn):fn()
   let shape=(v,d,c)=>draw(()=>patch(v.map(p=>pt(...p)),d,c))
   let line=(v,w,d,c)=>draw(()=>stroke(v.map(p=>pt(...p)),w,d,c))
   let eye=(x,y,w,h,d,c)=>draw(()=>oval(...pt(x,y),w,h,d,c))
+  if(detail){
+   role='lash'
+   line([[-10,6],[-3,9],[6,11],[11,10]],[.1,.65,.84,.12],1.6,warrior?'c97551':'d48e82')
+   role='white'
+  }
   if(warrior){
    const fiend=r===3,orc=r===4
    const [rim,base,light,spark,pupil]=[
@@ -161,8 +190,10 @@ export function portrait(r,job=0){
  if(warrior){
   if(r===0||r===3){
    let dark=r===0?'b15540':'8b1726'
-   bead([0,-17,56.5],4.4,3.9,4.35,r===0?'ffcc9e/f':'ff5244/f',9,5)
-   stroke([[-4,-18],[-1,-20],[2,-19.5],[4,-18]],[.15,.76,.56,.14],3.8,dark)
+   if(!detail){
+    bead([0,-17,56.5],4.4,3.9,4.35,r===0?'ffcc9e/f':'ff5244/f',9,5)
+    stroke([[-4,-18],[-1,-20],[2,-19.5],[4,-18]],[.15,.76,.56,.14],3.8,dark)
+   }
    mouth(r,profile)
   }
   if(r===3||r===4)for(let s of [-1,1]){
@@ -176,8 +207,10 @@ export function portrait(r,job=0){
   return
  }
  // A small real nose bridge and a simple warm mouth line.
- bead([0,-18,57.25],2.25,2.1,2.05,'fff1e9/f',10,5)
- stroke([[-1.8,-19.3],[.2,-20.2],[1.25,-19.7]],[.15,.68,.15],2.49,'e8a38f')
+ if(!detail){
+  bead([0,-18,57.25],2.25,2.1,2.05,'fff1e9/f',10,5)
+  stroke([[-1.8,-19.3],[.2,-20.2],[1.25,-19.7]],[.15,.68,.15],2.49,'e8a38f')
+ }
  mouth(r,profile)
  if(!fox)for(let s of [-1,1]){
   pipe([[s*36,-8,23],[s*57,-6,19],[s*79,5,10],[s*102,18,0]],[18,15,9,.3],'fff0df/f',10,[0,0,1],.75)

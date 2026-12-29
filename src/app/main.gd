@@ -948,7 +948,8 @@ func sync(keep = -1):
 			pivot.add_child(model.actor(u,true))
 			pivot.scale = Vector3.ONE * board_scale()
 			if u.k not in DB.BUILDINGS and Model.ExpansionArt.body(u.k) != 32:
-				pivot.rotation.x = -0.205
+				if not pivot.get_child(0).get_meta("sculpt").study:
+					pivot.rotation.x = -0.205
 			var shadow = MeshInstance3D.new()
 			shadow.mesh = contact
 			shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1132,7 +1133,14 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 	else:
 		feedback.settle()
 		feedback.update_resources(self, resources)
-	play_events(t, before, speed)
+	# The defender can already be a tile away when the hit is presented.
+	# Follow the visible recipient, never the new occupant of the old cell.
+	var blocked_by = -1
+	if defender and not defender.shield and (defender.s==0 or not g.concealed(defender)):
+		var prior = hud.prior_units.get(defender.id)
+		if prior and prior.shield:
+			blocked_by = defender.id
+	play_events(t, before, speed, 0, blocked_by)
 	if g.winner >= 0:
 		return
 	if actor and g.steps.is_empty() and g.units.get(actor.z) == actor and actor.s == 0:
@@ -1210,6 +1218,9 @@ func _process(delta):
 				var piece = body.get_child(0).get_child(0)
 				if piece.has_meta("sculpt"):
 					var figure = piece.get_meta("sculpt")
+					# A later trap may have removed this actor from Battle. Keep
+					# sampling the public body until its actual death cue.
+					if figure.reaction.y>0.: figure.feedback(tick)
 					figure.cloth.update(figure, delta, animals)
 		status_fx.update(self)
 	hud.queue_redraw()
@@ -1262,9 +1273,14 @@ func _process(delta):
 		var phase = tick * 3. + u.id
 		if u.k not in DB.BUILDINGS and Model.ExpansionArt.body(u.k) != 32:
 			if mesh.has_meta("sculpt"):
-				mesh.get_meta("sculpt").idle(phase, animals)
+				var actor = mesh.get_meta("sculpt")
+				# The deployment film owns the arms and torso until the feet settle.
+				if actor.motion_state != &"Spawn" and actor.reaction.y<=0.:
+					actor.idle(phase, animals)
 			var flying = u.k in Game.FLY
 			mesh.position.y = (.084 if flying else .012) * (1 + sin(phase)) if animals else 0.
+			if mesh.has_meta("sculpt") and mesh.get_meta("sculpt").study:
+				mesh.position.y = 0.
 			if mesh.has_meta("parts"):
 				if flying and not mesh.get_meta("sculpt").hitting:
 					Gait.wings(model, mesh, phase * (3.73 if Model.ExpansionArt.body(u.k) == 61 else 2.3), .31 if animals else 0.)
@@ -1971,9 +1987,8 @@ func prepare_strike(e, unit, rate):
 	var kind = Motion.missile(unit.k, style, e.r)
 	var siege = style == "siege"
 	var ranged = kind >= 0
-	var beats = Motion.timing(style, w if unit.k not in Motion.STYLES else -1)
-	# Make the ballista wind-up readable before the string releases.
-	var aim_time = .34 if k == 10 else (.31 if siege else beats.x)
+	var beats = Motion.strike_beats(unit.k, style, w)
+	var aim_time = beats.x
 	var distance = point(e.a).distance_to(point(e.z))
 	var flight = 0.
 	if ranged:
@@ -2009,13 +2024,20 @@ func prepare_strike(e, unit, rate):
 			"travel": clampf(distance - (1.39 if w == 17 else 1.27), .09 if k == 12 else .32, 1.14)
 		}
 	)
+	if style == "twin" and unit.k == 12 and unit.race in Model.Sculpt.Character.HEROES:
+		swing.reverse = b.get_meta("left_first", false)
+		b.set_meta("left_first",not swing.reverse)
 	if animals and not ranged:
 		Motion.blade_path(model, swing)
 	if ranged:
 		var actor_mesh = b.get_child(0).get_child(0)
 		var figure = actor_mesh.get_meta("sculpt") if actor_mesh.has_meta("sculpt") else null
 		var handoff = unit.k in [93, 145, 150]
-		var bolt = model.thrown_prop(figure) if handoff else model.projectile(kind, unit.s)
+		var bolt
+		if figure != null and figure.study and (unit.k == 32 or style == "bow"):
+			bolt = model.payload(figure, unit.k == 32)
+		else:
+			bolt = model.thrown_prop(figure) if handoff else model.projectile(kind, unit.s)
 		world.add_child(bolt)
 		bolt.visible = false
 		var start_pt = (
@@ -2024,6 +2046,9 @@ func prepare_strike(e, unit, rate):
 		if style in ["bow", "crossbow", "throw", "falcon", "gun"] or w == 40:
 			# Sample the actual nock or focus even when a fast frame skips it.
 			start_pt = Motion.animate(model, swing, swing.release)
+			if figure.study and style=="bow":
+				var shaft = figure.joints.ammo.global_basis
+				bolt.set_meta("launch_frame",Basis.looking_at(shaft.x.normalized(),shaft.y.normalized()))
 			if w == 40:
 				start_pt = figure.joints.grip.to_global(figure.weapon_tip())
 			Motion.animate(model, swing, swing.len)
@@ -2047,7 +2072,7 @@ func prepare_strike(e, unit, rate):
 			swing.landing = landing * rate
 			if siege:
 				swing.len = (landing + .126) * rate
-			start_pt = Devices.release_position(launcher, swing.aim)
+			start_pt = Devices.release_position(launcher, swing.aim, bolt if siege else null)
 			bolt.scale = Vector3.ONE * launcher.global_basis.x.length()
 		swing.muzzle = start_pt
 		var end_pt = point(e.z) + Vector3.UP * .46
@@ -2113,6 +2138,18 @@ func realm_effect(kind, z, dest = -1):
 	realm_chime()
 
 
+func show_reaction(id, task, healing = false):
+	var body = bodies.get(id)
+	if not is_instance_valid(body) or not body.visible:
+		return
+	var piece = body.get_child(0).get_child(0)
+	if not piece.has_meta("sculpt") or piece.has_meta("walking"): return
+	var actor = piece.get_meta("sculpt")
+	if actor.study and actor.race>=0 and not actor.wincing and not actor.hitting:
+		actor.relief = healing
+		actor.reaction = Vector2(task.time+task.get("hold",0.),(.31 if healing else .166)*shot_speed)
+
+
 func cue(task):
 	var e = task.event
 	var z = e.z
@@ -2146,6 +2183,7 @@ func cue(task):
 			realm_effect("flag",z)
 		if e.amount:
 			hud.armour_change(e)
+			show_reaction(e.id,task)
 			burst(p+Vector3.UP*.47,"91dfff",6)
 		return
 	if e.t == "exhaustion":
@@ -2166,6 +2204,9 @@ func cue(task):
 				held.erase(e.attacker_id)
 			if e.get("drum",false): realm_effect("drum",e.origin,z)
 			impact.strike(self, task)
+			if e.get("blocked_by",-1)>=0:
+				status_fx.break_ward(self,bodies.get(e.blocked_by))
+				show_reaction(e.blocked_by,task)
 		if e.has("landing"):
 			if e.landing in DB.SPELLS and not g.pending_magic.is_empty():
 				finish_spell()
@@ -2196,6 +2237,7 @@ func cue(task):
 	if healing:
 		sound.fx("spring" if e.has("provider_id") else "heal", -4.)
 		burst(p + Vector3.UP * .35, cl, 6)
+		show_reaction(e.id,task,true)
 		return
 	impact.contact(self, task)
 	if e.get("source") == "疲劳":
@@ -2222,10 +2264,7 @@ func cue(task):
 		return
 	if e.dead:
 		status_fx.set_veil(target.get_child(0), false)
-		var ward = target.get_node_or_null("Ward")
-		if ward:
-			ward.queue_free()
-			burst(ward.global_position, "ffdf81", 13)
+		status_fx.break_ward(self,target)
 		retired.append(target)
 		bodies.erase(e.id)
 		if e.unit.k == 12:
@@ -2255,19 +2294,21 @@ func burst(pt, color, n):
 		debris.append([pt, delta, tick, shot_speed, Color(color) if i % 3 else Color("fff1c7")])
 
 
-func show_order(z, spell, rate):
+func show_order(z, spell, rate, skill = -1, cast_span = 0.):
 	var source = bodies.get(g.heroes[g.side].id)
 	if not is_instance_valid(source) or g.hidden_at(g.heroes[g.side].z,0):
-		return
+		return {}
 	var dir = point(z) - source.position
 	dir.y = 0.
 	var angle = Motion.order_angle(source, dir)
 	var duration = (.345 + .018 * absf(angle)) * rate
-	enqueue("cast", source, 0., duration, {"turn": angle, "spell": spell, "self_target": dir.is_zero_approx()})
+	var release = clampf(SpellFX.LAUNCH * cast_span / duration,.34,.76) if cast_span>0. else .42
+	var order = enqueue("cast", source, 0., duration, {"turn":angle,"spell":spell,"self_target":dir.is_zero_approx(),"skill":skill,"release":release})
 	wait = maxf(wait, duration)
+	return order
 
 
-func play_events(t, attacker, rate, skip = 0):
+func play_events(t, attacker, rate, skip = 0, blocked_by = -1):
 	var first_film = films.size()
 	var first_cue = cues.size()
 	var springs = {}
@@ -2332,9 +2373,9 @@ func play_events(t, attacker, rate, skip = 0):
 							"z": e.a, "rate": rate}, beat[1])
 				else:
 					# Even across a long frame, the release must precede the hit.
-					var release_at = swing.release * (1. if swing.ranged else .58)
+					var release_at = Motion.troop_release(swing.release,swing.ranged)
 					queue_cue({"t": "release_audio", "k": swing.card_id, "ranged": swing.ranged, "z": e.a}, release_at)
-				queue_cue({"t": "impact", "z": e.z, "strike": swing.style,
+				queue_cue({"t": "impact", "z": e.z, "strike": swing.style, "blocked_by":blocked_by,
 					"weapon": swing.weapon_id if swing.card_id == 12 else swing.weapon, "actor": swing.k, "tint": swing.tint,
 					"weapon_id":attacker.w, "attacker_id":e.id, "origin":e.a, "drum":e.drum}, hit_at)
 				if e.id in held:
@@ -2381,6 +2422,11 @@ func play_events(t, attacker, rate, skip = 0):
 						Gait.prepare(itinerary, points, rate)
 						length = itinerary.len
 						itinerary.initial_roll = mesh.get_meta("roll", Vector2.ZERO)
+						# A voluntary step can start before a heal pulse finishes.
+						# Only a commanded step takes ownership from the upper body.
+						# Knockback retains the original strike's guard pose.
+						if mesh.has_meta("sculpt"):
+							mesh.get_meta("sculpt").reaction = Vector2.ZERO
 						mesh.set_meta("walking", true)
 						mesh.position.y = 0.
 					wait = maxf(wait, start_at + length + .012 * rate)
@@ -2446,13 +2492,13 @@ func play_events(t, attacker, rate, skip = 0):
 				if e.t == "skill":
 					sound.announce("skill", g.side)
 				sound.fx("magic", -9., 1.09 if k in SpellFX.FLYING else .88)
-				show_order(e.z, true, rate)
 				hit_at = SpellFX.duration(k, g.dist(g.heroes[g.side].z, e.z)) * rate
+				var order = show_order(e.z,true,rate,e.race if e.t=="skill" else -1,hit_at)
 				if k in SpellFX.TELEPORT:
 					teleport = k
 				else:
 					if k not in [13, 14]:
-						SpellFX.summon(self, k, e.z, hit_at)
+						SpellFX.summon(self, k, e.z, hit_at, order)
 					queue_cue(
 						{"t": "impact", "z": e.z, "landing": k, "wall": e.t == "skill" and e.race == 1,
 						 "tint": deployment.tint(k).to_html(false)}, hit_at
@@ -2586,6 +2632,8 @@ func advance_visuals():
 							o.position + tangent,
 							Vector3.RIGHT if absf(tangent.normalized().y) > .999 else Vector3.UP
 						)
+						if u<.18 and o.has_meta("launch_frame"):
+							o.basis = o.get_meta("launch_frame").slerp(o.basis,smoothstep(0.,.18,u))
 				if f.type == 5:
 					o.rotate_object_local(Vector3.FORWARD, .39 * sin(u * TAU))
 				elif f.type == 7:
@@ -2670,14 +2718,16 @@ func advance_visuals():
 					o.get_child(0).position.y = drop * .52
 					o.get_child(0).rotation.z = -.12 * drop
 					o.get_child(1).scale = Vector3.ONE * (1. - .68 * drop)
+					var actor = o.get_child(0).get_child(0).get_meta("sculpt")
+					if actor.study: actor.Character.land(actor,u)
 				o.rotation.y = (0. if f.building else .21 * wave)
 			"fall":
 				impact.Finale.sample(self, f, u)
 			"wound":
-				if o.get_meta("card") == 12:
+				if o.get_meta("card") in [12,4]:
 					var struck = o.get_child(0).get_child(0)
 					if struck.has_meta("sculpt"):
-						struck.get_meta("sculpt").hurt(u, f.heavy)
+						struck.get_meta("sculpt").hurt(u, f.heavy, false, f.dead)
 				var device = f.building or Model.ExpansionArt.body(o.get_meta("card")) == 32
 				o.rotation.z = wave * (.027 if device else (.062 if f.building else .175 + .134 * f.heavy))
 				if device and f.dead:
@@ -2713,7 +2763,7 @@ func advance_visuals():
 						part.remove_meta("firing")
 						part.remove_meta("pouring")
 			"cast":
-				Motion.signal_order(o, f.turn, f.spell, f.self_target, u)
+				Motion.signal_order(o, f.turn, f.spell, f.self_target, u, f.get("skill",-1), f.get("release",.42))
 		if u >= 1.:
 			films.remove_at(i)
 	while not debris.is_empty() and tick - debris[0][2] > .58:

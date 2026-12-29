@@ -1,0 +1,289 @@
+英雄,种族索引,部位,槽位,永久ID,名称,套装,故事,布色,饰边,资源,子网格,状态
+莱昂,0,头饰,0,0,誓约冠,本色,故乡的手艺，伴着主人踏上旅途。,2264d2,ffc54a,assets/sculpts/h0.res,00.skull,本色样板
+莱昂,0,头饰,0,1,狮王盔,日耀礼装,日出时，族人会穿着它迎接远征军。,a32a23,fff09e,assets/sculpts/h0.res,01.skull,兼容沿用
+莱昂,0,头饰,0,2,银羽冠,星夜礼装,星光落下，细小的暗纹才会显现。,343e81,b1deff,assets/sculpts/h0.res,02.skull,兼容沿用
+莱昂,0,头饰,0,3,破晓盔,破晓王庭,王城的最后一面旗，仍朝着东方。,304566,ffecb0,assets/sculpts/h0.res,03.skull,兼容沿用
+莱昂,0,头饰,0,4,赤缨盔,独立单品,哨兵在城墙上等到了第一缕烟。,882f33,f4b69a,assets/sculpts/h0.res,04.skull,兼容沿用
+莱昂,0,头饰,0,5,翠玉誓冠,独立单品,湖心的白隼，记得每一句誓言。,317175,90fcdb,assets/sculpts/h0.res,05.skull,兼容沿用
+莱昂,0,上身,1,0,蓝狮袍,本色,故乡的手艺，伴着主人踏上旅途。,2264d2,ffc54a,assets/sculpts/h0.res,10.torso,本色样板
+莱昂,0,上身,1,1,日轮铠,日耀礼装,日出时，族人会穿着它迎接远征军。,a32a23,fff09e,assets/sculpts/h0.res,11.torso,兼容沿用
+莱昂,0,上身,1,2,星铁甲,星夜礼装,星光落下，细小的暗纹才会显现。,343e81,b1deff,assets/sculpts/h0.res,12.torso,兼容沿用
+莱昂,0,上身,1,3,晨星甲,破晓王庭,王城的最后一面旗，仍朝着东方。,304566,ffecb0,assets/sculpts/h0.res,13.torso,兼容沿用
+莱昂,0,上身,1,4,边城皮甲,独立单品,哨兵在城墙上等到了第一缕烟。,882f33,f4b69a,assets/sculpts/h0.res,14.torso,兼容沿用
+莱昂,0,上身,1,5,湖卫锁甲,独立单品,湖心的白隼，记得每一句誓言。,317175,90fcdb,assets/sculpts/h0.res,15.torso,兼容沿用
+莱昂,0,肩甲,2,0,骑士肩,本色,故乡的手艺，伴着主人踏上旅途。,2264d2,ffc54a,assets/sculpts/h0.res,20.pauldron-1 20.pauldron1,本色样板
+莱昂,0,肩甲,2,1,狮首肩,日耀礼装,日出时，族人会穿着它迎接远征军。,a32a23,fff09e,assets/sculpts/h0.res,21.torso,兼容沿用
+莱昂,0,肩甲,2,2,羽卫肩,星夜礼装,星光落下，细小的暗纹才会显现。,343e81,b1deff,assets/sculpts/h0.res,22.torso,兼容沿用
+莱昂,0,肩甲,2,3,双狮肩,破晓王庭,王城的最后一面旗，仍朝着东方。,304566,ffecb0,assets/sculpts/h0.res,23.torso,兼容沿用
+莱昂,0,肩甲,2,4,碎盾肩,独立单品,哨兵在城墙上等到了第一缕烟。,882f33,f4b69a,assets/sculpts/h0.res,24.torso,兼容沿用
+莱昂,0,肩甲,2,5,白隼翼肩,独立单品,湖心的白隼，记得每一句誓言。,317175,90fcdb,assets/sculpts/h0.res,25.torso,兼容沿用
+莱昂,0,下身,3,0,链甲裙,本色,故乡的手艺，伴着主人踏上旅途。,2264d2,ffc54a,assets/sculpts/h0.res,30.skirt,本色样板
+莱昂,0,下身,3,1,金甲裙,日耀礼装,日出时，族人会穿着它迎接远征军。,a32a23,fff09e,assets/sculpts/h0.res,31.skirt,兼容沿用
+莱昂,0,下身,3,2,誓约裙,星夜礼装,星光落下，细小的暗纹才会显现。,343e81,b1deff,assets/sculpts/h0.res,32.skirt,兼容沿用
+莱昂,0,下身,3,3,王庭战裙,破晓王庭,王城的最后一面旗，仍朝着东方。,304566,ffecb0,assets/sculpts/h0.res,33.skirt,兼容沿用
+莱昂,0,下身,3,4,斥候裤,独立单品,哨兵在城墙上等到了第一缕烟。,882f33,f4b69a,assets/sculpts/h0.res,34.skirt,兼容沿用
+莱昂,0,下身,3,5,湖卫甲裙,独立单品,湖心的白隼，记得每一句誓言。,317175,90fcdb,assets/sculpts/h0.res,35.skirt,兼容沿用
+莱昂,0,足部,4,0,卫兵靴,本色,故乡的手艺，伴着主人踏上旅途。,2264d2,ffc54a,assets/sculpts/h0.res,40.leg-1 40.leg1,本色样板
+莱昂,0,足部,4,1,狮爪靴,日耀礼装,日出时，族人会穿着它迎接远征军。,a32a23,fff09e,assets/sculpts/h0.res,41.leg-1 41.leg1,兼容沿用
+莱昂,0,足部,4,2,银骑靴,星夜礼装,星光落下，细小的暗纹才会显现。,343e81,b1deff,assets/sculpts/h0.res,42.leg-1 42.leg1,兼容沿用
+莱昂,0,足部,4,3,曙光胫,破晓王庭,王城的最后一面旗，仍朝着东方。,304566,ffecb0,assets/sculpts/h0.res,43.leg-1 43.leg1,兼容沿用
+莱昂,0,足部,4,4,马刺靴,独立单品,哨兵在城墙上等到了第一缕烟。,882f33,f4b69a,assets/sculpts/h0.res,44.leg-1 44.leg1,兼容沿用
+莱昂,0,足部,4,5,水纹靴,独立单品,湖心的白隼，记得每一句誓言。,317175,90fcdb,assets/sculpts/h0.res,45.leg-1 45.leg1,兼容沿用
+莱昂,0,背饰,5,0,王旗披风,本色,故乡的手艺，伴着主人踏上旅途。,2264d2,ffc54a,assets/sculpts/h0.res,50.cape,本色样板
+莱昂,0,背饰,5,1,凯旋旗,日耀礼装,日出时，族人会穿着它迎接远征军。,a32a23,fff09e,assets/sculpts/h0.res,51.cape,兼容沿用
+莱昂,0,背饰,5,2,夜巡斗篷,星夜礼装,星光落下，细小的暗纹才会显现。,343e81,b1deff,assets/sculpts/h0.res,52.cape,兼容沿用
+莱昂,0,背饰,5,3,黎明军旗,破晓王庭,王城的最后一面旗，仍朝着东方。,304566,ffecb0,assets/sculpts/h0.res,53.cape,兼容沿用
+莱昂,0,背饰,5,4,烽火短披,独立单品,哨兵在城墙上等到了第一缕烟。,882f33,f4b69a,assets/sculpts/h0.res,54.cape,兼容沿用
+莱昂,0,背饰,5,5,湖光长披,独立单品,湖心的白隼，记得每一句誓言。,317175,90fcdb,assets/sculpts/h0.res,55.cape,兼容沿用
+铜锤,1,头饰,0,0,矿灯盔,本色,故乡的手艺，伴着主人踏上旅途。,a34014,f0ad64,assets/sculpts/h1.res,00.skull,本色样板
+铜锤,1,头饰,0,1,锻铁镜,日耀礼装,日出时，族人会穿着它迎接远征军。,af612a,ffe187,assets/sculpts/h1.res,01.skull,兼容沿用
+铜锤,1,头饰,0,2,晶矿盔,星夜礼装,星光落下，细小的暗纹才会显现。,315266,7af5fc,assets/sculpts/h1.res,02.skull,兼容沿用
+铜锤,1,头饰,0,3,潮铜盔,深海熔炉,海底的炉火，靠潮水拉动风箱。,174957,72f2ee,assets/sculpts/h1.res,03.skull,兼容沿用
+铜锤,1,头饰,0,4,护焰镜,独立单品,下井前，工匠会敲三声铜管。,633746,ffc768,assets/sculpts/h1.res,04.skull,兼容沿用
+铜锤,1,头饰,0,5,炭星盔,独立单品,熔炉停了，铁缝里还有红光。,1a273d,ff7438,assets/sculpts/h1.res,05.skull,兼容沿用
+铜锤,1,上身,1,0,炉匠甲,本色,故乡的手艺，伴着主人踏上旅途。,a34014,f0ad64,assets/sculpts/h1.res,10.torso,本色样板
+铜锤,1,上身,1,1,熔铜甲,日耀礼装,日出时，族人会穿着它迎接远征军。,af612a,ffe187,assets/sculpts/h1.res,11.torso,兼容沿用
+铜锤,1,上身,1,2,深井甲,星夜礼装,星光落下，细小的暗纹才会显现。,315266,7af5fc,assets/sculpts/h1.res,12.torso,兼容沿用
+铜锤,1,上身,1,3,深潜铠,深海熔炉,海底的炉火，靠潮水拉动风箱。,174957,72f2ee,assets/sculpts/h1.res,13.torso,兼容沿用
+铜锤,1,上身,1,4,焊匠皮衣,独立单品,下井前，工匠会敲三声铜管。,633746,ffc768,assets/sculpts/h1.res,14.torso,兼容沿用
+铜锤,1,上身,1,5,玄铁重铠,独立单品,熔炉停了，铁缝里还有红光。,1a273d,ff7438,assets/sculpts/h1.res,15.torso,兼容沿用
+铜锤,1,肩甲,2,0,铆钉肩,本色,故乡的手艺，伴着主人踏上旅途。,a34014,f0ad64,assets/sculpts/h1.res,20.pauldron-1 20.pauldron1,本色样板
+铜锤,1,肩甲,2,1,炉管肩,日耀礼装,日出时，族人会穿着它迎接远征军。,af612a,ffe187,assets/sculpts/h1.res,21.torso,兼容沿用
+铜锤,1,肩甲,2,2,晶簇肩,星夜礼装,星光落下，细小的暗纹才会显现。,315266,7af5fc,assets/sculpts/h1.res,22.torso,兼容沿用
+铜锤,1,肩甲,2,3,水轮肩,深海熔炉,海底的炉火，靠潮水拉动风箱。,174957,72f2ee,assets/sculpts/h1.res,23.torso,兼容沿用
+铜锤,1,肩甲,2,4,黄铜护肩,独立单品,下井前，工匠会敲三声铜管。,633746,ffc768,assets/sculpts/h1.res,24.torso,兼容沿用
+铜锤,1,肩甲,2,5,排焰肩,独立单品,熔炉停了，铁缝里还有红光。,1a273d,ff7438,assets/sculpts/h1.res,25.torso,兼容沿用
+铜锤,1,下身,3,0,皮围裙,本色,故乡的手艺，伴着主人踏上旅途。,a34014,f0ad64,assets/sculpts/h1.res,30.skirt,本色样板
+铜锤,1,下身,3,1,铸锭裙,日耀礼装,日出时，族人会穿着它迎接远征军。,af612a,ffe187,assets/sculpts/h1.res,31.skirt,兼容沿用
+铜锤,1,下身,3,2,铁匠裙,星夜礼装,星光落下，细小的暗纹才会显现。,315266,7af5fc,assets/sculpts/h1.res,32.skirt,兼容沿用
+铜锤,1,下身,3,3,潜井围裙,深海熔炉,海底的炉火，靠潮水拉动风箱。,174957,72f2ee,assets/sculpts/h1.res,33.skirt,兼容沿用
+铜锤,1,下身,3,4,皮工具裙,独立单品,下井前，工匠会敲三声铜管。,633746,ffc768,assets/sculpts/h1.res,34.skirt,兼容沿用
+铜锤,1,下身,3,5,黑铁挡裙,独立单品,熔炉停了，铁缝里还有红光。,1a273d,ff7438,assets/sculpts/h1.res,35.skirt,兼容沿用
+铜锤,1,足部,4,0,矿工靴,本色,故乡的手艺，伴着主人踏上旅途。,a34014,f0ad64,assets/sculpts/h1.res,40.leg-1 40.leg1,本色样板
+铜锤,1,足部,4,1,重锤靴,日耀礼装,日出时，族人会穿着它迎接远征军。,af612a,ffe187,assets/sculpts/h1.res,41.leg-1 41.leg1,兼容沿用
+铜锤,1,足部,4,2,磁石靴,星夜礼装,星光落下，细小的暗纹才会显现。,315266,7af5fc,assets/sculpts/h1.res,42.leg-1 42.leg1,兼容沿用
+铜锤,1,足部,4,3,锚钉靴,深海熔炉,海底的炉火，靠潮水拉动风箱。,174957,72f2ee,assets/sculpts/h1.res,43.leg-1 43.leg1,兼容沿用
+铜锤,1,足部,4,4,熔金靴,独立单品,下井前，工匠会敲三声铜管。,633746,ffc768,assets/sculpts/h1.res,44.leg-1 44.leg1,兼容沿用
+铜锤,1,足部,4,5,火花胫,独立单品,熔炉停了，铁缝里还有红光。,1a273d,ff7438,assets/sculpts/h1.res,45.leg-1 45.leg1,兼容沿用
+铜锤,1,背饰,5,0,矿篓,本色,故乡的手艺，伴着主人踏上旅途。,a34014,f0ad64,assets/sculpts/h1.res,50.cape,本色样板
+铜锤,1,背饰,5,1,双烟炉,日耀礼装,日出时，族人会穿着它迎接远征军。,af612a,ffe187,assets/sculpts/h1.res,51.cape,兼容沿用
+铜锤,1,背饰,5,2,蓝晶箱,星夜礼装,星光落下，细小的暗纹才会显现。,315266,7af5fc,assets/sculpts/h1.res,52.cape,兼容沿用
+铜锤,1,背饰,5,3,蒸汽背炉,深海熔炉,海底的炉火，靠潮水拉动风箱。,174957,72f2ee,assets/sculpts/h1.res,53.cape,兼容沿用
+铜锤,1,背饰,5,4,矿镐架,独立单品,下井前，工匠会敲三声铜管。,633746,ffc768,assets/sculpts/h1.res,54.cape,兼容沿用
+铜锤,1,背饰,5,5,双膛熔炉,独立单品,熔炉停了，铁缝里还有红光。,1a273d,ff7438,assets/sculpts/h1.res,55.cape,兼容沿用
+希芙,2,头饰,0,0,嫩枝环,本色,故乡的手艺，伴着主人踏上旅途。,126349,90d76a,assets/sculpts/h2.res,00.skull,本色样板
+希芙,2,头饰,0,1,日桂冠,日耀礼装,日出时，族人会穿着它迎接远征军。,a57725,ffd368,assets/sculpts/h2.res,01.skull,兼容沿用
+希芙,2,头饰,0,2,月芽冠,星夜礼装,星光落下，细小的暗纹才会显现。,245381,bcf5e0,assets/sculpts/h2.res,02.skull,兼容沿用
+希芙,2,头饰,0,3,鸢尾花冠,花眠圣林,百花睡去时，夜蝶替它们守林。,694599,f9c7ff,assets/sculpts/h2.res,03.skull,兼容沿用
+希芙,2,头饰,0,4,鹿枝环,独立单品,小鹿认得守林人的脚步。,467954,d1f78a,assets/sculpts/h2.res,04.skull,兼容沿用
+希芙,2,头饰,0,5,潮月花簪,独立单品,山泉流过的地方，翠羽会发光。,224f61,5af1db,assets/sculpts/h2.res,05.skull,兼容沿用
+希芙,2,上身,1,0,林地衣,本色,故乡的手艺，伴着主人踏上旅途。,126349,90d76a,assets/sculpts/h2.res,10.torso,本色样板
+希芙,2,上身,1,1,金叶甲,日耀礼装,日出时，族人会穿着它迎接远征军。,a57725,ffd368,assets/sculpts/h2.res,11.torso,兼容沿用
+希芙,2,上身,1,2,暮林衣,星夜礼装,星光落下，细小的暗纹才会显现。,245381,bcf5e0,assets/sculpts/h2.res,12.torso,兼容沿用
+希芙,2,上身,1,3,藤花衣,花眠圣林,百花睡去时，夜蝶替它们守林。,694599,f9c7ff,assets/sculpts/h2.res,13.torso,兼容沿用
+希芙,2,上身,1,4,护林衫,独立单品,小鹿认得守林人的脚步。,467954,d1f78a,assets/sculpts/h2.res,14.torso,兼容沿用
+希芙,2,上身,1,5,碧泉袍,独立单品,山泉流过的地方，翠羽会发光。,224f61,5af1db,assets/sculpts/h2.res,15.torso,兼容沿用
+希芙,2,肩甲,2,0,青叶肩,本色,故乡的手艺，伴着主人踏上旅途。,126349,90d76a,assets/sculpts/h2.res,20.pauldron-1 20.pauldron1,本色样板
+希芙,2,肩甲,2,1,枫叶肩,日耀礼装,日出时，族人会穿着它迎接远征军。,a57725,ffd368,assets/sculpts/h2.res,21.torso,兼容沿用
+希芙,2,肩甲,2,2,月羽肩,星夜礼装,星光落下，细小的暗纹才会显现。,245381,bcf5e0,assets/sculpts/h2.res,22.torso,兼容沿用
+希芙,2,肩甲,2,3,紫藤肩,花眠圣林,百花睡去时，夜蝶替它们守林。,694599,f9c7ff,assets/sculpts/h2.res,23.torso,兼容沿用
+希芙,2,肩甲,2,4,苔枝肩,独立单品,小鹿认得守林人的脚步。,467954,d1f78a,assets/sculpts/h2.res,24.torso,兼容沿用
+希芙,2,肩甲,2,5,翠羽肩,独立单品,山泉流过的地方，翠羽会发光。,224f61,5af1db,assets/sculpts/h2.res,25.torso,兼容沿用
+希芙,2,下身,3,0,游猎裙,本色,故乡的手艺，伴着主人踏上旅途。,126349,90d76a,assets/sculpts/h2.res,30.skirt,本色样板
+希芙,2,下身,3,1,秋叶裙,日耀礼装,日出时，族人会穿着它迎接远征军。,a57725,ffd368,assets/sculpts/h2.res,31.skirt,兼容沿用
+希芙,2,下身,3,2,藤蔓裙,星夜礼装,星光落下，细小的暗纹才会显现。,245381,bcf5e0,assets/sculpts/h2.res,32.skirt,兼容沿用
+希芙,2,下身,3,3,落英裙,花眠圣林,百花睡去时，夜蝶替它们守林。,694599,f9c7ff,assets/sculpts/h2.res,33.skirt,兼容沿用
+希芙,2,下身,3,4,蕨叶裤,独立单品,小鹿认得守林人的脚步。,467954,d1f78a,assets/sculpts/h2.res,34.skirt,兼容沿用
+希芙,2,下身,3,5,流泉裙,独立单品,山泉流过的地方，翠羽会发光。,224f61,5af1db,assets/sculpts/h2.res,35.skirt,兼容沿用
+希芙,2,足部,4,0,鹿皮靴,本色,故乡的手艺，伴着主人踏上旅途。,126349,90d76a,assets/sculpts/h2.res,40.leg-1 40.leg1,本色样板
+希芙,2,足部,4,1,踏叶靴,日耀礼装,日出时，族人会穿着它迎接远征军。,a57725,ffd368,assets/sculpts/h2.res,41.leg-1 41.leg1,兼容沿用
+希芙,2,足部,4,2,静风靴,星夜礼装,星光落下，细小的暗纹才会显现。,245381,bcf5e0,assets/sculpts/h2.res,42.leg-1 42.leg1,兼容沿用
+希芙,2,足部,4,3,花露履,花眠圣林,百花睡去时，夜蝶替它们守林。,694599,f9c7ff,assets/sculpts/h2.res,43.leg-1 43.leg1,兼容沿用
+希芙,2,足部,4,4,苔行靴,独立单品,小鹿认得守林人的脚步。,467954,d1f78a,assets/sculpts/h2.res,44.leg-1 44.leg1,兼容沿用
+希芙,2,足部,4,5,涟漪履,独立单品,山泉流过的地方，翠羽会发光。,224f61,5af1db,assets/sculpts/h2.res,45.leg-1 45.leg1,兼容沿用
+希芙,2,背饰,5,0,叶披巾,本色,故乡的手艺，伴着主人踏上旅途。,126349,90d76a,assets/sculpts/h2.res,50.cape 50.carry,本色样板
+希芙,2,背饰,5,1,蝶翼,日耀礼装,日出时，族人会穿着它迎接远征军。,a57725,ffd368,assets/sculpts/h2.res,51.cape,兼容沿用
+希芙,2,背饰,5,2,星羽箭囊,星夜礼装,星光落下，细小的暗纹才会显现。,245381,bcf5e0,assets/sculpts/h2.res,52.cape,兼容沿用
+希芙,2,背饰,5,3,夜蝶翅,花眠圣林,百花睡去时，夜蝶替它们守林。,694599,f9c7ff,assets/sculpts/h2.res,53.cape,兼容沿用
+希芙,2,背饰,5,4,幼苗篓,独立单品,小鹿认得守林人的脚步。,467954,d1f78a,assets/sculpts/h2.res,54.cape,兼容沿用
+希芙,2,背饰,5,5,孔雀羽扇,独立单品,山泉流过的地方，翠羽会发光。,224f61,5af1db,assets/sculpts/h2.res,55.cape,兼容沿用
+烬角,3,头饰,0,0,黑曜环,本色,故乡的手艺，伴着主人踏上旅途。,721737,f86544,assets/sculpts/h3.res,00.skull,兼容沿用
+烬角,3,头饰,0,1,熔心角,日耀礼装,日出时，族人会穿着它迎接远征军。,ac2b10,ffc43c,assets/sculpts/h3.res,01.skull,兼容沿用
+烬角,3,头饰,0,2,冥焰冠,星夜礼装,星光落下，细小的暗纹才会显现。,411954,ee80ec,assets/sculpts/h3.res,02.skull,兼容沿用
+烬角,3,头饰,0,3,焰心王角,烬海君王,烬海退潮，王座从黑岩中升起。,211837,ff586d,assets/sculpts/h3.res,03.skull,兼容沿用
+烬角,3,头饰,0,4,灰角盔,独立单品,硫磺雨落下时，角尖泛起金光。,894233,ffc160,assets/sculpts/h3.res,04.skull,兼容沿用
+烬角,3,头饰,0,5,蓝焰角,独立单品,这团蓝火烧过的地方会结霜。,335067,9ab3ff,assets/sculpts/h3.res,05.skull,兼容沿用
+烬角,3,上身,1,0,烙印甲,本色,故乡的手艺，伴着主人踏上旅途。,721737,f86544,assets/sculpts/h3.res,10.torso,兼容沿用
+烬角,3,上身,1,1,炎狱甲,日耀礼装,日出时，族人会穿着它迎接远征军。,ac2b10,ffc43c,assets/sculpts/h3.res,11.torso,兼容沿用
+烬角,3,上身,1,2,暗血甲,星夜礼装,星光落下，细小的暗纹才会显现。,411954,ee80ec,assets/sculpts/h3.res,12.torso,兼容沿用
+烬角,3,上身,1,3,炭心甲,烬海君王,烬海退潮，王座从黑岩中升起。,211837,ff586d,assets/sculpts/h3.res,13.torso,兼容沿用
+烬角,3,上身,1,4,熔炉战皮,独立单品,硫磺雨落下时，角尖泛起金光。,894233,ffc160,assets/sculpts/h3.res,14.torso,兼容沿用
+烬角,3,上身,1,5,冷焰铠,独立单品,这团蓝火烧过的地方会结霜。,335067,9ab3ff,assets/sculpts/h3.res,15.torso,兼容沿用
+烬角,3,肩甲,2,0,魔岩肩,本色,故乡的手艺，伴着主人踏上旅途。,721737,f86544,assets/sculpts/h3.res,20.torso,兼容沿用
+烬角,3,肩甲,2,1,骨刺肩,日耀礼装,日出时，族人会穿着它迎接远征军。,ac2b10,ffc43c,assets/sculpts/h3.res,21.torso,兼容沿用
+烬角,3,肩甲,2,2,咒火肩,星夜礼装,星光落下，细小的暗纹才会显现。,411954,ee80ec,assets/sculpts/h3.res,22.torso,兼容沿用
+烬角,3,肩甲,2,3,血晶肩,烬海君王,烬海退潮，王座从黑岩中升起。,211837,ff586d,assets/sculpts/h3.res,23.torso,兼容沿用
+烬角,3,肩甲,2,4,骨片肩,独立单品,硫磺雨落下时，角尖泛起金光。,894233,ffc160,assets/sculpts/h3.res,24.torso,兼容沿用
+烬角,3,肩甲,2,5,寒刃肩,独立单品,这团蓝火烧过的地方会结霜。,335067,9ab3ff,assets/sculpts/h3.res,25.torso,兼容沿用
+烬角,3,下身,3,0,灰烬裙,本色,故乡的手艺，伴着主人踏上旅途。,721737,f86544,assets/sculpts/h3.res,30.skirt,兼容沿用
+烬角,3,下身,3,1,火纹裙,日耀礼装,日出时，族人会穿着它迎接远征军。,ac2b10,ffc43c,assets/sculpts/h3.res,31.skirt,兼容沿用
+烬角,3,下身,3,2,熔岩裙,星夜礼装,星光落下，细小的暗纹才会显现。,411954,ee80ec,assets/sculpts/h3.res,32.skirt,兼容沿用
+烬角,3,下身,3,3,裂岩裙,烬海君王,烬海退潮，王座从黑岩中升起。,211837,ff586d,assets/sculpts/h3.res,33.skirt,兼容沿用
+烬角,3,下身,3,4,铜链裙,独立单品,硫磺雨落下时，角尖泛起金光。,894233,ffc160,assets/sculpts/h3.res,34.skirt,兼容沿用
+烬角,3,下身,3,5,磷火裙,独立单品,这团蓝火烧过的地方会结霜。,335067,9ab3ff,assets/sculpts/h3.res,35.skirt,兼容沿用
+烬角,3,足部,4,0,炭火足,本色,故乡的手艺，伴着主人踏上旅途。,721737,f86544,assets/sculpts/h3.res,40.leg-1 40.leg1,兼容沿用
+烬角,3,足部,4,1,裂地蹄,日耀礼装,日出时，族人会穿着它迎接远征军。,ac2b10,ffc43c,assets/sculpts/h3.res,41.leg-1 41.leg1,兼容沿用
+烬角,3,足部,4,2,幽炎蹄,星夜礼装,星光落下，细小的暗纹才会显现。,411954,ee80ec,assets/sculpts/h3.res,42.leg-1 42.leg1,兼容沿用
+烬角,3,足部,4,3,焦土蹄,烬海君王,烬海退潮，王座从黑岩中升起。,211837,ff586d,assets/sculpts/h3.res,43.leg-1 43.leg1,兼容沿用
+烬角,3,足部,4,4,金环蹄,独立单品,硫磺雨落下时，角尖泛起金光。,894233,ffc160,assets/sculpts/h3.res,44.leg-1 44.leg1,兼容沿用
+烬角,3,足部,4,5,霜焰蹄,独立单品,这团蓝火烧过的地方会结霜。,335067,9ab3ff,assets/sculpts/h3.res,45.leg-1 45.leg1,兼容沿用
+烬角,3,背饰,5,0,夜翅,本色,故乡的手艺，伴着主人踏上旅途。,721737,f86544,assets/sculpts/h3.res,50.cape,兼容沿用
+烬角,3,背饰,5,1,熔岩翼,日耀礼装,日出时，族人会穿着它迎接远征军。,ac2b10,ffc43c,assets/sculpts/h3.res,51.cape,兼容沿用
+烬角,3,背饰,5,2,冥焰翼,星夜礼装,星光落下，细小的暗纹才会显现。,411954,ee80ec,assets/sculpts/h3.res,52.cape,兼容沿用
+烬角,3,背饰,5,3,炼狱翼,烬海君王,烬海退潮，王座从黑岩中升起。,211837,ff586d,assets/sculpts/h3.res,53.cape,兼容沿用
+烬角,3,背饰,5,4,硫磺罐,独立单品,硫磺雨落下时，角尖泛起金光。,894233,ffc160,assets/sculpts/h3.res,54.cape,兼容沿用
+烬角,3,背饰,5,5,苍炎骨翼,独立单品,这团蓝火烧过的地方会结霜。,335067,9ab3ff,assets/sculpts/h3.res,55.cape,兼容沿用
+格隆,4,头饰,0,0,猎骨箍,本色,故乡的手艺，伴着主人踏上旅途。,775133,e2c28b,assets/sculpts/h4.res,00.skull,兼容沿用
+格隆,4,头饰,0,1,獠牙冠,日耀礼装,日出时，族人会穿着它迎接远征军。,a53f1f,ffcf66,assets/sculpts/h4.res,01.skull,兼容沿用
+格隆,4,头饰,0,2,祭司羽,星夜礼装,星光落下，细小的暗纹才会显现。,434361,a4d6da,assets/sculpts/h4.res,02.skull,兼容沿用
+格隆,4,头饰,0,3,战誓骨冠,断桥战誓,桥断了，鼓声仍带着全族归来。,592139,ffdf8b,assets/sculpts/h4.res,03.skull,兼容沿用
+格隆,4,头饰,0,4,猎鹰羽,独立单品,猎鹰在营地上空盘旋了三圈。,8a5736,f0bf7b,assets/sculpts/h4.res,04.skull,兼容沿用
+格隆,4,头饰,0,5,荒原骨面,独立单品,荒原的狼只跟随守信的人。,343a47,bcff95,assets/sculpts/h4.res,05.skull,兼容沿用
+格隆,4,上身,1,0,兽皮甲,本色,故乡的手艺，伴着主人踏上旅途。,775133,e2c28b,assets/sculpts/h4.res,10.torso,兼容沿用
+格隆,4,上身,1,1,战鼓甲,日耀礼装,日出时，族人会穿着它迎接远征军。,a53f1f,ffcf66,assets/sculpts/h4.res,11.torso,兼容沿用
+格隆,4,上身,1,2,夜兽甲,星夜礼装,星光落下，细小的暗纹才会显现。,434361,a4d6da,assets/sculpts/h4.res,12.torso,兼容沿用
+格隆,4,上身,1,3,赤鼓战甲,断桥战誓,桥断了，鼓声仍带着全族归来。,592139,ffdf8b,assets/sculpts/h4.res,13.torso,兼容沿用
+格隆,4,上身,1,4,棕熊皮衣,独立单品,猎鹰在营地上空盘旋了三圈。,8a5736,f0bf7b,assets/sculpts/h4.res,14.torso,兼容沿用
+格隆,4,上身,1,5,夜狼战甲,独立单品,荒原的狼只跟随守信的人。,343a47,bcff95,assets/sculpts/h4.res,15.torso,兼容沿用
+格隆,4,肩甲,2,0,兽骨肩,本色,故乡的手艺，伴着主人踏上旅途。,775133,e2c28b,assets/sculpts/h4.res,20.torso,兼容沿用
+格隆,4,肩甲,2,1,狼牙肩,日耀礼装,日出时，族人会穿着它迎接远征军。,a53f1f,ffcf66,assets/sculpts/h4.res,21.torso,兼容沿用
+格隆,4,肩甲,2,2,战纹肩,星夜礼装,星光落下，细小的暗纹才会显现。,434361,a4d6da,assets/sculpts/h4.res,22.torso,兼容沿用
+格隆,4,肩甲,2,3,獠牙肩,断桥战誓,桥断了，鼓声仍带着全族归来。,592139,ffdf8b,assets/sculpts/h4.res,23.torso,兼容沿用
+格隆,4,肩甲,2,4,毛皮肩,独立单品,猎鹰在营地上空盘旋了三圈。,8a5736,f0bf7b,assets/sculpts/h4.res,24.torso,兼容沿用
+格隆,4,肩甲,2,5,狼牙刺肩,独立单品,荒原的狼只跟随守信的人。,343a47,bcff95,assets/sculpts/h4.res,25.torso,兼容沿用
+格隆,4,下身,3,0,兽皮裙,本色,故乡的手艺，伴着主人踏上旅途。,775133,e2c28b,assets/sculpts/h4.res,30.skirt,兼容沿用
+格隆,4,下身,3,1,铜片裙,日耀礼装,日出时，族人会穿着它迎接远征军。,a53f1f,ffcf66,assets/sculpts/h4.res,31.skirt,兼容沿用
+格隆,4,下身,3,2,祭典裙,星夜礼装,星光落下，细小的暗纹才会显现。,434361,a4d6da,assets/sculpts/h4.res,32.skirt,兼容沿用
+格隆,4,下身,3,3,血誓束裙,断桥战誓,桥断了，鼓声仍带着全族归来。,592139,ffdf8b,assets/sculpts/h4.res,33.skirt,兼容沿用
+格隆,4,下身,3,4,生皮裤,独立单品,猎鹰在营地上空盘旋了三圈。,8a5736,f0bf7b,assets/sculpts/h4.res,34.skirt,兼容沿用
+格隆,4,下身,3,5,荒狼裙,独立单品,荒原的狼只跟随守信的人。,343a47,bcff95,assets/sculpts/h4.res,35.skirt,兼容沿用
+格隆,4,足部,4,0,行军靴,本色,故乡的手艺，伴着主人踏上旅途。,775133,e2c28b,assets/sculpts/h4.res,40.leg-1 40.leg1,兼容沿用
+格隆,4,足部,4,1,重踏靴,日耀礼装,日出时，族人会穿着它迎接远征军。,a53f1f,ffcf66,assets/sculpts/h4.res,41.leg-1 41.leg1,兼容沿用
+格隆,4,足部,4,2,狼爪靴,星夜礼装,星光落下，细小的暗纹才会显现。,434361,a4d6da,assets/sculpts/h4.res,42.leg-1 42.leg1,兼容沿用
+格隆,4,足部,4,3,踏阵靴,断桥战誓,桥断了，鼓声仍带着全族归来。,592139,ffdf8b,assets/sculpts/h4.res,43.leg-1 43.leg1,兼容沿用
+格隆,4,足部,4,4,猎人靴,独立单品,猎鹰在营地上空盘旋了三圈。,8a5736,f0bf7b,assets/sculpts/h4.res,44.leg-1 44.leg1,兼容沿用
+格隆,4,足部,4,5,疾狼爪,独立单品,荒原的狼只跟随守信的人。,343a47,bcff95,assets/sculpts/h4.res,45.leg-1 45.leg1,兼容沿用
+格隆,4,背饰,5,0,战皮,本色,故乡的手艺，伴着主人踏上旅途。,775133,e2c28b,assets/sculpts/h4.res,50.cape,兼容沿用
+格隆,4,背饰,5,1,背鼓,日耀礼装,日出时，族人会穿着它迎接远征军。,a53f1f,ffcf66,assets/sculpts/h4.res,51.cape,兼容沿用
+格隆,4,背饰,5,2,先祖图腾,星夜礼装,星光落下，细小的暗纹才会显现。,434361,a4d6da,assets/sculpts/h4.res,52.cape,兼容沿用
+格隆,4,背饰,5,3,震天鼓,断桥战誓,桥断了，鼓声仍带着全族归来。,592139,ffdf8b,assets/sculpts/h4.res,53.cape,兼容沿用
+格隆,4,背饰,5,4,长矛架,独立单品,猎鹰在营地上空盘旋了三圈。,8a5736,f0bf7b,assets/sculpts/h4.res,54.cape,兼容沿用
+格隆,4,背饰,5,5,狼魂骨旗,独立单品,荒原的狼只跟随守信的人。,343a47,bcff95,assets/sculpts/h4.res,55.cape,兼容沿用
+铃,5,头饰,0,0,樱簪,本色,故乡的手艺，伴着主人踏上旅途。,08858a,f7c3cd,assets/sculpts/h5.res,00.skull,本色样板
+铃,5,头饰,0,1,赤结,日耀礼装,日出时，族人会穿着它迎接远征军。,b93044,ffda71,assets/sculpts/h5.res,01.skull,兼容沿用
+铃,5,头饰,0,2,月铃,星夜礼装,星光落下，细小的暗纹才会显现。,493786,a0f2ff,assets/sculpts/h5.res,02.skull,兼容沿用
+铃,5,头饰,0,3,花灯钗,百灯夜祭,第一百盏灯，留给迷路的旅人。,ca4b65,fff1a6,assets/sculpts/h5.res,03.skull,兼容沿用
+铃,5,头饰,0,4,潮音簪,独立单品,雨停时，伞下多了一条小尾巴。,265776,91fafa,assets/sculpts/h5.res,04.skull,兼容沿用
+铃,5,头饰,0,5,幻月梳,独立单品,月光照着九道奔向故乡的影子。,572d74,ffb7ef,assets/sculpts/h5.res,05.skull,兼容沿用
+铃,5,上身,1,0,青羽织,本色,故乡的手艺，伴着主人踏上旅途。,08858a,f7c3cd,assets/sculpts/h5.res,10.torso,本色样板
+铃,5,上身,1,1,红羽织,日耀礼装,日出时，族人会穿着它迎接远征军。,b93044,ffda71,assets/sculpts/h5.res,11.torso,兼容沿用
+铃,5,上身,1,2,夜羽织,星夜礼装,星光落下，细小的暗纹才会显现。,493786,a0f2ff,assets/sculpts/h5.res,12.torso,兼容沿用
+铃,5,上身,1,3,朱灯小袖,百灯夜祭,第一百盏灯，留给迷路的旅人。,ca4b65,fff1a6,assets/sculpts/h5.res,13.torso,兼容沿用
+铃,5,上身,1,4,雨燕羽织,独立单品,雨停时，伞下多了一条小尾巴。,265776,91fafa,assets/sculpts/h5.res,14.torso,兼容沿用
+铃,5,上身,1,5,梦蝶衣,独立单品,月光照着九道奔向故乡的影子。,572d74,ffb7ef,assets/sculpts/h5.res,15.torso,兼容沿用
+铃,5,肩甲,2,0,云袖,本色,故乡的手艺，伴着主人踏上旅途。,08858a,f7c3cd,assets/sculpts/h5.res,20.pauldron-1 20.pauldron1,本色样板
+铃,5,肩甲,2,1,狐火袖,日耀礼装,日出时，族人会穿着它迎接远征军。,b93044,ffda71,assets/sculpts/h5.res,21.torso,兼容沿用
+铃,5,肩甲,2,2,月绒袖,星夜礼装,星光落下，细小的暗纹才会显现。,493786,a0f2ff,assets/sculpts/h5.res,22.torso,兼容沿用
+铃,5,肩甲,2,3,蝶结袖,百灯夜祭,第一百盏灯，留给迷路的旅人。,ca4b65,fff1a6,assets/sculpts/h5.res,23.torso,兼容沿用
+铃,5,肩甲,2,4,青纱袖,独立单品,雨停时，伞下多了一条小尾巴。,265776,91fafa,assets/sculpts/h5.res,24.torso,兼容沿用
+铃,5,肩甲,2,5,灵蝶袖,独立单品,月光照着九道奔向故乡的影子。,572d74,ffb7ef,assets/sculpts/h5.res,25.torso,兼容沿用
+铃,5,下身,3,0,束腿裤,本色,故乡的手艺，伴着主人踏上旅途。,08858a,f7c3cd,assets/sculpts/h5.res,30.skirt,本色样板
+铃,5,下身,3,1,绯袴,日耀礼装,日出时，族人会穿着它迎接远征军。,b93044,ffda71,assets/sculpts/h5.res,31.skirt,兼容沿用
+铃,5,下身,3,2,流云袴,星夜礼装,星光落下，细小的暗纹才会显现。,493786,a0f2ff,assets/sculpts/h5.res,32.skirt,兼容沿用
+铃,5,下身,3,3,祭典袴,百灯夜祭,第一百盏灯，留给迷路的旅人。,ca4b65,fff1a6,assets/sculpts/h5.res,33.skirt,兼容沿用
+铃,5,下身,3,4,靛蓝袴,独立单品,雨停时，伞下多了一条小尾巴。,265776,91fafa,assets/sculpts/h5.res,34.skirt,兼容沿用
+铃,5,下身,3,5,紫霞裙,独立单品,月光照着九道奔向故乡的影子。,572d74,ffb7ef,assets/sculpts/h5.res,35.skirt,兼容沿用
+铃,5,足部,4,0,白足袋,本色,故乡的手艺，伴着主人踏上旅途。,08858a,f7c3cd,assets/sculpts/h5.res,40.leg-1 40.leg1,本色样板
+铃,5,足部,4,1,赤木屐,日耀礼装,日出时，族人会穿着它迎接远征军。,b93044,ffda71,assets/sculpts/h5.res,41.leg-1 41.leg1,兼容沿用
+铃,5,足部,4,2,踏影履,星夜礼装,星光落下，细小的暗纹才会显现。,493786,a0f2ff,assets/sculpts/h5.res,42.leg-1 42.leg1,兼容沿用
+铃,5,足部,4,3,金铃屐,百灯夜祭,第一百盏灯，留给迷路的旅人。,ca4b65,fff1a6,assets/sculpts/h5.res,43.leg-1 43.leg1,兼容沿用
+铃,5,足部,4,4,雨行屐,独立单品,雨停时，伞下多了一条小尾巴。,265776,91fafa,assets/sculpts/h5.res,44.leg-1 44.leg1,兼容沿用
+铃,5,足部,4,5,踏梦履,独立单品,月光照着九道奔向故乡的影子。,572d74,ffb7ef,assets/sculpts/h5.res,45.leg-1 45.leg1,兼容沿用
+铃,5,背饰,5,0,流苏,本色,故乡的手艺，伴着主人踏上旅途。,08858a,f7c3cd,assets/sculpts/h5.res,50.cape 50.tail,本色样板
+铃,5,背饰,5,1,结绳,日耀礼装,日出时，族人会穿着它迎接远征军。,b93044,ffda71,assets/sculpts/h5.res,51.cape 51.tail,兼容沿用
+铃,5,背饰,5,2,镜月轮,星夜礼装,星光落下，细小的暗纹才会显现。,493786,a0f2ff,assets/sculpts/h5.res,52.cape 52.tail,兼容沿用
+铃,5,背饰,5,3,浮灯轮,百灯夜祭,第一百盏灯，留给迷路的旅人。,ca4b65,fff1a6,assets/sculpts/h5.res,53.cape 53.tail,兼容沿用
+铃,5,背饰,5,4,纸伞,独立单品,雨停时，伞下多了一条小尾巴。,265776,91fafa,assets/sculpts/h5.res,54.cape 54.tail,兼容沿用
+铃,5,背饰,5,5,九尾流光,独立单品,月光照着九道奔向故乡的影子。,572d74,ffb7ef,assets/sculpts/h5.res,55.cape 55.tail,兼容沿用
+霜翼,6,头饰,0,0,冰角环,本色,故乡的手艺，伴着主人踏上旅途。,426ec3,92eaff,assets/sculpts/h6.res,00.skull,兼容沿用
+霜翼,6,头饰,0,1,日珊冠,日耀礼装,日出时，族人会穿着它迎接远征军。,b04b27,ffe0a2,assets/sculpts/h6.res,01.skull,兼容沿用
+霜翼,6,头饰,0,2,冰棱冠,星夜礼装,星光落下，细小的暗纹才会显现。,295494,85ffdc,assets/sculpts/h6.res,02.skull,兼容沿用
+霜翼,6,头饰,0,3,潮汐龙冠,潮汐龙卫,龙卫一片片拾起海底的古鳞。,235477,a0fbff,assets/sculpts/h6.res,03.skull,兼容沿用
+霜翼,6,头饰,0,4,雪脊角,独立单品,失航百年的船，升起了白帆。,487a9d,f5fffd,assets/sculpts/h6.res,04.skull,兼容沿用
+霜翼,6,头饰,0,5,幻晶冠,独立单品,暮色折进冰晶，照亮回港的航道。,474181,f8b6ff,assets/sculpts/h6.res,05.skull,兼容沿用
+霜翼,6,上身,1,0,冰鳞甲,本色,故乡的手艺，伴着主人踏上旅途。,426ec3,92eaff,assets/sculpts/h6.res,10.torso,兼容沿用
+霜翼,6,上身,1,1,熔鳞甲,日耀礼装,日出时，族人会穿着它迎接远征军。,b04b27,ffe0a2,assets/sculpts/h6.res,11.torso,兼容沿用
+霜翼,6,上身,1,2,极光甲,星夜礼装,星光落下，细小的暗纹才会显现。,295494,85ffdc,assets/sculpts/h6.res,12.torso,兼容沿用
+霜翼,6,上身,1,3,渊海鳞甲,潮汐龙卫,龙卫一片片拾起海底的古鳞。,235477,a0fbff,assets/sculpts/h6.res,13.torso,兼容沿用
+霜翼,6,上身,1,4,风雪胸甲,独立单品,失航百年的船，升起了白帆。,487a9d,f5fffd,assets/sculpts/h6.res,14.torso,兼容沿用
+霜翼,6,上身,1,5,暮色晶甲,独立单品,暮色折进冰晶，照亮回港的航道。,474181,f8b6ff,assets/sculpts/h6.res,15.torso,兼容沿用
+霜翼,6,肩甲,2,0,霜甲肩,本色,故乡的手艺，伴着主人踏上旅途。,426ec3,92eaff,assets/sculpts/h6.res,20.torso,兼容沿用
+霜翼,6,肩甲,2,1,龙脊肩,日耀礼装,日出时，族人会穿着它迎接远征军。,b04b27,ffe0a2,assets/sculpts/h6.res,21.torso,兼容沿用
+霜翼,6,肩甲,2,2,冰棱肩,星夜礼装,星光落下，细小的暗纹才会显现。,295494,85ffdc,assets/sculpts/h6.res,22.torso,兼容沿用
+霜翼,6,肩甲,2,3,层叠龙鳞肩,潮汐龙卫,龙卫一片片拾起海底的古鳞。,235477,a0fbff,assets/sculpts/h6.res,23.torso,兼容沿用
+霜翼,6,肩甲,2,4,冰帆肩,独立单品,失航百年的船，升起了白帆。,487a9d,f5fffd,assets/sculpts/h6.res,24.torso,兼容沿用
+霜翼,6,肩甲,2,5,虹晶肩,独立单品,暮色折进冰晶，照亮回港的航道。,474181,f8b6ff,assets/sculpts/h6.res,25.torso,兼容沿用
+霜翼,6,下身,3,0,鳞片裙,本色,故乡的手艺，伴着主人踏上旅途。,426ec3,92eaff,assets/sculpts/h6.res,30.skirt,兼容沿用
+霜翼,6,下身,3,1,金鳞裙,日耀礼装,日出时，族人会穿着它迎接远征军。,b04b27,ffe0a2,assets/sculpts/h6.res,31.skirt,兼容沿用
+霜翼,6,下身,3,2,极冰裙,星夜礼装,星光落下，细小的暗纹才会显现。,295494,85ffdc,assets/sculpts/h6.res,32.skirt,兼容沿用
+霜翼,6,下身,3,3,海潮战裙,潮汐龙卫,龙卫一片片拾起海底的古鳞。,235477,a0fbff,assets/sculpts/h6.res,33.skirt,兼容沿用
+霜翼,6,下身,3,4,覆雪鳞裙,独立单品,失航百年的船，升起了白帆。,487a9d,f5fffd,assets/sculpts/h6.res,34.skirt,兼容沿用
+霜翼,6,下身,3,5,水晶裙,独立单品,暮色折进冰晶，照亮回港的航道。,474181,f8b6ff,assets/sculpts/h6.res,35.skirt,兼容沿用
+霜翼,6,足部,4,0,龙爪,本色,故乡的手艺，伴着主人踏上旅途。,426ec3,92eaff,assets/sculpts/h6.res,40.leg-1 40.leg1,兼容沿用
+霜翼,6,足部,4,1,赤铜胫,日耀礼装,日出时，族人会穿着它迎接远征军。,b04b27,ffe0a2,assets/sculpts/h6.res,41.leg-1 41.leg1,兼容沿用
+霜翼,6,足部,4,2,玄冰胫,星夜礼装,星光落下，细小的暗纹才会显现。,295494,85ffdc,assets/sculpts/h6.res,42.leg-1 42.leg1,兼容沿用
+霜翼,6,足部,4,3,深海龙爪,潮汐龙卫,龙卫一片片拾起海底的古鳞。,235477,a0fbff,assets/sculpts/h6.res,43.leg-1 43.leg1,兼容沿用
+霜翼,6,足部,4,4,雪原胫,独立单品,失航百年的船，升起了白帆。,487a9d,f5fffd,assets/sculpts/h6.res,44.leg-1 44.leg1,兼容沿用
+霜翼,6,足部,4,5,幻晶爪,独立单品,暮色折进冰晶，照亮回港的航道。,474181,f8b6ff,assets/sculpts/h6.res,45.leg-1 45.leg1,兼容沿用
+霜翼,6,背饰,5,0,霜翼,本色,故乡的手艺，伴着主人踏上旅途。,426ec3,92eaff,assets/sculpts/h6.res,50.cape,兼容沿用
+霜翼,6,背饰,5,1,霞翼,日耀礼装,日出时，族人会穿着它迎接远征军。,b04b27,ffe0a2,assets/sculpts/h6.res,51.cape,兼容沿用
+霜翼,6,背饰,5,2,极光翼,星夜礼装,星光落下，细小的暗纹才会显现。,295494,85ffdc,assets/sculpts/h6.res,52.cape,兼容沿用
+霜翼,6,背饰,5,3,海渊翼,潮汐龙卫,龙卫一片片拾起海底的古鳞。,235477,a0fbff,assets/sculpts/h6.res,53.cape,兼容沿用
+霜翼,6,背饰,5,4,冰帆翼,独立单品,失航百年的船，升起了白帆。,487a9d,f5fffd,assets/sculpts/h6.res,54.cape,兼容沿用
+霜翼,6,背饰,5,5,折光翼,独立单品,暮色折进冰晶，照亮回港的航道。,474181,f8b6ff,assets/sculpts/h6.res,55.cape,兼容沿用
+夜纱,7,头饰,0,0,渡魂巾,本色,故乡的手艺，伴着主人踏上旅途。,7733ae,dca2ff,assets/sculpts/h7.res,00.skull,兼容沿用
+夜纱,7,头饰,0,1,灯冠,日耀礼装,日出时，族人会穿着它迎接远征军。,934848,ffcf72,assets/sculpts/h7.res,01.skull,兼容沿用
+夜纱,7,头饰,0,2,夜纱冠,星夜礼装,星光落下，细小的暗纹才会显现。,3f297f,80f7ff,assets/sculpts/h7.res,02.skull,兼容沿用
+夜纱,7,头饰,0,3,引渡冕,冥河引渡,灯轮每转一圈，就有一个人靠岸。,2a475d,78ffde,assets/sculpts/h7.res,03.skull,兼容沿用
+夜纱,7,头饰,0,4,旧灯纱,独立单品,旧灯照见了石碑上磨去的名字。,796459,ffdf9e,assets/sculpts/h7.res,04.skull,兼容沿用
+夜纱,7,头饰,0,5,空梦冠,独立单品,有些星光是故人寄来的梦。,481a64,f499ff,assets/sculpts/h7.res,05.skull,兼容沿用
+夜纱,7,上身,1,0,祭衣,本色,故乡的手艺，伴着主人踏上旅途。,7733ae,dca2ff,assets/sculpts/h7.res,10.torso,兼容沿用
+夜纱,7,上身,1,1,烛火衣,日耀礼装,日出时，族人会穿着它迎接远征军。,934848,ffcf72,assets/sculpts/h7.res,11.torso,兼容沿用
+夜纱,7,上身,1,2,星蚀衣,星夜礼装,星光落下，细小的暗纹才会显现。,3f297f,80f7ff,assets/sculpts/h7.res,12.torso,兼容沿用
+夜纱,7,上身,1,3,渡魂法衣,冥河引渡,灯轮每转一圈，就有一个人靠岸。,2a475d,78ffde,assets/sculpts/h7.res,13.torso,兼容沿用
+夜纱,7,上身,1,4,守墓衣,独立单品,旧灯照见了石碑上磨去的名字。,796459,ffdf9e,assets/sculpts/h7.res,14.torso,兼容沿用
+夜纱,7,上身,1,5,深渊长袍,独立单品,有些星光是故人寄来的梦。,481a64,f499ff,assets/sculpts/h7.res,15.torso,兼容沿用
+夜纱,7,肩甲,2,0,烟缕,本色,故乡的手艺，伴着主人踏上旅途。,7733ae,dca2ff,assets/sculpts/h7.res,20.torso,兼容沿用
+夜纱,7,肩甲,2,1,引魂肩,日耀礼装,日出时，族人会穿着它迎接远征军。,934848,ffcf72,assets/sculpts/h7.res,21.torso,兼容沿用
+夜纱,7,肩甲,2,2,月蚀肩,星夜礼装,星光落下，细小的暗纹才会显现。,3f297f,80f7ff,assets/sculpts/h7.res,22.torso,兼容沿用
+夜纱,7,肩甲,2,3,幽潮肩,冥河引渡,灯轮每转一圈，就有一个人靠岸。,2a475d,78ffde,assets/sculpts/h7.res,23.torso,兼容沿用
+夜纱,7,肩甲,2,4,纸钱肩,独立单品,旧灯照见了石碑上磨去的名字。,796459,ffdf9e,assets/sculpts/h7.res,24.torso,兼容沿用
+夜纱,7,肩甲,2,5,星尘肩,独立单品,有些星光是故人寄来的梦。,481a64,f499ff,assets/sculpts/h7.res,25.torso,兼容沿用
+夜纱,7,下身,3,0,雾裾,本色,故乡的手艺，伴着主人踏上旅途。,7733ae,dca2ff,assets/sculpts/h7.res,30.skirt,兼容沿用
+夜纱,7,下身,3,1,流火裾,日耀礼装,日出时，族人会穿着它迎接远征军。,934848,ffcf72,assets/sculpts/h7.res,31.skirt,兼容沿用
+夜纱,7,下身,3,2,冥河裾,星夜礼装,星光落下，细小的暗纹才会显现。,3f297f,80f7ff,assets/sculpts/h7.res,32.skirt,兼容沿用
+夜纱,7,下身,3,3,碧波裾,冥河引渡,灯轮每转一圈，就有一个人靠岸。,2a475d,78ffde,assets/sculpts/h7.res,33.skirt,兼容沿用
+夜纱,7,下身,3,4,残帛裾,独立单品,旧灯照见了石碑上磨去的名字。,796459,ffdf9e,assets/sculpts/h7.res,34.skirt,兼容沿用
+夜纱,7,下身,3,5,夜幕裾,独立单品,有些星光是故人寄来的梦。,481a64,f499ff,assets/sculpts/h7.res,35.skirt,兼容沿用
+夜纱,7,足部,4,0,魂火,本色,故乡的手艺，伴着主人踏上旅途。,7733ae,dca2ff,assets/sculpts/h7.res,40.wisps,兼容沿用
+夜纱,7,足部,4,1,烛影,日耀礼装,日出时，族人会穿着它迎接远征军。,934848,ffcf72,assets/sculpts/h7.res,41.wisps,兼容沿用
+夜纱,7,足部,4,2,萤群,星夜礼装,星光落下，细小的暗纹才会显现。,3f297f,80f7ff,assets/sculpts/h7.res,42.wisps,兼容沿用
+夜纱,7,足部,4,3,引魂焰,冥河引渡,灯轮每转一圈，就有一个人靠岸。,2a475d,78ffde,assets/sculpts/h7.res,43.wisps,兼容沿用
+夜纱,7,足部,4,4,残烛,独立单品,旧灯照见了石碑上磨去的名字。,796459,ffdf9e,assets/sculpts/h7.res,44.wisps,兼容沿用
+夜纱,7,足部,4,5,梦火,独立单品,有些星光是故人寄来的梦。,481a64,f499ff,assets/sculpts/h7.res,45.wisps,兼容沿用
+夜纱,7,背饰,5,0,轻纱,本色,故乡的手艺，伴着主人踏上旅途。,7733ae,dca2ff,assets/sculpts/h7.res,50.cape,兼容沿用
+夜纱,7,背饰,5,1,引魂灯,日耀礼装,日出时，族人会穿着它迎接远征军。,934848,ffcf72,assets/sculpts/h7.res,51.cape,兼容沿用
+夜纱,7,背饰,5,2,回响环,星夜礼装,星光落下，细小的暗纹才会显现。,3f297f,80f7ff,assets/sculpts/h7.res,52.cape,兼容沿用
+夜纱,7,背饰,5,3,归魂灯轮,冥河引渡,灯轮每转一圈，就有一个人靠岸。,2a475d,78ffde,assets/sculpts/h7.res,53.cape,兼容沿用
+夜纱,7,背饰,5,4,旧提灯,独立单品,旧灯照见了石碑上磨去的名字。,796459,ffdf9e,assets/sculpts/h7.res,54.cape,兼容沿用
+夜纱,7,背饰,5,5,虚空星环,独立单品,有些星光是故人寄来的梦。,481a64,f499ff,assets/sculpts/h7.res,55.cape,兼容沿用

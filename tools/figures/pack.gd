@@ -11,13 +11,26 @@ func stream(f, type, width, count):
 
 
 func _initialize():
+	var study = ["h0","h1","h2","h5","u4","u32","weapons"]
+	var selected = "study" in OS.get_cmdline_user_args()
 	DirAccess.make_dir_recursive_absolute("res://assets/sculpts")
-	for path in DirAccess.get_files_at("res://build/sculpts"):
+	var files = DirAccess.get_files_at("res://build/sculpts")
+	if selected:
+		for id in study:
+			if id + ".bin" not in files:
+				printerr("Missing study model ", id)
+				quit(1)
+				return
+	for path in files:
 		if not path.ends_with(".bin"):
+			continue
+		if selected and path.get_basename() not in study:
 			continue
 		var f = FileAccess.open("res://build/sculpts/" + path, FileAccess.READ)
 		var meta = JSON.parse_string(f.get_line())
 		var library = MeshLibrary.new()
+		var field = MeshLibrary.new()
+		field.resource_scene_unique_id = "board"
 		for item in meta:
 			var count = int(item[1])
 			var arrays = []
@@ -38,10 +51,16 @@ func _initialize():
 				shape[Mesh.ARRAY_NORMAL] = stream(f, TYPE_PACKED_VECTOR3_ARRAY, 3, count)
 				shapes.append(shape)
 			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, shapes)
-			var i = library.get_last_unused_item_id()
-			library.create_item(i)
-			library.set_item_name(i, item[0])
-			library.set_item_mesh(i, mesh)
+			var board = item[0].begins_with("@")
+			var target = field if board else library
+			var i = target.get_last_unused_item_id()
+			if path.get_basename() in study:
+				mesh.resource_scene_unique_id = ("board_" if board else "part_") + str(i)
+			target.create_item(i)
+			target.set_item_name(i, item[0].trim_prefix("@"))
+			target.set_item_mesh(i, mesh)
+		if field.get_item_list().size():
+			library.set_meta("board", field)
 		assert(f.get_position() == f.get_length())
 		var result = ResourceSaver.save(library, "res://assets/sculpts/" + path.get_basename() + ".res", ResourceSaver.FLAG_COMPRESS)
 		if result != OK:
