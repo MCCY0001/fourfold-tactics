@@ -418,6 +418,8 @@ func run():
 	# different destination or consume the card. Offer the tap route.
 	finger(card, true)
 	drag(game.board_c[37])
+	hud.mouse = game.drag_position
+	expect(guide.preview(hud)==[[37,hud.mouse,null]],"invalid drag marks the finger before release")
 	finger(game.board_c[37], false)
 	expect(p.hand==[9,4,0] and p.energy==10 and game.chosen<0 and not game.dragging, "rejected drag costs nothing")
 	expect("先点手牌" in game.guide.notice and hud.card_lines(game.guide.notice,306,21).size()<=2, "offer two taps after invalid release")

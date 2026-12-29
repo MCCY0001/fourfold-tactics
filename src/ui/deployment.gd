@@ -141,10 +141,7 @@ func draw(h):
 		h.draw_set_transform(Vector2.ZERO)
 		if ok and m.dragging:
 			h.ThemeKit.tick(h,p+Vector2(r*.78,-r*.7),12.,ink)
-		if not ok:
-			for sign0 in [-1, 1]:
-				var v = Vector2(10, sign0 * 10)
-				h.draw_line(p - v, p + v, ink, 4., true)
+		# ActionIndicator marks an invalid drop above the finger. Keep just the landing ring here.
 	SpellFX.draw(h,ghost,cell)
 	if not m.animals:
 		pulses.clear()

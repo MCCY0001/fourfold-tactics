@@ -27,6 +27,8 @@ var last_pointer = CLOSED
 var showing = false
 var supplement = false
 var revision = -1
+var free_revision = -1
+var free_focus = -1
 var attacker = -1
 var situation = []
 var hint_started = -1.
@@ -52,6 +54,8 @@ func reset_lessons():
 	showing = false
 	supplement = false
 	revision = -1
+	free_revision = -1
+	free_focus = -1
 	attacker = -1
 	situation.clear()
 	hint_title = ""
@@ -191,15 +195,92 @@ static func reserve_crystal(g,state):
 	)
 
 
+# An ability can leave the unit at zero AP with a free action still
+# available. Point to the actor first and then to its actual HUD control.
+func introduce_free_action(m,g,state):
+	# Selecting the suggested unit must not replace step two with a
+	# different action available on the same unit.
+	if lesson in ["rewind","realm_travel"] and m.tick < lesson_end and m.focused in [-1,situation[2]]:
+		return false
+	for z in state.actors:
+		if m.focused >= 0 and m.focused != z:
+			continue
+		var u = g.units[z]
+		if "rewind" not in progress and "return" not in progress and g.can_return(u):
+			return introduce(m,"rewind","可以返回残影","返回残影",z)
+		if "realm_travel" not in progress and "travel" not in progress and g.realm.destination(g,u) >= 0:
+			var action = "月镜传送" if g.terrain == g.Realm.MIRROR else "矿轨滑行"
+			return introduce(m,"realm_travel","还能免费移动",action,z)
+	return false
+
+
+func landing_warning(m,g,u,dst,label):
+	var risk = m.hud.turn_hints.landing_risk(g,u,dst)
+	if risk == "":
+		return []
+	var effect = ""
+	match risk:
+		"陷阱":
+			var k = g.traps[dst].k
+			effect = "落地会触发"+D.CARDS[k].n
+			if k == 14:
+				effect += "，行动点归零"
+		"霜地": effect = "落地会失去 1 点行动点" if u.ap > 0 else "落点在敌方霜地上"
+		"冰面": effect = "踏冰后本次行动不能再移动"
+		"地火": effect = "行动结束时，地火会灼伤格内的棋子"
+	# The exit may also be an ordinary walk. A warning must never
+	# direct a click onto the hazard or suggest committing the move.
+	var target = m.board_c[u.z] if m.focused < 0 else null
+	return [label+" · "+risk,effect+"。可以留在原地。",target]
+
+
+func free_action_hint(m,g):
+	var z = situation[2]
+	if z not in g.units or g.units[z].s != 0 or (m.focused >= 0 and m.focused != z):
+		return []
+	var u = g.units[z]
+	var dst = u.shadow if lesson == "rewind" else g.realm.destination(g,u)
+	if dst < 0 or (lesson == "rewind" and not g.can_return(u)):
+		return []
+	var label = situation[1]
+	var warning = landing_warning(m,g,u,dst,label)
+	if not warning.is_empty():
+		return warning
+	if m.focused < 0:
+		var who = m.history.unit_label(u).name
+		return [situation[0],"点「%s」，再点「%s」。不花行动点。" % [who,label],m.board_c[z]]
+	var effect = "回到原格" if lesson == "rewind" else "沿虚线到另一端"
+	return [situation[0],"点「%s」%s，不花行动点。" % [label,effect],m.hud.buttons.get(lesson)]
+
+
+# Do not spend a one-time cue while a shifted board or a higher-priority
+# notice prevents drawing it. Targeted skill details use their own panel.
+func can_teach(m):
+	return (
+		active(m) and can_show(m)
+		and m.zoom <= 1.08 and m.pan_offset.is_zero_approx() and m.zoom_center.is_zero_approx()
+		and (notice == "" or m.tick >= until)
+	)
+
+
 func advance(m):
-	if not active(m) or not can_show(m):
+	if not can_teach(m):
 		return
 	var state = m.hud.turn_hints
 	var g = m.player_view()
 	state.update(g)
-	if m.chosen >= 0 or m.focused >= 0 or m.casting != "" or not g.steps.is_empty():
+	if m.chosen >= 0 or m.casting != "" or not g.steps.is_empty():
 		return
-	if revision == state.revision: return
+	if supplement and (free_revision != state.revision or free_focus != m.focused):
+		if not first_hit.is_empty() and m.tick < first_hit_until:
+			return
+		free_revision = state.revision
+		free_focus = m.focused
+		if introduce_free_action(m,g,state):
+			revision = state.revision
+			return
+	if m.focused >= 0 or revision == state.revision:
+		return
 	revision = state.revision
 	attacker = -1
 	if "hit" not in progress:
@@ -429,11 +510,19 @@ func unit_choice(m,g,state):
 		return ["点蓝格移动",text,m.board_c[next]]
 	if u.z not in state.actors:
 		return resting_unit(m,g,state,u)
-	if g.realm.destination(g,u) >= 0 and m.focus_path.is_empty() and m.marks.is_empty():
-		var action = "月镜传送" if g.terrain==g.Realm.MIRROR else "矿轨滑行"
-		return ["还能免费移动","点左下角的「"+action+"」，沿虚线到达另一端。",null]
-	if g.can_return(u) and m.focus_path.is_empty() and m.marks.is_empty():
-		return ["可以返回残影","点左下角的「返回残影」。回到原格不花行动点。",null]
+	if m.focus_path.is_empty() and m.marks.is_empty():
+		var dst = g.realm.destination(g,u)
+		if dst >= 0:
+			var action = "月镜传送" if g.terrain==g.Realm.MIRROR else "矿轨滑行"
+			var warning = landing_warning(m,g,u,dst,action)
+			if not warning.is_empty():
+				return warning
+			return ["还能免费移动","点左下角的「"+action+"」，沿虚线到达另一端。",m.hud.buttons.get("realm_travel")]
+		if g.can_return(u):
+			var warning = landing_warning(m,g,u,u.shadow,"返回残影")
+			if not warning.is_empty():
+				return warning
+			return ["可以返回残影","点左下角的「返回残影」。回到原格不花行动点。",m.hud.buttons.get("rewind")]
 	if not m.focus_path.is_empty() and "hit" not in progress and u.used == 0:
 		return ["向对方靠近","点蓝格靠近敌人。出现红框后，点敌人攻击。",null]
 	if u.used>0 and not m.focus_path.is_empty() and m.marks.is_empty():
@@ -442,7 +531,7 @@ func unit_choice(m,g,state):
 
 
 func guidance(m, g):
-	if not active(m) or not can_show(m) or m.chosen >= 0 or m.casting != "" or not g.steps.is_empty():
+	if not can_teach(m) or m.chosen >= 0 or m.casting != "" or not g.steps.is_empty():
 		return []
 	var state = m.hud.turn_hints
 	if not first_hit.is_empty() and m.tick < first_hit_until:
@@ -466,6 +555,8 @@ func guidance(m, g):
 	if lesson in ["round","forecast","terrain"] and m.tick<lesson_end and m.focused<0:
 		return situation
 	if supplement:
+		if m.tick < lesson_end and lesson in ["rewind","realm_travel"]:
+			return free_action_hint(m,g)
 		return situation if m.tick < lesson_end and m.focused<0 else []
 	var save_crystal = reserve_crystal(g,state)
 	var offer_crystal = state.actors.is_empty() and not state.after_crystal.is_empty()
@@ -542,9 +633,6 @@ func draw(h):
 		return
 	var content = guidance(m,h.g)
 	if content.is_empty():
-		return
-	# Leave every legal target accessible even with an enlarged or panned board.
-	if m.zoom > 1.08 or not m.pan_offset.is_zero_approx() or not m.zoom_center.is_zero_approx():
 		return
 	showing = true
 	lineup(h)

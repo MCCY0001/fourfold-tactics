@@ -90,6 +90,21 @@ static func skill_issue(g):
 	return "范围内没有可选敌人"
 
 
+# Travel has no base cost. A visible landing effect can still hurt the
+# traveller or consume action points. Do not infer anything from occupancy.
+static func landing_risk(g, u, z):
+	if z in g.traps and g.traps[z].s != u.s:
+		return "陷阱"
+	if u.k not in g.FLY:
+		if z in g.ice and g.ice[z].s != u.s:
+			return "霜地"
+		if g.terrain == g.Realm.ICE and z in g.realm.cells:
+			return "冰面"
+	if g.terrain == g.Realm.FIRE and z in g.realm.cells:
+		return "地火"
+	return ""
+
+
 static func is_waiting_recruit(g, u):
 	return u.k in g.DB.ARMY and u.birth == g.turn and u.ap == 0 and u.spent == 0 and u.used == 0
 

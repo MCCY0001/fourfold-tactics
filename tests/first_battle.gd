@@ -600,7 +600,13 @@ func choices():
 	m.sync()
 	key(KEY_1)
 	click(m.board_c[38])
+	m.hud.mouse = m.board_c[38]
+	check(m.hud.indicator.preview(m.hud).is_empty(), "accepted deployment is not an invalid pick")
 	click(m.board_c[39])
+	m.hud.mouse = m.board_c[39]
+	check(m.hud.indicator.preview(m.hud).is_empty(), "accepted ally is not an invalid destination")
+	m.hud.mouse = m.board_c[37]
+	check(m.hud.indicator.preview(m.hud)==[[39,m.hud.mouse,null]], "mark a genuinely blocked next square")
 	check(
 		m.anchor == 38 and m.card_picks == [39] and p.energy == 6 and commands.is_empty(),
 		"relocation not committed before destination"
@@ -733,6 +739,165 @@ func terrain_and_resources():
 	check(prior == advice(), "guide cannot infer a concealed unit")
 
 
+func free_actions():
+	board([71],2,5)
+	guide.supplement = true
+	var hero = g.heroes[0]
+	hero.ap = 0
+	key(KEY_1)
+	click(m.board_c[37])
+	m.hud.mouse = m.board_c[37]
+	check(m.hud.indicator.preview(m.hud).is_empty(),"resting over the teleport source")
+	click(m.board_c[38])
+	settle()
+	var cue = advice()
+	check(hero.z == 38 and g.can_return(hero) and hero.ap == 0, "free action after blink at zero AP")
+	check(points_to(cue,m.board_c[38]) and "返回残影" in cue[1] and "铃" in cue[1], "identify the returning actor")
+	var box = Rect2(22,813,209,50)
+	m.hud.buttons.rewind = box
+	m.select_unit(38)
+	cue = advice()
+	check(points_to(cue,box) and "不花行动点" in cue[1], "point to the actual return control")
+	g.ice[37] = {"s":1,"until":g.turn+1}
+	var icy = advice()
+	check(points_to(icy,null) and "霜地" in icy[0] and "失去" not in icy[1], "no charge below zero")
+	hero.ap = 2
+	check("失去 1" in advice()[1], "return can cost one point on enemy ice")
+	hero.ap = 0
+	g.ice.clear()
+	for terrain in [g.Realm.FIRE,g.Realm.ICE]:
+		g.terrain = terrain
+		g.realm.cells = [37]
+		var terrain_hint = advice()
+		check(points_to(terrain_hint,null) and "免费" not in terrain_hint[0], "danger over free return")
+	g.terrain = g.Realm.GROVE
+	g.realm.cells = []
+	var expires = hero.shade_end
+	hero.shade_end = -1
+	check(advice().is_empty(), "no expired return")
+	hero.shade_end = expires
+	g.spawn(4,0,37)
+	check(advice().is_empty(), "cannot return to an occupied tile")
+	m.select_unit(37)
+	check(advice().is_empty(), "no hint on a different unit")
+	g.units.erase(37)
+	m.sync()
+	m.select_unit(38)
+	check(points_to(advice(),box) and commands.size()==1, "preview does not spend the shadow")
+	click(box.get_center())
+	settle()
+	check(hero.z==37 and hero.ap==0 and p.energy==0 and commands.size()==2, "return costs no action or energy")
+	check(guide.lesson!="rewind" and not g.can_return(hero), "consumed hint clears")
+	board([75],3,5)
+	guide.supplement = true
+	key(KEY_1)
+	click(m.board_c[37])
+	click(m.board_c[38])
+	settle()
+	check(g.heroes[0].shadow == 37 and not g.can_return(g.heroes[0]) and "rewind" not in guide.progress, "a shadow alone cannot grant return")
+
+	for offscreen in ["zoom","pan","notice"]:
+		board([71],2,5)
+		guide.supplement = true
+		key(KEY_1)
+		click(m.board_c[37])
+		click(m.board_c[38])
+		if offscreen=="zoom":
+			m.zoom = 1.24
+			m.zoom_goal = 1.24
+		elif offscreen=="pan":
+			m.pan_offset = Vector3(.32,0,0)
+		else:
+			guide.tell(m,"落点无效")
+		settle()
+		check(advice().is_empty() and not guide.progress.has("rewind"), "defer while hidden "+offscreen)
+		m.tick += 5.1
+		m.zoom = 1.
+		m.zoom_goal = 1.
+		m.pan_offset = Vector3.ZERO
+		m.position_view()
+		check(points_to(advice(),m.board_c[38]) and guide.lesson_end>m.tick, "start only after recentering "+offscreen)
+
+	for theme in [g.Realm.MIRROR,g.Realm.RAIL]:
+		board([],1)
+		guide.supplement = true
+		g.terrain = theme
+		var u = g.spawn(4,0,39)
+		u.ap = 0
+		var exit = g.realm.exit_at(theme,39)
+		g.realm.cells = [39,exit]
+		m.sync()
+		cue = advice()
+		var label = "月镜传送" if theme==g.Realm.MIRROR else "矿轨滑行"
+		check(points_to(cue,m.board_c[39]) and label in cue[1], "identify free travel "+label)
+		m.hud.buttons.realm_travel = box
+		m.select_unit(39)
+		check(points_to(advice(),box), "travel button "+label)
+		u.ap = 2
+		m.select_unit(39)
+		if theme==g.Realm.RAIL:
+			check(exit in m.focus_path, "free exit is also reachable by paid walk")
+		for k in [13,14]:
+			g.traps[exit] = {"s":1,"k":k}
+			var danger = advice()
+			check(points_to(danger,null) and D.CARDS[k].n in danger[1], "show the actual trap "+label)
+			check(("归零" in danger[1])==(k==14) and "免费" not in danger[0], "only a snare removes AP")
+			m.clear_focus()
+			check(points_to(advice(),m.board_c[39]), "warn on the actor, never point to the hazardous square")
+			m.select_unit(39)
+			g.traps[exit].s = 0
+			check(points_to(advice(),box), "no warning on friendly trap")
+		g.traps.clear()
+		g.ice[exit] = {"s":1,"until":g.turn+1}
+		check(hints.landing_risk(g,u,exit)=="霜地", "ground unit on hostile frost")
+		check(hints.landing_risk(g,{"s":0,"k":g.FLY[0]},exit)=="", "flying unit ignores hostile frost")
+		g.ice.clear()
+		u.ap = 0
+		m.select_unit(39)
+		g.realm.halted[u.id] = true
+		check(advice().is_empty(), "halted movement clears cue "+label)
+		g.realm.halted.clear()
+		guide.lesson_end = m.tick
+		check(advice().is_empty(),"temporary suggestion ends "+label)
+		hints.dirty = true
+		check(advice().is_empty(),"no repeated travel lesson "+label)
+		click(box.get_center())
+		settle()
+		check(u.z==exit and u.ap==0 and g.realm.destination(g,u)<0, "actual travel "+label)
+
+
+func newly_open_rail():
+	for cancel_first in [false,true]:
+		board([],0)
+		guide.supplement = true
+		g.terrain = g.Realm.RAIL
+		g.realm.cells = [30,31,49,50]
+		var hero = g.heroes[0]
+		g.units.erase(hero.z)
+		hero.z = 31
+		hero.ap = 3
+		g.units[31] = hero
+		var soldier = g.spawn(4,0,30)
+		soldier.ap = 0
+		m.sync()
+		check(g.realm.destination(g,soldier)<0, "blocked rail")
+		advice()
+		click(m.board_c[31])
+		click(m.board_c[32])
+		settle()
+		check(m.focused==32 and g.realm.destination(g,soldier)==31 and advice().is_empty(), "acting hero retains focus")
+		if cancel_first:
+			m.cancel()
+			check(points_to(advice(),m.board_c[30]),"after clearing focus, point to the soldier")
+		var rect = Rect2(22,807,209,52)
+		m.hud.buttons.realm_travel = rect
+		click(m.board_c[30])
+		check(points_to(advice(),rect) and guide.lesson=="realm_travel", "switching actors discovers the newly open rail")
+		click(rect.get_center())
+		settle()
+		check(soldier.z==31 and soldier.ap==0 and commands.size()==2 and commands[1][0]=="travel","one voluntary free slide")
+
+
 func result_checks():
 	board([], 1, 0, C.PUZZLE)
 	var hand = p.hand.duplicate()
@@ -786,6 +951,8 @@ func run():
 	choices()
 	paused_guide()
 	terrain_and_resources()
+	free_actions()
+	newly_open_rail()
 	result_checks()
 	print("FIRST_BATTLE_OK ", count, " ERRORS ", failures)
 	if failures:

@@ -173,7 +173,18 @@ func check_player():
 	hud.mouse += Vector2(13,4)
 	check(guide.preview(hud)[0][1]==hud.mouse, "walk follows subcell position")
 	hud.mouse = m.board_c[34]
-	check(guide.preview(hud)==[[37,hud.mouse,hud.MUTED]], "invalid destination stays attached")
+	check(guide.preview(hud)==[[37,hud.mouse,null]], "invalid destination gets a cross instead of a route")
+	m.guide.last_pointer = hud.mouse
+	check(guide.preview(hud).is_empty(),"no error under a stationary previous pick")
+	m.guide.last_pointer = m.guide.CLOSED
+	g.spawn(4,0,30)
+	m.sync()
+	m.select_unit(37)
+	hud.mouse = m.board_c[30]
+	check(guide.preview(hud).is_empty(), "switching allies is a valid input")
+	m.touch.unit_drag = {"origin":37}
+	check(guide.preview(hud)==[[37,hud.mouse,null]], "cannot drag a unit onto an ally")
+	m.touch.reset()
 	g.players[0].hand = [4, m.DB.CRYSTAL]
 	g.players[0].energy = 4
 	m.pick_card(1)
@@ -181,7 +192,13 @@ func check_player():
 	m.pick_card(0)
 	hud.mouse = m.board_c[38]
 	var arrows = guide.preview(hud)
-	check(arrows.size() == 1 and arrows[0][0] == 37 and arrows[0][1] == hud.mouse, "hero to pointer")
+	check(arrows == [[37,hud.mouse,guide.TARGET]], "legal deployment keeps its target arrow")
+	hud.mouse = m.board_c[40]
+	check(guide.preview(hud)==[[37,hud.mouse,null]], "cannot deploy on top of a unit")
+	m.dragging = true
+	hud.mouse = hud.card_rect(0).get_center()
+	check(guide.preview(hud).is_empty(),"dragging outside the board is cancellation")
+	m.dragging = false
 	m.cancel()
 	check(guide.preview(hud).is_empty(), "cancel clears preview")
 	m.pick_card(0)
@@ -189,6 +206,43 @@ func check_player():
 	check(g.units.has(38) and guide.released == [[37,38,guide.TARGET]], "committed arrow follows board")
 	m.lobby()
 	check(guide.released.is_empty(), "no arrows in lobby")
+
+
+func check_aim():
+	m.profile.hero = 5
+	m.deck = 14
+	m.start(67,0)
+	m.wait = 0.
+	g.obstacles = []
+	g.players[0].energy = 2
+	g.grass = [40]
+	var foe = g.spawn(4,1,40)
+	m.sync()
+	m.prepare_skill()
+	var guide = hud.indicator
+	hud.mouse = m.board_c[41]
+	check(guide.preview(hud)==[[37,hud.mouse,null]],"skill out of range")
+	hud.mouse = m.board_c[39]
+	check(guide.preview(hud)==[[37,hud.mouse,guide.TARGET]],"legal blink")
+	hud.mouse = m.board_c[40]
+	var hidden = guide.preview(hud)
+	check(g.hidden_at(foe.z,0) and hidden==[[37,hud.mouse,null]],"unscouted clearing")
+	g.units.erase(foe.z)
+	m.sync()
+	m.prepare_skill()
+	check(guide.preview(hud)==hidden,"same marker whether occupied or not")
+	m.cancel()
+	g.steps = {38:[37,"移动"], 30:[29,"移动"]}
+	g.spawn(4,0,29)
+	m.bonus_actor = 37
+	hud.mouse = m.board_c[29]
+	check(guide.preview(hud).is_empty(),"may switch bonus actor")
+	hud.mouse = m.board_c[30]
+	check(guide.preview(hud)==[[37,hud.mouse,null]],"other actor's bonus destination")
+	hud.mouse = m.board_c[38]
+	check(guide.preview(hud)==[[37,hud.mouse,guide.MOVE]],"legal bonus destination")
+	m.deck = 0
+	m.profile.hero = 0
 
 
 func check_shift():
@@ -203,12 +257,16 @@ func check_shift():
 	m.pick_card(0)
 	hud.mouse = m.board_c[38] + Vector2(15.,-6.)
 	check(hud.indicator.preview(hud)[0].slice(0,2)==[37,hud.mouse],"continuous first aim")
-	m.play_card(38)
+	m.play_card(38,hud.mouse)
+	check(hud.indicator.preview(hud).is_empty(),"resting over the accepted drop")
+	hud.mouse = m.board_c[39]
 	check(m.aim == [39] and m.deployment.ghost != null and 38 not in g.units,"preview and eligibility")
-	check(hud.indicator.preview(hud)[0][0]==38,"aim from courier")
-	m.play_card(39)
+	check(hud.indicator.preview(hud)==[[38,hud.mouse,hud.indicator.TARGET]],"aim from courier")
+	m.play_card(39,hud.mouse)
+	check(hud.indicator.preview(hud).is_empty(),"accepted pick does not become a rejection")
+	hud.mouse = m.board_c[40]
 	check(38 not in m.aim and 40 in m.aim and ally.z==39 and p.energy==5,"select before paying")
-	check(hud.indicator.preview(hud)[0][0]==39,"aim from ally")
+	check(hud.indicator.preview(hud)==[[39,hud.mouse,hud.indicator.MOVE]],"aim from ally")
 	m.cancel()
 	check(m.aim==[39] and m.card_picks.is_empty(),"undo unit")
 	m.cancel()
@@ -267,6 +325,7 @@ func run():
 		await check_cards(fast)
 		check_units(fast)
 	check_player()
+	check_aim()
 	check_shift()
 	check_stages()
 	print("INDICATOR_OK ", checks, " ERRORS ", failures)

@@ -61,6 +61,15 @@ func action(h, kind, a, z, choice = -1):
 	return []
 
 
+# A missing tint requests a rejection mark at the cursor, never a route.
+# Touch release and a previous pick at rest are not new target attempts.
+func rejected(h, origin):
+	var m = h.m
+	if (m.handheld and m.touch.active < 0) or (not m.dragging and h.mouse.distance_to(m.guide.last_pointer) < 5.):
+		return []
+	return [[origin,h.mouse,null]]
+
+
 func preview(h):
 	var m = h.m
 	var g = m.g
@@ -68,7 +77,7 @@ func preview(h):
 	if not Rect2(0,0,1600,900).has_point(pos) or m.touch.pinching or m.dragging_view:
 		return []
 	var z = m.action_cell(pos)
-	if z<0 and not m.dragging and (m.chosen>=0 or m.casting!="" or not g.steps.is_empty()):
+	if z<0 and (m.chosen>=0 or m.casting!="" or not g.steps.is_empty()):
 		return []
 	if m.chosen >= 0:
 		if m.crystal_selected():
@@ -76,15 +85,19 @@ func preview(h):
 		var k = g.players[g.side].hand[m.chosen]
 		var hero = g.heroes[g.side].z
 		var style = [hero,TARGET] if m.anchor < 0 else secondary(k,hero,m.anchor,m.card_picks)
-		return [[style[0],pos,style[1] if z in m.aim else h.MUTED]]
+		return [[style[0],pos,style[1]]] if z in m.aim else rejected(h,style[0])
 	if m.casting == "skill":
-		return [[g.heroes[g.side].z,pos,TARGET if z in m.aim else h.MUTED]]
+		var hero = g.heroes[g.side].z
+		return [[hero,pos,TARGET]] if z in m.aim else rejected(h,hero)
 	if not g.steps.is_empty():
 		var sources = m.bonus_sources()
 		var source = sources[0] if sources.size() == 1 else m.bonus_actor
 		if source < 0 and not sources.is_empty():
 			return []
-		return [[source if source >= 0 else g.heroes[g.side].z,pos,MOVE if z in m.bonus_targets() else h.MUTED]]
+		var origin = source if source >= 0 else g.heroes[g.side].z
+		if z in m.bonus_targets():
+			return [[origin,pos,MOVE]]
+		return [] if z in sources else rejected(h,origin)
 	var button = h.button_at(pos)
 	if button == "realm_travel" and m.focused in g.units:
 		var dst = g.realm.destination(g,g.units[m.focused])
@@ -107,7 +120,10 @@ func preview(h):
 		if z in m.focus_path:
 			return [[m.focused,pos,MOVE]]
 		if not m.focus_path.is_empty() or not m.marks.is_empty():
-			return [[m.focused,pos,h.MUTED]]
+			# An ordinary tap on an ally changes selection. A drag cannot.
+			if m.touch.unit_drag.is_empty() and z in g.units and g.units[z].s == 0:
+				return []
+			return rejected(h,m.focused)
 	return []
 
 
@@ -158,6 +174,9 @@ func draw(h):
 		arrows = released
 		opacity = 1. - smoothstep(.04, FADE, m.tick - released_at)
 	for arrow in arrows:
+		if arrow[2] == null:
+			draw_rejection(h,arrow[1])
+			continue
 		var start = m.board_c[arrow[0]] if arrow[0] is int else arrow[0]
 		var end = m.board_c[arrow[1]] if arrow[1] is int else arrow[1]
 		var card = not cmd.is_empty() and cmd[0]=="card"
@@ -176,6 +195,16 @@ func draw(h):
 			var progress = 1. - m.wait / m.aim_time()
 			end = start.lerp(end,lerpf(.12,1.,smoothstep(0.,.76,progress)))
 		draw_arc_arrow(h, start, end, arrow[2], opacity,card)
+
+
+func draw_rejection(h, pos):
+	var offset = Vector2(0,-64) if h.m.touch.active >= 0 else Vector2(21,-20)
+	var at = (pos+offset).clamp(Vector2(18,18),Vector2(1582,882))
+	var ink = h.ThemeKit.DANGER
+	h.draw_circle(at,16.,h.ThemeKit.NAVY,true,-1.,true)
+	h.draw_circle(at,14.5,ink,false,2.,true)
+	for edge in [Vector2(6,6),Vector2(6,-6)]:
+		h.draw_line(at-edge,at+edge,ink,3.6,true)
 
 
 # The remaining wait also pauses when menus open. Reading and aiming

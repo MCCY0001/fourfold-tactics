@@ -828,7 +828,7 @@ func accept_picks():
 		command("card",chosen,anchor,enhanced,picks)
 
 
-func play_card(z):
+func play_card(z, drop_position = null):
 	if chosen < 0 or z not in aim or wait > 0:
 		return
 	guide.dismiss()
@@ -861,6 +861,9 @@ func play_card(z):
 	if aim.is_empty():
 		command("card",chosen,anchor,enhanced,card_picks.duplicate())
 	else:
+		# The accepted pick is often invalid for the following stage.
+		# Do not mark it as a new attempt until the pointer leaves it.
+		guide.last_pointer = hud.press_pos if drop_position == null else drop_position
 		deployment.pin(self,k,anchor,0)
 
 
@@ -2011,7 +2014,7 @@ func _input(e):
 			deployment.clear()
 			var dest = action_cell(pos)
 			if not confirm and g.side == 0 and g.winner < 0 and chosen >= 0 and dest in aim:
-				play_card(dest)
+				play_card(dest,pos)
 			else:
 				sound.fx("cancel" if dest < 0 else "refuse")
 				clear_focus()

@@ -1320,7 +1320,7 @@ func battle():
 			if exit_tile >= 0:
 				bottom -= 62
 				var label = "月镜传送" if g.terrain==g.Realm.MIRROR else "矿轨滑行"
-				ThemeKit.button(self,"realm_travel",Rect2(22,bottom,209,52),label+" · 免费",ThemeKit.Role.NORMAL,false,true,20)
+				travel_button("realm_travel",Rect2(22,bottom,209,52),label,actor,exit_tile)
 				draw_dashed_line(m.board_c[actor.z],m.board_c[exit_tile],GOLD,3.,7.)
 				draw_circle(m.board_c[exit_tile],26.,GOLD,false,3.,true)
 			var row = 0
@@ -1336,7 +1336,7 @@ func battle():
 			special_actions()
 		if m.focused in g.units and g.units[m.focused].s == 0 and g.can_return(g.units[m.focused]):
 			bottom -= 56
-			ThemeKit.button(self,"rewind",Rect2(22,bottom,209,50),"返回残影" if m.handheld else "返回残影  R",ThemeKit.Role.NORMAL,false,true,19)
+			travel_button("rewind",Rect2(22,bottom,209,50),"返回残影",actor,actor.shadow)
 		if not g.steps.is_empty() and m.chosen < 0 and m.casting == "":
 			bottom -= 60
 			ThemeKit.button(self,"skip",Rect2(22,bottom,209,54),"跳过额外行动",ThemeKit.Role.NORMAL,false,true,20)
@@ -1395,6 +1395,15 @@ func special_under_mouse():
 		if shot_rect(z).has_point(mouse):
 			return z
 	return -1
+
+
+func travel_button(id, rect, label, actor, dst):
+	var risk = turn_hints.landing_risk(g, actor, dst)
+	var caption = label+" · "+("免费" if risk == "" else risk)
+	if id == "rewind" and not m.handheld:
+		caption += "  R"
+	var role = ThemeKit.Role.NORMAL if risk == "" else ThemeKit.Role.DANGER_ACTION
+	ThemeKit.button(self,id,rect,caption,role,false,true,19)
 
 
 func special_actions():
