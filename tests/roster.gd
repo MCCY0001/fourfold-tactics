@@ -103,10 +103,27 @@ func mechanisms():
 		var obj = m.model.actor({"k": k, "s": 1})
 		var parts = obj.get_meta("parts")
 		check(obj.multimesh.instance_count > 60 and parts.size() > 0, "structure " + str(k))
+		var turret = parts.has("turret")
+		if turret:
+			# Firing sets the bearing. At rest a turret holds that direction,
+			# so testing a new one at zero bearing cannot demonstrate motion.
+			Buildings.cycle(obj, 0., 0.)
+			if gpu:
+				check(restored(obj,"turret"),"neutral turret "+str(k))
+			obj.set_meta("bearing",.47)
 		Buildings.cycle(obj, 1.1, .7)
 		if gpu:
 			check(parts.keys().any(func(key): return not restored(obj, key)), "active " + str(k))
+			if turret:
+				var facing = pose_of(obj,"turret")
+				check(not restored(obj,"turret"),"traverse "+str(k))
+				Buildings.cycle(obj, 2., 0.)
+				check(facing.is_equal_approx(pose_of(obj,"turret")),"hold bearing "+str(k))
+		if turret:
+			obj.set_meta("bearing",0.)
 		Buildings.cycle(obj, 0., 0.)
+		if gpu and turret:
+			check(restored(obj,"turret"),"reset bearing "+str(k))
 		D.collapse(obj, 1.)
 		obj.free()
 	for k in Cards.BUILDINGS.filter(func(key): return m.Model.ExpansionArt.body(key) in Buildings.MUZZLES):

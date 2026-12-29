@@ -151,8 +151,9 @@ func actor(u, on_board=false):
 		model.multimesh.visible_instance_count = 0
 		var figure = Sculpt.new()
 		figure.defer_shapes = on_board and u.k!=12
+		figure.battle_view = on_board
 		figure.name = "Figure"
-		figure.dress(u)
+		figure.dress(u, original.get("w",-1))
 		ExpansionArt.embellish_weapon(figure,original.get("w",-1))
 		model.add_child(figure)
 		model.set_meta("sculpt", figure)
@@ -667,16 +668,39 @@ func healing_spark():
 	return make_device()
 
 
-# Keep the silhouette, shader and size of the part that just left the hand.
-func thrown_prop(figure):
-	var source = figure.joints.grip.get_child(0)
-	var holder = Node3D.new()
+func released_mesh(source):
 	var part = MeshInstance3D.new()
 	part.mesh = source.mesh
-	part.material_override = source.material_override
+	# An attack reveals its owner, but the previous frame's veil may still
+	# be installed when the missile is built. It belongs only to the owner.
+	part.material_override = source.get_meta("before_veil", source.material_override)
 	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return part
+
+
+# Keep the silhouette, shader and size of the part that just left the hand.
+func thrown_prop(figure):
+	var holder = Node3D.new()
+	var part = released_mesh(figure.joints.grip.get_child(0))
 	part.basis = Basis(Vector3.RIGHT, -PI * .5) if figure.variant == 93 else Basis(Vector3.UP, PI)
 	part.scale = Vector3.ONE * figure.global_basis.x.length()
+	holder.add_child(part)
+	return holder
+
+
+# Use the very same authored load in flight as on the knots / launcher.
+# Flight tracks the tip of the arrow and the centre of the stone respectively.
+func payload(figure, rock):
+	var source = (figure.joints.stone if rock else figure.joints.ammo).get_child(0)
+	var holder = Node3D.new()
+	var part = released_mesh(source)
+	if rock:
+		# Siege flight applies the launcher scale to the holder in main.gd.
+		part.basis = Basis.IDENTITY * figure.SCALE
+		part.position = -(part.basis * Vector3(0.,264.5,-107.5))
+	else:
+		part.basis = Basis(Vector3.UP,PI*.5) * figure.global_basis.x.length()
+		part.position = -(part.basis * Vector3(114.,0.,0.))
 	holder.add_child(part)
 	return holder
 

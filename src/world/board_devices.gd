@@ -443,7 +443,7 @@ static func archery(mesh, aim, draw, released, recoil):
 	pose(mesh, "bolt", xf * ammo)
 
 
-static func release_position(mesh, angle):
+static func release_position(mesh, angle, payload = null):
 	# Sample the launch instant analytically. Shot playback can run before
 	# the corresponding swing, or skip the release frame entirely.
 	var yaw = Basis(Vector3.UP, angle)
@@ -455,6 +455,12 @@ static func release_position(mesh, angle):
 		var start = pivot.rotation.y
 		pivot.rotation.y = angle * mesh.get_meta("side_sign")
 		var pos = mesh.to_global(launch)
+		if payload and payload.get_child_count()>0 and mesh.has_meta("sculpt"):
+			var stone = payload.get_child(0)
+			var rig = mesh.get_meta("sculpt")
+			var rotation = mesh.global_basis.orthonormalized() * Basis(Vector3.BACK,THROW)
+			stone.basis = rotation * rig.AXES * rig.SCALE
+			stone.position = -(stone.basis * Vector3(0.,264.5,-107.5))
 		pivot.rotation.y = start
 		return pos
 	return mesh.to_global(TURRET + yaw * Basis(Vector3.BACK, .054) * (BOLT + Vector3(.188, 0, 0) - TURRET))
@@ -476,6 +482,13 @@ static func fire(mesh, film, elapsed):
 		var tower = around(AXLE, Basis(Vector3.BACK, arm))
 		pose(mesh, "arm", tower)
 		pose(mesh, "stone", tower * around(STONE, Basis.from_scale(Vector3.ONE * amount)))
+		if mesh.has_meta("sculpt"):
+			var cart = mesh.get_meta("sculpt")
+			if cart.joints.has("winch"):
+				cart.motion_state = &"Attack" if elapsed < film.len else &"Idle"
+				# Short ratchet on loading, rapid payout, slower rewind.
+				var angle = arm*2.8 + .24*sin(PI*after)*sin(9.*PI*after)
+				cart.pose("winch",around(Vector3(-.296,.432,0.),Basis(Vector3.BACK,angle)))
 		# A wheeled chassis turns with the beam. Never rotate a building's base.
 		var side = mesh.get_meta("side_sign")
 		mesh.get_parent().rotation.y = aim * side

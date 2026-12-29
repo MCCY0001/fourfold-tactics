@@ -2,6 +2,7 @@
 // faces, heraldry and weapons follow the card illustration for each job.
 import {X,Y,Z,O,add,mix,at,pipe,plaque,lathe,slab,loft,block,rod,piece as part,shell,diamond} from '../leon_preview/sculpt.mjs'
 import {portrait} from './portrait.mjs'
+import {guardKit} from './atelier.mjs'
 const {sin,cos,PI,abs}=Math,ss=[-1,1]
 const gilt='e0a343/g',silver='c1c5d2/m',iron='494756/m',rim='80798a/m',black='171724',strap='5d3626',ice='73ceff/c',bone='f5e4cb',red='a62322',pale='eefaff',copper='ad5d31/m'
 const navy='152957',steel='808598/m',ember='ff751d/e',sun='ffe189/e'
@@ -48,6 +49,10 @@ export function infantry(k,r,tools){
  const low=ferryman?30:grave?13:long.includes(k)?20:k===55||k===73?69:51
  body(r,k)
  arms(r,k)
+ if(k===4&&tools.study){
+  head(r,k)
+  return guardKit()
+ }
  // Separate head designs. In particular there is no face behind the two
  // midnight hoods and the masked sword dancer has hair instead of a tail.
  part('body.skull')

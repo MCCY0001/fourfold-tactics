@@ -18,6 +18,9 @@ uniform float crystallize = 0.;
 uniform vec4 fracture = vec4(0.);
 uniform vec4 spark : source_color = vec4(0.);
 varying vec3 local_point;
+// UV2.y packs 2 * material + occlusion. MSAA can sample outside
+// a triangle at a silhouette. Only occlusion varies across its face.
+varying float material_id;
 varying vec3 surface_point;
 
 mat2 spin(float a) {
@@ -30,6 +33,14 @@ void vertex(){
         // Pin the collar (including hoods and quivers) and the belt.
         float s = tail ? smoothstep(12.,218.,length(v)) : smoothstep(4.,141.,-v.y);
         vec3 bend = mix(mix(root_bend,mid_bend,s),mix(mid_bend,tip_bend,s),s)*s;
+        // The leather harness presses the cloth underneath it into the
+        // torso. Vertex alpha stores freedom of movement, not transparency.
+        bend *= COLOR.a;
+        if (anchor.w > 2.5) {
+            // Belt loop stays fixed; the two ends are free to lag the turn.
+            float end = smoothstep(2.,32.,-v.y);
+            bend = vec3(-tip_bend.x*.28,mid_bend.y*.63,tip_bend.z*.77)*end;
+        }
         float edge = clamp(v.x/120.,-1.,1.);
         float up = tail ? bend.x*.75 : bend.x + bend.z*edge*.62;
         float side = tail ? bend.y : bend.y*.69;
@@ -46,6 +57,7 @@ void vertex(){
         VERTEX = anchor.xyz + v;
     }
     local_point = VERTEX;
+    material_id = floor(UV2.y * .5);
     surface_point = (MODEL_MATRIX * vec4(VERTEX,1.)).xyz;
 }
 
@@ -72,15 +84,86 @@ void fragment(){
     float rim=max(0.,dot(n,l));
     float right=max(0.,dot(n,r));
     vec3 lit=mix(vec3(.61,.54,.62),vec3(1.24,1.16,1.10),key*.82+up*.18);
-    float m=floor(UV2.y*.5+.00001);
-    float occlusion=clamp(UV2.y-2.*m,0.,1.);
+    float finish=floor(material_id+.5);
+    float occlusion=clamp(UV2.y-2.*finish,0.,1.);
+    // Keep the baked finish separate from the shared lighting class.
+    // Leather through alloy (7–13) receive venue tint and shadows like
+    // class 0. Skin (14), portraits (5) and linework (6) keep studio light.
+    float m=(finish>=7. && finish<14.)?0.:finish;
     vec3 c=surface*lit;
     vec3 base=c;
     vec3 high=vec3(1.,.98,.86);
 
+    float dist=min(min(UV.x,UV.y),UV2.x)*64.;
+    float pixels=fwidth(dist);
+    float aa=clamp(pixels,.08,1.);
+    float border=1.0-smoothstep(.18,.49+.35*aa,dist);
+    float glint=clamp(n.y*.72-n.x*.48+.22,0.,1.);
+    // New pigments are baked into UV2 only on the six study pieces.
+    // Texture frequency is limited by the object-space footprint of a pixel.
+    vec3 footprint=fwidth(local_point);
+    float fine=1.-smoothstep(.45,2.65,max(max(footprint.x,footprint.y),footprint.z));
+    float spec=max(0.,dot(n,normalize(v+k)));
+    if(finish>=7.){
+        vec3 p=local_point;
+        vec3 dye=pow(COLOR.rgb,vec3(.45455));
+        float edge=pow(1.-abs(n.z),3.);
+        vec3 bounce=mix(vec3(.66,.61,.75),vec3(1.14,1.10,1.06),key);
+        float reflection=pow(rim,4.)*.6+pow(right,4.)*.44;
+        float detail=0.;
+        c=dye*bounce;
+        if(finish==14.){
+            // Rose bounce beneath the cheek and a softer, wider light on skin.
+            float face=dot(n,normalize(vec3(-.35,.55,.87)));
+            c=dye*mix(vec3(.85,.65,.69),vec3(1.03,.995,.981),smoothstep(-.65,.85,face));
+            c+=vec3(.078,.047,.035)*pow(spec,19.)+vec3(.17,.07,.04)*edge;
+            c*=1.-occlusion*.09;
+        }else{
+            if(finish==12. || finish==13.){
+                // Broad reflected band and a narrow bevel on steel / warm alloy.
+                high=finish==13.?vec3(1.,.78,.34):vec3(.94,.94,1.);
+                float horizon=smoothstep(-.16,.14,n.y-.19*n.x);
+                float band=pow(max(0.,1.-abs(n.y-.21*n.x-.39)),13.);
+                float line=pow(spec,78.)*.36+pow(spec,14.)*.18;
+                vec3 reflected=mix(vec3(.58,.48,.56),vec3(1.03,1.04,1.16),horizon);
+                c=dye*(bounce*.52+reflected*.49);
+                c+=high*(line+band*.25+reflection*.6+edge*.18);
+                c+=vec3(.21,.21,.32)*pow(max(0.,dot(n,normalize(vec3(.81,-.49,.56)))),16.);
+                c+=high*sheen*(.6+.4*sin(TIME*2.9+VERTEX.y*7.))*glint;
+                c+=border*(high*glint*.32-dye*(1.-glint)*.27)*(.65+fine*.35);
+                detail=.011*sin(p.y*1.4+p.x*.31);
+            }else{
+                float gloss=.036;
+                if(finish==7.){ // leather
+                    gloss=.119;
+                    detail=.022*sin(1.56*p.y+.7*p.x)*cos(1.82*p.x+.92*p.z);
+                }else if(finish==8.){ // woven cloth
+                    detail=.017*sin(dot(p,vec3(1.6,1.3,.32)))*sin(.7*p.y-.66*p.x+p.z);
+                    c+=dye*edge*.19;
+                }else if(finish==9.){ // timber
+                    float grain=.76*p.y+.31*p.x+.18*sin(.25*p.z)+.65*sin(.14*p.x);
+                    detail=.045*sin(grain)+.033*cos(2.7*grain);
+                    c+=dye*(.06*sin(grain*.38)+.05)+vec3(.042,.027,.013);
+                    c+=vec3(.117,.078,.049)*glint*border;
+                }else if(finish==10.){ // horn and bone
+                    gloss=.094;
+                }else if(finish==11.){ // hair or fur
+                    gloss=.071;
+                    float strand=sin(p.x*.82+p.z*.69+.91*sin(p.y*.12));
+                    detail=.028*strand;
+                    c+=high*(.067*pow(max(0.,1.-abs(n.y-.42)),6.)+.13*edge);
+                }
+                c+=high*pow(spec,21.)*gloss;
+                c+=vec3(.62,.54,.67)*reflection*.48+vec3(.22,.21,.27)*edge*.38;
+                c+=border*glint*.057;
+            }
+            c+=dye*fine*detail;
+            c*=1.-occlusion*.21;
+            c+=mix(vec3(.03,.24,.65),vec3(.89,.097,.042),max(0.,team))*abs(team)*edge;
+        }
+    }else{
     if(m==0.) c*=mix(vec3(.96,.89,.87),vec3(1.08,1.05,1.05),smoothstep(.23,.79,key));
     if(m==2.0)high=vec3(1.,.77,.22);
-    float spec=max(0.,dot(n,normalize(v+k)));
     float x=pow(spec,24.)*.20+pow(spec,110.)*.49;
     if(m==1.0 || m==2.0 || m==3.0){
             c+=high*x*.86;
@@ -94,10 +177,6 @@ void fragment(){
     c+=vec3(.44,.4,.57)*pow(1.-abs(n.z),5.)*.22;
     c=mix(c,base*(1.-occlusion*.26),clamp(1.32*occlusion,0.,1.));
     if(m==4.)c=surface;
-    float dist=min(min(UV.x,UV.y),UV2.x)*64.;
-    float aa=clamp(fwidth(dist),.08,1.);
-    float border=1.0-smoothstep(.18,.49+.35*aa,dist);
-    float glint=clamp(n.y*.72-n.x*.48+.22,0.,1.);
     float value=dot(surface,vec3(.3,.5,.2));
     float opacity=smoothstep(.08,.52,value);
     c+=vec3(1.,.92,.81)*border*opacity*glint*(1.-occlusion*.8)*(m>0.? .53:.46);
@@ -105,6 +184,7 @@ void fragment(){
     c+=vec3(1.,.87,.65)*smoothstep(.79,.99,glint)*border*.23*(1.-occlusion);
     if(m==2. || m==3.) c+=high*sheen*(.6+.4*sin(TIME*2.9+VERTEX.y*7.))*glint;
     c+=mix(vec3(.02,.25,.64),vec3(.78,.045,.01),max(0.,team))*abs(team)*pow(1.-abs(n.z),2.);
+    }
     // Portrait colors use a separate two-tone ramp. No metallic edge glints,
     // dark ambient occlusion or side-color tint on eyes and linework.
     if(m==5.){

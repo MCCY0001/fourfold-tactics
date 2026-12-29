@@ -5,6 +5,7 @@ extends RefCounted
 const SPARK = preload("res://src/ui/weapon_fx.gd")
 const TELEPORT = [22, 71, 75]
 const FLYING = [15, 16, 24, 57, 79, 85, 100, 101, 154]
+const LAUNCH = .237
 const SKILLS = [43, 48, 57, 59, 65, 71, 16, 85]
 const COLORS = {
 	13: "ffb567", 14: "51ffac", 15: "ff6324", 16: "72eeff", 21: "a2ff4f",
@@ -27,7 +28,17 @@ static func duration(k, distance = 1):
 	return .72 if k in [77, 88] else .6
 
 
-static func summon(m, k, z, span):
+static func emitter(order, u):
+	var body = order.body
+	var figure = body.get_child(0).get_child(0).get_meta("sculpt")
+	var pose = figure.Character.gesture(figure,u,true,order.self_target,order.skill,order.release)
+	# Strip the current facing before sampling. This is deterministic even
+	# when the spell film is visited before the cast film or the frame skips.
+	var local = body.to_local(figure.to_global(pose.socket))
+	return body.get_parent().to_global(body.position + Basis(Vector3.UP,order.turn*smoothstep(.0,.38,u))*local)
+
+
+static func summon(m, k, z, span, order = {}):
 	var o = m.deployment.miniature(m, k)
 	m.world.add_child(o)
 	var target = m.point(z)
@@ -45,10 +56,15 @@ static func summon(m, k, z, span):
 	elif k not in FLYING:
 		start = target + Vector3.UP * (2.21 if k in [48, 65, 88] else 1.56)
 		end = target + Vector3.UP * .88
-	m.enqueue("spell", o, 0., span, {
+	var film = m.enqueue("spell", o, 0., span, {
 		"k": k, "z": z, "start": start, "end": end, "arc": arc,
 		"tint": Color(COLORS[k]), "size": minf(1.18, m.spacing.x * .91)
 	})
+	if k in FLYING and not order.is_empty() and order.body.visible and not m.g.hidden_at(m.g.heroes[m.g.side].z,0):
+		var figure = order.body.get_child(0).get_child(0).get_meta("sculpt")
+		if figure.study:
+			film.order = order
+			film.start = emitter(order,LAUNCH*span/order.len)
 
 
 static func transit(m, k, mover, dest, span):
@@ -73,7 +89,7 @@ static func blink(f, u):
 
 
 static func flight(u):
-	return clampf((u - .237) / .763, 0., 1.)
+	return clampf((u - LAUNCH) / (1.-LAUNCH), 0., 1.)
 
 
 static func sample(m, f, u):
@@ -99,6 +115,8 @@ static func sample(m, f, u):
 			o.position += Vector3.UP * (.16 + .39 * sin(PI * phase)) + m.cam.basis.z * .43
 	elif k in FLYING:
 		o.position = f.start.lerp(f.end, t) + Vector3.UP * 4. * f.arc * t * (1. - t)
+		if u<LAUNCH and f.has("order") and is_instance_valid(f.order.body) and f.order.body.visible:
+			o.position = emitter(f.order,u*f.len/f.order.len)
 		size *= .69 if k in [15, 24] else .91
 		if k == 15:
 			rot.z = -.24 - TAU * t * .74

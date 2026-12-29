@@ -22,6 +22,7 @@ horned_heroes
 roster
 playback
 sculpts
+figure_study
 cards_neutral
 cards_dwarf_spirit
 cards_demon_orc

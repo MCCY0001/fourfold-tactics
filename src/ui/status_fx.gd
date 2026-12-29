@@ -53,12 +53,36 @@ func set_veil(actor, hidden):
 			part.remove_meta("before_veil")
 
 
+func show_ward(m, body):
+	if not body or body.has_node("Ward"): return
+	var cover = ward()
+	body.add_child(cover)
+	cover.position = Vector3(0, .53, -.126) * m.board_scale()
+	cover.scale = Vector3(1.18, 1.44, 1.18) * m.board_scale() * (1.08 if body.get_meta("card")==12 else .88)
+
+
+func break_ward(m, body):
+	if not body: return
+	var cover = body.get_node_or_null("Ward")
+	if not cover or cover.is_queued_for_deletion(): return
+	cover.hide()
+	cover.queue_free()
+	if body.visible: m.burst(cover.global_position, "ffdf81", 13)
+
+
 # A weapon hit can spend a shield before its contact animation. Keep the
 # shell on that body until contact even when the shield blocks all damage.
 func update(m):
 	var striking = {}
+	var blocking = {}
 	for task in m.cues:
-		if task.event.has("strike") or task.event.t == "hit":
+		var recipient = task.event.get("blocked_by",-1)
+		if recipient>=0:
+			# A knockback changes occupancy before contact. The public ward
+			# belongs to the original recipient, including on the first frame.
+			blocking[recipient] = true
+			show_ward(m,m.bodies.get(recipient))
+		elif task.event.has("strike") or task.event.t == "hit":
 			striking[task.event.z] = true
 	if material:
 		material.set_shader_parameter("phase", m.tick if m.animals else 0.)
@@ -72,16 +96,10 @@ func update(m):
 				body.visible = not covered
 				body.set_meta("in_cover",covered)
 		set_veil(body.get_child(0), u.s==0 and covered)
-		var cover = body.get_node_or_null("Ward")
 		if u.shield:
-			if not cover:
-				cover = ward()
-				body.add_child(cover)
-				cover.position = Vector3(0, .53, -.126) * m.board_scale()
-				cover.scale = Vector3(1.18, 1.44, 1.18) * m.board_scale() * (1.08 if u.k == 12 else .88)
-		elif cover and not striking.has(u.z):
-			cover.queue_free()
-			if body.visible: m.burst(cover.global_position, "ffdf81", 13)
+			show_ward(m,body)
+		elif not blocking.has(u.id) and not striking.has(u.z):
+			break_ward(m,body)
 
 
 static func flake(h, p, r, c):

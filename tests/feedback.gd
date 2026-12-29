@@ -624,4 +624,6 @@ func run():
 	check_auto_attacks()
 	boundary_feedback()
 	print("FEEDBACK_OK " if failures == 0 else "FAIL feedback ", count, " ERRORS ", failures)
-	quit(int(failures > 0))
+	# Finish the last mixer callback before disposing the test scene.
+	await m.finish()
+	if failures: quit(1)

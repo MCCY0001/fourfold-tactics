@@ -120,6 +120,10 @@ static func prepare(film, points, rate = 1.):
 	var mesh = film.body.get_child(0).get_child(0)
 	film.start_yaw = film.body.get_child(0).rotation.y
 	film.segments = route(film.body, points)
+	var actor = mesh.get_meta("sculpt") if mesh.has_meta("sculpt") else null
+	if actor != null and actor.study and actor.race >= 0:
+		var size = absf(mesh.scale.z) * film.body.get_child(0).scale.z
+		film.contacts = actor.Character.contacts(actor,film.segments,size)
 	film.travel_time = seconds_per_tile(mesh) * rate * points.size()
 	film.len = film.travel_time
 	film.arrival = film.len
@@ -251,17 +255,23 @@ static func sample(artist, film, u):
 		var style = HERO_GAITS[race] if race >= 0 else FOOT_GAITS[kind]
 		var heavy = style in [DRAKE, TRUDGE, CHARGE, ARMOR]
 		var phase = stride * TAU + (PI if seg.length < 0 else 0.)
+		var travelled = seg.offset + advance * seg.length
+		if film.has("contacts"):
+			phase = travelled / film.contacts.step * PI
 		# Both halves of the stride use the same curve. Keep the authored
 		# display tilt out of the walk: it puts one boot below the other.
 		phase += .072 * sin(phase * 2.)
 		var sway = sin(phase) * weight
 		var beat = .5 - .5 * cos(phase * 2.)
 		lift = weight * (.68 * style[1] * pow(beat, .5 * style[0]) - .68 * style[2])
+		if film.has("contacts"):
+			# Pelvis is lowest at the widest split and highest at passing.
+			lift = weight * (.009 - .071 * beat)
 		var lean = style[3] * weight * .69 + .012 * weight * cos(phase * 2.)
-		pivot.rotation.x = -.205 * (1. - weight)
+		pivot.rotation.x = 0. if film.has("contacts") else -.205 * (1. - weight)
 		pivot.rotation.z = lean * mesh.get_meta("side_sign")
 		pivot.rotation.y += style[4] * .58 * weight * cos(phase)
-		shift = mesh.global_basis.z.normalized() * (-.023 * sway)
+		shift = (pivot.basis * mesh.basis.z if film.has("contacts") else mesh.global_basis.z).normalized() * (-.023 * sway)
 		shift.y = 0.
 		# Convert this path tangent back into the model's local coordinates.
 		var tangent = seg.dir
@@ -281,7 +291,17 @@ static func sample(artist, film, u):
 		var carry = .069 * sway + .035 * weight * cos(phase * 2.)
 		artist.turn(mesh, "carry", Vector3.BACK, carry)
 		if mesh.has_meta("sculpt"):
-			mesh.get_meta("sculpt").stride_pose(phase, weight, carry)
+			var f = mesh.get_meta("sculpt")
+			# A contact falls at a half-turn, with the opposite wrist still
+			# travelling forward for the first part of the weight transfer.
+			f.stride_pose(phase + (1.38 if film.has("contacts") else 0.), weight, carry)
+			if film.has("contacts"):
+				pivot.position = Vector3.UP * lift + shift
+				if time >= film.wind_time and time <= film.arrival:
+					f.Character.stride(f, mesh, film, travelled, style[5])
+				else:
+					for s in SIDES:
+						f.pose("leg"+str(s), Transform3D.IDENTITY)
 		artist.turn(mesh, "tail", Vector3.UP, (-.24 if style == BOUND else -.25) * sway)
 		artist.turn(
 			mesh,
@@ -342,7 +362,8 @@ static func step_foot(mesh, side, direction, phase, weight, lift, style, lean):
 		var scale_y = mesh.global_basis.y.length()
 		var height = (mesh.global_basis * (ankle + offset)).y
 		offset.y = (ankle.y * scale_y - height - lift) * weight / scale_y + rise * style[5]
-		figure.pose("leg" + str(side), Transform3D(rot, ankle + offset - rot * ankle))
+		if not figure.study:
+			figure.pose("leg" + str(side), Transform3D(rot, ankle + offset - rot * ankle))
 	for i in range(1, foot.size()):
 		mesh.multimesh.set_instance_transform(foot[i][0], xf * foot[i][1])
 	# Only the shin bridges the changing distance. The boot/hoof plates,
