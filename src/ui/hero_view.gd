@@ -1,8 +1,9 @@
 extends RefCounted
-## Camera state is local to the hall. All positions are in letterboxed
+## Shared camera for the hall and deck collection. All positions are in letterboxed
 ## viewport coordinates, the same logical space as the other menu controls.
-const RECT = Rect2(437, 183, 536, 438)
-const DEFAULT_ANGLE = -.42
+const RECT = Rect2(437, 183, 536, 554)
+const DECK_RECT = Rect2(34, 166, 332, 370)
+const DEFAULT_ANGLE = -.8
 const HEIGHT = 1.68
 var angle = DEFAULT_ANGLE
 var pitch = .205
@@ -27,13 +28,13 @@ var span:
 		return lerpf(spans[i], spans[i + 1], at - i)
 
 
-func fit(statue):
+func fit(statue, area = RECT):
 	spans.clear()
 	if DisplayServer.get_name() == "headless":
 		return
 	spans.resize(SAMPLES)
 	spans.fill(1.57)
-	var aspect = RECT.size.x / RECT.size.y
+	var aspect = area.size.x / area.size.y
 	var bounds = PackedVector2Array()
 	if statue.has_meta("sculpt"):
 		bounds = statue.get_meta("sculpt").envelope(statue.scale)
@@ -150,6 +151,11 @@ func touch(e):
 		var gap = maxf(12., other.distance_to(e.position))
 		magnify(gap / old_gap, (previous + other) * .5, (e.position + other) * .5)
 	return true
+
+
+# Project the model origin onto the same orthographic plane as the feet.
+func floor_point(area):
+	return area.get_center() + Vector2(-focus.x, CENTER.y*cos(pitch) - focus.y) * area.size.y * zoom / span
 
 
 func apply(camera, statue):

@@ -48,7 +48,7 @@ func open_duel(m):
 		lines = page.lines
 	elif m.strategy == C.PUZZLE:
 		title = chapter(m).title
-		goal = "在本次行动内击败对手   ·   点击左上角目标可看提示"
+		goal = "在本次行动内击败对手"
 		lines = C.RIDDLE_LINES[m.stage]
 	elif m.strategy == C.FESTIVAL:
 		var b = m.g.heroes[1].race

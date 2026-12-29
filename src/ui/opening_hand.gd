@@ -192,28 +192,6 @@ func draw_lots(h):
 		h.mid("你是先手" if first == 0 else "你是后手",0,718,1600,46,accent)
 
 
-func opening_tip(second):
-	var data = preload("res://data/cards.gd")
-	var retained_one = false
-	var has_one = false
-	var has_two = false
-	for i in original.size():
-		var cost = data.CARDS[original[i]].c
-		if cost == 1:
-			has_one = true
-			if i not in marked:
-				retained_one = true
-		elif cost == 2 and i not in marked:
-			has_two = true
-	if retained_one:
-		return "首轮有 1 点能量。看牌左上角的费用，可以先留一张 1 费牌。"
-	if has_one:
-		return "你选中了所有 1 费牌。想留一张，再点它一次。"
-	if second and has_two:
-		return "首轮有 1 点能量。用幸运水晶再加 1 点，够出 2 费牌。"
-	return "首轮有 1 点能量。没有 1 费牌，可以换掉高费牌，也能先走棋。"
-
-
 func draw(h):
 	if phase == LOTS:
 		draw_lots(h)
@@ -224,16 +202,9 @@ func draw(h):
 	h.draw_rect(Rect2(0,0,1600,900), Color(Color("061022"), .86 * fade))
 	if fade > 0.:
 		var label = "后手" if second else "先手"
-		h.mid(label + "    ·    起手换牌",0,94,1600,44,Color(h.GOLD,fade))
-		var tip = "点选要换掉的牌，再点一次撤销"
-		if h.m.guide.active(h.m):
-			tip = opening_tip(second)
-			h.ThemeKit.label(h,"点牌可换，再点一次撤销。只换这一次，也可以全部保留。",190,185,1220,20,Color(h.ThemeKit.SUB,fade),true)
-		h.ThemeKit.label(h,tip,190,143,1220,23,Color(h.CREAM,fade),true)
-		if second:
-			h.ThemeKit.label(h,"对方先行动。你换牌后会得到一张幸运水晶，使用时获得 1 点能量",140,866,1320,20,Color(h.MUTED,fade),true)
+		h.mid(label,0,138,1600,44,Color(h.GOLD,fade))
 		for s in [-1,1]:
-			var a = Vector2(800 + 260*s,83)
+			var a = Vector2(800 + 98*s,122)
 			h.draw_line(a, a + Vector2.RIGHT * 228 * s, Color(h.EDGE,fade), 2.)
 			h.jewel(a,8.,Color(h.GOLD,fade))
 	if leaving and second:

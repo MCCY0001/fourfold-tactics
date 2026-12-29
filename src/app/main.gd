@@ -45,7 +45,12 @@ var deck = 4
 var opponent = -1
 var confirm = false
 var ending_puzzle = false
-var battle_settings = false
+var battle_options_open = false
+var battle_settings = false:
+	set(value):
+		battle_settings = value
+		if not value:
+			battle_options_open = false
 var haste = false
 var floats = []
 var tick = 0.0
@@ -685,6 +690,7 @@ func start(number = 0, theme_id = -1, opening = false, starter = -1):
 	hud.armour_hits.clear()
 	hud.prior_units.clear()
 	hud.gear.reset()
+	hud.hand_cards.clear()
 	hud.bursts.clear()
 	world.show()
 	screen = "battle"
@@ -1478,7 +1484,11 @@ func cancel():
 	elif guide.notes_open:
 		guide.close_notes(self)
 	elif battle_settings:
-		battle_settings = false
+		if battle_options_open:
+			battle_options_open = false
+		else:
+			battle_settings = false
+		hud.buttons.clear()
 	elif not queued_step.is_empty():
 		return
 	elif anchor >= 0:
@@ -1610,6 +1620,7 @@ func finish_unit_drag(previous, pos):
 func touch_input(event):
 	if screen == "menu" and hud.section == "heroes" and not (book or confirm) and hud.modal == "":
 		if touch.active == -1 and hud.viewer.touch(event):
+			hud.hall_skill_open = false
 			get_viewport().set_input_as_handled()
 			return
 	var on_board = can_inspect() and not dragging and pressed < 0 and hud.pinned.is_empty() and not hud.over_panel(event.position) and hud.card_at(event.position) < 0 and hud.button_at(event.position) == ""
@@ -1781,6 +1792,8 @@ func settings_action(action):
 			guide.close_notes(self)
 		return
 	match action:
+		"battle_options", "options_back":
+			battle_options_open = action == "battle_options"
 		"guide_notes":
 			guide.open_notes(self)
 		"guide_toggle":
@@ -1827,6 +1840,7 @@ func hand_off_mobile_keyboard(previous: LineEdit):
 
 
 func _input(e):
+	hud.pointer.input(e,profile.reduced_motion)
 	if e is InputEventMouseButton or e is InputEventMouseMotion or e is InputEventScreenTouch:
 		hud.keyboard_id = ""
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
@@ -2076,7 +2090,7 @@ func _input(e):
 				sound.fx("cancel" if dest < 0 else "refuse")
 				clear_focus()
 				if handheld and dest >= 0:
-					guide.tell(self,"落点无效，牌已收回。先点手牌，再点亮起的目标。")
+					guide.tell(self,"落点无效，牌已收回。")
 				else:
 					guide.tell(self,"已取消出牌" if dest < 0 else "目标无效，已收回手牌")
 		pressed = -1
@@ -2112,7 +2126,7 @@ func _input(e):
 				sound.fx("tap")
 				hud.buttons.clear()
 			return
-		"log_toggle", "log_expand":
+		"log_toggle":
 			history.toggle()
 			hud.buttons.clear()
 			return
@@ -2194,7 +2208,7 @@ func _input(e):
 				play_card(aimed)
 			else:
 				sound.fx("refuse")
-				guide.tell(self,"请点选高亮目标，或返回上一步")
+				guide.tell(self,"目标无效")
 		return
 	if action.begins_with("special_"):
 		special_attack(int(action.trim_prefix("special_")))

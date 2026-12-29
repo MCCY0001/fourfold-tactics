@@ -16,7 +16,6 @@ $EditorName = "Godot_v$Version-stable_win64.exe"
 $Editor = Join-Path $Tools $EditorName
 $Templates = Join-Path $Tools "editor_data\export_templates\$Version.stable"
 $Logs = Join-Path $Root 'build\logs\windows'
-$Dist = Join-Path $Root 'build\Windows'
 
 function Install-GodotFiles {
     param([string]$Archive, [string]$Sha256, [string]$Directory, [string[]]$Files)
@@ -97,8 +96,17 @@ try {
         $files = @('version.txt', 'windows_release_x86_64.exe', 'windows_release_x86_64_console.exe',
                    'windows_debug_x86_64.exe', 'windows_debug_x86_64_console.exe')
         Install-GodotFiles "Godot_v$Version-stable_export_templates.tpz" '1998af37f1387684e2c211cdb483daf492fc64dc6b12096bddcdca25b6910c86' $Templates $files
+        # Godot reads assets lazily using offsets from the PCK opened at startup.
+        # Replacing it under a running game breaks later model and audio loads.
+        $relative = 'build/Windows'
+        $target = Join-Path $Root 'build\Windows\Fangjing.exe'
+        if (Get-Process -Name Fangjing -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $target }) {
+            $relative = 'build/Windows-' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff')
+            Write-Host "Game is running. Exporting separately to $relative"
+        }
+        $Dist = Join-Path $Root $relative
         New-Item -ItemType Directory -Path $Dist -Force | Out-Null
-        Invoke-Fangjing 'export' @('--path', '.', '--export-release', 'Windows', 'build/Windows/Fangjing.exe')
+        Invoke-Fangjing 'export' @('--path', '.', '--export-release', 'Windows', "$relative/Fangjing.exe")
         foreach ($name in @('Fangjing.exe','Fangjing.pck')) {
             if ((Get-Item -LiteralPath (Join-Path $Dist $name)).Length -le 0) { throw "Empty $name" }
         }

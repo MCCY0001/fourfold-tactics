@@ -5,8 +5,6 @@ const D = preload("res://data/cards.gd")
 const H = preload("res://data/heroes.gd")
 const Kit = preload("res://src/ui/command_theme.gd")
 signal changed
-var recovery = ""
-var recovery_label = ""
 var costs = []
 var rank = -1
 var race = -2
@@ -70,19 +68,17 @@ func reset():
 	search("")
 
 
-func matches(k, hero, ignore = ""):
+func matches(k, hero):
 	var d = D.CARDS[k]
 	if hero >= 0 and not D.allowed(k, hero):
 		return false
 	if (
-		(ignore != "cost" and not costs.is_empty() and d.c not in costs)
-		or (ignore != "race" and race != -2 and d.race != race)
-		or (ignore != "unit" and tribe != "" and k not in D.TRIBES[tribe])
-		or (ignore != "rank" and rank >= 0 and d.rank != rank)
+		(not costs.is_empty() and d.c not in costs)
+		or (race != -2 and d.race != race)
+		or (tribe != "" and k not in D.TRIBES[tribe])
+		or (rank >= 0 and d.rank != rank)
 	):
 		return false
-	if ignore == "query":
-		return true
 	for term in terms:
 		if term in lookup_words:
 			if not D.describes(k, term):
@@ -98,8 +94,6 @@ func cards(category, hero = -1):
 		cached_key = key
 		var source = D.LIST if category == 0 else D.GROUPS[category - 1]
 		results = source.filter(func(k): return matches(k, hero))
-		if results.is_empty():
-			suggest(source,hero)
 		if hero >= 0:
 			results.sort_custom(
 				func(a, b):
@@ -112,41 +106,8 @@ func cards(category, hero = -1):
 	return results
 
 
-# Compute a real escape route once per empty query. Loosening a filter
-# must never bypass the deck's profession constraint.
-func suggest(source, hero):
-	recovery = ""
-	var fields = {"cost":"费用","rank":"稀有度","race":"职业","unit":"单位类别","query":"搜索词","category":"卡牌类型"}
-	for key in fields:
-		var pool = D.LIST if key == "category" else source
-		if pool.any(func(k): return matches(k,hero,key)):
-			recovery = key
-			recovery_label = "清除"+fields[key] if key == "query" else "不限"+fields[key]
-			return
-
-
-func relax():
-	match recovery:
-		"cost": costs.clear()
-		"rank": rank = -1
-		"race": race = -2
-		"unit": tribe = ""
-		"query":
-			text = ""
-			terms = PackedStringArray()
-	changed.emit()
-
-
-func empty_state(h, area, hero = -1):
-	var center = area.get_center()
-	Kit.label(h,"没有符合条件的卡牌",area.position.x,center.y-58,area.size.x,28,Kit.CREAM,true,true)
-	var text_hint = "试试减少筛选条件，或换个搜索词。"
-	if recovery != "":
-		text_hint = "保留其他条件，"+recovery_label+"就能找到卡牌。"
-	if hero >= 0:
-		text_hint += "  可选"+H.ALL[hero].race+"牌和通用牌。"
-	Kit.label(h,text_hint,area.position.x,center.y-6,area.size.x,21,Kit.SUB,true)
-	Kit.button(h,"relax_filter",Rect2(center.x-139,center.y+39,278,64),recovery_label if recovery != "" else "清除全部条件",Kit.Role.PRIMARY)
+func empty_state(h, area):
+	Kit.label(h,"没有符合条件的卡牌",area.position.x,area.get_center().y+10,area.size.x,28,Kit.CREAM,true,true)
 
 
 func dismiss():

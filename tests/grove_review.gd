@@ -218,7 +218,9 @@ func mobile_feedback():
 	m.sync()
 	await compare_panels("draw-eight")
 	m.chosen = 1
-	await compare_panels("select")
+	for i in 5:
+		m.tick += .05
+		await compare_panels("select-" + str(i))
 	m.dragging = true
 	m.drag_position = Vector2(821, 460)
 	await compare_panels("drag")
@@ -264,7 +266,7 @@ func mobile_feedback():
 	await compare_panels("history")
 	if "expanded" in m.history:
 		check(not m.history.expanded and "log_older" not in m.hud.buttons, "recent entries only")
-		press_history("log_expand")
+		press_history("log_toggle")
 		await compare_panels("history-expanded")
 		check(m.history.expanded, "expand history")
 	check(m.history.can_go_back and "log_older" in m.hud.buttons, "history scroll area")

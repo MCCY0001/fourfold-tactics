@@ -61,14 +61,14 @@ static func collection(h):
 	var race = m.profile.hero
 	var ok = D.compatible(d.counts,race)
 	h.title_bar("我的牌组")
-	Kit.button(h,"heroes",Rect2(1182,28,354,62),"英雄   ·   "+H.ALL[race].name+"     更换  ›",Kit.Role.NORMAL,false,true,21)
-	Kit.label(h,"已选用" if ok else "当前牌组",132,159,136,23,Kit.SUB)
-	Kit.label(h,d.name,262,159,536,27,Kit.TEAL if ok else Kit.GOLD,false,true)
-	Kit.pager(h,Rect2(1202,116,263,56),int(h.page_start/4),ceili(total/4.),"earlier","later")
+	h.deck_hero()
+	Kit.label(h,"已选用" if ok else "当前牌组",372,159,128,23,Kit.SUB)
+	Kit.label(h,d.name,496,159,690,27,Kit.TEAL if ok else Kit.GOLD,false,true)
+	Kit.pager(h,Rect2(1277,116,263,56),int(h.page_start/4),ceili(total/4.),"earlier","later")
 	for col in 4:
 		var at = h.page_start + col
-		var x = 131+col*339
-		var r = Rect2(x,195,320,326)
+		var x = 372+col*296
+		var r = Rect2(x,195,280,326)
 		if at >= total:
 			if at == total and slot_free:
 				Kit.button(h,"plus",r,"＋  新建牌组",Kit.Role.NORMAL,false,true,23)
@@ -77,17 +77,17 @@ static func collection(h):
 		var item = m.profile.get_deck(i)
 		var selected = m.deck == i
 		h.choice_frame("pick"+str(i),r,selected)
-		h.art(item.pics[0],Rect2(x+9,205,302,178))
+		h.art(item.pics[0],Rect2(x+9,205,262,178))
 		Kit.badge(h,Rect2(x+15,212,111,37),item.kind)
 		if selected:
-			Kit.check_seal(h,Vector2(x+282,238),20.)
-		Kit.label(h,item.name,x+12,426,296,25,Kit.TEAL if selected else Kit.CREAM,true,true)
-		Kit.label(h,"自建" if i >= D.PRESETS else "预设",x+19,481,74,19,Kit.SUB,true)
+			Kit.check_seal(h,Vector2(x+245,232),20.)
+		Kit.label(h,item.name,x+10,426,260,24,Kit.TEAL if selected else Kit.CREAM,true,true)
+		Kit.label(h,"自建" if i >= D.PRESETS else "预设",x+8,481,68,19,Kit.SUB,true)
 		for j in 3:
-			var piece = Rect2(x+104+66*j,450,54,54)
+			var piece = Rect2(x+82+62*j,450,54,54)
 			h.art(item.pics[j],piece)
 			h.draw_rect(piece,h.frame_color(item.pics[j]),false,1.5)
-	Kit.panel(h,Rect2(132,551,1336,167),Kit.LINE)
+	Kit.panel(h,Rect2(60,551,1480,167),Kit.LINE)
 	var types = [0,0,0,0]
 	var curve = []
 	curve.resize(D.MAX_COST)
@@ -96,37 +96,33 @@ static func collection(h):
 		types[D.category(k)-1] += d.counts[k]
 		curve[D.CARDS[k].c-1] += d.counts[k]
 	for i in types.size():
-		Kit.label(h,D.CATEGORIES[i+1],166+i*126,608,120,21,Kit.SUB,true)
-		Kit.label(h,str(types[i]),166+i*126,662,120,32,Kit.CREAM,true,true)
+		Kit.label(h,D.CATEGORIES[i+1],98+i*146,608,120,21,Kit.SUB,true)
+		Kit.label(h,str(types[i]),98+i*146,662,120,32,Kit.CREAM,true,true)
 	h.draw_line(Vector2(703,581),Vector2(703,690),Kit.LINE,1.)
 	Kit.label(h,"费用",737,643,72,20,Kit.SUB)
 	var high = maxi(4,curve.max())
 	for i in curve.size():
-		var x = 838+i*50
+		var x = 838+i*55
 		var height = 56.*curve[i]/high
 		h.draw_rect(Rect2(x-14,654-height,28,height+1),Kit.TEAL if height>0 else Kit.LINE)
 		if curve[i]:
 			Kit.label(h,str(curve[i]),x-20,645-height,40,18,Kit.CREAM,true)
 		h.cost_badge(i+1,Vector2(x,682),16.)
-	Kit.button(h,"deck_list",Rect2(1249,600,187,69),"查看牌表",Kit.Role.NORMAL,false,true,22)
+	Kit.button(h,"deck_list",Rect2(1292,600,217,69),"查看牌表",Kit.Role.NORMAL,false,true,22)
 	var count = "自建牌组  %d / %d" % [m.profile.decks.size(),m.profile.LIMIT]
-	if not slot_free:
-		count += "     已满，删除一套后可新建"
-	elif not custom:
-		count += "     预设牌组可复制后编辑"
 	var tipped = h.expiry > h.m.tick
-	Kit.label(h,h.notice if tipped else count,135,759,898,20,Kit.GOLD if tipped else Kit.SUB)
-	Kit.button(h,"new",Rect2(133,784,218,67),"＋ 新建牌组",Kit.Role.NORMAL,false,slot_free,22)
-	Kit.button(h,"copy",Rect2(368,784,246,67),"复制并编辑",Kit.Role.NORMAL,false,slot_free,22)
+	Kit.label(h,h.notice if tipped else count,62,759,898,20,Kit.GOLD if tipped else Kit.SUB)
+	Kit.button(h,"new",Rect2(61,784,218,67),"＋ 新建牌组",Kit.Role.NORMAL,false,slot_free,22)
+	Kit.button(h,"copy",Rect2(296,784,246,67),"复制并编辑",Kit.Role.NORMAL,false,slot_free,22)
 	if custom:
-		Kit.button(h,"edit",Rect2(631,784,183,67),"编辑",Kit.Role.NORMAL,false,true,22)
-		Kit.button(h,"delete",Rect2(832,784,177,67),"删除",Kit.Role.DANGER_ACTION,false,true,22)
+		Kit.button(h,"edit",Rect2(559,784,183,67),"编辑",Kit.Role.NORMAL,false,true,22)
+		Kit.button(h,"delete",Rect2(760,784,177,67),"删除",Kit.Role.DANGER_ACTION,false,true,22)
 	if ok:
-		Kit.button(h,"modes",Rect2(1096,779,369,75),"前往出战准备",Kit.Role.PRIMARY,false,true,26)
+		Kit.button(h,"modes",Rect2(1170,779,369,75),"前往出战准备",Kit.Role.PRIMARY,false,true,26)
 	else:
 		var owner = H.ALL[D.owner(d.counts)]
-		Kit.label(h,"这套牌需要"+owner.race+"英雄",1058,757,440,20,Kit.DANGER,true)
-		Kit.button(h,"match_hero",Rect2(1096,779,369,75),"换用"+owner.name,Kit.Role.PRIMARY,false,true,26)
+		Kit.label(h,"这套牌需要"+owner.race+"英雄",1132,757,440,20,Kit.DANGER,true)
+		Kit.button(h,"match_hero",Rect2(1170,779,369,75),"换用"+owner.name,Kit.Role.PRIMARY,false,true,26)
 
 
 # The preview follows this page of results. A card in the draft can only
@@ -151,19 +147,16 @@ static func editor(h):
 		Kit.tabs(h,"group"+str(j),Rect2(327+j*120,28,111,56),D.CATEGORIES[j],j==h.category,20)
 	Kit.button(h,"clearfilters",Rect2(939,28,145,56),"清除筛选",Kit.Role.LINK,false,true,20)
 	bar.bar(h)
-	Kit.label(h,"%d 张可选" % cards.size(),52,199,149,20,Kit.SUB)
-	var hint = "" if view.is_empty() else "点卡面查看详情，按 ＋ 加入牌组"
-	if h.draft.size() == D.DECK_SIZE:
-		hint = "已满 20 张，点右侧卡牌可移除"
+	if not view.is_empty():
+		Kit.label(h,"%d 张可选" % cards.size(),52,199,149,20,Kit.SUB)
 	if h.expiry > h.m.tick:
-		hint = h.notice
-	Kit.label(h,hint,203,199,611,20,Kit.GOLD if h.expiry > h.m.tick else Kit.SUB,true)
+		Kit.label(h,h.notice,203,199,611,20,Kit.GOLD,true)
 	Kit.pager(h,Rect2(839,164,243,51),int(h.editor_start/PAGE),ceili(cards.size()/float(PAGE)),"leftpage","rightpage")
 	var selected = result_card(view,h.last_pick)
 	var inspected = ""
 	var can_point = h.keyboard_id=="" and (h.inspecting_slot() or not h.m.handheld)
 	if view.is_empty():
-		bar.empty_state(h,Rect2(50,222,1032,476),hero)
+		bar.empty_state(h,Rect2(50,222,1032,645))
 	for i in view.size():
 		var k = view[i]
 		var x = 50+i%7*148
@@ -219,7 +212,6 @@ static func editor(h):
 		if i == h.last_added and h.m.tick < h.expiry:
 			Kit.edge(h,r,Kit.TEAL,15.,3.)
 	var ready = issue(h)
-	Kit.label(h,"同名牌最多 2 张，传奇、荣耀同名限 1 张",1118,767,422,18,Kit.SUB,true)
 	Kit.button(h,"save",Rect2(1125,788,408,61),"保存并选用" if ready=="" else ready,Kit.Role.PRIMARY,false,ready=="",23)
 	if selected < 0:
 		h.rules.ready([],h.m.tick)
@@ -228,8 +220,7 @@ static func editor(h):
 	Kit.panel(h,Rect2(47,731,1032,136),Kit.LINE)
 	h.art(selected,Rect2(62,747,102,103))
 	h.cost_badge(d.c,Vector2(79,765),17.)
-	Kit.label(h,d.n+"   ·   "+D.type_line(selected)+"   ·   "+D.RANKS[d.rank],188,773,434,20,Kit.GOLD,false,true)
-	Kit.label(h,D.info(selected),632,773,422,19,Kit.ARMOR)
+	Kit.label(h,d.n,188,773,866,22,Kit.GOLD,false,true)
 	var text = D.mechanic(selected)
 	if text.is_empty():
 		text = D.PURPOSE[selected]
@@ -246,15 +237,13 @@ static func detail(h):
 	var simple = D.CARD_KEYWORDS.get(k,[]).is_empty() and D.mechanic(k).length() < 60
 	var shift = 98 if simple else 0
 	Kit.shade(h,Rect2(234,112+shift,1132,676-2*shift))
-	var card_rect = Rect2(330,260,241,333) if simple else Rect2(285,185,337,488)
+	var card_rect = Rect2(330,284,241,333) if simple else Rect2(285,206,337,488)
 	h.full_card(k,card_rect,false,1.,true)
-	Kit.label(h,D.type_line(k)+"   ·   "+D.RANKS[d.rank],266,card_rect.end.y+53,372,22,h.frame_color(k),true)
 	Kit.label(h,d.n,673,201+shift,356,34,Kit.GOLD,false,true)
 	Kit.label(h,"%d / %d 张" % [h.draft.count(k),D.cap(k)],1125,201+shift,200,23,Kit.SUB,true)
-	Kit.label(h,D.info(k),673,255+shift,624,23,Kit.ARMOR)
-	Metal.trim_line(h,281+shift,670,627,Kit.BRASS)
+	Metal.trim_line(h,234+shift,670,627,Kit.BRASS)
 	var text = D.full_rule(k)
-	var y = h.rules.draw(h,text,Rect2(674,306+shift,622,135),24)+16
+	var y = h.rules.draw(h,text,Rect2(674,260+shift,622,160),24)+16
 	h.rules.definitions(h,k,Rect2(674,y,622,612-y),20)
 	if reason != "":
 		Kit.label(h,reason,676,649-shift,619,21,Kit.GOLD,true)

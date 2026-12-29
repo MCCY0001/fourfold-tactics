@@ -245,6 +245,10 @@ func row(h, item, x, y, hit):
 		h.mid(item.get("blocked","抵挡"), x + 274, y + 28, 51, 16, h.GOLD)
 
 
+func toggle_rect():
+	return Rect2(panel.position + Vector2(5,1),Vector2(145 if expanded else 324,50))
+
+
 func draw(h, top, bottom):
 	panel = Rect2()
 	if entries.is_empty():
@@ -272,10 +276,8 @@ func draw(h, top, bottom):
 		turn = key
 	can_go_back = offset + visible.size() < entries.size()
 	panel = Rect2(x, top, 334, height + 11)
-	if entries.size() > RECENT:
-		h.buttons["log_toggle"] = Rect2(x+5,top+1,145,50)
-	if not expanded and can_go_back:
-		h.buttons["log_expand"] = Rect2(x+179,top+3,149,46)
+	if expanded or can_go_back:
+		h.buttons["log_toggle"] = toggle_rect()
 	# Keep the public links and hit regions live. The small, collapsed list
 	# only changes on an event, a change in available height, or player input.
 	if not expanded and not h.panels.is_empty() and not panel.has_point(h.mouse):
@@ -289,12 +291,10 @@ func paint(h, visible):
 	var top = panel.position.y
 	h.box(panel, Color("0d1d30ef"), h.EDGE)
 	h.txt("战斗记录", x + 17, top + 34, 21, h.GOLD)
-	if entries.size() > RECENT:
-		var bar = Rect2(x+5,top+1,145,50)
+	if expanded or can_go_back:
+		var bar = toggle_rect()
 		h.mid("−" if expanded else "+",x+106,top+35,39,25,h.GOLD if bar.has_point(h.mouse) else h.MUTED)
-	if not expanded and can_go_back:
-		h.mid("全部 %d 条  ›" % entries.size(),x+179,top+34,149,17,h.BLUE)
-	elif can_go_back or offset:
+	if expanded and (can_go_back or offset):
 		if offset:
 			h.buttons["log_latest"] = Rect2(x + 147, top + 5, 65, 44)
 			h.mid("最新", x + 147, top + 33, 65, 17, h.BLUE)

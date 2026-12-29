@@ -33,12 +33,18 @@ func setup_profile():
 	m.set_volume()
 
 
+func dress(piece):
+	for slot in 6:
+		h.activate("socket_"+str(slot))
+		h.activate("wear_%d_%d" % [slot,piece])
+
+
 func wardrobe():
 	h.activate("heroes")
-	h.activate("look2")
+	dress(2)
 	var before = h.outfit.duplicate()
 	h.activate("race4")
-	h.activate("look1")
+	dress(1)
 	h.activate("race0")
 	check(h.outfit==before and h.trials.size()==2,"selection keeps separate trials")
 	h.activate("restore")
@@ -61,9 +67,9 @@ func wardrobe():
 		check(h.button_at(Vector2(x,733))=="","no reset behind failure notice")
 	check(h.button_at(Vector2(1440,729))=="restore","restore remains available beside notice")
 	m.profile.blocked = false
-	h.activate("look3")
+	dress(3)
 	h.activate("race0")
-	h.activate("look1")
+	dress(1)
 	h.back()
 	h.activate("keep_all")
 	setup_profile()
@@ -73,6 +79,14 @@ func wardrobe():
 
 func deck_flow():
 	h.activate("decks")
+	check(h.studio != null and h.tiles == null,"deck hero without wardrobe thumbnails")
+	h.activate("heroes")
+	h.activate("race3")
+	h.activate("choosehero")
+	check(h.section=="decks" and m.profile.hero==3 and h.visible_decks()[0]==D.ROUTES[3][0],"deck hero switch refreshes routes")
+	h.activate("heroes")
+	h.activate("race0")
+	h.activate("choosehero")
 	var first = m.deck
 	var race = m.profile.hero
 	m.profile.blocked = true
@@ -150,10 +164,10 @@ func filters():
 	bar.handle("filter_rank")
 	bar.handle("pick_rank4")
 	bar.handle("cost_1")
-	check(bar.cards(4,2).is_empty() and bar.recovery=="cost","only cost need change")
+	check(bar.cards(4,2).is_empty(),"no matches with cost filter")
 	check(Workshop.result_card(bar.results,4)==-1,"empty filter clears previous draft preview")
 	h.category = 4
-	h.activate("relax_filter")
+	bar.handle("cost_1")
 	check(bar.costs.is_empty() and bar.rank==4 and bar.race==2,"other filters kept")
 	check(not bar.cards(4,2).is_empty() and bar.results.all(func(k):return D.allowed(k,2)),"recovery really produces a legal result")
 	check(4 not in bar.results and Workshop.result_card(bar.results,4)==bar.results[0],"recovery shows first legal result")

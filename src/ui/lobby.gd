@@ -18,8 +18,7 @@ var turntable:
 		return viewer.angle
 	set(value):
 		viewer.angle = value
-var info_open = false
-var sample_weapon = true
+var hall_skill_open = false
 var hero_from = "home"
 var trials = {}
 var tiles
@@ -69,6 +68,7 @@ func _ready():
 
 
 func go(next):
+	hall_skill_open = false
 	deck_open = false
 	pressed_id = ""
 	viewer.reset()
@@ -82,7 +82,7 @@ func go(next):
 		tiles.queue_free()
 		tiles = null
 		tile_key.clear()
-	if studio != null and section != "heroes":
+	if studio != null and section not in ["heroes","decks"]:
 		studio.queue_free()
 		studio = null
 		statue = null
@@ -95,6 +95,8 @@ func go(next):
 	if next == "setup":
 		sync_setup()
 	elif next == "decks":
+		var race = m.profile.hero
+		build_model(race,Wardrobe.expand(m.profile.outfits[race],race),HeroView.DECK_RECT)
 		if m.deck >= 4 and m.deck < D.PRESETS and D.deck_race(m.deck) != m.profile.hero:
 			m.deck = D.change_race(m.deck, m.profile.hero)
 		page_start = int(maxi(0, visible_decks().find(m.deck)) / 4) * 4
@@ -571,14 +573,8 @@ func settings():
 		for j in 3:
 			ThemeKit.tabs(self,"level_%d_%d" % [i,j],Rect2(1069+130*j,y,123,61),choices[j],value==j,20)
 	setting_toggle("reduce_motion","减弱动效",860,681,m.profile.reduced_motion)
-	var help = "减弱动效会暂停天气动画、震屏和受击闪光，保留生命与伤害数字。"
-	if m.profile.reduced_motion:
-		help = "已暂停天气动画、震屏和受击闪光。关闭减弱动效后，恢复上方设置。"
-	elif m.profile.volume == 0 or m.quiet:
-		help = "游戏已静音。调高总音量即可恢复声音。" if m.profile.volume == 0 else "游戏已静音。打开声音即可恢复。"
 	if m.profile.last_issue != "":
-		help = m.profile.last_issue
-	ThemeKit.label(self,help,103,839,1394,21,ThemeKit.DANGER if m.profile.last_issue!="" else ThemeKit.SUB,true)
+		ThemeKit.label(self,m.profile.last_issue,103,839,1394,21,ThemeKit.DANGER,true)
 
 
 func section_is_editor():
@@ -677,6 +673,9 @@ func persist():
 
 
 func back():
+	if hall_skill_open:
+		hall_skill_open = false
+		return
 	if deck_open:
 		deck_open = false
 		buttons.clear()
@@ -719,6 +718,7 @@ func handle(e):
 		menu_focus = -1
 	if section == "heroes" and modal == "":
 		if viewer.mouse(e):
+			hall_skill_open = false
 			return
 		if e is InputEventKey and e.pressed:
 			viewer.cancel()
@@ -772,6 +772,7 @@ func handle(e):
 
 func activate(id):
 	m.sound.fx("tap")
+	hall_skill_open = id == "hall_skill" and not hall_skill_open
 	if id.begins_with("level_"):
 		var params = id.split("_")
 		var amount = int(params[2])
@@ -802,17 +803,12 @@ func activate(id):
 		if not viewer.manual and socket == Wardrobe.BACK:
 			turntable = 1.08
 		elif not viewer.manual and previous == Wardrobe.BACK:
-			turntable = -.42
+			turntable = HeroView.DEFAULT_ANGLE
 		shelf = 0
 		refresh_tiles()
 	elif id in ["shelf_prev", "shelf_next"]:
 		shelf += 1 if id == "shelf_next" else -1
 		refresh_tiles()
-	elif id.begins_with("look"):
-		shelf = 0
-		outfit = Wardrobe.expand(int(id.substr(4)), trying)
-		info_open = false
-		show_model()
 	elif id.begins_with("wear_"):
 		var params = id.split("_")
 		var pick = int(params[2])
@@ -828,11 +824,6 @@ func activate(id):
 	elif id == "rotate_left" or id == "rotate_right":
 		viewer.manual = true
 		turntable += PI * .25 if id == "rotate_right" else -PI * .25
-	elif id == "sample_weapon":
-		sample_weapon = not sample_weapon
-		show_model()
-	elif id == "hero_info":
-		info_open = not info_open
 	elif id == "match_hero" or (id.begins_with("hero_") and id.trim_prefix("hero_").is_valid_int()):
 		var race = D.owner(m.profile.get_deck(m.deck).counts) if id == "match_hero" else int(id.trim_prefix("hero_"))
 		if race < 0 or race >= H.ALL.size():
@@ -951,9 +942,6 @@ func activate(id):
 				back()
 			"heroes":
 				trials.clear()
-				info_open = false
-				sample_weapon = true
-				turntable = -.42
 				shelf = 0
 				socket = Wardrobe.SHOULDERS
 				hero_from = section
@@ -1000,14 +988,6 @@ func activate(id):
 				edit_deck(m.deck)
 			"delete":
 				ask("delete")
-			"relax_filter":
-				if deck_filter.recovery == "":
-					category = 0
-					deck_filter.reset()
-				else:
-					if deck_filter.recovery == "category":
-						category = 0
-					deck_filter.relax()
 			"clearfilters":
 				category = 0
 				deck_filter.reset()
@@ -1066,9 +1046,13 @@ func activate(id):
 
 func show_model():
 	remember_look()
+	refresh_tiles()
+	build_model(trying,outfit,HeroView.RECT)
+
+
+func build_model(race, look, area):
 	if studio == null:
 		studio = SubViewport.new()
-		studio.size = Vector2i(564, 570)
 		studio.own_world_3d = true
 		studio.transparent_bg = true
 		studio.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -1090,15 +1074,14 @@ func show_model():
 		studio.add_child(lamp)
 	if is_instance_valid(statue):
 		statue.queue_free()
-	refresh_tiles()
-	var unit = {
-		"k": 12, "w": H.BASE + trying if sample_weapon else -1, "s": 0, "race": trying, "look": outfit
-	}
+	var unit = {"k":12, "w":-1, "s":0, "race":race, "look":look}
 	statue = m.model.actor(unit)
-	statue.rotation.y = -1.06
 	studio.add_child(statue)
-	studio.size = Vector2i(HeroView.RECT.size * 1.6)
-	viewer.fit(statue)
+	studio.size = Vector2i(area.size * 1.6)
+	viewer.fit(statue,area)
+	if section == "decks":
+		# Full turns need extra room for cloaks and tails. The deck preview only idles.
+		viewer.zoom = clampf(viewer.span / 1.78,1.,1.24)
 	viewer.apply(studio.get_camera_3d(), statue)
 
 
@@ -1176,20 +1159,46 @@ func dressing_room():
 	ThemeKit.label(self,group,1280,661,246,19,MUTED,true)
 
 
-func hero_skills():
-	var spec = H.ALL[trying]
-	var w = H.ARMS[trying]
-	skill_art(trying,Vector2(1074,267),43.)
-	cost_badge(H.COST,Vector2(1109,232),18.)
-	ThemeKit.label(self,spec.skill,1148,258,366,27,GOLD,false,true)
-	txt("间隔 1 次我方行动",1148,294,20,MUTED)
-	rules.draw(self,spec.desc,Rect2(1030,329,492,90),21)
-	draw_line(Vector2(1030,437),Vector2(1513,437),ThemeKit.LINE,1.5)
-	art(H.BASE + trying,Rect2(1030,463,86,86))
-	cost_badge(w.c,Vector2(1046,479),18.)
-	ThemeKit.label(self,w.n,1141,494,375,25,GOLD,false,true)
-	txt("攻击 %d    射程 %d    耐久 %d" % [w.atk,w.r,w.dur],1141,534,20,MUTED)
-	rules.draw(self,D.mechanic(H.BASE + trying),Rect2(1030,569,489,90),20)
+func draw_model(area):
+	if studio == null or not is_instance_valid(statue):
+		return
+	viewer.apply(studio.get_camera_3d(),statue)
+	var moving = m.animals and modal == "" and not deck_open
+	statue.get_meta("sculpt").idle(m.tick*2.3,moving)
+	if not viewer.manual and moving:
+		statue.rotation.y += sin(m.tick*.87)*.10
+	draw_texture_rect(studio.get_texture(),area,false)
+
+
+func deck_hero():
+	var spec = H.ALL[m.profile.hero]
+	var area = HeroView.DECK_RECT
+	buttons["heroes"] = area.grow_side(SIDE_TOP,48)
+	var hot = buttons.heroes.has_point(mouse) and not m.handheld
+	var ink = Color(spec.hue)
+	draw_texture_rect(shadow_map,area.grow(35),false,Color(ink,.56 if hot else .27))
+	draw_set_transform(viewer.floor_point(area),0,Vector2(1,.19))
+	draw_circle(Vector2.ZERO,123,Color(INK,.83))
+	draw_circle(Vector2.ZERO,119,Color(ink,.8),false,3.)
+	draw_set_transform(Vector2.ZERO)
+	draw_model(area)
+	ThemeKit.label(self,spec.name,area.position.x,156,area.size.x,28,ThemeKit.TEAL if hot else GOLD,true,true)
+
+
+func hall_skill():
+	var icon = Rect2(455,754,78,78)
+	buttons["hall_skill"] = icon
+	if hall_skill_open or (not m.handheld and icon.has_point(mouse)):
+		draw_texture_rect(shadow_map,icon.grow(26),false,ThemeKit.TEAL if hall_skill_open else GOLD)
+	skill_art(trying,icon.get_center(),35.)
+	cost_badge(H.COST,icon.position+Vector2(69,8),16.)
+	if hall_skill_open:
+		var spec = H.ALL[trying]
+		wash(Rect2(437,480,536,120),Color("06132500"),Color("061325f5"),true)
+		draw_rect(Rect2(437,600,536,138),Color("061325f5"))
+		ThemeKit.label(self,spec.skill,460,624,270,24,GOLD,false,true)
+		ThemeKit.label(self,"间隔 1 次我方行动",744,623,210,19,CREAM,true)
+		rules.draw(self,spec.desc,Rect2(460,644,488,90),21)
 
 
 func hero_room():
@@ -1210,53 +1219,37 @@ func hero_room():
 		if j == trying:
 			ThemeKit.check_seal(self,Vector2(r.end.x-25,y+24),14.)
 	ThemeKit.panel(self,Rect2(426,120,558,738),ThemeKit.LINE)
-	var alcove = Rect2(437,132,536,489)
+	var alcove = Rect2(437,132,536,606)
 	draw_texture_rect(m.TEXTURES[[0,2,0,2,2,3,1,3][trying]],alcove,false,Color(.42,.45,.55,.64))
 	draw_texture_rect(gradient,alcove,false)
 	var center = HeroView.RECT.get_center()
 	for j in 2:
-		draw_arc(center,208+j*10,0,TAU,96,Color(color,.32 if j==1 else .18),1.6,true)
+		draw_arc(center,236+j*10,0,TAU,96,Color(color,.32 if j==1 else .18),1.6,true)
 	for i in 16:
 		var a = i*TAU/16. + (m.tick*.045 if m.animals else 0.)
-		jewel(center + Vector2.from_angle(a)*212.,5 if i%4 else 8,Color(color,.68))
+		jewel(center + Vector2.from_angle(a)*241.,5 if i%4 else 8,Color(color,.68))
 	draw_texture_rect(shadow_map,HeroView.RECT,false,Color(color,.23))
 	ThemeKit.label(self,spec.name+"    ·    "+spec.role,444,168,522,26,CREAM,true,true)
-	draw_set_transform(Vector2(705,593),0,Vector2(1,.21))
-	draw_circle(Vector2.ZERO,165,Color(INK,.94))
-	for j in 3:
-		draw_circle(Vector2.ZERO,147+j*8,Color(color,.56),false,2.)
-	draw_set_transform(Vector2.ZERO)
-	if studio != null and is_instance_valid(statue):
-		viewer.apply(studio.get_camera_3d(),statue)
-		var moving = m.animals and modal == ""
-		statue.get_meta("sculpt").idle(m.tick*2.3,moving)
-		if not viewer.manual and moving:
-			statue.rotation.y += sin(m.tick*.87)*.10
-		draw_texture_rect(studio.get_texture(),HeroView.RECT,false)
-	ThemeKit.button(self,"rotate_left",Rect2(444,631,69,54),"‹",ThemeKit.Role.NORMAL,false,true,31)
-	ThemeKit.button(self,"sample_weapon",Rect2(522,631,237,54),"展示武器",ThemeKit.Role.TOGGLE,sample_weapon,true,20)
-	ThemeKit.button(self,"reset_view",Rect2(768,631,112,54),"复位",ThemeKit.Role.NORMAL,false,true,20)
-	ThemeKit.button(self,"rotate_right",Rect2(889,631,75,54),"›",ThemeKit.Role.NORMAL,false,true,31)
-	mid("拖动旋转   ·   双指缩放   ·   双点复位" if m.handheld else "拖动旋转   ·   滚轮缩放   ·   双击复位",438,720,534,18,MUTED)
-	ThemeKit.label(self,"套装",447,765,88,22,GOLD,false,true)
-	draw_line(Vector2(516,758),Vector2(956,758),ThemeKit.LINE,1.)
-	for j in Wardrobe.SETS:
-		ThemeKit.tabs(self,"look"+str(j),Rect2(444+132*j,783,125,55),Wardrobe.collection_name(trying,j),outfit.count(j)==6,19)
+	if viewer.zoom == 1. and viewer.pitch > 0.:
+		draw_set_transform(viewer.floor_point(HeroView.RECT),0,Vector2(1,.21))
+		draw_circle(Vector2.ZERO,165,Color(INK,.94))
+		for j in 3:
+			draw_circle(Vector2.ZERO,147+j*8,Color(color,.56),false,2.)
+		draw_set_transform(Vector2.ZERO)
+	draw_model(HeroView.RECT)
+	hall_skill()
+	ThemeKit.button(self,"rotate_left",Rect2(583,765,90,58),"‹",ThemeKit.Role.NORMAL,false,true,31)
+	ThemeKit.button(self,"reset_view",Rect2(686,765,158,58),"复位",ThemeKit.Role.NORMAL,false,true,20)
+	ThemeKit.button(self,"rotate_right",Rect2(857,765,90,58),"›",ThemeKit.Role.NORMAL,false,true,31)
 	ThemeKit.panel(self,Rect2(1001,120,552,738))
-	ThemeKit.label(self,"技能与武器" if info_open else "装扮",1026,174,193,26,GOLD,false,true)
-	ThemeKit.button(self,"hero_bio",Rect2(1234,137,99,54),"小传",ThemeKit.Role.LINK,false,true,20)
-	ThemeKit.button(self,"hero_info",Rect2(1348,137,181,54),"返回换装" if info_open else "技能与武器",ThemeKit.Role.NORMAL,false,true,20)
-	if info_open:
-		hero_skills()
-	else:
-		dressing_room()
+	ThemeKit.label(self,"装扮",1026,174,193,26,GOLD,false,true)
+	ThemeKit.button(self,"hero_bio",Rect2(1430,137,99,54),"小传",ThemeKit.Role.LINK,false,true,20)
+	dressing_room()
 	draw_line(Vector2(1025,687),Vector2(1526,687),ThemeKit.LINE,1.)
 	if expiry > m.tick and modal == "":
 		ThemeKit.label(self,notice,1026,733,309,20,GOLD)
 	elif trying in trials:
 		ThemeKit.label(self,"试穿尚未保存",1026,733,277,20,GOLD)
-	else:
-		ThemeKit.label(self,"武器仅供展示，开局后需出牌装备。",1026,733,498,19,MUTED)
 	if trying in trials:
 		ThemeKit.button(self,"restore",Rect2(1353,700,176,53),"还原装扮",ThemeKit.Role.NORMAL,false,true,20)
 	var label = "保存并选用" if trying in trials else ("完成" if trying == m.profile.hero else "选用"+spec.name)

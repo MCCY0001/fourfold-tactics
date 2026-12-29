@@ -121,8 +121,7 @@ func setup(h):
 func card_index(h,k):
 	var words = card_words[k]
 	h.source_art(k,Rect2(1130,127,82,96),1.)
-	Kit.label(h,D.CARDS[k].n,1237,170,281,26,Kit.GOLD,false,true)
-	Kit.label(h,"点词条查看例牌",1237,210,281,19,Kit.SUB)
+	Kit.label(h,D.CARDS[k].n,1237,184,281,26,Kit.GOLD,false,true)
 	var pitch = minf(204.,519./words.size())
 	for i in words.size():
 		var word = words[i]
@@ -346,8 +345,7 @@ func dictionary(h):
 		if unit_lookup() != "":
 			Kit.button(h,"lookup_unit",Rect2(933,418,366,68),"查看"+unit_lookup()+"单位  ›",Kit.Role.PRIMARY)
 		else:
-			h.mid("没有匹配的词条",677,410,878,32,h.GOLD)
-			h.mid("可以搜索“护甲”“精灵族”或“人类”。",677,471,878,22,h.MUTED)
+			h.mid("没有匹配的词条",677,500,878,32,h.GOLD)
 		return
 	Kit.label(h,"匹配 %d 个词条" % matches.size() if not search.text.is_empty() else "选择词条",69,398,526,20,Kit.SUB)
 	Metal.trim_line(h,416,69,562,Kit.LINE)

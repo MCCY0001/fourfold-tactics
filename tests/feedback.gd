@@ -534,7 +534,20 @@ func run():
 	check(h.preview_at(h.card_rect(1).get_center()).get("i") == 1, "instant hand preview")
 	p.energy = 3
 	p.hand = [15, 4, 9]
+	h.update_hand_lifts(-1)
+	m.tick += .05
+	check(h.update_hand_lifts(0) == 1 and h.hand_lifts[0] > 0. and h.hand_lifts[0] < .625, "hover rises gradually")
+	var lift = h.hand_lifts[0]
+	m.tick += .02
+	check(h.update_hand_lifts(1) == 3 and h.hand_lifts[0] < lift, "switch reverses mid-lift")
 	m.pick_card(0)
+	for i in 5:
+		m.tick += .05
+		h.update_hand_lifts(-1)
+	check(h.hand_lifts[0] == 1. and h.hand_lifts[1] == 0., "selection settles")
+	m.profile.reduced_motion = true
+	check(h.update_hand_lifts(1) == 3 and h.hand_lifts[1] == .625, "reduced motion snaps")
+	m.profile.reduced_motion = false
 	click(pos, MOUSE_BUTTON_RIGHT)
 	check(h.preview_at(Vector2.ZERO).get("id") == enemy.id and m.chosen == 0, "pin preserves targeting")
 	click(pos, MOUSE_BUTTON_LEFT)

@@ -145,7 +145,6 @@ func draw(h):
 		Kit.button(h,"pgnext",Rect2(1048,779,157,61),"下卷  ›" if leaf==list.size()-1 else "下页  ›",Kit.Role.PRIMARY,false,true,22)
 	else:
 		Kit.label(h,"全书完",1048,819,157,22,Kit.GOLD,true)
-	Kit.label(h,"左右滑动翻页" if h.m.handheld else "方向键或滚轮翻页",1245,817,278,18,Kit.SUB,true)
 
 
 func related(h):

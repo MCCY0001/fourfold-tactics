@@ -406,7 +406,7 @@ func card_lesson(m,k):
 	if not first_card(m) or m.dragging or k==D.CRYSTAL:
 		return ""
 	if m.anchor >= 0:
-		return "点上一步可重选，取消选牌会收回这张牌。"
+		return "点「上一步」重选，点「取消」收回这张牌。"
 	var cost = m.g.C[k].c
 	var energy = m.g.players[0].energy
 	var choice = "点金框目标"
@@ -517,12 +517,12 @@ func unit_choice(m,g,state):
 			var warning = landing_warning(m,g,u,dst,action)
 			if not warning.is_empty():
 				return warning
-			return ["还能免费移动","点左下角的「"+action+"」，沿虚线到达另一端。",m.hud.buttons.get("realm_travel")]
+			return ["还能免费移动","点能量槽上方的「"+action+"」，沿虚线到达另一端。",m.hud.buttons.get("realm_travel")]
 		if g.can_return(u):
 			var warning = landing_warning(m,g,u,u.shadow,"返回残影")
 			if not warning.is_empty():
 				return warning
-			return ["可以返回残影","点左下角的「返回残影」。回到原格不花行动点。",m.hud.buttons.get("rewind")]
+			return ["可以返回残影","点能量槽上方的「返回残影」。回到原格不花行动点。",m.hud.buttons.get("rewind")]
 	if not m.focus_path.is_empty() and "hit" not in progress and u.used == 0:
 		return ["向对方靠近","点蓝格靠近敌人。出现红框后，点敌人攻击。",null]
 	if u.used>0 and not m.focus_path.is_empty() and m.marks.is_empty():

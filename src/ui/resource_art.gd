@@ -9,7 +9,7 @@ const METER = Vector2(800,683)
 const R = 44.
 const GLASS = Rect2(CENTER - Vector2.ONE * R, Vector2.ONE * R * 2.)
 const STRIP = Rect2(METER - Vector2(436,27)*SCALE,Vector2(872,54)*SCALE)
-const SKILL = Vector2(STRIP.position.x - 32., METER.y)
+const SKILL = Vector2(STRIP.position.x - 32., METER.y - 24.)
 const SKILL_RECT = Rect2(SKILL - Vector2(50, 53), Vector2(103, 102))
 var liquids = [
 	life_texture([Color("65f5ff"), Color("10a1ff"), Color("0664d7"), Color("083d8a"), Color("081a49")]),
@@ -128,18 +128,13 @@ static func feather(h, p, light, scale0=Vector2.ONE):
 
 static func meter(h, id, value, capacity, radius, forecast = 0):
 	var energy = id == 0
-	var x = 511. if energy else 1081.
+	var x = 523. if energy else 1077.
 	var color = h.BLUE if energy else h.GOLD
 	var text = "%d / %d" % [value, capacity] if capacity else "—"
-	if energy:
-		h.mid("能量",609,METER.y+7.,69,19,color)
-	else:
-		var label = "英雄行动点" if id == h.m.g.heroes[0].id else "行动点"
-		h.mid(label,858,METER.y+7.,105,18,color)
-	h.mid(text,665 if energy else 960,METER.y+8.,73,21,h.CREAM)
+	h.mid(text,653 if energy else 866,METER.y+8.,81,22,h.CREAM)
 	if capacity <= 0:
 		return
-	var pitch = minf((177. if energy else 143.) / capacity, 32.)
+	var pitch = minf(212. / capacity, 32.)
 	for i in capacity:
 		var light = h.m.feedback.brightness(id, i, value, h.m.tick)
 		var p = Vector2(x + (i - (capacity - 1) * .5) * pitch, METER.y)

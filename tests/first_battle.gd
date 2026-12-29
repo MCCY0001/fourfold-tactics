@@ -265,15 +265,11 @@ func points_to(cue, target):
 
 func first_steps():
 	var deal = m.opening_hand
-	deal.original = [0,4,5]
-	deal.marked = []
-	check("没有 1 费牌" in deal.opening_tip(false),"no cheap opener")
-	check("幸运水晶" in deal.opening_tip(true),"second seat can fund a 2 cost")
 	deal.original = [137,4,5]
-	check("留一张" in deal.opening_tip(false),"can keep a 1 cost")
-	deal.marked = [0]
-	check("选中" in deal.opening_tip(false),"warn before swapping all 1 costs")
-	deal.marked = []
+	deal.select_cards(m)
+	deal.elapsed = .6
+	for i in deal.original.size():
+		check(deal.card_at(deal.center(i)) == i,"opening card hit area")
 	board([16],1)
 	m.select_unit(37)
 	var cue = advice()
@@ -694,17 +690,15 @@ func paused_guide():
 func terrain_and_resources():
 	board([137], 3)
 	g.heroes[0].ap = 3
-	var hero = g.heroes[0]
 	g.ice[38] = {"s": 1, "until": g.turn + 2}
-	check(m.hud.move_caption(g, hero, 38, 1, false).ends_with("−2"), "enemy frost deducts a second action")
-	check(m.hud.move_caption(g, hero, 38, 1, true).ends_with("−3"), "attack after frost includes move")
+	var frost = g.preview_copy()
+	check(frost.act("walk",37,38) and frost.heroes[0].ap == 1,"enemy frost deducts a second action")
 	g.ice.clear()
 	g.traps[38] = {"k": 14, "s": 1}
-	check(m.hud.move_caption(g, hero, 38, 1, false).ends_with("−3"), "snare consumes remaining actions")
+	var snare = g.preview_copy()
+	check(snare.act("walk",37,38) and snare.heroes[0].ap == 0,"snare consumes remaining actions")
 	g.traps.clear()
-	g.grass = [39]
-	check("预计" in m.hud.move_caption(g, hero, 39, 2, false), "scouting cost is provisional")
-	g.grass = []
+	check(g.heroes[0].ap == 3 and g.heroes[0].z == 37,"previews never spend real actions")
 	for realm in g.Realm.TITLES.size():
 		g.terrain = realm
 		g.sprouts = [29] if realm == g.Realm.GROVE else []

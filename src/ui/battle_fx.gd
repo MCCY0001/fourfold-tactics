@@ -318,7 +318,7 @@ func draw_deal(h):
 			else:
 				var k = hand[i]
 				var fade = 1. if h.C[k].c <= m.g.players[0].energy else lerpf(1., .51, f)
-				h.full_card(k, Rect2(-r.size * .5, r.size), true, fade)
+				h.full_card(k, Rect2(-r.size * .5, r.size), true, fade, true, null, true)
 		h.transform_card()
 
 
