@@ -167,19 +167,28 @@ func inspect_replacement():
 		check(boxes[i].top>=boxes[i-1].top+boxes[i-1].height+10.,"stacked without overlap")
 
 
-# Test the actual seeded moss, crystal tips and stone vertices, including
+# Test every vertex of the actual seeded moss and provincial obstacles, including
 # the peak size of a crowned heart during a hit in the preceding row.
-func rock_clearance():
+func obstacle_clearance():
 	var outcrop=preload("res://src/world/outcrop.gd")
 	for mode in 3:
 		m.layout=mode
 		for theme in 8:
 			m.start(361,theme)
 			for z in g.obstacles:
+				var obstacle=outcrop.new().build([z],m.spacing,theme)
+				var vertices=obstacle.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+				if theme != 0:
+					var at = Vector3((z % 9 - 4) * m.spacing.x, 0., (int(z / 9) - 4) * m.spacing.y)
+					var footprint = obstacle.mesh.get_aabb()
+					var size = m.spacing.x * .48
+					check(
+						absf(footprint.position.x-at.x)<size and absf(footprint.end.x-at.x)<size
+						and absf(footprint.position.z-at.z)<size and absf(footprint.end.z-at.z)<size,
+						["obstacle footprint",theme,mode,z]
+					)
+				obstacle.free()
 				if not g.inside(z-9): continue
-				var rock=outcrop.new().build([z],m.spacing,theme)
-				var vertices=rock.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-				rock.free()
 				for zoom in [.76,1.,1.84]:
 					m.zoom=zoom
 					m.position_view()
@@ -193,7 +202,7 @@ func rock_clearance():
 							if absf(d.x)<=limit and d.y<limit:
 								clear=false
 								break
-						check(clear,["rock crest under badge",theme,mode,z,zoom])
+						check(clear,["obstacle under badge",theme,mode,z,zoom])
 			await process_frame
 
 
@@ -233,6 +242,6 @@ func run():
 	density()
 	inspect_replacement()
 	all_cells()
-	await rock_clearance()
+	await obstacle_clearance()
 	print("WEAPONS_OK ",checks," loadouts ",loadouts," ERRORS ",failures)
 	m.finish()

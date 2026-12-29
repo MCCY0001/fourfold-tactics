@@ -1,8 +1,6 @@
 extends Node3D
-## The eight witnesses share the stonework batch. Chapter pieces live on
-## this particular board and the lights follow its own objective counters.
+## Only the current chapter owns these objectives and the three beacon lights.
 const Mason = preload("res://src/world/stonework.gd")
-const H = preload("res://data/heroes.gd")
 const GOLD = Color("e7a338")
 const LIGHT = Color("fff094")
 const WOOD = Color("704020")
@@ -10,23 +8,9 @@ const IRON = Color("36344a")
 const WHITE = Color("fbefd3")
 const EMBER = Color("ff6925")
 const JADE = Color("70ffed")
-const RIM = [-3.82,-3.22,-2.62,-2.02,2.02,2.62,3.22,3.82]
 var objectives = {}
 var fires = []
 var kind = ""
-
-
-static func witnesses(b, depth):
-	# Keep the centre free for the enemy portrait. The metalwork sits
-	# just outside the far rank, below the lowest camera sweep.
-	for i in RIM.size():
-		var at = Vector3(RIM[i],.063,-depth-.184)
-		b.slab(at,Vector3(.488,.066,.35),IRON,.024,.075)
-		b.beam(at,at+Vector3.UP*.046,.161,.139,GOLD,8)
-		b.beam(at+Vector3.UP*.046,at+Vector3.UP*.07,.127,.127,IRON,8)
-		b.kind = Mason.GEM
-		b.beam(at+Vector3.UP*.062,at+Vector3.UP*.13,.112,.066,Color(H.ALL[i].hue),8)
-		b.kind = 0
 
 
 func build(m):

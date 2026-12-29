@@ -1,60 +1,87 @@
 extends RefCounted
-## All the rocks on one board share a surface. Silhouette, mineral seams,
-## vegetation and small debris are seeded by cell, independent of game RNG.
-const STONE = [
-	["635f5b","807970","99917d","b9b097","d4ccb0"],
-	["293f72","355589","5281af","709bc1","a8cce8"],
-	["773521","b65426","d67636","ed9946","ffbc65"],
-	["251b41","33275c","473479","59428d","7763ad"],
-	["434e67","687d97","8794a3","a9acb0","e9ce98"],
-	["46292b","583831","805643","c17c42","ffcb6e"],
-	["452b22","64422e","784b2c","96703d","c6ad75"],
-	["53264d","783e66","9f5786","b7738c","ffd8bd"]
-]
-const CRYSTALS = [
-	["135bc2","249ce9","3ccfff","8eefff","c1faff"],
-	["5723a9","8735df","a753ff","dc82ff","ffbeff"]
+## Only the blocked cells in FIELDS are drawn. The forest retains its seeded
+## moss clusters. Each other province supplies three prebuilt variations.
+const STONE = ["635f5b", "807970", "99917d", "b9b097", "d4ccb0"]
+const MESHES = [
+	null,
+	preload("res://assets/realms/fjord/obstacles.res"),
+	preload("res://assets/realms/altar/obstacles.res"),
+	preload("res://assets/realms/ferry/obstacles.res"),
+	preload("res://assets/realms/capital/obstacles.res"),
+	preload("res://assets/realms/foundry/obstacles.res"),
+	preload("res://assets/realms/canyon/obstacles.res"),
+	preload("res://assets/realms/mirror/obstacles.res"),
 ]
 var tool = SurfaceTool.new()
 var rng = RandomNumberGenerator.new()
-var biome
 var center
 var profile: Basis
 
 
-func build(rocks, spacing, theme):
-	biome = theme
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# Keep the high lip inside the blocked square in the playing camera.
-	# Tilt the crest toward the viewer, leaving room at the back for the
-	# previous rank's badges and at the front for the next rank's heads.
-	var size = minf(1.13, spacing.x)
-	var offset = .075 * size
-	profile = Basis(Vector3(.98,0,0),Vector3(0,.72,.44 if spacing.x==1. else .28),Vector3(0,0,.82))*size
-	for z in rocks:
-		rng.seed = 8249 + 139 * z + theme * 569
-		center = Vector3((z % 9 - 4) * spacing.x, 0., (int(z / 9) - 4) * spacing.y + offset)
-		cluster()
+func build(cells, spacing, theme):
 	var node = MeshInstance3D.new()
-	if not rocks.is_empty():
-		node.mesh = tool.commit()
-		var material = ShaderMaterial.new()
-		material.shader = preload("res://shaders/outcrop.gdshader")
-		material.set_shader_parameter("biome", biome)
-		node.material_override = material
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if cells.is_empty():
+		return node
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var size = minf(1.13, spacing.x)
+	if not theme:
+		profile = (
+			Basis(Vector3(.98, 0, 0), Vector3(0, .72, .44 if spacing.x == 1. else .28), Vector3(0, 0, .82))
+			* size
+		)
+	for z in cells:
+		rng.seed = 8249 + 139 * z + theme * 569
+		center = Vector3((z % 9 - 4) * spacing.x, 0., (int(z / 9) - 4) * spacing.y)
+		if theme == 0:
+			center.z += .075 * size
+			cluster()
+		else:
+			# Keep regular pieces upright. Bias the footprint toward the near
+			# edge so the preceding rank's health and armour stay unobscured.
+			var close_ranks = spacing.x == 1.
+			center.z += (.169 if close_ranks else .167) * size
+			var turn = rng.randf_range(-1., 1.) * [0., .294, .271, .369, .242, .411, .321, .021][theme]
+			var shape = Vector3(.975, .866, .863) if close_ranks else Vector3(1.02, 1.041, .935)
+			var basis = Basis(Vector3.UP, turn).scaled(shape * size)
+			# A slight fore-slope on the elevated detail, just as on the original
+			# moss crests. Keep the bases squarely on their tiles.
+			if theme != 1:
+				basis.y.z += (.178 if close_ranks else .124) * size
+			var sample = MESHES[theme]
+			var variation = variant_at(theme, z)
+			if variation:
+				sample = sample.get_meta("variants")[variation - 1]
+			tool.append_from(sample, 0, Transform3D(basis, center))
+	node.mesh = tool.commit()
+	node.mesh.resource_name = "Obstacles" if not theme else MESHES[theme].resource_name
+	var material = ShaderMaterial.new()
+	material.shader = preload("res://shaders/outcrop.gdshader")
+	material.set_shader_parameter("biome", theme)
+	if theme:
+		material.set_shader_parameter("paint", preload("res://assets/grove/materials.png"))
+		material.set_shader_parameter("finishes", preload("res://assets/realms/finishes.png"))
+	node.material_override = material
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return node
 
 
+static func variant_at(theme, z):
+	# Only the ice at the heart of the channel carries the carved scale.
+	# Vary the remaining clusters without using the battle RNG.
+	if theme == 1:
+		return 2 if z == 40 else int(z % 9 > 4)
+	return posmod(1 - z - 6 * theme, 28) % 3
+
+
 func face(a, b, c, color, material = 0):
-	var normal = (profile*(b - a)).cross(profile*(c - a))
+	var normal = (profile * (b - a)).cross(profile * (c - a))
 	if normal.length_squared() < 1e-12:
 		return
 	tool.set_normal(normal.normalized())
 	tool.set_color(Color(color))
-	for p in [a,b,c]:
+	for p in [a, b, c]:
 		tool.set_uv(Vector2(material, p.y * 1.3))
-		tool.add_vertex(center + profile*p)
+		tool.add_vertex(center + profile * p)
 
 
 func polar(a):
@@ -85,9 +112,7 @@ func boulder(base, radius, height, cover = false):
 		p.y = pitch * p.x + rng.randf_range(-.12, .1) * minf(radius, height)
 		outline.append(p)
 	var last = []
-	var strata = [[-.06,.95],[.18,1.08],[.72,.93],[.92,.71],[1.,.52]]
-	if biome == 2 and cover:
-		strata = [[-.05,1.14],[.27,1.04],[.41,.83],[.55,.82],[.59,.98],[.82,.94],[.95,.85],[1.,.73]]
+	var strata = [[-.06, .95], [.18, 1.08], [.72, .93], [.92, .71], [1., .52]]
 	var lean = polar(angle) * radius * .28
 	for j in strata.size():
 		var row = strata[j]
@@ -97,56 +122,29 @@ func boulder(base, radius, height, cover = false):
 			pt.y = height * row[0] + p.y * row[0]
 			ring.append(base + pt)
 		if j > 0:
-			var tone = [0,1,2,3,4][j] if strata.size() == 5 else [0,1,2,1,0,2,3,4][j]
-			join(last, ring, STONE[biome][tone])
+			join(last, ring, STONE[j])
 		last = ring
 	var peak = base + Vector3.UP * height + lean
-	cap(last, peak, STONE[biome][4])
-	if cover and biome in [0,1]:
-		var snow = biome == 1
+	cap(last, peak, STONE[4])
+	if cover:
 		var lip = []
 		var rim = []
 		var top = []
 		for p in outline:
 			var edge = peak + p * rng.randf_range(.73, .98)
-			lip.append(edge - Vector3.UP * rng.randf_range(.047, .142 if snow else .18))
+			lip.append(edge - Vector3.UP * rng.randf_range(.047, .18))
 			rim.append(edge + Vector3.UP * rng.randf_range(-.026, .018))
 			top.append(peak + p * .62 + Vector3.UP * rng.randf_range(.017, .046))
-		join(lip, rim, "8acced" if snow else "577632", 1)
-		join(rim, top, "d6f6ff" if snow else "8dac34", 1)
-		cap(top, peak + Vector3.UP * .058, "f5ffff" if snow else "bad545", 1)
-		if snow:
-			for i in [1, 2, 5]:
-				var icicle = rim[i]
-				var foot = []
-				for j in 4:
-					foot.append(icicle + polar(PI * j / 2.) * .024)
-				cap(foot, icicle + Vector3.DOWN * rng.randf_range(.11,.23), "83eaff", 2)
-		else:
-			grass(peak + Vector3.UP * .04, .108)
-			for j in [0,2,5,6]:
-				var bud = rim[j].lerp(lip[j], .67)
-				grass(bud, .07)
-				for n in 4:
-					var bloom = bud + Vector3.UP * .078
-					face(bloom, bloom + polar(n*PI/2.)*.032, bloom + Vector3.UP * .031, "ffe478", 1)
-
-
-func shard(origin, radius, height, slant):
-	var axis = Vector3.UP * height + slant
-	var tilt = Basis(Quaternion(Vector3.UP, axis.normalized()))
-	var colors = CRYSTALS[0 if biome == 1 else 1]
-	var angle = rng.randf()
-	var edge = []
-	for j in 6:
-		edge.append(tilt * polar(angle + j * TAU / 6.) * radius)
-	for j in 6:
-		var a = edge[j]
-		var b = edge[(j+1) % 6]
-		var head = origin + axis * .71
-		face(origin + a * .76, head + a, head + b, colors[j % 3 + 1], 2)
-		face(origin + a * .76, head + b, origin + b * .76, colors[j % 3], 2)
-		face(head + a, origin + axis, head + b, colors[3 + j % 2], 2)
+		join(lip, rim, "577632", 1)
+		join(rim, top, "8dac34", 1)
+		cap(top, peak + Vector3.UP * .058, "bad545", 1)
+		grass(peak + Vector3.UP * .04, .108)
+		for j in [0, 2, 5, 6]:
+			var bud = rim[j].lerp(lip[j], .67)
+			grass(bud, .07)
+			for n in 4:
+				var bloom = bud + Vector3.UP * .078
+				face(bloom, bloom + polar(n * PI / 2.) * .032, bloom + Vector3.UP * .031, "ffe478", 1)
 
 
 func grass(origin, height):
@@ -162,24 +160,17 @@ func grass(origin, height):
 func cluster():
 	var sign0 = -1 if rng.randf() < .5 else 1
 	var high = rng.randf_range(.48, .59)
-	if biome == 3:
-		boulder(Vector3.ZERO, .343, .278)
-		shard(Vector3(.02, .14, -.08), .139, .69, Vector3(.082 * sign0,0.,-.052))
-	else:
-		boulder(Vector3(-.072 * sign0,0.,-.09), .298, high, true)
-		boulder(Vector3(.209 * sign0,0.,.04), .19, high * .6, true)
+	boulder(Vector3(-.072 * sign0, 0., -.09), .298, high, true)
+	boulder(Vector3(.209 * sign0, 0., .04), .19, high * .6, true)
 	for i in 7:
 		var v = polar(i * TAU / 7. + .16)
 		var p = v * .264
-		var height = rng.randf_range(.142,.259)
-		if biome == 3 or (biome == 1 and i % 2 == 0):
-			shard(v * .19, rng.randf_range(.056, .093), 1.61 * height, v * .153)
-		else:
-			boulder(p, rng.randf_range(.095,.16), height)
-			if biome == 0 and i % 2 == 1:
-				grass(p * 1.38, .14)
+		var height = rng.randf_range(.142, .259)
+		boulder(p, rng.randf_range(.095, .16), height)
+		if i % 2 == 1:
+			grass(p * 1.38, .14)
 	for i in 14:
 		var dir = polar(i * 2.4)
 		var p = dir * rng.randf_range(.337, .433)
-		var r = rng.randf_range(.027,.059)
+		var r = rng.randf_range(.027, .059)
 		boulder(p, r, r * 1.27)

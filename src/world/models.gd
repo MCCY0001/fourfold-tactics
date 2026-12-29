@@ -80,9 +80,9 @@ func make_device():
 	return result
 
 
-func ground(rocks, space, biome = 0):
-	# Decorative plants belong to the banks. Only blocking rocks live here.
-	return preload("res://src/world/outcrop.gd").new().build(rocks, space, biome)
+func ground(cells, space, biome = 0):
+	# Only rule-defined obstacles live here. Scenic models never block a tile.
+	return preload("res://src/world/outcrop.gd").new().build(cells, space, biome)
 
 
 func actor(u, on_board=false):

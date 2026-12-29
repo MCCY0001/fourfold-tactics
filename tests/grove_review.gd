@@ -179,6 +179,19 @@ func compare_panels(label):
 	check(worst < .012, "mobile panel mismatch " + label)
 
 
+func press_history(id):
+	check(id in m.hud.buttons, "history control " + id)
+	if id not in m.hud.buttons:
+		return
+	var pos = m.hud.buttons[id].get_center()
+	for down in [true, false]:
+		var event = InputEventScreenTouch.new()
+		event.index = 0
+		event.position = pos
+		event.pressed = down
+		root.push_input(event, true)
+
+
 func mobile_feedback():
 	battle(1)
 	m.feedback.settle()
@@ -249,11 +262,23 @@ func mobile_feedback():
 	for i in 14:
 		m.history.add(g, m.history.card_label(i % 7 + 2, i % 2), "攻击", m.history.unit_label(enemy), -2)
 	await compare_panels("history")
+	if "expanded" in m.history:
+		check(not m.history.expanded and "log_older" not in m.hud.buttons, "recent entries only")
+		press_history("log_expand")
+		await compare_panels("history-expanded")
+		check(m.history.expanded, "expand history")
 	check(m.history.can_go_back and "log_older" in m.hud.buttons, "history scroll area")
-	m.history.scroll(true)
+	press_history("log_older")
+	check(m.history.offset == 1, "older entry")
 	await compare_panels("scroll")
 	m.touch.position = m.hud.buttons["log_latest"].get_center()
 	await compare_panels("history-touch")
+	press_history("log_latest")
+	check(m.history.offset == 0, "latest entry")
+	if "expanded" in m.history:
+		await compare_panels("latest")
+		press_history("log_toggle")
+		check(not m.history.expanded, "collapse history")
 	m.touch.position = Vector2(-120, -120)
 	m.hud.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
 	await compare_panels("resume")

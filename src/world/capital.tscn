@@ -1,0 +1,59 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://src/world/region.gd" id="1_venue"]
+[ext_resource type="ArrayMesh" path="res://assets/realms/capital/west.res" id="2_west"]
+[ext_resource type="ArrayMesh" path="res://assets/realms/capital/east.res" id="3_east"]
+[ext_resource type="ArrayMesh" path="res://assets/realms/capital/paths.res" id="4_paths"]
+[ext_resource type="ArrayMesh" path="res://assets/realms/capital/forecourt.res" id="5_forecourt"]
+[ext_resource type="ArrayMesh" path="res://assets/realms/capital/gallery.res" id="6_gallery"]
+[ext_resource type="ArrayMesh" path="res://assets/realms/capital/valley.res" id="7_valley"]
+[ext_resource type="ArrayMesh" path="res://assets/realms/capital/water.res" id="8_water"]
+
+[node name="Lionheart" type="Node3D"]
+script = ExtResource("1_venue")
+region_id = 4
+sunlight_direction = Vector3(-0.4, 0.86, 0.31)
+high_sky = Color(0.45098, 0.713725, 0.913725, 1)
+horizon = Color(1, 0.894118, 0.733333, 1)
+fill = Color(0.537255, 0.588235, 0.705882, 1)
+sunlight = Color(1, 0.862745, 0.603922, 1)
+inlet = Color(0.121569, 0.329412, 0.415686, 1)
+shoal = Color(0.25098, 0.611765, 0.615686, 1)
+lamp_west = Vector3(-6.37, 0.77, 0.67)
+lamp_east = Vector3(6.27, 0.531, 0.33)
+lamp_color = Color(1, 0.819608, 0.423529, 1)
+strength = 0.17
+
+[node name="GuardArch" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+mesh = ExtResource("2_west")
+
+[node name="RoyalRoad" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+mesh = ExtResource("3_east")
+
+[node name="Approaches" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+mesh = ExtResource("4_paths")
+
+[node name="Forecourt" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+mesh = ExtResource("5_forecourt")
+
+[node name="Gallery" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+mesh = ExtResource("6_gallery")
+
+[node name="Horizon" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+mesh = ExtResource("7_valley")
+
+[node name="Water" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+mesh = ExtResource("8_water")
+
+[node name="Sidewalls" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+
+[node name="Extensions" type="MeshInstance3D" parent="."]
+cast_shadow = 0

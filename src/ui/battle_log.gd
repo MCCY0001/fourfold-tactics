@@ -167,27 +167,29 @@ func fatigue_text(item):
 	return "受到 %d 点疲劳伤害" % absi(item.delta)
 
 
-func row(h, item, x, y):
-	var icon = Rect2(x + 14, y + 5, 33, 33)
+func story_card(item):
 	# Follow a public log entry, never a concealed actor or its current tile.
-	var card = -1
 	for subject in [item.actor,item.target]:
 		if subject.get("art",-1) in D.LIST and subject.name == D.CARDS[subject.art].n:
-			card = subject.art
-			break
-	var can_read = card>=0 and h.m.can_inspect() and h.g.side == 0 and h.m.wait <= 0.
-	if can_read:
-		var hit = Rect2(x+9,y,316,ROW)
-		h.buttons["tale_%d_%d" % [card,y]] = hit
-		if hit.has_point(h.mouse):
-			h.draw_rect(hit,Color(h.GOLD,.11))
+			return subject.art
+	return -1
+
+
+func row(h, item, x, y, hit):
+	var icon = Rect2(x + 14, y + 5, 33, 33)
+	if hit.has_point(h.mouse):
+		h.draw_rect(hit,Color(h.GOLD,.11))
 	var color = tint(h, item.actor)
 	if item.actor.has("skill"):
 		h.skill_art(item.actor.skill, icon.get_center(), 15.)
 	else:
 		h.art(item.actor.art, icon)
 		h.draw_rect(icon, Color(color, .84), false, 1.5)
-	if can_read: h.diamond(icon.end-Vector2.ONE*2.,4.,h.GOLD)
+	if hit.has_area():
+		var tip = icon.end - Vector2(2, 2)
+		h.draw_colored_polygon(PackedVector2Array([
+			tip + Vector2(-4, 0), tip + Vector2(0, -4), tip + Vector2(4, 0), tip + Vector2(0, 4)
+		]), h.GOLD)
 	var change = item.delta
 	var subject = item.actor.name
 	var target = item.target.name
@@ -220,6 +222,7 @@ func draw(h, top, bottom):
 	var height = HEADER
 	var visible = []
 	var turn = -1
+	var can_read = h.m.can_inspect() and h.g.side == 0 and h.m.wait <= 0.
 	for i in range(entries.size() - offset - 1, -1, -1):
 		if not expanded and visible.size() >= RECENT:
 			break
@@ -228,20 +231,37 @@ func draw(h, top, bottom):
 		var gap = DIVIDER if turn != key else 0
 		if top + height + gap + ROW + 11 > bottom:
 			break
-		visible.append([item, gap])
+		var hit = Rect2()
+		var card = story_card(item) if can_read else -1
+		if card >= 0:
+			hit = Rect2(x+9, top+height+gap, 316, ROW)
+			h.buttons["tale_%d_%d" % [card, hit.position.y]] = hit
+		visible.append([item, gap, hit])
 		height += gap + ROW
 		turn = key
 	can_go_back = offset + visible.size() < entries.size()
 	panel = Rect2(x, top, 334, height + 11)
+	if entries.size() > RECENT:
+		h.buttons["log_toggle"] = Rect2(x+5,top+1,145,50)
+	if not expanded and can_go_back:
+		h.buttons["log_expand"] = Rect2(x+179,top+3,149,46)
+	# Keep the public links and hit regions live. The small, collapsed list
+	# only changes on an event, a change in available height, or player input.
+	if not expanded and not h.panels.is_empty() and not panel.has_point(h.mouse):
+		h.panel_copy("log", [panel, visible, entries.size(), can_go_back])
+	else:
+		paint(h, visible)
+
+
+func paint(h, visible):
+	var x = panel.position.x
+	var top = panel.position.y
 	h.box(panel, Color("0d1d30ef"), h.EDGE)
 	h.txt("战斗记录", x + 17, top + 34, 21, h.GOLD)
 	if entries.size() > RECENT:
 		var bar = Rect2(x+5,top+1,145,50)
-		h.buttons["log_toggle"] = bar
 		h.mid("−" if expanded else "+",x+106,top+35,39,25,h.GOLD if bar.has_point(h.mouse) else h.MUTED)
 	if not expanded and can_go_back:
-		var expand = Rect2(x+179,top+3,149,46)
-		h.buttons["log_expand"] = expand
 		h.mid("全部 %d 条  ›" % entries.size(),x+179,top+34,149,17,h.BLUE)
 	elif can_go_back or offset:
 		if offset:
@@ -259,5 +279,5 @@ func draw(h, top, bottom):
 			var caption = h.g.round_label(item.round,item.side)
 			h.txt(caption, x + 37, y + 19, 15, color)
 			y += DIVIDER
-		row(h, item, x, y)
+		row(h, item, x, y, pair[2])
 		y += ROW

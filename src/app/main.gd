@@ -173,6 +173,7 @@ var relief
 var cached_relief = {}
 var contact = PlaneMesh.new()
 var contact_mat = ShaderMaterial.new()
+var sun_shadow
 const Diorama = preload("res://src/world/diorama.gd")
 var book = false
 var group = 0
@@ -198,6 +199,11 @@ func set_layout():
 	world.add_child(obstacles)
 	sun.light_color = Color(["fff0cd", "d0eeff", "ffb489", "d9c5ff", "fff2ce", "ffca8a", "ffddaa", "ffe0e9"][scenery])
 	var key = Diorama.SUN_AXES[scenery]
+	if obstacles.material_override:
+		obstacles.material_override.set_shader_parameter("sun_axis", key)
+		if scenery in [1, 6]:
+			obstacles.material_override.set_shader_parameter("heraldry", Diorama.HERALDRY)
+			obstacles.material_override.set_shader_parameter("home_race", Diorama.HOME_RACE[scenery])
 	model.lacquer.set_shader_parameter(
 		"sun_tint", Vector3(sun.light_color.r, sun.light_color.g, sun.light_color.b)
 	)
@@ -215,6 +221,11 @@ func set_layout():
 	world.add_child(rim)
 	rim.build(model, scenery, extent, ground_fx)
 	rim.gate.attune(star_bits)
+	if obstacles.material_override:
+		obstacles.material_override.set_shader_parameter("sky_depth", ground_fx.get_shader_parameter("grove_depth"))
+	if sun_shadow:
+		sun_shadow.set_sun(key, sun.light_color, ground_fx)
+		sun_shadow.watch(obstacles, [obstacles])
 
 
 var faction_light = 1.0
@@ -245,7 +256,10 @@ func decorate():
 	world.add_child(relief)
 	contact_mat.shader = preload("res://shaders/contact.gdshader")
 	contact.material = contact_mat
-	contact.size = Vector2(1.14, .89)
+	contact.size = Vector2(1.09, .82)
+	if DisplayServer.get_name() != "headless":
+		sun_shadow = preload("res://src/world/sun_shadow.gd").new()
+		sun_shadow.setup(self)
 
 
 func wheel_zoom(event):
@@ -475,6 +489,10 @@ func _ready():
 		book = true
 		entry = 17
 	if OS.get_cmdline_user_args().has("--showcase"):
+		# A disposable arena preview starts mid-match. Keep the real first
+		# battle and the player's saved tutorial preference untouched.
+		if profile.volatile_mode:
+			profile.guide_enabled = false
 		opponent = 2
 		var which = int(OS.get_environment("FJ_FIELD"))
 		layout = clampi(int(OS.get_environment("FJ_GRID")), 0, 2) if OS.has_environment("FJ_GRID") else 1
@@ -680,7 +698,7 @@ func start(number = 0, theme_id = -1, opening = false, starter = -1):
 		hud.go("setup")
 		hud.tip("牌组与英雄不匹配，请重新选择")
 		return
-	hud.mobile_panels(OS.has_feature("android") and scenery == 0)
+	hud.mobile_panels(DisplayServer.get_name() != "headless")
 	journey.install(self)
 	sound.music("duel")
 	rim.covenant.build(self)
@@ -966,6 +984,8 @@ func board_scale():
 
 
 func sync(keep = -1):
+	if sun_shadow:
+		sun_shadow.invalidate()
 	hud.turn_hints.dirty = true
 	hud.g = g.observed(0)
 	for z in mechanisms.keys():
@@ -1000,7 +1020,7 @@ func sync(keep = -1):
 			shadow.mesh = contact
 			shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			var axis = model.lacquer.get_shader_parameter("light_axis")
-			shadow.position = Vector3(-axis.x * .21, .005, -axis.z * .21 - .14)
+			shadow.position = Vector3(-axis.x * .071, .005, -axis.z * .071 - .14)
 			root.add_child(shadow)
 			root.position = point(u.z)
 			root.set_meta("card", u.k)
@@ -1011,6 +1031,8 @@ func sync(keep = -1):
 			if g.hidden_at(u.z,0): root.hide()
 			# Register the completed rig at its real tile and visibility.
 			world.add_child(root)
+			if sun_shadow:
+				sun_shadow.watch(root, pivot.find_children("*", "GeometryInstance3D", true, false))
 
 
 # Decide before the card or movement is applied, while a concealed landing
@@ -2305,6 +2327,8 @@ func cue(task):
 			var body = bodies[e.move.id]
 			body.position = point(z)
 			body.visible = not e.move.hidden
+			if sun_shadow:
+				sun_shadow.invalidate()
 		if e.get("move",{}).get("silent",false):
 			return
 		if e.has("move") and e.kind=="mirror":

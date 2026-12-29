@@ -1,0 +1,59 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://src/world/region.gd" id="1_venue"]
+[ext_resource type="ArrayMesh" path="res://assets/realms/mirror/west.res" id="2_west"]
+[ext_resource type="ArrayMesh" path="res://assets/realms/mirror/east.res" id="3_east"]
+[ext_resource type="ArrayMesh" path="res://assets/realms/mirror/paths.res" id="4_paths"]
+[ext_resource type="ArrayMesh" path="res://assets/realms/mirror/forecourt.res" id="5_forecourt"]
+[ext_resource type="ArrayMesh" path="res://assets/realms/mirror/gallery.res" id="6_gallery"]
+[ext_resource type="ArrayMesh" path="res://assets/realms/mirror/valley.res" id="7_valley"]
+[ext_resource type="ArrayMesh" path="res://assets/realms/mirror/water.res" id="8_water"]
+
+[node name="MoonMirror" type="Node3D"]
+script = ExtResource("1_venue")
+region_id = 7
+sunlight_direction = Vector3(-0.33, 0.77, -0.64)
+high_sky = Color(0.035, 0.066, 0.169, 1)
+horizon = Color(0.302, 0.457, 0.578, 1)
+fill = Color(0.389, 0.466, 0.586, 1)
+sunlight = Color(0.761, 0.87, 1, 1)
+inlet = Color(0.039, 0.132, 0.181, 1)
+shoal = Color(0.127, 0.333, 0.36, 1)
+lamp_west = Vector3(-6.85, 1.21, -0.64)
+lamp_east = Vector3(6.31, 0.91, -1.638)
+lamp_color = Color(1, 0.682, 0.31, 1)
+strength = 0.32
+
+[node name="HearthVeranda" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+mesh = ExtResource("2_west")
+
+[node name="MirrorGarden" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+mesh = ExtResource("3_east")
+
+[node name="Approaches" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+mesh = ExtResource("4_paths")
+
+[node name="Forecourt" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+mesh = ExtResource("5_forecourt")
+
+[node name="Gallery" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+mesh = ExtResource("6_gallery")
+
+[node name="Horizon" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+mesh = ExtResource("7_valley")
+
+[node name="Water" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+mesh = ExtResource("8_water")
+
+[node name="Sidewalls" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+
+[node name="Extensions" type="MeshInstance3D" parent="."]
+cast_shadow = 0

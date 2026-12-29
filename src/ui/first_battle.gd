@@ -444,6 +444,10 @@ func draw(h):
 		Kit.label(h,spec.skill,1266,192,289,24,Kit.GOLD,false,true)
 		h.rules.draw(h,spec.desc,Rect2(1266,209,290,70),20)
 		return
+	# A visitor rises into the side panel. Let it be seen until the next
+	# board action. Skills, rejection notices and combat lessons take priority.
+	if m.rim.gate.visitor.visible and m.focused < 0 and m.tick >= maxf(first_hit_until, lesson_end):
+		return
 	var content = guidance(m,h.g)
 	if content.is_empty():
 		return
@@ -456,20 +460,13 @@ func draw(h):
 		hint_title = content[0]
 		hint_started = m.tick
 	var enter = smoothstep(0.,.16,m.tick-hint_started) if m.animals else 1.
-	h.draw_set_transform(Vector2(0,5.*(1.-enter)))
-	Kit.panel(h,SIDE,Kit.BRASS)
-	h.Metal.seal(h,Vector2(1280,184),17.,Kit.CHOSEN)
-	h.jewel(Vector2(1280,184),9.,Kit.TEAL)
-	Kit.label(h,"首战指引",1309,191,93,18,Kit.GOLD)
-	h.draw_set_transform(Vector2.ZERO)
+	var is_opening = opening and m.focused < 0
+	if h.panels.is_empty() or enter < 1.:
+		paint_hint(h, content[0], content[1], is_opening, enter)
+	else:
+		h.panel_copy("guide", [content[0], content[1], is_opening])
 	Kit.button(h,"guide_notes",Rect2(1404,159,79,50),"要点",Kit.Role.LINK,false,true,18)
 	Kit.button(h,"guide_skip",Rect2(1486,159,81,50),"关闭",Kit.Role.LINK,false,true,18)
-	Kit.label(h,content[0],1266,233,293,25,Kit.CREAM,false,true)
-	var is_opening = opening and m.focused < 0
-	h.rules.draw(h,content[1],Rect2(1266,250,290,76 if is_opening else 110),20)
-	if is_opening:
-		h.draw_line(Vector2(1266,331),Vector2(1557,331),Kit.LINE)
-		Kit.label(h,"对方英雄生命降到 0，你就赢了。",1266,358,292,18,Kit.GOLD)
 	var target = content[2]
 	if target == null:
 		return
@@ -495,6 +492,21 @@ func draw(h):
 		var pts = PackedVector2Array([at+Vector2(-11,-8),at,at+Vector2(11,-8)])
 		h.draw_polyline(pts,Kit.NAVY,7.,true)
 		h.draw_polyline(pts,Kit.GOLD,3.6,true)
+
+
+func paint_hint(h, title, description, is_opening, enter):
+	h.draw_set_transform(Vector2(0,5.*(1.-enter)))
+	Kit.panel(h,SIDE,Kit.BRASS)
+	h.Metal.seal(h,Vector2(1280,184),17.,Kit.CHOSEN)
+	h.jewel(Vector2(1280,184),9.,Kit.TEAL)
+	Kit.label(h,"首战指引",1309,191,93,18,Kit.GOLD)
+	h.draw_set_transform(Vector2.ZERO)
+	Kit.label(h,title,1266,233,293,25,Kit.CREAM,false,true)
+	h.rules.draw(h,description,Rect2(1266,250,290,76 if is_opening else 110),20)
+	if is_opening:
+		h.draw_line(Vector2(1266,331),Vector2(1557,331),Kit.LINE)
+		Kit.label(h,"对方英雄生命降到 0，你就赢了。",1266,358,292,18,Kit.GOLD)
+
 
 # Paused reference, available throughout the duel even if the live guide is off.
 func draw_notes(h):

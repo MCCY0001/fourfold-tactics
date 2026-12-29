@@ -53,16 +53,18 @@ func press_feedback(pos):
 
 
 
-# The mobile GL driver pays for hundreds of tiny paths in an unchanging
-# hand. Cache the paint only, at the original logical resolution. Hit tests,
+# Both GL targets draw hundreds of paths for an unchanged hand. Reuse only
+# the painted regions at the original logical resolution. Hit tests,
 # cues, health changes, deal flights and the actual board stay on the live HUD.
 const PANELS = {
 	"header": Rect2(536, 0, 584, 92),
 	"deck": Rect2(220, 688, 152, 196),
 	"hand": Rect2(328, 690, 944, 210),
 	"meter": Rect2(384, 580, 832, 166),
+	"skill": Rect2(320, 610, 144, 144),
 	"next": Rect2(1256, 736, 340, 148),
-	"log_frame": Rect2(8, 0, 360, 596)
+	"log": Rect2(8, 0, 360, 596),
+	"guide": Rect2(1232, 140, 360, 250)
 }
 var panels = {}
 var paint_key = []
@@ -119,8 +121,12 @@ func paint_panel():
 	match paint_slot:
 		"header":
 			battle_header()
-		"log_frame":
-			Metal.frame(self, paint_key[0], paint_key[1], paint_key[2])
+		"log":
+			m.history.paint(self, paint_key[1])
+		"guide":
+			m.guide.paint_hint(self, paint_key[0], paint_key[1], paint_key[2], 1.)
+		"skill":
+			skill_face.callv(paint_key)
 		"deck":
 			m.feedback.inventory(self)
 		"hand":
@@ -161,6 +167,7 @@ func panel_strip():
 				visible_life(foe),
 				g.maxhp(foe),
 				g.action_label(),
+				g.side,
 				m.feedback.OPTIONS.has_point(mouse),
 				m.animals
 			]
@@ -171,10 +178,15 @@ func panel_strip():
 	else:
 		var p = g.players[0]
 		panel_copy("deck", [p.pile.size()])
+		# Exclude the raised cards from the resting row. Their glints and
+		# selection feedback stay live without repainting the other cards.
+		var over = -1 if m.handheld else card_at(mouse)
 		panel_copy("hand", [
-			p.hand.duplicate(), p.energy, g.side, m.chosen, m.dragging,
-			m.animals, m.hud.turn_hints.playable.duplicate(), not g.steps.is_empty(), m.anchor
+			p.hand.duplicate(), p.energy, g.side, m.chosen, m.dragging, over,
+			m.animals, turn_hints.playable.duplicate(), not g.steps.is_empty(), m.anchor
 		])
+		if over >= 0 or m.chosen >= 0:
+			hand(true)
 
 
 func filling(id, value, capacity):
@@ -195,7 +207,8 @@ func meter_values(energy, capacity, ap, actions, id):
 
 func panel_meter(actor):
 	var hero = g.heroes[0]
-	if panels.is_empty() or m.chosen >= 0 or m.casting != "" or changing_life(hero):
+	var preview = m.chosen >= 0 or m.casting != "" or (not m.handheld and card_at(mouse) >= 0)
+	if panels.is_empty() or preview or changing_life(hero):
 		m.feedback.resources(self, actor)
 		return
 	# Reuse the socket while the individual segments animate. Once settled,
@@ -314,11 +327,7 @@ func box(r, col, rim = EDGE):
 			col = Color("25434b")
 		elif col == Color("101c30fa") or col == Color("09182cdb"):
 			col = Color("18222cfa")
-	# Only the surround. Story links, log entries and navigation stay live.
-	if not panels.is_empty() and r == m.history.panel:
-		panel_copy("log_frame", [r, col, rim])
-	else:
-		Metal.frame(self, r, col, rim)
+	Metal.frame(self, r, col, rim)
 
 
 func art(k, r, fade = 1.0):
@@ -983,7 +992,8 @@ func grid():
 		if z == trap:
 			mid(C[tr.k].n, pt.x - 49, pt.y + 54 if trap in g.units else pt.y + 31, 98, 16, Color.WHITE, true)
 	for u in g.units.values():
-		unit_badges(u)
+		unit_badges(u, false, batch_badges)
+	flush_badge_numbers()
 	for item in m.cues:
 		var ev = item.event
 		if ev.t == "hit" and ev.dead:
@@ -1089,7 +1099,7 @@ static func move_caption(board, actor, dest, steps, attacks):
 	return "行动点 −%d" % cost
 
 
-func hand():
+func hand(raised_only = false):
 	var p = g.players[0]
 	var over = -1 if m.handheld else card_at(mouse)
 	for i in p.hand.size():
@@ -1101,6 +1111,8 @@ func hand():
 		var d = C[k]
 		var r = card_rect(i)
 		var hot = (over == i or m.chosen == i) and g.side == 0
+		if (raised_only and not hot) or (paint_slot == "hand" and hot):
+			continue
 		if hot:
 			r.position.y -= 11
 		var available = g.side == 0 and i in m.hud.turn_hints.playable and g.steps.is_empty()
@@ -1950,11 +1962,12 @@ func open_selected_terms():
 
 
 func weather(t, biome):
+	# All venues have their own 3D particles. Reserve the extra foreground
+	# layer for desktops and keep combat cues on their own clock in ambience().
+	if biome == 0 or OS.has_feature("android"):
+		return
 	var landscape = m.scenic or m.intro.active
 	var strength = 1. if landscape else .56
-	# Forest leaves and shafts now belong to the 3D scene, below the HUD.
-	if biome == 0:
-		return
 	if biome == 1:
 		for i in 8:
 			var drift = fposmod(t*.084+i*.714,1.)
@@ -1968,8 +1981,8 @@ func weather(t, biome):
 			draw_texture_rect(shadow_map,Rect2(p-Vector2(329,64),Vector2(658,128)),false,
 				Color(1.,.73,.35,.22*strength*sin(phase*PI)))
 	elif biome == 3:
-		for i in 12:
-			var p = Vector2(166.+120.*sin(i*7.+t*.7),128.+i*52.+75.*sin(i*1.3+t))
+		for i in 6:
+			var p = Vector2(166.+120.*sin(i*7.+t*.7),128.+i*104.+75.*sin(i*1.3+t))
 			if i%2: p.x = 1600.-p.x
 			var c = Color("64ffef" if i%3 else "ffa5ff")
 			draw_texture_rect(shadow_map,Rect2(p-Vector2.ONE*32.,Vector2.ONE*64.),false,Color(c,.61))
@@ -1977,7 +1990,7 @@ func weather(t, biome):
 				var wing = Vector2(s*(7.+5.*sin(t*11.+i)),-7.)
 				draw_line(p,p+wing,Color(c,.78),4.,true)
 			jewel(p,4.,CREAM)
-	var amounts = [0, 240, 172, 111, 50, 87, 76, 66]
+	var amounts = [0, 84, 48, 36, 28, 32, 40, 33]
 	for i in amounts[biome]:
 		var layer = fposmod(i * 0.61803, 1.)
 		var f = fposmod(t * (.053 + .108 * layer) + .414213 * i, 1.)
@@ -2149,7 +2162,7 @@ static func heart_fill(side,wounded):
 	return Color("831531" if wounded else "e5263f")
 
 
-func unit_badges(u,final_hit=false):
+func unit_badges(u,final_hit=false, batch=false):
 	if not final_hit and u.s==1 and (m.visible_cover(u) or (m.bodies.has(u.id) and not m.bodies[u.id].visible)):
 		return
 	var p = m.board_c[u.z]
@@ -2168,6 +2181,16 @@ func unit_badges(u,final_hit=false):
 	var heart_pose = badge_pose(hp,false,m.tick)
 	var shield_pose = badge_pose(shell,true,m.tick)
 	var side = BLUE if u.s==0 else RED
+	# Only group separated, stationary counters. Flush before a moving figure,
+	# crown or impact can overlap the previous unit's text. Below 84 screen
+	# pixels per tile the two counters and their outlines have less room.
+	batch = (
+		batch and u.k != 12 and not hp and not shell and life > 0 and life < 100 and armor < 100
+		and layout.bounds.size.x >= 84. and p.is_equal_approx(m.board_c[u.z])
+		and not (u.s == 0 and m.visible_cover(u))
+	)
+	if not batch:
+		flush_badge_numbers()
 	if hp:
 		draw_chips(hp,Rect2(right-Vector2.ONE*heart,Vector2.ONE*heart*2.),false,g.maxhp(u))
 	if life<=0 and (not hp or m.tick-hp.born>.40*hp.speed):
@@ -2182,11 +2205,11 @@ func unit_badges(u,final_hit=false):
 			var spark = left + dir*radius*(1.+time*2.7)
 			draw_line(spark,spark+dir*5.,Color("c1f8ff",shield_pose.mix),2.,true)
 	if show_shield:
-		medallion("shield",armor,left,radius,shield_pose,side)
+		medallion("shield",armor,left,radius,shield_pose,side,FULL_HEALTH,batch)
 	if not heart_pose.is_empty():
 		var tint = Color("6bffd2") if hp.healing else Color("ff602e")
 		draw_circle(right,heart*(1.+.62*heart_pose.flash),Color(tint,.27*heart_pose.mix))
-	medallion("heart",life,right,heart,heart_pose,side,life_color(u))
+	medallion("heart",life,right,heart,heart_pose,side,life_color(u),batch)
 	if heart>radius:
 		var center_top = right + Vector2.UP * (heart*1.2)
 		var extent = CROWN_ART.size * (heart/128.)
@@ -2297,7 +2320,6 @@ func skill_art(race, center, radius, fade = 1.):
 func abilities():
 	var hero = g.heroes[0]
 	var p = g.players[0]
-	var center = m.feedback.ResourceArt.SKILL
 	var hit = m.feedback.ResourceArt.SKILL_RECT
 	var selected = m.casting == "skill"
 	var hovered = hit.has_point(mouse) and not m.dragging and (not m.handheld or m.touch.active >= 0)
@@ -2310,25 +2332,38 @@ func abilities():
 		var glow = GOLD if selected else ink
 		var alpha = .88 if hovered or selected else .54 + .12 * sin(m.tick * 3.)
 		draw_texture_rect(shadow_map,hit.grow(33.),false,Color(glow,alpha))
+	# The input area, pulse and availability are evaluated every frame.
+	# Only the stable icon and its cost can be reused.
+	var face = [hero.race, selected, hovered, ready, g.skill_access[0], cooldown, m.handheld]
+	if panels.is_empty():
+		skill_face.callv(face)
+	else:
+		panel_copy("skill", face)
+	if not g.skill_access[0]:
+		return hovered
+	return (hovered or (m.handheld and selected)) and pinned.is_empty()
+
+
+func skill_face(race, selected, hovered, ready, enabled, cooldown, handheld):
+	var center = Energy.SKILL
 	draw_colored_polygon(Energy.octagon(center,48.),Metal.INSET)
 	Energy.outline(self,center,45.,EDGE,3.)
-	skill_art(hero.race,center,39.,1. if ready or hovered else .72)
+	skill_art(race,center,39.,1. if ready or hovered else .72)
 	if selected or hovered or ready:
 		Energy.outline(self,center,46.,GOLD if selected else BLUE,3. if selected or hovered else 1.5)
-	if not g.skill_access[0]:
+	if not enabled:
 		draw_colored_polygon(Energy.octagon(center,39.),Color("09162dc9"))
 		mid("禁用",center.x-38,center.y+7,76,20,CREAM)
-		return hovered
+		return
 	if cooldown:
 		draw_colored_polygon(Energy.octagon(center,39.),Color("09162d99"))
 		mid(str(cooldown),center.x-36,center.y+11,72,33,CREAM)
 	cost_badge(H.COST,center+Vector2(34,-34),17.)
-	if not m.handheld:
+	if not handheld:
 		var key = center + Vector2(-34,31)
 		draw_colored_polygon(Energy.octagon(key,13.),INK)
 		Energy.outline(self,key,13.,EDGE,1.6)
 		mid("Q",key.x-14,key.y+6,28,17,CREAM)
-	return (hovered or (m.handheld and selected)) and pinned.is_empty()
 
 
 func skill_description(bottom):
@@ -2354,11 +2389,35 @@ func emblem(p, r, color):
 	draw_arc(p, r - .8, .28, 1.83, 10, Color("b67336"), 1., true)
 
 
-func legend_number(s, p, sz, ink = FULL_HEALTH):
-	var size = bold.get_string_size(str(s), HORIZONTAL_ALIGNMENT_LEFT, -1, sz)
+var batch_badges = true
+var badge_numbers = []
+
+
+func number_outline(pt, number, sz, ink):
+	draw_string_outline(bold, pt, number, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, 4 if ink==WOUNDED else 3, Color("190613") if ink==WOUNDED else Color("200c20eb"))
+
+
+# Keep consecutive sprite, outline and face draws on the same texture. This
+# queue lasts only for the current grid pass, so no health state is cached.
+func flush_badge_numbers():
+	if badge_numbers.is_empty():
+		return
+	for number in badge_numbers:
+		number_outline(number[0], number[1], number[2], number[3])
+	for number in badge_numbers:
+		draw_string(bold, number[0], number[1], HORIZONTAL_ALIGNMENT_LEFT, -1, number[2], number[3])
+	badge_numbers.clear()
+
+
+func legend_number(s, p, sz, ink = FULL_HEALTH, batch = false):
+	var number = str(s)
+	var size = bold.get_string_size(number, HORIZONTAL_ALIGNMENT_LEFT, -1, sz)
 	var pt = (p + Vector2(-size.x * .5, sz * .355)).round()
-	draw_string_outline(bold, pt, str(s), HORIZONTAL_ALIGNMENT_LEFT, -1, sz, 4 if ink==WOUNDED else 3, Color("190613") if ink==WOUNDED else Color("200c20eb"))
-	draw_string(bold, pt, str(s), HORIZONTAL_ALIGNMENT_LEFT, -1, sz, ink)
+	if batch:
+		badge_numbers.append([pt, number, sz, ink])
+		return
+	number_outline(pt, number, sz, ink)
+	draw_string(bold, pt, number, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, ink)
 
 
 # Medallions use their own coordinates inside both the flying and enlarged card.
@@ -2384,7 +2443,7 @@ func badge_sprite(index,p,scale0,opacity=1.):
 	draw_texture_rect_region(BADGE_ART,Rect2(p-extent,2.*extent),source,Color(Color.WHITE,opacity))
 
 
-func medallion(kind, value, p, r, pose = {}, rim = Color.TRANSPARENT, ink = FULL_HEALTH):
+func medallion(kind, value, p, r, pose = {}, rim = Color.TRANSPARENT, ink = FULL_HEALTH, batch = false):
 	if kind == "":
 		return
 	if pose.is_empty() and kind in GLYPHS:
@@ -2398,7 +2457,7 @@ func medallion(kind, value, p, r, pose = {}, rim = Color.TRANSPARENT, ink = FULL
 		paint_medallion(kind,value,p,r,pose,rim,ink)
 	var digits = str(value).length()
 	var sz = roundi((18 if digits==1 else (14 if digits==2 else 12))*r/16.)
-	legend_number(value,p,maxi(11 if digits>=3 else 12,sz),ink)
+	legend_number(value,p,maxi(11 if digits>=3 else 12,sz),ink,batch)
 
 
 func paint_medallion(kind,value,p,r,pose,rim,ink):
@@ -2502,11 +2561,17 @@ func paint_medallion(kind,value,p,r,pose,rim,ink):
 		else:
 			draw_polyline(pts, Color("4b1a14"), 4., true)
 		draw_polyline(pts, Color("ffdc8e"), 1.55, true)
+		# Each facet keeps its own flat colour, even during a hit or heal.
+		# Submit the triangle fan once instead of allocating a polygon per face.
+		var vertices = PackedVector2Array()
+		var colors = PackedColorArray()
+		var indices = PackedInt32Array()
 		for j in pts.size() - 1:
-			draw_colored_polygon(
-				PackedVector2Array([pts[j] * .9, pts[j + 1] * .9, Vector2.ZERO]),
-				col.lightened(.32) if pts[j].y < -6 else col.darkened(.11 + j % 3 * .15)
-			)
+			var tint = col.lightened(.32) if pts[j].y < -6 else col.darkened(.11 + j % 3 * .15)
+			vertices.append_array([pts[j] * .9, pts[j + 1] * .9, Vector2.ZERO])
+			colors.append_array([tint, tint, tint])
+			indices.append_array([3 * j, 3 * j + 1, 3 * j + 2])
+		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), indices, vertices, colors)
 	elif kind == "atk":
 		for f in [-1, 1]:
 			var tip = Vector2(f * 15, -16)

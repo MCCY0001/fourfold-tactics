@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
 #include "res://shaders/grove_light.gdshaderinc"
+#include "res://shaders/region_light.gdshaderinc"
 uniform sampler2D mask : filter_nearest;
 uniform float blue_turn=1.0;
 uniform float alert=0.;
@@ -12,6 +13,25 @@ uniform float focus=0.;
 uniform float grid_alpha=0.32;
 uniform vec2 bounds=vec2(4.5);
 uniform sampler2D rocks : filter_nearest;
+uniform bool cast_enabled=false;
+uniform sampler2D cast_image : filter_linear, repeat_disable;
+uniform vec3 cast_x;
+uniform vec3 cast_y;
+float cast_at(vec3 p){
+ vec2 uv=vec2(.5)+vec2(dot(p,cast_x),dot(p,cast_y));
+ vec2 step0=vec2(.018,.018);
+ float inner=texture(cast_image,uv).a;
+ float outer=texture(cast_image,uv+step0*.145).a+texture(cast_image,uv-step0*.145).a;
+ outer+=texture(cast_image,uv+vec2(step0.x,-step0.y)*.145).a;
+ outer+=texture(cast_image,uv+vec2(-step0.x,step0.y)*.145).a;
+ return .42*inner+.145*outer;
+}
+uniform sampler2D heraldry : filter_linear, repeat_disable;
+uniform int home_race=0;
+float crest_ink(vec2 pos){
+ vec3 pigment=texture(heraldry,pos).rgb;
+ return smoothstep(.43,.9,min(pigment.r,pigment.g));
+}
 uniform int biome=0;
 uniform int chapter=0;
 uniform vec2 step_size=vec2(1.);
@@ -121,27 +141,64 @@ void fragment(){
   col+=vec3(.082,.069,.041)*aperture*(.33+.67*vignette)*(.42+.58*sun);
   col+=vec3(.019,.016,.011)*(1.-.87*edge);
   col*=1.-.035*vignette;
- }else if(biome==1){
-  col=mix(col,vec3(.86,.94,1.),smoothstep(.74,.86,edge*.52+mineral*.32+vein*.27+shard*.16+granules*.13)*.77);
-  col+=vec3(.1,.2,.24)*pow(pattern,6.);
- }else if(biome==2){
-  col+=vec3(.53,.105,.012)*smoothstep(.5,.9,vein+edge*.31)*pattern;
- }else if(biome==4){
-  col+=vec3(.12,.095,.061)*pattern;
-  col=mix(col,vec3(.19,.32,.56),.36*step(.85,edge));
- }else if(biome==5){
-  vec2 rivet=abs(fract(coords/step_size+.5)-.5)-.391;
-  col+=vec3(.27,.2,.061)*(1.-smoothstep(.018,.043,length(rivet)));
-  col*=.92+.1*vein;
- }else if(biome==6){
-  col*=.91+.2*rock(vec2(coords.x,coords.y*12.));
-  col+=vec3(.14,.042,.016)*edge;
- }else if(biome==7){
-  float ripple=sin(19.*length(coords)+2.*t+pattern);
-  col+=vec3(.11,.032,.098)*(.5+.5*ripple)*edge;
  }else{
-  col+=vec3(.12,.036,.23)*pattern;
-  col+=vec3(.13,.24,.44)*chip*pow(pattern,4.);
+  // Paint a finish inside the original tile. Occupancy, team colours,
+  // chapter roads, choice strokes and the frost effect all layer above it.
+  vec2 slab=coords/step_size+.5;
+  vec2 local0=fract(slab)-.5;
+  vec2 t0=vec2(rand2(floor(slab)),rand2(floor(slab)+.319));
+  vec2 st=.689*local0+.67*t0;
+  vec3 wear=pigment(st,vec2(1.,0.));
+  float vignette=smoothstep(1.6,5.9,length(coords));
+  float occlusion=1.-exposure_at(vec3(coords.x,elevation,coords.y));
+  col=COLOR.rgb*(.75+.36*wear.g+.084*light+.035*(mineral-.5));
+  if(biome==1) {
+   vec3 ice=province_paint(st*.7,vec2(0.));
+   col=mix(col,ice,.205);
+   float dust=smoothstep(.81,.94,edge*.51+mineral*.32+vein*.29+shard*.137+granules*.131);
+   col=mix(col,vec3(.881,.947,.995),dust*.716);
+   col+=vec3(.083,.112,.154)*pow(pattern,5.);
+  }else if(biome==2){
+   vec3 glass=province_paint(st*.89,vec2(1.));
+   col=col*(.847+glass.r*.42)+vec3(.039,.004,.017);
+   col+=vec3(.192,.041,.012)*edge*pattern;
+   col+=vec3(.096,.059,.099)*smoothstep(.482,.537,vein)*vignette;
+  }else if(biome==3){
+   vec3 wood=pigment((vec2(local0.y,local0.x)+t0)*vec2(1.42,.561),vec2(1.));
+   col*=.787+.449*wood.g;
+   col+=vec3(.053,.076,.126)*pattern;
+   col*=1.-.063*(1.-smoothstep(.008,.024,abs(abs(local0.y)-.167)));
+  }else if(biome==4){
+   float curb=step(.86,edge);
+   float stripe=1.-smoothstep(.008,.022,abs(outside+.296));
+   col=mix(col,col*vec3(.727,.798,.974),curb*.76);
+   col+=vec3(.113,.089,.043)*(pattern+.32*stripe);
+   col*=1.-.105*canopy(coords*.85+vec2(.61,.91),t)*vignette;
+   col*=1.-.078*smoothstep(.64,.81,vein+.13*broad)*vignette;
+  }else if(biome==5){
+   vec2 rivet=abs(local0)-.394;
+   vec3 copper=province_paint(st,vec2(1.,0.));
+   col*=.776+.524*copper.g;
+   col+=vec3(.074,.069,.058)*pow(max(.0,vein),3.);
+   col*=1.-.31*(1.-smoothstep(.019,.04,length(rivet)));
+   col+=vec3(.377,.258,.147)*(1.-smoothstep(.013,.029,length(rivet+vec2(.004))));
+  }else if(biome==6){
+   vec3 wood=pigment((vec2(local0.y,local0.x)+t0)*vec2(2.71,.697),vec2(1.));
+   col*=vec3(.691)+wood*vec3(.441,.55,.74);
+   col*=1.-.104*(1.-smoothstep(.009,.022,abs(abs(local0.y)-.17)));
+   col+=vec3(.096,.044,.006)*edge*mineral;
+  }else{
+   // The courtyard is paved with smoke-grey, hand dressed stone. Keep
+   // the moonlight and soft pine shadows away from tactical marks.
+   float shimmer=.5+.5*sin(coords.y*3.32+coords.x*.78+t*.23+pattern);
+   float dappling=canopy(coords*.91+vec2(.487,.231),t*.47);
+   col*=vec3(.877,.939,.987)*(.973+.086*wear.g);
+   col+=vec3(.072,.102,.136)*(.32+.67*pattern);
+   col+=vec3(.113,.143,.169)*exp(-abs(coords.x+.83+coords.y*.32)*.71)*(.54+.23*shimmer);
+   col*=1.-dappling*.286*vignette;
+   col=mix(col,vec3(.215,.397,.429),.336*edge);
+  }
+  col*=mix(vec3(1.025,1.017,1.),vec3(.716,.789,.9),occlusion*.739+.105*vignette);
  }
  // The old road and mountain wind lie under every tactical mark.
  // Geometry and legal cells are identical to the local arena.
@@ -168,26 +225,33 @@ void fragment(){
    col+=vec3(.07,.19,.21)*pow(max(wake,0.),8.)*edge;
   }
  }
- // Recessed compass inlay. An eight-point star, segmented brass rim and inner boss.
- float r0=length(coords)*(biome==0?1.51:1.);
- float a0=atan(coords.y,coords.x+.00001);
- float a1=mod(a0+.392699,.785398)-.392699;
- float radius=.94-.23*mod(floor(a0/.785398+.5),2.);
- float blade=r0*(abs(sin(a1))*4.6+cos(a1)/radius);
- float inlay=1.-smoothstep(.95,1.,blade);
- float ring=(1.-smoothstep(.016,.029,abs(r0-.779)))*smoothstep(.022,.1,abs(sin(a0*8.)));
- ring+=1.-smoothstep(.007,.019,abs(r0-.836));
- ring+=1.-smoothstep(.008,.02,abs(r0-.23));
- float line0=(1.-smoothstep(.02,.055,abs(blade-1.)));
- vec3 brass=biome==1 || biome==3 ? vec3(.68,.88,.98) : vec3(.93,.755,.34);
- if(biome==0){
-  col*=1.-.13*line0;
-  col=mix(col,col*vec3(1.034,1.026,.945)*(a1>.0?1.:.86),clamp(inlay+ring,0.,1.)*.77);
- }else{
-  col=mix(col,col*.52,line0*.72);
-  col=mix(col,brass*(a1>.0?1.:.62),clamp(inlay+ring,0.,1.)*.57);
+ // Inset the ivory glyph from the same shield as the cards. Sample just
+ // the centre tile in local tile units, before shadows, actions and events.
+ vec2 crest_p=coords/step_size;
+ if(max(abs(crest_p.x),abs(crest_p.y))<.43 && elevation>-.01){
+  vec2 p=crest_p*78.;
+  vec2 uv=(vec2(40.+80.*float(home_race),43.)+p)/vec2(640.,96.);
+  float mark=crest_ink(uv);
+  float left=crest_ink(uv-vec2(1.16,.98)/vec2(640.,96.));
+  float right=crest_ink(uv+vec2(1.16,.98)/vec2(640.,96.));
+  float cut=1.-smoothstep(26.85,27.95,abs(p.x)+max(p.y-14.,0.)*.64);
+  cut*=1.-smoothstep(27.95,29.,abs(p.y));
+  // Preserve the grain under darkened bronze, frost silver or warm gilding.
+  vec3 metal=vec3(.96,.74,.34);
+  if(biome==0)metal=vec3(.47,.52,.18);
+  if(biome==1 || biome==7)metal=vec3(.39,.68,.78);
+  if(biome==3)metal=vec3(.81,.82,.96);
+  if(biome==4)metal=vec3(.66,.41,.15);
+  vec3 fill=mix(col*.73,metal,.53);
+  if(biome==2 || biome==3 || biome==5 || biome==6)fill=mix(col*1.11,metal,.53);
+  col=mix(col,fill,mark*cut*.85);
+  col*=1.+cut*(left-right)*.187;
  }
- col*=1.-(biome==0?.027:.13)*edge*edge;
+ col*=1.-(biome==0?.027:.062)*edge*edge;
+ if (cast_enabled){
+  float cover=cast_at(vec3(coords.x,elevation,coords.y));
+  col*=mix(vec3(1.),vec3(.618,.684,.788),cover);
+ }
  vec2 q=coords/step_size+4.5;
  vec2 tile=floor(q);
  vec2 local=fract(q);
@@ -210,14 +274,23 @@ void fragment(){
   if (biome==0) {
    col=mix(col,bounce,.027);
   } else {
-   col=mix(col,bounce,.1+edge_fade*(.05+.07*grain));
+   col=mix(col,bounce,.028+edge_fade*(.046+.016*grain));
   }
   col*=.97+stone*.04+grain*.017;
   col+=vec3(.31,.28,.19)*bevel*facing*a*.44;
-  bool boulder=texture(rocks,(tile+.5)/9.).r>.5;
-  if (boulder){
-   vec2 delta=local-vec2(.57,.59);
-   col*=1.-.56*(1.-smoothstep(.23,.52,length(delta)));
+  bool blocked=texture(rocks,(tile+.5)/9.).r>.5;
+  if (blocked){
+   if (biome==0){
+    vec2 delta=local-vec2(.57,.59);
+    col*=1.-.56*(1.-smoothstep(.23,.52,length(delta)));
+   }else{
+    vec2 foot=local-vec2(.5,step_size.x<1.1?.666:.645);
+    vec2 shadow=foot+sun_axis.xz*.103;
+    float spread=(biome==3 || biome==7)?.329:.412;
+    float base=1.-smoothstep(spread*.38,spread,length(foot*vec2(.92,1.16)));
+    float cast=1.-smoothstep(.066,spread,length(shadow*vec2(1.,1.32)));
+    col*=1.-.351*base-.197*cast;
+   }
   }
   col*=1.-(0.028+0.028*focus)*mod(tile.x+tile.y,2.);
   col=mix(col,biome==3?vec3(.83,.81,1.):vec3(.095,.112,.085),line*a*(1.-.46*edge_fade));

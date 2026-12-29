@@ -6,6 +6,11 @@ uniform vec3 mid_bend;
 uniform vec3 tip_bend;
 uniform float sheen = 0.;
 uniform float team = 0.;
+// Wardrobe and portraits keep the studio setup. On the board, colour and
+// light-space depth come from the current diorama.
+uniform vec3 venue_axis = vec3(0.);
+uniform vec3 venue_tint = vec3(1.);
+uniform sampler2D venue_depth : filter_nearest, repeat_disable;
 // Set only on the defeated actor's private material instances.
 uniform vec4 farewell = vec4(0.);
 uniform float crystallize = 0.;
@@ -49,6 +54,15 @@ void fragment(){
     if(!FRONT_FACING)n=-n;
     vec3 v=vec3(0.,0.,1.);
     vec3 k=normalize(vec3(-.39,.75,.73));
+    float exposure=1.;
+    if (venue_axis.y>.1){
+        vec3 point=surface_point+vec3(0.,.048,0.);
+        vec2 uv=(point.xz-point.y*venue_axis.xz/venue_axis.y+vec2(13.,18.))/26.;
+        float shade=smoothstep(.062,.196,texture(venue_depth,uv).r-point.y);
+        exposure=1.-.23*shade;
+        vec3 sunlight=(VIEW_MATRIX*vec4(venue_axis,0.)).xyz;
+        k=normalize(k*.49+sunlight*.74+vec3(0.,0.,.23));
+    }
     vec3 l=normalize(vec3(-.42,.74,-.55));
     vec3 r=normalize(vec3(.77,.44,-.38));
     vec3 surface=pow(COLOR.rgb,vec3(.505));
@@ -98,6 +112,10 @@ void fragment(){
         c=pow(COLOR.rgb,vec3(1./2.2))*mix(vec3(1.,.865,.875),vec3(1.,.996,.998),band);
     }
     if(m==6.)c=pow(COLOR.rgb,vec3(1./2.2));
+    if (venue_axis.y>.1 && m<5.){
+        c*=mix(vec3(1.),venue_tint,.37)*exposure;
+        c+=surface*max(.0,dot(n,k))*.106*venue_tint;
+    }
     if(farewell.a > 0. || crystallize > 0.){
         vec3 block = floor(surface_point * 23.);
         float noise = fract(sin(dot(block,vec3(17.19,71.37,5.29))) * 1734.51);
