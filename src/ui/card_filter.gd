@@ -31,7 +31,7 @@ func setup(font, dictionary = false):
 	if dictionary:
 		position = Vector2(65, 151)
 		size = Vector2(467, 56)
-		placeholder_text = "搜索关键词、职业、单位或效果"
+		placeholder_text = "搜索关键词、单位或效果"
 		return
 	for k in D.LIST:
 		var d = D.CARDS[k]

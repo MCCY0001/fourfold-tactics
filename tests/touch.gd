@@ -57,7 +57,7 @@ func inspect_library(hud):
 	for row in hud.D.TERM_GROUPS.values():
 		visible_words.append_array(row)
 	expect(visible_words.size() == library.matches.size() and visible_words.size() == 37, "one primary group per word")
-	expect(library.word_groups["圣盾"] == "状态效果" and library.word_groups["残影"] == "职业机制", "state and profession")
+	expect(library.word_groups["圣盾"] == "状态效果" and library.word_groups["残影"] == "特殊机制", "state and special mechanics")
 	var own_loss = hud.D.LIST.filter(func(k):return hud.D.describes(k,"遗志"))
 	expect(own_loss.size()==3 and 92 not in own_loss, "own destruction only")
 	expect("遗志" not in visible_words and "献祭" in visible_words and "调位" in visible_words, "37 terms")
@@ -120,7 +120,7 @@ func inspect_library(hud):
 	expect(library.matches == ["护甲"] and library.examples().size() >= 2 and library.examples().all(func(k): return "**护甲 2**" in game.DB.CARDS[k].desc), "numeric lookup")
 	library.search.text = "人族"
 	library.search.text_changed.emit(library.search.text)
-	expect("圣盾" in library.matches and "结阵" in library.matches, "find state by profession")
+	expect("圣盾" not in library.matches and "结阵" not in library.matches, "skills are independent of race")
 	library.search.text = "幻魂"
 	library.search.text_changed.emit(library.search.text)
 	hud.buttons = {"lookup_unit": box}

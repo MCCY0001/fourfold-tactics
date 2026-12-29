@@ -22,8 +22,18 @@ func check_text(k):
 	check(parts.size() % 2 == 1 and not text.is_empty(), k)
 	for i in range(1, parts.size(), 2):
 		check(parts[i].get_slice(" ", 0) in D.KEYWORDS or parts[i] in D.TIMINGS or parts[i] in D.ACTIONS, parts[i])
+	var labels = []
+	for row in rules.lines(D.full_rule(k),390,20):
+		for span in row:
+			if span[1]:
+				labels.append(span[3])
+				check(not D.meaning(span[3].get_slice(" ",0)).is_empty(), ["inline definition",k,span])
+	var expected = []
+	for i in range(1,parts.size(),2):
+		expected.append(D.action_text(parts[i]))
+	check(labels == expected, ["keyword hit areas exclude punctuation",k,labels])
 	# Preview with an energy warning, selected card, gallery, redraw, AI and deck editor.
-	for spec in [[384,135,18], [304,92,15], [378,174,18], [276,125,18], [296,78,18], [865,54,18], [466,207,25]]:
+	for spec in [[384,135,18], [304,92,15], [390,145,20], [276,125,18], [296,78,18], [865,54,18], [466,207,25]]:
 		var size = rules.fit(text, Vector2(spec[0], spec[1]), spec[2])
 		var rows = rules.lines(text, spec[0], size)
 		var result = ""
@@ -220,7 +230,7 @@ func _init():
 	check(D.note_label(48, "护甲") == "护甲 2" and D.note_label(86, "怨咒") == "怨咒 2", "concrete amounts")
 	check(D.note_label(64, "汲取") == "汲取", "one shared explanation for two values")
 	check(D.CARD_KEYWORDS[48] == ["护甲"] and D.CARD_KEYWORDS[51] == ["超载", "护甲"], "armor notes")
-	check(D.TERM_GROUPS["基础能力"].size() == 13 and D.TERM_GROUPS["职业机制"].size() == 5, "categories")
+	check(D.TERM_GROUPS["基础能力"].size() == 13 and D.TERM_GROUPS["特殊机制"].size() == 5, "categories")
 	check(D.TIMINGS.size() == 11 and D.TERM_GROUPS["状态效果"].size() == 8, "timing and status")
 	for word in ["结阵", "夹击", "汲取"]:
 		check(word in D.TERM_GROUPS["基础能力"], word)

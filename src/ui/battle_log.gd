@@ -53,9 +53,8 @@ func add(g, actor, verb, target, delta = 0, event = {}):
 		"side": event.get("action_side", g.side), "actor": actor,
 		"verb": verb, "target": target, "delta": delta,
 	})
-	# Preserve the entry under the cursor when reviewing an older turn.
-	if offset > 0:
-		offset += 1
+	# Every new event brings the newest action back to the top.
+	offset = 0
 
 
 func ward_snapshot(g):
@@ -295,9 +294,6 @@ func paint(h, visible):
 		var bar = toggle_rect()
 		h.mid("−" if expanded else "+",x+106,top+35,39,25,h.GOLD if bar.has_point(h.mouse) else h.MUTED)
 	if expanded and (can_go_back or offset):
-		if offset:
-			h.buttons["log_latest"] = Rect2(x + 147, top + 5, 65, 44)
-			h.mid("最新", x + 147, top + 33, 65, 17, h.BLUE)
 		h.btn("log_older", Rect2(x + 216, top + 8, 48, 36), "‹", false, can_go_back, 23)
 		h.btn("log_newer", Rect2(x + 272, top + 8, 48, 36), "›", false, offset > 0, 23)
 	var y = top + HEADER

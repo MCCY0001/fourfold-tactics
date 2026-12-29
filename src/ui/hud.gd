@@ -290,7 +290,6 @@ func _ready():
 func reset_gallery():
 	rules.ready([], m.tick)
 	gallery_start = 0
-	gallery_terms = -1
 	m.entry = -1
 
 
@@ -649,7 +648,6 @@ func inspect_at(pos):
 
 
 func dismiss_preview():
-	preview_terms = false
 	dismissed = pinned
 	pinned = {}
 	hovering = {}
@@ -914,7 +912,7 @@ func draw_preview():
 			mid(caption,-176,y,352,18,tint)
 		if not description.is_empty():
 			rules.draw(self,description,Rect2(-168,y+13,336,panel.end.y-y-30),text_size)
-	var explain = terms and (preview_terms or m.tick - preview_since >= rules.DELAY)
+	var explain = terms and m.tick - preview_since >= rules.DELAY
 	if hovering_unit:
 		transform_card(Vector2.ZERO,0,Vector2.ONE*zoom)
 		if statuses: UnitEffects.draw(self,sections,layout.origin)
@@ -1084,8 +1082,6 @@ func grid():
 		if trap in g.units:
 			art(tr.k, badge)
 			draw_rect(badge, tint, false, 2)
-		if z == trap:
-			mid(C[tr.k].n, pt.x - 49, pt.y + 54 if trap in g.units else pt.y + 31, 98, 16, Color.WHITE, true)
 	for u in g.units.values():
 		unit_badges(u, false, batch_badges)
 	flush_badge_numbers()
@@ -1235,12 +1231,10 @@ func drag_face():
 
 func selection_panel(k):
 	if k == D.CRYSTAL: return Rect2()
-	var lines = 0 if m.dragging or m.handheld else rules.lines(D.mechanic(k),294,18).size()
+	var lines = 0 if m.dragging else rules.lines(D.mechanic(k),294,18).size()
 	var height = (66. if m.anchor >= 0 else 104.) + lines*23.
 	if m.guide.card_lesson(m,k) != "":
 		height += 61.
-	if not m.dragging and k in D.CARD_KEYWORDS:
-		height += 60.
 	return Rect2(1245,177,334,height)
 
 
@@ -1268,10 +1262,8 @@ func details():
 			if lesson != "":
 				rules.draw(self,lesson,Rect2(1265,y,294,54),20)
 				y += 61
-			if not m.handheld and not D.mechanic(k).is_empty():
-				rules.draw(self,D.mechanic(k),Rect2(1265,y,294,rect.end.y-y),18)
-			if k in D.CARD_KEYWORDS and pinned.is_empty():
-				ThemeKit.button(self,"selected_terms",Rect2(1264,rect.end.y-60,294,48),"查看关键词",ThemeKit.Role.NORMAL,false,true,19)
+			if not D.mechanic(k).is_empty():
+				rules.draw(self,D.mechanic(k),Rect2(1265,y,294,rect.end.y-y),18,m.can_inspect())
 		return
 	if pos in g.traps and not g.units.has(pos):
 		var trap = g.traps[pos]
@@ -1517,6 +1509,9 @@ func result_panel():
 	preload("res://src/ui/outcome.gd").draw(self)
 
 
+var battle_tab = 0
+
+
 func battle_options():
 	if m.guide.notes_open:
 		m.guide.draw_notes(self)
@@ -1527,31 +1522,55 @@ func battle_options():
 		ThemeKit.button(self,"battle_options",Rect2(622,420,356,68),"设置",ThemeKit.Role.NORMAL,false,true,23)
 		ThemeKit.button(self,"menu",Rect2(622,504,356,68),"返回主菜单",ThemeKit.Role.DANGER_ACTION,false,true,23)
 		return
-	var opts = [
-		["sound","声音    "+("关" if m.quiet else "开")],["mixer","分项音量"],
-		["speed","动画速度    "+("×2" if m.haste else "×1")],["reduce_motion","减弱动效",m.profile.reduced_motion],
-		["controls",control_label()],["book","游戏百科"]
-	]
-	if m.strategy == m.Campaign.DUEL:
-		opts.append(["guide_toggle","首战指引",m.guide.active(m)])
-		opts.append(["guide_notes","战斗要点"])
-	opts.append(["realm_story",g.THEMES[m.scenery]+" · 由来"])
-	opts.append(["options_back","返回"])
-	var height = opts.size()/2*84 + 44
+	ThemeKit.shade(self,Rect2(450,176,700,548))
+	var tabs = ["战斗","声音","帮助"]
+	for i in tabs.size():
+		ThemeKit.tabs(self,"options_tab_"+str(i),Rect2(492+i*210,214,196,58),tabs[i],battle_tab==i,23)
+	var duel = m.strategy == m.Campaign.DUEL
+	match battle_tab:
+		0:
+			option_row("动画速度",316)
+			for i in 2:
+				ThemeKit.tabs(self,"speed_"+str(i),Rect2(876+118*i,316,114,54),"×"+str(i+1),int(m.haste)==i,22)
+			option_switch("reduce_motion","减弱动效",402,m.profile.reduced_motion)
+			if duel:
+				option_switch("guide_toggle","首战指引",488,m.guide.active(m))
+		1:
+			option_switch("sound","声音",316,not m.quiet)
+			option_row("总音量",402)
+			var volume = m.profile.volume
+			ThemeKit.button(self,"mix_0_down",Rect2(876,402,60,54),"−",ThemeKit.Role.NORMAL,false,volume>0,26)
+			mid(str(volume)+"%",936,437,112,22,GOLD)
+			ThemeKit.button(self,"mix_0_up",Rect2(1048,402,60,54),"＋",ThemeKit.Role.NORMAL,false,volume<100,24)
+			option_link("mixer","分项音量",488)
+		2:
+			option_link("controls",control_label(),296)
+			option_link("book","游戏百科",366)
+			option_link("realm_story",g.THEMES[m.scenery]+" · 由来",436)
+			if duel:
+				option_link("guide_notes","战斗要点",506)
+	Metal.trim_line(self,584,492,616,EDGE)
+	ThemeKit.button(self,"options_back",Rect2(676,615,248,64),"返回",ThemeKit.Role.PRIMARY,false,true,23)
 	if m.profile.last_issue != "":
-		height += 40
-	var top = 450 - height/2
-	ThemeKit.shade(self,Rect2(487,top,626,height))
-	for i in opts.size():
-		var r = Rect2(519+289*(i%2),top+30+84*int(i/2),273,68)
-		var item = opts[i]
-		var toggle = item.size() == 3
-		var role = ThemeKit.Role.TOGGLE if toggle else ThemeKit.Role.NORMAL
-		if item[0] == "options_back":
-			role = ThemeKit.Role.PRIMARY
-		ThemeKit.button(self,item[0],r,item[1],role,toggle and item[2],true,22)
-	if m.profile.last_issue != "":
-		ThemeKit.label(self,m.profile.last_issue,518,top+height-26,563,18,ThemeKit.DANGER,true)
+		ThemeKit.label(self,m.profile.last_issue,492,710,616,18,ThemeKit.DANGER,true)
+
+
+func option_row(label,y):
+	ThemeKit.label(self,label,506,y+35,325,23,CREAM)
+
+
+func option_switch(id,label,y,enabled):
+	option_row(label,y)
+	ThemeKit.button(self,id,Rect2(876,y,232,54),"开" if enabled else "关",ThemeKit.Role.TOGGLE,enabled,true,22)
+
+
+func option_link(id,label,y):
+	var r = Rect2(492,y,616,54)
+	buttons[id] = r
+	if r.has_point(mouse):
+		Metal.cut(self,r,9.,ThemeKit.CHOSEN)
+	option_row(label,y)
+	ThemeKit.label(self,"›",1056,y+36,48,28,GOLD,true)
 
 
 var mix_open = false
@@ -1678,8 +1697,6 @@ const FOLIOS = [
 	preload("res://assets/folio19.png"),
 	preload("res://assets/folio20.png")
 ]
-var gallery_terms = -1
-var preview_terms = false
 const FilterBar = preload("res://src/ui/card_filter.gd")
 var artwork = -1
 var gallery_filter = FilterBar.new()
@@ -1977,12 +1994,7 @@ func short_stats(k):
 func book_back():
 	buttons.clear()
 	rules.ready([],m.tick)
-	if library.page == library.CARDS and library.reader.card < 0 and gallery_terms >= 0:
-		gallery_terms = -1
-		return
 	var close = library.back()
-	gallery_terms = m.entry if library.restore_index else -1
-	library.restore_index = false
 	if close:
 		m.book = false
 		if m.story_view.return_to_goal:
@@ -2003,7 +2015,6 @@ func book_click(pos):
 		book_back()
 	elif id == "card_tale":
 		reader.card = m.entry
-		gallery_terms = -1
 		buttons.clear()
 	elif id == "show_painting":
 		artwork = reader.card
@@ -2014,22 +2025,16 @@ func book_click(pos):
 	elif library.page == library.WORLD and reader.select(self,id):
 		buttons.clear()
 	elif library.select(id):
-		gallery_terms = -1
 		rules.ready([], m.tick)
 	elif library.page != library.CARDS:
 		return
 	elif id == "artwork":
 		artwork = m.entry
-	elif id == "mechanics":
-		gallery_terms = -1 if gallery_terms == m.entry else m.entry
 	elif id.begins_with("item"):
 		m.entry = int(id.substr(4))
-		gallery_terms = -1
 	elif id == "pgprev":
-		gallery_terms = -1
 		gallery_start = maxi(0, gallery_start - 18)
 	elif id == "pgnext":
-		gallery_terms = -1
 		gallery_start += 18
 	elif id == "resetbook":
 		m.group = 0
@@ -2058,52 +2063,27 @@ func gallery():
 	ThemeKit.label(self,"共 %d 张" % cards.size(),54,862,275,21,ThemeKit.SUB)
 	if m.entry not in view:
 		m.entry = view[0]
-		gallery_terms = -1
 	var active = m.entry
-	var inspected = -1
-	var expanded = gallery_terms == m.entry
 	for j in view.size():
 		var k = view[j]
 		var r = Rect2(57+j%6*176,247+int(j/6)*190,145,175)
 		buttons["item"+str(k)] = r
-		var over = not expanded and gallery_filter.menu == "" and r.has_point(mouse) and inspecting_slot()
+		var over = gallery_filter.menu == "" and r.has_point(mouse) and inspecting_slot()
 		if over:
 			active = k
-			inspected = k
 		full_card(k,r,over,1.,true)
 		if k == m.entry:
 			ThemeKit.edge(self,r.grow(4),ThemeKit.TEAL,22.,3.)
 	ThemeKit.pager(self,Rect2(425,827,258,54),int(gallery_start/18),ceili(cards.size()/18.),"pgprev","pgnext")
 	ThemeKit.panel(self,Rect2(1105,105,449,765),ThemeKit.LINE)
-	var words = library.card_words.get(active,[])
-	if expanded:
-		rules.ready([],m.tick)
-		library.card_index(self,active)
-	else:
-		buttons["artwork"] = Rect2(1175,143,309,418)
-		full_card(active,buttons.artwork,false,1.,true)
-		rules.draw(self,D.full_rule(active),Rect2(1134,586,390,180),20)
-		if buttons.artwork.has_point(mouse):
-			inspected = active
-		var key = ["gallery",active] if inspected >= 0 and gallery_filter.menu == "" and inspecting_slot() else []
-		if rules.ready(key,m.tick):
-			rules.notes(self,active,buttons["item"+str(active)],false,1101.,Vector2(235,817))
-	var has_words = not words.is_empty()
-	ThemeKit.button(self,"card_tale",Rect2(1127,785,184 if has_words else 402,60),"牌中往事",ThemeKit.Role.NORMAL,false,true,20)
-	if has_words:
-		ThemeKit.button(self,"mechanics",Rect2(1323,785,207,60),"返回卡面" if expanded else "查看关键词",ThemeKit.Role.NORMAL,expanded,true,20)
-
-
-func open_selected_terms():
-	var target = {}
-	if m.chosen >= 0:
-		target = {"i": m.chosen, "k": g.players[0].hand[m.chosen]}
-	elif m.focused in g.units:
-		var u = g.units[m.focused]
-		target = {"z": u.z, "k": u.k, "id": u.id}
-	if target.get("k", -1) in D.CARD_KEYWORDS:
-		pin_preview(target)
-		preview_terms = true
+	buttons["artwork"] = Rect2(1175,143,309,418)
+	full_card(active,buttons.artwork,false,1.,true)
+	var kind = D.unit_type(active)
+	if kind.is_empty():
+		kind = D.CATEGORIES[D.category(active)]
+	ThemeKit.label(self,kind,1105,599,449,20,ThemeKit.ARMOR,true,true)
+	rules.draw(self,D.full_rule(active),Rect2(1134,621,390,145),20,gallery_filter.menu == "")
+	ThemeKit.button(self,"card_tale",Rect2(1127,785,404,60),"牌中往事",ThemeKit.Role.NORMAL,false,true,20)
 
 
 func weather(t, biome):

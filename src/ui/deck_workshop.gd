@@ -51,6 +51,55 @@ static func issue(h):
 	return ""
 
 
+# Sword, spark, tower and shield. Draw at native menu scale with a common baseline.
+const TYPE_COLORS = [Kit.GOLD,Color("d9afff"),Kit.ARMOR,Kit.TEAL]
+const TYPE_MARKS = [
+	[-13,10,-7,4,-12,-1,-9,-4,-5,0,6,-11,14,-13,12,-5,1,6,5,10,2,13,-3,8,-9,14],
+	[0,-16,4,-5,14,0,4,5,0,16,-4,5,-14,0,-4,-5],
+	[-13,-13,-7,-13,-7,-7,-3,-7,-3,-13,3,-13,3,-7,7,-7,7,-13,13,-13,13,-3,10,0,10,9,13,9,13,14,3,14,3,6,-3,6,-3,14,-13,14,-13,9,-10,9,-10,0,-13,-3],
+	[0,-14,13,-10,12,2,9,8,0,15,-9,8,-12,2,-13,-10]
+]
+
+
+static func deck_summary(h,d):
+	var types = [0,0,0,0]
+	var curve = []
+	curve.resize(D.MAX_COST)
+	curve.fill(0)
+	for k in D.LIST:
+		types[D.category(k)-1] += d.counts[k]
+		curve[D.CARDS[k].c-1] += d.counts[k]
+	Kit.panel(h,Rect2(60,551,1480,174),Kit.LINE)
+	for i in types.size():
+		var x = 153+i*151
+		var tint = TYPE_COLORS[i]
+		var center = Vector2(x-29,620)
+		var points = PackedVector2Array()
+		var mark = TYPE_MARKS[i]
+		for j in range(0,mark.size(),2):
+			points.append(center+Vector2(mark[j],mark[j+1]))
+		h.draw_texture_rect(h.shadow_map,Rect2(center-Vector2.ONE*38,Vector2.ONE*76),false,Color(tint,.34))
+		h.draw_colored_polygon(points,tint)
+		if i == 3:
+			h.draw_line(center+Vector2.UP*9,center+Vector2.DOWN*9,Kit.INSET,2.)
+		Kit.label(h,str(types[i]),x-9,632,58,34,Kit.CREAM,true,true)
+		Kit.label(h,D.CATEGORIES[i+1],x-60,674,120,21,Kit.SUB,true)
+		if i < 3:
+			h.draw_line(Vector2(x+75,610),Vector2(x+75,666),Color(Kit.LINE,.48),1.)
+	h.draw_line(Vector2(704,581),Vector2(704,695),Kit.LINE,1.)
+	var high = maxi(4,curve.max())
+	for i in curve.size():
+		var x = 766+i*64
+		var height = roundf(55.*curve[i]/high)
+		Metal.cut(h,Rect2(x-16,603,32,56),4,Kit.INSET)
+		if curve[i]:
+			Metal.cut(h,Rect2(x-16,659-height,32,height),3,Kit.CHOSEN)
+			Metal.cut(h,Rect2(x-16,659-height,32,4),2,Kit.TEAL)
+			Kit.label(h,str(curve[i]),x-22,650-height,44,19,Kit.CREAM,true,true)
+		h.cost_badge(i+1,Vector2(x,688),17.)
+	Kit.button(h,"deck_list",Rect2(1292,604,217,68),"查看牌表",Kit.Role.NORMAL,false,true,22)
+
+
 static func collection(h):
 	var m = h.m
 	var picks = h.visible_decks()
@@ -62,8 +111,7 @@ static func collection(h):
 	var ok = D.compatible(d.counts,race)
 	h.title_bar("我的牌组")
 	h.deck_hero()
-	Kit.label(h,"已选用" if ok else "当前牌组",372,159,128,23,Kit.SUB)
-	Kit.label(h,d.name,496,159,690,27,Kit.TEAL if ok else Kit.GOLD,false,true)
+	Kit.label(h,d.name,372,157,856,27,Kit.TEAL if ok else Kit.GOLD,false,true)
 	Kit.pager(h,Rect2(1277,116,263,56),int(h.page_start/4),ceili(total/4.),"earlier","later")
 	for col in 4:
 		var at = h.page_start + col
@@ -87,31 +135,9 @@ static func collection(h):
 			var piece = Rect2(x+82+62*j,450,54,54)
 			h.art(item.pics[j],piece)
 			h.draw_rect(piece,h.frame_color(item.pics[j]),false,1.5)
-	Kit.panel(h,Rect2(60,551,1480,167),Kit.LINE)
-	var types = [0,0,0,0]
-	var curve = []
-	curve.resize(D.MAX_COST)
-	curve.fill(0)
-	for k in D.LIST:
-		types[D.category(k)-1] += d.counts[k]
-		curve[D.CARDS[k].c-1] += d.counts[k]
-	for i in types.size():
-		Kit.label(h,D.CATEGORIES[i+1],98+i*146,608,120,21,Kit.SUB,true)
-		Kit.label(h,str(types[i]),98+i*146,662,120,32,Kit.CREAM,true,true)
-	h.draw_line(Vector2(703,581),Vector2(703,690),Kit.LINE,1.)
-	Kit.label(h,"费用",737,643,72,20,Kit.SUB)
-	var high = maxi(4,curve.max())
-	for i in curve.size():
-		var x = 838+i*55
-		var height = 56.*curve[i]/high
-		h.draw_rect(Rect2(x-14,654-height,28,height+1),Kit.TEAL if height>0 else Kit.LINE)
-		if curve[i]:
-			Kit.label(h,str(curve[i]),x-20,645-height,40,18,Kit.CREAM,true)
-		h.cost_badge(i+1,Vector2(x,682),16.)
-	Kit.button(h,"deck_list",Rect2(1292,600,217,69),"查看牌表",Kit.Role.NORMAL,false,true,22)
-	var count = "自建牌组  %d / %d" % [m.profile.decks.size(),m.profile.LIMIT]
-	var tipped = h.expiry > h.m.tick
-	Kit.label(h,h.notice if tipped else count,62,759,898,20,Kit.GOLD if tipped else Kit.SUB)
+	deck_summary(h,d)
+	if h.expiry > m.tick:
+		Kit.label(h,h.notice,62,759,898,20,Kit.GOLD)
 	Kit.button(h,"new",Rect2(61,784,218,67),"＋ 新建牌组",Kit.Role.NORMAL,false,slot_free,22)
 	Kit.button(h,"copy",Rect2(296,784,246,67),"复制并编辑",Kit.Role.NORMAL,false,slot_free,22)
 	if custom:

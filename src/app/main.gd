@@ -1582,7 +1582,7 @@ func inspection_slot(pos):
 		var index = opening_hand.card_at(pos)
 		return "opening" + str(index) if index >= 0 else ""
 	var button = hud.button_at(pos)
-	if book and hud.artwork < 0 and (button.begins_with("item") or button == "artwork"):
+	if book and hud.artwork < 0 and (button.begins_with("item") or button.begins_with("lookup_") or button == "artwork"):
 		return button
 	if screen == "menu" and hud.section == "editor" and hud.modal == "" and (button.begins_with("add") or button.begins_with("cut") or button.begins_with("inspect_")):
 		return button
@@ -1791,8 +1791,17 @@ func settings_action(action):
 		if action == "notes_close":
 			guide.close_notes(self)
 		return
+	if action.begins_with("options_tab_"):
+		hud.battle_tab = int(action.trim_prefix("options_tab_"))
+		sound.fx("tap")
+		hud.buttons.clear()
+		return
+	if action.begins_with("mix_"):
+		mix_action(action)
+		return
 	match action:
 		"battle_options", "options_back":
+			hud.battle_tab = 0
 			battle_options_open = action == "battle_options"
 		"guide_notes":
 			guide.open_notes(self)
@@ -1822,8 +1831,8 @@ func settings_action(action):
 		"reduce_motion":
 			profile.reduced_motion = not profile.reduced_motion
 			save_options()
-		"speed":
-			haste = not haste
+		"speed_0", "speed_1":
+			haste = action == "speed_1"
 			save_options()
 		_:
 			return
@@ -2132,12 +2141,6 @@ func _input(e):
 			return
 		"log_older", "log_newer":
 			history.scroll(action == "log_older")
-			return
-		"log_latest":
-			history.offset = 0
-			return
-		"selected_terms":
-			hud.open_selected_terms()
 			return
 		"battle_settings":
 			if g.winner < 0:

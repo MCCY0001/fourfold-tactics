@@ -227,6 +227,9 @@ func check_history():
 	record.toggle()
 	check(record.expanded and record.offset == 0, "expand recent history")
 	record.offset = 1
+	record.add(g, record.unit_label(enemy), "攻击", record.unit_label(g.heroes[0]))
+	check(record.offset == 0, "new events return to the top")
+	record.offset = 1
 	record.toggle()
 	check(not record.expanded and record.offset == 0, "collapse returns to latest")
 	for amount in [1, 2]:

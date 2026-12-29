@@ -767,6 +767,8 @@ func handle(e):
 		return
 	if modal != "" and id not in ["yes","no","keep_all","detail_add","detail_remove"]:
 		return
+	if section == "heroes" and e.double_click and id == "race"+str(trying):
+		id = "choosehero"
 	activate(id)
 
 
@@ -821,9 +823,6 @@ func activate(id):
 		show_model()
 	elif id == "reset_view":
 		viewer.reset()
-	elif id == "rotate_left" or id == "rotate_right":
-		viewer.manual = true
-		turntable += PI * .25 if id == "rotate_right" else -PI * .25
 	elif id == "match_hero" or (id.begins_with("hero_") and id.trim_prefix("hero_").is_valid_int()):
 		var race = D.owner(m.profile.get_deck(m.deck).counts) if id == "match_hero" else int(id.trim_prefix("hero_"))
 		if race < 0 or race >= H.ALL.size():
@@ -1201,6 +1200,27 @@ func hall_skill():
 		rules.draw(self,spec.desc,Rect2(460,644,488,90),21)
 
 
+func biography_icon():
+	# Above the turntable, so the book never captures a rotation gesture.
+	var r = Rect2(901,129,62,54)
+	buttons["hero_bio"] = r
+	var hot = r.has_point(mouse) or keyboard_id == "hero_bio"
+	var p = r.get_center() + Vector2.DOWN * (2 if pressing("hero_bio") else 0)
+	var rim = ThemeKit.TEAL if hot else GOLD
+	draw_circle(p,25,Color("081827df"),true,-1.,true)
+	draw_circle(p,25,rim if hot else ThemeKit.BRASS,false,1.5,true)
+	for side in [-1,1]:
+		var x = Vector2.RIGHT * side
+		var page = PackedVector2Array([p+Vector2.UP*8,p+x*6+Vector2.UP*11,p+x*14+Vector2.UP*11,
+			p+x*14+Vector2.DOWN*8,p+x*6+Vector2.DOWN*8,p+Vector2.DOWN*11])
+		draw_colored_polygon(page,rim)
+		draw_colored_polygon(PackedVector2Array([p+Vector2.UP*6,p+x*6+Vector2.UP*9,p+x*12+Vector2.UP*9,
+			p+x*12+Vector2.DOWN*6,p+x*6+Vector2.DOWN*6,p+Vector2.DOWN*8]),ThemeKit.INSET)
+		for y in [-4,0,4]:
+			draw_line(p+x*3+Vector2.DOWN*y,p+x*10+Vector2.DOWN*(y-2),rim,1.4,true)
+	draw_line(p+Vector2.UP*8,p+Vector2.DOWN*10,rim,1.5,true)
+
+
 func hero_room():
 	title_bar("英雄殿堂")
 	var spec = H.ALL[trying]
@@ -1229,7 +1249,8 @@ func hero_room():
 		var a = i*TAU/16. + (m.tick*.045 if m.animals else 0.)
 		jewel(center + Vector2.from_angle(a)*241.,5 if i%4 else 8,Color(color,.68))
 	draw_texture_rect(shadow_map,HeroView.RECT,false,Color(color,.23))
-	ThemeKit.label(self,spec.name+"    ·    "+spec.role,444,168,522,26,CREAM,true,true)
+	ThemeKit.label(self,spec.role,444,160,522,19,GOLD,true,true)
+	ThemeKit.label(self,spec.name,444,201,522,34,CREAM,true,true)
 	if viewer.zoom == 1. and viewer.pitch > 0.:
 		draw_set_transform(viewer.floor_point(HeroView.RECT),0,Vector2(1,.21))
 		draw_circle(Vector2.ZERO,165,Color(INK,.94))
@@ -1238,12 +1259,19 @@ func hero_room():
 		draw_set_transform(Vector2.ZERO)
 	draw_model(HeroView.RECT)
 	hall_skill()
-	ThemeKit.button(self,"rotate_left",Rect2(583,765,90,58),"‹",ThemeKit.Role.NORMAL,false,true,31)
-	ThemeKit.button(self,"reset_view",Rect2(686,765,158,58),"复位",ThemeKit.Role.NORMAL,false,true,20)
-	ThemeKit.button(self,"rotate_right",Rect2(857,765,90,58),"›",ThemeKit.Role.NORMAL,false,true,31)
+	var reset = Rect2(881,757,72,72)
+	buttons["reset_view"] = reset
+	var hot = reset.has_point(mouse)
+	var center_arrow = reset.get_center() + Vector2.DOWN * (2 if pressing("reset_view") else 0)
+	var ink = ThemeKit.TEAL if hot else GOLD
+	draw_circle(center_arrow,30,ThemeKit.INSET)
+	draw_arc(center_arrow,30,0,TAU,48,ink if hot else ThemeKit.LINE,1.5,true)
+	draw_arc(center_arrow,15,-PI*.82,PI*.85,36,ink,3.,true)
+	var tip = center_arrow + Vector2(-14,-6)
+	draw_colored_polygon(PackedVector2Array([tip,tip+Vector2(1,-13),tip+Vector2(12,-2)]),ink)
 	ThemeKit.panel(self,Rect2(1001,120,552,738))
 	ThemeKit.label(self,"装扮",1026,174,193,26,GOLD,false,true)
-	ThemeKit.button(self,"hero_bio",Rect2(1430,137,99,54),"小传",ThemeKit.Role.LINK,false,true,20)
+	biography_icon()
 	dressing_room()
 	draw_line(Vector2(1025,687),Vector2(1526,687),ThemeKit.LINE,1.)
 	if expiry > m.tick and modal == "":

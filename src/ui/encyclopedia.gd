@@ -8,13 +8,6 @@ var reader = preload("res://src/ui/chronicle_reader.gd").new()
 var from_battle = false
 const TABS = ["卡牌图鉴", "关键词词典", "单位类别", "新手入门", "八方盟约"]
 const PAGE_SIZE = 6
-# Source is an aid to discovery, never a deck restriction.
-const SOURCES = {
-	"结阵": "人族", "圣盾": "人族", "超载": "矮人族", "护甲": "矮人族",
-	"标记": "精灵族", "游射": "精灵族", "血契": "恶魔族", "汲取": "恶魔族",
-	"狂怒": "兽人族", "残影": "灵狐族", "夹击": "灵狐族", "霜地": "龙裔族",
-	"击退": "龙裔族", "余魂": "幽魂族", "怨咒": "幽魂族"
-}
 const EXAMPLES = {
 	"调位": "山道信使先选相邻己方士兵，再选该士兵能免费走到的空格。",
 	"献祭": "深井刑官献祭灰庭哨卫时，哨卫仍会伤害四邻敌方士兵。",
@@ -96,9 +89,7 @@ var search = preload("res://src/ui/card_filter.gd").new()
 var matches = []
 var related = {}
 var word_groups = {}
-var card_words = {}
 var from_index = {}
-var restore_index = false
 
 
 func setup(h):
@@ -110,28 +101,7 @@ func setup(h):
 			word_groups[word] = section
 	for word in D.search_words():
 		related[word] = D.LIST.filter(func(k): return D.describes(k, word))
-	for k in D.LIST:
-		card_words[k] = D.CARD_KEYWORDS.get(k,[]).duplicate()
-		for word in word_groups:
-			if word not in D.KEYWORDS and k in related[word] and word in D.CARDS[k].desc:
-				card_words[k].append(word)
 	filter_terms()
-
-
-func card_index(h,k):
-	var words = card_words[k]
-	h.source_art(k,Rect2(1130,127,82,96),1.)
-	Kit.label(h,D.CARDS[k].n,1237,184,281,26,Kit.GOLD,false,true)
-	var pitch = minf(204.,519./words.size())
-	for i in words.size():
-		var word = words[i]
-		var r = Rect2(1127,247+pitch*i,403,pitch-9)
-		var id = "lookup_"+word
-		h.buttons[id] = r
-		Kit.field(h,r,false,r.has_point(h.mouse),h.pressing(id))
-		Kit.label(h,D.action_text(D.note_label(k,word)),r.position.x+15,r.position.y+31,326,21,Kit.TEAL,false,true)
-		Kit.label(h,"›",r.end.x-37,r.position.y+32,28,25,Kit.GOLD)
-		h.rules.draw(h,D.meaning(word),Rect2(r.position+Vector2(14,43),r.size-Vector2(28,51)),19)
 
 
 func meaning(word):
@@ -156,7 +126,7 @@ func filter_terms():
 				lookup = word
 				break
 	for word in word_groups:
-		if lookup.is_empty() or lookup in word or lookup in D.action_text(word) or lookup in SOURCES.get(word, ""):
+		if lookup.is_empty() or lookup in word or lookup in D.action_text(word):
 			matches.append(word)
 	if matches.is_empty() and unit_lookup() == "":
 		for word in word_groups:
@@ -209,7 +179,6 @@ func back():
 		term = from_index.term
 		offset = from_index.offset
 		from_index.clear()
-		restore_index = true
 		page = CARDS
 		return false
 	page = CARDS
@@ -238,10 +207,10 @@ func open_volume(index,topic=""):
 
 
 func select(id):
-	if id.begins_with("lookup_") and id.trim_prefix("lookup_") in word_groups:
+	if id.begins_with("lookup_") and id.trim_prefix("lookup_").get_slice("#",0) in word_groups:
 		from_index = {"query":search.text,"group":group,"term":term,"offset":offset}
 		search.reset()
-		term = id.trim_prefix("lookup_")
+		term = id.trim_prefix("lookup_").get_slice("#",0)
 		group = word_groups[term]
 		from_search = false
 		page = TERMS
@@ -347,23 +316,21 @@ func dictionary(h):
 		else:
 			h.mid("没有匹配的词条",677,500,878,32,h.GOLD)
 		return
-	Kit.label(h,"匹配 %d 个词条" % matches.size() if not search.text.is_empty() else "选择词条",69,398,526,20,Kit.SUB)
-	Metal.trim_line(h,416,69,562,Kit.LINE)
+	var top = 452
+	if search.text.is_empty():
+		top = 423
+	else:
+		Kit.label(h,"匹配 %d 个词条" % matches.size(),69,398,526,20,Kit.SUB)
+	Metal.trim_line(h,top-36,69,562,Kit.LINE)
 	var words = matches.filter(func(w): return word_groups[w] == group)
 	for i in words.size():
 		var word = words[i]
-		var rect = Rect2(65 + (i % 3) * 193, 452 + int(i / 3) * 65, 182, 56)
+		var rect = Rect2(65 + (i % 3) * 193, top + int(i / 3) * 65, 182, 56)
 		index_button(h, "word_" + word, rect, D.action_text(word), word == term)
 	if detail >= 0:
 		card_detail(h)
 		return
 	h.txt(D.action_text(term) + (" X" if term in D.NUMBERED else ""), 722, 204, 42, h.GOLD)
-	var label = group
-	if group == "状态效果":
-		label += " · 地格" if term in ["陷阱", "霜地"] else " · 单位"
-	if term in SOURCES:
-		label += "  /  " + SOURCES[term]
-	h.txt(label, 1509 - h.bold.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x, 201, 21, h.MUTED)
 	Metal.trim_line(h, 236, 719, 790, h.EDGE)
 	h.rules.draw(h,meaning(term),Rect2(722,253,785,102),26)
 	Kit.label(h,EXAMPLES[term],722,391,785,22,Kit.ARMOR)

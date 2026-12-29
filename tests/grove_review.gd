@@ -273,9 +273,10 @@ func mobile_feedback():
 	press_history("log_older")
 	check(m.history.offset == 1, "older entry")
 	await compare_panels("scroll")
-	m.touch.position = m.hud.buttons["log_latest"].get_center()
+	m.touch.position = m.hud.buttons["log_newer"].get_center()
 	await compare_panels("history-touch")
-	press_history("log_latest")
+	check("log_latest" not in m.hud.buttons, "no redundant newest button")
+	press_history("log_newer")
 	check(m.history.offset == 0, "latest entry")
 	if "expanded" in m.history:
 		await compare_panels("latest")

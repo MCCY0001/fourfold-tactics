@@ -37,7 +37,7 @@ func lines(text, width, size):
 	var parts = text.split("**")
 	for i in parts.size():
 		if i % 2:
-			words.append([parts[i], true])
+			words.append([parts[i], true, parts[i]])
 			continue
 		for ch in parts[i]:
 			if not words.is_empty() and (ch in "，。；：、！？） " or
@@ -52,7 +52,7 @@ func lines(text, width, size):
 		var font = emphasis if word[1] else body
 		# Measure the actual run. Rounding each glyph independently leaves gaps
 		# before a keyword and can push punctuation onto an extra line.
-		var merge = not row.is_empty() and row.back()[1] == word[1]
+		var merge = not word[1] and not row.is_empty() and not row.back()[1]
 		var run = row.back()[0] + word[0] if merge else word[0]
 		var x = row.back()[2] if merge else used
 		var end = x + font.get_string_size(run, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
@@ -66,7 +66,7 @@ func lines(text, width, size):
 		if merge:
 			row.back()[0] = run
 		else:
-			row.append([run, word[1], x])
+			row.append([run, word[1], x, word[2] if word[1] else ""])
 		used = end
 	if not row.is_empty():
 		rows.append(row)
@@ -80,16 +80,43 @@ func fit(text, bounds, size):
 	return size
 
 
-func draw(h, text, rect, size = 18):
+# Derive the hit area from the same font, line breaks and size used to paint.
+# Keep punctuation outside the hit area and numeric amounts inside it.
+func draw(h, text, rect, size = 18, interactive = false):
+	var hovered = ""
+	var anchor = Rect2()
 	size = fit(text, rect.size, size)
 	var rows = lines(text, rect.size.x, size)
 	var pos = rect.position + Vector2(0, size)
 	for row in rows:
 		for span in row:
 			var font = emphasis if span[1] else body
-			h.draw_string(font, pos + Vector2(span[2], 0), span[0], HORIZONTAL_ALIGNMENT_LEFT,
-				-1, size, h.GOLD if span[1] else h.CREAM)
+			var at = pos + Vector2(span[2], 0)
+			h.draw_string(font, at, span[0], HORIZONTAL_ALIGNMENT_LEFT, -1, size, h.GOLD if span[1] else h.CREAM)
+			if not interactive or not span[1]:
+				continue
+			var label = span[3]
+			var word = label.get_slice(" ",0)
+			if D.meaning(word).is_empty():
+				continue
+			var width = font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x
+			var hit = Rect2(at.x,at.y-size,width,size+4)
+			var id = "lookup_" + D.ALIASES.get(word,word)
+			if h.m.book:
+				if id in h.buttons:
+					id += "#" + str(h.buttons.size())
+				h.buttons[id] = hit
+			if h.keyboard_id == id or (hit.has_point(h.mouse) and (not h.m.handheld or h.m.touch.active >= 0)):
+				hovered = label
+				anchor = hit
+				h.draw_line(at+Vector2(0,3),at+Vector2(width,3),h.GOLD,1.5,true)
 		pos.y += size + 5
+	if hovered != "":
+		var term = hovered.get_slice(" ",0)
+		var width = 374
+		var height = note_height(term,width,18)
+		var y = clampf(anchor.get_center().y-height*.5,16.,884.-height)
+		draw_note(h,hovered,term,Rect2(rect.position.x-42-width,y,width,height),18)
 	return pos.y - size
 
 
@@ -130,11 +157,15 @@ func notes(h, k, anchor: Rect2, prefer_left = false, limit = 1600., area = Vecto
 	draw_notes(h,k,stack,Vector2(x,y))
 
 
+func note_height(term,width,size):
+	return 49 + lines(D.meaning(term), width - 32, size).size() * (size + 5)
+
+
 func note_stack(k,width,size):
 	var heights = []
 	var total = 0.
 	for term in D.CARD_KEYWORDS.get(k,[]):
-		var height = 49 + lines(D.meaning(term), width - 32, size).size() * (size + 5)
+		var height = note_height(term,width,size)
 		heights.append(height)
 		total += height + 7
 	return {"height":total,"heights":heights,"size_px":size,"width":width}
@@ -150,9 +181,15 @@ func draw_notes(h,k,stack,origin):
 	for i in terms.size():
 		var term = terms[i]
 		var rect = Rect2(x, y, width, heights[i])
-		h.draw_texture_rect(h.shadow_map, rect.grow(16), false, Color("050d19ab"))
-		h.ThemeKit.panel(h,rect,h.ThemeKit.LINE)
-		h.jewel(Vector2(x + 20, y + 22), 5, h.GOLD)
-		h.draw_string(emphasis, Vector2(x + 34, y + 29), D.note_label(k, term), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, h.GOLD)
-		draw(h, D.meaning(term), Rect2(x + 16, y + 37, width - 32, heights[i] - 45), size)
+		draw_note(h,D.note_label(k,term),term,rect,size)
 		y += heights[i] + 7
+
+
+func draw_note(h,label,term,rect,size):
+	var x = rect.position.x
+	var y = rect.position.y
+	h.draw_texture_rect(h.shadow_map, rect.grow(16), false, Color("050d19ab"))
+	h.ThemeKit.panel(h,rect,h.ThemeKit.LINE)
+	h.jewel(Vector2(x + 20, y + 22), 5, h.GOLD)
+	h.draw_string(emphasis, Vector2(x + 34, y + 29), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, h.GOLD)
+	draw(h, D.meaning(term), Rect2(x + 16, y + 37, rect.size.x - 32, rect.size.y - 45), size)
