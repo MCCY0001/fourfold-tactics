@@ -108,4 +108,4 @@ bash scripts/test.sh
 
 ## 资源与授权
 
-项目使用 Godot 4.5.1。参见 [Godot 许可](assets/GODOT.txt)、[第三方组件声明](docs/Godot-COPYRIGHT.txt)和字体许可（[Noto Sans SC](assets/OFL.txt)、[Noto Serif SC](assets/FourfoldSerif.txt)、[Cinzel](assets/FourfoldRoman.txt)）。游戏插画与场景纹理由生成工具辅助制作。仓库尚未为游戏代码和美术指定开源许可。
+项目使用 Godot 4.5.1。参见 [Godot 许可](assets/GODOT.txt)、[第三方组件声明](docs/Godot-COPYRIGHT.txt)和字体许可（[Noto Sans SC](assets/OFL.txt)、[旧版标题 Noto Serif SC](assets/FourfoldSerif.txt)、[Cinzel](assets/FourfoldRoman.txt)）。游戏插画与场景纹理由生成工具辅助制作。仓库尚未为游戏代码和美术指定开源许可。

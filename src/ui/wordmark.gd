@@ -1,5 +1,5 @@
 extends RefCounted
-## 方境战纪 · Fourfold Tactics. Outlines from Noto Serif SC and Cinzel.
+## 方境战纪 · Fourfold Tactics. Hand-drawn Chinese lettering and Cinzel capitals.
 const LETTERS = preload("res://assets/fourfold_tactics.svg")
 const AREA = Rect2(50,118,480,160)
 const BRASS = Color("bc965e")
