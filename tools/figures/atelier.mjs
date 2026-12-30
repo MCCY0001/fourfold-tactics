@@ -332,7 +332,7 @@ function fauld(guard=false){
 }
 // Degrees from +Z, shared by the base boots and every alternate pair.
 export const heroToe=[8,11,6,9,12,6,10]
-function boots(r,guard=false){
+function boots(r,guard,width){
  const forge=r===1,elf=r===2,fox=r===5
  for(let s of sides){
   piece('40.leg'+(-s))
@@ -340,7 +340,7 @@ function boots(r,guard=false){
   const toe=forge?44:elf?41:fox?38:43
   const base=elf?hide:fox?teal:forge?iron:steel
   const trim=fox?jade:elf?russet:guard?silver:gold
-  at([s*ankles[r],0,0],()=>{
+  at([s*width,0,0],()=>{
    slab([[0,w-2,31,8,0,7],[2,w,34,11,0,7],[6,w,34,10,0,7],[8,w-1,33,9,0,7]],
     [black,fox?seam:mail,elf?chestnut:fox?teal:steel])
    // Raised heel, recessed arch and a rounded, independently capped toe.
@@ -375,7 +375,7 @@ function boots(r,guard=false){
     })
     if(forge)for(let i of sides)block([i*23,12,37],10,11,8,brass,2)
    }
-  },s*(guard?13:heroToe[r]))
+  },s*heroToe[r])
  }
 }
 
@@ -698,11 +698,12 @@ export function hairDetails(r,guard=false){
 
 // The thigh and lower leg meet at a real knee, on either side of the
 // garment. Keep landmarks in post-proportions space for the leg solver.
-export function legs(r){
+export function legs(r,width=ankles[r]){
  const c=[navy,iron,spruce,null,null,velvet][r],w=[19,22,15,0,0,15.5][r]
  const lift=[13,10,15,0,0,14][r]
  for(let s of sides){
-  const x=ankles[r]*s,hip=[x*.68,86+lift,0],knee=[x*.93,56,13],ankle=[x,24,0]
+  const x=ankles[r]*s,hip=[x*.68,86+lift,0],ankle=[s*width,24,0]
+  const knee=width===ankles[r]?[x*.93,56,13]:add(mix(hip,ankle,(hip[1]-56)/(hip[1]-24)),[0,0,13])
   piece('body.thigh'+(-s))
   pipe([hip,mix(hip,knee,.28),mix(hip,knee,.75),knee],[w*1.08,w*1.13,w,w*.9],c,12)
   bead(hip,w,w,w,c,9,4)
@@ -715,7 +716,7 @@ export function legs(r){
  }
 }
 
-export function baseSet(r,clone,guard=false){
+export function baseSet(r,clone,guard=false,width=ankles[r]){
  piece('00.skull')
  if(guard)kettle()
  else if(r===0)clone('00.skull','02')
@@ -732,7 +733,7 @@ export function baseSet(r,clone,guard=false){
  if(r===0)fauld(guard)
  else if(r===1)apron()
  else splitSkirt(r)
- boots(r,guard)
+ boots(r,guard,width)
  piece('50.cape')
  if(r===1)pannier()
  else if(r===5){
@@ -771,8 +772,8 @@ function kettle(){
   pin([0,23,57],3,gilt)
  })
 }
-export function guardKit(){
- baseSet(0,null,true)
+export function guardKit(width){
+ baseSet(0,null,true,width)
  piece('body.torso')
  at([-47,91,14],()=>{
   block([0,-13,0],27,28,18,hide,4)
@@ -1187,7 +1188,7 @@ const cuts = {
  h5:{waist:.845,ribs:.93,hips:.85,sleeve:.883,boot:.89,hem:11},
  u4:{waist:.885,ribs:.953,hips:.895,sleeve:.914,boot:.924,hem:8}
 }
-export function tailor(parts,name,r){
+export function tailor(parts,name,r,width=ankles[r]){
  const c=cuts[name]
  if(!c)return
  const smooth=(a,b,y)=>{
@@ -1205,12 +1206,12 @@ export function tailor(parts,name,r){
     return [x*g,y,z*g]
    }
    if(joint.startsWith('leg')){
-    const a=-Number(joint.slice(3))*ankles[r]
+    const a=-Number(joint.slice(3))*width
     return [a+(x-a)*c.boot,y*(1-(1-c.boot)*.71),z*blend(c.boot,1,.41)]
    }
    if(joint.startsWith('shin')||joint.startsWith('thigh')){
-    const origin=-Number(joint.match(/-?1$/)[0])*ankles[r]
-    const axis=origin*blend(1,.68,smooth(25,99,y))
+    const side=-Number(joint.match(/-?1$/)[0])
+    const axis=side*blend(width,ankles[r]*.68,smooth(25,99,y))
     const g=blend(c.boot,c.hips,smooth(25,80,y))
     return [axis+(x-axis)*g,y,z*g]
    }

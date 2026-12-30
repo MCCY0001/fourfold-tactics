@@ -125,13 +125,21 @@ func run():
 	m.command("walk", hero.z, 38)
 	var step = m.films.filter(func(f): return f.kind == "move").front()
 	check(is_equal_approx(step.travel_time, .47), "normal pilot step duration")
-	var mid_step = step.wind_time + step.travel_time * .25
-	m._process(mid_step)
-	check(
-		unit.get_child(0).position.y > 0. and is_equal_approx(unit.position.y, .02),
-		"feet and shadow separated"
-	)
-	m._process(step.len - mid_step + .001)
+	# The pelvis dips on push-off. Check actual support and swing boots
+	# against the shadow's ground plane at successive contacts.
+	var sculpt = unit.get_child(0).get_child(0).get_meta("sculpt")
+	var elapsed = 0.
+	for support in [1, -1]:
+		var sample_time = step.wind_time + step.travel_time * (.35 if support == 1 else .65)
+		m._process(sample_time - elapsed)
+		elapsed = sample_time
+		check(is_equal_approx(unit.position.y, .02), "shadow stays on the board")
+		for side in [-1, 1]:
+			var boot = sculpt.joints["leg" + str(side)]
+			var sole = Vector3(-side * sculpt.ankle_socket(), 0, 0)
+			var height = unit.to_local(boot.to_global(sole)).y
+			check(is_zero_approx(height) if support == side else height > .01, "alternate foot contact")
+	m._process(step.len - elapsed + .001)
 	check(
 		unit.position.is_equal_approx(m.point(38)) and unit.get_child(0).position.is_zero_approx(), "grounded"
 	)

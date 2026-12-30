@@ -459,4 +459,4 @@ func run():
 	healing(4, false, 2)
 	await process_frame
 	print("PILOT_OK ", DisplayServer.get_name(), " ", checks, " ERRORS ", failures)
-	quit(int(failures > 0))
+	await m.finish(int(failures > 0))

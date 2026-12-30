@@ -449,25 +449,25 @@ static func animate(model, f, elapsed, tip_only = false):
 		if rig.grip.size() > 2:
 			tip = rig.grip[2]
 		return mesh.to_global(rig.grip[0] + wrist + rot * tip)
-	for i in [-1, 1]:
-		model.turn(mesh, "leg" + str(i), Vector3.BACK, i * stride)
-	if figure != null and figure.study and figure.race >= 0:
-		figure.Character.brace(figure,mesh,wind,cut,follow,after if elapsed >= f.release else -1.,style in ["bow","crossbow"])
-	elif style == "lance" and f.k == 12 and figure != null:
+	if figure == null or not figure.wears_boots() or style == "cast":
+		for i in [-1, 1]:
+			model.turn(mesh, "leg" + str(i), Vector3.BACK, i * stride)
+	elif style == "lance" and f.k == 12 and not figure.study:
 		# Stagger the footfalls on a long thrust. Plant the advancing boot
 		# early, let the back foot catch up, reverse the sequence on retreat.
 		var load_step = smoothstep(.42, .91, aim)
 		var retreat = smoothstep(.15, .93, after)
 		var opening = load_step * (1. - retreat)
+		var frame = pivot.transform * mesh.transform * figure.transform
+		var level = Basis(Quaternion(frame.basis.y.normalized(),Vector3.UP)) * frame.basis
 		for foot in [-1, 1]:
-			var sign_foot = float(foot)
-			var lead = .145 * opening * sign_foot
+			var lead = .145 * opening * foot
 			var contact = load_step if foot > 0 else smoothstep(.67, 1., aim)
 			if after > 0.:
 				contact = retreat if foot > 0 else smoothstep(.09, .69, after)
-			var height = .083 * sin(contact * PI) - lift
-			var shift = mesh.global_basis.inverse() * (f.dir * lead + Vector3.UP * height)
-			figure.pose("leg" + str(foot), Transform3D(Basis.IDENTITY, shift))
+			figure.Character.plant(figure,frame,level,foot,lead,.083*sin(contact*PI))
+	else:
+		figure.Character.brace(figure,mesh,wind,cut,follow,after if elapsed >= f.release else -1.,style in ["bow","crossbow"],stride)
 	if figure != null:
 		# The visible sculpt has solved its own limbs. Do not run the donor’s
 		# legacy bowstring or off-hand pass over the new sockets.

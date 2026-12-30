@@ -123,7 +123,7 @@ static func prepare(film, points, rate = 1.):
 	film.start_yaw = film.body.get_child(0).rotation.y
 	film.segments = route(film.body, points)
 	var actor = mesh.get_meta("sculpt") if mesh.has_meta("sculpt") else null
-	if actor != null and actor.study and actor.race >= 0:
+	if actor != null and actor.wears_boots():
 		var size = absf(mesh.scale.z) * film.body.get_child(0).scale.z
 		film.contacts = actor.Character.contacts(actor,film.segments,size)
 	film.travel_time = seconds_per_tile(mesh) * rate * points.size()
@@ -364,7 +364,7 @@ static func step_foot(mesh, side, direction, phase, weight, lift, style, lean):
 		var scale_y = mesh.global_basis.y.length()
 		var height = (mesh.global_basis * (ankle + offset)).y
 		offset.y = (ankle.y * scale_y - height - lift) * weight / scale_y + rise * style[5]
-		if not figure.study:
+		if not figure.wears_boots():
 			figure.pose("leg" + str(side), Transform3D(rot, ankle + offset - rot * ankle))
 	for i in range(1, foot.size()):
 		mesh.multimesh.set_instance_transform(foot[i][0], xf * foot[i][1])

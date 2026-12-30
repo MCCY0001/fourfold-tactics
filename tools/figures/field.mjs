@@ -44,7 +44,7 @@ export function lion(p,scale,angle=0){
 
 export function infantry(k,r,tools){
  const {head,body,arms,crown,ring,sphere,leaf,feather,brooch,spike,horn,tint,specs,scale}=tools
- const [a,w,h,y,f]=specs[r], [cloth,metal,edge,glove,coat]=k===58&&!tools.expanded?
+ const [a,w,h,y]=specs[r], [cloth,metal,edge,glove,coat]=k===58&&!tools.expanded?
   ['312747','272238/m','9587af/m','31253b','211b31']:livery[k]
  const ranger=[5,55,58].includes(k),ferryman=k===87,grave=k===84
  const low=ferryman?30:grave?13:long.includes(k)?20:k===55||k===73?69:k===5?32:51
@@ -52,7 +52,7 @@ export function infantry(k,r,tools){
  arms(r,k)
  if(k===4&&tools.study){
   head(r,k)
-  return guardKit()
+  return guardKit(tools.width)
  }
  // Separate head designs. In particular there is no face behind the two
  // midnight hoods and the masked sword dancer has hair instead of a tail.
@@ -337,7 +337,7 @@ export function infantry(k,r,tools){
  }
  if(!ferryman)for(const s of ss){
   part('40.leg'+(-s))
-  at([s*f,0,0],()=>{
+  at([s*tools.width,0,0],()=>{
    const b=r===4||r===1||r===6?32:ranger||r===5?21:25
    const leather=ranger||[47,67,73,76,84].includes(k)
    const boot=leather?(ranger&&k!==58?strap:'342835'):metal
@@ -346,7 +346,7 @@ export function infantry(k,r,tools){
    for(let j=0;j<2;j++)pipe([[-b+4,35-j*10,15],[0,31-j*9,28],[b-4,35-j*10,15]],2.8,leather?strap:edge)
    if(k===78||k===60)leaf([0,20,26],[0,66,24],14,edge)
    if(k===47||k===66)for(const i of ss)sphere([i*12,15,42],4,4,4,rim)
-  },s*18)
+  },s*(ranger||r===5?6:r===1||r===4?11:8))
  }
  part('50.cape')
  if(k===73){

@@ -60,6 +60,21 @@ func exercise(mode):
 	for t in [0., .13, .28, .48, .63, .89, 1.]:
 		room.at = t
 		room.sample()
+		if mode in [1,2] and f.wears_boots():
+			var x = f.ankle_socket()
+			var left = j.leg1.transform * Vector3(-x,0,0)
+			var right = j["leg-1"].transform * Vector3(x,0,0)
+			var width = (right.x-left.x)/(2.*f.stance_half_width())
+			expect(width > .8 and width < 1.2, ["no crossing or splay",width])
+			for side in [-1,1]:
+				var ankle = Vector3(-side*x,24,0)
+				var shin = j["shin"+str(side)].transform
+				var foot = j["leg"+str(side)].transform
+				expect((shin*ankle).distance_to(foot*ankle)<.003, "ankle follows boot")
+			if mode == 1:
+				expect(room.film.has("contacts"), "walking on planned contacts")
+			if t == 1.:
+				expect(is_equal_approx(width,1.), "return to idle width")
 		if mode == 1 and t in [.48, 1.]:
 			for entry in f.motion_parts:
 				var part = entry[0]
@@ -155,13 +170,13 @@ func check_leg_line(f, side):
 	var x = -side * f.FRAME[f.race][4]
 	var hip = Vector3(x*.68, 86. + f.HIP_LIFT[f.race], 0)
 	var foot = f.joints["leg"+suffix]
-	var ankle = foot.transform * Vector3(x, 24, 0)
+	var ankle = foot.transform * Vector3(-side*f.ankle_socket(), 24, 0)
 	var shin = f.joints["shin"+suffix]
 	var knee: Vector3
 	if f.joints.has("thigh"+suffix):
-		knee = shin.transform * Vector3(x*.93, 56, 13)
+		knee = shin.transform * f.Character.knee_socket(f,side)
 	else:
-		# These heroes have a single rigid leg. Measure the actual knee cross section.
+		# Measure the actual knee cross section on single-piece legs.
 		var ring = AABB()
 		var found = false
 		for p in shin.get_child(0).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
@@ -172,6 +187,61 @@ func check_leg_line(f, side):
 		knee = shin.transform * ring.get_center()
 	var t = inverse_lerp(hip.y, ankle.y, knee.y)
 	expect(knee.z > 0. and absf(knee.x-lerpf(hip.x,ankle.x,t)) < .1, "bend forward along hip-ankle line")
+
+
+# Optional dense sweep. Approximate the tread by a horizontal convex hull,
+# then check the two projected outlines even while a boot is off the ground.
+func sole_outline(boot):
+	var points = PackedVector2Array()
+	for v in boot.get_child(0).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		if v.y < 13.5:
+			points.append(Vector2(v.x, v.z))
+	var outline = Geometry2D.convex_hull(points)
+	expect(outline.size() >= 4, "boot has a sole")
+	return outline
+
+
+func projected_sole(outline, boot):
+	var points = PackedVector2Array()
+	for v in outline:
+		var p = boot.transform * Vector3(v.x, 5., v.y)
+		points.append(Vector2(p.x, p.z))
+	return points
+
+
+func check_footwork():
+	var samples = 0
+	for actor in 8 + Cards.ARMY.size() + 1:
+		room.actor = actor
+		room.gear = 33 + actor if actor < 8 else -1
+		room.mode = 0
+		room.suit = 0
+		room.rebuild()
+		if not room.figure.wears_boots():
+			continue
+		for look in (6 if actor < 8 else 1):
+			room.suit = [look, look, look, look, look, look]
+			for action in ["walk", "attack", "left", "right"]:
+				room.mode = 2 if action == "attack" else 1
+				room.rebuild()
+				if action in ["left", "right"]:
+					room.body.position = Vector3.ZERO
+					room.body.get_child(0).rotation = Vector3.ZERO
+					room.film.erase("contacts")
+					var end = Vector3(1., 0., -1. if action == "left" else 1.)
+					room.Gait.prepare(room.film, [Vector3.RIGHT, end])
+				var a = room.figure.joints.leg1
+				var b = room.figure.joints["leg-1"]
+				var left = sole_outline(a)
+				var right = sole_outline(b)
+				for i in 241:
+					room.at = i / 240.
+					room.sample()
+					var p = projected_sole(left, a)
+					var q = projected_sole(right, b)
+					expect(Geometry2D.intersect_polygons(p, q).is_empty(), ["sole overlap", look, action])
+					samples += 1
+	print("FOOTWORK ", samples, " poses")
 
 
 func check_finishes(r):
@@ -262,6 +332,9 @@ func run():
 		expect(room.figure.rig_id == room.Models.ExpansionArt.body((Cards.ARMY + [88])[i]), "troop")
 		var f = room.figure
 		var k = f.rig_id
+		if f.wears_boots():
+			for side in [-1,1]:
+				check_leg_line(f,side)
 		var real_id = (Cards.ARMY + [88])[i]
 		expect(room.reviewed_card() == real_id, "display name uses actual card")
 		if real_id == 88: expect(room.film.style=="bash" and room.film.weapon==-1, "phantom unarmed in review")
@@ -287,6 +360,8 @@ func run():
 			expect(f.joints.has("skiff") == (real_id in [87,120]), "ferryman")
 		for action in 3:
 			exercise(action)
+	if OS.get_cmdline_user_args().has("--footwork"):
+		check_footwork()
 	room.free()
 	print("SCULPTS_OK ", total, " checks, ", count, " outfits, ",8*(Cards.WEAPONS.size()+1)," hero loadouts, ",Cards.ARMY.size()+1," units, ERRORS ", failures)
 	quit(1 if failures else 0)

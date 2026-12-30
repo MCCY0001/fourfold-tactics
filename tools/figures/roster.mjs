@@ -588,23 +588,17 @@ function body(r,k){
  let [a,w,h,y,f]=specs[r]
  part('body.torso')
  lathe([[65,w-2,31],[108,w*.97,34],[y,a*.8,37],[y+12,w*.82,33],[h-36,25,23]],line[r],12)
- if(study)return legs(r)
+ if(study)return legs(r,stances[k])
  if(r!==7||k===84)for(let s of ss){
   part('body.shin'+(-s))
-  if(!k){
-   // One-piece hero legs share the runtime hip and ankle pivots. Place
-   // the kneecap on that axis, forward of the shin rather than outside it.
-   const hip=s*f*.68,ankle=s*f,radius=w*.39+2
-   const ring=(t,width,depth,z)=>[24+(62+hipLift[r])*(1-t),width,depth,hip+(ankle-hip)*t,z]
-   // Continuous rings keep the lower rim of the knee inside the boot cuff.
-   lathe([ring(0,radius,21,0),ring(.3,radius*1.04,21,2),ring(.44,radius*.96,20,4),
-    ring(.5,radius,21,5),ring(.56,radius*.98,21,6),ring(.62,radius*.93,20,4),
-    ring(.7,radius*.88,18,2),ring(1,17,16,0)],
-    (j,i)=>j>=2&&j<=4&&(i<=1||i>=9)?iron:line[r],12,.5)
-   continue
-  }
-  rod([s*w*.55,84,0],[s*f,20,1],w*.39+2,line[r],10,19)
-  sphere([s*f*.87,51,0],w*.4,21,20,iron)
+  // Place the knee on the hip-to-ankle line, forward of the shin.
+  const hip=s*f*.68,ankle=s*(k?stances[k]:f),radius=w*.39+2
+  const ring=(t,width,depth,z)=>[24+(62+hipLift[r])*(1-t),width,depth,hip+(ankle-hip)*t,z]
+  // Taper the trouser leg inside the taller infantry boot.
+  lathe([ring(0,radius,21,0),ring(.3,radius*1.04,21,2),ring(.44,radius*.96,20,4),
+   ring(.5,radius,21,5),ring(.56,radius*.98,k?18:21,k?3:6),ring(.62,radius*.93,k?17:20,k?2:4),
+   ring(.7,radius*.88,18,2),ring(1,17,16,0)],
+   (j,i)=>j>=2&&j<=4&&(i<=1||i>=9)?iron:line[r],12,.5)
  }
 }
 function chest(r,n,c,e,k){
@@ -1161,7 +1155,7 @@ function memento(r){
 }
 
 function actor(r,k=0,replaceBow=false,foxMuzzle=null,expanded=false){
- if(k)return infantry(k,r,{study,replaceBow,foxMuzzle,expanded,head,body,arms,crown,ring,sphere,leaf,feather,brooch,spike,horn,tint,specs,scale,pieces})
+ if(k)return infantry(k,r,{width:stances[k],study,replaceBow,foxMuzzle,expanded,head,body,arms,crown,ring,sphere,leaf,feather,brooch,spike,horn,tint,specs,scale,pieces})
  if(!k&&r===0){
   clone('body.hair',p=>p.group.startsWith('01')&&p.name.startsWith('Hair'))
   // Short nape and temples fit inside the helmet rim. Full curls stay on
@@ -1722,13 +1716,13 @@ function special(k,design=k){
 // The soles, head and weapon sockets stay in model space. Raise the belt,
 // give the upper leg the extra length and taper into the ribs. Apply the
 // same landmarks to the body and each interchangeable armor piece.
-function proportions(parts,r,hero){
+function proportions(parts,r,rigLegs){
  const lift=hipLift[r]
  const ramp=(y,a,b)=>min(1,max(0,(y-a)/(b-a)))
  for(const part of parts){
   const joint=part.name.split('.')[1]
-  // Hero and study legs already use the final rig height.
-  if((study||hero)&&joint.startsWith('shin'))continue
+  // Grounded legs already use the final rig height.
+  if(rigLegs&&joint.startsWith('shin'))continue
   if(!joint||!(/^(torso|shin-?1|skirt|tail)$/.test(joint)))continue
   const moved=new Map()
   const adjust=p=>{
@@ -1816,9 +1810,10 @@ const destination='build/sculpts/'
 fs.mkdirSync(destination,{recursive:true})
 const linear=v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4
 // Parse the same rig ids used for gait, aiming, and hit reactions at runtime.
-const table=key=>Object.fromEntries([...fs.readFileSync('src/world/expansion_art.gd','utf8')
+const table=(key,file='expansion_art')=>Object.fromEntries([...fs.readFileSync('src/world/'+file+'.gd','utf8')
  .split('const '+key+' = {')[1].split('}')[0].matchAll(/(\d+):\s*(\d+)/g)].map(m=>[+m[1],+m[2]]))
 const variants=table('TROOPS')
+const stances=table('TROOP_STANCE','sculpt')
 const selection=process.argv.find(arg=>arg.startsWith('--only='))?.slice(7).split(',')
 function pack(name,build){
  if(selection&&!selection.includes(name))return
@@ -1831,8 +1826,8 @@ function pack(name,build){
  function flush(prefix=''){
   const groups=new Map(),moving=[], planted=[]
   const race=name[0]==='h'?+name.slice(1):role[source]
-  if(race!==undefined)proportions(pieces,race,name[0]==='h')
-  if(study)tailor(pieces,name,race)
+  if(race!==undefined)proportions(pieces,race,!['v98','v125'].includes(name))
+  if(study)tailor(pieces,name,race,name==='u4'?stances[4]:undefined)
   for(const p of pieces.splice(0)){
    if(field&&p.name==='00.skull')p.name='body.skull'
    if(field&&p.name==='10.torso')p.name='body.torso'

@@ -434,8 +434,8 @@ func route(r,side,layout):
 			var x = -s*f.FRAME[f.race][4]
 			var leg = f.joints["shin"+id]
 			var foot = f.joints["leg"+id]
-			var knee = Vector3(x*.93,56,13)
-			var ankle = Vector3(x,24,0)
+			var knee = Subjects.knee_socket(f,s)
+			var ankle = Vector3(-s*f.ankle_socket(),24,0)
 			var hip = Vector3(x*.68,86.+f.HIP_LIFT[f.race],0.)
 			expect((f.joints["thigh"+id].transform*hip).distance_to(hip)<10.01,"hip stays inside coat")
 			expect((leg.transform*ankle).distance_to(foot.transform*ankle)<.003,[r,"ankle"])
@@ -444,7 +444,7 @@ func route(r,side,layout):
 			if length>worst_knee:
 				worst_knee=length
 				longest_step = [r,side,layout,u,s,leg.transform*ankle]
-			var sole = foot.to_global(Vector3(x,0.,0.))
+			var sole = foot.to_global(Vector3(ankle.x,0.,0.))
 			var parameter = body.position.distance_to(film.segments[mini(2,floori(u*3))].start)
 			var offset = film.segments[mini(2,floori(u*3))].offset
 			var cycle = (parameter+offset)/film.contacts.step
@@ -549,7 +549,7 @@ func landings():
 					if t>.5:
 						expect(not f.standing.visible,"knees take the weight")
 						for s in [-1,1]:
-							var ankle = Vector3(-s*f.FRAME[0][4],24.,0.)
+							var ankle = Vector3(-s*f.ankle_socket(),24.,0.)
 							var leg = f.joints["leg"+str(s)]
 							expect(leg.transform.is_equal_approx(Transform3D.IDENTITY),"planted boot")
 							expect((f.joints["shin"+str(s)].transform*ankle).distance_to(ankle)<.002,"fixed ankle")
@@ -587,9 +587,8 @@ func turning_stride():
 			m._process(1./90.)
 			for s in [-1,1]:
 				var id = str(s)
-				var x = -s*f.FRAME[f.race][4]
-				var knee = Vector3(x*.93,56.,13.)
-				var ankle = Vector3(x,24.,0.)
+				var knee = Subjects.knee_socket(f,s)
+				var ankle = Vector3(-s*f.ankle_socket(),24.,0.)
 				var shin = f.joints["shin"+id].transform
 				gap = maxf(gap,(shin*knee).distance_to(f.joints["thigh"+id].transform*knee))
 				gap = maxf(gap,(shin*ankle).distance_to(f.joints["leg"+id].transform*ankle))

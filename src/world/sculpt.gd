@@ -32,7 +32,13 @@ const FRAME = [
 ]
 # Amount to bring each boot inward from its authored rest socket.
 # Keep the planted hip and the actual boot mesh at their original size.
-const HERO_INSET = [6, 5, 4, 6, 6, 7, 6, 5]
+const HERO_INSET = [16, 15, 11, 15, 18, 15, 12, 0]
+# Boot centres for grounded troop rigs, in sculpt units. roster.mjs also
+# reads this table when baking the leg meshes and the shield's standing LOD.
+const TROOP_STANCE = {
+	4:43, 5:37, 8:37, 30:43, 31:40, 42:43, 46:41, 47:47,
+	55:29, 58:30, 60:40, 66:51, 67:49, 73:32, 76:34, 78:44, 84:36
+}
 const HIP_LIFT = [13, 10, 15, 13, 12, 14, 12, 8]
 const ARM_DROP = [67, 58, 70, 68, 61, 64, 66, 69]
 const ARM_SPREAD = [16, 19, 16, 16, 20, 17, 18, 16]
@@ -1533,8 +1539,18 @@ func set_planted(planted):
 		part.visible = not planted
 
 
+func wears_boots():
+	return (rig_id == 12 and race != 7) or (rig_id in TROOP_STANCE and variant not in [98,125])
+
+
+func ankle_socket():
+	if rig_id in TROOP_STANCE and variant not in [98,125]:
+		return TROOP_STANCE[rig_id]
+	return FRAME[race][4] if race >= 0 else 56
+
+
 func stance_half_width():
-	return FRAME[race][4] - (HERO_INSET[race] if rig_id == 12 else 0)
+	return ankle_socket() - (HERO_INSET[race] if rig_id == 12 else 0)
 
 
 func pose(label, xf):
@@ -1561,19 +1577,14 @@ func pose(label, xf):
 			if study and joints.has("thigh" + suffix):
 				Character.knee(self, int(suffix), local)
 				return
+			if local.is_equal_approx(Transform3D.IDENTITY):
+				joints["shin" + suffix].transform = Transform3D.IDENTITY
+				return
 			var x = -int(suffix) * (FRAME[race][4] if race >= 0 else 56)
-			var ankle = Vector3(x, 24, 0)
+			var ankle = Vector3(-int(suffix) * ankle_socket(), 24, 0)
 			var hip = Vector3(x * .68, 86 + (HIP_LIFT[race] if race >= 0 else 0), 0)
-			var dir = ankle - hip
-			var target = local * ankle - hip
-			var unit = dir.normalized()
-			var bridge = Basis(Quaternion(unit, target.normalized()))
-			var extra = target.length() / dir.length() - 1.
-			var stretch = Basis.IDENTITY
-			stretch.x += unit * extra * unit.x
-			stretch.y += unit * extra * unit.y
-			bridge *= stretch
-			joints["shin" + suffix].transform = Transform3D(bridge, hip - bridge * hip)
+			# Use the same small-angle alignment as articulated legs near toe-off.
+			joints["shin" + suffix].transform = Character.align_segment(hip, ankle, hip, local * ankle)
 
 
 func turn(label, axis, angle, stretch):

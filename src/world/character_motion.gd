@@ -5,7 +5,7 @@ const HEROES = [0, 1, 2, 5]
 const SUBJECTS = [4, 32]
 const HEAD = [235.,217.,234.,224.,222.,221.,222.,234.]
 const ARROW_REST = Vector3(0.,24.,12.)
-const STEP_SIZE = [122.,111.,125.,0.,0.,128.]
+const STEP_SIZE = [122.,111.,125.,118.,116.,128.,113.,115.]
 const WATCH = [Vector2(.084,.212),Vector2(.096,.242),Vector2(.082,.217),Vector2.ZERO,Vector2.ZERO,Vector2(.056,.164)]
 const STANCE = .308
 # Pins on both the hunting and blood crossbows sit at x = +/-33, z = -5.
@@ -243,12 +243,28 @@ static func align_segment(a, b, start, end):
 	return Transform3D(rot,start-rot*a)
 
 
+static func knee_socket(f, side):
+	var x = -side * f.FRAME[f.race][4]
+	if f.rig_id == 4:
+		# The shield's merged stance and its two articulated LODs share this bind pose.
+		var y = 86. + f.HIP_LIFT[f.race]
+		x = lerpf(x*.68,-side*f.ankle_socket(),(y-56.)/(y-24.))
+	else:
+		x *= .93
+	return Vector3(x,56.,13.)
+
+
 static func knee(f, side, local, compression = 0.):
 	var id = str(side)
+	if f.rig_id == 4 and compression == 0. and local.is_equal_approx(Transform3D.IDENTITY):
+		# Match the merged guard exactly, including the frame after release.
+		f.joints["thigh"+id].transform = Transform3D.IDENTITY
+		f.joints["shin"+id].transform = Transform3D.IDENTITY
+		return
 	var x = -side * f.FRAME[f.race][4]
 	var hip = Vector3(x*.68,86.+f.HIP_LIFT[f.race],0.)
-	var fold = Vector3(x*.93,56.,13.)
-	var ankle = Vector3(x,24.,0.)
+	var fold = knee_socket(f,side)
+	var ankle = Vector3(-side*f.ankle_socket(),24.,0.)
 	var at = local * ankle
 	var socket_pos = hip - Vector3.UP*compression
 	var ray = at-socket_pos
@@ -261,13 +277,8 @@ static func knee(f, side, local, compression = 0.):
 	var shift = clampf(d-a-b+1.,0.,10.)
 	var start = socket_pos + dir*shift
 	d -= shift
-	# Heroes plant their boots closer together than the authored stance.
-	# Bend towards +Z so the knee tracks the hip-to-ankle line in front view.
-	var pole = Vector3.BACK
-	if f.rig_id != 12:
-		# Preserve the shield bearer's authored, wider guard and baked stance.
-		pole = (fold - hip).slide((ankle - hip).normalized())
-	var bend = (pole-dir*pole.dot(dir)).normalized()
+	# Keep the bend in the forward plane even in a narrow stance.
+	var bend = Vector3.BACK.slide(dir).normalized()
 	var along = (a*a-b*b+d*d)/(2.*d)
 	if d > a+b:
 		along = d*a/(a+b)
@@ -300,14 +311,20 @@ static func contacts(f, segments, size):
 		elif at>.77 and index<segments.size()-1:
 			dir = dir.slerp(segments[index+1].dir,smoothstep(.77,1.23,at))
 		route.append([point,dir])
-	return {"step":step, "route":route, "scale":size*f.SCALE}
+	# The throwers mirror the sculpt itself. Scale and reflect the footprints
+	# exactly once so each boot stays on its own side of the stride.
+	var side_scale = size * f.team * f.basis.x.z
+	var width = f.stance_half_width()
+	var track = minf(width, f.FRAME[f.race][4]*.76)
+	return {"step":step, "route":route, "scale":size*f.SCALE,
+		"edge":side_scale*width, "track":side_scale*track, "passing":track}
 
 
-static func footprint(f, plan, index, side):
+static func footprint(plan, index, side):
 	var contact = plan.route[index]
 	var edge = index == 0 or index == plan.route.size()-1
-	var width = (f.stance_half_width() if edge else f.FRAME[f.race][4] * .76) * plan.scale
-	return contact[0] + contact[1].cross(Vector3.UP) * (-f.team * side * width)
+	var width = plan.edge if edge else plan.track
+	return contact[0] + contact[1].cross(Vector3.UP) * (side * width)
 
 
 static func stride(f, mesh, film, distance, clearance):
@@ -326,17 +343,24 @@ static func stride(f, mesh, film, distance, clearance):
 		var end = n if i+2>n else i+2.-STANCE
 		var t = clampf((q-start)/maxf(.01,end-start),0.,1.)
 		var lift = sin(PI*t)
-		var pos = footprint(f,plan,first,side).lerp(footprint(f,plan,last,side),smoothstep(0.,1.,t))
+		var pos = footprint(plan,first,side).lerp(footprint(plan,last,side),smoothstep(0.,1.,t))
 		var dir = plan.route[first][1].slerp(plan.route[last][1],smoothstep(0.,1.,t))
 		# A straight chord between two landings can cross the standing leg
 		# on an inside corner. Carry the lifted foot through its own hip.
-		var passing = film.body.position - level.x*(.78*side*f.FRAME[f.race][4])
+		var corner = plan.route[first][1].distance_to(plan.route[last][1])
+		var clearance_width = maxf(14., 47.-plan.passing)
+		var passing = film.body.position - level.x*side*(plan.passing + clearance_width*corner*lift*lift)
 		pos = pos.lerp(passing,pow(maxf(0.,lift),1.17))
-		dir = dir.slerp(level.z.normalized(),lift*lift)
+		# In a corner the two airborne toes can point across each other.
+		# Guide each one back to its lane without moving a planted sole.
+		var airborne = smoothstep(0.,.33,lift)
+		var inward = level.x.normalized()*side
+		pos -= inward*maxf(0.,(pos-passing).dot(inward))*airborne
+		dir = dir.slerp(level.z.normalized(),airborne)
 		var yaw = Vector3(level.z.x,0.,level.z.z).normalized().signed_angle_to(dir,Vector3.UP)
 		var roll = .24*lift*cos(PI*t)
 		var basis = base.basis.inverse()*Basis(Vector3.UP,yaw)*level*Basis(Vector3.RIGHT,roll)
-		var rise = minf(clearance,31.*plan.scale)
+		var rise = minf(clearance,(31. if f.study else 22.)*plan.scale)
 		pos += Vector3.UP * (rise*lift*lift + absf(roll)*plan.scale*32.)
 		var sole = Vector3(-side*f.stance_half_width(),0.,0.)
 		var target = Transform3D(basis,inv*(pos-film.body.position)-basis*sole)
@@ -451,20 +475,28 @@ static func attack(f, wind, cut, follow, aim, draw, after, reverse):
 	f.flow(3.1*wind+1.8*cut,.41*wind+.55*cut+.19*follow)
 
 
-# Keep the planted edge of both boots on the table as the pivot rolls.
-static func brace(f, mesh, load, cut, follow, after, ranged):
+# Plant in the body's current forward direction, including when the chest
+# twists during a thrust. The heel stays level as the pivot rolls.
+static func plant(f, frame, level, side, advance, height):
+	var sole = Vector3(-side*f.stance_half_width(),0,0)
+	var target = frame*sole + level.z.normalized()*advance
+	target.y = height
+	var basis = frame.basis.inverse()*level
+	var local = Transform3D(basis,frame.affine_inverse()*target-basis*sole)
+	f.pose("leg"+str(side),f.transform*local*f.transform.affine_inverse())
+
+
+static func brace(f, mesh, load, cut, follow, after, ranged, stride = 0.):
 	var xf = mesh.get_parent().transform * mesh.transform * f.transform
 	var level = Basis(Quaternion(xf.basis.y.normalized(),Vector3.UP)) * xf.basis
 	var step = (sin(PI*cut) if after<0. else sin(PI*smoothstep(.21,.95,after)))
+	var forward = stride*46.
+	if f.study:
+		forward = (20. if ranged else 41.)*cut - 11.*load
+	var advance = (forward+8.*follow)*level.z.length()
 	for side in [-1,1]:
-		var sole = Vector3(-side*f.stance_half_width(),0.,0.)
-		var forward = (20. if ranged else 41.)*cut - 11.*load
-		var push = Vector3(0,0,(forward+8.*follow)*side)
-		var landing = xf*(sole+push)
-		landing.y = (.035 if ranged else .059) * maxf(0.,step) if side < 0 else 0.
-		var basis = xf.basis.inverse()*level
-		var local = Transform3D(basis,xf.affine_inverse()*landing-basis*sole)
-		f.pose("leg"+str(side),f.transform*local*f.transform.affine_inverse())
+		var height = (.035 if ranged else .059)*maxf(0.,step) if side < 0 else 0.
+		plant(f,xf,level,side,advance*side,height)
 
 
 # Pure hand targets are shared by the visible pose and a skipped-frame
