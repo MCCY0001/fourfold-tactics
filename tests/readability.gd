@@ -151,7 +151,32 @@ func inspect_actor(k,side):
 		if armed:
 			expect(rig.joints.grip.visible and loaded.distance_to(rig.joints.grip.global_position)>.05,[k,"draw back"])
 			expect(rig.joints.grip.global_position.distance_to(f.muzzle)<.02,[k,"hand socket"])
+		if k in [94,96,125,134,146,153,155,157,158,160,163]:
+			expect(joints.palm1.position.distance_to(joints.grip.position)<.01,[k,side,"main palm"])
+			for prop in ["second","tool"]:
+				if joints.has(prop):
+					expect(joints["palm-1"].position.distance_to(joints[prop].position)<.01,[k,side,prop])
+			if k in [146,160,163]:
+				var handle = Vector3(-22,0,16) if k==146 else Vector3(0,83,0)
+				expect(joints["palm-1"].position.distance_to(joints.grip.transform*handle)<.01,[k,side,"support"])
+			if k in [134,146]:
+				var pin = Vector3(0,27,-31) if k==146 else Vector3(0,16,-32)
+				var landmark = Vector3(19,229,55) if k==146 else Vector3(6,202,69)
+				expect((joints.grip.transform*pin).distance_to(joints.skull.transform*landmark)<.1,[k,side,"face contact"])
+			if k==158:
+				expect(joints.lamp.position.distance_to(joints.palm1.position)<.01,[k,side,"lantern bail"])
+			if k==96:
+				expect(rig.rig_id==73 and joints.has("leg1") and joints.has("leg-1"),"two-legged courier")
+		if k in [82,97,161,165,167,168]:
+			var hinge = rig.dragon_socket(Vector3(0,-15,8))
+			expect((joints.skull.transform*hinge).distance_to(joints.jaw.transform*hinge)<.01,[k,side,"jaw hinge"])
+			expect(not joints.jaw.basis.is_equal_approx(joints.skull.basis),[k,side,"open jaw"])
+			if not shots.is_empty():
+				var mouth = rig.dragon_socket(Vector3(0,-34,72 if k==165 else 99))
+				expect(joints.skull.to_global(mouth).distance_to(f.muzzle)<.025,[k,side,"breath socket"])
 		if k == 135:
+			var rope = joints.loop.get_child(0)
+			expect(rope.mesh.get_blend_shape_count()==2 and rope.get_blend_shape_value(0)+rope.get_blend_shape_value(1)>.95,[k,side,"flexing loop"])
 			var knot = Vector3(-69,261,56)
 			expect((joints.grip.transform * knot).distance_to(joints.loop.transform * knot)<.01,[k,side,"rope knot"])
 		if k == 89:
@@ -191,6 +216,18 @@ func inspect_actor(k,side):
 		await capture(4,side)
 		advance(m.wait + .1)
 		expect(m.cues.is_empty() and m.films.is_empty(),[k,side,"recover"])
+		if k==135:
+			var rope = joints.loop.get_child(0)
+			expect(is_zero_approx(rope.get_blend_shape_value(0)+rope.get_blend_shape_value(1)),[k,side,"rope settled"])
+		if k in [155,157]:
+			expect(not f.reverse and body.get_meta("left_first",false),[k,side,"alternate next hand"])
+			var mirrored = f.duplicate()
+			mirrored.reverse = true
+			m.Motion.animate(m.model,mirrored,f.release)
+			var offhand = joints.second if k==155 else joints.tool
+			expect(joints["palm-1"].position.distance_to(offhand.position)<.01 and offhand.position.z>90.,[k,side,"left attack"])
+			m.Motion.animate(m.model,mirrored,f.len)
+			expect(joints.grip.transform.is_equal_approx(rig.rest) and offhand.transform.is_equal_approx(rig.free),[k,side,"paired recovery"])
 		if armed: expect(rig.joints.grip.visible,[k,"reloaded"])
 		if bolt>=0 and DisplayServer.get_name()!="headless": expect(mesh.multimesh.get_instance_transform(bolt).basis.x.length()>.1,"bolt reloaded")
 	if log_file:

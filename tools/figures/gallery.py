@@ -26,6 +26,9 @@ def validate(root, records):
             shots.add(f"hall{k[1]}.png")
             shots.update(f"{k}-{name}.png" for name in ("art", "front", "quarter", "side", "back"))
         elif k.isdigit() and int(k) <= 168:
+            if row['类型'].startswith('士兵'):
+                shots.update(f'{k}-{name}.png' for name in ('front','quarter','side','back','art'))
+                shots.update(f'{k}-action{j}.png' for j in range(9))
             for kind in ("art", "old", "new"):
                 path = root / "compare" / f"{k}-{kind}.png"
                 if not path.stat().st_size:
@@ -65,8 +68,12 @@ def build(root):
         row["views"] = [p.name for p in sorted((root / "after").glob(f"{key}-*.png"))
                         if "mini" not in p.name and (root / "before" / p.name).exists()]
     validate(root, records)
+    # A gallery keeps its card IDs even when the order of the plates changes.
+    featured = ["96", "158", "155", "157", "134", "146", "167", "168", "165", "82", "97", "161"]
+    records.sort(key=lambda r: featured.index(r["索引"]) if r["索引"] in featured
+                 else len(featured) + int(not r["复拍结论"].startswith("本轮复拍")))
     blob = json.dumps(records, ensure_ascii=False).replace("<", r"\u003c")
-    (root / "index.html").write_text(PAGE.replace("__ROWS__", blob), encoding="utf-8")
+    (root / "index.html").write_text(PAGE.replace("__ROWS__", blob).replace('__DETAIL__', '' if (root / 'detail.mp4').is_file() else 'hidden'), encoding="utf-8")
 
 
 PAGE = """<!doctype html><html lang="zh-CN"><meta charset="UTF-8">
@@ -90,8 +97,9 @@ figure{margin:0;text-align:center;font-size:13px;color:#b6c8dc}small{font-size:1
 @media(max-width:880px){.cards{grid-template-columns:1fr}body{padding:9px}.stats{grid-template-columns:repeat(2,1fr)}nav{position:static}button{padding:6px}}
 </style>
 <header><h1>方境战纪　<span style="color:#99dfea">角色工坊</span></h1>
-<aside>第二轮 · 八方盟约　 /　8 位英雄　79 个部队单位　33 座建筑　24 件武器　32 张法术　2 个生成对象　288 件装扮</aside>
-<p>卡面、修改前、修改后从左至右排列。点击图片打开原尺寸。初审分级描述返修前的可见差距，九项记录描述复拍结果。单件保留不代表所有组合已验收。</p>
+<aside>兵种复核 · 八方盟约　 /　8 位英雄　79 个部队单位　33 座建筑　24 件武器　32 张法术　2 个生成对象　288 件装扮</aside>
+<p>每组从左至右为卡面、修改前、修改后。点图看大图，点卡片底部看四面、动作和对应实战。未改动项保留历史审查记录。</p>
+<p __DETAIL__><a href="detail.mp4">32 个兵种 · 常速近景同步对照</a>　每位 3 秒，先看正面再看侧面。左为修改前，右为修改后。游戏音效见下方实战录像。</p>
 <details><summary>检查范围、色标与证据说明</summary>
 <p>A 保留　 B 局部瑕疵　 C 结构缺陷　 D 缺失或身份偏差。原画检查以能在棋盘识别的主特征为准。工程项指生产件加载和契约测试。单帧无法证明动作连续性、音画同步或设备性能。</p>
 <p>角色的多视角与动作按实拍文件列出。法术展示预览实体，触发条件和存续时间以游戏规则为准。装扮先看独立件，再检查同一组混穿。两段录像均为游戏固定步长 30 fps 录制，保留动作声。部队片每项 2 秒，按士兵、建筑、幻魂顺序。</p>
@@ -120,9 +128,15 @@ function button(text,fn){
 function pair(file){el('show').innerHTML=phases.map((p,i)=>image(p+'/'+file,caption[i])).join('')}
 function openView(name,files,at){
  el('heading').textContent=name;el('views').replaceChildren();
- for(let file of files)el('views').append(button(file.replace('.png',''),()=>pair(file)));
+ const angles={art:'卡面',front:'正面',quarter:'斜侧',side:'侧面',back:'背面'};
+ const steps=['起手','准备','抬手','蓄力','发力','接近','释放前','释放后','跟随'];
+ for(let file of files){
+  let s=file.replace('.png','').split('-').pop();
+  let label=angles[s]||(s.startsWith('action')?steps[Number(s.slice(6))]:file.replace('.png',''));
+  el('views').append(button(label,()=>pair(file)))
+ }
  if(at!=null)el('views').append(button('常速实战',()=>{
-  el('show').innerHTML=phases.map((p,i)=>'<figure><video controls preload="metadata" src="'+p+'/field.mp4#t='+at+','+(at+2.3)+'"></video>'+caption[i]+'</figure>').join('')
+  el('show').innerHTML=phases.map((p,i)=>'<figure><video controls preload="metadata" src="'+p+'/field.mp4#t='+at+','+(at+2)+'"></video>'+caption[i]+'</figure>').join('')
  }));
  pair(files[0]);el('modal').showModal()
 }
@@ -135,11 +149,12 @@ for(let i of [0,1,2,5])el('boards').append(button('H'+i+' 全家福',()=>openVie
 let kind='';
 function render(){
  let q=el('query').value.trim().toLowerCase(),rank=el('rank').value;
- const accepted=rows.filter(r=>(!kind||r.类型.startsWith(kind))&&(!rank||r.初审==rank)&&(!el('pending').checked||r.仍见差距!='—')&&
+ const accepted=rows.filter(r=>(!kind||r.类型.startsWith(kind)||(kind==='本轮复拍'&&r.复拍结论.startsWith(kind))||(kind==='原清单'&&r.复拍结论.endsWith(kind)))&&(!rank||r.初审==rank)&&(!el('pending').checked||r.仍见差距!='—')&&
  (!q||(/^\\d+$/.test(q)?r.索引===q:[r.索引,r.类型,r.名称,r.问题位置与处理,r.仍见差距].join(' ').toLowerCase().includes(q))));
  el('count').textContent=accepted.length+' 项';el('list').replaceChildren();
  for(let r of accepted){
-  let k=r.索引,title=k+'　'+r.名称,files=r.views||[],pics='',cols=3;
+  let k=r.索引,title=k+'　'+r.名称,files=[...(r.views||[])],pics='',cols=3;
+  if(r.类型.startsWith('士兵'))files=['quarter','front','side','back',...Array.from({length:9},(_,i)=>'action'+i)].map(s=>k+'-'+s+'.png');
   if(r.mix){
    let [h,s,j]=k.split(':');pics=tile(h,s,j,0)+tile(h,s,j,1);cols=2;files=[r.mix,h+'-items.png','hall'+h[1]+'.png']
   }else if(k.startsWith('H')){
@@ -157,7 +172,7 @@ function render(){
   el('list').append(node)
  }
 }
-for(let type of ['','英雄','士兵','建筑','武器','法术','召唤物','装扮']){
+for(let type of ['','本轮复拍','原清单','英雄','士兵','建筑','武器','法术','召唤物','装扮']){
  let b=button(type||'全部',()=>{kind=type;document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x===b));render()});
  if(!type)b.className='active';el('nav').append(b)
 }

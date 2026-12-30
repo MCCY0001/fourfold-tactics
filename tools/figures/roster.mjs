@@ -1,5 +1,6 @@
 // +Z faces forward, +X is the wielder's left. Each socket is authored separately.
 // All joints use Leon sculpt units. The root node converts them to board scale.
+import {drake} from './drakes.mjs'
 import fs from 'node:fs'
 import {expansion} from './expansion.mjs'
 import {infantry,gloves,lion} from './field.mjs'
@@ -1034,8 +1035,16 @@ function weapon(k){
  }else if(k===39){
   haft(-133,116,'26365a/l',9)
   lathe([[57,10],[70,15],[89,13],[101,25],[113,21],[127,13]],[gold,'355688/a',gold,bronze,silver],8)
-  for(const s of [-1,0,1]){
-   const tip=s?182:218
+  // The long hooked cutting edge follows the card, the two short spurs
+  // keep the forked silhouette seen on Frostwing's portrait.
+  const blade=[[-7,116,8],[-34,133,20],[-63,134,24],[-93,118,19],[-121,86,11],[-135,52,.1]]
+  loft(blade.map(([x,h,w],j)=>{
+   const dx=w*j/5,dy=w*(1-j/6)
+   return [[x-dx,h+dy,0],[x,h,w*.42],[x+dx,h-dy,0],[x,h,-w*.42]]
+  }),(j,i)=>['d8ffff/c','4099d7/c','3478ad/a','b7eeff/c'][i])
+  for(let j=0;j<3;j++)spike([-46-23*j,112-j*5,0],[-43-25*j,89-j*9,0],4,'8cdaff/c')
+  for(const s of [0,1]){
+   const tip=s?155:218
    const section=[[0,87,9],[s*29,110,13],[s*41,130,9],[s*45,149,15],[s*47,tip,.12]]
    loft(section.map(([x,y,w])=>[[x-w,y,0],[x,y,w*.62],[x+w,y,0],[x,y,-w*.62]]),
     (j,i)=>['c4faff/c','358eee/c','79cfff/c','e3faff/a'][i])
@@ -1236,6 +1245,7 @@ function fittings(k){
 }
 
 function special(k,design=k){
+ if(k===82)return drake(design,{sphere,spike,leaf,scale,tint})
  if(study&&k===32)return catapult()
  part('body.torso')
  if(k===32){
@@ -1380,11 +1390,6 @@ function special(k,design=k){
    plaque([[-59,40],[60,38],[57,-21],[0,-47],[-52,-23]],7,7,'174a9c',2)
    lion([0,1,9],1.63)
   },s*90)
-  if(k===82)for(let j=0;j<7;j++){
-   const z=45-j*22
-   spike([0,165,z],[0,208-j*4,z-28],15,'b5ebff/m')
-   for(const s of ss)leaf([s*33,156,z],[s*59,108,z-8],20,'6496cd/m',X)
-  }
   for(let s of ss)for(let i of ss){
    part('body.hoof'+i+'_'+s)
    let a=[-s*31,107,i*63],b=[-s*39,60,i*68-13],p=[-s*39,21,i*74+2]
@@ -1419,27 +1424,15 @@ function special(k,design=k){
    sphere([s*30,221,148],5,5,5,bird?gold:ice)
    if(!horse){leaf([s*21,218,154],[s*41,229,143],5,bird?gold:ice);sphere([s*28,221,154],1.7,4,1.7,dark)}
    if(horse)spike([s*25,242,102],[s*36,281,72],15,c)
-   if(k===82){
-    for(let i=0;i<3;i++)spike([s*(21+i*5),234-i*9,105],[s*(41+i*14),279-i*14,25],16,'bfe8ff/m')
-    pipe([[s*12,224,150],[s*23,239,146],[s*36,258,107]],[3,12,1],'bce5ff/m')
-    pipe([[s*11,211,158],[s*27,216,154],[s*39,223,135]],[1,4,.2],'4dffff/e')
-   }
    if(!horse)for(let j=0;j<4;j++)feather([s*32,212-j*12,97],[s*60,221-j*11,37],15,bird?ivory:frost)
   }
   if(bird)pipe([[0,201,130],[0,197,163],[0,183,185],[0,168,185]],[23,19,11,1],gold)
   else if(horse)lathe([[162,19,28,0,144],[169,33,42,0,147],[179,38,47,0,146],[196,36,46,0,143],[211,29,37,0,133]],[hide,'e5bfaa','f5dccc',c],14)
-  else slab([[163,27,35,12,0,139],[177,38,48,11,0,143],[196,38,46,9,0,144],[205,28,38,8,0,133]],[horse?hide:silver,c,c])
   if(!horse){
    for(let s of ss){
     pipe([[s*11,227,146],[s*27,232,151],[s*42,243,119]],[5,9,5],bird?'ce802a':'1562ac')
-    if(!bird){
-     pipe([[0,177,191],[s*25,177,186],[s*38,178,161],[s*34,180,133]],[7,7,5,.3],'162339/i')
-     for(let i=0;i<5;i++)spike([s*35,182,138+10*i],[s*36,169,140+10*i],5,ivory)
-     for(let i=0;i<3;i++)spike([s*(4+9*i),182,189-i],[s*(4+9*i),169,189-i],4,pearl)
-    }
     for(let j=0;j<4;j++)feather([s*14,192-j*12,104],[s*46,163-j*12,88],19,bird?'fff0d8':'449efe')
    }
-   if(!bird)for(let j=0;j<6;j++)spike([0,248-j*16,89-j*9],[0,269-j*16,49-j*9],14,ice)
   }else{
    for(let s of ss){
     pipe([[s*29,238,115],[s*43,217,122],[s*36,180,174]],[5,4,6],hide)
@@ -1496,23 +1489,6 @@ function special(k,design=k){
    spike([-63,261,171],[-63,287,236],15,silver)
   }else for(let s of ss){
    part('body.wing'+(-s))
-   if(!bird){
-    const spread=design===97?17:design===167?-29:design===168?-12:0
-    const lift=design===97?-32:design===167?36:design===168?19:0
-    const shoulder=[s*38,152,27],elbow=[s*(115+spread*.6),240+lift*.65,8]
-    const edge=[[41,132,-73],[77,113,-117],[113,128,-144],[146,153,-130],[181,193,-106],[199,292,-58]].map(([x,y,z],i)=>[(x+spread*i/5)*s,y+lift*i/5,z])
-    const tip=edge[5]
-    for(let i=0;i<5;i++){
-     const a=edge[i],b=edge[i+1],v=add(mix(a,b,.5),[-s*3,21,-2])
-     const root=i===0?shoulder:elbow
-     loft([[root,elbow,elbow],[a,v,b]],i%2?'4075a6/m':'5589ba/m',false,false)
-     pipe([elbow,a],[6,1],'9bcff3/m')
-     pipe([a,v,b],[3,2,3],'b2dcf6/m')
-    }
-    pipe([shoulder,elbow,tip],[21,13,1],'bfdffe/m')
-    spike(elbow,add(elbow,[s*5,31,-2]),10,silver)
-    continue
-   }
    for(let j=0;j<8;j++){
     let a=[s*42,152,36-11*j],b=[s*(152-j*6),267-j*18,-43-j*14]
     feather(a,b,21,bird?(j%2?ivory:'e8b787'):(j%2?ice:'418efb'),Y)
@@ -1562,6 +1538,10 @@ function windShape(id,r,k){
  const ramp=(d,l=0,h=1)=>min(1,max(0,(d-l)/(h-l)))
  const shift=(p,w,x,y,z)=>w>0?add(p,[x*w,y*w,z*w]):p
  const joint=id.split('.')[1]
+ if(k===6&&joint==='loop')return (p,s)=>{
+  const t=ramp(p[2],57,175)
+  return shift(p,sin(PI*t),14*s,31*s,8)
+ }
  if(k===31&&joint==='grip')return (p,s)=>shift(p,ramp(p[0],8,162),-4,8*s,-14+17*s)
  if(k===76&&id==='body.skull')return (p,s)=>shift(p,ramp(-p[2],50,156),18*s,14+11*s,-4)
  if(joint==='tail'){

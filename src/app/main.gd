@@ -2390,7 +2390,7 @@ func prepare_strike(e, unit, rate):
 			"travel": clampf(distance - (1.39 if w == 17 else 1.27), .09 if k == 12 else .32, 1.14)
 		}
 	)
-	if style == "twin" and unit.k == 12 and unit.race in Model.Sculpt.Character.HEROES:
+	if unit.k in [155,157] or (style == "twin" and unit.k == 12 and unit.race in Model.Sculpt.Character.HEROES):
 		swing.reverse = b.get_meta("left_first", false)
 		b.set_meta("left_first",not swing.reverse)
 	if animals and not ranged:
@@ -2409,7 +2409,7 @@ func prepare_strike(e, unit, rate):
 		var start_pt = (
 			point(e.a) + Vector3.UP * (1.13 if siege else (.93 if k in DB.BUILDINGS else .62)) + dir * .29
 		)
-		if style in ["bow", "crossbow", "throw", "falcon", "gun"] or w == 40:
+		if style in ["bow", "crossbow", "throw", "falcon", "gun"] or w == 40 or (figure != null and figure.joints.has("jaw")):
 			# Sample the actual nock or focus even when a fast frame skips it.
 			start_pt = Motion.animate(model, swing, swing.release)
 			if style=="bow":

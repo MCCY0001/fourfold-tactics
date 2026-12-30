@@ -73,6 +73,31 @@ func field_reel():
 	quit(1 if errors else 0)
 
 
+# Two matched film takes in real seconds. The command reel above remains the
+# source for combat, sound and impact. This silent plate isolates the joints.
+func detail_reel(label):
+	var title = Label.new()
+	title.add_theme_font_size_override("font_size",26)
+	title.position = Vector2(440,36)
+	root.add_child(title)
+	var cards = [96,158,155,157,134,146,160,153,73,76,163,135,137,138,140,143,47,107,109,115,120,133,94,98,125,149,82,97,161,165,167,168]
+	for k in cards:
+		title.text = "%s     %03d    %s" % [label,k,Cards.CARDS[k].n]
+		for yaw in [.22,1.04]:
+			select(str(k),2)
+			var wide = k in [82,97,135,138,143,161,163,165,167,168]
+			frame(yaw,3.12 if wide else 2.39,Vector3(.16,.66,0))
+			require(room.film.len<=41./30.,[k,room.film.len])
+			for j in 45:
+				room.at = clampf((j-3)/30./room.film.len,0.,1.)
+				room.sample()
+				await process_frame
+	room.free()
+	title.free()
+	print("DETAIL_REEL ",cards.size()," ERRORS ",errors)
+	quit(1 if errors else 0)
+
+
 func run():
 	if "reel" in OS.get_cmdline_user_args():
 		await field_reel()
@@ -82,6 +107,16 @@ func run():
 	root.add_child(room)
 	room.set_process(false)
 	room.panel.hide()
+	if "detail_reel" in OS.get_cmdline_user_args():
+		await detail_reel(OS.get_cmdline_user_args()[-1])
+		return
+	if "army" in OS.get_cmdline_user_args():
+		for id in Cards.ARMY:
+			await study_troop(str(id),790)
+		room.free()
+		print("ARMY_STUDY ",saves," ERRORS ",errors)
+		quit(1 if errors else 0)
+		return
 	for r in 8:
 		await wardrobe(r)
 		select("H%d"%r)
@@ -93,18 +128,28 @@ func run():
 			frame(-2.57,1.87)
 			await still("H%d-fit%d"%[r,n],1080)
 	for key in ["5","6","7","50","55","58","82","114","135","148","H3","H4","H6","H7","H2"]:
-		select(key)
-		if not key.begins_with("H"):
-			source(key)
-			for view in [["front",0.],["quarter",.61],["side",PI/2],["back",PI]]:
-				frame(view[1],2.,Vector3(0,.64,0))
-				await still(key+"-"+view[0],1100)
-		select(key,2)
-		for j in [0,1,2,3,4,5,6,7,8]:
-			room.at = room.film.release/room.film.len * [0.,.18,.25,.32,.48,.72,.999,1.055,1.25][j]
-			room.sample()
-			frame(-.65 if key in ["H2","148","55","58","5","114"] else .48,2.12,Vector3(.15,.69,0))
-			await still(key+"-action"+str(j),1320)
+		await study_troop(key,1320)
+	await generated_and_hall()
+
+
+func study_troop(key, pixels):
+	select(key)
+	if not key.begins_with("H"):
+		source(key)
+		for view in [["front",0.],["quarter",.61],["side",PI/2],["back",PI]]:
+			frame(view[1],2.,Vector3(0,.64,0))
+			await still(key+"-"+view[0],mini(1100,pixels))
+	select(key,2)
+	for j in [0,1,2,3,4,5,6,7,8]:
+		room.at = room.film.release/room.film.len * [0.,.18,.25,.32,.48,.72,.999,1.055,1.25][j]
+		room.sample()
+		# Leave room for the lunge, pole tips and the downstroke of both wings.
+		var reach = 3.14 if "army" in OS.get_cmdline_user_args() else 2.12
+		frame(-.65 if key in ["H2","148","55","58","5","114"] else .48,reach,Vector3(.15,.69,0))
+		await still(key+"-action"+str(j),pixels)
+
+
+func generated_and_hall():
 	room.actor = 8+Cards.ARMY.size()
 	room.mode = 0
 	room.rebuild()

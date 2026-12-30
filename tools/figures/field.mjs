@@ -144,6 +144,10 @@ export function infantry(k,r,tools){
     pipe([[s*7,7,62],[s*17,13,57],[s*26,14,55],[s*42,21,44]],[.5,4,3,.2],red)
     for(let j=0;j<2;j++)pipe([[s*15,-16-j*6,75-j*2],[s*25,-13-j*6,67],[s*39,-5-j*6,51]],[.1,3,.3],red)
    }
+   for(const s of ss){
+    for(let i=0;i<3;i++)pipe([[s*17,39,-6],[s*32,55,-53],[s*(57+6*i),44-i*7,-87],[s*(72+6*i),19-i*10,-135]],[5,10,8,.3],i===1?'ffefea/h':'ccbbcd/h')
+    pipe([[s*34,33,41],[s*48,7,30],[s*56,-21,21],[s*49,-58,27]],[5,8,6,.1],'fff6f9/h')
+   }
    sphere([0,-25,75],6,3,3,'40202b')
    pipe([[0,31,48],[0,17,58],[0,9,61]],[1,4,1],red)
   }else if(k===73||tools.foxMuzzle){
@@ -151,12 +155,22 @@ export function infantry(k,r,tools){
    lathe([[-42,12,19,0,23],[-26,39,49,0,18],[-6,51,52,0,9],[23,48,44],[43,33,32],[52,9,8]],[bone,bone,rust,rust,rust],12)
    lathe([[-37,13,17,0,61],[-25,24,30,0,63],[-16,18,27,0,62],[1,9,12,0,56]],[bone,bone,rust],10)
    sphere([0,-21,91],8,6,6,black)
+   pipe([[0,-25,90],[0,-29,87],[0,-30,80]],1.4,black)
    for(const s of ss){
     loft([[[s*8,25,30],[s*49,16,11],[s*45,78,-9]],[[s*5,20,-18],[s*51,13,-31],[s*45,78,-15]]],rust)
     pipe([[s*43,76,-7],[s*39,64,2],[s*32,31,23]],[2,7,11],[black,bone],7)
     pipe([[s*6,-4,62],[s*18,1,58],[s*30,6,48],[s*46,13,33]],[1,6,5,.2],black)
-    sphere([s*20,1,62],5,4,3,'f7be4b/i')
-    sphere([s*20,1,64],1.6,4,1,black)
+    sphere([s*20,1,61],7.2,5.2,4,tools.foxMuzzle==='c6c3bc'?'64dbb9/i':'ffae32/i')
+    sphere([s*20,1,65],2.1,4,1,black)
+    sphere([s*20+2,3,66],1.4,1.4,1.2,'fff6dd/i',7)
+    pipe([[s*9,2,62],[s*23,7,56],[s*37,15,43]],[1,3.2,.2],black)
+    pipe([[s*8,-7,63],[s*24,-6,59],[s*38,2,45]],[.4,3,.2],bone)
+    pipe([[0,-27,86],[s*10,-30,83],[s*22,-25,71]],[.6,1.4,.2],black)
+    if(!tools.expanded){
+     pipe([[s*9,25,39],[s*31,40,29],[s*45,42,-16],[s*64,33,-48]],[8,14,8,.5],'e57626/h')
+     for(let j=0;j<3;j++)pipe([[s*26,8-j*6,44],[s*50,5-j*6,28],[s*(58+j*4),10-j*13,1]],[6,11,1],j?'ffddaf/h':rust)
+    }
+    for(let j=0;j<2;j++)pipe([[s*26,-14-j*5,59-j*2],[s*36,-9-j*5,49],[s*49,-2-j*6,33]],[.4,2.4,.3],tools.foxMuzzle==='ece0d2'?'5b7893':'9f3421')
     for(let j=0;j<4;j++)feather([s*21,-11+j*9,33],[s*62,-23+j*14,-20],15,j<2?bone:rust)
    }
   }else if(k===60){
@@ -170,18 +184,26 @@ export function infantry(k,r,tools){
    leaf([0,-42,55],[0,45,37],13,iron)
    pipe([[0,-41,57],[0,9,68],[0,42,40]],[1,4,.3],rim)
   }else if(k===47){
-   // Bare leather cap and brass goggles, with three weighted beard plaits.
+   // The foundry crown belongs to the riveter. The gunner wears the brass goggles.
    scale(1.06,1,1,()=>portrait(1,k))
    lathe([[10,55,51],[20,57,52],[38,47,49],[49,27,32],[52,11,14]],['442321',strap,'81452e',strap])
    for(const s of ss){
     for(let j=0;j<4;j++)feather([s*(23+j*6),23-j*8,10],[s*(52+j*5),-4-j*9,-39],15,j%2?'c65720':'913516')
     pipe([[0,-20,64],[s*21,-18,71],[s*34,-31,62],[s*48,-30,57]],[7,11,10,.3],'cb5016')
-    at([s*23,21,51],()=>{
+    if(!tools.expanded){
+     pipe([[0,11,59],[s*26,19,54],[s*46,23,27],[s*55,17,-11]],[6,9,10,6],gilt)
+     pipe([[s*36,20,34],[s*60,42,12],[s*64,67,-21],[s*53,81,-39]],[17,13,9,1],[iron,silver,bone])
+     for(let j=0;j<3;j++)pipe([[s*23,4,39],[s*51,-12,48],[s*49,-52-j*7,44-j*9],[s*36,-77-j*4,45]],[7,16,14,1],j%2?'d45613':'b34016')
+    }else at([s*23,21,51],()=>{
      rod([0,0,-9],[0,0,6],20,copper)
      ring([0,0,7],16,4,gilt)
      sphere([0,0,7],14,14,4,'d97c12/c')
      pipe([[-6,10,11],[-9,5,11],[-10,1,10]],[2,2,.1],sun)
     },s*22)
+   }
+   if(!tools.expanded){
+    spike([0,11,54],[0,51,49],12,gilt)
+    brooch([0,18,62],10,'f8651d',gilt)
    }
    sphere([0,-46,42],43,36,27,'a83a09')
    sphere([0,-16,58],13,8,12,'ec924d')
@@ -307,7 +329,7 @@ export function infantry(k,r,tools){
   }
   if(k===31||k===46)lion([0,low+18,57],.76)
  }
- if(k===76||k===73)for(let j=0;j<(k===76?2:1);j++){
+ if((k===76||k===73)&&!tools.expanded)for(let j=0;j<(k===76?2:1);j++){
   const start=[-w-4,83+j*8,-6]
   const end=[-w-16,58+j*4,-137]
   rod(start,end,6,black)

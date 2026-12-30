@@ -179,7 +179,7 @@ func run():
 			var label = key.get_slice(".", 1)
 			if label in ["fist", "open", "closed", "upper", "lower", "relaxed"]: continue
 			expect(f.joints.has(label) and f.joints[label].get_children().any(func(piece): return piece.mesh == meshes[key]), "source " + source + key)
-		if real_id in [90,96,149,151,152]:
+		if real_id in [90,149,151,152]:
 			expect(f.rig_id == 6 and not f.joints.has("grip") and f.joints.has("tail"),"four-footed creature")
 			for leg in ["hoof1_1","hoof-1_1","hoof1_-1","hoof-1_-1"]:
 				expect(f.joints.has(leg),"creature leg "+leg)
@@ -188,10 +188,10 @@ func run():
 			if real_id in [93, 145, 146, 150]:
 				expect(not f.joints.has("ammo") and not f.joints.has("string1") and f.weapon == real_id, "no inherited bow parts")
 				if real_id == 93: expect(f.joints.has("spares"), "spare javelins")
-			expect(f.joints.has("shield") == (real_id in [4,42,46,78,137,138,139,140,163]), "shield")
-			expect(f.joints.has("tool") == (real_id == 141 or (k in [47,84] and real_id != 107)), "tool, lantern or order scroll")
+			expect(f.joints.has("shield") == (real_id in [4,42,46,78,137,138,139,140]), "shield")
+			expect(f.joints.has("tool") == (real_id in [94,125,141,157] or (k in [47,84] and real_id != 107)), "tool, lantern or order scroll")
 			expect(f.joints.has("tail") == (k == 73), "fox tail")
-			expect(f.joints.has("second") == (k in [67, 76]), "paired weapons")
+			expect(f.joints.has("second") == (k in [67, 76] and real_id != 160), "paired weapons")
 			expect(f.joints.has("skiff") == (real_id in [87,120]), "ferryman")
 		for action in 3:
 			exercise(action)

@@ -75,14 +75,18 @@ godot --headless -s tools/figures/catalog.gd -- --check
 godot --headless -s tests/figure_study.gd -- --clearance
 ```
 
-使用 71058dd 和本轮工作树分别运行。把下文的目录替换成同一绝对路径根下的 before 与 after。两版必须共用此次的 sheet.gd、study.gd 和 inspection.gd 副本，确保同一画幅完整收进高塔和翼尖。inspection.gd 的路径以工程根目录为准，它继承工程内 study.gd 的公共取景方法。实战录像末尾使用当前战役的残局回归解法，两版战役数据和解法必须相符。每版还要用上文的 audit、plates、boards、lineup、seams、battle 命令，把 audit*.png 和录像放到对应的取证目录。
+第二轮原始审查起点为 71058dd，后续兵种复核从 1b7886c 开始。用选定的起点和工作树分别运行。把下文的目录替换成同一绝对路径根下的 before 与 after。两版必须共用此次的 sheet.gd、study.gd 和 inspection.gd 副本，确保同一画幅完整收进高塔和翼尖。inspection.gd 的路径以工程根目录为准，它继承工程内 study.gd 的公共取景方法。实战录像末尾使用当前战役的残局回归解法，两版战役数据和解法必须相符。每版还要用上文的 audit、plates、boards、lineup、seams、battle 命令，把 audit*.png 和录像放到对应的取证目录。
 
 ```powershell
 godot --resolution 1600x900 --fixed-fps 30 --audio-driver Dummy -s tools/figures/inspection.gd -- build/review/after
 godot --resolution 1600x900 --fixed-fps 30 --write-movie build/review/after/field.avi -s tools/figures/inspection.gd -- reel
 godot --resolution 1600x900 --fixed-fps 30 --audio-driver Dummy -s tests/readability.gd -- build/review/after
+godot --resolution 1600x900 --fixed-fps 30 --audio-driver Dummy -s tools/figures/inspection.gd -- build/review/after army
+godot --resolution 1600x900 --fixed-fps 30 --write-movie build/review/after/detail.avi -s tools/figures/inspection.gd -- detail_reel 修改后
 godot --resolution 1600x900 --disable-vsync -s tests/frame_probe.gd -- build/review/after/probe.json
 ```
+
+两版都先运行普通检查，再运行 `army`，以免部分编号的动作图被旧画幅覆盖。按卡号输出四向模型、九帧动作和卡面。动作时刻相对接触或释放分别为 0、18%、25%、32%、48%、72%、99.9%、105.5%、125%。最后一帧仅观察跟随，完整收势看录像。旧版近景片末尾的“修改后”换成“修改前”。近景按正式动作时长逐帧取样，双角度各 45 帧，静音，战斗声效另见 `field.mp4`。
 
 以下命令在两版都拍完后从新版工程根目录运行。FFmpeg 只做等速转码。Python 3 仅负责将人工审查记录和文件链接写入本地网页。打开 index.html 时保留同级 before、after、compare 三个子目录。
 
@@ -93,6 +97,7 @@ foreach ($phase in 'before','after') {
   }
 }
 godot --headless -s tools/figures/study.gd -- build/review/compare catalogue build/review/before build/review/after
+ffmpeg -i build/review/before/detail.avi -i build/review/after/detail.avi -filter_complex "[0:v]crop=800:900[a];[1:v]crop=800:900[b];[a][b]hstack" -an -c:v libx264 -crf 16 -pix_fmt yuv420p build/review/detail.mp4
 python tools/figures/gallery.py build/review
 ```
 
@@ -100,7 +105,8 @@ python tools/figures/gallery.py build/review
 
 - `tools/leon_preview/sculpt.mjs` 提供几何基元、狮心剑、部分人族护甲以及环境遮蔽计算。旧的独立莱昂样机保留初稿，仅供对照。
 - `tools/figures/roster.mjs` 负责八族造型、六部位各六件装扮、兵种与武器。局部坐标为 +Y 朝上、+Z 朝前。双手武器共用一根轴，握持点为武器局部原点，柄沿 Y 轴。
-- `tools/figures/field.mjs` 负责 18 个步兵角色的服装、头部和专属道具。骑士、狮鹫、赤铜机甲、蝠群、霜暴巨龙和额外召唤的幻魂由 `roster.mjs` 的 `special` 生成。盾兵和投石车的样板细节由 `atelier.mjs` 生成。卡面优先使用 `Cards.TALE_ART`，其余以 `Cards.FOLIO` 中的实际位置为准，`sheet.gd -- compare` 会按图鉴顺序每页输出八组原画与战场模型对照图。
+- `tools/figures/field.mjs` 负责 18 个步兵角色的服装、头部和专属道具。骑士、狮鹫、赤铜机甲、蝠群和额外召唤的幻魂由 `roster.mjs` 的 `special` 生成。盾兵和投石车的样板细节由 `atelier.mjs` 生成。卡面优先使用 `Cards.TALE_ART`，其余以 `Cards.FOLIO` 中的实际位置为准，`sheet.gd -- compare` 会按图鉴顺序每页输出八组原画与战场模型对照图。
+- `foxes.mjs` 配合 `expansion.mjs` 装配信使、灯使、镰钩、爪套和竹管。`troop_motion.gd` 定义持握、双手支撑、步行与攻击。`drakes.mjs` 生成六种龙形，调整颈根或吻部时同步修改 `sculpt.gd` 的 `DRAGONS` 和 `dragon_socket`，再用 `tests/readability.gd` 检查双侧发射与下颌铰点。
 - `roster.mjs` 的 `windShape` 生成布料、辫梢、兽尾和其他可动部件的两端形态。运行时 `sculpt.gd` 的 `flow` 按步幅混合，`run_grip` 根据武器调整手腕姿势。修改专属武器时同步检查 `TROOPS`、`bind_pose` 和 `weapon_motion.gd` 的攻击动作。
 - `catalog.gd -- --check` 同时遍历棋子近景和棋盘两档网格，检查每个三角面的三个材质编号相同、遮蔽量落在 0 到 1 之间。入场光球使用独立着色器。面部检查要在开启多重采样时放大看脸颊、眉心与下巴。
 - 换材质时在分界处拆开顶点。`sculpt.gdshader` 在顶点阶段从 `UV2.y` 拆出材质编号。三个相同编号插值后，片元用 `floor(material_id + 0.5)` 还原。若直接从插值后的遮蔽通道取整，面部边缘可能出现异色。Android 模拟器的密集场景中，`flat` 插值限定符有明显的帧时间开销。改动这段时要在同一批棋子上交替测试，并核对脸颊、金属镶边和阵营颜色。

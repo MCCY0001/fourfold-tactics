@@ -74,6 +74,8 @@ static func seconds_per_tile(mesh):
 		return PHANTOM_SECONDS
 	if mesh.has_meta("race"):
 		return HERO_SECONDS[mesh.get_meta("race")]
+	if mesh.get_meta("card_id",-1)==96:
+		return ARMY_SECONDS[6] # Original courier cadence with a biped gait.
 	var k = mesh.get_meta("kind")
 	return ARMY_SECONDS[k] + (.11 if k in FOOT_GAITS and k != 87 else 0.)
 
@@ -228,8 +230,8 @@ static func sample(artist, film, u):
 		pivot.rotation.z = seg.dir.x * weight * (.15 * cos(PI * u) - .065 * pulse)
 	elif kind == 6:
 		var animal = mesh.get_meta("card_id",kind)
-		var cadence = {90:1.85,96:1.44,149:1.61,151:1.26,152:.92}.get(animal,1.)
-		var spring = {90:.048,96:.078,149:.115,151:.042,152:.065}.get(animal,.106)
+		var cadence = {90:1.85,149:1.61,151:1.26,152:.92}.get(animal,1.)
+		var spring = {90:.048,149:.115,151:.042,152:.065}.get(animal,.106)
 		var gallop = stride * TAU * signf(seg.length) * cadence
 		lift = spring * weight * pow(.5 - .5 * cos(gallop), 1.4)
 		for i in SIDES:

@@ -218,7 +218,7 @@ func trap():
 
 
 func tower():
-	# Four buttresses and staggered masonry, with open firing platform.
+	# Roof above the swivel envelope. Leave the muzzle and footprint fixed.
 	block(0, .066, 0, .819, .111, .815, "585363", 0, 0, -.11)
 	block(0, .389, 0, .606, .574, .605, "665868", 0, 0, -.08)
 	for s in SIDES:
@@ -285,6 +285,21 @@ func tower():
 	block(0, .762, 0, .753, .065, .748, "6d4631")
 	ring(.191, .842, .114, .109, 10, [IRON, "786a60"], .8)
 	ring(.197, .899, .092, .026, 10, [BRASS], .85)
+	# Corner posts sit outside the turning crossbow.
+	for s in SIDES:
+		for t in SIDES:
+			block(.327*s,1.103,.327*t,.067,.484,.067,OAK)
+			block(.327*s,1.293,.327*t,.108,.078,.108,PINE)
+			block(.244*s,1.245,.328*t,.042,.206,.051,BARK,-.91*s)
+			block(.329*s,.39,.33*t,.064,.514,.071,OAK)
+		block(0,1.326,s*.318,.803,.06,.093,BARK)
+		block(s*.318,1.326,0,.093,.06,.803,OAK)
+		block(0,.49,s*.39,.178,.391,.025,flag)
+		metal(0,.46,s*.409,.085,.085,.016,PALE,.785)
+	for j in 5:
+		var span = .884-.152*j
+		block(0,1.377+.061*j,0,span,.076,span,"764633" if j%2==0 else BARK,0,0,-.15)
+	metal(0,1.702,0,.074,.107,.074,BRASS)
 	var swivel = mark()
 	block(0, .933, 0, .287, .129, .282, BARK)
 	for s in SIDES:

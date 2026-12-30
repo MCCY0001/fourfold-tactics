@@ -1,5 +1,7 @@
 // Expansion troops use the original bevel, pigment and ambient-occlusion bake.
 // Limbs, head and hand props belong to their actual animation sockets.
+import {foxKit} from './foxes.mjs'
+import {lion} from './field.mjs'
 import {portrait} from './portrait.mjs'
 import {O,X,Z,add,at,pipe,lathe,loft,plaque,block,rod,pieces} from '../leon_preview/sculpt.mjs'
 const {sin,cos,PI}=Math,ss=[-1,1]
@@ -47,10 +49,15 @@ export function expansion({pack,variants,rack,actor,special,weapon,role,part,
   })
  }
  function horn(){
-  pipe([[0,-25,0],[0,13,0],[14,48,0],[48,68,0],[86,74,0]],[5,10,16,24,35],ivory,12)
-  rod([74,72,0],[91,75,0],37,gold,12)
-  rod([91,75,0],[94,76,0],29,hide,12)
-  ring([0,-13,0],10,3,bronze)
+  // Mouth at (0,16,-32), leather-wrapped narrow bore along the palm axis.
+  rod([0,-14,0],[0,16,0],8,hide)
+  pipe([[0,10,0],[0,16,-9],[0,16,-30]],[8,6,4],ivory)
+  rod([0,16,-28],[0,16,-32],6,gold)
+  pipe([[0,-11,0],[0,-28,19],[0,-32,49],[0,-21,88],[0,-4,118]],[8,13,19,26,36],ivory,14)
+  rod([0,-6,114],[0,-2,122],37,gold,14)
+  rod([0,-2,122],[0,0,125],29,'532a1c',14)
+  for(const z of [43,58])rod([0,-31,z],[0,-30,z+5],z*.25+10,hide,12)
+  for(const s of ss)spike([s*11,-43,58],[s*14,-70,62],6,ivory)
  }
  function rider(k){
   const orc=k===135,skin=orc?'8ba819':'f8be7d',suit=orc?hide:green
@@ -144,16 +151,49 @@ export function expansion({pack,variants,rack,actor,special,weapon,role,part,
   },0,orc?23:0,orc?36:0)
  }
  // Keep the four foot sockets, but author each spine, skull, muzzle and tail separately.
+ function lightWolf(){
+  // Open ribbons leave negative space through the ribs and tail.
+  const rim='d9fff6/e',glow='5cebd5/c',shade='298da0/c'
+  part('body.torso')
+  for(const s of ss){
+   for(let j=0;j<4;j++){
+    const x=(12+7*j)*s
+    pipe([[x,136,102],[x*1.3,114,63],[x,72+j*12,19],[x*.87,78+j*10,-48],[x*.6,111-j*4,-91],[x*1.6,114-j*6,-139]],[2,12,7,7,4,.1],[glow,j%2?shade:rim,glow,j%2?glow:rim,glow],8,Z,.53)
+   }
+   for(const i of ss){
+    part('body.hoof'+i+'_'+s)
+    const x=s*24,z=i*65
+    pipe([[x,102,z],[x,66,z-i*17],[x,39,z-22],[x,12,z+4],[x,9,z+23]],[12,11,7,9,2],[glow,shade,glow,rim])
+    pipe([[x,90,z-12],[x,54,z-28],[x,11,z-13]],[6,3,.1],rim)
+   }
+   part('body.torso')
+  }
+  part('body.tail')
+  for(let j=-2;j<=2;j++)pipe([[0,96,-70],[j*11,123,-110],[j*14,103+j*11,-153],[j*21,51+j*9,-182],[j*19,71,-221]],[5,8,6,4,.1],j%2?rim:glow,7)
+  part('body.skull')
+  pipe([[0,106,64],[0,147,92],[0,143,126],[0,126,159],[0,127,181]],[26,39,32,17,7],[shade,glow,glow,rim])
+  for(const s of ss){
+   spike([s*20,159,107],[s*44,201,83],15,glow)
+   spike([s*24,165,118],[s*41,193,95],10,rim)
+   sphere([s*19,146,143],9,6,7,'12405c/i')
+   sphere([s*20,147,148],5,3,4,rim)
+   pipe([[s*9,122,158],[s*6,119,171],[0,124,181]],[8,6,4],glow)
+   sphere([0,128,180],8,5,6,'164660/i')
+   pipe([[s*8,146,148],[s*27,153,134],[s*30,155,118]],[1,5,1],rim)
+   for(let j=0;j<4;j++)feather([s*17,154-8*j,102],[s*(49+j*4),166-j*23,25],17,j%2?glow:rim)
+  }
+ }
  function wild(k){
-  const fox=k===96, cub=k===149, lynx=k===151, king=k===152, mink=k===90
-  const coat=({90:'f0f4f9',96:'d46524',149:'62d7bd/c',151:'c48149',152:'333344'})[k]
+  if(k===149)return lightWolf()
+  const lynx=k===151, king=k===152, mink=k===90
+  const coat=({90:'f0f4f9',151:'c48149',152:'333344'})[k]
   const tip=mink?'393143':king?'8c849d':ivory
-  const h=mink?59:lynx?95:cub?87:fox?104:125
-  const y=h+(mink?19:lynx?23:cub?38:fox?42:64)
-  const w=mink?29:cub?43:fox?40:lynx?50:61
+  const h=mink?59:lynx?95:125
+  const y=h+(mink?19:lynx?23:64)
+  const w=mink?29:lynx?50:61
   const z=mink?129:lynx?123:109
   part('body.torso')
-  // Slender ermine, low stalking cat, narrow courier, deep-chested pack leader.
+  // Slender ermine, low stalking cat, deep-chested pack leader.
   pipe([[0,h,-83],[0,h+6,-46],[0,h,0],[0,h+4,54],[0,y-12,z-16]],
    [w*.62,w*.9,w*(lynx?.78:.67),w*.99,w*.64],coat,12)
   sphere([0,h-w*.34,49],w*.77,w*.74,47,king?'625971':ivory)
@@ -162,17 +202,14 @@ export function expansion({pack,variants,rack,actor,special,weapon,role,part,
    const x=-s*(w*.64),l=i*71,foot=[x,13,l+(lynx?11*s:0)]
    const knee=[x,h*.6,l+(i===1?-13:18)], heel=[x,29,l+(i===1?-7:-19)]
    sphere([x,h*.87,l],w*.41,h*.38,w*.55,coat)
-   pipe([[x,h*.9,l],knee,heel,foot],[w*.4,w*.34,w*.19,w*.21],[coat,coat,fox?iron:coat])
-   sphere(foot,w*.39,13,lynx?30:23,fox?iron:tip)
+   pipe([[x,h*.9,l],knee,heel,foot],[w*.4,w*.34,w*.19,w*.21],[coat,coat,coat])
+   sphere(foot,w*.39,13,lynx?30:23,tip)
    if(lynx)for(let j=-1;j<=1;j++)sphere(add(foot,[j*9,-3,17]),6,8,11,ivory)
   }
   part('body.tail')
   if(lynx){
    rod([0,h,-70],[8,h+15,-119],18,coat)
    sphere([9,h+17,-124],17,18,17,black)
-  }else if(fox){
-   pipe([[0,h,-60],[15,h-9,-114],[51,h+15,-147],[72,h+68,-157],[62,h+106,-143],[34,h+140,-130]],
-    [18,34,44,40,26,1],[coat,coat,coat,ivory,ivory])
   }else if(mink){
    pipe([[0,h,-70],[7,h,-118],[13,h+31,-165],[0,h+68,-192],[-22,h+72,-222]],[15,20,17,13,4],[coat,coat,coat,tip])
   }else{
@@ -180,15 +217,15 @@ export function expansion({pack,variants,rack,actor,special,weapon,role,part,
   }
   part('body.skull')
   sphere([0,y,z],w,w*.93,w,coat,12)
-  const nose=z+w+(lynx?10:cub?15:mink?20:fox?38:46)
+  const nose=z+w+(lynx?10:mink?20:46)
   pipe([[0,y-7,z+7],[0,y-14,z+w],[0,y-16,nose]],[w*.69,w*.43,lynx?15:12],king?'747382':ivory)
   sphere([0,y-9,nose],lynx?10:12,8,8,black)
   for(const s of ss){
    if(mink)sphere([s*23,y+18,z-4],12,12,9,'c3acaa')
    else{
-    const apex=[s*w*.96,y+w*(fox?1.89:1.34),z-19]
+    const apex=[s*w*.96,y+w*1.34,z-19]
     spike([s*w*.58,y+w*.46,z-6],apex,w*.43,lynx?black:coat)
-    spike([s*w*.59,y+w*.48,z+10],add(apex,[-s*4,-11,8]),w*.26,fox?iron:tip)
+    spike([s*w*.59,y+w*.48,z+10],add(apex,[-s*4,-11,8]),w*.26,tip)
     if(lynx)spike(apex,add(apex,[s*6,34,-9]),8,black)
    }
    const eye=[s*w*.54,y+w*.12,z+w*.8]
@@ -206,39 +243,26 @@ export function expansion({pack,variants,rack,actor,special,weapon,role,part,
     part('body.skull')
    }
   }
-  if(fox){
-   block([0,y-48,nose],94,57,7,'b32431',3)
-   for(const s of ss)rod([s*44,y-23,nose+5],[0,y-53,nose+5],2,'64182b')
-   brooch([0,y-51,nose+6],10,'dc3828',gold)
-   part('body.torso')
-   for(const s of ss){
-    pipe([[0,h+44,66],[s*27,h+41,39],[s*45,h+26,16],[s*54,h+21,-54]],[19,24,18,4],['b72332/t','d34329/t','961128/t'],8,Z,.52)
-    pipe([[0,h+39,29],[s*37,h+16,14],[s*42,h,-6],[s*39,h-26,-13]],[7,7,7,7],hide)
-    block([s*43,h,-31],27,57,69,hide,7)
-    block([s*55,h+10,-31],10,31,73,oak,4)
-    block([s*62,h,-31],6,19,14,gold,2)
-    rod([s*40,h+29,-73],[s*40,h+40,-2],10,ivory,8)
-    rod([s*40,h+33,-43],[s*40,h+35,-34],11,red,8)
-   }
-  }
   if(king){
    part('body.torso')
    for(const s of ss)for(let j=0;j<5;j++)feather([s*27,h+33,54],[s*(71-j*5),h+24-j*11,-61-j*12],22,j%2?'651928':red)
    brooch([0,h-7,97],24,fire,gold)
-  }
-  if(cub){
-   part('body.torso')
-   for(const s of ss)for(let j=0;j<2;j++){
-    const t=j*15
-    pipe([[s*28,h+22,55],[s*46,h+24-t,16],[s*43,h+32-t,-44],[s*31,h+17-t,-96],[s*24,h+40-t,-145]],[2,6,4,3,.2],j?'e5f764/c':'a6ffeb/e',7,Z,.55)
-   }
-   for(let j=0;j<5;j++)leaf([0,h+17,48-j*25],[j%2?36:-36,h+68-j*6,6-j*24],13,'d9f383/c')
   }
  }
  function spirit(k,y){
   // Only the ferryman and navigator have hulls. Accessories are bound to their moving joints.
   if(k!==120)drop('body.skiff')
   if(k===98){
+   drop('30.skirt','50.cape','10.torso','20.torso')
+   part('10.torso')
+   lathe([[76,21,25],[113,49,38],[148,64,46],[173,43,37]],['b49e72/t','e8d3a8/t','fff3cd/t'],14)
+   part('30.skirt')
+   for(let j=0;j<12;j++){
+    const a=j*PI/6,x=42*sin(a),z=38*cos(a)
+    pipe([[x,129,z],[x*1.3,92,z*1.3],[x*1.5,54,z-22],[x*1.65,12+8*(j%3),z-76]],[17,20,11,.1],j%2?'eed9aa/t':'fff3c2/c')
+   }
+   part('50.cape')
+   for(let j=-3;j<=3;j++)pipe([[j*12,160,-19],[j*22,127,-54],[j*26,92,-80],[j*36,69+4*j*j,-110]],[17,18,12,.3],'fff1c7/t')
    drop('body.tool');part('body.tool');ring([0,0,0],26,4,gold);sphere(O,14,14,14,'fff493/e')
    grip();rod([0,-31,0],[0,99,0],6,bronze)
    lamp([0,103,0],'fff179/e')
@@ -278,16 +302,16 @@ export function expansion({pack,variants,rack,actor,special,weapon,role,part,
   }else if(k===115){
    drop('body.skull','00.skull','body.grip')
    part('body.skull')
-   sphere([0,y,0],49,57,51,'aa929f')
-   pipe([[-26,y-18,39],[0,y-39,54],[26,y-18,39]],[10,16,10],'3e2a46')
-   spike([0,y-24,39],[0,y-72,51],17,'372136')
-   rod([0,y+7,47],[0,y-10,56],6,'dbabb5')
-   for(const s of ss)rod([s*6,y+10,50],[s*33,y+15,41],5,'251b32')
-   sphere([0,y+18,-12],55,49,51,'27203b')
-   for(const s of ss){
-    sphere([s*20,y,46],8,4,5,'df90ff/e')
-    for(let j=0;j<4;j++)pipe([[s*38,y+29-j*9,16],[s*54,y+12-j*12,-34],[s*59,y+64-j*20,-105]],[12,16,1],'34263e')
-   }
+   at([0,y,0],()=>{
+    portrait(0,k,true,true)
+    sphere([0,9,-15],54,52,52,'2b2031/h')
+    for(let j=-3;j<=3;j++)pipe([[13*j,9,40-Math.abs(j)*6],[13*j+9,35,47-Math.abs(j)*5],[15*j+9,55,21],[16*j-7,60,-23],[13*j-14,37,-62]],[1,11,16,17,8],j%2?'3f2c45/h':'2a2133/h')
+    for(const s of ss){
+     pipe([[s*48,14,17],[s*41,-19,34],[s*21,-44,46],[0,-51,48]],[8,7,10,11],'342331/h')
+     pipe([[0,-19,62],[s*15,-21,58],[s*22,-29,51]],[2,4,.1],'33243a/h')
+     for(let j=0;j<3;j++)pipe([[s*39,20-j*7,22],[s*53,15-j*12,-31],[s*(63+6*j),42-j*24,-80]],[6,19,1],j%2?'49304c/h':'2f2237/h')
+    }
+   })
    grip();rod([0,-38,0],[0,49,0],15,'daac7b');ring(O,16,4,red,90)
    part('body.torso')
    pipe([[0,86,-28],[49,169,-71],[103,257,-91],[94,310,-81]],[5,18,27,10],'9751d1/c')
@@ -321,6 +345,18 @@ export function expansion({pack,variants,rack,actor,special,weapon,role,part,
    }
    part('body.skull')
    ring([0,y+39,75],13,3,gold)
+   part('body.skiff')
+   // A hanging seine slung between the lights at the prow.
+   for(const s of ss)for(let i=0;i<5;i++){
+    const a=i*17,b=(i+1)*17
+    for(let j=0;j<4;j++){
+     const q=(x,n)=>[s*x,123+.005*x*x-25*n,48+n*18-n*n*1.2]
+     rod(q(a,j),q(b,j+1),1.3,oak,5)
+     rod(q(b,j),q(a,j+1),1.3,bronze,5)
+    }
+    rod([s*a,123+.005*a*a,48],[s*b,123+.005*b*b,48],3,oak,7)
+   }
+   for(const s of ss)rod([s*85,159,48],[s*102,167,45],4,oak)
   }
  }
  function warband(k,y){
@@ -363,9 +399,6 @@ export function expansion({pack,variants,rack,actor,special,weapon,role,part,
    part('body.torso');rod([-47,178,49],[46,93,46],10,hide)
   }
   if(k===134){
-   part('body.grip')
-   for(const x of [43,56,67])rod([x,65+(x-43)*.15,0],[x+4,66+(x-43)*.15,0],28+(x-43)*.26,hide,12)
-   for(const s of ss)spike([64+s*8,43,8],[63+s*13,19,7],6,ivory)
    part('body.torso')
    for(const s of ss)for(let i=0;i<4;i++)feather([s*39,169,-37],[s*88,85-i*22,-79],22,i%2?'bf8862':'b24528')
    for(let i=0;i<4;i++)rod([61-i*24,173,51],[61-i*24,142,63],7,ivory)
@@ -384,10 +417,8 @@ export function expansion({pack,variants,rack,actor,special,weapon,role,part,
   }
  }
  function beast(k){
-  if([90,96,149,151,152].includes(k))return wild(k)
-  const dragon=k===161||k===165
-  const c=({135:'575568',161:'a1dcff',165:'2474bb'})[k]
-  const light=dragon?(k===161?ice:gold):ivory
+  if([90,149,151,152].includes(k))return wild(k)
+  const c='575568',light=ivory
   const h=110,y=h+57,w=52
   part('body.torso')
   sphere([0,h,0],w,w,109,c,12)
@@ -401,72 +432,26 @@ export function expansion({pack,variants,rack,actor,special,weapon,role,part,
   }
   part('body.tail')
   pipe([[0,h,-70],[4,h,-115],[25,h+19,-154],[59,h+61,-178],[58,h+96,-169]],[19,24,22,15,2],c)
-  if(dragon){
-   part('body.torso')
-   for(const s of ss)for(let i=0;i<5;i++)
-    feather([s*31,h+18,42],[s*(66+9*i),h+36+i*18,-111+i*25],22,i%2?light:c)
-  }
   part('body.skull')
   rod([0,h,48],[0,y,107],w*.84,c)
   sphere([0,y,119],w,w,w,c,12)
-  if(dragon){
-   at([0,y,0],()=>lathe([[-39,18,25,0,157],[-32,35,36,0,158],[-25,36,38,0,157],[-21,37,39,0,157],[-9,36,38,0,157],[6,27,29,0,145]],[light,c,iron,c,c],10))
-   for(const s of ss){
-    sphere([s*17,y-8,187],5,4,6,iron)
-    pipe([[s*4,y+16,161],[s*29,y+20,153],[s*55,y+36,104]],[5,10,1],light)
-   }
-  }else{
-   sphere([0,y-14,149],w*.69,w*.47,w*.8,dragon?c:light)
-   sphere([0,y-6,147+w*.76],13,9,9,black)
-  }
+  sphere([0,y-14,149],w*.69,w*.47,w*.8,light)
+  sphere([0,y-6,147+w*.76],13,9,9,black)
   for(const s of ss){
    sphere([s*w*.55,y+6,119+w*.8],10,11,9,black)
-   sphere([s*w*.56,y+8,124+w*.83],5,6,5,dragon?ice:ivory)
+   sphere([s*w*.56,y+8,124+w*.83],5,6,5,ivory)
    {
-    spike([s*29,y+24,112],[s*47,y+71,dragon?41:94],19,dragon?light:c)
+    spike([s*29,y+24,112],[s*47,y+71,94],19,c)
     spike([s*26,y+29,126],[s*41,y+59,107],10,light)
     for(let j=0;j<4;j++)feather([s*32,y+12-j*11,112],[s*(63-j*3),y-9-j*16,75],17,j%2?c:light)
     spike([s*19,y-22,171],[s*22,y-42,174],6,ivory)
    }
-  }
-  if(k===165){
-   rod([0,h+21,63],[0,h+40,79],56,bronze)
-   brooch([0,h+6,112],21,'ffc943')
-   for(const s of ss)spike([s*28,y+26,106],[s*46,y+74,46],21,gold)
-   part('body.torso')
-   // Carry the egg under the chin, in the cradle between the forelegs.
-   sphere([0,61,121],43,54,38,'ffb331/e')
-   for(const s of ss){
-    pipe([[s*27,117,76],[s*48,84,114],[s*37,58,141],[s*12,34,145]],[18,16,13,8],c)
-    for(let j=0;j<3;j++)spike([s*37,72-j*10,141],[s*14,63-j*9,160],6,ivory)
-    pipe([[0,95,146],[s*11,84,153],[s*5,72,157],[s*18,60,155]],[1,2,1,.1],'fff4c4/e')
-   }
-   part('body.skull')
-   for(const s of ss)for(let j=0;j<3;j++)spike([s*32,y+4,99-j*14],[s*49,y+48-j*17,23-j*13],18,steel)
   }
   if(k===135){
    part('body.skull')
    pipe([[0,y-19,139],[0,y-21,185],[0,y-18,214]],[32,22,12],'92949a')
    sphere([0,y-11,214],12,9,9,black)
    rider(k)
-  }
-  if(dragon){
-   part('body.skull')
-   for(const s of ss){
-    pipe([[s*21,y+21,131],[s*33,y+68,98],[s*42,y+104,46]],[12,14,1],k===161?ice:gold)
-    spike([s*26,y-29,168],[s*30,y-61,168],8,ivory)
-   }
-   part('body.torso')
-   for(let j=0;j<5;j++)spike([0,h+24,58-j*25],[0,h+83-j*5,38-j*26],14,light)
-   for(const s of ss){
-    const apex=[s*(k===161?133:113),h+(k===161?102:146),-43]
-    for(let j=0;j<5;j++){
-     const a=[s*(66+16*j),h-17+j*9,-121+7*j]
-     const b=add(a,[s*16,9,7])
-     loft([[[s*27,h+21,36],apex,apex],[a,add(a,[0,11,0]),b]],k===161?'6babe3':'987144',false,false)
-     rod(apex,a,4,light)
-    }
-   }
   }
  }
  function leeches(){
@@ -529,6 +514,10 @@ export function expansion({pack,variants,rack,actor,special,weapon,role,part,
     block([s*62,161,0],10,71,80,'247fc5/e',2)
     for(let j=-1;j<=1;j++)block([s*68,161,30*j],7,74,6,iron,1)
    }
+   at([0,179,-11],()=>{
+    lathe([[0,51],[12,54],[18,48],[65,47],[72,51],[78,46],[86,28],[96,11]],[iron,gold,'2cbdff/e',iron,bronze,gold,iron],12)
+    for(let j=0;j<8;j++)rod([47*sin(j*PI/4),15,47*cos(j*PI/4)],[47*sin(j*PI/4),68,47*cos(j*PI/4)],4,iron)
+   })
    pipe([[0,166,0],[0,258,-23],[0,250,118],[0,195,166]],[16,13,11,6],iron)
    for(const p of [[0,258,-23],[0,250,118]])sphere(p,19,19,19,gold)
    rod([-33,246,111],[33,246,111],17,bronze,12)
@@ -608,24 +597,6 @@ export function expansion({pack,variants,rack,actor,special,weapon,role,part,
    spike(elbow,add(elbow,[s*17,42,8]),10,ivory)
   }
  }
- function dragon(k){
-  special(82,k)
-  const [dark,mid,edge,glow]=k===167?['2e2453','6643a2','c4a6ff','ab9bff/e']:
-   k===97?['822720','cc5831','ffd588','ff8e32/e']:['6a3714','d97917','ffd651','ffcd39/e']
-  const map={}
-  for(const p of pieces)for(const f of p.faces){
-   const c=f.color,h=c.slice(0,6)
-   const [r,g,b]=h.match(/../g).map(n=>parseInt(n,16))
-   if(b>r+8)map[c]=c.includes('/e')||c.includes('/c')?glow:(r>140?edge:g>115?mid:dark)+c.slice(6)
-  }
-  dye(map)
-  part('body.skull')
-  for(const s of ss){
-   if(k===167)pipe([[s*21,248,97],[s*48,310,80],[s*70,279,31],[s*86,351,65]],[13,10,9,1],glow)
-   if(k===168)for(let i=0;i<4;i++)spike([s*i*11,242,124],[s*i*19,338-i*20,67-i*12],17,i%2?gold:fire)
-   if(k===97)leaf([s*13,211,157],[s*60,199,116],14,ivory)
-  }
- }
  // Work from the card identity, not just the skeleton supplying the sockets.
  function uniform(k,y){
   const tabard=(cloth,edge,length,split=0)=>{
@@ -669,7 +640,7 @@ export function expansion({pack,variants,rack,actor,special,weapon,role,part,
   const shield=(face,trim,star)=>{
    drop('body.shield')
    part('body.shield')
-   const shape=[[-50,73],[0,84],[50,73],[47,-49],[0,-86],[-47,-49]]
+   const shape=k===138?[[-53,69],[53,69],[50,-69],[-50,-69]]:k===140?[[0,96],[53,61],[43,-38],[0,-97],[-43,-38],[-53,61]]:[[-50,73],[0,84],[50,73],[47,-49],[0,-86],[-47,-49]]
    plaque(shape,10,17,trim,4)
    plaque(shape.map(([x,y])=>[.9*x,.92*y]),15,7,face,3)
    for(const s of ss){
@@ -677,9 +648,11 @@ export function expansion({pack,variants,rack,actor,special,weapon,role,part,
     if(star){
      leaf([0,8,23],[0,8+61*s,23],8,gold)
      leaf([0,8,23],[41*s,8,23],7,gold)
-    }else for(let j=0;j<3;j++)leaf([s*8,j*17-25,22],[s*36,j*17+2,22],8,gold)
+     if(k===140)for(const t of ss)leaf([0,8,23],[30*s,8+36*t,23],5,gold)
+    }else if(k!==137)for(let j=0;j<3;j++)leaf([s*8,j*17-25,22],[s*36,j*17+2,22],8,gold)
    }
-   brooch([0,8,24],13,star?'fff9ac':'f7a22e',gold)
+   if(k===137)lion([0,4,23],2.82)
+   else brooch([0,8,24],13,star?'fff9ac':'f7a22e',gold)
   }
   if(k===89){
    drop('body.skull')
@@ -703,6 +676,11 @@ export function expansion({pack,variants,rack,actor,special,weapon,role,part,
    for(let j=-1;j<=1;j++)block([-88,152,24*j],56,38,24,iron,5)
   }
   if(k===107){
+   part('body.skull')
+   for(let j=-2;j<=2;j++){
+    const x=j*18
+    pipe([[x, y+22,31],[x+11,y+47,19],[x-8,y+67,-29],[x*1.4,y+46,-81],[x*1.8,y+24,-109]],[6,17,14,11,1],j%2?'d65f13/h':'b13d0f/h')
+   }
    part('body.grip')
    rod([0,0,0],[0,25,0],10,hide)
    block([0,53,-34],22,20,29,iron,4)
@@ -776,6 +754,7 @@ export function expansion({pack,variants,rack,actor,special,weapon,role,part,
    }
   }
   if(k===125){
+   drop('30.skirt','50.cape')
    tabard('655961/t',iron,23)
    part('30.skirt')
    for(let j=-2;j<=2;j++){
@@ -813,9 +792,15 @@ export function expansion({pack,variants,rack,actor,special,weapon,role,part,
    if(k===133){
     drop('20.torso')
     mantle('67623b/t',64,127)
+    part('body.skull')
+    for(let j=-2;j<=2;j++)pipe([[j*13,y+40,-17],[j*18,y+42,-51],[j*23,y+14,-89],[j*27,y+5-j*6,-139]],[8,14,11,1],j%2?'302631/h':'241f26/h')
    }
    if(k===134){
     mantle('774024/l',51,118)
+    part('body.skull')
+    for(const s of ss)for(let j=0;j<4;j++)pipe([[s*34,y+28-j*9,-8],[s*49,y+18-j*12,-41],[s*35,y-6-j*15,-69],[s*46,y-2-j*14,-99]],[6,16,12,.3],'352434/h')
+    part('20.torso')
+    for(const s of ss)for(let j=0;j<5;j++)feather([s*41,176,-5-j*6],[s*(81+6*j),146+j*6,25-j*20],22,j%2?'f1dab4/h':'b2987a/h')
     part('10.torso')
     for(let j=-2;j<=2;j++)spike([j*13,142,50],[j*16,118+Math.abs(j)*6,57],6,ivory)
    }
@@ -823,7 +808,16 @@ export function expansion({pack,variants,rack,actor,special,weapon,role,part,
   }
   if(k===137){
    shield('234270/a',gold,false)
+   drop('body.skull','00.skull')
    part('body.skull')
+   at([0,y,0],()=>{
+    portrait(0,137,true,true)
+    sphere([0,12,-14],54,49,52,'744120/h')
+    for(const s of ss)for(let i=0;i<4;i++){
+     const x=s*(11+12*i)
+     pipe([[x,36,21],[x+6,31,44-i*5],[x+10,14-i*3,51-i*6],[x,19-i*6,46-i*5]],[14,16,10,3],i%2?'b06b2d/h':'c68646/h')
+    }
+   })
    for(let j=-3;j<=3;j++){
     const x=14*j
     pipe([[x,y+34,9],[x+7,y+55,23],[x+21,y+51,35],[x+27,y+27,36]],[11,15,13,3],j%2?'995324/h':'c38744/h')
@@ -856,6 +850,9 @@ export function expansion({pack,variants,rack,actor,special,weapon,role,part,
    for(let j=0;j<3;j++)rod([33+j*10,86,44],[33+j*10,111,44],6,ivory)
   }
   if(k===140){
+   drop('body.skull','00.skull')
+   part('body.skull')
+   sphere([0,y-3,0],51,45,55,iron)
    helm(steel,gold,true)
    shield('283b78/a',gold,true)
    tabard('ecebea/t',gold,27)
@@ -882,10 +879,15 @@ export function expansion({pack,variants,rack,actor,special,weapon,role,part,
    mantle('354322/t',31,97)
    dye({'cec3e6':'dbc581','f1e9ff':'dec480','e2d9f1':'d8b270','b7abbf':'b08752'})
    tabard('475239/t',gold,33)
+   part('body.skull')
+   for(const s of ss){
+    for(let j=0;j<6;j++)sphere([s*(48-j*6),y+15-j*4,20-j*17],11,10,12,j%2?'ca9b54/h':'f4df91/h')
+    pipe([[s*16,y-8,-65],[s*8,y-20,-88],[s*37,y-57,-123],[s*9,y-102,-154]],[9,16,13,1],'dbb066/h')
+   }
   }
-  if(k===153||k===155||k===157||k===158||k===160){
+  if(k===153||k===155||k===157||k===160){
    drop('50.cape','20.torso')
-   const c=({153:'456480/t',155:'242a4c/t',157:'414630/t',158:'303277/t',160:'522a51/t'})[k]
+   const c=({153:'456480/t',155:'242a4c/t',157:'414630/t',160:'522a51/t'})[k]
    if(k===153){
     // Uncovered ears and a wind-blown wool scarf instead of the flanker’s hat.
     part('10.torso')
@@ -900,20 +902,6 @@ export function expansion({pack,variants,rack,actor,special,weapon,role,part,
     part('body.lower')
     lathe([[6,23],[12,24],[46,21],[52,20]],[hide,'ccb297/t',hide],10)
     tabard(c,'cbb799/t',37,14)
-   }else if(k===158){
-    // Broad festival sleeves and an obi. Leave the silhouette of the lantern clear.
-    part('10.torso')
-    lathe([[80,45,36],[86,51,44],[108,52,44],[115,51,42],[152,57,44],[170,36,34]],[gold,red,gold,c,c],14)
-    pipe([[43,165,19],[26,149,40],[-9,127,48],[-34,108,41]],[9,10,10,6],'f3d0b2/t',8,Z,.36)
-    for(const s of ss)pipe([[0,105,-39],[s*34,113,-60],[s*63,126,-57],[s*52,94,-58],[0,99,-53]],[9,19,12,18,7],red)
-    part('body.upper')
-    lathe([[0,21],[13,28],[44,37],[50,39],[54,40],[59,39]],[c,c,red,gold,c],12)
-    part('30.skirt')
-    lathe([[23,72,56],[27,73,57],[34,71,56],[75,53,45],[91,45,39]],[gold,red,c,c],16)
-    for(const [x,h,z] of [[-26,51,48],[3,62,51],[30,43,47],[41,62,37]]){
-     for(let j=0;j<5;j++)leaf([x,h,z],[x+11*sin(1.257*j),h+11*cos(1.257*j),z+2],4,'ffaeb2/t')
-     sphere([x,h,z+2],3,3,3,gold)
-    }
    }else{
     mantle(c,k===157?74:22,122)
     part('body.upper')
@@ -935,25 +923,6 @@ export function expansion({pack,variants,rack,actor,special,weapon,role,part,
     part('body.skull')
     for(const s of ss)pipe([[s*55,y+47,1],[s*51,y-3,32],[s*24,y-47,39]],[2,2,1],oak)
    }
-   if(k===158){
-    drop('body.skull')
-    part('body.skull')
-    at([0,y,0],()=>{
-     portrait(5,158)
-     sphere([0,8,-17],53,56,52,'ad4526/h')
-     for(const s of ss){
-      spike([s*34,36,0],[s*54,91,-11],19,'c85a23/h')
-      spike([s*34,39,10],[s*51,83,-2],12,'ffba87')
-      for(let j=0;j<3;j++)feather([s*(25+j*8),38-j*9,23],[s*(49+j*9),-72-j*15,-62],18,j%2?'923421/h':'da5a1f/h')
-      pipe([[s*6,49,15],[s*21,41,42],[s*36,19,43],[s*41,-29,37]],[11,14,10,2],'d75f22/h')
-     }
-     for(let j=0;j<5;j++)leaf([-42,21,40],[-42+18*sin(1.257*j),21+18*cos(1.257*j),42],6,'ff9e78/t')
-     sphere([-42,21,43],6,6,5,gold)
-    })
-    part('body.grip')
-    at([0,72,62],()=>lathe([[-40,21],[-32,34],[0,42],[30,35],[35,20]],[gold,'f05320/t','ff912e/e',bronze],12))
-    for(const s of ss)for(let j=0;j<3;j++)leaf([s*16,63,99],[s*25+j*4,77+j*6,99],4,'882728/t')
-   }
    if(k===160){
     part('10.torso')
     block([-52,90,41],46,35,29,hide,5)
@@ -961,13 +930,34 @@ export function expansion({pack,variants,rack,actor,special,weapon,role,part,
     for(const s of ss)block([-52,90,57],s<0?7:23,s<0?23:7,4,ivory,1)
    }
   }
+  if(k===98||k===125){
+   // Keep the locomotion sockets. Taper each articulated limb into floating
+   // trails or detached basalt facets instead of carrying over metal boots.
+   for(const s of ss){
+    drop('40.leg'+s,'body.shin'+s)
+    const x=-s*(k===98?36:49)
+    part('body.shin'+s)
+    if(k===98)pipe([[x*.7,96,1],[x,63,8],[x*1.3,36,-18]],[19,16,.1],'fff0b5/c')
+    else spike([x*.88,83,10],[x*1.3,34,12],23,'504650/a',6)
+    part('40.leg'+s)
+    for(let j=-1;j<=1;j++){
+     const p=[x+j*19,27+7*j,9+16*j]
+     if(k===98)pipe([add(p,[0,22,6]),p,add(p,[14*s,-13,-31])],[1,6,.2],'ffe397/c')
+     else block(p,13,15,14,'736879/a',4)
+    }
+   }
+  }
   if(k===163){
-   shield('223452/a',bronze,false)
-   drop('50.cape')
+   drop('body.shield')
    mantle('7c2531/t',38,104)
-   part('body.shield')
-   pipe([[23,48,25],[-4,39,27],[-22,19,27],[14,-14,26],[6,-36,26],[-22,-57,25]],[4,10,9,8,6,1],gold)
-   spike([10,44,25],[5,65,24],6,gold)
+   part('body.grip')
+   at([0,169,0],()=>{
+    const edge=[[-57,55],[0,67],[57,55],[52,-49],[0,-60],[-52,-49]]
+    plaque(edge,0,14,bronze,5)
+    plaque(edge.map(([x,y])=>[x*.91,y*.91]),8,5,'222644/a',3)
+    pipe([[24,31,13],[-5,27,14],[-24,9,14],[12,-9,13],[7,-23,13],[-21,-41,13]],[5,9,8,7,6,.2],gold)
+    spike([11,28,14],[1,49,13],6,gold)
+   },75)
    part('body.skull')
    lathe([[y+13,64,63],[y+19,66,66],[y+42,52,58],[y+57,25,34]],[bronze,iron,steel],12)
    for(const s of ss)pipe([[s*41,y+37,0],[s*62,y+63,-36],[s*57,y+79,-89]],[17,12,1],bronze)
@@ -993,6 +983,12 @@ export function expansion({pack,variants,rack,actor,special,weapon,role,part,
   if(k===143){
    special(6)
    part('body.carry')
+   // Layered caparison and a swept helm for the solar heavy cavalry.
+   for(const s of ss){
+    for(let j=0;j<3;j++)pipe([[s*34,147-j*6,31-j*29],[s*59,124-j*4,30-j*33],[s*68,77-j*4,28-j*36],[s*67,39-j*4,6-j*41]],[13,21,24,6],j%2?'d9d7cb/t':'1d3994/t')
+    pipe([[s*37,223,18],[s*68,225,6],[s*79,205,-19]],[17,26,15],steel)
+    for(let j=0;j<4;j++)feather([s*31,296-j*6,7],[s*(77+5*j),354-j*13,-63-6*j],17,j%2?gold:ivory)
+   }
    brooch([53,220,7],31,'ffa529',gold,75)
    for(const s of ss){
     pipe([[0,226,13],[s*44,221,6],[s*57,198,-32],[s*65,172,-139]],[19,22,29,8],'163580/t')
@@ -1003,12 +999,16 @@ export function expansion({pack,variants,rack,actor,special,weapon,role,part,
     for(let j=0;j<4;j++)pipe([[0,224-17*j,103-j*15],[s*37,208-17*j,107-j*14],[s*48,183-16*j,103-j*10]],[18,16,4],j%2?steel:silver)
     pipe([[0,242,146],[s*27,235,146],[s*39,222,124]],[9,9,5],gold)
    }
+   for(const s of ss){
+    pipe([[s*8,237,157],[s*39,229,145],[s*53,202,136],[s*50,180,112]],[6,14,11,3],silver)
+    pipe([[0,247,144],[s*31,236,156],[s*52,221,120]],[3,7,5],gold)
+   }
    pipe([[0,250,127],[0,237,154],[0,207,173],[0,193,185]],[17,16,8,2],steel)
    return
   }
+  if(b===82||k===161||k===165)return special(82,k)
   if(b===6)return beast(k)
   if(b===32)return machine(k)
-  if(b===82)return dragon(k)
   if(b===50){
    special(50)
    dye({'604038':bronze,'8b491f':gold,'a74b0e/g':gold})
@@ -1070,7 +1070,14 @@ export function expansion({pack,variants,rack,actor,special,weapon,role,part,
     }
     break
    case 94:
-    grip();haft(-76,40);sphere([0,73,0],32,35,32,fire)
+    grip()
+    for(const s of ss){
+     part(s===1?'body.grip':'body.tool')
+     for(let j=-1;j<=1;j++){
+      const x=15*j
+      pipe([[x,-14,13],[x*1.6,6,18],[x*1.2,33,9],[x*1.8+6,55-j*12,-4]],[6,14,10,.3],j?'f94518/c':'ffa02c/e')
+     }
+    }
     drop('body.skull','00.skull');part('body.skull')
     sphere([0,y,1],59,61,58,'af2827')
     for(const s of ss){
@@ -1121,7 +1128,14 @@ export function expansion({pack,variants,rack,actor,special,weapon,role,part,
     part('body.skull')
     for(const s of ss)pipe([[s*39,y+20,5],[s*74,y+69,-31],[s*53,y+98,-49]],[17,13,1],hide)
     break
-   case 125: dye({'871b2d':'4b3c4c','292637/m':steel});lance(iron,105);crest(iron);break
+   case 125:
+    dye({'871b2d':'4b3c4c','292637/m':steel})
+    grip()
+    for(const s of ss){
+     part(s===1?'body.grip':'body.tool')
+     for(let j=-1;j<=1;j++)pipe([[j*13,-13,12],[j*14,6,19],[j*13,28,10]],[9,8,5],'605865/a',6)
+    }
+    break
    case 127:
     grip();haft(-103,144)
     rod([-69,124,0],[69,124,0],4,gold)
@@ -1139,7 +1153,7 @@ export function expansion({pack,variants,rack,actor,special,weapon,role,part,
    case 129: grip();haft(-59,107);at([0,83,0],()=>scale(.91,.81,.9,()=>axeBlade(1,steel,silver)));break
    case 132: dye({'771e25':'3f414d/m','473437/m':'652428'});part('body.torso');for(const s of ss)spike([s*78,145,0],[s*129,181,0],24,steel);break
    case 133: lance(iron,160);dye({'6d382b':green});break
-   case 134: grip();at(O,()=>scale(1.3,1.19,1,horn));break
+   case 134: grip();horn();break
    case 136:
     banner(red);crest(red,4)
     part('body.skull')
@@ -1164,8 +1178,11 @@ export function expansion({pack,variants,rack,actor,special,weapon,role,part,
    case 146:
     grip()
     dye({'392e62':green,'2b243d/m':hide,'362943':'68482f','261e3a':'263823','796499/t':'98a052/t','aca4cb/m':'c79750/m'})
-    for(const [a,z,w,c] of [[-17,46,14,oak],[36,109,19,bronze],[92,119,27,gold],[119,123,21,ice]])
-     rod([0,12,a],[0,12,z],w,c,12)
+    rod([0,-18,0],[0,26,0],7,hide)
+    rod([-22,-16,16],[-22,23,16],7,hide)
+    rod([-22,22,16],[0,24,21],6,bronze)
+    for(const [a,z,w,c] of [[-31,-22,11,iron],[-22,20,13,hide],[19,62,17,bronze],[59,69,21,gold],[69,72,16,ice]])
+     rod([0,27,a],[0,27,z],w,c,12)
     part('body.skull')
     lathe([[y+16,58,59],[y+22,57,58],[y+26,56,56]],[hide,gold],14)
     for(const s of ss)pipe([[s*14,y+44,13],[s*24,y+23,-39],[s*36,y-21,-63],[s*18,y-43,-96]],[13,20,13,1],'dbad64/h')
@@ -1181,28 +1198,18 @@ export function expansion({pack,variants,rack,actor,special,weapon,role,part,
     grip();haft(-26,24);ring([0,39,0],26,4,gold);brooch([0,39,0],19,'58deff',silver);dye({'9a2528':'355772','393445':'416b80'})
     part('body.torso');rod([0,157,0],[0,178,0],58,'426d93')
     break
-   case 155:
-    grip();haft(-26,57)
-    pipe([[0,47,0],[0,89,0],[-10,102,0],[-29,101,0],[-43,82,0]],[9,11,9,7,1],silver)
-    cap('ba8443',32);dye({'bb3126':'233963'});break
+   case 155: cap('734326',36);dye({'bb3126':'233963'});break
    case 157:
-    dye({'9a2528':'435337','252939/m':hide});grip()
-    block([0,0,21],51,22,18,iron,4)
-    for(let i=-1;i<=1;i++)spike([17*i,0,23],[i*22,23,99],8,silver)
+    dye({'9a2528':'435337','252939/m':hide})
     part('body.skull');feather([0,y+13,-37],[0,y-38,-134],33,green);satchel(green);break
-   case 158:
-    grip();haft(-92,138)
-    rod([0,128,0],[0,128,67],6,oak);lamp([0,77,58],'ff9e2e/e')
-    for(const s of ss)rod([s*18,56,58],[s*20,14,58],3,red)
-    dye({'9a2528':'252e66','393445':'412050'});break
+   case 96: case 158: break
    case 160:
-    grip()
-    for(let j=-1;j<=1;j++)ring([0,-34,j*8],34+j,5,ivory)
     satchel(red,true);dye({'bb3126':'693062','292334/m':'352648'});break
-   case 163: lance(ice,190);dye({'393692':'292942','97b3d8/m':'5e6178/m'});break
+   case 163: grip();haft(-78,230,oak,8);spike([0,226,0],[0,252,0],10,silver);dye({'393692':'292942','97b3d8/m':'5e6178/m'});break
    default:throw Error('unsculpted troop '+k)
   }
   uniform(k,y)
+  if([96,155,157,158,160].includes(k))foxKit(k,y,{drop,sphere,leaf,spike,feather,brooch,ring,scale})
   if([98,113,114,115,117,120].includes(k))spirit(k,y)
   if([95,129,132,133,134,136].includes(k))warband(k,y)
  }

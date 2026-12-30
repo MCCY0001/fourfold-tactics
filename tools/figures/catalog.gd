@@ -18,11 +18,11 @@ const REVIEW = {"重":"重点重做", "优":"局部优化", "保":"保留轮廓"
 const STUDIES = ["H0","H1","H2","H5","4","32","33","34","35","38"]
 # Historical notes in audit.txt are preserved. Progress refers to production changes.
 const RETOUCHED = [
-	5, 6, 7, 30, 31, 42, 46, 47, 50, 55, 58, 66, 73, 76, 78, 84,
+	5, 6, 7, 30, 31, 42, 46, 47, 50, 55, 58, 66, 73, 76, 78, 82, 84,
 	89, 91, 92, 93, 94, 95, 96, 97, 98, 107, 109, 111, 112, 113, 114, 115,
 	117, 121, 124, 125, 127, 128, 129, 130, 132, 133, 134, 135, 136, 137, 138, 139,
 	140, 141, 143, 145, 146, 148, 149, 150, 153, 155, 157, 158, 160, 161, 163, 165, 167, 168,
-	9, 11, 26, 44, 49, 63, 68, 74, 80, 102, 106, 108,
+	9, 10, 11, 26, 44, 49, 63, 68, 74, 80, 102, 106, 108,
 	1, 3, 17, 36, 37, 39, 104, 116, 147, 162
 ]
 const MISSILES = ["箭","法弹","弹石","弩矢","塔箭","猎隼","短矛","兽夹"]
@@ -64,6 +64,8 @@ func trigger(k, style, missile, figure):
 		return "structures.muzzle / turret"
 	if k == 148:
 		return "riderAmmo"
+	if figure and figure.joints.has("jaw"):
+		return "skull / dragon_socket"
 	if style in ["throw","falcon","gun"] or (figure and figure.weapon == 40):
 		return "grip / " + style
 	if style in ["bow","crossbow"]:
@@ -176,9 +178,11 @@ func add_record(k, hero = -1, phantom = false):
 		var tag = key.to_lower() if hero >= 0 else ("v" if k in ART.TROOPS and not phantom else "u") + str(88 if phantom else k)
 		path = "assets/sculpts/" + tag + ".res"
 		producer = "tools/figures/" + ("expansion" if k in ART.TROOPS else "field" if k in Models.Sculpt.TROOPS and not phantom else "roster") + ".mjs"
+		if k in [96,155,157,158,160]: producer += " + foxes.mjs"
 		var gear = 33 + hero if hero >= 0 else -1
 		entity = model.actor({"k": k, "phantom": phantom, "s": 0, "race": hero, "w": gear, "look": 0})
 		var f = entity.get_meta("sculpt")
+		if f.joints.has("jaw"): producer = "tools/figures/drakes.mjs"
 		group = "FRAME %d" % f.race if f.race >= 0 else "刚性 %d" % base
 		pace = "%.3f 秒/格" % Gait.seconds_per_tile(entity)
 		at = "脚底或投影中心 +Z→+X"

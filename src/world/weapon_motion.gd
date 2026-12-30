@@ -381,6 +381,26 @@ static func animate(model, f, elapsed, tip_only = false):
 			angle = .22 * wind - .168 * cut
 			stride = .44 * cut
 			twist = .24 * cut
+	if figure != null and figure.variant in [97,165]:
+		# A flight pass stays above ground. The guardian stays over the egg.
+		var guard = figure.variant==165
+		lift = (.012 if guard else .12)*wind
+		reach = (.13 if guard else .39)*cut-.065*wind
+		lean = .11*wind+.065*cut
+	elif figure != null and figure.variant == 96:
+		# Keep the original short dash timing, now with a planted push-off.
+		lift = .04 * wind
+		lean = .06 * wind - .12 * cut
+		twist = -.28 * wind + .32 * cut
+		stride = .32 * cut
+	elif figure != null and figure.variant in [134,146,158]:
+		twist *= .32
+		lean *= .44
+		reach *= .56
+	elif figure != null and figure.variant == 157:
+		twist = -.37 * wind + .48 * cut
+		lean = -.18 * cut
+		stride = .58 * cut
 	if figure != null and style == "bow":
 		# Shoulders turn under the head. Keep the shaft on the firing line
 		# even during the last frame before the string starts to recoil.

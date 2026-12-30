@@ -19,7 +19,7 @@ export function portrait(r,job=0,detail=false,field=false){
  // Troops have their own cheek plane and a narrower taper into the chin.
  // The eye, mouth and tattoo projections sample this exact contour below.
  if(job&&[0,2,5].includes(r)){
-  const narrow=[5,31,55,58,73,76].includes(job)
+  const narrow=[5,31,55,58,73,76,158].includes(job)
   for(let row of contour){
    const y=row[0],t=Math.min(1,max(0,(-y-6)/39))
    row[1]*=1-(narrow?.27:.16)*t
@@ -157,6 +157,7 @@ export function portrait(r,job=0,detail=false,field=false){
   shape(outline,1.03,'fffefe')
   role='iris'
   let iris=fox?['6a2632','bf4816','ff9516','ffe66b','371128']:['134034','087764','21cc83','bdff7c','102638']
+  if(job===96)iris=['633623','b9631b','ebaa3c','fff395','502029']
   eye(-.6,.6,8.15,8.72,1.39,iris[0])
   eye(-.6,.35,7.08,7.65,1.69,iris[1])
   eye(-.65,-2.05,6.36,5.11,2.01,iris[2])
@@ -174,7 +175,7 @@ export function portrait(r,job=0,detail=false,field=false){
   role='brow'
   line([[-11,7],[-3,11],[4,12],[10,12]],[.12,.74,.86,.2],1.04,'f5b9ac')
   if(fox){
-   line([[-12,14],[-5,17],[3,20],[11,19]],[.28,1.27,1.6,.25],1.2,'995365')
+   line(job===96?[[-12,12],[-5,16],[3,21],[11,21]]:[[-12,14],[-5,17],[3,20],[11,19]],[.28,1.27,1.6,.25],1.2,'995365')
   }else{
    line([[-14,10],[-10,11],[-3,15],[5,19],[12,18]],[.65,1.85,2.36,1.6,.16],1.2,'795048')
   }

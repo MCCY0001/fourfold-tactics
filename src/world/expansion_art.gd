@@ -3,7 +3,7 @@ extends RefCounted
 ## Only rig ids are shared. Each new troop is sculpted in tools/figures/expansion.mjs.
 const TROOPS = {
 	89:31,90:6,91:32,92:47,93:55,
-	94:60,95:66,96:6,97:82,98:84,
+	94:60,95:66,96:73,97:82,98:84,
 	107:47,109:32,111:32,112:50,113:84,
 	114:58,115:87,117:84,120:87,
 	121:60,123:6,124:60,125:60,127:60,
