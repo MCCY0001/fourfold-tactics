@@ -6,6 +6,8 @@ uniform vec3 mid_bend;
 uniform vec3 tip_bend;
 uniform float garment_rank = 0.;
 uniform bool full_set = false;
+uniform vec4 regalia_light : source_color;
+uniform vec4 regalia_accent : source_color;
 uniform float team = 0.;
 // Wardrobe and portraits keep the studio setup. On the board, colour and
 // light-space depth come from the current diorama.
@@ -208,18 +210,21 @@ void fragment(){
             float wave = .5+.5*sin(phase*.037-TIME*1.94);
             effect = vec3(.67,.41,1.)*(.13+.31*wave)*(glimmer+.26*jewel);
             if(garment_rank>=3.){
-                // A thin travelling reflection on the trim. Full suits carry
-                // a softer second highlight across the same seam.
-                float line = fract(phase/380.-TIME*.23);
-                float beam = 1.-smoothstep(.012,.089,abs(line-.47));
-                if(full_set) beam+=.47*(1.-smoothstep(.0,.044,abs(line-.59)));
-                float trace = .23*glimmer+beam*(.08+.36*glimmer+.32*jewel);
-                effect = vec3(1.,.64,.20)*trace;
+                // Catch the hero's own colour along seams and facets. Only
+                // the trim carries gold, leaving the garment dye readable.
+                float seam = max(glimmer, .55*border*glint);
+                float angle = .047*local_point.x - .029*local_point.z;
+                float pulse = .5+.5*cos(TIME*2.5+angle+phase*.045);
+                float bright = full_set ? 1. : .83;
+                vec3 hue = regalia_light.rgb;
+                float beam = 1.-smoothstep(.012,.10,abs(fract(phase/380.-TIME*.23)-.47));
+                effect = hue*bright*(.33+.35*pulse)*(seam+.20*jewel);
+                effect += vec3(1.,.73,.27)*beam*(.39*glimmer+.38*jewel+.18*border);
                 if(garment_rank>=4.){
-                    float silk = .5+.5*sin(.091*local_point.x+.06*local_point.y+TIME*1.61);
-                    vec3 fire = mix(vec3(1.,.12,.34),vec3(1.,.81,.33),silk);
-                    effect += fire*(.16+.23*wave)*(glimmer+.55*jewel);
-                    effect += vec3(.96,.77,.50)*beam*wave*.38*(glint+jewel);
+                    vec3 accent = mix(hue,regalia_accent.rgb,wave);
+                    float facet = smoothstep(.58,.96,pulse)*(.5+.5*sin(7.*angle+TIME*3.));
+                    effect += accent*bright*(.27+.48*facet)*(seam+.43*jewel);
+                    effect += (accent+.26)*beam*(.2*glint+.49*jewel);
                 }
             }
         }

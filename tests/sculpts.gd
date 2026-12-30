@@ -150,15 +150,65 @@ func check_emotions():
 	room.choose("original")
 
 
+func check_finishes(r):
+	var status = preload("res://src/ui/status_fx.gd").new()
+	var end = preload("res://src/world/hero_finale.gd")
+	var marks = room.Models.Sculpt.AttireFX
+	var expected = [marks.FEATHER,marks.GEAR,marks.BUTTERFLY,marks.BLAZE,marks.CLAW,marks.FOX,marks.FLAKE,marks.SOUL]
+	var unit = {"k":12,"race":r,"w":-1,"s":0,"look":0}
+	for look in [0,1,[5,5,5,5,5,5],[2,2,2,3,2,2],[3,3,3,3,3,5]]:
+		unit.look = look
+		var mixed = room.artist.actor(unit)
+		expect(not mixed.get_meta("sculpt").finery,"no set effect on ordinary or mixed clothes")
+		mixed.free()
+	var sizes = []
+	for group in [2,3]:
+		unit.look = group
+		var model = room.artist.actor(unit)
+		var f = model.get_meta("sculpt")
+		var batch = f.finery.multimesh
+		var kinds = []
+		# The dummy rendering server does not retain GPU custom data.
+		for mark in marks.pattern(r,group==3,false):
+			kinds.append(roundi(mark[1].r*255.))
+		expect(kinds.size()==batch.instance_count,"one quad per mark")
+		expect(expected[r] in kinds, "signature motif")
+		sizes.append(kinds.size())
+		expect(not batch.mesh.material.get_shader_parameter("board"), "full display in hall")
+		expect(batch.mesh.material.get_shader_parameter("glory") == (group==3), "collection tier")
+		# A second copy must share the batch, never the visibility state.
+		unit.look = Wardrobe.expand(group,r)
+		var other = room.artist.actor(unit)
+		var twin = other.get_meta("sculpt").finery
+		expect(twin.multimesh == batch and twin != f.finery, "immutable batch shared")
+		status.set_veil(model,true)
+		expect(not f.finery.visible and twin.visible, "no marks while concealed")
+		status.set_veil(model,false)
+		expect(f.finery.visible and not f.finery.material_override, "show original marks")
+		var body = Node3D.new()
+		root.add_child(body)
+		body.add_child(model)
+		end.prepare({"body":body,"race":r,"variant":0},f)
+		expect(not f.finery.visible and twin.visible, "no leftover marks during defeat")
+		body.free()
+		other.free()
+		var combat = room.artist.actor(unit,true)
+		var board = combat.get_meta("sculpt").finery.multimesh
+		expect(board.mesh.material.get_shader_parameter("board") and board.instance_count < batch.instance_count,"reduced field batch")
+		combat.free()
+	expect(sizes[1] > sizes[0],"glory adds a distinct second layer")
+
+
 func run():
 	room = Review.new()
 	root.add_child(room)
 	var count = 0
 	for r in 8:
+		check_finishes(r)
 		for slot in 6:
 			for item in Wardrobe.items(r, slot).values():
 				var tile = room.artist.miniature(r, slot, item)
-				expect(tile.get_child(0).get_child_count() > 0, "tile")
+				expect(tile.get_child(0).get_child_count() > 0 and not tile.get_child(0).finery, "tile without a set effect")
 				for joint in tile.get_child(0).get_children():
 					for part in joint.get_children():
 						var mat = part.material_override

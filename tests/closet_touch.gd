@@ -188,6 +188,17 @@ func run():
 	await tap("begin")
 	check(not m.guide.active(m) and h.studio==null, "normal duel drops preview and never starts lessons")
 	check(m.intro.active, "duel intro")
+	if m.sun_shadow:
+		var figure = m.bodies[m.g.heroes[0].id].get_child(0).get_child(0).get_meta("sculpt")
+		for part in figure.joints.torso.get_children():
+			check(part.material_override.get_shader_parameter("venue_axis") == m.sun_shadow.key,"mixed outfit in scene lighting")
+		var champion = m.g.heroes[0].duplicate()
+		champion.look = 3
+		var dressed = m.model.actor(champion,true)
+		var glow = dressed.get_meta("sculpt").finery
+		m.sun_shadow.watch(dressed,dressed.find_children("*","GeometryInstance3D",true,false))
+		check(glow and not (glow.layers & m.sun_shadow.CASTER), "festival lights never cast shadows")
+		dressed.free()
 	touch_at(0, Vector2(800, 450), "down")
 	touch_at(0, Vector2(800, 450), "up")
 	check(m.intro.active and not m.opening_hand.active and m.chosen == -1, "tap cannot skip")

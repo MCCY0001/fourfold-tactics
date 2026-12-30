@@ -5,6 +5,7 @@ extends Node3D
 const Troop = preload("res://src/world/troop_motion.gd")
 const Character = preload("res://src/world/character_motion.gd")
 const Wardrobe = preload("res://data/wardrobe.gd")
+const AttireFX = preload("res://src/world/attire_fx.gd")
 const Finish = preload("res://shaders/sculpt.gdshader")
 const AXES = Basis(Vector3(0, 0, -1), Vector3.UP, Vector3.RIGHT)
 const SCALE = .004
@@ -41,6 +42,7 @@ const TWIN = [2, 38]
 const BOW = [1, 35]
 static var libraries = {}
 static var materials = {}
+var finery: AttireFX
 var joints = {}
 var rig_id = -1
 var variant = -1
@@ -141,13 +143,17 @@ func attach(label, mesh, rank = 0, complete = false):
 			lag = .65
 		motion_parts.append([part, pace, lag])
 	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var key = Vector3i(team, rank, int(complete))
+	var accent = race if rank >= 3 else -1
+	var key = Vector4i(team, rank, int(complete), accent)
 	if not materials.has(key):
 		var finish = ShaderMaterial.new()
 		finish.shader = Finish
 		finish.set_shader_parameter("team", team * .48)
 		finish.set_shader_parameter("garment_rank", float(rank))
 		finish.set_shader_parameter("full_set", complete)
+		if accent >= 0:
+			finish.set_shader_parameter("regalia_light", Color(AttireFX.LIGHT[race]))
+			finish.set_shader_parameter("regalia_accent", Color(AttireFX.ACCENT[race]))
 		materials[key] = finish
 	part.material_override = materials[key]
 	if label in ["tail", "cape", "charm"]:
@@ -157,6 +163,7 @@ func attach(label, mesh, rank = 0, complete = false):
 
 func wardrobe(id, slots, look, isolated = -1):
 	var meshes = library(id, defer_shapes and study)
+	var collection = AttireFX.collection(race, look) if rig_id == 12 and isolated < 0 else -1
 	for key in meshes:
 		var info = key.split(".")
 		var rank = 0
@@ -175,8 +182,11 @@ func wardrobe(id, slots, look, isolated = -1):
 			if rig_id == 12 or isolated >= 0:
 				var item = Wardrobe.items(race, slot)[look[slot]]
 				rank = item.rank
-				complete = isolated < 0 and item.set_id in [2,3] and look.count(item.id) == 6
+				complete = collection >= 0
 		attach("skull" if info[1] in ["expression","hair","cropped"] else info[1], meshes[key], rank, complete)
+	if collection >= 0:
+		finery = AttireFX.new(race, collection, battle_view)
+		add_child(finery)
 
 
 func dress(u, equipped_id = null):

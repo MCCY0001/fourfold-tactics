@@ -1,5 +1,6 @@
 extends RefCounted
 
+const AttireFX = preload("res://src/world/attire_fx.gd")
 const Ward = preload("res://shaders/ward.gdshader")
 const Magic = preload("res://src/ui/spell_fx.gd")
 const Spark = preload("res://src/ui/weapon_fx.gd")
@@ -44,6 +45,9 @@ func set_veil(actor, hidden):
 	if not actor.has_meta("veil_parts"):
 		actor.set_meta("veil_parts",actor.find_children("*", "GeometryInstance3D", true, false))
 	for part in actor.get_meta("veil_parts"):
+		if part is AttireFX:
+			part.visible = not hidden
+			continue
 		if hidden:
 			if part.material_override:
 				part.set_meta("before_veil", part.material_override)

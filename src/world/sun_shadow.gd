@@ -2,6 +2,7 @@ extends SubViewport
 ## A single light-space silhouette of visible characters, structures and terrain
 ## obstacles. This shares the battle's World3D. No copies of rigs, physics or
 ## game state. A hidden parent removes its entire hierarchy from the projection.
+const AttireFX = preload("res://src/world/attire_fx.gd")
 const CASTER = 1 << 18
 const SPAN = 14.25
 const SCULPT = preload("res://shaders/sculpt.gdshader")
@@ -60,13 +61,18 @@ func watch(root, geometry):
 	root.visibility_changed.connect(invalidate)
 	root.tree_exited.connect(invalidate)
 	for part in geometry:
+		if part is AttireFX:
+			continue
 		part.layers |= CASTER
 		var material = part.material_override
 		if not material is ShaderMaterial or material.shader != SCULPT:
 			continue
 		# Cloth has its own material bound to the motion solver. Keep that
 		# instance. Static parts share a private copy for this battle only.
-		if material.get_shader_parameter("anchor").w == 0.:
+		# The first battle can register a new finish before the renderer
+		# has supplied shader defaults. Only moving cloth sets a nonzero anchor.
+		var anchor = material.get_shader_parameter("anchor")
+		if anchor == null or anchor.w == 0.:
 			if not finishes.has(material):
 				finishes[material] = material.duplicate()
 			part.material_override = finishes[material]
