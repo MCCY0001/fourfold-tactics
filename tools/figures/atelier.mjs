@@ -330,6 +330,8 @@ function fauld(guard=false){
   }))
  }
 }
+// Degrees from +Z, shared by the base boots and every alternate pair.
+export const heroToe=[8,11,6,9,12,6,10]
 function boots(r,guard=false){
  const forge=r===1,elf=r===2,fox=r===5
  for(let s of sides){
@@ -373,7 +375,7 @@ function boots(r,guard=false){
     })
     if(forge)for(let i of sides)block([i*23,12,37],10,11,8,brass,2)
    }
-  },s*(forge?15:elf?17:fox?14:13))
+  },s*(guard?13:heroToe[r]))
  }
 }
 

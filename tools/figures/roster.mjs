@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import {expansion} from './expansion.mjs'
 import {infantry,gloves,lion} from './field.mjs'
 import {portrait} from './portrait.mjs'
-import {studyPacks,signatures,hairDetails,baseSet,alternateBack,vambrace,gripHand,signatureWeapon,catapult,legs,field,atDistance,tailor,keepsake,drape} from './atelier.mjs'
+import {studyPacks,heroToe,signatures,hairDetails,baseSet,alternateBack,vambrace,gripHand,signatureWeapon,catapult,legs,field,atDistance,tailor,keepsake,drape} from './atelier.mjs'
 import {channels,targets,eyeRig,morph,mouth} from './expressions.mjs'
 import {fileURLToPath} from 'node:url'
 import {X,Y,Z,O,add,sub,mul,mix,cross,dot,norm,place,at,bead,pipe,plaque,lathe,slab,loft,block,rod,piece,shell,diamond,pieces,bake,swordSpace} from '../leon_preview/sculpt.mjs'
@@ -25,6 +25,7 @@ const cloth=['2251d6','73371b','205c20','a81425','642e23','157980','1a47c8','772
 const plate=['8e839f/m','644444/m','3a7324','403039/m','904723','894228','347ccc/m','562074']
 const hair=['712814','d04409','f1eded','551522','311828','f5eaff','206fd4','4e1a75']
 const line=['12225c','361f24','133a1c','2c1927','402420','40212b','102758','281138']
+const hipLift=[13,10,15,13,12,14,12,8]
 const specs=[ // shoulder span, belt width, head height, shoulder height, ankle stance
  [72,51,235,149,54],[79,61,217,141,62],[53,35,234,152,39],[72,48,224,148,53],
  [87,61,222,147,68],[50,37,221,141,46],[76,53,222,148,55],[61,41,234,150,47]]
@@ -590,6 +591,18 @@ function body(r,k){
  if(study)return legs(r)
  if(r!==7||k===84)for(let s of ss){
   part('body.shin'+(-s))
+  if(!k){
+   // One-piece hero legs share the runtime hip and ankle pivots. Place
+   // the kneecap on that axis, forward of the shin rather than outside it.
+   const hip=s*f*.68,ankle=s*f,radius=w*.39+2
+   const ring=(t,width,depth,z)=>[24+(62+hipLift[r])*(1-t),width,depth,hip+(ankle-hip)*t,z]
+   // Continuous rings keep the lower rim of the knee inside the boot cuff.
+   lathe([ring(0,radius,21,0),ring(.3,radius*1.04,21,2),ring(.44,radius*.96,20,4),
+    ring(.5,radius,21,5),ring(.56,radius*.98,21,6),ring(.62,radius*.93,20,4),
+    ring(.7,radius*.88,18,2),ring(1,17,16,0)],
+    (j,i)=>j>=2&&j<=4&&(i<=1||i>=9)?iron:line[r],12,.5)
+   continue
+  }
   rod([s*w*.55,84,0],[s*f,20,1],w*.39+2,line[r],10,19)
   sphere([s*f*.87,51,0],w*.4,21,20,iron)
  }
@@ -854,7 +867,7 @@ function feet(r,n,c,e,k){
     if(n===3)for(const t of ss)leaf([t*(w-6),26,14],[t*(w+4),52,-9],7,e,X)
     if(n===4)pipe([[s*w,19,4],[s*(w-7),25,19],[0,28,28],[-s*(w-8),35,20]],4,hide,6)
    }
-  },s*24)
+  },s*(k?24:heroToe[r]))
  }
 }
 
@@ -1709,12 +1722,13 @@ function special(k,design=k){
 // The soles, head and weapon sockets stay in model space. Raise the belt,
 // give the upper leg the extra length and taper into the ribs. Apply the
 // same landmarks to the body and each interchangeable armor piece.
-function proportions(parts,r){
- const lift=[13,10,15,13,12,14,12,8][r]
+function proportions(parts,r,hero){
+ const lift=hipLift[r]
  const ramp=(y,a,b)=>min(1,max(0,(y-a)/(b-a)))
  for(const part of parts){
   const joint=part.name.split('.')[1]
-  if(study&&joint.startsWith('shin'))continue
+  // Hero and study legs already use the final rig height.
+  if((study||hero)&&joint.startsWith('shin'))continue
   if(!joint||!(/^(torso|shin-?1|skirt|tail)$/.test(joint)))continue
   const moved=new Map()
   const adjust=p=>{
@@ -1779,7 +1793,7 @@ function windShape(id,r,k){
   return shift(p,ramp(abs(p[0]),span-32,span+34),side*2,2+lift*side*s,8*side*s)
  }
  if(joint==='skirt')return (p,s)=>{
-  const hem=p[1]-[13,10,15,13,12,14,12,8][r]
+  const hem=p[1]-hipLift[r]
   const soft=r===7||k===8,side=Math.sign(p[0])
   return shift(p,ramp(92-hem,3,soft?60:35),s*(soft?9:4),3+side*s*2,p[2]>0?5+side*s*4:-9+side*s*4)
  }
@@ -1817,7 +1831,7 @@ function pack(name,build){
  function flush(prefix=''){
   const groups=new Map(),moving=[], planted=[]
   const race=name[0]==='h'?+name.slice(1):role[source]
-  if(race!==undefined)proportions(pieces,race)
+  if(race!==undefined)proportions(pieces,race,name[0]==='h')
   if(study)tailor(pieces,name,race)
   for(const p of pieces.splice(0)){
    if(field&&p.name==='00.skull')p.name='body.skull'

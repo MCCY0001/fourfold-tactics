@@ -261,8 +261,12 @@ static func knee(f, side, local, compression = 0.):
 	var shift = clampf(d-a-b+1.,0.,10.)
 	var start = socket_pos + dir*shift
 	d -= shift
-	var pole = fold - hip
-	pole -= (ankle-hip).normalized() * pole.dot((ankle-hip).normalized())
+	# Heroes plant their boots closer together than the authored stance.
+	# Bend towards +Z so the knee tracks the hip-to-ankle line in front view.
+	var pole = Vector3.BACK
+	if f.rig_id != 12:
+		# Preserve the shield bearer's authored, wider guard and baked stance.
+		pole = (fold - hip).slide((ankle - hip).normalized())
 	var bend = (pole-dir*pole.dot(dir)).normalized()
 	var along = (a*a-b*b+d*d)/(2.*d)
 	if d > a+b:

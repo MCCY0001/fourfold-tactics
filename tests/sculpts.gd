@@ -150,6 +150,30 @@ func check_emotions():
 	room.choose("original")
 
 
+func check_leg_line(f, side):
+	var suffix = str(side)
+	var x = -side * f.FRAME[f.race][4]
+	var hip = Vector3(x*.68, 86. + f.HIP_LIFT[f.race], 0)
+	var foot = f.joints["leg"+suffix]
+	var ankle = foot.transform * Vector3(x, 24, 0)
+	var shin = f.joints["shin"+suffix]
+	var knee: Vector3
+	if f.joints.has("thigh"+suffix):
+		knee = shin.transform * Vector3(x*.93, 56, 13)
+	else:
+		# These heroes have a single rigid leg. Measure the actual knee cross section.
+		var ring = AABB()
+		var found = false
+		for p in shin.get_child(0).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			if absf(p.y-56.) < 2.:
+				ring = ring.expand(p) if found else AABB(p,Vector3.ZERO)
+				found = true
+		expect(found, "knee section present")
+		knee = shin.transform * ring.get_center()
+	var t = inverse_lerp(hip.y, ankle.y, knee.y)
+	expect(knee.z > 0. and absf(knee.x-lerpf(hip.x,ankle.x,t)) < .1, "bend forward along hip-ankle line")
+
+
 func check_finishes(r):
 	var status = preload("res://src/ui/status_fx.gd").new()
 	var end = preload("res://src/world/hero_finale.gd")
@@ -220,6 +244,7 @@ func run():
 		var figure = room.figure
 		if r != 7:
 			for s in [-1,1]:
+				check_leg_line(figure,s)
 				var shoe = figure.joints["leg"+str(s)]
 				var sole = Vector3(-s*figure.FRAME[r][4],0,0)
 				var desired = Vector3(-s*figure.stance_half_width(),0,0)
