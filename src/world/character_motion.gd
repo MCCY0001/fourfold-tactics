@@ -31,7 +31,14 @@ static func ready_pose(f):
 	var w = f.weapon
 	var h = f.FRAME[r][1]
 	var span = f.FRAME[r][0]
-	if f.rig_id == 4:
+	if f.rig_id == 12 and r == 5 and w < 0:
+		# Relax the near wrist in front of the sash. Keep the opposite
+		# hand low, clear of the charms, and preserve all weapon sockets.
+		a.origin = Vector3(span+5.,h-40.,47.)
+		a.basis = Basis.from_euler(Vector3(-.54,-.42,-.37))
+		b.origin = Vector3(-span-18.,h-66.,16.)
+		b.basis = Basis.from_euler(Vector3(-.18,.29,.16))
+	elif f.rig_id == 4:
 		a.origin = Vector3(span+5.,h-26.,62.)
 		a.basis = Basis.from_euler(Vector3(.17,-.18,-.16))
 		b.origin = Vector3(-span+16.,108.,76.)
@@ -295,7 +302,7 @@ static func contacts(f, segments, size):
 static func footprint(f, plan, index, side):
 	var contact = plan.route[index]
 	var edge = index == 0 or index == plan.route.size()-1
-	var width = f.FRAME[f.race][4] * (1. if edge else .76) * plan.scale
+	var width = (f.stance_half_width() if edge else f.FRAME[f.race][4] * .76) * plan.scale
 	return contact[0] + contact[1].cross(Vector3.UP) * (-f.team * side * width)
 
 
@@ -327,7 +334,7 @@ static func stride(f, mesh, film, distance, clearance):
 		var basis = base.basis.inverse()*Basis(Vector3.UP,yaw)*level*Basis(Vector3.RIGHT,roll)
 		var rise = minf(clearance,31.*plan.scale)
 		pos += Vector3.UP * (rise*lift*lift + absf(roll)*plan.scale*32.)
-		var sole = Vector3(-side*f.FRAME[f.race][4],0.,0.)
+		var sole = Vector3(-side*f.stance_half_width(),0.,0.)
 		var target = Transform3D(basis,inv*(pos-film.body.position)-basis*sole)
 		f.pose("leg"+str(side), f.transform*target*f.transform.affine_inverse())
 
@@ -446,7 +453,7 @@ static func brace(f, mesh, load, cut, follow, after, ranged):
 	var level = Basis(Quaternion(xf.basis.y.normalized(),Vector3.UP)) * xf.basis
 	var step = (sin(PI*cut) if after<0. else sin(PI*smoothstep(.21,.95,after)))
 	for side in [-1,1]:
-		var sole = Vector3(-side*f.FRAME[f.race][4],0.,0.)
+		var sole = Vector3(-side*f.stance_half_width(),0.,0.)
 		var forward = (20. if ranged else 41.)*cut - 11.*load
 		var push = Vector3(0,0,(forward+8.*follow)*side)
 		var landing = xf*(sole+push)

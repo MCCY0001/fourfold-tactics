@@ -152,7 +152,14 @@ func menu():
 
 
 func confirmation():
-	var hero_exit = modal == "leave_closet"
+	if modal == "leave_closet":
+		var who = H.ALL[trials.keys()[0]].name if trials.size() == 1 else "%d 位英雄" % trials.size()
+		ThemeKit.shade(self,Rect2(473,340,654,220))
+		ThemeKit.label(self,"返回前保存%s的装扮吗？" % who,496,419,608,30,GOLD,true,true)
+		ThemeKit.button(self,"no",Rect2(508,460,180,62),"继续试穿",ThemeKit.Role.LINK,false,true,21)
+		ThemeKit.button(self,"yes",Rect2(710,460,180,62),"不保存",ThemeKit.Role.NORMAL,false,true,21)
+		ThemeKit.button(self,"keep_all",Rect2(912,460,180,62),"保存",ThemeKit.Role.PRIMARY,false,true,22)
+		return
 	var picking = modal == "keep_trials"
 	var heading = "放弃这次编辑？"
 	var message = "返回牌组列表后，未保存的改动会丢失。"
@@ -170,15 +177,11 @@ func confirmation():
 			message = "删除后无法恢复。"
 			accept = "删除牌组"
 			secondary = "取消"
-		"leave_closet", "keep_trials":
-			heading = "要保存试穿的装扮吗？"
-			message = "%d 位英雄有未保存的装扮。" % trials.size()
-			if picking:
-				message += "本次选用"+H.ALL[trying].name+"，其余装扮可一起保存。"
-			else:
-				message += "保存装扮后，出战英雄保持不变。"
-			save_label = "全部保存并选用" if picking else "保存装扮并返回"
-			accept = "仅选用当前英雄" if picking else "放弃试穿"
+		"keep_trials":
+			heading = "选用%s出战？" % H.ALL[trying].name
+			message = "其他英雄也有试穿的装扮。"
+			save_label = "保存全部装扮"
+			accept = "仅保存当前英雄"
 			secondary = "继续试穿"
 		"empty":
 			heading = "清空这套牌？"
@@ -187,7 +190,7 @@ func confirmation():
 	ThemeKit.shade(self,Rect2(393,291,814,318))
 	ThemeKit.label(self,heading,427,370,746,32,GOLD,true,true)
 	ThemeKit.label(self,message,426,432,748,22,CREAM,true)
-	if hero_exit or picking:
+	if picking:
 		ThemeKit.button(self,"no",Rect2(422,501,185,67),secondary,ThemeKit.Role.LINK,false,true,22)
 		ThemeKit.button(self,"yes",Rect2(620,501,251,67),accept,ThemeKit.Role.DANGER_ACTION,false,true,22)
 		ThemeKit.button(self,"keep_all",Rect2(888,501,282,67),save_label,ThemeKit.Role.PRIMARY,false,true,23)
@@ -1214,6 +1217,20 @@ func refresh_tiles():
 		tiles.add_child(part)
 
 
+# The frame follows the preview. The seal stays with the saved choice.
+func hall_seal(r, text, color):
+	var center = r.get_center().round()
+	var face = Rect2(center - Vector2(39,16), Vector2(78,32))
+	ThemeKit.Metal.cut(self,face.grow(2),11.,ThemeKit.NAVY)
+	ThemeKit.Metal.cut(self,face,10.,color.darkened(.18))
+	ThemeKit.Metal.cut(self,face.grow(-2),9.,ThemeKit.NAVY.lerp(color,.09))
+	for side in [-1,1]:
+		var tip = center + Vector2(side*38,0)
+		jewel(tip,8.,ThemeKit.NAVY)
+		jewel(tip,6.,color)
+	ThemeKit.label(self,text,face.position.x,center.y+7,face.size.x,19,color,true,true)
+
+
 func dressing_room():
 	var entries = Wardrobe.items(trying, socket)
 	var saved = Wardrobe.expand(m.profile.outfits[trying], trying)
@@ -1239,15 +1256,16 @@ func dressing_room():
 		var color = Color(D.TINT[item.rank])
 		choice_frame("wear_%d_%d" % [socket,item.id],r,selected)
 		jewel(r.position + Vector2(16,17), 7., color)
+		var equipped = item.id == saved[socket]
 		var tile = Rect2(r.get_center() - Vector2(41,59),Vector2(82,82))
+		if equipped:
+			tile = Rect2(r.get_center() - Vector2(35,71),Vector2(70,70))
 		draw_texture_rect(shadow_map,tile.grow(7),false,Color(color,.29))
 		if tiles != null:
 			draw_texture_rect_region(tiles.get_texture(),tile,Rect2(i*96,0,96,96))
 		ThemeKit.label(self,item.name,r.position.x+5,r.end.y-15,r.size.x-10,19,ThemeKit.TEAL if selected else CREAM,true,selected)
-		if selected:
-			ThemeKit.check_seal(self,r.position+Vector2(138,20),12.)
-		if item.id == saved[socket]:
-			ThemeKit.badge(self, Rect2(r.position.x+4,r.position.y+31,58,28),"在用",ThemeKit.SUB,16)
+		if equipped:
+			hall_seal(r,"使用",ThemeKit.TEAL)
 		if r.has_point(mouse) and not m.handheld:
 			current = item
 	var group = Wardrobe.collection_name(trying, current.set_id)
@@ -1327,11 +1345,9 @@ func hero_room():
 		art(200+j,Rect2(x+7,y+7,154,119))
 		mid(H.ALL[j].race,x,y+157,168,21,ThemeKit.TEAL if j==trying else CREAM,j==trying)
 		if j == m.profile.hero:
-			ThemeKit.badge(self,Rect2(x+9,y+10,62,32),"出战")
+			hall_seal(r,"出战",ThemeKit.GOLD)
 		if j in trials:
-			ThemeKit.badge(self,Rect2(x+9,y+91,68,32),"试穿",ThemeKit.TEAL)
-		if j == trying:
-			ThemeKit.check_seal(self,Vector2(r.end.x-25,y+24),14.)
+			ThemeKit.badge(self,Rect2(x+9,y+9,68,32),"试穿",ThemeKit.TEAL)
 	ThemeKit.panel(self,Rect2(426,120,558,738),ThemeKit.LINE)
 	var alcove = Rect2(437,132,536,606)
 	draw_texture_rect(m.TEXTURES[[0,2,0,2,2,3,1,3][trying]],alcove,false,Color(.42,.45,.55,.64))

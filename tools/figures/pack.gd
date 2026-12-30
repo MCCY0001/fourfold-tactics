@@ -53,6 +53,13 @@ func _initialize():
 				shape[Mesh.ARRAY_VERTEX] = stream(f, TYPE_PACKED_VECTOR3_ARRAY, 3, count)
 				shape[Mesh.ARRAY_NORMAL] = stream(f, TYPE_PACKED_VECTOR3_ARRAY, 3, count)
 				shapes.append(shape)
+			# The corners of a swept tail's box are empty, especially with nine
+			# plumes. Bake the actual resting orbit about the vertical turntable.
+			if path == "h5.bin" and item[0].ends_with(".tail"):
+				var radius_sq = 0.
+				for vertex in arrays[Mesh.ARRAY_VERTEX]:
+					radius_sq = maxf(radius_sq, vertex.x * vertex.x + vertex.z * vertex.z)
+				mesh.set_meta("orbit_radius", sqrt(radius_sq))
 			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, shapes)
 			var board = item[0].begins_with("@")
 			var target = field if board else library

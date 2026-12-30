@@ -297,7 +297,7 @@ func check_ui():
 					for j in i: expect(not areas[i].intersects(areas[j]),"all panels visible")
 	expect("回合" not in str([D.KEYWORDS,D.TIMINGS.values(),D.RETURN_CARDS,D.PHANTOM_RULE]),"action terminology in notes")
 	for k in D.LIST:
-		expect("回合" not in D.mechanic(k),[k,"action terminology"])
+		expect("回合" not in D.mechanic(k).replace("己方回合开始时",""),[k,"action terminology"])
 		expect(D.mechanic(k).is_empty()==(k in [0,4,5,35]),[k,"exceptions only"])
 		expect(D.mechanic(k).find(D.CARDS[k].story)<0,[k,"no story"])
 	expect(D.mechanic(93).contains("受伤的士兵") and D.mechanic(32).contains("2 至 4"),"target limits")

@@ -588,7 +588,7 @@ function quiver(){
 // White fox. The sweep grows from the sacrum, widens through the middle
 // then narrows into overlapping tufts. Nothing relies on a billboard.
 function bush(){
- const spine=[[0,77,-29],[-12,68,-58],[-40,63,-86],[-70,64,-105],[-98,74,-115],[-117,91,-115],[-125,110,-108],[-122,132,-96],[-116,147,-88]]
+ const spine=[[0,77,-29],[-12,68,-58],[-40,63,-86],[-68,66,-102],[-92,79,-111],[-109,99,-110],[-115,122,-102],[-109,144,-94],[-94,163,-90]]
  const widths=[13,21,31,39,44,39,30,17,.32]
  pipe(spine,widths,['ad88ab/h','b491b2/h','c1a2c1/h','cbb1ce/h','e1c6df/h','ebd6ec/h',lilac,'fff4f5/h'],14,Y,.94)
  for(let i=1;i<=5;i++){
@@ -601,7 +601,7 @@ function bush(){
     [i<3?'baa0bb/h':'dac4e3/h',i<3?lavender:'e5cae3/h',i===5?'fff9f6/h':i===4?lilac:'dbc6e5/h'],7,v,.58)
   }
  }
- for(let i=-2;i<=2;i++)pipe([[-121+i*6,95,-110+i*7],[-134+i*8,114,-103+i*9],[-131+i*9,132,-95+i*10],[-116+i*7,148-4*abs(i),-83+i*11]],[7,12,8,.1],i%2?lilac:'fff8fa/h',8)
+ for(let i=-2;i<=2;i++)pipe([[-113+i*6,103,-106+i*7],[-122+i*7,122,-98+i*8],[-117+i*7,144,-93+i*9],[-94+i*6,165-4*abs(i),-86+i*10]],[7,12,8,.1],i%2?lilac:'fff8fa/h',8)
  rib([0,73,-26],[-7,71,-49],20,teal)
 }
 function ribbons(){
@@ -1564,9 +1564,9 @@ function nineBrushes(){
  // plumes sweep out, then curl inwards. Keep the roots together.
  for(const j of [0,-1,1,-2,2,-3,3,-4,4]){
   const angle=.42*j, fringe=abs(j)%2, radius=132+17*fringe
-  const fan=(width,turn,z)=>[width*sin(angle+turn),61+width*cos(angle+turn),z+abs(j)*8+10*fringe-14]
+  const fan=(width,turn,z)=>[width*sin(angle+turn),61+width*cos(angle+turn),z+abs(j)*12+10*fringe-8]
   const path=[[j*2,77,-29],[j*6,70,-65],[j*12,61,-122+abs(j)*6],
-   fan(67,-.084,-155),fan(102,-.04,-180),fan(radius-8,.045,-170),fan(radius,.143,-151)]
+   fan(67,-.084,-150),fan(102,-.04,-162),fan(radius-8,.045,-155),fan(radius,.143,-146)]
   const colors=['a483a6/h','c09dcb/h','d4b6e1/h',lavender,lilac,'ffb3d7/h']
   pipe(path,[6,8,11,12,15,8,.37],colors,10)
   for(const side of sides)pipe(path.slice(2).map(([x,y,z],i)=>{
@@ -1575,13 +1575,13 @@ function nineBrushes(){
   }),[3.5,5.2,6.7,4.5,.16],[lavender,lilac,'fff7fc/h','ffa6d8/h'],5)
   const tuft=path.slice(3).map(([x,y,z],i)=>[x-5*cos(angle),y+5*sin(angle),z-[8,15,11,3][i]])
   pipe(tuft,[5.2,7.5,5.3,.32],[lilac,'ffd5ed/h','ff99c9/h'],6)
-  pipe([path[3],fan(93,.074,-167),fan(radius-16,.17,-151)],[6,6.8,.2],[lavender,lilac],6)
+  pipe([path[3],fan(93,.074,-154),fan(radius-16,.17,-146)],[6,6.8,.2],[lavender,lilac],6)
  }
 }
 function parasol(c,edge){
  // Closed oiled paper canopy. Alternate ridge and valley radii along
  // the bamboo ribs and bind the folded paper a third of the way up.
- const base=[-99,96,75],angle=74,slope=6
+ const base=[-89,96,73],angle=64,slope=6
  const support=h=>add(base,rot(rot([0,h,0],X,slope),Z,angle))
  for(const [height,x] of [[-55,-17],[-33,-31]]){
   const point=support(height)

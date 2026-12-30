@@ -358,7 +358,7 @@ static func step_foot(mesh, side, direction, phase, weight, lift, style, lean):
 		var figure = mesh.get_meta("sculpt")
 		# Visible boots are symmetrical in sculpt space. The legacy boxes
 		# are staggered; applying their correction made one leg drag.
-		var ankle = Vector3(0., .096, side * .004 * figure.FRAME[figure.race][4]) if figure.race >= 0 else heel
+		var ankle = Vector3(0., .096, side * .004 * figure.stance_half_width()) if figure.race >= 0 else heel
 		var offset = direction * travel * reach
 		offset.z = clampf(offset.z, -.055, .055) - side * weight * .018
 		var scale_y = mesh.global_basis.y.length()

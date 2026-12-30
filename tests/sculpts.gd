@@ -99,8 +99,14 @@ func check_emotions():
 	for s in ["1", "-1"]:
 		var palm = j["palm" + s]
 		var elbow = j["lower" + s]
-		expect(palm.position.y > 75. and palm.position.y < 91., "hand beside thigh")
-		expect(absf(palm.position.z) < 11. and palm.basis.y.dot(Vector3.UP) > .95, "natural wrist")
+		if f.race == 5:
+			var near = s == "1"
+			var target = Vector3(55,101,47) if near else Vector3(-68,75,16)
+			expect(palm.position.distance_to(target)<.01, "Ling: raised wrist and low free hand")
+			expect(palm.basis.y.dot(Vector3.UP) > (.78 if near else .95), "relaxed cuff")
+		else:
+			expect(palm.position.y > 75. and palm.position.y < 91., "hand beside thigh")
+			expect(absf(palm.position.z) < 11. and palm.basis.y.dot(Vector3.UP) > .95, "natural wrist")
 		expect(absf(elbow.position.z) < 16. and elbow.position.y > palm.position.y, "loose elbow")
 		expect(palm.get_child(0).mesh.get_blend_shape_name(0) == "Clench", "fingers")
 	room.choose("mode1")
@@ -153,10 +159,21 @@ func run():
 			for item in Wardrobe.items(r, slot).values():
 				var tile = room.artist.miniature(r, slot, item)
 				expect(tile.get_child(0).get_child_count() > 0, "tile")
+				for joint in tile.get_child(0).get_children():
+					for part in joint.get_children():
+						var mat = part.material_override
+						expect(mat.get_shader_parameter("garment_rank")==item.rank and not mat.get_shader_parameter("full_set"), "individual rarity")
 				tile.free()
 				count += 1
 		room.choose("select" + str(r))
 		check_emotions()
+		var figure = room.figure
+		if r != 7:
+			for s in [-1,1]:
+				var shoe = figure.joints["leg"+str(s)]
+				var sole = Vector3(-s*figure.FRAME[r][4],0,0)
+				var desired = Vector3(-s*figure.stance_half_width(),0,0)
+				expect((shoe.transform*sole).distance_to(desired)<.001 and absf(desired.x)<absf(sole.x),"resting width after recovery")
 		exercise(0)
 		exercise(1)
 		exercise(5)

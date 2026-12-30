@@ -117,6 +117,13 @@ func run():
 	for race in 8:
 		await tap("race" + str(race))
 		check("look3" not in h.buttons, "no outfit shortcut")
+		check(h.viewer.span < 1.8, "default hero framing "+str(race))
+		if race == 5:
+			for id in 6:
+				await tap("socket_5")
+				await tap("wear_5_"+str(id))
+				check(h.viewer.span < 1.72, "swept tail does not shrink hero "+str(id))
+			await tap("restore")
 		check(h.statue.get_meta("sculpt").weapon == -1,"unarmed hero")
 		for slot in 6:
 			await tap("socket_" + str(slot))

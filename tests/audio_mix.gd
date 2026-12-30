@@ -231,6 +231,36 @@ func muted_transitions():
 		s._process(2.)
 
 
+func turn_cues():
+	scene()
+	for side in [1,0]:
+		s.reset()
+		m.wait = 0.
+		if side == 0:
+			g.players[0].pile.clear()
+			m.haste = true
+		for key in ["lift","card","tap"]:
+			s.fx(key)
+		m.command("end")
+		check(g.side==side and (side==1 or g.pending_fatigue>0),"normal and fatigue turns")
+		var cues = s.pool.active.keys().filter(func(i): return s.pool.active[i].key=="turn")
+		check(cues.size()==1 and s.pool.active.size()==3,"one cue in a full UI pool")
+		for i in cues:
+			var channel = s.channels[i]
+			var pair = channel.stream
+			check(channel.bus=="UI" and (channel.pitch_scale>1.)==(side==0),"distinct side and bus")
+			check(pair is AudioStreamSynchronized and pair.stream_count==2 and pair.get_sync_stream(0)==s.clips.turn and pair.get_sync_stream(1)==s.catalog.take("turn"+str(side)),"bell and stone")
+		var accepted = s.pool.accepted
+		m.command("end")
+		check(s.pool.accepted==accepted,"blocked command does not replay")
+	m.haste = false
+	s.reset()
+	m.profile.mix.UI = 0
+	s.turn_start()
+	check(s.pool.active.is_empty(),"turn respects UI mute")
+	m.profile.mix.UI = 100
+
+
 func concurrency():
 	scene()
 	var state=g.rng.state
@@ -538,6 +568,7 @@ func run():
 	settings()
 	tracks()
 	muted_transitions()
+	turn_cues()
 	concurrency()
 	voice()
 	privacy()

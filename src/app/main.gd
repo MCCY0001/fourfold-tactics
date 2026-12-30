@@ -754,11 +754,12 @@ func start(number = 0, theme_id = -1, opening = false, starter = -1):
 	prepare_combat()
 	if opening:
 		intro.begin(self)
+		sound.fx("card")
 	elif strategy == Campaign.PUZZLE:
 		feedback.settle()
+		sound.turn_start()
 	else:
 		feedback.start_turn(self, 0)
-	sound.fx("card" if opening else "turn")
 
 
 func enhancement():
@@ -1258,8 +1259,6 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 		wait = maxf(wait, feedback.deal_time())
 		if g.pending_fatigue:
 			wait = maxf(wait, feedback.deal_time() + feedback.FATIGUE_DURATION + .38)
-		else:
-			sound.fx("turn")
 	else:
 		feedback.settle()
 		feedback.update_resources(self, resources)

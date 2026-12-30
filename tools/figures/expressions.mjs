@@ -20,11 +20,11 @@ const strong=r=>[1,3,4,6].includes(r)
 
 // Local x runs from tear duct to temple. Fold the lids to the same curved
 // seam; clip iris, catchlight and sclera behind it as the lashes meet.
-export function eyeRig(r,s,ox,oy,depth=()=>0,side=s){
+export function eyeRig(r,s,ox,oy,depth=()=>0,side=s,ling=false){
  const hard=strong(r),spectral=r===7
- const height=[1,.66,1,.62,.71,1,.73,1][r]
- const slope=[0,.095,0,.175,.118,0,.16,0][r]
- const span=[1,1.08,1,1.09,1.08,1,1.11,1][r]
+ const height=ling?.82:[1,.66,1,.62,.71,1,.73,1][r]
+ const slope=ling?.133:[0,.095,0,.175,.118,0,.16,0][r]
+ const span=ling?1.075:[1,1.08,1,1.09,1.08,1,1.11,1][r]
  return (part,draw)=>morph(([px,py,z],key)=>{
   const x=(px*s-ox)*span
   let y=py-oy
@@ -82,15 +82,16 @@ export function eyeRig(r,s,ox,oy,depth=()=>0,side=s){
 
 // Ribbon cross sections follow the jaw, including the raised lower lip,
 // dark cavity, teeth and tongue. The lips meet in the neutral shape.
-export function mouth(r,depth){
- const width=[12,16,8.5,16,25,9][r]
+export function mouth(r,depth,ling=false){
+ const width=ling?10.6:[12,16,8.5,16,25,9][r]
  const center=[-28.3,-28,-29,-29,-30.7,-28][r]
  const open=[9,9,3.4,10,17,6.4][r]
  const color=['832c32','512219','903e41','521326','382118','962843'][r]
  const curve=(x,key)=>{
   const t=x/width,u=abs(t),edge=1.-t*t
   let y=center
-  if(r===5)y+=2.5*u*u+(t>0?1.1*t:0)-.93*cos((u-.34)*PI*1.5)
+  if(ling)y+=2.48*t*t+1.48*t-.47*cos((u-.28)*PI*1.5)
+  else if(r===5)y+=2.5*u*u+(t>0?1.1*t:0)-.93*cos((u-.34)*PI*1.5)
   else if(r===3)y+=1.8*t-.5*t*t
   else if(r===4)y-=2.8*u
   else y-=1.2*t*t

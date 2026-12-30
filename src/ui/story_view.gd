@@ -67,7 +67,7 @@ func deal(m):
 		m.feedback.settle()
 		m.change_time = m.tick
 		m.clear_focus()
-		m.sound.fx("turn")
+		m.sound.turn_start()
 	else:
 		m.opening_hand.begin(m)
 

@@ -172,7 +172,11 @@ func check_catalogue():
 		var c=D.CARDS[k]
 		var row=lines.get(c.n,[])
 		check(not row.is_empty() and row[1]==D.type_line(k) and row[2]==str(c.c) and row[3]==D.RANKS[c.rank] and row[5]==D.full_rule(k)+" |",["card reference",k])
-		check(D.full_rule(k)==D.action_text(c.desc) and not "回合" in D.full_rule(k),["single display timing",k])
+		var rule = D.full_rule(k)
+		check(rule==D.action_text(c.desc) and "回合" not in rule.replace("己方回合开始时",""),["single display timing",k])
+		check(rule.count("己方回合开始时")==c.desc.count("己方回合开始时"),["start of turn",k])
+		check(D.card_caption(k)==("" if k==0 else rule),["only generic durability hidden",k])
+	check("耐久" in D.rule_text(0) and D.meaning("己方行动开始时")==D.meaning("己方回合开始时"),"reference and old search term")
 	var text=JSON.stringify([D.CARDS,D.PURPOSE,D.DECKS,D.TERM_GROUPS,D.KEYWORDS,D.TIMINGS])
 	for retired in ["军队","幻影","护盾","品质","**遗志**"]:
 		check(retired not in text,["retired label",retired])

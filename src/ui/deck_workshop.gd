@@ -268,7 +268,7 @@ static func detail(h):
 	Kit.label(h,d.n,673,201+shift,356,34,Kit.GOLD,false,true)
 	Kit.label(h,"%d / %d 张" % [h.draft.count(k),D.cap(k)],1125,201+shift,200,23,Kit.SUB,true)
 	Metal.trim_line(h,234+shift,670,627,Kit.BRASS)
-	var text = D.full_rule(k)
+	var text = D.card_caption(k)
 	var y = h.rules.side_caption(h,text,Rect2(674,260+shift,622,160),card_rect.size.x,22)+16
 	h.rules.definitions(h,k,Rect2(674,y,622,612-y),20)
 	if reason != "":

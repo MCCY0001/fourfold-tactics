@@ -4,7 +4,8 @@ uniform vec4 anchor = vec4(0.);
 uniform vec3 root_bend;
 uniform vec3 mid_bend;
 uniform vec3 tip_bend;
-uniform float sheen = 0.;
+uniform float garment_rank = 0.;
+uniform bool full_set = false;
 uniform float team = 0.;
 // Wardrobe and portraits keep the studio setup. On the board, colour and
 // light-space depth come from the current diorama.
@@ -129,7 +130,6 @@ void fragment(){
                 c=dye*(bounce*.52+reflected*.49);
                 c+=high*(line+band*.25+reflection*.6+edge*.18);
                 c+=vec3(.21,.21,.32)*pow(max(0.,dot(n,normalize(vec3(.81,-.49,.56)))),16.);
-                c+=high*sheen*(.6+.4*sin(TIME*2.9+VERTEX.y*7.))*glint;
                 c+=border*(high*glint*.32-dye*(1.-glint)*.27)*(.65+fine*.35);
                 detail=.011*sin(p.y*1.4+p.x*.31);
             }else{
@@ -182,7 +182,6 @@ void fragment(){
     c+=vec3(1.,.92,.81)*border*opacity*glint*(1.-occlusion*.8)*(m>0.? .53:.46);
     c*=1.-border*(1.-glint)*.18;
     c+=vec3(1.,.87,.65)*smoothstep(.79,.99,glint)*border*.23*(1.-occlusion);
-    if(m==2. || m==3.) c+=high*sheen*(.6+.4*sin(TIME*2.9+VERTEX.y*7.))*glint;
     c+=mix(vec3(.02,.25,.64),vec3(.78,.045,.01),max(0.,team))*abs(team)*pow(1.-abs(n.z),2.);
     }
     // Portrait colors use a separate two-tone ramp. No metallic edge glints,
@@ -195,6 +194,36 @@ void fragment(){
     if (venue_axis.y>.1 && m<5.){
         c*=mix(vec3(1.),venue_tint,.37)*exposure;
         c+=surface*max(.0,dot(n,k))*.106*venue_tint;
+    }
+    // Finish follows the garment in sculpt space, including cloth folds.
+    // No screen-space halos, extra draw passes or light on faces and skin.
+    if(garment_rank>0. && m<5. && finish!=14. && farewell.a<=0. && crystallize<=0.){
+        float jewel = (m==2. || m==3. || m==4. || finish==13.) ? 1. : 0.;
+        float edge = 1.-abs(n.z);
+        float glimmer = edge*edge*(.43+.57*glint)+.49*spec*spec*spec*glint;
+        float strength = (venue_axis.y>.1 ? .61 : 1.)*(1.-.6*occlusion);
+        vec3 effect = vec3(.21,.59,1.)*.25*glimmer;
+        if(garment_rank>=2.){
+            float phase = local_point.y+.42*local_point.x+.21*local_point.z;
+            float wave = .5+.5*sin(phase*.037-TIME*1.94);
+            effect = vec3(.67,.41,1.)*(.13+.31*wave)*(glimmer+.26*jewel);
+            if(garment_rank>=3.){
+                // A thin travelling reflection on the trim. Full suits carry
+                // a softer second highlight across the same seam.
+                float line = fract(phase/380.-TIME*.23);
+                float beam = 1.-smoothstep(.012,.089,abs(line-.47));
+                if(full_set) beam+=.47*(1.-smoothstep(.0,.044,abs(line-.59)));
+                float trace = .23*glimmer+beam*(.08+.36*glimmer+.32*jewel);
+                effect = vec3(1.,.64,.20)*trace;
+                if(garment_rank>=4.){
+                    float silk = .5+.5*sin(.091*local_point.x+.06*local_point.y+TIME*1.61);
+                    vec3 fire = mix(vec3(1.,.12,.34),vec3(1.,.81,.33),silk);
+                    effect += fire*(.16+.23*wave)*(glimmer+.55*jewel);
+                    effect += vec3(.96,.77,.50)*beam*wave*.38*(glint+jewel);
+                }
+            }
+        }
+        c += effect*strength*(vec3(1.)-.58*clamp(c,vec3(0.),vec3(1.)));
     }
     if(farewell.a > 0. || crystallize > 0.){
         vec3 block = floor(surface_point * 23.);

@@ -381,6 +381,27 @@ func region_cue(kind,cell=-1):
 	play_clip(cue,clip,-4. if family in ["grass","arrival"] else -2.,1.,"Combat",family,cell)
 
 
+# The metal sweep used to be replaced by the two softer board cues.
+# Keep the attack and its answer on one player, even during a full deal.
+func turn_start():
+	var m = get_parent()
+	if muted() or m.screen != "battle" or m.g.winner >= 0:
+		return
+	var own = m.g.side == 0
+	var stone = catalog.take("turn0" if own else "turn1")
+	var bell = clips.get("turn")
+	var cue = bell if bell else stone
+	if bell and stone:
+		var pair = AudioStreamSynchronized.new()
+		pair.stream_count = 2
+		pair.set_sync_stream(0,bell)
+		pair.set_sync_stream_volume(0,2.)
+		pair.set_sync_stream(1,stone)
+		pair.set_sync_stream_volume(1,-1.)
+		cue = pair
+	play_clip("turn",cue,0.,1.08 if own else .82,"UI","turn_start")
+
+
 func fx(key, gain = 0., pitch = 1., cell = -1):
 	if muted():
 		return

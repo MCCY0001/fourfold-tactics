@@ -29,6 +29,9 @@ const FRAME = [
 	[72, 149, 56, 58, 54], [79, 141, 55, 58, 62], [53, 152, 55, 55, 39], [72, 148, 58, 60, 53],
 	[87, 147, 62, 64, 68], [50, 141, 51, 55, 46], [76, 148, 57, 60, 55], [61, 150, 55, 58, 47]
 ]
+# Amount to bring each boot inward from its authored rest socket.
+# Keep the planted hip and the actual boot mesh at their original size.
+const HERO_INSET = [6, 5, 4, 6, 6, 7, 6, 5]
 const HIP_LIFT = [13, 10, 15, 13, 12, 14, 12, 8]
 const ARM_DROP = [67, 58, 70, 68, 61, 64, 66, 69]
 const ARM_SPREAD = [16, 19, 16, 16, 20, 17, 18, 16]
@@ -102,7 +105,7 @@ func activate(part, weight):
 	return true
 
 
-func attach(label, mesh, sheen = 0):
+func attach(label, mesh, rank = 0, complete = false):
 	if not joints.has(label):
 		var joint = Node3D.new()
 		joint.name = label
@@ -138,12 +141,13 @@ func attach(label, mesh, sheen = 0):
 			lag = .65
 		motion_parts.append([part, pace, lag])
 	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var key = Vector2i(team, sheen)
+	var key = Vector3i(team, rank, int(complete))
 	if not materials.has(key):
 		var finish = ShaderMaterial.new()
 		finish.shader = Finish
 		finish.set_shader_parameter("team", team * .48)
-		finish.set_shader_parameter("sheen", sheen * .074)
+		finish.set_shader_parameter("garment_rank", float(rank))
+		finish.set_shader_parameter("full_set", complete)
 		materials[key] = finish
 	part.material_override = materials[key]
 	if label in ["tail", "cape", "charm"]:
@@ -155,8 +159,11 @@ func wardrobe(id, slots, look, isolated = -1):
 	var meshes = library(id, defer_shapes and study)
 	for key in meshes:
 		var info = key.split(".")
-		var sheen = 0
+		var rank = 0
+		var complete = false
 		if info[0] == "body":
+			if info[1] in ["hair","cropped"] and (info[1]=="cropped") != (slots[0] in [1,3,4]):
+				continue # Leon's closed helmets cover the loose curls.
 			if isolated >= 0 or info[1] in ["upper", "lower", "fist", "open", "closed", "relaxed"]:
 				continue
 		else:
@@ -165,12 +172,11 @@ func wardrobe(id, slots, look, isolated = -1):
 				continue
 			if slots[slot] != int(key[1]):
 				continue
-			if rig_id == 12:
+			if rig_id == 12 or isolated >= 0:
 				var item = Wardrobe.items(race, slot)[look[slot]]
-				sheen = maxi(0, item.rank - 1)
-				if item.set_id in [2, 3] and slots.count(item.set_id) == 6:
-					sheen += 2
-		attach("skull" if info[1] == "expression" else info[1], meshes[key], sheen)
+				rank = item.rank
+				complete = isolated < 0 and item.set_id in [2,3] and look.count(item.id) == 6
+		attach("skull" if info[1] in ["expression","hair","cropped"] else info[1], meshes[key], rank, complete)
 
 
 func dress(u, equipped_id = null):
@@ -222,6 +228,9 @@ func dress(u, equipped_id = null):
 			hand = "fist"
 		attach("palm" + s, parts["body." + hand])
 	equip(u.get("w",-1) if equipped_id==null else equipped_id)
+	if rig_id == 12:
+		for side in [-1,1]:
+			pose("leg"+str(side),Transform3D.IDENTITY)
 	bind_pose()
 	idle(0., false)
 
@@ -254,7 +263,9 @@ func tile(r, slot, item):
 	race = r
 	var slots = [0, 0, 0, 0, 0, 0]
 	slots[slot] = item.shape
-	wardrobe("h%d" % r, slots, slots, slot)
+	var look = Wardrobe.expand(0,r)
+	look[slot] = item.id
+	wardrobe("h%d" % r, slots, look, slot)
 	var rot = Basis(Vector3.RIGHT, .22) * Basis(Vector3.UP, -2.73 if slot == 5 else .38)
 	var bounds
 	for joint in joints.values():
@@ -509,6 +520,10 @@ func head_pose(nod = 0., yaw = 0., tilt = 0., focus = 0.):
 		if rig_id == 12:
 			chin += Character.WATCH[race].x*watch
 			yaw -= Character.WATCH[race].y*watch
+	if rig_id == 12 and race == 5 and weapon < 0 and not battle_view:
+		tilt += .072
+		yaw -= .056
+		chin += .046
 	var rot = Basis.from_euler(Vector3(nod - chin, yaw, tilt))
 	joints.skull.transform = Transform3D(rot, neck - rot * neck + shoulder_shift)
 	if study and rig_id==12 and weapon>=0:
@@ -1508,10 +1523,18 @@ func set_planted(planted):
 		part.visible = not planted
 
 
+func stance_half_width():
+	return FRAME[race][4] - (HERO_INSET[race] if rig_id == 12 else 0)
+
+
 func pose(label, xf):
 	if not joints.has(label):
 		return
 	var local = transform.affine_inverse() * xf * transform
+	if rig_id == 12 and label.begins_with("leg"):
+		# Evaluate from rest on every sample. The same transformed ankle
+		# drives the boot and both leg solvers, including after a reset.
+		local = local.translated_local(Vector3.RIGHT * int(label.substr(3)) * HERO_INSET[race])
 	if label=="skull" and joints.has("jaw"):
 		dragon_head(local)
 		return
@@ -1637,8 +1660,15 @@ func envelope(scale_factor):
 			if not part.visible:
 				continue
 			var box = part.get_aabb()
+			var local = transform * joint.transform
+			var orbit = INF
+			# An upright, centred joint can use its baked orbit at every yaw.
+			if (part.mesh.has_meta("orbit_radius") and local.origin.is_zero_approx()
+					and local.basis.y.normalized().is_equal_approx(Vector3.UP)):
+				var scale_xz = maxf(local.basis.x.length(), local.basis.z.length())
+				orbit = part.mesh.get_meta("orbit_radius") * scale_xz * maxf(absf(scale_factor.x), absf(scale_factor.z))
 			for i in 8:
-				var p = transform * joint.transform * box.get_endpoint(i) * scale_factor
-				bounds.append(Vector2(absf(p.y - .65), Vector2(p.x, p.z).length()))
+				var p = local * box.get_endpoint(i) * scale_factor
+				bounds.append(Vector2(absf(p.y - .65), minf(orbit, Vector2(p.x, p.z).length())))
 	return bounds
 

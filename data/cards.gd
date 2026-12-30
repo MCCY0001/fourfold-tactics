@@ -1841,7 +1841,7 @@ static func action_text(text):
 		.replace("上个敌方回合","上次敌方行动")
 		.replace("每个敌方回合","每次敌方行动时")
 		.replace("每个己方回合","每次己方行动时")
-		.replace("己方回合","己方行动")
+		.replace("己方回合结束时","己方行动结束时")
 		.replace("多留一回合","留到下次己方行动结束")
 		.replace("本回合","本次行动阶段")
 		.replace("每回合","每个行动阶段")
@@ -1850,6 +1850,12 @@ static func action_text(text):
 
 static func full_rule(k):
 	return action_text(IN_PLAY[k].desc)
+
+
+# Longsword has no special effect. Keep its durability rule in the
+# reference and search index, but leave the card's caption empty.
+static func card_caption(k):
+	return "" if k == 0 else full_rule(k)
 
 
 static func mechanic(k):

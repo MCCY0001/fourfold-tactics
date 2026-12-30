@@ -80,7 +80,6 @@ func advance(m, dt):
 				m.wait = (m.feedback.PLAYER_BANNER if m.g.side == 0 else m.feedback.OPPONENT_BANNER) * m.feedback.speed
 				m.change_time = m.tick
 				m.mark_key = []
-				m.sound.fx("turn")
 
 
 func hold_time():

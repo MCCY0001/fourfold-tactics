@@ -324,12 +324,12 @@ func add_record(k, hero = -1, phantom = false):
 
 
 func retouched_item(r, slot, item):
+	if item > 0 and slot < 5: return true
 	match slot:
-		1: return (r in [1,2] and item > 0) or (r in [3,4,6,7] and item == 0) or r == 5
-		2: return (r == 5 and item > 0) or (r == 3 and item == 0)
+		1: return r in [3,4,5,6,7]
+		2: return r == 3
 		3: return r == 5
-		4: return (r in [3,5] and item > 0) or (r == 2 and item in [2,5])
-		5: return r in [3,4,6,7]
+		5: return r in [3,4,5,6,7]
 	return false
 
 

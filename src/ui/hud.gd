@@ -2054,7 +2054,7 @@ func gallery():
 	if kind.is_empty():
 		kind = D.CATEGORIES[D.category(active)]
 	ThemeKit.label(self,kind,face.position.x,599,face.size.x,20,ThemeKit.ARMOR,true,true)
-	var text = D.full_rule(active)
+	var text = D.card_caption(active)
 	var body = rules.caption_rect(text,face,60.,145.,20)
 	rules.draw(self,text,body,20,gallery_filter.menu == "",true)
 	ThemeKit.button(self,"card_tale",Rect2(face.position.x,785,face.size.x,60),"牌中往事",ThemeKit.Role.NORMAL,false,true,20)

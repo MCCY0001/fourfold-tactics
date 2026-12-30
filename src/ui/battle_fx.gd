@@ -48,6 +48,7 @@ static func realm_title(g):
 
 
 func start_turn(m, previous_size):
+	m.sound.turn_start()
 	realm_cue = realm_title(m.g)
 	var marks=m.g.sprouts if m.g.terrain==Realm.GROVE else m.g.realm.forecast
 	if m.g.side==m.g.first_side and Realm.phase(m.g.round_number())==Realm.Phase.PREVIEW and not marks.is_empty():

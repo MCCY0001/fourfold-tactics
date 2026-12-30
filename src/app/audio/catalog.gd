@@ -32,7 +32,7 @@ const PRIORITY = {
 	"heavy":77, "forecast":67, "realm":72, "arrival":66, "protection":56,
 	"curse":61,"chill":59, "repel":55, "land":49, "afterimage":48,
 	"guard":66, "armour_crack":67, "step":12, "hurt_unit":39, "overgrow":71, "fatigue":78, "final":94,
-	"stinger":92, "hurt":66, "end":91
+	"turn_start":80, "stinger":92, "hurt":66, "end":91
 }
 const INTERVAL = {
 	"tap":.065, "move":.095, "select":.090, "draw":.076, "work":.12,

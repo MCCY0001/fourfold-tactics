@@ -8,7 +8,8 @@ const step=(n,f)=>Array.from({length:n},(_,i)=>f(i/n))
 const tau=2*PI
 export function portrait(r,job=0,detail=false,field=false){
  const fox=r===5, warrior=r!==2&&!fox
- const chin=fox?-46:-49
+ const ling=fox&&!job
+ const chin=ling?-48:fox?-46:-49
  const contour=warrior?[
   [-49,5,33,8],[-47,16,30,14],[-41,26,24,24],[-34,34,17,35],
   [-22,41,11,45],[-14,44,8,49],[-5,45,8,50],[7,46,7,50],
@@ -97,7 +98,7 @@ export function portrait(r,job=0,detail=false,field=false){
  for(let s of [-1,1]){
   let ox=warrior?19.6:fox?18.8:18.5,oy=warrior?-5.5:fox?-6:-5
   let pt=(x,y)=>[s*(ox+x*(detail&&role==='iris'?.87:1)),oy+y*(detail&&r!==1?.9:1)]
-  const rig=eyeRig(r,s,ox,oy,profile)
+  const rig=eyeRig(r,s,ox,oy,profile,s,ling)
   let role='white'
   const draw=fn=>role?rig(role,fn):fn()
   let shape=(v,d,c)=>draw(()=>patch(v.map(p=>pt(...p)),d,c))
@@ -175,7 +176,7 @@ export function portrait(r,job=0,detail=false,field=false){
   role='brow'
   line([[-11,7],[-3,11],[4,12],[10,12]],[.12,.74,.86,.2],1.04,'f5b9ac')
   if(fox){
-   line(job===96?[[-12,12],[-5,16],[3,21],[11,21]]:[[-12,14],[-5,17],[3,20],[11,19]],[.28,1.27,1.6,.25],1.2,'995365')
+   line(ling?[[-12,13+s],[-5,17+s],[3,18.5],[12,17]]:job===96?[[-12,12],[-5,16],[3,21],[11,21]]:[[-12,14],[-5,17],[3,20],[11,19]],[.28,1.27,1.6,.25],1.2,'995365')
   }else{
    line([[-14,10],[-10,11],[-3,15],[5,19],[12,18]],[.65,1.85,2.36,1.6,.16],1.2,'795048')
   }
@@ -212,7 +213,7 @@ export function portrait(r,job=0,detail=false,field=false){
   bead([0,-18,57.25],2.25,2.1,2.05,'fff1e9/f',10,5)
   stroke([[-1.8,-19.3],[.2,-20.2],[1.25,-19.7]],[.15,.68,.15],2.49,'e8a38f')
  }
- mouth(r,profile)
+ mouth(r,profile,ling)
  if(!fox)for(let s of [-1,1]){
   pipe([[s*36,-8,23],[s*57,-6,19],[s*79,5,10],[s*102,18,0]],[18,15,9,.3],'fff0df/f',10,[0,0,1],.75)
   pipe([[s*47,-10,33],[s*59,-7,31],[s*79,4,17],[s*95,13,5]],[5,9,5,.1],'ffae98/f',8,[0,0,1],.45)
