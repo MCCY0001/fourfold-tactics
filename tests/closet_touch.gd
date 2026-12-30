@@ -66,6 +66,8 @@ func view_gestures():
 	touch_at(0, center, "up")
 	var saved = Vector3(v.angle, v.pitch, v.zoom)
 	await tap("socket_5")
+	await tap("look2")
+	check(Vector3(v.angle,v.pitch,v.zoom) == saved and h.socket == 5, "set keeps camera and socket")
 	await tap("wear_5_1")
 	check("hall_skill" not in h.buttons and "hall_weapon" not in h.buttons, "skill text is permanent")
 	for spec in h.H.ALL:
@@ -116,7 +118,15 @@ func run():
 	await view_gestures()
 	for race in 8:
 		await tap("race" + str(race))
-		check("look3" not in h.buttons, "no outfit shortcut")
+		for group in [1,2,3,0]:
+			var button = "look"+str(group)
+			check(button in h.buttons and h.buttons[button].size.y >= 48., "set touch target")
+			await tap(button)
+			check(h.outfit == h.Wardrobe.expand(group,race) and m.profile.outfits[race] == 0, "set trial on current hero")
+			var effect = h.statue.get_meta("sculpt").finery
+			check((effect != null) == (group >= 2), "set effect only for legendary and glory")
+			if effect:
+				check(effect.multimesh.mesh.material.get_shader_parameter("glory") == (group == 3), "correct effect tier")
 		check(h.viewer.span < 1.8, "default hero framing "+str(race))
 		if race == 5:
 			for id in 6:
@@ -153,6 +163,10 @@ func run():
 	check(m.profile.outfits[1] == 0 and h.trials.is_empty(), "save only current outfit")
 	check(m.profile.outfits[7] == [4, 5, 4, 5, 4, 5], "confirm")
 	await tap("heroes")
+	await tap("look3")
+	check(h.outfit == [3,3,3,3,3,3] and m.profile.outfits[7] == [4,5,4,5,4,5], "preview over saved mix")
+	await tap("restore")
+	check(h.outfit == [4,5,4,5,4,5] and h.trials.is_empty(), "restore saved mix after set")
 	await tap("wear_2_1")
 	m.system_back()
 	check(h.modal == "leave_closet", "back offers save, discard or continue")

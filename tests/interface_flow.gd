@@ -41,7 +41,8 @@ func dress(piece):
 
 func wardrobe():
 	h.activate("heroes")
-	dress(2)
+	h.activate("look2")
+	check(h.outfit == [2,2,2,2,2,2] and m.profile.outfits[0] == 0, "whole set is a trial")
 	var before = h.outfit.duplicate()
 	h.activate("race4")
 	dress(1)
@@ -67,7 +68,7 @@ func wardrobe():
 		check(h.button_at(Vector2(x,733))=="","no reset behind failure notice")
 	check(h.button_at(Vector2(1440,729))=="restore","restore remains available beside notice")
 	m.profile.blocked = false
-	dress(3)
+	h.activate("look3")
 	h.activate("race0")
 	dress(1)
 	h.back()

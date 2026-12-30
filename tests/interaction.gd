@@ -200,6 +200,16 @@ func exercise():
 			expect(term in m.DB.KEYWORDS, "definition " + term)
 	await press("heroes")
 	await press("race2")
+	await press("look2")
+	expect(m.hud.outfit == [2,2,2,2,2,2] and m.hud.statue.get_meta("sculpt").finery != null, "one click for legendary")
+	await press("look3")
+	expect(m.hud.outfit == [3,3,3,3,3,3] and m.profile.outfits[2] == 0 and m.profile.hero != 2, "glory preview only")
+	await press("wear_2_2")
+	expect(m.hud.outfit == [3,3,2,3,3,3] and not m.hud.statue.get_meta("sculpt").finery, "mix directly after set")
+	await press("wear_2_3")
+	expect(m.hud.statue.get_meta("sculpt").finery != null, "matching the sixth piece restores the effect")
+	await press("look0")
+	expect(2 not in m.hud.trials, "original set clears trial")
 	await press("wear_2_2")
 	expect(m.hud.outfit == [0, 0, 2, 0, 0, 0] and m.profile.outfits[2] == 0, "try shoulder only")
 	for slot in [1,2,3]:
@@ -213,7 +223,7 @@ func exercise():
 	expect(m.hud.turntable > 0. and m.hud.tiles != null, "back preview")
 	await press("wear_5_5")
 	expect(m.hud.outfit == [5, 3, 3, 3, 4, 5], "mix individual items")
-	for removed in ["sample_weapon","hero_info","look0","look1","look2","look3"]:
+	for removed in ["sample_weapon","hero_info"]:
 		expect(removed not in m.hud.buttons, "removed control "+removed)
 	await press("restore")
 	expect(m.hud.outfit == [0, 0, 0, 0, 0, 0], "cancel all edits")
@@ -240,9 +250,8 @@ func exercise():
 	await settle()
 	expect("hall_skill" not in m.hud.buttons and "socket_0" in m.hud.buttons, "no skill toggle in wardrobe")
 	expect("hall_weapon" not in m.hud.buttons and m.hud.statue.get_meta("sculpt").weapon == -1,"only skill on unarmed hero")
-	for slot in 6:
-		await press("socket_"+str(slot))
-		await press("wear_%d_1" % slot)
+	await press("look1")
+	expect(m.hud.socket == 5 and m.hud.outfit == [1,1,1,1,1,1], "set preserves selected slot")
 	await press("race2")
 	await settle()
 	expect(m.profile.hero != 2 and m.hud.trying == 2, "single click previews")

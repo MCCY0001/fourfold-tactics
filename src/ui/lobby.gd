@@ -903,6 +903,12 @@ func activate(id):
 	elif id in ["shelf_prev", "shelf_next"]:
 		shelf += 1 if id == "shelf_next" else -1
 		refresh_tiles()
+	elif section == "heroes" and id.begins_with("look") and id.substr(4).is_valid_int():
+		var group = int(id.substr(4))
+		if group in Wardrobe.SETS and outfit.count(group) != Wardrobe.SLOTS.size():
+			expiry = 0.
+			outfit = Wardrobe.expand(group, trying)
+			show_model()
 	elif id.begins_with("wear_"):
 		var params = id.split("_")
 		var pick = int(params[2])
@@ -1233,6 +1239,16 @@ func hall_seal(r, text, color):
 
 func dressing_room():
 	var entries = Wardrobe.items(trying, socket)
+	ThemeKit.label(self,"整套试穿",1025,175,98,22,GOLD,false,true)
+	for i in Wardrobe.SETS.size():
+		var set_id = Wardrobe.SETS[i]
+		var rank = entries[set_id].rank
+		var label = Wardrobe.collection_name(trying, set_id) if set_id == 0 else D.RANKS[rank]
+		var selected = outfit.count(set_id) == Wardrobe.SLOTS.size()
+		var r = Rect2(1128 + 101*i, 140, 95, 56)
+		choice_frame("look"+str(set_id),r,selected)
+		jewel(r.position + Vector2(22,28),9.,Color(D.TINT[rank]))
+		ThemeKit.label(self,label,r.position.x+33,175,51,20,ThemeKit.TEAL if selected else CREAM,true,selected)
 	var saved = Wardrobe.expand(m.profile.outfits[trying], trying)
 	var current = entries[outfit[socket]]
 	for j in Wardrobe.SLOTS.size():
@@ -1380,7 +1396,6 @@ func hero_room():
 	var tip = center_arrow + Vector2(-14,-6)
 	draw_colored_polygon(PackedVector2Array([tip,tip+Vector2(1,-13),tip+Vector2(12,-2)]),ink)
 	ThemeKit.panel(self,Rect2(1001,120,552,738))
-	ThemeKit.label(self,"装扮",1026,174,193,26,GOLD,false,true)
 	biography_icon()
 	dressing_room()
 	draw_line(Vector2(1025,687),Vector2(1526,687),ThemeKit.LINE,1.)
