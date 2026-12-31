@@ -42,3 +42,6 @@ chronicle_flow
 chronicle_matches
 grove
 regions
+classic_rules
+classic_flow
+classic_play

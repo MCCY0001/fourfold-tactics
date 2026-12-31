@@ -85,7 +85,7 @@ func enroll(m):
 		foes.insert(3+randi_range(0,1),local)
 	m.profile.festival = {
 		"race":m.profile.hero, "cards":m.profile.get_deck(m.deck).counts.duplicate(),
-		"hp":DB.CARDS[12].hp, "foes":foes.slice(0,5), "round":0, "choice":0
+		"run":m.profile.classic.serial+1, "hp":DB.CARDS[12].hp, "foes":foes.slice(0,5), "round":0, "choice":0
 	}
 
 
@@ -104,6 +104,11 @@ func begin(m):
 	if C.fixed(m.strategy):
 		m.stage = selected(m.strategy)
 	elif m.strategy == C.FESTIVAL:
+		var other = m.profile.pilgrimage
+		if not other is Dictionary or other.get("run",{}):
+			m.hud.tip("有巡礼赛程未结束，请先回到对应版本完成本届")
+			return
+		var old = m.profile.festival.duplicate(true)
 		if m.profile.festival.is_empty():
 			if not DB.compatible(m.profile.get_deck(m.deck).counts,m.profile.hero):
 				m.hud.tip("请先选择与英雄相符的牌组")
@@ -113,10 +118,15 @@ func begin(m):
 		m.stage = t.round
 		if t.choice < 0:
 			t.choice = route
+		if not m.save_options():
+			m.profile.festival = old
+			m.hud.tip("报名未保存，请检查存档后再试")
+			return
 	m.start(0,-1,true)
 
 
 func loadout(m, number, theme_id):
+	if m.classic.practice: return m.classic.loadout()
 	var race = m.profile.hero
 	var cards = m.profile.get_deck(m.deck).counts
 	var arena = theme_id
@@ -161,6 +171,7 @@ func install(m):
 	settled = false
 	save_failed = false
 	m.g.set_objective(m.strategy,m.stage)
+	if m.classic.practice: return
 	if m.strategy == C.FESTIVAL:
 		var t = m.profile.festival
 		m.g.heroes[0].hp = health(t,t.choice)
@@ -170,6 +181,10 @@ func install(m):
 
 func settle(m):
 	if settled or m.g.winner < 0:
+		return
+	if m.classic.active:
+		settled = m.classic.settle(m)
+		save_failed = not settled
 		return
 	settled = true
 	var won = m.g.winner == 0
@@ -182,17 +197,6 @@ func settle(m):
 				p.story_clear |= 1 << m.stage
 			else:
 				p.puzzle_clear |= 1 << m.stage
-		C.FESTIVAL:
-			if not won or m.stage == C.FINALS-1:
-				if won:
-					p.cups += 1
-				p.festival = {}
-				p.year += 1
-			else:
-				p.festival.hp = m.g.heroes[0].hp
-				p.festival.round += 1
-				p.festival.choice = -1
-				route = 0
 		_:
 			return
 	save_failed = not m.save_options()
@@ -211,6 +215,8 @@ func next_page(m):
 
 
 func result_progress(m):
+	if m.strategy==C.FESTIVAL and m.classic.practice:
+		return "独立练习   ·   "+("从第 %d 轮接手"%m.classic.start_round if m.classic.start_round else "从头重练")+"   ·   不计正式成绩"
 	if C.fixed(m.strategy):
 		var n = 0
 		var pages = C.chapters(m.strategy)
@@ -237,6 +243,10 @@ func proceed(m):
 	if m.g.winner < 0:
 		return
 	settle(m)
+	if m.classic.active and not settled: return
+	if m.classic.practice:
+		m.lobby()
+		return
 	if C.fixed(m.strategy):
 		if m.g.winner == 0:
 			var next = next_page(m)

@@ -109,6 +109,7 @@ static func draw(h):
 		title = "残局已解"
 	elif win and m.strategy == C.FESTIVAL and m.stage == C.FINALS-1:
 		title = "大典夺魁"
+	if m.classic.practice: title = "练习胜利" if win else "练习落败"
 	var title_pos = Vector2(550, center.y + 229. * .775 + 22. + 13. * (1. - show))
 	var text_alpha = smoothstep(.17, .36, t)
 	h.draw_string_outline(h.bold, title_pos, title, HORIZONTAL_ALIGNMENT_CENTER, 500, 56, 9, Color(Color("27101e"), text_alpha))
@@ -151,11 +152,13 @@ static func draw(h):
 		var lines = h.card_lines(page.win if win else page.loss,1170,21)
 		for i in lines.size():
 			h.ThemeKit.label(h,lines[i],161,y+92+i*30,1278,21,Color(h.MUTED,done),true)
-	if m.journey.save_failed:
+	if m.journey.save_failed and not m.classic.active:
 		h.mid("进度暂未保存  ·  "+m.profile.last_issue,0,882,1600,18,h.RED)
 	if t > .34:
 		var top = y+(155 if m.strategy==C.STORY else (103 if progress!="" else 77))
-		if C.fixed(m.strategy) and not label.begins_with("返回"):
+		if m.classic.active:
+			h.war.result_buttons(h,top)
+		elif C.fixed(m.strategy) and not label.begins_with("返回"):
 			h.ThemeKit.button(h,"menu",Rect2(355,top,256,73),"主菜单")
 			h.ThemeKit.button(h,"story_select",Rect2(638,top,283,73),"选择章节" if m.strategy==C.STORY else "选择残局")
 			h.ThemeKit.button(h,"start",Rect2(948,top,297,73),label,h.ThemeKit.Role.PRIMARY,false,true,26)

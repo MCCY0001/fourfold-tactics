@@ -30,6 +30,10 @@ var puzzle_clear = 0
 var cups = 0
 var year = 16
 var festival = {}
+const Archive = preload("res://src/app/classic_archive.gd")
+var archive = Archive.new()
+var classic = Archive.fresh()
+var pilgrimage = {}
 
 
 func read_chronicle(cfg):
@@ -44,6 +48,14 @@ func read_chronicle(cfg):
 	story_clear = masks[0] & 255
 	puzzle_clear = masks[1] & 255
 	cups = masks[2]
+	# Preserve the alternate tournament when this build loads the same profile.
+	pilgrimage = cfg.get_value("chronicle","pilgrimage",{})
+	var stored = cfg.get_value("chronicle","classic",Archive.fresh())
+	if Archive.valid(stored):
+		classic = stored
+	else:
+		blocked = true
+		last_issue = "经典战纪索引异常，已保留原存档并暂停写入"
 	var record = cfg.get_value("chronicle","festival",{})
 	festival = record if preload("res://src/app/journey.gd").valid_tour(record) else {}
 
@@ -159,6 +171,7 @@ func read_data(m):
 	flash = clampi(int(config.get_value("settings", "flash", 2)), 0, 2)
 	shake = clampi(int(config.get_value("settings", "shake", 2)), 0, 2)
 	m.previous = int(config.get_value("settings", "previous", -1))
+	if source==path: archive.clean(self)
 	if m.previous < -1 or m.previous >= m.Game.THEMES.size():
 		m.previous = -1
 
@@ -176,6 +189,8 @@ func save(m):
 	cfg.set_value("chronicle","cups",cups)
 	cfg.set_value("chronicle","year",year)
 	cfg.set_value("chronicle","festival",festival)
+	cfg.set_value("chronicle","classic",classic)
+	if pilgrimage: cfg.set_value("chronicle","pilgrimage",pilgrimage)
 	cfg.set_value("storage", "slots", DB.CARDS.size())
 	cfg.set_value("storage", "custom", m.deck >= DB.PRESETS)
 	cfg.set_value("storage", "decks", decks)
@@ -241,4 +256,6 @@ func verify_write(file, m):
 		and check.get_value("chronicle","cups") == cups
 		and check.get_value("chronicle","year") == year
 		and check.get_value("chronicle","festival") == festival
+		and check.get_value("chronicle","classic") == classic
+		and check.get_value("chronicle","pilgrimage",{}) == pilgrimage
 	)

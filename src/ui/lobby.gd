@@ -1,6 +1,13 @@
 extends "res://src/ui/hud.gd"
 
 
+var war = preload("res://src/ui/classic_view.gd").new()
+
+
+func edit_race():
+	return war.row.race if war.editing else m.profile.hero
+
+
 func visible_decks():
 	var items = D.ROUTES[m.profile.hero] + [0, 1, 2, 3]
 	for j in m.profile.decks.size():
@@ -116,7 +123,7 @@ func tip(text):
 
 
 func menu():
-	if section in ["heroes", "editor", "setup", "decks", "opponents", "realms"]:
+	if section in ["warbook","heroes", "editor", "setup", "decks", "opponents", "realms"]:
 		playmat()
 	elif section != "home":
 		draw_rect(Rect2(0, 0, 1600, 900), Color("071325c9"))
@@ -124,6 +131,8 @@ func menu():
 	match section:
 		"home":
 			home()
+		"warbook":
+			war.draw(self)
 		"setup":
 			setup()
 		"realms":
@@ -315,6 +324,7 @@ func home():
 		else:
 			if i == 4: home_symbol(p+Vector2(-61,0),i,ink)
 			ThemeKit.label(self,item[1],r.position.x+(17 if i==4 else 0),p.y+8,r.size.x,21,ink,true)
+	ThemeKit.button(self,"wc_list",Rect2(1253,711,270,69),"我的战纪   ›",ThemeKit.Role.NORMAL,false,true,24)
 	Metal.trim_line(self,701,111,358,EDGE.darkened(.24))
 	draw_line(Vector2(290,750),Vector2(290,777),Color(EDGE,.62),1.5)
 	ThemeKit.label(self,"八方盟约    ·    v"+str(ProjectSettings.get_setting("application/config/version")),0,859,580,17,MUTED,true)
@@ -410,6 +420,8 @@ func opponent_picker():
 
 func setup():
 	title_bar("出战准备")
+	if m.strategy==m.Campaign.FESTIVAL:
+		ThemeKit.button(self,"wc_list",Rect2(1312,30,215,58),"我的战纪",ThemeKit.Role.NORMAL,false,true,21)
 	if CampaignView.tabs(self):
 		return
 	setup_hero()
@@ -591,6 +603,7 @@ func section_is_editor():
 
 
 func edit_deck(idx, copy = false):
+	war.editing = false
 	slot = idx - D.PRESETS if idx >= D.PRESETS and not copy else -1
 	draft = []
 	undo_decks.clear()
@@ -648,6 +661,9 @@ func cut_card(i):
 
 
 func persist():
+	if war.editing:
+		war.save_copy(self)
+		return
 	var reason = Workshop.issue(self)
 	if reason != "":
 		tip(reason)
@@ -693,6 +709,12 @@ func back():
 		return
 	if section == "editor" and (input.text != original_name or draft != original):
 		ask("discard")
+		return
+	if section=="warbook":
+		war.back(self)
+		return
+	if section=="editor" and war.editing:
+		war.finish_edit(self)
 		return
 	if section == "heroes" and not trials.is_empty():
 		ask("leave_closet")
@@ -863,6 +885,9 @@ func handle(e):
 
 
 func activate(id):
+	if id.begins_with("wc_"):
+		war.action(self,id)
+		return
 	if id in ["mode_up","mode_down"]:
 		step_mode(-1 if id == "mode_up" else 1)
 		return
@@ -1018,13 +1043,8 @@ func activate(id):
 					save_looks(true,false)
 					return
 				if modal == "withdraw":
-					var old = m.profile.festival
-					m.profile.festival = {}
-					m.profile.year += 1
-					if not m.save_options():
-						m.profile.festival = old
-						m.profile.year -= 1
-						tip(m.profile.last_issue)
+					if not m.profile.archive.withdraw(m):
+						tip("退赛未保存，本届赛程已保留")
 					modal = ""
 					sync_setup()
 					buttons.clear()
@@ -1044,7 +1064,8 @@ func activate(id):
 					tip("牌组已删除")
 					return
 				if modal == "discard":
-					go("decks")
+					if war.editing: war.finish_edit(self)
+					else: go("decks")
 			"prev", "no":
 				back()
 			"heroes":
@@ -1116,7 +1137,7 @@ func activate(id):
 				for k in D.FILL_ORDER:
 					if draft.size() == D.DECK_SIZE:
 						break
-					if k not in draft and D.allowed(k,m.profile.hero):
+					if k not in draft and D.allowed(k,edit_race()):
 						draft.append(k)
 				tip("已补满，可撤销")
 			"save":
@@ -1351,6 +1372,7 @@ func biography_icon():
 
 func hero_room():
 	title_bar("英雄殿堂")
+	ThemeKit.button(self,"wc_skills",Rect2(235,30,202,58),"英雄精通",ThemeKit.Role.NORMAL,false,true,21)
 	var spec = H.ALL[trying]
 	var color = Color(spec.hue)
 	for j in H.ALL.size():

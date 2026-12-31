@@ -66,6 +66,7 @@ const SpellFX = preload("res://src/ui/spell_fx.gd")
 var deployment = preload("res://src/ui/deployment.gd").new()
 const Campaign = preload("res://data/campaign.gd")
 var guide = preload("res://src/ui/first_battle.gd").new()
+var classic = preload("res://src/app/classic_session.gd").new()
 var journey = preload("res://src/app/journey.gd").new()
 var story_view = preload("res://src/ui/story_view.gd").new()
 var intro = preload("res://src/ui/duel_intro.gd").new()
@@ -166,6 +167,8 @@ func fullscreen():
 
 
 func lobby():
+	if classic.active and g.winner>=0 and journey.save_failed: return
+	var return_id = classic.leave(self)
 	story_view.return_to_goal = false
 	guide.reset()
 	ending_puzzle = false
@@ -181,6 +184,7 @@ func lobby():
 	battle_settings = false
 	clear_focus()
 	hud.go("home")
+	if return_id: hud.war.return_report(hud,return_id,journey.settled)
 
 
 var spacing = Vector2.ONE
@@ -672,6 +676,7 @@ func begin_run():
 
 
 func start(number = 0, theme_id = -1, opening = false, starter = -1):
+	if classic.active: classic.leave(self)
 	if screen == "menu" or strategy in [Campaign.DUEL, Campaign.TUTORIAL]:
 		normal_layout = layout
 	var loadout = journey.loadout(self,number,theme_id)
@@ -710,8 +715,8 @@ func start(number = 0, theme_id = -1, opening = false, starter = -1):
 	hud.controls_open = false
 	layout = loadout.size
 	scenery = loadout.realm
-	previous = scenery
-	if not profile.volatile_mode:
+	if not classic.practice: previous = scenery
+	if not profile.volatile_mode and not classic.practice:
 		save_options()
 	orbit = Vector2.ZERO
 	current_pan = Vector2.ZERO
@@ -732,7 +737,7 @@ func start(number = 0, theme_id = -1, opening = false, starter = -1):
 	if not g.reset(
 		deck,
 		loadout.foe,
-		number if number != 0 else randi(),
+		number if number != 0 or classic.practice else randi(),
 		layout,
 		scenery,
 		loadout.counts,
@@ -740,7 +745,8 @@ func start(number = 0, theme_id = -1, opening = false, starter = -1):
 		[loadout.race, loadout.rival],
 		[profile.outfits[loadout.race], 0],
 		starter if opening and strategy != Campaign.PUZZLE else 0,
-		opening
+		opening or classic.practice,
+		loadout.get("opposing",[])
 	):
 		lobby()
 		hud.go("setup")
@@ -748,6 +754,10 @@ func start(number = 0, theme_id = -1, opening = false, starter = -1):
 		return
 	hud.mobile_panels(DisplayServer.get_name() != "headless")
 	journey.install(self)
+	if strategy==Campaign.FESTIVAL and not classic.install(self,loadout,starter):
+		lobby()
+		hud.tip("该局无法恢复，请检查战报版本")
+		return
 	sound.music("duel")
 	rim.covenant.build(self)
 	sync()
@@ -755,7 +765,7 @@ func start(number = 0, theme_id = -1, opening = false, starter = -1):
 	if opening:
 		intro.begin(self)
 		sound.fx("card")
-	elif strategy == Campaign.PUZZLE:
+	elif strategy == Campaign.PUZZLE or classic.practice:
 		feedback.settle()
 		sound.turn_start()
 	else:
@@ -1191,6 +1201,7 @@ func advance_ai():
 func command(t, a = -1, z = -1, plus = false, choice = -1):
 	if wait > 0 or g.winner >= 0 or opening_hand.active or intro.active or story_view.panel != "":
 		return
+	classic.capture(self)
 	var local = g.side == 0
 	var wards = history.ward_snapshot(g)
 	var expiring = history.due(g) if t=="end" else []
@@ -1471,6 +1482,7 @@ func _process(delta):
 	if g.winner < 0 and wait <= 0 and g.side == 1:
 		advance_ai()
 	if g.side == 0 and wait <= 0. and g.winner < 0:
+		classic.capture(self)
 		guide.advance(self)
 	for u in g.units.values():
 		# A tower that triggered the freeze must still finish its pulse.
@@ -1892,6 +1904,7 @@ func hand_off_mobile_keyboard(previous: LineEdit):
 
 
 func _input(e):
+	if classic.active: classic.capture(self)
 	hud.pointer.input(e,profile.reduced_motion)
 	if e is InputEventMouseButton or e is InputEventMouseMotion or e is InputEventScreenTouch:
 		hud.keyboard_id = ""
@@ -2164,6 +2177,9 @@ func _input(e):
 		book = true
 		hud.buttons.clear()
 		touch.reset()
+		return
+	if action.begins_with("wc_") and classic.active and g.winner>=0:
+		hud.war.action(hud,action)
 		return
 	match action:
 		"guide_notes":

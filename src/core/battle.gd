@@ -10,6 +10,7 @@ const C = DB.IN_PLAY
 const HAND_LIMIT = 8
 const RETURN_NOW = 1
 const RETURN_NEXT = 2
+var report = null
 var talents = false
 var skill_access = [true, true]
 var ai_stats = {}
@@ -121,6 +122,7 @@ func reset(deck_a, deck_b, number, layout = 0, scene = 0, custom = [], fast = fa
 			or (index >= 4 and (races.size() != 2 or DB.deck_race(index) != races[s]))
 		):
 			return false
+	report = null
 	turn = 0
 	if objective != null and objective.rule == "riddle":
 		skill_access = [true,true]
@@ -238,6 +240,7 @@ func confirm_opening(slots):
 	var replace = opening_discards(1)
 	redraw(players[0], used)
 	redraw(players[1], replace)
+	if report: report.opening(self,used)
 	begin_play()
 	return true
 
@@ -304,6 +307,9 @@ func draw_card(s, staged = false):
 		var k = p.pile.pop_back()
 		if p.hand.size() < HAND_LIMIT:
 			p.hand.append(k)
+			if report:
+				report.inc(s,"抽牌")
+				if s==0: report.card_stat(k,"到手",1)
 		else:
 			events.append({"t": "burn", "k": k})
 
@@ -357,6 +363,7 @@ func begin_action(u):
 					active_structures[a.id] = true
 					u.plate += 2
 			if u.k==143 and human_moved:
+				if report and not u.shield: report.award(self,2,u.s,u.id)
 				u.shield = true
 			human_moved = true
 		u.acted_turn = turn
@@ -364,6 +371,7 @@ func begin_action(u):
 
 
 func finish_turn():
+	if report: report.inc(side,"保留能量",players[side].energy)
 	turn_ending.emit(side)
 	realm.finish(self)
 	if winner >= 0:
@@ -409,6 +417,7 @@ func start_turn(s, staged = false):
 			continue
 		if u.k == 27:
 			if p.energy < 10:
+				if report: report.inc(s,"额外能量")
 				active_structures[u.id] = true
 			p.energy = mini(p.energy + 1, 10)
 		if u.k in [25, 29]:
@@ -582,6 +591,7 @@ func heal(u, n, provider_id = -1):
 	if amount <= 0:
 		return false
 	u.hp += amount
+	if report: report.healing(self,u,amount,provider_id)
 	if u.k not in DB.BUILDINGS and not u.blessed and neighbors(u, 44):
 		signal_neighbor(u, 44)
 		u.shield = true
@@ -698,11 +708,15 @@ func damage_after_defence(v, dmg, spend = false):
 	if v.shield:
 		if spend:
 			v.shield = false
+			if report: report.block(self,v,dmg,-1,"圣盾")
 		return 0
 	var temporary = mini(v.plate, dmg)
 	var lasting = mini(v.armor, dmg - temporary)
 	if spend:
 		v.plate -= temporary
+		if report:
+			report.block(self,v,temporary,-1,"临时甲")
+			report.block(self,v,lasting,-1,"护甲")
 		v.armor -= lasting
 	dmg -= temporary + lasting
 	if dmg <= 0:
@@ -718,6 +732,7 @@ func damage_after_defence(v, dmg, spend = false):
 		if reduction:
 			if spend:
 				v.guard = true
+				if report: report.block(self,v,mini(dmg,reduction),v.k)
 				if v.k == 106: active_structures[v.id] = true
 			dmg -= reduction
 	if dmg > 0 and v.k not in DB.BUILDINGS:
@@ -726,10 +741,12 @@ func damage_after_defence(v, dmg, spend = false):
 			if spend:
 				active_structures[lamp.id] = true
 				lamp.soul = false
+				if report: report.block(self,v,mini(dmg,3),lamp.k)
 			dmg -= 3
 	if dmg > 0 and terrain == Realm.FLAG and v.k not in DB.BUILDINGS and v.z in realm.cells and v.id not in realm.used:
 		if spend:
 			realm.used[v.id] = true
+			if report: report.block(self,v,1,-1,"王旗")
 		dmg -= 1
 	return maxi(0, dmg)
 
@@ -750,11 +767,13 @@ func hit(z, dmg, pure = false, source = "", source_card = -1):
 			return
 	if v.k in [67,132]:
 		v.rage = 2
+		if report and v.k==67: v.rage_from_damage = true
 	if v.k in DB.ARMY and neighbors(v, 68):
 		signal_neighbor(v, 68)
 		v.rage = maxi(1, v.rage)
 	var before = v.hp
 	v.hp = maxi(0,before-dmg) if v.k in DB.BUILDINGS else before-dmg
+	if report: report.damage(self,v,mini(before,dmg),source,source_card)
 	events.append(
 		{
 			"t": "hit",
@@ -847,6 +866,10 @@ func cast_skill(z, staged = false):
 		hero.revealed = true
 	begin_action(hero)
 	p.energy -= H.COST
+	if report:
+		report.inc(side,"技能")
+		if side==0: report.note(self,"施放技能  ·  "+H.ALL[r].skill,hero.id)
+		report.inc(side,"能量消耗",H.COST)
 	hero.ready = p.round + 2
 	last = H.ALL[r].name + " · " + H.ALL[r].skill
 	events.append({"t": "skill", "z": z, "race": r})
@@ -882,6 +905,9 @@ func resolve_skill(z):
 			if r == 7:
 				units[z].slow = 2
 			var area = skill_preview(side, z)
+			var victim = units[z]
+			var marked_target = victim.mark >= turn
+			var before_skill = victim.hp
 			if units[z].mark >= turn:
 				area[z] += 2
 				units[z].mark = -1
@@ -896,6 +922,7 @@ func resolve_skill(z):
 			else:
 				for n in area:
 					hit(n, area[n])
+			if report and marked_target and victim.hp<before_skill: report.award(self,6,side,hero.id,victim.id)
 
 
 # A live cast reserves its cost immediately. Until the contact frame no other
@@ -938,7 +965,12 @@ func resolve_spell(k, z, plus, choice):
 
 
 func act(t, a = -1, z = -1, plus = false, choice = -1, staged = false):
+	if report:
+		if not pending_magic.is_empty() or drafting or winner>=0 or pending_fatigue: return false
+		report.origin = -1
+		report.command += 1
 	var ok = resolve_action(t, a, z, plus, choice, staged)
+	if not ok and report: report.command -= 1
 	if ok and objective != null:
 		objective.observe(self)
 	return ok
@@ -962,6 +994,7 @@ func resolve_action(t, a, z, plus, choice, staged):
 		steps.clear()
 		move_to(w, w.shadow, [w.shadow], false, true)
 		w.shade_end = -1
+		if report: report.returned(self,w)
 		w.returning = 0
 		last = "返回残影"
 		return true
@@ -991,6 +1024,7 @@ func resolve_action(t, a, z, plus, choice, staged):
 			p.hand.remove_at(a)
 			steps.clear()
 			p.energy += 1
+			if report: report.use_card(self,k,0)
 			p.cap = maxi(p.cap, p.energy)
 			events.append({"t": "crystal", "k": k, "z": z})
 			last = C[k].n
@@ -1010,6 +1044,9 @@ func resolve_action(t, a, z, plus, choice, staged):
 		steps.clear()
 		p.hand.remove_at(a)
 		p.energy -= C[k].c
+		if report:
+			report.origin = k
+			report.use_card(self,k,C[k].c)
 		if k in DB.SPELLS:
 			if k in [15, 16, 24, 53, 57, 59, 77, 79, 85, 88, 100, 101, 103, 154, 156]:
 				heroes[side].revealed = true
@@ -1046,6 +1083,7 @@ func resolve_action(t, a, z, plus, choice, staged):
 			return false
 		begin_action(u)
 		u.ap -= route.size()
+		if report: report.inc(side,"移动格数",route.size())
 		u.spent += route.size()
 		steps.clear()
 		move_to(u,route.back(),route)
@@ -1256,6 +1294,8 @@ func push(u, origin):
 	if z < 0:
 		return
 	move_to(u, z, [z], true)
+	if report and u.z==z and z in ice and ice[z].s==side and u.s!=side:
+		report.award(self,19,side,-1,u.id)
 	if u.hp <= 0 or winner >= 0 or z not in ice or ice[z].s == u.s:
 		return
 	for n in adj(z):
@@ -1285,6 +1325,8 @@ func move_to(u, z, route, forced = false, returning = false):
 	units.erase(a)
 	units[z] = u
 	u.z = z
+	if report and u.s==0 and u.k==12:
+		report.note(self,"我方英雄%s  ·  %d → %d"%["被击退" if forced else "移动",a,z],u.id)
 	events.append({"t": "walk", "id": u.id, "path": route, "origin":a, "side":u.s, "prior":prior, "hidden":concealed(u)})
 	if z in traps and traps[z].s != u.s:
 		var k = traps[z].k
@@ -1379,7 +1421,7 @@ func after_spawn(u, plus, choice):
 		47:
 			var picks = selected_cells(choice)
 			if not picks.is_empty():
-				heal(units[picks[0]], 2)
+				if heal(units[picks[0]], 2) and report: report.award(self,3,u.s,u.id)
 		60:
 			if plus:
 				u.brand = 2
@@ -1424,10 +1466,13 @@ func class_magic(k, z, plus, choice):
 			u.mark = -1 if marked else turn + 2
 			if marked and objective != null:
 				objective.spend_mark(self)
+			var old_hp = u.hp
 			hit(z, 4 if marked else 2)
+			if report and marked and u.hp<old_hp: report.award(self,6,side,-1,u.id)
 			offer_skate(heroes[s])
 		59:
 			hit(z, 4 if plus else 2)
+			if report and plus and paid: report.award(self,9,side,-1,u.id)
 		64:
 			u.boost = maxi(u.boost, 4 if plus else 2)
 			u.steal = 3 if plus else 2
@@ -1445,6 +1490,7 @@ func class_magic(k, z, plus, choice):
 			u.returning = 0
 			move_to(u, choice, [choice])
 			u.shadow = z
+			if report: report.blink(self,u,z,k)
 			u.shade_end = turn + (2 if k == 75 or (u.returning & RETURN_NEXT) != 0 else 0)
 			if k == 71:
 				u.returning |= RETURN_NOW
@@ -1530,6 +1576,8 @@ func bonus_step(a, z):
 		var u = units[a]
 		move_to(u, z, [z])
 		if info[1]=="撞城" and u.hp>0: heal(u,2)
+		if report and info[1]=="游射": report.award(self,7,u.s,u.id)
+		if report and info[1]=="移动" and [u.id,report.command] in report.advance_ids: report.award(self,12,u.s,u.id)
 		if info[1] == "游射":
 			u.skate = 1
 			if info.size() > 2 and info[2] is int and info[2] >= 0 and u.hp > 0:
@@ -1617,6 +1665,7 @@ func fight(u, v, plus, choice = -1):
 	var z = v.z
 	var effects = overload_effects(u) if plus else {}
 	var armed = not effects.is_empty()
+	if report: report.attack(self,u,v,armed,choice)
 	var knock = plus and (u.k in [80,82,163] or u.w==164) and v.k not in DB.BUILDINGS and can_push(u.z, z)
 	var splash = effects.get("splash", 0)
 	var marked = v.mark >= turn
@@ -1671,6 +1720,7 @@ func fight(u, v, plus, choice = -1):
 		v.slow = maxi(v.slow, 1)
 	var hp = v.hp
 	u.rage = 0
+	if report: u.erase("rage_from_damage")
 	v.mark = -1
 	if marked and objective != null:
 		objective.spend_mark(self)
@@ -1678,6 +1728,7 @@ func fight(u, v, plus, choice = -1):
 		if winner >= 0:
 			return
 		hit(n, hits[n])
+		if report and n==z and marked and v.hp<hp: report.award(self,6,u.s,u.id,v.id)
 	if winner >= 0:
 		return
 	var actual = hp - maxi(0,v.hp)
@@ -1708,6 +1759,7 @@ func fight(u, v, plus, choice = -1):
 	if pincer and u.k==155:
 		var ally = units.get(2*z-u.z)
 		if ally and ally.s==side and ally.k in DB.ARMY:
+			if report and ally.rage<2: report.award(self,16,u.s,u.id,ally.id)
 			ally.rage = maxi(ally.rage,2)
 	if pincer and neighbors(u, 74):
 		signal_neighbor(u, 74)
@@ -1759,6 +1811,7 @@ func fight(u, v, plus, choice = -1):
 			for n in adj(u.z):
 				if n in units and units[n].s == side and units[n].birth < turn:
 					offer_walk(units[n])
+					if report: report.advance_ids.append([units[n].id,report.command+1])
 		for a in units.values():
 			if a.s == side and a.k == 69 and dist(a.z, u.z) <= 2 and not a.proc:
 				active_structures[a.id] = true
@@ -2477,7 +2530,10 @@ func expansion_entry(u, choice):
 		127,128:
 			if n>=0: hit(n,units[n].hp,true,"献祭")
 			if u.k==127 and n>=0 and picks[1] in units:
+				var victim = units[picks[1]]
+				var old_hp = victim.hp
 				hit(picks[1],4)
+				if report and victim.hp<old_hp: report.award(self,11,u.s,u.id,victim.id)
 			if u.k==128:
 				strike_neighbors(u,4 if n>=0 else 2)
 		129:
@@ -2632,6 +2688,7 @@ func retain_phantoms():
 		assign_post(ghost,chosen,{})
 	for n in chosen:
 		extend_phantom(chosen[n])
+		if report: report.award(self,23,side,units[n].id,chosen[n].id)
 		active_structures[units[n].id] = true
 
 
@@ -2657,7 +2714,10 @@ func blood_price(k):
 func strike_neighbors(u,damage):
 	for n in adj(u.z):
 		if n in units and units[n].s!=u.s and units[n].k in DB.ARMY:
+			var victim = units[n]
+			var old_hp = victim.hp
 			hit(n,damage,false,C[u.k].n,u.k)
+			if report and u.k==124 and victim.hp<old_hp: report.award(self,10,u.s,u.id,victim.id)
 
 
 func far(u):
@@ -2718,6 +2778,7 @@ func dragon_effects():
 					nearest_range = d
 	if baby: baby.armor += 1
 	if ward:
+		if report and baby and not ward.shield: report.award(self,20,side,baby.id,ward.id)
 		ward.shield = true
 		active_structures[nest.id] = true
 	if target: hit(target.z,2,false,"鸣雷翼龙",167)

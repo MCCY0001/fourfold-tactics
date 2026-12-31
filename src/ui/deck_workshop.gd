@@ -24,7 +24,7 @@ static func free_name(h, stem):
 
 
 static func unavailable(h, k):
-	if not D.allowed(k,h.m.profile.hero):
+	if not D.allowed(k,h.edit_race()):
 		return "仅限"+H.ALL[D.CARDS[k].race].race+"使用"
 	if h.draft.count(k) >= D.cap(k):
 		return "「%s」最多带 %d 张" % [D.CARDS[k].n,D.cap(k)]
@@ -42,7 +42,7 @@ static func issue(h):
 	if h.slot < 0 and h.m.profile.decks.size() >= h.m.profile.LIMIT:
 		return "已达牌组上限"
 	for k in h.draft:
-		if not D.allowed(k,h.m.profile.hero):
+		if not D.allowed(k,h.edit_race()):
 			return "移除"+H.ALL[D.CARDS[k].race].race+"专属牌"
 		if h.draft.count(k) > D.cap(k):
 			return "「%s」最多 %d 张" % [D.CARDS[k].n,D.cap(k)]
@@ -160,7 +160,7 @@ static func result_card(view, last_pick):
 
 
 static func editor(h):
-	var hero = h.m.profile.hero
+	var hero = h.edit_race()
 	var bar = h.deck_filter
 	var cards = bar.cards(h.category,hero)
 	if h.editor_start >= cards.size():
@@ -238,7 +238,12 @@ static func editor(h):
 		if i == h.last_added and h.m.tick < h.expiry:
 			Kit.edge(h,r,Kit.TEAL,15.,3.)
 	var ready = issue(h)
-	Kit.button(h,"save",Rect2(1125,788,408,61),"保存并选用" if ready=="" else ready,Kit.Role.PRIMARY,false,ready=="",23)
+	if h.war.editing:
+		var valid = D.compatible(h.war.quantities(h),hero)
+		Kit.button(h,"wc_save",Rect2(1125,788,196,61),"另存新牌组" if ready=="" else ready,Kit.Role.NORMAL,false,ready=="",19)
+		Kit.button(h,"wc_try",Rect2(1332,788,201,61),"从头练习",Kit.Role.PRIMARY,false,valid and h.war.ready,21)
+	else:
+		Kit.button(h,"save",Rect2(1125,788,408,61),"保存并选用" if ready=="" else ready,Kit.Role.PRIMARY,false,ready=="",23)
 	if selected < 0:
 		h.rules.ready([],h.m.tick)
 		return

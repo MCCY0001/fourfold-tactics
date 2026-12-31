@@ -55,6 +55,9 @@ func open_duel(m):
 		var part = C.ROUNDS[m.stage]
 		title = "方境 %d 年大典  ·  " % m.profile.year +part
 		goal = "击败对方英雄" + ("，保留剩余生命进入下一战" if m.stage+1<C.FINALS else "，赢得本届大典")
+		if m.classic.practice:
+			title = "独立练习  ·  方境 %d 年  ·  "%m.classic.config.year+part
+			goal = "从头练习，重新选择起手牌。练习不会改变正式赛果。"
 		lines = [C.OPENERS[b],C.ANSWERS[b]]
 	else:
 		deal(m)
