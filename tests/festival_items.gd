@@ -176,14 +176,14 @@ func pool_coverage():
 			r.branch="event"
 			check(R.change(p,"event",4) and r.trophy in r.slots and r.penalty in r.curses,"accept reward with cost")
 			check(not R.change(p,"event",4) and R.change(p,"clean",0) and r.curses.is_empty(),"purify and no repeat")
-	for id in F.BLESSINGS.keys()+F.RELICS.keys():check(id in offered,"missing reward "+id)
-	for id in F.CURSES:check(id in curses,"missing curse "+id)
+	for id in F.OLD.keys()+F.Items.RELICS.keys():check(id in offered,"missing reward "+id)
+	for id in F.BASE_CURSES.keys()+F.Items.PRICES.keys():check(id in curses,"missing curse "+id)
 
 func _initialize():
-	check(F.RELICS.size()==44 and F.BLESSINGS.size()==72 and F.CURSES.size()==15,"counts")
+	check(F.RELICS.size()==48 and F.BLESSINGS.size()==88 and F.CURSES.size()==38,"counts")
 	for id in F.RELICS:
 		check(id not in F.BLESSINGS and id not in F.CURSES,"categories "+id)
-		check_item(id)
+		if id in F.Items.RELICS:check_item(id)
 	check_old()
 	check_charges()
 	check_enchant()

@@ -148,18 +148,28 @@ func header(h,v,r):
 		h.m.feedback.card_back(h,h.BLUE if i==0 else h.BLUE.darkened(.35))
 	h.transform_card()
 	K.label(h,str(R.active(r).size()),1078,47,51,23,K.TEAL if over else K.CREAM,false,true)
-	if r.slots.is_empty():hit(h,"effects",Rect2(1134,5,244,68))
+	if r.slots.is_empty():hit(h,"effects",Rect2(1134,5,174 if r.curses else 244,68))
 	for i in 3:
-		var p=Vector2(1176+78*i,39)
+		var p=Vector2(1158+61*i if r.curses else 1176+78*i,39)
 		var hot=p.distance_to(h.mouse)<34.
 		if not r.slots.is_empty():
-			hot=hit(h,"worn:"+str(i),Rect2(p-Vector2(39,34),Vector2(78,68)))
+			hot=hit(h,"worn:"+str(i),Rect2(p-Vector2(30,34),Vector2(60,68)) if r.curses else Rect2(p-Vector2(39,34),Vector2(78,68)))
 		if hot:glow(h,p,46,K.TEAL)
 		if i<r.slots.size():Icons.treasure(h,r.slots[i],p,60 if hot else 55)
 		else:
 			h.draw_circle(p,21,Color("101f30"))
 			h.draw_circle(p,21,Color(K.TEAL if hot else K.SUB,.42),false,1.35,true)
 			h.jewel(p,4,Color(K.SUB,.45))
+	if r.curses:
+		var mark=Vector2(1350,39)
+		if r.curses.size()<=3:
+			for j in r.curses.size():
+				Icons.Sigil.draw(h,r.curses[j],mark+Vector2((j-(r.curses.size()-1)*.5)*31,0),54 if r.curses.size()==1 else 39)
+		else:
+			Icons.Sigil.draw(h,r.curses.front(),mark,54)
+			h.draw_circle(mark+Vector2(19,15),13,K.NAVY)
+			center(h,str(r.curses.size()),mark+Vector2(19,15),27,17,K.GOLD)
+		hit(h,"curses",Rect2(1300,5,92,68))
 	Icons.top_button(h,"cup:leave","退出本届",Rect2(1416,7,159,64),K.DANGER)
 	if not flight.is_empty():
 		var t=clampf((h.m.tick-flight.time)/.55,0.,1.)
@@ -173,9 +183,13 @@ func header(h,v,r):
 func show(h,v,r):
 	if v.page not in ["fire","plan","visitor"] and not hearth.actors.is_empty():hearth.clear()
 	if v.page!="store" and shop_scene.view:shop_scene.release()
+	if v.page=="" and r.get("dark",{}):
+		v.shadow.chest(h,v,r)
+		return
 	if loot_scene.view and (v.page!="" or r.phase not in ["boon","reward"]):loot_scene.release()
 	if h.m.profile.reduced_motion: skip()
-	if v.page=="effects":
+	if v.page=="spring":v.shadow.spring(h,v,r)
+	elif v.page=="effects":
 		v.effects(h,r)
 	elif v.page in ["deck","plan","enchant","recast","exchange"]:
 		h.draw_texture_rect(CAMP,K.SHEET,false)
@@ -240,7 +254,7 @@ func map(h,v,r):
 	K.panel(h,Rect2(1118,124,445,730))
 	if pending:
 		v.line(h,"试炼成功" if r.trial else "正赛第 %d 胜"%r.stage,1153,194,354,34,K.GOLD)
-		v.line(h,Icons.MONEY+"+%d"% ((6 if r.trial else 4)-int("debt" in r.curses)),1154,252,345,26,K.TEAL)
+		v.line(h,Icons.MONEY+"+%d"% ((6 if r.trial else 4)-int("debt" in r.curses)-int("debt" in r.get("terms",{}))),1154,252,345,26,K.TEAL)
 		v.details(h,"卡牌三选一   /   "+S.BONUS[S.bonus(r)],1154,309,361)
 		var chest=Vector2(822,683)
 		glow(h,chest,210,K.GOLD,1.3)
@@ -266,6 +280,11 @@ func map(h,v,r):
 	if r.length==8 and r.stage in [4,5]:gain+=" · "+H.ALL[r.foreign].name+" "+F.TRACKS[r.foreign][0]
 	v.line(h,"胜利   /   "+gain,1152,695,375,21,K.TEAL)
 	if not live and r.branch=="":
+		if r.get("rules",1)>=3:
+			var ban=F.Hex.BAN.keys()[node.realm]
+			Icons.Sigil.draw(h,ban,Vector2(1018,141),67)
+			hit(h,"hazard:"+str(r.choice),Rect2(875,98,225,84))
+			plate(h,"已应战" if r.challenge else "禁制 +3",Vector2(915,142),129,r.challenge)
 		for j in r.route.size():
 			var target=r.route[j]
 			v.button(h,"route:"+str(j),G.THEMES[target.realm]+" · "+H.ALL[target.rival].name,57+310*j,640,293,false,j==r.choice)
@@ -428,6 +447,8 @@ func rewards(h,v,r):
 				var sub=item in F.RELICS and j==lines.size()-1
 				center(h,lines[j],Vector2(x,663+32*(j-(lines.size()-1)*.5)),438,19 if sub else 21,K.GOLD if sub else K.CREAM)
 	if not cards:
+		if gift and r.get("rules",1)>=3 and not r.forbidden and R.Path.level(h.m.profile.saga,r.race)>=2:
+			v.button(h,"forbidden","禁忌传承",663,808,274)
 		if selected>=0:v.button(h,"take:"+str(selected),"领取",179+508*selected,756,226,true)
 		return
 	if cards:
@@ -489,6 +510,18 @@ func shop(h,v,r):
 	v.button(h,"fire","返回营地",1277,798,265,true)
 	if r.branch=="market":v.button(h,"shelf","珍宝商会" if cart else "基础行商",958,798,262)
 	plate(h,"基础行商" if cart else "珍宝商会",Vector2(193,142),224)
+	if not cart and r.get("bargain",{}) and selected<0:
+		var o=r.bargain
+		var pos=Vector2(228,685)
+		K.panel(h,Rect2(18,621,422,161),Color("bb739d"))
+		if o.id in ["rare","heir"]:
+			h.full_card(o.arg,Rect2(49,635,81,108),false,1.,true)
+		else:emblem(h,o.id,pos-Vector2(150,0),111)
+		Icons.Sigil.draw(h,o.cost,pos+Vector2(144,0),82)
+		Icons.Sigil.chain(h,pos-Vector2(98,0),pos+Vector2(98,0))
+		center(h,o.label,Vector2(228,653),205,21,K.GOLD)
+		Icons.price_tag(h,Vector2(228,746),"禁忌交易",o.price,false,r.coins>=o.price,false)
+		hit(h,"discount",Rect2(18,621,422,161))
 	if selected<0:return
 	h.buttons.clear()
 	h.draw_rect(K.SHEET,Color("060c19bf"))

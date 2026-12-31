@@ -28,7 +28,13 @@ var anim=[]
 static func art_for(id):
 	var tex
 	var box
-	if id=="forge":
+	if id in F.CURSES:
+		tex=Icons.Sigil.Seals
+		box=Icons.Sigil.region(Icons.Sigil.index(id))
+	elif id in F.Hex.RELICS:
+		tex=Icons.Sigil.Relics
+		box=Icons.Sigil.gift(16+F.Hex.RELICS.keys().find(id))
+	elif id=="forge":
 		tex=Icons.ACTIONS
 		var cell=tex.get_size()/Vector2(4,2)
 		box=Rect2(Vector2(cell.x*3,cell.y),cell)
@@ -170,7 +176,7 @@ static func block(parent,pos,dimensions,color,polish=.22):
 	box.size=dimensions
 	return place(parent,box,pos,coating(color,polish))
 
-func print_card(h,parent,k,mod_id):
+func print_card(h,parent,k,mod_id,rite=-1):
 	# Render the actual card control once, with the same crest and instance seal.
 	var vp=SubViewport.new()
 	vp.size=Vector2i(324,432)
@@ -182,7 +188,7 @@ func print_card(h,parent,k,mod_id):
 	card_views.append(vp)
 	var brush=load("res://src/ui/hud.gd").new()
 	brush.paint_slot="festival_card"
-	brush.paint_key=[k,mod_id]
+	brush.paint_key=[k,mod_id,rite]
 	brush.m=h.m
 	brush.size=vp.size
 	vp.add_child(brush)
@@ -347,7 +353,7 @@ func present(h,seq,r):
 		objects.append(obj)
 		obj.visible=false
 		if id is int or id=="edition":
-			print_card(h,obj,id if id is int else F.HERO[r.race][3],0 if id is int else 3)
+			print_card(h,obj,id if id is int else F.HERO[r.race][3],entry[5].mod if entry.size()>5 else (0 if id is int else 3),entry[5].rite if entry.size()>5 else -1)
 		elif id in F.RELICS or id in F.BLESSINGS:
 			place(obj,model(id),Vector3.ZERO)
 
@@ -370,7 +376,7 @@ func render(h):
 	filigree(h,Vector2(800,450))
 
 func open(h,id):
-	if id not in F.RELICS and id not in F.BLESSINGS:return
+	if id not in F.RELICS and id not in F.BLESSINGS and id not in F.CURSES:return
 	item=id
 	prepare(h,Vector2i(680,680))
 	place(holder,model(id),Vector3.ZERO)
@@ -379,7 +385,7 @@ func open(h,id):
 	spin=not h.m.profile.reduced_motion
 	dragging=false
 	stamp=h.m.tick
-	accent=K.GOLD if id in F.RELICS else Gilt.color(Gilt.IDS.find(id))
+	accent=Color("da86fb") if id in F.CURSES else K.GOLD if id in F.RELICS else Gilt.color(Gilt.IDS.find(id))
 
 func close():
 	item=""
@@ -431,9 +437,9 @@ func exhibit(h):
 	view.render_target_update_mode=SubViewport.UPDATE_ONCE
 	h.draw_texture_rect(view.get_texture(),Rect2(pos-Vector2.ONE*340,Vector2.ONE*680),false)
 	K.label(h,"左右拖动旋转   ·   上下拖动倾斜",250,787,570,20,K.SUB,true)
-	K.label(h,"主动宝物" if item in F.RELICS else "祝福纹章",958,244,390,23,K.TEAL)
-	K.label(h,F.SIGNS[item][0],958,310,399,40,K.GOLD,false,true)
-	var text=F.SIGNS[item][1]
+	K.label(h,F.Hex.duration(item) if item in F.CURSES else "主动宝物" if item in F.RELICS else "祝福纹章",958,244,390,23,K.TEAL)
+	K.label(h,F.effects([item]),958,310,399,40,K.GOLD,false,true)
+	var text=F.Hex.text(item,h.m.profile.saga.run.get("terms",{}),F.CURSES).get_slice(" · ",1) if item in F.CURSES else F.SIGNS[item][1]
 	if item in F.RELICS:
 		var data=F.RELICS[item]
 		text+="。每战 %d 次，消耗 %d 能量"%[data[2],data[4]]

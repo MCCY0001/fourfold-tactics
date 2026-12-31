@@ -85,6 +85,17 @@ func run():
 	check(r.opened and r.offers==saved,"persist reveal")
 	change("take",0,1)
 	change("take",1)
+	r=reopen()
+	var sealed=r.dark.list.duplicate(true)
+	change("unlock")
+	r=reopen()
+	check(r.dark.open and r.dark.list==sealed,"frozen secret offers")
+	var snapshot=r.duplicate(true)
+	m.profile.blocked=true
+	check(not m.journey.save_change(m,m.profile.saga.rev,"pledge",1) and m.profile.saga.run==snapshot,"reject both sides on write failure")
+	m.profile.blocked=false
+	change("refuse")
+	check(not reopen().dark and not m.profile.saga.run.curses,"keep normal reward")
 	change("branch","event")
 	change("event",1)
 	var stamp=R.F.Enchant.offers(m.profile.saga.run,m.profile.saga.run.cards[0])[0]

@@ -1,5 +1,6 @@
 extends RefCounted
 ## Each change is applied to a private copy. Only a verified save publishes it.
+const Contracts=preload("res://src/app/festival_contracts.gd")
 const F = preload("res://data/festival.gd")
 const DB = F.DB
 const Items=F.Items
@@ -38,6 +39,7 @@ static func upgrade(book):
 	if not r is Dictionary or r.is_empty() or not r.get("signs") is Array:return
 	if not r.get("cards") is Array or not r.get("stage") is int or not r.get("seed") is int or r.get("race") not in F.ROSTER:return
 	Camp.migrate(r)
+	if r.get("rules",1)==3 and not r.has("terms"):r.terms={}
 	if r.has("slots"):return
 	# Keep a previous battle's exact rules for one deterministic replay.
 	if r.get("phase")=="battle":r.legacy_signs=r.signs.duplicate()
@@ -71,13 +73,18 @@ static func valid(book):
 	if r.get("host") not in range(8) or r.get("choice") not in [0,1] or r.hp<0 or r.hp>r.cap:return false
 	if r.phase!="report" and (r.stage>=r.length or r.hp<=0):return false
 	if r.initial.size()!=10 or not r.initial.all(func(k):return k in DB.LIST):return false
+	if r.get("rules",1)>=3:
+		if not r.get("terms") is Dictionary or not r.get("dark") is Dictionary or not r.get("locks") is Dictionary or not r.get("contracts") is Array:return false
+		if r.dark and (r.dark.get("tier") not in range(3) or not r.dark.get("list") is Array or r.dark.list.size()!=3):return false
+		if not Contracts.valid(r):return false
+		if F.Hex.count(r.curses)>5 or r.curses.filter(func(id):return id in F.Hex.TEMP).size()>2:return false
 	if r.phase=="battle" and not node_valid(r.get("matchup")):return false
 	if r.phase in ["camp","road","battle","reward","boon"]:
 		if r.choice>=r.route.size() or not r.route.all(node_valid) or not node_valid(r.get("side_trip")):return false
 	if r.get("activity") not in ["","legacy"]+Camp.ACTIONS or r.get("grant") not in [""]+Camp.GIFTS.values():return false
 	if r.potions<0 or (r.prepared!=-1 and not active(r).any(func(card):return card.id==r.prepared)):return false
 	if r.phase=="camp":
-		if not r.get("cart") is Array or r.cart.size()!=4 or r.get("visitor") not in range(-1,8):return false
+		if not r.get("cart") is Array or r.cart.size()!=4 or r.get("visitor") not in range(-1,12):return false
 		if not r.cart.all(func(k):return k==null or k in DB.LIST or k in Camp.GOODS):return false
 		if r.market.size()!=6 or not r.market.all(func(k):return k==null or k in DB.LIST or k in F.SIGNS):return false
 	if r.phase in ["gift","reward","boon"]:
@@ -106,12 +113,13 @@ static func give(r,k,mod=0,bench=false):
 static func open(book,race,lane,length,diff,year,number):
 	if not book.run.is_empty() or race not in F.HERO or length not in LENGTHS or diff not in range(3): return false
 	if lane not in range(3) or lane>Path.level(book,race): return false
-	var r = {"rules":2,"race":race,"lane":lane,"length":length,"diff":diff,"year":year,"seed":number,"stage":0,
+	var r = {"rules":3,"race":race,"lane":lane,"length":length,"diff":diff,"year":year,"seed":number,"stage":0,
 		"next":0,"hp":30,"cap":30,"armor":0,"coins":0,"fights":[],"phase":"gift",
 		"cards":[],"curses":[],"signs":[],"route":[],"journal":[],"initial":F.start(race,lane),
 		"offers":[F.HERO[race][0],"torch","watch"],"market":[],"trail":[],"trial":false,"tried":false,
 		"event":false,"choice":0,"follow":[],"branch":"","opened":false,"visited":[],"relics":[],"slots":[],"penalty":"burden","trophy":"scroll","host":G.THEME_ART.find((year-16+5)%8),"foreign":(race+1+number%7)%8,"result":"","unlocked":""}
 	Camp.defaults(r)
+	Contracts.fresh(r)
 	for k in r.initial: give(r,k)
 	book.run = r
 	return true
@@ -170,8 +178,9 @@ static func config(r):
 	for k in keys: enemy.append({"k":k,"id":enemy.size()+1,"mod":0})
 	if r.has("legacy_signs"):
 		signs=signs.map(func(a):return {"counterguard":"anchor","vanguard":"banner"}.get(a,a))
-	return {"rules":r.get("rules",1),"reserve":r.cards.filter(func(c):return c.bench),"cards":active(r),"enemy":enemy,"prepared":r.prepared,"potions":r.potions,"boosted":r.boosted,"slots":[] if r.has("legacy_signs") else r.slots,"legacy":r.has("legacy_signs"),"signs":r.get("legacy_signs",r.signs),"foe_signs":signs,"final":final,"tower":tower,
-		"curses":r.curses+(["ban"] if r.trial else []),"limit":6 if r.trial else 0,
+	var challenge=[F.Hex.BAN.keys()[foe.realm]] if r.get("challenge",false) and not r.trial else []
+	return {"terms":r.get("terms",{}).duplicate(),"purged":r.get("purged",0),"rules":r.get("rules",1),"reserve":r.cards.filter(func(c):return c.bench),"cards":active(r),"enemy":enemy,"prepared":r.prepared,"potions":r.potions,"boosted":r.boosted,"slots":[] if r.has("legacy_signs") else r.slots,"legacy":r.has("legacy_signs"),"signs":r.get("legacy_signs",r.signs),"foe_signs":signs,"final":final,"tower":tower,
+		"curses":r.curses+challenge+(["ban"] if r.trial else []),"limit":6 if r.trial else 0,
 		"hp":r.hp,"armor":r.armor,"cap":r.cap,"enemy_hp":mini(30,12+rank*2),"difficulty":rank}
 
 static func start_fight(r,which):
@@ -189,6 +198,7 @@ static func start_fight(r,which):
 			r.branch="camp"
 			r.trail.append([r.stage,"camp",r.route[which].realm])
 		r.choice=which
+	if r.get("rules",1)>=3:r.dark={}
 	r.trial=trial
 	r.matchup = (r.side_trip if trial else r.route[which]).duplicate()
 	r.phase = "battle"
@@ -240,6 +250,7 @@ static func offers(r):
 
 static func next_camp(r):
 	r.phase = "camp"
+	if r.fights and r.fights.back().get("win",false):Contracts.schedule(r,r.trial)
 	if r.trial:
 		r.trial = false
 		return
@@ -264,6 +275,7 @@ static func next_camp(r):
 	r.market[1]=pick(rng,F.path(r.foreign,r.lane).payoff)
 	r.forge = pick(rng,road.support+road.payoff)
 	Camp.stock(r)
+	if r.has("bargain"):r.bargain={}
 
 static func available(r,pool):
 	var result=[]
@@ -316,10 +328,10 @@ static func close(p,result):
 		var lane = F.lane_for(r)
 		if lane not in h.lanes: h.lanes.append(lane)
 	if not r.fights.is_empty() and result!="退赛" and (r.stage>0 or (r.fights[0].round>=3 and not r.fights[0].plays.is_empty())):
-		for id in r.signs+r.relics+r.curses:
+		for id in r.signs+r.relics+r.curses+r.get("contracts",[]).map(func(entry):return entry[3]):
 			if id not in h.found: h.found.append(id)
 		for f in r.fights:
-			for id in f.curses+(["ban"] if f.trial else []):
+			for id in f.get("conditions",f.curses+(["ban"] if f.trial else [])):
 				if id not in h.found:h.found.append(id)
 		for card in r.cards:
 			if card.mod in [3,4] and F.title(card) not in h.relics:h.relics.append(F.title(card))
@@ -328,6 +340,7 @@ static func close(p,result):
 		if result=="夺冠" and active(r).size()<=10 and "十牌冠军" not in h.records: h.records.append("十牌冠军")
 	b.heroes[r.race] = h
 	r.result = result
+	Contracts.report(r,h)
 	r.phase = "report"
 	r.journal.clear()
 	r.follow.clear()
@@ -350,11 +363,19 @@ static func settle(p,g,retreat=false):
 	r.potions=g.festival.potions
 	r.boosted=""
 	r.prepared=-1
+	if g.Hex.active(g):
+		f.hex_damage=g.festival.v.hex.damage
+		f.conditions=g.festival.v.hex.all.duplicate()
+		if r.challenge and not r.trial:
+			if win:r.coins+=3
+			r.challenge=false
 	r.fights.append(f)
 	r.hp = f.hp
 	r.armor = 0
 	r.erase("legacy_signs")
-	for id in Items.TEMP:r.curses.erase(id)
+	for id in F.Hex.TEMP:
+		r.curses.erase(id)
+		if r.has("terms"):r.terms.erase(id)
 	r.journal = []
 	r.follow = []
 	if not win:
@@ -365,7 +386,7 @@ static func settle(p,g,retreat=false):
 		r.visited.append(f.realm)
 		r.stage += 1
 		if r.stage==r.length: return close(p,"夺冠")
-	r.coins += (6 if r.trial else 4)-int("debt" in r.curses)
+	r.coins += (6 if r.trial else 4)-int("debt" in r.curses)-int("debt" in r.get("terms",{}))
 	r.opened=false
 	offers(r)
 	r.phase = "reward"
@@ -379,6 +400,11 @@ static func change(p,action,i=0,arg=0):
 	if action=="leave" and r.phase!="report": return close(p,"退赛")
 	if action=="again" and r.phase=="report":
 		b.run = {}
+		return true
+	if action=="forbidden" and Path.level(b,r.race)>=2:return Contracts.legacy(r)
+	if action in ["unlock","pledge","refuse","bargain"]:return Contracts.resolve(r,action,i)
+	if action=="challenge" and r.get("rules",1)>=3 and r.phase in ["road","camp"] and r.branch=="" and i==r.choice:
+		r.challenge=not r.challenge
 		return true
 	if action=="fight": return start_fight(r,i)
 	if action=="chest" and r.phase=="reward" and not r.opened:
@@ -415,10 +441,13 @@ static func change(p,action,i=0,arg=0):
 		r.grant=""
 		return true
 	if action=="route" and r.grant=="" and r.branch=="" and i in range(r.route.size()):
+		if r.has("challenge") and i!=r.choice:r.challenge=false
 		r.choice=i
 		return true
 	if action=="branch" and r.phase=="camp" and r.grant=="" and r.branch=="" and i in S.places(r)+["camp"] and i!="trial":
 		r.branch=i
+		if r.has("dark"):r.dark={}
+		if i=="market":Contracts.merchant(r)
 		r.trail.append([r.stage,i,r.route[r.choice].realm])
 		r.grant=Camp.GIFTS.get(i,"")
 		if r.grant=="heal" and r.hp==r.cap:r.grant="supply"
@@ -473,7 +502,11 @@ static func change(p,action,i=0,arg=0):
 		r.coins-=price(r,i)
 		shelf[index]=null
 		return true
+	if action=="pact":return Contracts.sign(r,i,arg)
 	if action=="event" and not r.event and r.branch in ["event","contract"]:
+		if r.get("rules",1)>=3 and i in range(5):
+			var cost_id=["scar","weight","night",F.REGION_PRICE[r.route[r.choice].realm],r.penalty][i]
+			if not F.Hex.allowed(r,cost_id):return false
 		match i:
 			0:
 				if r.cap<=8 or "scar" in r.curses or "oath" in r.signs: return false
@@ -500,6 +533,7 @@ static func change(p,action,i=0,arg=0):
 				r.curses.append(r.penalty)
 				acquire(r,r.trophy)
 			_ : return false
+		if r.get("rules",1)>=3:r.contracts.append([r.stage,"契约",str(i),r.curses.back(),0])
 		r.event = true
 		r.trail.append([r.stage,i,r.route[r.choice].realm])
 		return true

@@ -2,7 +2,7 @@ extends RefCounted
 ## A second, removable impression below the printed cost. The upper right
 ## belongs to the profession crest, and the centre to the rarity gem.
 const M=preload("res://src/ui/ornaments.gd")
-const INKS=[Color.WHITE,Color("53caff"),Color("fcb43d"),Color("bf85ff"),Color("76ead3"),Color("44ecb6"),Color("bd91ff"),Color("73e38b"),Color("f58551"),Color("ffe785"),Color("71ebed"),Color("ff5979"),Color("ff7834"),Color("dd9cff"),Color("78a7ff"),Color("85b1e0"),Color("ffd97a"),Color("ecd589")]
+const INKS=[Color.WHITE,Color("53caff"),Color("fcb43d"),Color("bf85ff"),Color("76ead3"),Color("44ecb6"),Color("bd91ff"),Color("73e38b"),Color("f58551"),Color("ffe785"),Color("71ebed"),Color("ff5979"),Color("ff7834"),Color("dd9cff"),Color("78a7ff"),Color("85b1e0"),Color("ffd97a"),Color("ecd589"),Color("ff4177"),Color("b963e9"),Color("a480f7"),Color("d15791"),Color("fdc97e"),Color("d688ff")]
 
 const Icons=preload("res://src/ui/festival_icons.gd")
 const Enchants=preload("res://data/festival_enchants.gd")
@@ -29,6 +29,7 @@ static func rune(h,mod_id,p,r):
 		3,4:
 			h.jewel(p,r*.69,color)
 			h.jewel(p,r*.38,M.LIGHT)
+		18,19,20,21,22,23:Icons.Sigil.draw(h,["thirst","dusk","fetters","lament","wither","abyss"][mod_id-18],p,r*1.65)
 		_:Icons.treasure(h,STAMPS[mod_id-5],p,r*1.49)
 
 static func stamp(h,face,mod_id,scale=1.):
@@ -41,12 +42,31 @@ static func stamp(h,face,mod_id,scale=1.):
 	h.draw_polyline(path,M.BRASS,1.4,true)
 	rune(h,mod_id,p,r)
 
-static func face_tag(h,face,tag):
+static func face_tag(h,face,tag,actual=-1):
 	stamp(h,face,tag.get("mod",0))
-	if tag.get("mod",0)==5 or tag.get("echo",false):
+	if tag.has("rite"):
+		var name=Icons.Sigil.Hex.CARDS[tag.rite][1]
+		var area=Rect2(face.position+face.size*Vector2(.02,.675),face.size*Vector2(.96,.147))
+		var trim=Rect2(area.position,Vector2(area.size.x,face.size.y*.30))
+		h.draw_rect(trim,Color("180e29"))
+		h.draw_line(trim.position,trim.position+Vector2(trim.size.x,0),Color("d993f5"),1.6)
+		h.jewel(trim.position+Vector2(trim.size.x*.5,0),4.,Color("d993f5"))
+		h.mid(name,area.position.x,area.position.y+area.size.y*.72,area.size.x,clampi(int(face.size.x*.13),12,25),Color("ffdab0"),true)
+		var rad=clampf(minf(face.size.x*.119,face.size.y*.079),11.5,22.)
+		var offset=face.end.y-rad-6.
+		h.draw_rect(Rect2(face.position.x+3,offset-rad-2,face.size.x-6,2*rad+5),Color("180e29"))
+		var hp=[0,5,3,0,0,5,5,0][tag.rite]
+		var atk=[0,2,2,0,0,0,3,0][tag.rite]
+		if hp:h.medallion("heart",str(hp),Vector2(face.position.x+rad+7,offset),rad)
+		if atk:h.medallion("atk",str(atk),Vector2(face.end.x-rad-7,offset),rad)
+		if tag.rite in [0,1,2,6]:h.medallion("range",str(2 if tag.rite==0 else 1),Vector2(face.get_center().x,offset),rad*.94)
+		elif not hp:h.mid("禁忌法术",area.position.x,offset+rad*.35,area.size.x,int(rad),Color("f1c1ff"))
+	if actual>=0 or tag.has("rite") or tag.get("mod",0) in [5,18,22] or tag.get("echo",false):
 		var radius=clampf(minf(face.size.x*.119,face.size.y*.079),11.5,22.)
-		h.cost_badge(Enchants.cost(tag.k,tag),face.position+Vector2.ONE*(radius+5),radius,true)
+		h.cost_badge(actual if actual>=0 else Enchants.printed(tag,h.m.profile.saga.run.get("purged",0)),face.position+Vector2.ONE*(radius+5),radius,true)
 
 static func in_hand(h,rect,i):
 	var p=h.g.players[0]
-	if p.has("tags") and i in range(p.tags.size()):face_tag(h,rect,p.tags[i])
+	if p.has("tags") and i in range(p.tags.size()) and p.tags[i].has("k"):
+		var cost=h.g.hand_cost(0,i)
+		face_tag(h,rect,p.tags[i],cost if cost!=h.C[p.hand[i]].c else -1)

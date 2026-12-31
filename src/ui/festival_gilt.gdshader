@@ -50,7 +50,8 @@ void fragment(){
 	tone+=white*reveal*(.15+.42*bevel);
 	float falloff=dot(p,p);
 	float halo=exp(-falloff*6.8)*(.46+.14*breathe+.28*emphasis+.51*reveal);
-	float rim=fit*(1.-coverage)*max(max(left.a,right.a),max(top.a,bottom.a));
+	float adjacent=max(max(left.a,right.a),max(top.a,bottom.a));
+	float rim=fit*(1.-coverage)*smoothstep(.32,.78,adjacent);
 	float alpha=clamp(halo+.56*rim,0.,1.);
 	vec3 aura=mix(tint,white,.3*rim);
 	float mask=coverage+alpha*(1.-coverage);

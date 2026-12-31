@@ -1,15 +1,17 @@
 extends RefCounted
 ## Transparent artwork. Three independent materials keep the moving reflections
 ## staggered. These sprites never own input or a reward.
+const Sigil=preload("res://src/ui/festival_sigil.gd")
 const ART=preload("res://assets/festival/gilt_art.png")
 const FX=preload("res://src/ui/festival_gilt.gdshader")
 const MORE=preload("res://assets/festival/prayers.png")
 const BaseIDs=["wall","heat","hunt","blood","drum","mirror","frost","soul","torch","watch","trail","oath"]
 const Prayers=preload("res://src/core/festival_prayers.gd")
 const CAMP=preload("res://assets/festival/actions_art.png")
-static var IDS=BaseIDs+Prayers.EXTRA.keys().filter(func(id):return id not in Prayers.CAMP)+Prayers.CAMP
+static var IDS=BaseIDs+Prayers.EXTRA.keys().filter(func(id):return id not in Prayers.CAMP)+Prayers.CAMP+Sigil.Hex.SIGNS.keys()
 
 static func texture_for(i):
+	if i>=72:return Sigil.Relics
 	return CAMP if i>=68 else (ART if i<12 else MORE)
 const COLORS=["78b7fe","ff992f","3feb98","ff3352","ff7534","c093ff","55c8ff","bc6aff","ffb744","48d8e4","66f5cb","e84e66"]
 const X=[0,370,720,1084,1448]
@@ -22,6 +24,7 @@ func clear():
 	active=0
 
 static func region(i):
+	if i>=72:return Sigil.gift(i-72)
 	if i>=68:
 		var tile=[1,2,0,4][i-68]
 		var cell=CAMP.get_size()/Vector2(4,2)

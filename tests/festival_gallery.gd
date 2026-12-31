@@ -7,10 +7,11 @@ func _initialize():
 
 func run():
 	var gallery=Show.new()
-	var ids=Show.F.RELICS.keys()+Show.Gilt.IDS
+	var ids=Show.F.RELICS.keys()+Show.Gilt.IDS+Show.F.CURSES.keys()
+	var height=110*ceili(ids.size()/15.)
 	var panel=Control.new()
 	root.add_child(panel)
-	gallery.prepare(panel,Vector2i(1650,880))
+	gallery.prepare(panel,Vector2i(1650,height))
 	for i in ids.size():
 		var id=ids[i]
 		var mesh=gallery.model(id)
@@ -20,7 +21,7 @@ func run():
 			quit(1)
 			return
 		var x=110*(i%15)-770
-		var y=385-110*(i/15)
+		var y=height/2-55-110*(i/15)
 		var obj=gallery.place(gallery.holder,mesh,Vector3(x,y,0))
 		obj.rotation=Vector3(-.11,.33,0)
 		obj.scale=Vector3.ONE*50

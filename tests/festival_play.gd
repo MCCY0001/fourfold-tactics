@@ -37,10 +37,22 @@ func press(id):
 		return
 	tap(h.buttons[id].get_center())
 
-func receive(i):
+func receive(i,leave_sealed=true):
 	for j in 42:await frame(.05)
 	await press("cup:peek:%d:0"%i)
 	await press("cup:take:"+str(i))
+	if not leave_sealed or not m.profile.saga.run.get("dark",{}):return
+	if not OS.get_cmdline_user_args().has("hex"):
+		await press("cup:refuse")
+		return
+	await press("cup:unlock")
+	for j in 50:await frame(.05)
+	var r=m.profile.saga.run
+	var index=0 if r.stage==1 or r.dark.tier==0 else 1
+	await press("cup:shadow:"+str(index))
+	await press("cup:shadow_confirm:"+str(index))
+	await press("cup:yes")
+	await frame(1.47,24)
 
 func enchant():
 	await press("cup:enchant")
@@ -97,7 +109,7 @@ func run():
 					await press("cup:buy:0")
 					await frame(.7,9)
 				await press("cup:fire")
-			elif "event" in places:
+			elif "event" in places and not args.has("hex"):
 				await press("cup:branch:event")
 				await press("cup:event:1")
 				await press("cup:yes")
@@ -123,7 +135,7 @@ func run():
 			if r.hp<23:
 				await press("cup:heal")
 				await press("cup:yes")
-			elif r.curses:
+			elif r.curses and not args.has("hex"):
 				await press("cup:spring")
 				await press("cup:clean:0")
 				await press("cup:yes")

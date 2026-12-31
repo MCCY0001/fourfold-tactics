@@ -82,6 +82,7 @@ func run():
 			root.push_input(e,true)
 		await hold(5)
 	assert(m.profile.saga.rev==token+1 and offer in m.profile.saga.run.slots)
+	if m.profile.saga.run.get("dark",{}):await press("cup:refuse")
 	await hold(30)
 	await press("cup:branch:market")
 	await hold(30)

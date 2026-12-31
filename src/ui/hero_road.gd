@@ -524,7 +524,7 @@ func versions(h,a):
 		line(h,"%d 战  ·  %s  ·  %s  ·  %d 张出战牌"%[v.length,F.DIFFICULTY[v.diff],F.TRACKS[h.trying][v.lane],v.cards.size()],626,294,872,20,K.TEAL)
 		var stacks={}
 		for c in v.cards:
-			var key=Vector2i(c.k,c.mod)
+			var key=Vector3i(c.k,c.mod,c.get("rite",-1))
 			if key not in stacks: stacks[key]=[F.title(c),0]
 			stacks[key][1]+=1
 		for key in stacks:

@@ -54,6 +54,7 @@ static func resolve(g,index,z):
 			u.shadow=q.data[0]
 			u.shade_end=q.data[1]
 			u.returning=q.data[2]
+		"suppress":g.Hex.suppress(g,q.data[z],g.turn)
 		"shield":a.shield=true
 		"mark":a.mark=g.turn+2
 		"brand":
@@ -115,7 +116,7 @@ static func resolve(g,index,z):
 			r.targets=r.targets.filter(func(n):return g.free_cell(n))
 		if r.targets:v.responses.append(r)
 	if q.kind in ["draw","swapcard","order"]:g.V.log_event(g,q.id)
-	g.last=g.Festival.F.SIGNS[q.id][0]+" · "+q.text
+	g.last=("逆转命运" if q.id=="rite" else g.Festival.F.SIGNS[q.id][0])+" · "+q.text
 	return true
 
 static func end_options(g):

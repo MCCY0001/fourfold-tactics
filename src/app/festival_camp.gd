@@ -2,9 +2,9 @@ extends RefCounted
 ## Camp decisions are part of the same durable transaction as their effects.
 const F=preload("res://data/festival.gd")
 const D=F.DB
-const VENDORS=["流浪铁匠","占星师","狐族旅商","落魄骑士","禁忌术士","矮人修理师","森林药师","暮钟引渡者"]
-const GUESTS=[1,6,5,0,3,1,2,7]
-const COSTS=[5,0,0,0,0,3,0,0]
+const VENDORS=["流浪铁匠","占星师","狐族旅商","落魄骑士","禁忌术士","矮人修理师","森林药师","暮钟引渡者","黑铁收藏家","蒙眼占星师","断链祭司","深渊铁匠"]
+const GUESTS=[1,6,5,0,3,1,2,7,4,5,3,1]
+const COSTS=[5,0,0,0,0,3,0,0,0,0,0,0]
 const GIFTS={"supply":"supply","smith":"train","clean":"clean","study":"study","forge":"forge","clinic":"heal"}
 const ACTIONS=["heal","train","clean","prepare"]
 const GOODS=["flask","forge"]
@@ -27,7 +27,14 @@ static func stock(r):
 	r.visitor=-1
 	r.visited_guest=false
 	if rng.randf()<.30:
-		var visitors=range(8).filter(func(j):return j not in r.guests)
+		var more=r.get("rules",1)>=3 and F.Hex.count(r.curses)>0
+		var visitors=range(12 if more else 8).filter(func(j):return j not in r.guests)
+		if not r.relics:visitors.erase(8)
+		if not r.curses.any(func(id):return F.Hex.unlocked(r,id) and id not in ["scar","ban"]):visitors.erase(7)
+		for j in range(8,12):
+			if not r.curses.any(func(id):return F.Hex.permanent(id) and F.Hex.unlocked(r,id)):visitors.erase(j)
+		if not r.cards.any(func(c):return c.mod==0 and not c.has("rite")):visitors.erase(11)
+		if r.curses.filter(func(id):return id in F.Hex.TEMP).size()>=2:visitors.erase(10)
 		if visitors:
 			r.visitor=visitors[rng.randi_range(0,visitors.size()-1)]
 			r.guests.append(r.visitor)
@@ -73,8 +80,8 @@ static func service(r,op,i,arg):
 			if not reseat:r.armor+=5
 			r.prepared=card.id
 		"clean":
-			if i not in range(r.curses.size()) or r.curses[i]=="ban":return false
-			purify(r,i)
+			if i not in range(r.curses.size()) or not F.Hex.unlocked(r,r.curses[i]):return false
+			bonus=purify(r,i)
 		"forge":
 			if not card or r.gift_forge<0:return false
 			recast(r,i,r.gift_forge)
@@ -109,9 +116,19 @@ static func recast(r,i,k):
 	purge_selection(r)
 
 static func purify(r,i):
-	if r.curses.pop_at(i)=="scar":
+	var id=r.curses.pop_at(i)
+	if id=="scar":
 		r.cap+=4
 		r.signs.erase("oath")
+	if r.get("rules",1)<3:return false
+	r.locks.erase(id)
+	r.terms.erase(id)
+	if "wash" in r.signs:r.armor+=5
+	if F.Hex.permanent(id):
+		r.purged+=1
+		if "water" in r.signs:r.hp=mini(r.cap,r.hp+4)
+		return r.purged==1 and "reborn" in r.signs
+	return false
 
 static func price(r,i):
 	var stock=r.cart[i-6] if i>=6 else r.market[i]
@@ -133,15 +150,40 @@ static func visitor_text(r):
 		5:return "支付 3 战勋，令一件宝物下一战耐久增加 1。"
 		6:return "领取一瓶小治疗药剂，在对战中主动使用。"
 		7:return "牺牲 3 点生命上限解除一项普通诅咒。"
+		8:return "交出选中的宝物，解除一项持续诅咒。"
+		9:return "将持续诅咒更换为另一项。"
+		10:return "将持续诅咒转为仅持续下一战的诅咒。"
+		11:return "封存持续诅咒，为指定普通牌烙印禁忌附魔。"
 	return ""
+
+static func trade_options(r,index):
+	if index not in range(r.curses.size()):return []
+	var key=r.curses[index]
+	if not F.Hex.permanent(key) or not F.Hex.unlocked(r,key):return []
+	var rng=RandomNumberGenerator.new()
+	rng.seed=hash([r.seed,r.stage,key,r.visitor])
+	match r.visitor:
+		8:return r.relics.duplicate()
+		9,10:
+			var pool=(F.Hex.TEMP if r.visitor==10 else F.Hex.EXTRA.keys()).filter(func(id):return id not in r.curses and F.Hex.permanent(id)==(r.visitor==9))
+			if r.visitor==10:
+				if r.curses.filter(func(id):return id in F.Hex.TEMP).size()>=2:return []
+				pool=pool.filter(func(id):return id in ["snare","forget","dusk","weight"])
+			var list=[]
+			while pool and list.size()<(1 if r.visitor==10 else 3):
+				list.append(pool.pop_at(rng.randi_range(0,pool.size()-1)))
+			return list
+		11:
+			return [18,19,20,22]
+	return []
 
 static func exchange(r,i,arg):
 	var guest=r.visitor
-	if not ready(r) or guest not in range(8) or r.visited_guest or r.coins<COSTS[guest]:return false
+	if not ready(r) or guest not in range(12) or r.visited_guest or r.coins<COSTS[guest]:return false
 	var card=r.cards[i] if i in range(r.cards.size()) else {}
 	match guest:
 		0:
-			if not card:return false
+			if not card or card.has("rite"):return false
 			var list=F.Enchant.offers(r,card,true)
 			if not list:return false
 			card.mod=list[0]
@@ -152,14 +194,14 @@ static func exchange(r,i,arg):
 		3:
 			if not card or i==arg or arg not in range(r.cards.size()):return false
 			for index in [i,arg]:
-				if D.CARDS[r.cards[index].k].rank!=0 or r.cards[index].mod!=0:return false
+				if r.cards[index].has("rite") or D.CARDS[r.cards[index].k].rank!=0 or r.cards[index].mod!=0:return false
 			r.cards.remove_at(maxi(i,arg))
 			r.cards.remove_at(mini(i,arg))
 			add(r,137,3)
 			purge_selection(r)
 		4:
 			var cost="scar" if r.get("rules",1)>=2 else "burden"
-			if cost in r.curses or "oath" in r.signs:return false
+			if cost in r.curses or "oath" in r.signs or not F.Hex.allowed(r,cost):return false
 			if cost=="scar":
 				if r.cap<=8:return false
 				r.cap-=4
@@ -171,10 +213,35 @@ static func exchange(r,i,arg):
 			r.boosted=r.slots[i]
 		6:r.potions+=1
 		7:
-			if i not in range(r.curses.size()) or r.curses[i] in ["ban","scar"] or r.cap<=6:return false
+			if i not in range(r.curses.size()) or r.curses[i] in ["ban","scar"] or r.cap<=6 or not F.Hex.unlocked(r,r.curses[i]):return false
 			r.cap-=3
 			r.hp=mini(r.hp,r.cap)
-			purify(r,i)
+			if purify(r,i):r.grant="train"
+		8,9,10,11:
+			if r.get("rules",1)<3:return false
+			var options=trade_options(r,arg)
+			if not options:return false
+			if guest==11:
+				if not card or card.mod!=0 or card.has("rite"):return false
+				card.mod=options[card.id%options.size()]
+			elif i not in range(options.size()):return false
+			var old=r.curses[arg]
+			if guest==8:
+				var item=options[i]
+				r.slots.erase(item)
+				r.relics.erase(item)
+				if r.boosted==item:r.boosted=""
+				if purify(r,arg):r.grant="train"
+			else:
+				r.curses.remove_at(arg)
+				r.locks.erase(old)
+				r.terms.erase(old)
+				if old=="scar":
+					r.cap+=4
+					r.signs.erase("oath")
+				if guest!=11:
+					r.curses.append(options[i])
+					r.contracts.append([r.stage,VENDORS[guest],old,options[i],1])
 	r.coins-=COSTS[guest]
 	r.visited_guest=true
 	r.activities.append([r.stage,"访客",guest,i,arg])

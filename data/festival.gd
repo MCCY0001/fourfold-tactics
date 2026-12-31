@@ -14,9 +14,10 @@ const OPEN = {
 	5:[153,153,96,90,1,4,5,71,16,73],
 	3:[121,121,60,94,1,4,5,59,16,62],
 }
+const Hex=preload("res://data/festival_hex.gd")
 const Items=preload("res://data/festival_items.gd")
 const Prayers=preload("res://src/core/festival_prayers.gd")
-static var RELICS=Items.RELICS.merged(preload("res://data/festival_treasures.gd").DATA,true)
+static var RELICS=Items.RELICS.merged(preload("res://data/festival_treasures.gd").DATA,true).merged(Hex.RELICS)
 const LEGACY_SIGNS = {
 	"heat":["余热工艺","每次己方行动首次有效维修建筑或机械，目标获得 2 护甲"],
 	"gear":["铆钉王冠","每次己方行动首次超载攻击后，若射手存活则获得圣盾"],
@@ -42,7 +43,7 @@ const LEGACY_SIGNS = {
 	"coal":["余烬之杯","每次己方行动首次普通击杀后，英雄恢复 3 生命"],
 }
 static var OLD=blessings()
-static var BLESSINGS=OLD.merged(preload("res://data/festival_vows.gd").DATA,true)
+static var BLESSINGS=OLD.merged(preload("res://data/festival_vows.gd").DATA,true).merged(Hex.SIGNS)
 const ENEMY={"counterguard":["反攻卫队","首次击杀后英雄加 2 护甲"],"vanguard":["先遣营","首个部署士兵获得圣盾并可立即行动"]}
 static var SIGNS=BLESSINGS.merged(RELICS).merged(ENEMY)
 static func blessings():
@@ -67,7 +68,7 @@ const BASE_CURSES = {
 	"burden":"沉重行囊 · 本届每战首张牌不触发强化，可净化",
 	"ban":"封印 · 试炼中英雄技能不可用",
 }
-static var CURSES=BASE_CURSES.merged(Items.PRICES)
+static var CURSES=BASE_CURSES.merged(Items.PRICES).merged(Hex.EXTRA).merged(Hex.BAN)
 const Enchant=preload("res://data/festival_enchants.gd")
 const BRANCH=Enchant.NAMES
 const EXTRAS=Enchant.TEXT
@@ -84,6 +85,7 @@ const EDITIONS = {
 	113:"登场时携带一缕余魂"
 }
 static func extra(card):
+	if card.has("rite"):return Hex.CARDS[card.rite][3]
 	if card.get("echo",false):return "回响副本 · 费用 +1"
 	if card.mod==3:return EXTRAS[3]+"。"+EDITIONS.get(card.k,"")
 	return EXTRAS[card.mod]
@@ -126,6 +128,7 @@ static func edition(k):
 	return "驿路前锋"
 
 static func title(card):
+	if card.has("rite"):return Hex.CARDS[card.rite][1]
 	if card.mod == 4: return "王庭行军令"
 	if card.mod == 3: return edition(card.k)
 	return DB.CARDS[card.k].n + ("" if card.mod == 0 else "·"+BRANCH[card.mod])

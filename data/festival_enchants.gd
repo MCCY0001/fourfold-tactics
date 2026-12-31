@@ -1,11 +1,11 @@
 extends RefCounted
 ## Serialized IDs 1–4 are stable across previous pilgrimage saves.
 const DB=preload("res://data/cards.gd")
-const NAMES=["原版","守印","借势","传承","宝物","轻盈","回响","坚韧","锋锐","神圣","迅捷","血饮","余烬","增幅","延续","坚固","精工","先机"]
+const NAMES=["原版","守印","借势","传承","宝物","轻盈","回响","坚韧","锋锐","神圣","迅捷","血饮","余烬","增幅","延续","坚固","精工","先机","血铸","咒能","逆咒","噬魂","洁净","禁忌回响"]
 const TEXT=["","打出后英雄获得 2 护甲","打出后返还 1 能量，最多 10","部署后若结阵则获圣盾，否则获得 2 护甲","恢复行动点，并为目标赋予圣盾",
 	"此牌的能量费用减少 1","打出后生成一张费用加 1 的临时副本，不能再回响","登场时生命和上限增加 2","普攻攻击力增加 1",
 	"登场获得圣盾","登场获得 1 额外行动点","每次己方行动首次普攻造成实际伤害后，自身恢复 1 生命","阵亡时对四邻敌人各造成 1 点伤害",
-	"主目标及溅射伤害增加 1","标记、迟缓或怨咒延长一轮","建筑生命和上限增加 3","装备时武器耐久和上限增加 1","优先进入起手，备战指定牌优先"]
+	"主目标及溅射伤害增加 1","标记、迟缓或怨咒延长一轮","建筑生命和上限增加 3","装备时武器耐久和上限增加 1","优先进入起手，备战指定牌优先","费用减少 1，打出额外支付 1 生命","持有持续诅咒时，打出获得 2 护甲","本段已触发诅咒时费用减少 1","每段首次击杀真实敌兵后英雄恢复 1","主动净化过持续诅咒后费用减少 1","每战首次使用时付 2 生命获得费用 +1 的临时副本"]
 const RARE=[6,9,11,12,13,14,17]
 const ECHO=[15,16,21,22,23,24,41,43,48,53,57,59,64,65,71,75,77,79,85,88]
 const EXTEND=[16,53,85,88]
@@ -22,7 +22,7 @@ static func pool(k):
 	return items
 
 static func offers(r,card,rare=false):
-	if card.mod!=0:return []
+	if card.mod!=0 or card.has("rite"):return []
 	var rng=RandomNumberGenerator.new()
 	rng.seed=hash([r.seed,"enchant",r.stage,card.id,rare])
 	var list=pool(card.k)
@@ -31,6 +31,10 @@ static func offers(r,card,rare=false):
 	while result.size()<3 and list:
 		result.append(list.pop_at(rng.randi_range(0,list.size()-1)))
 	return result
+
+static func printed(tag,purged=0):
+	if tag.has("rite"):return preload("res://data/festival_hex.gd").CARDS[tag.rite][2]
+	return maxi(0,cost(tag.k,tag)-int(tag.mod==18 or (tag.mod==22 and purged>0)))
 
 static func cost(k,tag):
 	return DB.CARDS[k].c+int(tag.get("echo",false))-int(tag.get("mod",0)==5)

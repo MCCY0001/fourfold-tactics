@@ -135,7 +135,8 @@ func paint_panel():
 		"festival_card":
 			var face=Rect2(0,0,324,432)
 			full_card(paint_key[0],face,false,1.,true)
-			Enchant.stamp(self,face,paint_key[1])
+			if paint_key.size()>2 and paint_key[2]>=0:Enchant.face_tag(self,face,{"k":paint_key[0],"rite":paint_key[2],"mod":0})
+			else:Enchant.stamp(self,face,paint_key[1])
 		"header":
 			battle_header()
 		"log":
@@ -885,9 +886,15 @@ func draw_preview():
 	var caption = "" if hero else D.type_line(k)
 	if target.has("i") and not g.festival.is_empty() and target.i<g.players[0].tags.size():
 		var item = g.players[0].tags[target.i]
-		if item.get("mod",0)>0 or item.get("echo",false):
+		if item.has("rite"):
+			caption=g.Festival.F.title(item)
+			description=g.Festival.F.extra(item)
+		elif item.get("mod",0)>0 or item.get("echo",false):
 			if item.mod in [3,4]:caption = g.Festival.F.title(item)
 			description = g.Festival.F.extra(item)+"。"+description
+	if u and u.has("rite"):
+		caption=g.Festival.F.title(u)
+		description=g.Festival.F.extra(u)
 	if u and u.get("spirit",false):
 		caption = "临时灵兽"
 		description = "下次己方行动结束消散。"
@@ -1986,6 +1993,7 @@ func full_card(k, r, focus = false, fade = 1.0, stats = false, unit = null, in_h
 						continue
 					draw_circle(pt, 2.8 - n * .09, Color(tint.lightened(.5), .9 - .034 * n))
 	badges(k, r, fade, unit)
+	if unit and unit.has("rite"):Enchant.face_tag(self,r,unit)
 	if focus:
 		draw_line(Vector2(x + 12, end.y + 4), Vector2(end.x - 12, end.y + 4), GOLD, 2.5)
 

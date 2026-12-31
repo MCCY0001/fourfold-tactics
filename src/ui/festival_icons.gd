@@ -3,6 +3,7 @@ extends RefCounted
 const K=preload("res://src/ui/command_theme.gd")
 const MAP=preload("res://assets/festival/realm_art.png")
 const ACTIONS=preload("res://assets/festival/actions_art.png")
+const Sigil=preload("res://src/ui/festival_sigil.gd")
 const PACK=preload("res://data/festival_items.gd")
 const ACTIVE=preload("res://assets/festival/artifacts.png")
 static var treasures
@@ -196,6 +197,9 @@ static func portrait(h,race,p,radius):
 	h.draw_circle(p,radius,K.GOLD,false,2,true)
 
 static func treasure(h,id,pos,size,tint=Color.WHITE):
+	if id in Sigil.Hex.RELICS:
+		h.draw_texture_rect_region(Sigil.Relics,Rect2(pos-Vector2.ONE*size*.5,Vector2.ONE*size),Sigil.gift(16+Sigil.Hex.RELICS.keys().find(id)),tint)
+		return
 	var i=PACK.RELICS.keys().find(id)
 	if i<8:
 		loot(h,i,pos,size,tint)

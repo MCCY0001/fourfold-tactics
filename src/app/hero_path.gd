@@ -184,7 +184,7 @@ static func core_draft(v,race):
 	var weight={}
 	for c in v.cards:
 		var k=c.k
-		if c.get("bench",false) or c.mod==4 or not D.allowed(k,race): continue
+		if c.has("rite") or c.get("bench",false) or c.mod==4 or not D.allowed(k,race): continue
 		pool[k]=mini(D.cap(k),pool.get(k,0)+1)
 		if not weight.has(k):
 			weight[k]=int(D.CARDS[k].race==race)
@@ -225,6 +225,8 @@ static func crown(h,r,modern):
 	if modern:
 		v.cards=r.cards.filter(func(c):return not c.get("bench",false)).duplicate(true)
 		v.signs=r.signs.duplicate()
+		v.curses=r.get("curses",[]).duplicate()
+		v.feats=r.get("feats",[]).duplicate()
 		v.slots=r.get("slots",[]).duplicate()
 		v.relics=r.get("relics",[]).duplicate()
 		v.length=r.length

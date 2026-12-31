@@ -83,6 +83,8 @@ func run():
 	if m.profile.saga.run.phase=="boon":await receive(0)
 	await press("cup:branch:camp")
 	var r=m.profile.saga.run
+	r.curses=["toll","abyss"]
+	r.signs.append_array(["redguard","convert"])
 	for id in ["plume","glass","salve","fang"]:require(R.acquire(r,id),"acquire "+id)
 	require(not R.acquire(r,"fang") and r.slots==["plume","glass","salve"],"fourth remains in bag")
 	await press("cup:worn:1")
@@ -113,6 +115,15 @@ func run():
 		elif not m.intro.active and m.g.side==0 and m.wait<=0:break
 	var g=m.g
 	var belt=h.belt
+	var descriptions=[]
+	for pool in [belt.F.BLESSINGS,belt.F.RELICS]:
+		for entry in pool.values():descriptions.append(entry[1])
+	for entry in belt.F.CURSES.values():descriptions.append(entry.get_slice(" · ",1))
+	for description in descriptions:
+		var lines=belt.effect_lines(h,description)
+		require("".join(lines)==description and lines.size()>0,"full tooltip text: "+description)
+		for line in lines:
+			require(h.reading.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x<=312,"tooltip width: "+line)
 	for j in 14:m.history.add(g,m.history.unit_label(g.heroes[0]),"移动",{"name":"1 格"})
 	await press("log_toggle")
 	await hold(20)
@@ -120,6 +131,16 @@ func run():
 	require(belt.visible_in(h) and g.festival.slots==["plume","salve","fang"],"battle belt")
 	require(belt.strip.get_center().x==m.feedback.FOE.x and belt.strip.end.y<=108,"center below foe")
 	var seal=g.festival.signs.front()
+	var prior=g.festival.signs.duplicate()
+	g.festival.signs.append_array(["frost","reserve","lullaby","silk","raid","mirror","join","cavalry","soul","light"])
+	await hold(3)
+	require(belt.overflow.size.x and not belt.overflow.intersects(m.history.panel),"overflow")
+	tap(belt.overflow.get_center())
+	await hold(8)
+	require(belt.expanded and belt.cells.toll.position.y>110,"expanded effects")
+	tap(belt.overflow.get_center())
+	g.festival.signs=prior
+	await hold(3)
 	tap(belt.cells[seal].get_center())
 	await hold(22)
 	require(belt.pinned==seal and belt.slot<0,"touch blessing shows effect")
@@ -127,6 +148,8 @@ func run():
 	m.handheld=false
 	await hover(belt.cells[seal].get_center())
 	require(belt.hover_id==seal and belt.slot<0,"mouse hover shows blessing")
+	await hover(belt.cells.toll.get_center())
+	require(belt.hover_id=="toll","curse effect")
 	await hover(belt.cells.fang.get_center())
 	require(belt.hover_id=="fang" and belt.slot<0,"mouse hover shows active effect without using it")
 	await hover(Vector2(1467,477))
@@ -150,7 +173,7 @@ func run():
 	await hold(18)
 	require("fang" not in belt.flashes,"previews stay dark")
 	tap(belt.APPLY.get_center())
-	require("fang" in belt.flashes,"committed relic flashes")
+	require("fang" in belt.flashes and "toll" in belt.flashes and "redguard" in belt.flashes and "abyss" not in belt.flashes,"real chain only")
 	await hold(30)
 	require("fang" not in belt.flashes,"pulse decays")
 	require(g.festival.uses.fang==1 and g.units[z].get("spirit",false) and not g.units[z].phantom,"spirit appears")

@@ -7,6 +7,7 @@ const G = R.G
 const DB = F.DB
 const Icons = preload("res://src/ui/festival_icons.gd")
 var fx=Icons.new()
+var shadow=preload("res://src/ui/festival_shadows.gd").new()
 var page = ""
 var race = -1
 var length = 5
@@ -25,14 +26,18 @@ var confirm_text = ""
 var action = ""
 var separate = false
 var swap_at = -1
+var pact_kind=-1
+var pact_choice=0
 const Showcase=preload("res://src/ui/festival_showcase.gd")
 var exhibit=Showcase.new()
 var stage = preload("res://src/ui/festival_stage.gd").new()
 
 func fullscreen(r):
-	return not r.is_empty() and r.phase!="report" and page in ["","fire","store","deck","effects","enchant","plan","recast","exchange","visitor"]
+	return not r.is_empty() and r.phase!="report" and page in ["","spring","fire","store","deck","effects","enchant","plan","recast","exchange","visitor"]
 
 func reset():
+	shadow.dragged=-1
+	shadow.chosen=-1
 	exhibit.close()
 	stage.shop_scene.release()
 	stage.loot_scene.release()
@@ -46,6 +51,8 @@ func reset():
 	old = -1
 	offset = 0
 	swap_at = -1
+	pact_kind=-1
+	pact_choice=0
 	separate = false
 	at = 0
 
@@ -135,6 +142,7 @@ func show(h):
 
 func overlay(h):
 	stage.animate(h)
+	shadow.animate(h,self)
 	if prompt!="":
 		h.buttons.clear()
 		h.draw_rect(Rect2(0,0,1600,900),Color("020915ce"))
@@ -149,11 +157,12 @@ func overlay(h):
 			button(h,"cancel","取消",894,503,183)
 			button(h,"yes","确认附魔",1095,503,202,true)
 			return
-		K.panel(h,Rect2(436,300,728,278))
+		var tall=action=="bargain"
+		K.panel(h,Rect2(436,300,728,395 if tall else 278))
 		line(h,prompt,483,367,635,29,K.GOLD)
 		details(h,confirm_text,483,413,628)
-		button(h,"cancel","取消",490,484,245)
-		button(h,"yes","确认",843,484,245,true)
+		button(h,"cancel","取消",490,600 if tall else 484,245)
+		button(h,"yes","确认",843,600 if tall else 484,245,true)
 	fx.draw(h)
 
 func enrollment(h,b):
@@ -245,7 +254,7 @@ func catalogue(h,b,who):
 		h.draw_rect(cell,K.CHOSEN if i==at else (K.HOVER if hot else K.INSET))
 		if id in discovered:h.jewel(cell.position+Vector2(14,14),6,K.GOLD)
 		if i==at:K.edge(h,cell,K.TEAL,10)
-		if bag==2:Icons.glyph(h,3,p,69)
+		if bag==2:Icons.Sigil.draw(h,id,p,69)
 		else:stage.emblem(h,id,p,79)
 		stage.center(h,F.effects([id]),p+Vector2(0,49),127,17,K.GOLD if id in discovered else K.SUB)
 	button(h,"less","上一页",460,660,160,false,false,offset>0)
@@ -255,7 +264,7 @@ func catalogue(h,b,who):
 	var pos=Vector2(1280,392)
 	if bag==2:
 		stage.glow(h,pos,154,K.DANGER)
-		stage.loot(h,3,pos,192)
+		Icons.Sigil.draw(h,current,pos,192)
 	elif bag==0:stage.gilt.draw(h,current,pos,208,true,0.)
 	else:stage.emblem(h,current,pos,238)
 	stage.center(h,F.effects([current]),Vector2(1280,534),415,28,K.GOLD)
@@ -263,7 +272,7 @@ func catalogue(h,b,who):
 	var status="此英雄已发现" if current in discovered else "此英雄尚未发现"
 	var marker=status if bag==2 else stage.RARITY[stage.rank(current)]+"   ·   "+status
 	stage.center(h,marker,Vector2(1282,693),427,20,K.TEAL)
-	if bag!=2:stage.hit(h,"inspect:"+current,Rect2(pos-Vector2.ONE*110,Vector2.ONE*220))
+	stage.hit(h,"inspect:"+current,Rect2(pos-Vector2.ONE*110,Vector2.ONE*220))
 
 func grant(h,r):
 	stage.backdrop(h,r.route[r.choice].realm)
@@ -291,11 +300,28 @@ func guest(h,r):
 	details(h,R.Camp.visitor_text(r),710,345,524)
 	var enough=r.coins>=R.Camp.COSTS[j]
 	if j==4 and ("oath" in r.signs or ("scar" if r.get("rules",1)>=2 else "burden") in r.curses):enough=false
-	if j in [5,7]:
+	if j>=8:
+		var choices=R.Camp.trade_options(r,swap_at)
+		if not choices:
+			var n=0
+			for index in r.curses.size():
+				if not R.Camp.trade_options(r,index):continue
+				button(h,"select_hex:"+str(index),F.effects([r.curses[index]]),691+(n%3)*188,421+66*(n/3),176)
+				n+=1
+			if not n:line(h,"暂无可解除的持续诅咒",710,488,502)
+		else:
+			button(h,"select_hex:-1","‹ "+F.effects([r.curses[swap_at]]),701,389,255,false,true)
+			if j==11:button(h,"engrave","选择未附魔卡牌",716,485,440,true)
+			else:
+				var end=mini(choices.size(),offset*6+6)
+				for index in range(offset*6,end):
+					button(h,"visitor_choice:"+str(index),F.effects([choices[index]]),691+(index%3)*188,457+66*(index%6/3),176)
+				if choices.size()>6:button(h,"trade_next","换一页",984,389,211)
+	elif j in [5,7]:
 		var items=r.slots if j==5 else r.curses
 		var buttons=0
 		for i in items.size():
-			if j==7 and items[i] in ["ban","scar"]:continue
+			if j==7 and (items[i] in ["ban","scar"] or not F.Hex.unlocked(r,items[i])):continue
 			button(h,"visitor_choice:"+str(i),F.effects([items[i]]),692+188*(buttons%3),416+65*(buttons/3),178,false,false,enough)
 			buttons+=1
 		if not buttons:line(h,"暂无可选目标",710,488,502)
@@ -329,7 +355,7 @@ func workshop(h,r):
 	var can=R.Camp.ready(r)
 	var cards=R.active(r)
 	var curve=[0,0,0,0]
-	for item in cards:curve[mini(3,F.Enchant.cost(item.k,item)/2)]+=1
+	for item in cards:curve[mini(3,F.Enchant.printed(item,r.get("purged",0))/2)]+=1
 	line(h,"构筑工坊    /    出战 %d    备牌 %d"%[cards.size(),r.cards.size()-cards.size()],57,158,463,27,K.GOLD)
 	for i in 4:
 		var x=560+136*i
@@ -344,7 +370,7 @@ func workshop(h,r):
 		var pos=Vector2(50+205*(i%5),202+284*((i%10)/5))
 		var face=Rect2(pos,Vector2(164,218))
 		var hot=stage.hit(h,"card:"+str(i),face.grow(13))
-		if i==at or hot or i==swap_at:stage.glow(h,face.get_center(),145,K.TEAL)
+		if i==at or hot or (i==swap_at and page!="exchange"):stage.glow(h,face.get_center(),145,K.TEAL)
 		h.full_card(a.k,face,hot or i==at,.72 if a.bench else 1.,true)
 		if i==at or i==swap_at:K.edge(h,face.grow(5),K.TEAL if i!=swap_at else K.GOLD,11,3)
 		var label=("备牌" if a.bench else "出战")+"  #"+str(a.id)
@@ -359,8 +385,9 @@ func workshop(h,r):
 	if page=="enchant":choices(h,r,c);return
 	h.full_card(c.k,Rect2(1196,213,235,313),true,1.,true)
 	h.Enchant.face_tag(h,Rect2(1196,213,235,313),c)
-	line(h,"#%d  %s   ·   %s"%[c.id,F.title(c) if c.mod in [3,4] else DB.CARDS[c.k].n,DB.PURPOSE[c.k]],1106,562,425,22,K.TEAL)
-	if c.mod:
+	line(h,"#%d  %s   ·   %s"%[c.id,F.title(c) if c.mod in [3,4] or c.has("rite") else DB.CARDS[c.k].n,DB.PURPOSE[c.k]],1106,562,425,22,K.TEAL)
+	if c.has("rite"):details(h,F.extra(c),1106,601,414)
+	elif c.mod:
 		h.Enchant.rune(h,c.mod,Vector2(1123,603),16)
 		details(h,F.extra(c),1156,611,371)
 	else:details(h,DB.mechanic(c.k).replace("**",""),1106,601,414)
@@ -371,7 +398,8 @@ func workshop(h,r):
 		return
 	if page=="exchange":
 		var valid=(c.mod==0 and DB.CARDS[c.k].rank==0) if r.visitor==3 else (c.mod==0 or r.visitor==2)
-		button(h,"visitor_choice:"+str(at),"选定第二张" if swap_at>=0 else "选定卡牌",1102,784,410,true,false,valid)
+		if r.visitor!=2 and c.has("rite"):valid=false
+		button(h,"visitor_choice:"+str(at),"选定第二张" if swap_at>=0 and r.visitor==3 else "选定卡牌",1102,784,410,true,false,valid)
 		return
 	if not can:return
 	var eligible=c.bench or cards.size()>1
@@ -381,7 +409,43 @@ func workshop(h,r):
 	if not r.activity:button(h,"enchant","前往附魔",1190,784,310,true)
 
 
+func deeper(h,r):
+	var c=R.Contracts
+	var rows=c.variants(r,pact_kind)
+	for index in c.TITLES.size():
+		var available=not c.variants(r,index).is_empty()
+		button(h,"pact_kind:"+str(index),c.TITLES[index],469,216+index*65,236,false,index==pact_kind,available)
+	button(h,"pact_kind:-1","‹ 方境契约",1257,200,230)
+	if not rows:return
+	pact_choice=clampi(pact_choice,0,rows.size()-1)
+	var offer=rows[pact_choice]
+	var key=c.COSTS[pact_kind]
+	var p=Vector2(870,406)
+	if pact_kind in [1,4,6]:
+		var k=offer[0] if pact_kind==1 else r.cards.filter(func(a):return a.id==(offer[0][0] if pact_kind==4 else offer[0]))[0].k
+		var face=Rect2(p-Vector2(90,120),Vector2(180,240))
+		h.full_card(k,face,true,1.,true)
+		if pact_kind!=6:h.Enchant.stamp(h,face,3 if pact_kind==1 else offer[0][1])
+	elif pact_kind==2:stage.loot(h,15,p,170)
+	else:stage.emblem(h,offer[0],p,192)
+	Icons.Sigil.draw(h,key,Vector2(858,603),111)
+	line(h,offer[1],1027,319,444,24,K.GOLD)
+	details(h,offer[2],1027,365,433)
+	line(h,"代价",1027,487,391,21,K.DANGER)
+	details(h,c.price_text(pact_kind),1027,529,430)
+	if rows.size()>1:
+		button(h,"pact_step:-1","‹",744,646,76)
+		button(h,"pact_step:1","›",922,646,76)
+		stage.center(h,"%d / %d"%[pact_choice+1,rows.size()],Vector2(870,673),98,20,K.GOLD)
+	button(h,"pact_check","签订契约",1092,634,302,true)
+
 func bargain(h,r):
+	if r.get("rules",1)>=3 and not r.event:
+		if pact_kind>=0:deeper(h,r);return
+		for index in R.Contracts.TITLES.size():
+			if not R.Contracts.variants(r,index):continue
+			button(h,"pact_kind:"+str(index),"禁忌契约  ›",1282,199,217)
+			break
 	var region=r.route[r.choice].realm
 	line(h,R.REGIONS[region]+"    /    "+F.HERO[r.race][2],463,237,990,29,K.GOLD)
 	for i in 5:
@@ -431,35 +495,35 @@ func effects(h,r):
 	offset=clampi(offset,0,(items.size()-1)/6)
 	at=clampi(at,offset*6,mini(items.size()-1,offset*6+5))
 	var current=items[at]
-	var name=F.CURSES[current].get_slice(" · ",0) if bag==2 else F.SIGNS[current][0]
+	var name=F.Hex.text(current,r.get("terms",{}),F.CURSES).get_slice(" · ",0) if bag==2 else F.SIGNS[current][0]
 	var p=Vector2(282,322 if focused else 414)
 	stage.center(h,titles[bag]+"    /    "+name,Vector2(282,187),396,28,K.GOLD)
 	if bag==2:
 		stage.glow(h,p,186,K.DANGER)
-		stage.loot(h,3,p,242)
+		Icons.Sigil.draw(h,current,p,242)
 	elif current in stage.Gilt.IDS and prompt=="":
 		stage.gilt.draw(h,current,p,269,true,0.)
 	else:stage.emblem(h,current,p,201 if focused else 270)
-	if bag!=2:stage.hit(h,"inspect:"+current,Rect2(p-Vector2.ONE*110,Vector2.ONE*220))
-	var description=F.CURSES[current] if bag==2 else stage.description(current,r)
+	stage.hit(h,"inspect:"+current,Rect2(p-Vector2.ONE*110,Vector2.ONE*220))
+	var description=F.Hex.text(current,r.get("terms",{}),F.CURSES) if bag==2 else stage.description(current,r)
 	details(h,description,93,451 if focused else 628,383)
 	if focused and R.Camp.ready(r):
 		if current in r.slots or r.slots.size()<3:
 			button(h,"equip:"+str(at),"卸下" if current in r.slots else "装备",132,718,304,true)
 
 	elif bag==2:
-		stage.center(h,"试炼结束自动解除" if current=="ban" else "可在营地净化",Vector2(280,763),402,21,K.SUB)
+		stage.center(h,"完成一场正赛后可解除" if not F.Hex.unlocked(r,current) else F.Hex.duration(current),Vector2(280,763),402,21,K.SUB)
 	for i in range(offset*6,mini(items.size(),offset*6+6)):
 		var id=items[i]
 		var y=264+77*(i%6)
 		var row=Rect2(586,y-34,925,67)
-		var can_clean=bag==2 and id!="ban" and (r.grant=="clean" or (R.Camp.ready(r) and not r.activity))
+		var can_clean=bag==2 and F.Hex.unlocked(r,id) and (r.grant=="clean" or (R.Camp.ready(r) and not r.activity))
 		var hot=stage.hit(h,"effect:"+str(i),Rect2(row.position,Vector2(682 if can_clean else 925,67)))
 		h.draw_rect(row,K.CHOSEN if at==i else (K.HOVER if hot else K.INSET))
 		if at==i:K.edge(h,row,K.TEAL,6,1.)
 		if bag==2:
-			Icons.glyph(h,3,Vector2(633,y),54)
-			line(h,F.CURSES[id],683,y+7,566,21,K.DANGER)
+			Icons.Sigil.draw(h,id,Vector2(633,y),54)
+			line(h,F.Hex.text(id,r.get("terms",{}),F.CURSES),683,y+7,566,21,K.DANGER)
 			if can_clean:button(h,"clean:"+str(i),"净化",1279,y-28,217)
 		else:
 			stage.emblem(h,id,Vector2(633,y),54)
@@ -485,7 +549,7 @@ func archive(h,b):
 	var names=R.active(r).map(func(c):return F.title(c))
 	line(h,"终局   "+"  ".join(names.slice(offset*10,offset*10+10)),467,311,1033,20,K.TEAL)
 	line(h,F.effects(r.signs+r.curses+r.get("slots",[])),467,345,1026,20,K.GOLD)
-	line(h,r.unlocked,467,376,1026,18,K.TEAL)
+	line(h,"    ".join(r.get("feats",[])+[r.unlocked]),467,376,1026,18,K.TEAL)
 	if r.fights.size():
 		at=clampi(at,0,r.fights.size()-1)
 		var f=r.fights[at]
@@ -533,6 +597,29 @@ func activate(h,cmd):
 	var arg=0
 	match op:
 		"back": reset();return
+		"spring":
+			reset()
+			page="spring"
+			return
+		"water":shadow.chosen=i;return
+		"hazard":
+			var id=F.Hex.BAN.keys()[r.route[i].realm]
+			ask("取消禁制挑战" if r.challenge else "方境禁制 · 胜利额外获得 3 战勋",F.Hex.BAN[id]+" · 仅本场正赛","challenge:"+str(i))
+			return
+		"fastshadow":shadow.start=-100.;return
+		"shadow":
+			if not stage.focus_reward(i,revision,m.tick):return
+			var opt=r.dark.list[i]
+			ask("收下 "+opt.label+" ？",R.Contracts.condition(r,opt,r.dark.tier),"pledge:"+str(i))
+			return
+		"shadow_confirm":
+			var opt=r.dark.list[i]
+			ask("收下 "+opt.label+" ？",R.Contracts.condition(r,opt,r.dark.tier),"pledge:"+str(i))
+			return
+		"discount":
+			var opt=r.bargain
+			ask(opt.label+" · %d 战勋"%opt.price,R.Contracts.condition(r,opt,1)+"。"+R.Contracts.desc(r,opt),"bargain")
+			return
 		"inspect":exhibit.open(h,cmd.get_slice(":",1));return
 		"catalogue":page="catalogue";bag=0;offset=0;at=0;return
 		"starter":starting=i;return
@@ -567,10 +654,11 @@ func activate(h,cmd):
 				page="" if p.saga.run.grant else {"market":"store","event":"event","contract":"event"}.get(id,"fire")
 				basic=false
 			return
-		"effects","spring","worn":
+		"effects","curses","worn":
 			reset()
 			page="effects"
-			if op=="worn":
+			if op=="curses":bag=2
+			elif op=="worn":
 				bag=1
 				if i in range(r.slots.size()):at=r.relics.find(r.slots[i])
 				offset=at/6
@@ -641,6 +729,9 @@ func activate(h,cmd):
 			ask("放弃赠礼？","离开后无法再领取这一份赠礼。","pass_grant")
 			return
 		"shelf":basic=not basic;stage.shop_scene.release();return
+		"select_hex":swap_at=i;offset=0;return
+		"trade_next":offset=(offset+1)%ceili(r.relics.size()/6.);return
+		"engrave":page="exchange";offset=0;at=0;return
 		"visitor_choice":
 			if r.visitor==3:
 				if swap_at<0:swap_at=i;h.tip("再选一张普通牌");return
@@ -649,6 +740,15 @@ func activate(h,cmd):
 			if r.visitor in [0,2,3]:text+="  "+DB.CARDS[r.cards[i].k].n
 			if r.visitor==5:text+="  "+F.effects([r.slots[i]])
 			if r.visitor==7:text+="  "+F.effects([r.curses[i]])
+			if r.visitor>=8:
+				var options=R.Camp.trade_options(r,swap_at)
+				if not options:return
+				text=F.effects([r.curses[swap_at]])+("（失去断桥契印，恢复 4 上限）" if r.curses[swap_at]=="scar" else "")
+				if r.visitor==8:text+=" · 交出 "+F.effects([options[i]])+" 并净化"
+				elif r.visitor==11:
+					var mod_id=options[r.cards[i].id%options.size()]
+					text+=" → "+F.title(r.cards[i])+" · "+F.BRANCH[mod_id]+"。"+F.EXTRAS[mod_id]
+				else:text+=" → "+F.CURSES[options[i]]+" · "+F.Hex.duration(options[i])
 			ask(R.Camp.VENDORS[r.visitor],text,"visit:"+str(i))
 			return
 		"visit":arg=swap_at
@@ -673,7 +773,7 @@ func activate(h,cmd):
 				"train":
 					title=F.BRANCH[i]+"    /    "+DB.CARDS[r.cards[at].k].n
 					detail=F.EXTRAS[i]
-				"clean":detail="移除 "+F.CURSES[r.curses[i]]
+				"clean":detail=("生命上限 %d → %d，失去断桥契印。"%[r.cap,r.cap+4]) if r.curses[i]=="scar" else "移除 "+F.Hex.text(r.curses[i],r.get("terms",{}),F.CURSES)
 				"study":
 					var relic=F.HERO[r.race][1]
 					detail=stage.description(relic) if relic not in r.relics else "已拥有宝物，改得"+F.HERO[r.race][4]
@@ -684,13 +784,40 @@ func activate(h,cmd):
 			if op=="train":arg=i;i=at
 			if op=="prepare":i=at
 		"take":arg=int(separate)
+		"pact_kind":pact_kind=i;pact_choice=0;return
+		"pact_step":pact_choice=posmod(pact_choice+i,R.Contracts.variants(r,pact_kind).size());return
+		"pact_check":
+			var option=R.Contracts.variants(r,pact_kind)[pact_choice]
+			ask("收下 "+option[1]+" ？",R.Contracts.price_text(pact_kind),"pact:"+str(pact_kind))
+			return
+		"pact":arg=pact_choice
 		"event":
 			ask("接受契约？",terms(r,i),"sign:"+str(i))
 			return
 		"sign":op="event"
 	if m.journey.save_change(m,revision,op,i,arg):
 		var next=p.saga.run
-		stage.feedback(h,op,i,r,next)
+		if op=="pact" or op=="event" or (op=="visit" and r.visitor==4):
+			shadow.fly={"time":m.tick,"clean":false,"id":next.curses.back()}
+			m.sound.fx("reveal",-2.,.72)
+		elif op=="clean":
+			shadow.fly={"id":r.curses[i],"clean":true,"time":m.tick}
+			m.sound.fx("magic",-3.,1.24)
+		else:stage.feedback(h,op,i,r,next)
+		if op in ["unlock","forbidden"]:
+			shadow.start=m.tick
+			shadow.played=-1
+			stage.selected=-1
+			m.sound.fx("magic",-3.,.62)
+			return
+		if op in ["refuse","pledge","bargain"]:
+			if op!="refuse":
+				var offer=r.bargain if op=="bargain" else r.dark.list[i]
+				shadow.fly={"time":m.tick,"clean":false,"id":offer.cost}
+				m.sound.fx("reveal",-2.,.72)
+				if offer.id in F.SIGNS:stage.pickup(h,offer.id,Vector2(298+502*i,310))
+			if op!="bargain":reset()
+			return
 		if op=="fight":
 			reset()
 			m.begin_run()
@@ -700,7 +827,7 @@ func activate(h,cmd):
 		elif op=="buy":
 			stage.selected=-1
 			if i==9:page="store";basic=true
-		elif op in ["heal","train","prepare","clean","study","forge","supply","visit","pass_grant","event"]:
+		elif op in ["heal","train","prepare","clean","study","forge","supply","visit","pass_grant","event","pact"]:
 			reset()
 			if next.branch!="" and not next.grant:page="fire"
 			if op=="visit":h.tip("已完成 · "+R.Camp.VENDORS[r.visitor])

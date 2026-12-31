@@ -1,6 +1,6 @@
 extends RefCounted
 ## Second-edition vows. All state is values inside the match, never Nodes or unit references.
-const Data=preload("res://data/festival_vows.gd").DATA
+static var Data=preload("res://data/festival_vows.gd").DATA.merged(preload("res://data/festival_hex.gd").SIGNS)
 const D=preload("res://data/cards.gd")
 const Items=preload("res://data/festival_items.gd")
 const Answers=preload("res://src/core/festival_answers.gd")
@@ -223,7 +223,7 @@ static func harm(g,u,amount,source):
 		if u.k==12:
 			if source=="血契" and fire(g,"blood"):v.paid=amount
 			if u.hp>0 and u.hp<8 and fire(g,"still",true):v.free_until=g.turn+(2 if g.side==0 else 1)
-			if u.hp>0 and u.hp<=12 and g.side and v.reserve and fire(g,"rescue",true):v.rescue=true
+			if u.hp>0 and u.hp<=12 and g.side and not source.begins_with("诅咒·") and v.reserve and fire(g,"rescue",true):v.rescue=true
 		if real(u) and u.hp>0 and g.side and v.has("attacker") and has(g,"rage") and not u.has("rival"):
 			u.rival=v.attacker
 			log_event(g,"rage")
@@ -247,6 +247,10 @@ static func loss(g,u,source):
 			if a.s and a.k not in D.BUILDINGS:g.hit(a.z,3,false,"伏火陶罐")
 	if real(u) and fire(g,"ash",true):field(g,"ash",u.z,999999)
 	if u.s==0:
+		if real(u) and g.Hex.active(g):
+			var contract="lament" in v.hex.terms
+			g.Hex.hurt(g,2 if contract else 1,"lament",contract)
+			g.Hex.hurt(g,1,"dues")
 		if real(u) and fire(g,"pyre"):field(g,"pyre",u.z,g.turn+(2 if g.side==0 else 1))
 		if real(u):
 			if not v.has("graves"):v.graves=[]
@@ -265,16 +269,16 @@ static func price(g,base):
 
 static func raw_cost(g,k,card):
 	if card.get("summon",-1)>=0:return 1
-	var n=g.Festival.F.Enchant.cost(k,card)
+	var n=g.Hex.cost(g,card,g.Festival.F.Enchant.cost(k,card))
 	if card.get("ice",-1)==g.turn:n-=3
-	if g.festival.v.get("affinity",-2)==g.C[k].race:n-=2
+	if not card.has("rite") and g.festival.v.get("affinity",-2)==g.C[k].race:n-=2
 	return maxi(0,n)
 
 static func shortage(g,k,c):
 	return raw_cost(g,k,c)==g.players[0].energy+1
 
 static func can_pay_blood(g,k,c):
-	return k in BLOOD and shortage(g,k,c) and ready(g,"firebrand",true) and g.heroes[0].hp>price(g,g.blood_price(k))+2
+	return k in BLOOD and shortage(g,k,c) and ready(g,"firebrand",true) and g.heroes[0].hp>price(g,g.blood_price(k))+2+g.Hex.card_price(g,c)
 
 static func cost(g,k,card):
 	var n=raw_cost(g,k,card)
@@ -286,7 +290,7 @@ static func pay(g,k,c,plus):
 	if shortage(g,k,c):
 		if plus and can_pay_blood(g,k,c):fire(g,"firebrand",true)
 		else:fire(g,"oath")
-	if v.get("affinity",-2)==g.C[k].race:
+	if not c.has("rite") and v.get("affinity",-2)==g.C[k].race:
 		v.erase("affinity")
 		log_event(g,"accord")
 	if not c.get("temp",false):v.played=true
@@ -310,7 +314,7 @@ static func replace_weapon(g,u,card):
 
 static func relic_price(g,id):
 	if has(g,"attune") and g.festival.v.empty and ready(g,"attune",true):return 0
-	return g.Festival.Relics.T.DATA[id][4]
+	return g.Festival.F.RELICS[id][4]
 
 static func origin(id):
 	for i in Items.SPECIAL.size():
@@ -452,6 +456,10 @@ static func second(g,u):
 static func returned(g,u,z):
 	if not g.festival.has("v") or u.s or u.hp<=0:return
 	second(g,u)
+	g.Hex.lineage(g,"return",z)
+	if g.Hex.count(g) and fire(g,"malice"):
+		for a in near(g,z):
+			if a.s:g.hit(a.z,1,false,"镜中恶意")
 	if fire(g,"mirror"):
 		offer(g,"mirror","angle",u,[z,u.z],"选择攻击起点")
 		u.mirror=g.turn
@@ -483,6 +491,11 @@ static func combat(g,u,w,actual,armed,start,target,formed,shout,weapon,other_wea
 			h.tempered=false
 			h.erase("held")
 	if u.s!=0:return
+	if g.Hex.active(g):
+		if actual>0 and v.hex.erase("slow"):w.slow+=1
+		if real(w) and w.hp<=0 and u.get("enchant",0)==21 and u.get("feast",-1)!=g.turn:
+			u.feast=g.turn
+			g.heal(g.heroes[0],1)
 	u.last_target=w.id
 	u.erase("mirror")
 	if actual>0 and v.paid:

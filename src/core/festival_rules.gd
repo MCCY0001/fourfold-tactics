@@ -10,7 +10,10 @@ static func valid(cards):
 	for c in cards:
 		if not c is Dictionary or not c.get("id") is int or c.id in ids: return false
 		if not c.get("k") is int or c.k not in DB.LIST or c.get("mod") not in range(F.BRANCH.size()): return false
-		if c.mod>4 and c.mod not in F.Enchant.pool(c.k):return false
+		if c.has("rite"):
+			if c.rite not in range(8) or c.k!=F.Hex.CARDS[c.rite][0] or c.mod!=0:return false
+		if c.mod>4 and c.mod<18 and c.mod not in F.Enchant.pool(c.k):return false
+		if (c.mod==21 and c.k not in DB.ARMY) or (c.mod==23 and c.k not in DB.SPELLS):return false
 		if c.mod == 4 and c.k!=23: return false
 		if c.mod == 3 and c.k not in DB.ARMY: return false
 		ids[c.id] = true
@@ -27,11 +30,12 @@ static func install(g, cfg):
 	g.festival.legacy=cfg.get("legacy",false)
 	g.heroes[0].hp = cfg.hp
 	g.heroes[0].armor = maxi(0,cfg.armor-(3 if "rust" in cfg.curses else 0))
-	if "snare" in cfg.curses:g.heroes[0].ready=3
+	if "snare" in cfg.curses:g.heroes[0].ready=2 if "snare" in cfg.get("terms",{}) else 3
 	g.heroes[1].hp = cfg.enemy_hp
 	g.heroes[1].armor = maxi(0,cfg.difficulty-9)
 	g.skill_access = ["ban" not in cfg.curses,true]
 	g.festival.final = cfg.get("final",false)
+	if cfg.get("rules",1)>=3 and g.festival.has("v"):g.Hex.install(g,cfg)
 	if cfg.get("tower",false):
 		for z in g.adj(g.heroes[1].z):
 			if g.free_cell(z):
@@ -92,6 +96,7 @@ static func deployed(g, s, card, z, plus):
 		if "burden" in f.curses and not f.has("burden"):
 			f.burden = true
 			note(g,s,"沉重行囊")
+			if g.Hex.active(g):g.Hex.trigger(g,"burden",true)
 		elif card.mod and not (card.has("recalled") and card.mod in [1,2,3]):
 			if card.mod in [3,4,5,13,14,16,17]:note(g,s,F.title(card))
 			match card.mod:
@@ -107,7 +112,7 @@ static func deployed(g, s, card, z, plus):
 						h.spark_gain+=1
 						note(g,s,"借势 · 能量 +1")
 				6:F.Enchant.echo(g,g.players[s],card)
-				7,8,9,10,11,12:F.Enchant.deploy(g,u,card)
+				7,8,9,10,11,12,21:F.Enchant.deploy(g,u,card)
 				4: u.shield = true
 				3:
 					if u and u.hp>0:
@@ -123,6 +128,7 @@ static func deployed(g, s, card, z, plus):
 		if "chill" in f.curses and not f.has("chill"):
 			u.slow+=1
 			f.chill=true
+			g.Hex.trigger(g,"chill",true)
 	if g.formed(u) and fire(g,s,"wall"): u.shield = true
 	if g.far(u) and fire(g,s,"clan"): u.ap+=2
 	if s==0 and "fang" in f.signs and DB.unit_type(u.k)=="野兽" and g.traps.values().any(func(t):return t.s==s):

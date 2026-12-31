@@ -59,11 +59,12 @@ func active(m):
 	return q
 
 func card(q):
-	return q.kind in ["order","swapcard","draw"] or (q.kind=="end" and q.id in ["reserve","sundown"])
+	return q.kind in ["suppress","order","swapcard","draw"] or (q.kind=="end" and q.id in ["reserve","sundown"])
 
 func label(g,q,z):
 	var p=g.players[0]
 	match q.kind:
+		"suppress":return F.CURSES[q.data[z]].get_slice(" · ",0)
 		"order":return " · ".join(q.data[z].map(func(i):return g.C[p.pile[-1-i]].n))
 		"swapcard":return "换入 "+F.title(g.festival.v.reserve[z])
 		"draw":return "替代正常抽牌"
@@ -122,7 +123,7 @@ func draw(h):
 	var q=active(m)
 	if not q:return
 	K.panel(h,Rect2(1239,155,347,269),K.TEAL)
-	K.label(h,F.SIGNS[q.id][0],1305,205,215,25,K.GOLD,true,true)
+	K.label(h,"逆转命运" if q.id=="rite" else F.SIGNS[q.id][0],1305,205,215,25,K.GOLD,true,true)
 	if current.size()>1 and not finishing:
 		for r in [prev,next]:K.label(h,"‹" if r==prev else "›",r.position.x,204,76,32,K.GOLD,true)
 	K.label(h,q.text,1252,253,315,21,K.CREAM,true)

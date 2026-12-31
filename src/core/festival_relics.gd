@@ -12,14 +12,14 @@ static func install(f,slots):
 	f.charges={"gear":0,"coal":0,"wake":0}
 	f.fallen=-1
 	for id in slots:
-		f.uses[id]=(T.DATA if f.has("v") else DATA)[id][2]
+		f.uses[id]=(T.ALL if f.has("v") else DATA)[id][2]
 		f.next_use[id]=0
 
 static func equipped(f,id):
 	return id in f.get("slots",[]) and (f.slots.find(id)!=2 or "seal" not in f.curses)
 
 static func charge(f,id,amount):
-	if equipped(f,id):f.charges[id]=mini(Items.CHARGED[id],f.charges[id]+amount)
+	if equipped(f,id):f.charges[id]=mini(6 if id=="chalice" else Items.CHARGED[id],f.charges[id]+amount)
 
 static func delay(g,id):
 	return maxi(0,g.festival.next_use[id]-g.players[0].round)

@@ -1922,6 +1922,9 @@ func hand_off_mobile_keyboard(previous: LineEdit):
 
 
 func _input(e):
+	if screen=="menu" and hud.festival_view.shadow.handle(hud.festival_view,hud,e):
+		get_viewport().set_input_as_handled()
+		return
 	if screen=="menu" and hud.festival_view.stage.hearth.handle(hud.festival_view,hud,e):
 		get_viewport().set_input_as_handled()
 		return

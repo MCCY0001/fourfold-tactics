@@ -3,6 +3,7 @@ extends RefCounted
 ## primary cell and the complete choice, never an index into a transient menu.
 const DB=preload("res://data/cards.gd")
 const DATA=preload("res://data/festival_treasures.gd").DATA
+static var ALL=DATA.merged(preload("res://data/festival_hex.gd").RELICS)
 var g
 var h
 var p
@@ -96,6 +97,12 @@ func plans():
 	var near=empty.filter(func(z):return g.dist(b,z)==1)
 	var dirs=[-9,-1,1,9]
 	match id:
+		"casket","reverse","chalice":
+			if id!="casket" or g.Hex.count(g):
+				for z in foes:
+					if g.dist(z,b)<=3 and (id!="reverse" or g.units[z].k in DB.ARMY):add(z)
+		"censer":
+			for key in g.Hex.options(g):add(b,-1,key)
 		"lion":
 			for z in army:
 				line(z,1)
@@ -404,16 +411,26 @@ func use(z,choice):
 	var u=g.units.get(z)
 	var w=g.units.get(n)
 	var cost=g.V.relic_price(g,id)
-	if cost==0 and DATA[id][4]>0:g.V.fire(g,"attune",true)
+	if cost==0 and ALL[id][4]>0:g.V.fire(g,"attune",true)
 	p.energy-=cost
 	f.uses[id]-=1
-	f.next_use[id]=p.round+DATA[id][3]
-	g.Festival.note(g,0,"发动 · "+DATA[id][0],id)
+	f.next_use[id]=p.round+ALL[id][3]
+	g.Festival.note(g,0,"发动 · "+ALL[id][0],id)
 	if "toll" in f.curses and not f.has("toll"):
 		f.toll=true
-		g.hit(h.z,1,true,"荆冠")
+		if g.Hex.active(g):g.Hex.hurt(g,1,"toll",true)
+		else:g.hit(h.z,1,true,"荆冠")
 	if id in ["ember","cinder"]:g.hit(h.z,2,true,"血契")
 	match id:
+		"casket":
+			if g.Hex.count(g)>=3:u.slow+=1
+			g.hit(z,mini(5,g.Hex.count(g)),false,"万咒之匣")
+		"reverse":v.hex.redirect=u.id
+		"chalice":
+			var amount=f.charges.chalice
+			f.charges.chalice=0
+			g.hit(z,amount,false,"猩红圣杯")
+		"censer":g.Hex.suppress(g,c,g.turn+2)
 		"lion":
 			var line=[u]
 			if c!=z:
@@ -611,7 +628,7 @@ func use(z,choice):
 			move(z,c if d>0 else n,true)
 	g.V.relic(g,id)
 	p.cap=maxi(p.cap,p.energy)
-	g.last="发动 · "+DATA[id][0]
+	g.last="发动 · "+ALL[id][0]
 	return true
 
 func consume(a):
