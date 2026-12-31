@@ -1,10 +1,11 @@
 extends "res://tests/festival_runs.gd"
 const A=R.Rules.Relics
 
-func position(id):
+func position(id,modern=false):
 	var p=P.new()
 	R.open(p.saga,0,0,5,0,16,534)
 	var r=p.saga.run
+	if not modern:r.erase("rules")
 	R.change(p,"take",0)
 	R.acquire(r,id)
 	R.start_fight(r,0)
@@ -69,7 +70,7 @@ func check_item(id):
 	check(snapshot(g)==state,"isolate "+id)
 	check(g.act("relic",0,pair[0],false,pair[1]),"activate "+id)
 	check(snapshot(g)==snapshot(copy),"parity "+id)
-	check(g.festival.uses[id]==F.RELICS[id][2]-1 and A.options(g,id).is_empty(),"limit "+id)
+	check(g.festival.uses[id]==F.Items.RELICS[id][2]-1 and A.options(g,id).is_empty(),"limit "+id)
 	check(state[1]!=g.units or state[2]!=g.traps or state[3]!=g.ice or state[0][0].hand!=g.players[0].hand or id in ["wake","oil"],"real effect "+id)
 	if id=="fang":
 		check(not g.units[pair[0]].phantom,"distinct beast")
@@ -148,6 +149,13 @@ func check_enchant():
 
 func pool_coverage():
 	var offered={"oath":true}
+	var sample=P.new()
+	R.open(sample.saga,0,0,5,0,16,600)
+	var run=sample.saga.run
+	check(not R.available(run,["accord"]),"foreign prerequisites")
+	R.acquire(run,"fang")
+	R.give(run,149)
+	for id in R.available(run,["accord"]):offered[id]=true
 	var curses={"ban":true,"weight":true,"scar":true,"night":true,"burden":true}
 	for race in 8:
 		for n in 64:

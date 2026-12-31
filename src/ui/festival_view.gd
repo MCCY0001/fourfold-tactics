@@ -290,7 +290,7 @@ func guest(h,r):
 	stage.center(h,R.Camp.VENDORS[j],Vector2(965,259),590,37,K.GOLD)
 	details(h,R.Camp.visitor_text(r),710,345,524)
 	var enough=r.coins>=R.Camp.COSTS[j]
-	if j==4 and ("oath" in r.signs or "burden" in r.curses):enough=false
+	if j==4 and ("oath" in r.signs or ("scar" if r.get("rules",1)>=2 else "burden") in r.curses):enough=false
 	if j in [5,7]:
 		var items=r.slots if j==5 else r.curses
 		var buttons=0
@@ -398,7 +398,7 @@ func bargain(h,r):
 func terms(r,i):
 	if i==4:return "获得"+F.RELICS[r.trophy][0]+"。"+F.CURSES[r.penalty]
 	var region=r.route[r.choice].realm
-	var reward=["每次行动多 1 能量","获得 4 战勋","获得"+F.edition(F.guest(r)),"获得借势 · "+DB.CARDS[F.REGION_CARD[region]].n][i]
+	var reward=["每段一张手牌可补足 1 点能量差" if r.get("rules",1)>=2 else "每次行动多 1 能量","获得 4 战勋","获得"+F.edition(F.guest(r)),"获得借势 · "+DB.CARDS[F.REGION_CARD[region]].n][i]
 	return reward+"。"+F.CURSES[["scar","weight","night",F.REGION_PRICE[region]][i]]
 
 func effects(h,r):
@@ -441,7 +441,7 @@ func effects(h,r):
 		stage.gilt.draw(h,current,p,269,true,0.)
 	else:stage.emblem(h,current,p,201 if focused else 270)
 	if bag!=2:stage.hit(h,"inspect:"+current,Rect2(p-Vector2.ONE*110,Vector2.ONE*220))
-	var description=F.CURSES[current] if bag==2 else stage.description(current)
+	var description=F.CURSES[current] if bag==2 else stage.description(current,r)
 	details(h,description,93,451 if focused else 628,383)
 	if focused and R.Camp.ready(r):
 		if current in r.slots or r.slots.size()<3:

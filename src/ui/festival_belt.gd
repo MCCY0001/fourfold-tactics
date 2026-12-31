@@ -8,6 +8,10 @@ const F=preload("res://data/festival.gd")
 const FLASK=["小治疗药剂","英雄恢复 4 生命，使用后消耗一瓶。",1,0,0]
 const CENTER=Vector2(800,86)
 const DURATION=.72
+var answers=preload("res://src/ui/festival_answers.gd").new()
+var variants=[]
+const BACK=Rect2(1256,404,70,61)
+const NEXT=Rect2(1505,404,70,61)
 var strip=Rect2()
 var cells={}
 var actives=[]
@@ -27,6 +31,7 @@ var preview=""
 var captured=false
 
 func clear():
+	answers.reset()
 	reset()
 	pointer=Vector2.INF
 	captured=false
@@ -43,6 +48,7 @@ func reset():
 	pinned=""
 	hover_id=""
 	slot=-1
+	variants=[]
 	pairs=[]
 	pick=[]
 	first=-1
@@ -80,6 +86,7 @@ func select(h,i):
 	reason=Rules.reason(g,id)
 	if pairs.is_empty() and reason=="":reason="当前没有符合条件的目标"
 	if pairs.size()==1:show_result(g,pairs[0])
+	elif pairs and g.festival.has("v") and pairs.all(func(q):return q[0]==pairs[0][0]):choose_cell(g,pairs[0][0])
 
 func show_result(g,pair):
 	pick=pair
@@ -119,6 +126,15 @@ func show_result(g,pair):
 	preview="  ".join(deltas)
 
 func choose_cell(g,z):
+	if g.festival.has("v"):
+		var subset=variants.filter(func(q):return q[1][0]==z)
+		if not subset:
+			subset=pairs.filter(func(q):return q[0]==z)
+			if not subset:return
+			variants=subset
+			first=z
+		show_result(g,subset[0])
+		return
 	var matches=[]
 	if first>=0 and [first,z] in pairs:
 		show_result(g,[first,z])
@@ -143,6 +159,7 @@ func handle(h,e):
 		if e.pressed:reset()
 		captured=false
 		return false
+	if slot<0 and answers.input(h.m,e):return true
 	if e is InputEventKey:
 		if slot<0 and (pinned=="" or e.keycode!=KEY_ESCAPE):return false
 		if e.pressed and e.keycode==KEY_ESCAPE:reset()
@@ -190,7 +207,9 @@ func handle(h,e):
 			return true
 	if slot<0:return false
 	captured=true
-	if CANCEL.has_point(e.position):reset()
+	if variants.size()>1 and (BACK.has_point(e.position) or NEXT.has_point(e.position)):
+		show_result(g,variants[posmod(variants.find(pick)+(1 if NEXT.has_point(e.position) else -1),variants.size())])
+	elif CANCEL.has_point(e.position):reset()
 	elif APPLY.has_point(e.position):
 		if not pick.is_empty():
 			if slot==3:
@@ -209,7 +228,7 @@ func handle(h,e):
 func tooltip(h,g,id):
 	var f=g.festival
 	var active=id in actives
-	var data=FLASK if id=="flask" else (Rules.DATA[id] if active else F.LEGACY_SIGNS.get(id,F.BLESSINGS.get(id)))
+	var data=FLASK if id=="flask" else (F.SIGNS[id] if f.has("v") else Rules.DATA[id] if active else F.LEGACY_SIGNS.get(id,F.OLD.get(id)))
 	if not data:return
 	var lines=h.card_lines(data[1],312,20)
 	var extra=""
@@ -217,7 +236,7 @@ func tooltip(h,g,id):
 	if active:
 		if id=="flask":extra="持有 %d 瓶"%f.potions
 		else:
-			extra="耐久 %d   ·   %d 能量"%[f.uses[id],data[4]]
+			extra="耐久 %d   ·   %d 能量"%[f.uses[id],g.V.relic_price(g,id) if f.has("v") else data[4]]
 			if data[3]:extra+="   ·   冷却 %d 轮"%data[3]
 			if id in f.charges:extra+="   ·   蓄能 %d/%d"%[f.charges[id],Rules.Items.CHARGED[id]]
 			hint=Rules.reason(g,id)
@@ -302,12 +321,13 @@ func draw(h):
 	for id in cells:draw_icon(h,id,cells[id],id in actives)
 	if slot<0:
 		if hover_id in cells:tooltip(h,g,hover_id)
+		else:answers.draw(h)
 		return
 	var id="flask" if slot==3 else f.slots[slot]
-	var data=FLASK if slot==3 else Rules.DATA[id]
+	var data=FLASK if slot==3 else F.RELICS[id] if f.has("v") else Rules.DATA[id]
 	K.panel(h,INFO)
 	K.label(h,data[0],1272,185,171,24,K.GOLD,false,true)
-	K.label(h,"%d 能量 · %d 次"%[data[4],f.potions if slot==3 else f.uses[id]],1443,183,119,18,K.ARMOR,true)
+	K.label(h,"%d 能量 · %d 次"%[g.V.relic_price(g,id) if f.has("v") and slot!=3 else data[4],f.potions if slot==3 else f.uses[id]],1443,183,119,18,K.ARMOR,true)
 	for j in 3:K.label(h,data[1].substr(j*15,15),1272,213+j*24,290,19,K.CREAM)
 	var status=reason
 	if id in f.charges:status="蓄能 %d/%d   "%[f.charges[id],Rules.Items.CHARGED[id]]+status if reason!="" else ""
@@ -319,14 +339,61 @@ func draw(h):
 	else:K.primary(h,APPLY,"发动",false,false,23)
 	if pick.is_empty():K.label(h,"发动",1405,357,156,22,K.QUIET,true)
 	var cells={}
+	if f.has("v") and slot!=3:
+		for pair in pairs:cells[pair[0]]=K.TEAL
+		for pair in variants:
+			if pair[1][0]>=0:cells[pair[1][0]]=K.ARMOR
+		if pick:
+			var opt=pick[1]
+			cells[pick[0]]=K.GOLD
+			if opt[0]>=0:cells[opt[0]]=K.GOLD
+			if opt[1] is Array:
+				for n in opt[1]:cells[n]=K.GOLD
+			if variants.size()>1:
+				K.panel(h,Rect2(1255,399,324,98))
+				for r in [BACK,NEXT]:K.label(h,"‹" if r==BACK else "›",r.position.x,445,70,35,K.GOLD,true)
+				K.label(h,caption(g,id,pick),1300,439,232,18,K.CREAM,true)
+				K.label(h,"%d / %d"%[variants.find(pick)+1,variants.size()],1285,480,262,17,K.SUB,true)
+		mark_cells(h,cells)
+		return
 	for pair in pairs:
 		if first<0:cells[pair[0]]=K.TEAL
 		elif pair[0]==first:cells[pair[1]]=K.TEAL
 	if first>=0:cells[first]=K.GOLD
 	for z in pick:
 		if z>=0:cells[z]=K.GOLD
+	mark_cells(h,cells)
+
+func mark_cells(h,cells):
+	var m=h.m
 	for z in cells:
 		var p=m.cam.unproject_position(m.point(z))
 		h.draw_circle(p,28,Color(cells[z],.15))
 		h.draw_arc(p,27,0,TAU,36,cells[z],3.,true)
 		h.jewel(p+Vector2(0,26),5,cells[z])
+
+func caption(g,id,pair):
+	var a=pair[0]
+	var n=pair[1][0]
+	var c=pair[1][1]
+	var d=pair[1][2]
+	match id:
+		"plume":return g.C[g.players[0].hand[c]].n+" → "+["兵","法术","武器","建筑"][d]
+		"coal":return ("治疗" if a==g.heroes[0].z else "汲取")+" ×"+str(c)
+		"ghost":return g.C[c].n
+		"kiln":return "废址建造" if c else "回收 2 能量"
+		"torchpot":return "延时引爆" if c==1 else "立刻引爆"
+		"castle":return "耗甲铸盾" if c==1 else "移交圣盾"
+		"pact":return "跃入" if n>=0 else "献祭爆破"
+		"lion":return "%d 名 · 平移"%[1+g.dist(a,c)]
+		"wake":return "霜径 "+str(c.size()) if c is Array else "释放 "+str(c)+" 能量"
+		"fang":return "召唤并迁移陷阱" if n>=0 else "只召唤灵兽"
+		"gear":return "炮口 %d · 目标 %d"%[c,n]
+		"salve":return "治疗 %d + %d"%[c,4-c] if n>=0 else "治疗 %d"%c
+		"ferry":return "换位并延续" if c==1 else "只换位"
+		"rail":return "搭载 "+g.C[g.units[c].k].n if c>=0 else "独立移动"
+		"clan":return "撞退进占" if c>=0 else "冲锋"
+		"sleet":return "十字霜地" if n<0 else ("滑行" if d>=0 else "直线冰道")
+		"moon":return "镜门穿梭" if d>0 else "瞬移"
+		"beat":return "攻击 · 可能反击"
+	return "目标 %d 行 %d 列"%[n/9+1,n%9+1] if n>=0 else "原位发动"

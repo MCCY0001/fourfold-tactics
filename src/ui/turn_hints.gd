@@ -21,7 +21,7 @@ static func affordable(g, k,slot=-1):
 func has_card(g):
 	for i in g.players[0].hand.size():
 		var k=g.players[0].hand[i]
-		if affordable(g,k,i) and not g.targets(k,0).is_empty():
+		if affordable(g,k,i) and not g.card_targets(0,i).is_empty():
 			return true
 	return false
 
@@ -31,7 +31,7 @@ static func card_issue(g, k,slot=-1):
 		return "仅限%s使用" % g.H.ALL[g.C[k].race].race
 	if not affordable(g,k,slot):
 		return "能量已满，水晶留到稍后再用" if k == g.DB.CRYSTAL else "能量还差 %d 点" % ((g.hand_cost(0,slot) if slot>=0 else g.C[k].c) - g.players[0].energy)
-	if not g.targets(k,0).is_empty():
+	if not (g.card_targets(0,slot) if slot>=0 else g.targets(k,0)).is_empty():
 		return ""
 	if k in g.DB.ARMY:
 		return "没有可部署的空格"
@@ -139,7 +139,7 @@ func update(g):
 			actors.append(u.z)
 	for i in p.hand.size():
 		var k = p.hand[i]
-		if affordable(g,k,i) and not g.targets(k,0).is_empty():
+		if affordable(g,k,i) and not g.card_targets(0,i).is_empty():
 			playable.append(i)
 	# Only a suggestion. A player may still spend the crystal on a skill,
 	# save it, or play it with no follow-up. Never grant energy for a preview.

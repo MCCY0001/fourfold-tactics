@@ -106,7 +106,7 @@ static func give(r,k,mod=0,bench=false):
 static func open(book,race,lane,length,diff,year,number):
 	if not book.run.is_empty() or race not in F.HERO or length not in LENGTHS or diff not in range(3): return false
 	if lane not in range(3) or lane>Path.level(book,race): return false
-	var r = {"race":race,"lane":lane,"length":length,"diff":diff,"year":year,"seed":number,"stage":0,
+	var r = {"rules":2,"race":race,"lane":lane,"length":length,"diff":diff,"year":year,"seed":number,"stage":0,
 		"next":0,"hp":30,"cap":30,"armor":0,"coins":0,"fights":[],"phase":"gift",
 		"cards":[],"curses":[],"signs":[],"route":[],"journal":[],"initial":F.start(race,lane),
 		"offers":[F.HERO[race][0],"torch","watch"],"market":[],"trail":[],"trial":false,"tried":false,
@@ -170,7 +170,7 @@ static func config(r):
 	for k in keys: enemy.append({"k":k,"id":enemy.size()+1,"mod":0})
 	if r.has("legacy_signs"):
 		signs=signs.map(func(a):return {"counterguard":"anchor","vanguard":"banner"}.get(a,a))
-	return {"cards":active(r),"enemy":enemy,"prepared":r.prepared,"potions":r.potions,"boosted":r.boosted,"slots":[] if r.has("legacy_signs") else r.slots,"legacy":r.has("legacy_signs"),"signs":r.get("legacy_signs",r.signs),"foe_signs":signs,"final":final,"tower":tower,
+	return {"rules":r.get("rules",1),"reserve":r.cards.filter(func(c):return c.bench),"cards":active(r),"enemy":enemy,"prepared":r.prepared,"potions":r.potions,"boosted":r.boosted,"slots":[] if r.has("legacy_signs") else r.slots,"legacy":r.has("legacy_signs"),"signs":r.get("legacy_signs",r.signs),"foe_signs":signs,"final":final,"tower":tower,
 		"curses":r.curses+(["ban"] if r.trial else []),"limit":6 if r.trial else 0,
 		"hp":r.hp,"armor":r.armor,"cap":r.cap,"enemy_hp":mini(30,12+rank*2),"difficulty":rank}
 
@@ -268,6 +268,11 @@ static func next_camp(r):
 static func available(r,pool):
 	var result=[]
 	for id in pool:
+		if id=="accord" and r.get("rules",1)>=2:
+			var enabled=false
+			for race in 8:
+				if race!=r.race and Items.SPECIAL[race].any(func(a):return a in r.relics) and r.cards.any(func(c):return DB.CARDS[c.k].race==race):enabled=true
+			if not enabled:continue
 		if id not in r.relics and id not in r.signs and id not in result:result.append(id)
 	return result
 
@@ -339,7 +344,7 @@ static func settle(p,g,retreat=false):
 		"plays":g.festival.plays.duplicate(),"log":g.festival.log.duplicate(),"reason":"撤退" if retreat else g.last,
 		"slots":g.festival.slots.duplicate(),"uses":g.festival.uses.duplicate(),"relics":r.relics.duplicate(),"rank":tier(r),"cards":active(r).duplicate(true),"signs":r.signs.duplicate(),"curses":r.curses.duplicate()})
 	f.initial_uses={}
-	for id in f.slots:f.initial_uses[id]=F.RELICS[id][2]+int(id==r.boosted)
+	for id in f.slots:f.initial_uses[id]=(F.RELICS if g.festival.has("v") else Items.RELICS)[id][2]+int(id==r.boosted)
 	f.prepared=r.prepared
 	f.potions=r.potions-g.festival.potions
 	r.potions=g.festival.potions

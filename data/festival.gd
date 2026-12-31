@@ -16,7 +16,7 @@ const OPEN = {
 }
 const Items=preload("res://data/festival_items.gd")
 const Prayers=preload("res://src/core/festival_prayers.gd")
-const RELICS=Items.RELICS
+static var RELICS=Items.RELICS.merged(preload("res://data/festival_treasures.gd").DATA,true)
 const LEGACY_SIGNS = {
 	"heat":["余热工艺","每次己方行动首次有效维修建筑或机械，目标获得 2 护甲"],
 	"gear":["铆钉王冠","每次己方行动首次超载攻击后，若射手存活则获得圣盾"],
@@ -41,7 +41,8 @@ const LEGACY_SIGNS = {
 	"glass":["两面星盘","每次己方行动首次夹击后，英雄获得 1 能量"],
 	"coal":["余烬之杯","每次己方行动首次普通击杀后，英雄恢复 3 生命"],
 }
-static var BLESSINGS=blessings()
+static var OLD=blessings()
+static var BLESSINGS=OLD.merged(preload("res://data/festival_vows.gd").DATA,true)
 const ENEMY={"counterguard":["反攻卫队","首次击杀后英雄加 2 护甲"],"vanguard":["先遣营","首个部署士兵获得圣盾并可立即行动"]}
 static var SIGNS=BLESSINGS.merged(RELICS).merged(ENEMY)
 static func blessings():

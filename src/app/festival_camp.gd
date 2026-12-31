@@ -129,7 +129,7 @@ static func visitor_text(r):
 		1:return "预见接下来两场正赛的方境和对手。"
 		2:return "以一张牌交换 "+D.CARDS[F.guest(r)].n+"，原附魔消失。"
 		3:return "交出两张普通牌，换取传承牌「守誓扈从」。"
-		4:return "承担沉重行囊，换取传奇祝福「断桥契印」。"
+		4:return "上限 −4。每段一张手牌可补足 1 点能量差，净化同时失去契印。" if r.get("rules",1)>=2 else "承担沉重行囊，换取传奇祝福「断桥契印」。"
 		5:return "支付 3 战勋，令一件宝物下一战耐久增加 1。"
 		6:return "领取一瓶小治疗药剂，在对战中主动使用。"
 		7:return "牺牲 3 点生命上限解除一项普通诅咒。"
@@ -158,8 +158,13 @@ static func exchange(r,i,arg):
 			add(r,137,3)
 			purge_selection(r)
 		4:
-			if "burden" in r.curses or "oath" in r.signs:return false
-			r.curses.append("burden")
+			var cost="scar" if r.get("rules",1)>=2 else "burden"
+			if cost in r.curses or "oath" in r.signs:return false
+			if cost=="scar":
+				if r.cap<=8:return false
+				r.cap-=4
+				r.hp=mini(r.hp,r.cap)
+			r.curses.append(cost)
 			r.signs.append("oath")
 		5:
 			if i not in range(r.slots.size()):return false

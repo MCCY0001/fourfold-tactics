@@ -1,6 +1,7 @@
 extends RefCounted
 ## All targeting, payment and consumption live inside the battle, never the HUD.
 const Items=preload("res://data/festival_items.gd")
+const T=preload("res://src/core/festival_treasures.gd")
 const DATA=Items.RELICS
 const DB=preload("res://data/cards.gd")
 
@@ -11,7 +12,7 @@ static func install(f,slots):
 	f.charges={"gear":0,"coal":0,"wake":0}
 	f.fallen=-1
 	for id in slots:
-		f.uses[id]=DATA[id][2]
+		f.uses[id]=(T.DATA if f.has("v") else DATA)[id][2]
 		f.next_use[id]=0
 
 static func equipped(f,id):
@@ -33,7 +34,8 @@ static func reason(g,id):
 	if f.uses[id]<=0:return "本战次数用尽"
 	if g.players[0].round==1 and "silence" in f.curses:return "哑钟 · 首次行动禁用"
 	if delay(g,id)>0:return "冷却还剩 %d 轮"%delay(g,id)
-	if g.players[0].energy<DATA[id][4]:return "需要 %d 能量"%DATA[id][4]
+	var cost=g.V.relic_price(g,id) if f.has("v") else DATA[id][4]
+	if g.players[0].energy<cost:return "需要 %d 能量"%cost
 	if id in f.charges and f.charges[id]<(3 if id=="gear" else 1):return "蓄能不足"
 	if id=="ghost" and f.fallen<0:return "尚无阵亡士兵"
 	if g.heroes[0].hp<=life_cost(f,id):return "支付后无法存活"
@@ -47,6 +49,7 @@ static func empty(g,z):
 
 static func options(g,id):
 	if reason(g,id)!="":return []
+	if g.festival.has("v"):return T.new(g,id).plans()
 	var h=g.heroes[0]
 	var p=g.players[0]
 	var allies=[]
@@ -150,6 +153,7 @@ static func activate(g,slot,z,dest):
 	if slot not in range(f.get("slots",[]).size()):return false
 	var id=f.slots[slot]
 	if [z,dest] not in options(g,id):return false
+	if f.has("v"):return T.new(g,id).use(z,dest)
 	var p=g.players[0]
 	var h=g.heroes[0]
 	var u=g.units.get(z)

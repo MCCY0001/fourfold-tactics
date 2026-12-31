@@ -19,6 +19,7 @@ static func valid(cards):
 static func install(g, cfg):
 	g.festival = {"signs":cfg.signs.duplicate(),"foe":cfg.foe_signs.duplicate(),"curses":cfg.curses.duplicate(),
 		"limit":cfg.limit,"triggers":{},"log":[],"plays":{},"kills":0,"cap":[cfg.cap,cfg.enemy_hp],"difficulty":cfg.difficulty}
+	if cfg.get("rules",1)>=2 and not cfg.get("legacy",false):g.V.install(g,cfg)
 	Relics.install(g.festival,cfg.get("slots",[]))
 	g.festival.potions=cfg.get("potions",0)
 	var boosted=cfg.get("boosted","")
@@ -50,12 +51,13 @@ static func home_ground(g,u):
 # Record a trigger before applying its effect. No recursive event dispatch.
 static func fire(g, s, tag, once = false):
 	var f = g.festival
+	if s==0 and f.has("v"):return false
 	if f.is_empty() or tag not in (f.signs if s == 0 else f.foe): return false
 	var key = str(s)+tag
 	var stamp = -1 if once else g.turn
 	if f.triggers.get(key,-2) == stamp: return false
 	f.triggers[key] = stamp
-	note(g,s,F.SIGNS[tag][0],tag)
+	note(g,s,F.OLD.get(tag,F.SIGNS[tag])[0],tag)
 	return true
 
 static func note(g,s,text,id=""):
@@ -90,7 +92,7 @@ static func deployed(g, s, card, z, plus):
 		if "burden" in f.curses and not f.has("burden"):
 			f.burden = true
 			note(g,s,"沉重行囊")
-		elif card.mod:
+		elif card.mod and not (card.has("recalled") and card.mod in [1,2,3]):
 			if card.mod in [3,4,5,13,14,16,17]:note(g,s,F.title(card))
 			match card.mod:
 				1:
@@ -112,7 +114,7 @@ static func deployed(g, s, card, z, plus):
 						if g.formed(u): u.shield = true
 						else: u.armor += 2
 						legacy(g,u,plus)
-	if plus and "blood" in (f.signs if s==0 else f.foe):
+	if plus and (s!=0 or not f.has("v")) and "blood" in (f.signs if s==0 else f.foe):
 		h.armor += 2
 		note(g,s,F.SIGNS.blood[0],"blood")
 	if card.k not in DB.ARMY or not u or u.hp<=0 or u.s!=s: return

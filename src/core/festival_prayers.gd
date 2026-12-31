@@ -83,6 +83,7 @@ static func boost_pack(g):
 		if u.s==0 and u.k in DB.ARMY and DB.unit_type(u.k)=="野兽":u.boost+=1
 
 static func pulse(g,kind,actor=null,k=-1):
+	if g.festival.has("v"):return
 	var f=g.festival
 	if f.is_empty() or g.winner>=0 or f.get("legacy",false):return
 	var h=g.heroes[0]

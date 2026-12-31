@@ -783,7 +783,7 @@ func enhancement():
 	if chosen >= 0 and chosen < g.players[0].hand.size():
 		var k = g.players[0].hand[chosen]
 		if k in [59,60,64,121,122]:
-			return "血契 %d" % g.blood_price(k)
+			return "血契 %d" % g.card_life(chosen)
 	if focused in g.units and g.units[focused].s == 0:
 		return g.alt_name(g.units[focused])
 	return ""
@@ -843,7 +843,7 @@ func back_pick():
 	else:
 		deployment.clear()
 		anchor = -1
-		aim = g.targets(k,0)
+		aim = g.card_targets(0,chosen)
 		mark_key = []
 
 
@@ -862,7 +862,11 @@ func play_card(z, drop_position = null):
 		return
 	guide.dismiss()
 	var k = g.players[0].hand[chosen]
-	if k in [59,60,64,121,122] and not enhanced and g.heroes[0].hp > g.blood_price(k):
+	if g.festival.has("v") and g.players[0].tags[chosen].has("summon"):
+		command("card",chosen,z,false)
+		return
+	if g.festival.has("v") and g.V.can_pay_blood(g,k,g.players[0].tags[chosen]) and not g.V.ready(g,"oath"):enhanced=true
+	if k in [59,60,64,121,122] and not enhanced and g.heroes[0].hp > g.card_life(chosen):
 		open_choice(z)
 		return
 	if anchor < 0:
@@ -946,7 +950,7 @@ func refresh_attacks(u):
 
 func toggle_enhancement():
 	if chosen >= 0 and not enhanced:
-		var life = g.blood_price(g.players[0].hand[chosen])
+		var life = g.card_life(chosen)
 		if g.heroes[0].hp <= life:
 			sound.fx("refuse")
 			guide.tell(self,"血契至少需要 %d 点生命，可照常出牌" % (life+1))
@@ -998,7 +1002,7 @@ func pick_card(i):
 	guide.first_hit = []
 	chosen = i
 	sound.fx("lift")
-	aim = g.targets(k,0)
+	aim = g.card_targets(0,chosen)
 	return true
 
 
@@ -1011,6 +1015,7 @@ func request_end():
 		hud.buttons.clear()
 		touch.reset()
 		return
+	if hud.belt.answers.ask_end(self):return
 	command("end")
 
 

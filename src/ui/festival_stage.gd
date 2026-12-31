@@ -99,15 +99,16 @@ static func name_of(item,r):
 	if item=="supply":return "军需嘉奖 × 3"
 	return F.SIGNS[item][0]
 
-static func description(item):
+static func description(item,r=null):
+	var legacy=r and r.get("rules",1)<2
 	if item in R.Camp.GOODS:return R.Camp.INFO[R.Camp.GOODS.find(item)]
 	if item is int:return " · ".join(F.tags(item))
 	if item=="edition":return F.EXTRAS[3]
 	if item in F.RELICS:
-		var data=F.RELICS[item]
+		var data=F.Items.RELICS[item] if legacy else F.RELICS[item]
 		return data[1]+"。每战 %d 次 · %d 能量"%[data[2],data[4]]+(" · 冷却 %d 轮"%data[3] if data[3] else "")
 	if item=="supply":return "带到本届市集与营地"
-	return F.SIGNS[item][1]
+	return F.OLD[item][1] if legacy and item in F.OLD else F.SIGNS[item][1]
 
 func start(h):
 	opened_at=h.m.tick
@@ -410,7 +411,7 @@ func rewards(h,v,r):
 		if not cards or short:
 			var panel=Rect2(x-236,600,472,126) if cards else Rect2(x-236,549,472,181)
 			var item=items.back()
-			var text=description(item)
+			var text=description(item,r)
 			if item is String and item=="edition":text=F.extra({"mod":3,"k":F.HERO[r.race][3]})
 			var accent=K.TEAL if selected==i else (K.GOLD if hot else K.BRASS)
 			K.panel(h,panel,accent)
@@ -420,7 +421,7 @@ func rewards(h,v,r):
 				h.jewel(Vector2(x,607),4,accent)
 			var lines=h.card_lines(text,421,21)
 			if item in F.RELICS:
-				var info=F.RELICS[item]
+				var info=(F.RELICS if r.get("rules",1)>=2 else F.Items.RELICS)[item]
 				lines=h.card_lines(info[1],429,21)
 				lines.append("每战 %d 次   ·   %d 能量"%[info[2],info[4]]+("   ·   冷却 %d 轮"%info[3] if info[3] else ""))
 			for j in lines.size():
@@ -446,7 +447,7 @@ func rewards(h,v,r):
 		elif item in Gilt.IDS and v.prompt=="":gilt.draw(h,item,p,306,true,0.)
 		else:emblem(h,item,p,304)
 		v.line(h,RARITY[rank(item)]+"    "+name_of(item,r),741,242,505,31,Color(D.TINT[rank(item)]))
-		v.details(h,F.extra({"mod":3,"k":F.HERO[r.race][3]}) if item is String and item=="edition" else description(item),741,303,510)
+		v.details(h,F.extra({"mod":3,"k":F.HERO[r.race][3]}) if item is String and item=="edition" else description(item,r),741,303,510)
 		if item is int:
 			v.details(h,D.CARDS[item].desc.replace("**",""),741,393,505)
 		if item in F.BLESSINGS or item in F.RELICS:hit(h,"inspect:"+item,Rect2(358,295,320,312))
@@ -494,7 +495,7 @@ func shop(h,v,r):
 	K.panel(h,Rect2(397,171,870,554))
 	var item=stock[selected]
 	var title=name_of(item,r)
-	var desc=description(item)
+	var desc=description(item,r)
 	if item is int:
 		h.full_card(item,Rect2(446,240,303,404),true,1.,true)
 		desc=D.CARDS[item].desc.replace("**","")
