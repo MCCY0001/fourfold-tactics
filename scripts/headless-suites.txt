@@ -43,6 +43,8 @@ chronicle_matches
 festival_runs
 festival_schedule
 festival_save
+festival_items
+festival_camp
 hero_tactics
 hero_path
 grove

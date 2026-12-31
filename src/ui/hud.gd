@@ -20,6 +20,8 @@ const BLUE = Color("67dbff")
 const RED = Color("ff7e72")
 var m
 var g
+const Enchant=preload("res://src/ui/festival_enchant.gd")
+var belt=preload("res://src/ui/festival_belt.gd").new()
 var mouse = Vector2.ZERO
 var buttons = {}
 # Tooltips also run in the paused encyclopedia. Give every UI caller the
@@ -130,6 +132,10 @@ func paint_panel():
 	if paint_key.is_empty():
 		return
 	match paint_slot:
+		"festival_card":
+			var face=Rect2(0,0,324,432)
+			full_card(paint_key[0],face,false,1.,true)
+			Enchant.stamp(self,face,paint_key[1])
 		"header":
 			battle_header()
 		"log":
@@ -218,7 +224,8 @@ func panel_strip():
 		# selection feedback stay live without repainting the other cards.
 		panel_copy("hand", [
 			p.hand.duplicate(), p.energy, g.side, m.chosen, m.dragging, live,
-			m.animals, turn_hints.playable.duplicate(), not g.steps.is_empty(), m.anchor
+			m.animals, turn_hints.playable.duplicate(), not g.steps.is_empty(), m.anchor,
+			p.tags.duplicate() if p.has("tags") else []
 		])
 		if live:
 			hand(live)
@@ -543,19 +550,20 @@ func paint_interface():
 			m.opening_hand.draw(self)
 			return
 		battle()
+		belt.draw(self)
 		m.impact.edges(self)
 		if g.research!=null and g.research.age>0. and g.winner<0 and not m.scenic:
-			ThemeKit.badge(self,Rect2(572,93,456,45),g.research.flash,ThemeKit.TEAL,21)
+			ThemeKit.badge(self,Rect2(572,114 if belt.visible_in(self) else 93,456,45),g.research.flash,ThemeKit.TEAL,21)
 		if m.choice_target >= 0:
 			action_choice()
 			return
 		if m.can_inspect():
-			m.guide.draw(self)
+			if belt.slot<0:m.guide.draw(self)
 			m.feedback.draw_banner(self)
 			m.feedback.draw_deal(self)
 			if m.pending_ai.is_empty():
 				indicator.draw(self)
-				draw_preview()
+				if belt.slot<0:draw_preview()
 				if showing.is_empty() and not m.dragging:
 					m.feedback.draw_notice(self)
 		if not m.pending_ai.is_empty() and not (m.confirm or m.battle_settings or m.scenic):
@@ -599,6 +607,7 @@ func durability(a):
 
 
 func over_panel(pos):
+	if belt.visible_in(self) and (belt.strip.has_point(pos) or (belt.slot>=0 and belt.INFO.has_point(pos))):return true
 	if action_strip.has_point(pos):
 		return true
 	if m.feedback.ResourceArt.contains(pos) or m.history.panel.has_point(pos):
@@ -876,9 +885,12 @@ func draw_preview():
 	var caption = "" if hero else D.type_line(k)
 	if target.has("i") and not g.festival.is_empty() and target.i<g.players[0].tags.size():
 		var item = g.players[0].tags[target.i]
-		if item.get("mod",0)>0:
-			caption = g.Festival.F.title(item)
+		if item.get("mod",0)>0 or item.get("echo",false):
+			if item.mod in [3,4]:caption = g.Festival.F.title(item)
 			description = g.Festival.F.extra(item)+"。"+description
+	if u and u.get("spirit",false):
+		caption = "临时灵兽"
+		description = "下次己方行动结束消散。"
 	if u and u.phantom:
 		caption = D.type_line(k,true)
 		description = D.PHANTOM_RULE
@@ -918,6 +930,7 @@ func draw_preview():
 		face.position.y += panel.position.y
 		body.position.y += panel.position.y
 		full_card(k,face,true,1.,true,u)
+		if target.has("i"):Enchant.in_hand(self,face,target.i)
 		var y = face.end.y+38
 		if u:
 			ThemeKit.label(self,caption,face.position.x,y,145,19 if hovering_unit else 17,tint,true)
@@ -1222,8 +1235,7 @@ func hand(live = 0):
 		var available = g.side == 0 and i in m.hud.turn_hints.playable and g.steps.is_empty()
 		var can = (available and m.anchor < 0) or m.chosen == i
 		full_card(k, r, false, 1. if can else .55, true, null, true)
-		if p.has("tags") and p.tags[i].get("mod",0)>0:
-			ThemeKit.badge(self,Rect2(r.end.x-73,r.position.y-12,72,32),g.Festival.F.BRANCH[p.tags[i].mod],ThemeKit.TEAL,16)
+		Enchant.in_hand(self,r,i)
 		if can:
 			var ink = ThemeKit.GOLD if m.chosen == i else ThemeKit.TEAL
 			ThemeKit.edge(self,r.grow(2),ink,15.,2.7)
@@ -1259,6 +1271,7 @@ func drag_face():
 	var face = Rect2(-r.size * .5, r.size)
 	draw_texture_rect(shadow_map, face.grow(26),false,Color("04081aca"))
 	full_card(g.players[0].hand[m.chosen],face,true,1.,true,null,true)
+	Enchant.in_hand(self,face,m.chosen)
 	transform_card()
 
 
@@ -1290,7 +1303,7 @@ func details():
 		ThemeKit.panel(self,rect,color)
 		var x = rect.position.x+rules.FRAME_PAD
 		ThemeKit.label(self,C[k].n,x+34,215,SELECTION_TEXT_WIDTH-68,20,MUTED,true)
-		cost_badge(C[k].c,Vector2(rect.end.x-34,206),16.)
+		cost_badge(g.hand_cost(0,m.chosen),Vector2(rect.end.x-34,206),16.)
 		if m.anchor < 0:
 			ThemeKit.label(self,label,x,256,SELECTION_TEXT_WIDTH,24,color,true,true)
 		if not m.dragging:
@@ -1346,7 +1359,7 @@ func battle():
 		var tag = "幻魂" if actor.phantom else C[actor.k].n
 		Metal.cut(self,Rect2(937,610,225,42),9,Color("0b192cf7"))
 		ThemeKit.label(self,tag,947,638,205,20,GOLD,true,true)
-	if m.pending_ai.is_empty() and m.choice_target < 0:
+	if m.pending_ai.is_empty() and m.choice_target < 0 and belt.slot<0:
 		details()
 	var show_skill = abilities() and m.casting != "skill"
 	if g.side == 0 and g.winner < 0 and m.wait <= 0:
@@ -1934,7 +1947,7 @@ func full_card(k, r, focus = false, fade = 1.0, stats = false, unit = null, in_h
 		draw_circle(pos, sz + 2, GOLD if rank >= 3 else tint)
 		draw_circle(pos, sz, INK)
 		jewel(pos, sz * .85, tint)
-	if m.animals and (rank >= 2 or focus):
+	if paint_slot!="festival_card" and m.animals and (rank >= 2 or focus):
 		var age = m.tick + k * 1.7
 		if large and focus:
 			var wave = fposmod(age, 6.) / 2.6
@@ -2740,8 +2753,8 @@ func badges(k, r, fade, unit = null):
 	# The face always carries the printed stats. Damage and buffs live on the board.
 	if unit and k == 12:
 		title = H.ALL[unit.race].name
-	elif unit and unit.phantom:
-		title = "幻魂"
+	elif unit and (unit.phantom or unit.get("spirit",false)):
+		title = "幻魂" if unit.phantom else "临时灵兽"
 		spec[1] = "2"
 	var fs = mini(27 if big else 18, int((w - 8) / maxi(4, title.length())))
 	var name_y = y - rad - (11 if big else 6)

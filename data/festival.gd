@@ -14,7 +14,10 @@ const OPEN = {
 	5:[153,153,96,90,1,4,5,71,16,73],
 	3:[121,121,60,94,1,4,5,59,16,62],
 }
-const SIGNS = {
+const Items=preload("res://data/festival_items.gd")
+const Prayers=preload("res://src/core/festival_prayers.gd")
+const RELICS=Items.RELICS
+const LEGACY_SIGNS = {
 	"heat":["余热工艺","每次己方行动首次有效维修建筑或机械，目标获得 2 护甲"],
 	"gear":["铆钉王冠","每次己方行动首次超载攻击后，若射手存活则获得圣盾"],
 	"hunt":["回风之路","每次己方行动首次普攻击中标记目标，攻击者可免费移一步"],
@@ -38,6 +41,14 @@ const SIGNS = {
 	"glass":["两面星盘","每次己方行动首次夹击后，英雄获得 1 能量"],
 	"coal":["余烬之杯","每次己方行动首次普通击杀后，英雄恢复 3 生命"],
 }
+static var BLESSINGS=blessings()
+const ENEMY={"counterguard":["反攻卫队","首次击杀后英雄加 2 护甲"],"vanguard":["先遣营","首个部署士兵获得圣盾并可立即行动"]}
+static var SIGNS=BLESSINGS.merged(RELICS).merged(ENEMY)
+static func blessings():
+	var out=LEGACY_SIGNS.duplicate()
+	for id in Items.OLD:out.erase(id)
+	return out.merged(Prayers.EXTRA)
+
 const HERO = {
 	0:["wall","lion","白石营火",137,"守誓扈从"],
 	1:["heat","gear","轮轴重燃",47,"炉心工兵"],
@@ -48,15 +59,17 @@ const HERO = {
 	6:["frost","wake","冬关灯誓",161,"引霜幼龙"],
 	7:["soul","ghost","暮钟归舟",113,"渡灯侍者"],
 }
-const CURSES = {
+const BASE_CURSES = {
 	"weight":"负重行军 · 下一战英雄首个己方行动少 1 行动点",
 	"scar":"血色契约 · 本届生命上限 −4，净化同时放弃断桥契印",
 	"night":"漫长寒夜 · 下一战英雄每次治疗量至多 1",
 	"burden":"沉重行囊 · 本届每战首张牌不触发强化，可净化",
 	"ban":"封印 · 试炼中英雄技能不可用",
 }
-const BRANCH = ["原版","守印","借势","传承","宝物"]
-const EXTRAS = ["","使用后英雄获 2 护甲","使用后返还 1 能量，最多 10","部署后若结阵则获圣盾，否则获得 2 护甲","恢复行动点，并为目标赋予圣盾"]
+static var CURSES=BASE_CURSES.merged(Items.PRICES)
+const Enchant=preload("res://data/festival_enchants.gd")
+const BRANCH=Enchant.NAMES
+const EXTRAS=Enchant.TEXT
 # Edition ids have a separate run identity. The carrier supplies legal targets,
 # cost, stats and art, while the edition adds one explicit deployment effect.
 const EDITIONS = {
@@ -70,6 +83,7 @@ const EDITIONS = {
 	113:"登场时携带一缕余魂"
 }
 static func extra(card):
+	if card.get("echo",false):return "回响副本 · 费用 +1"
 	if card.mod==3:return EXTRAS[3]+"。"+EDITIONS.get(card.k,"")
 	return EXTRAS[card.mod]
 

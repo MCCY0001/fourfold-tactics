@@ -43,6 +43,9 @@ func loot(p):
 		check(r.offers.size()==3 and r.offers[0]!=r.offers[1],"bonus options")
 		check(R.change(p,"take",0),"receive boon")
 	check(r.phase=="camp" and not R.change(p,"take",0),"no repeat")
+	if r.grant=="train":
+		var index=r.cards.find_custom(func(c):return c.mod==0)
+		check(index>=0 and R.change(p,"train",index,R.F.Enchant.offers(r,r.cards[index])[0]) and not r.activity,"independent gift")
 
 func play(length,extras,race,number):
 	var p=P.new()
@@ -57,22 +60,22 @@ func play(length,extras,race,number):
 		settle(p,true)
 		if n==length:break
 		loot(p)
-		if n==(1 if length==3 else 2):check(R.F.HERO[race][1] in r.signs,"core relic")
+		if n==(1 if length==3 else 2):check(R.F.HERO[race][1] in r.slots,"core relic")
 		var available=n in R.S.TRIAL[length]
 		check(("trial" in R.S.places(r))==available,"windows")
 		if extras and available:
 			trials+=1
 			var route=r.route.duplicate(true)
-			var rest=r.rest
+			var cart=r.cart.duplicate()
 			var coins=r.coins
 			check(R.change(p,"fight",2),"trial")
 			settle(p,true)
 			loot(p)
-			check(r.stage==n and r.route==route and r.rest==rest and r.coins==coins+6,"return to origin")
+			check(r.stage==n and r.route==route and r.cart==cart and r.activity=="" and r.coins==coins+6,"return to origin")
 		else:
 			check(R.change(p,"branch","camp"),"skip")
 		check(not R.change(p,"branch","market") and not R.change(p,"fight",2),"one branch")
-		check(R.change(p,"heal") and r.hp==30,"survival path")
+		check(R.change(p,"heal") and r.hp==30 and not R.change(p,"prepare",0),"one activity")
 	check(r.phase=="report" and r.stage==length and r.result=="夺冠","champion")
 	check(trials==({3:1,5:2,8:4}[length] if extras else 0),"trial count")
 	check(r.fights.size()==length+trials and p.cups==1 and p.year==17,"once")

@@ -13,23 +13,24 @@ var dirty = true
 var last_state = []
 
 
-static func affordable(g, k):
+static func affordable(g, k,slot=-1):
 	var energy = g.players[0].energy
-	return energy < 10 if k == g.DB.CRYSTAL else energy >= g.C[k].c
+	return energy < 10 if k == g.DB.CRYSTAL else energy >= (g.hand_cost(0,slot) if slot>=0 else g.C[k].c)
 
 
 func has_card(g):
-	for k in g.players[0].hand:
-		if affordable(g,k) and not g.targets(k,0).is_empty():
+	for i in g.players[0].hand.size():
+		var k=g.players[0].hand[i]
+		if affordable(g,k,i) and not g.targets(k,0).is_empty():
 			return true
 	return false
 
 
-static func card_issue(g, k):
+static func card_issue(g, k,slot=-1):
 	if k != g.DB.CRYSTAL and g.festival.is_empty() and not g.DB.allowed(k,g.heroes[0].race):
 		return "仅限%s使用" % g.H.ALL[g.C[k].race].race
-	if not affordable(g,k):
-		return "能量已满，水晶留到稍后再用" if k == g.DB.CRYSTAL else "能量还差 %d 点" % (g.C[k].c - g.players[0].energy)
+	if not affordable(g,k,slot):
+		return "能量已满，水晶留到稍后再用" if k == g.DB.CRYSTAL else "能量还差 %d 点" % ((g.hand_cost(0,slot) if slot>=0 else g.C[k].c) - g.players[0].energy)
 	if not g.targets(k,0).is_empty():
 		return ""
 	if k in g.DB.ARMY:
@@ -138,7 +139,7 @@ func update(g):
 			actors.append(u.z)
 	for i in p.hand.size():
 		var k = p.hand[i]
-		if affordable(g,k) and not g.targets(k,0).is_empty():
+		if affordable(g,k,i) and not g.targets(k,0).is_empty():
 			playable.append(i)
 	# Only a suggestion. A player may still spend the crystal on a skill,
 	# save it, or play it with no follow-up. Never grant energy for a preview.
@@ -146,7 +147,7 @@ func update(g):
 		var board = g.observed(0)
 		for i in p.hand.size():
 			var k = p.hand[i]
-			if k != g.DB.CRYSTAL and g.C[k].c == p.energy + 1 and not board.targets(k, 0).is_empty():
+			if k != g.DB.CRYSTAL and g.hand_cost(0,i) == p.energy + 1 and not board.targets(k, 0).is_empty():
 				after_crystal.append(i)
 	skill_ready = not g.skill_targets(0).is_empty()
-	drained = actors.is_empty() and not skill_ready and playable.is_empty()
+	drained = not (g.festival.get("potions",0)>0 and g.heroes[0].hp<g.maxhp(g.heroes[0])) and actors.is_empty() and not skill_ready and playable.is_empty()

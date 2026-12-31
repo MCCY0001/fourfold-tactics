@@ -42,6 +42,16 @@ func receive(i):
 	await press("cup:peek:%d:0"%i)
 	await press("cup:take:"+str(i))
 
+func enchant():
+	await press("cup:enchant")
+	await frame(.12,3)
+	var r=m.profile.saga.run
+	var card=r.cards[h.festival_view.at]
+	var choices=m.journey.Run.F.Enchant.offers(r,card)
+	await press("cup:train:"+str(choices[0]))
+	await press("cup:yes")
+	await frame(1.2,18)
+
 func run():
 	OS.set_environment("FOURFOLD_TACTICS_TEST","1")
 	var args=OS.get_cmdline_user_args()
@@ -77,33 +87,22 @@ func run():
 		if r.phase=="report":break
 		if r.phase=="camp":
 			camp+=1
+			if r.grant=="train":await enchant()
+			r=m.profile.saga.run
 			var places=m.journey.Run.S.places(r)
 			if "market" in places:
 				await press("cup:branch:market")
-				if r.coins>=2:
+				if r.coins>=m.journey.Run.price(r,0):
 					await press("cup:stock:0")
 					await press("cup:buy:0")
-					await frame(.4,8)
-				await press("cup:back")
+					await frame(.7,9)
+				await press("cup:fire")
 			elif "event" in places:
 				await press("cup:branch:event")
 				await press("cup:event:1")
 				await press("cup:yes")
-				for k in 12:await frame(.1)
-				await press("cup:effects")
-				await press("cup:clean:0")
-				await press("cup:yes")
-				for k in 12:await frame(.1)
-				await press("cup:back")
-			else:
-				await press("cup:branch:camp")
-				await press("cup:back")
-			await press("cup:fire")
-			r=m.profile.saga.run
-			if r.hp<r.cap and (r.coins>=3 or r.rest):
-				await press("cup:heal")
-				await press("cup:yes")
-				for k in 22:await frame(.055)
+				await frame(1.2,18)
+			else:await press("cup:branch:camp")
 			await press("cup:deck")
 			await press("cup:card:1")
 			await press("cup:move")
@@ -112,12 +111,28 @@ func run():
 				for index in [1,3,6,8]:
 					await press("cup:card:"+str(index))
 					await press("cup:move")
+			await press("cup:fire")
 			r=m.profile.saga.run
-			if r.rest or r.extra or r.coins>=4:
-				await press("cup:card:"+str(1+camp))
-				await press("cup:train:2")
+			if r.coins>=3:
+				await press("cup:cart")
+				if r.branch=="market":await press("cup:shelf")
+				await press("cup:stock:2")
+				await press("cup:buy:8")
+				await frame(.68,9)
+				await press("cup:fire")
+			if r.hp<23:
+				await press("cup:heal")
 				await press("cup:yes")
-				for k in 12:await frame(.1)
+			elif r.curses:
+				await press("cup:spring")
+				await press("cup:clean:0")
+				await press("cup:yes")
+			elif camp%2==0:await enchant()
+			else:
+				await press("cup:plan")
+				await press("cup:prepare")
+				await press("cup:yes")
+			await frame(1.37,23)
 			await press("cup:back")
 		print("SIZE ",m.journey.Run.active(m.profile.saga.run).size())
 		await press("cup:fight:0")

@@ -8,7 +8,9 @@ const H = preload("res://data/heroes.gd")
 const K = preload("res://src/ui/command_theme.gd")
 const G = R.G
 const WORLD = preload("res://assets/festival/world_art.png")
-const CAMP = preload("res://assets/festival/camp_art.png")
+const Hearth=preload("res://src/ui/festival_hearth.gd")
+const CAMP=Hearth.SCENE
+var hearth=Hearth.new()
 const SHOP = preload("res://assets/festival/shop_art.png")
 const Icons = preload("res://src/ui/festival_icons.gd")
 const RARITY = ["常规","精良","珍稀","传奇","荣耀"]
@@ -16,7 +18,20 @@ const ICONS = {"banner":8,"anchor":9,"scroll":10,"supply":15,"trail":9,"torch":8
 const RANKS = {"banner":3,"anchor":2,"scroll":4,"supply":0,"trail":1,"torch":1,"watch":1,"oath":3,"edition":4}
 const NODE = {"market":15,"smith":1,"trial":14,"contract":3,"event":10,"supply":8,"clean":11,"forge":1,"study":9,"clinic":11}
 const TERRAIN = ["草丛隐蔽","薄冰截停","火口灼伤","魂火治疗","王旗减伤","矿轨滑行","鼓位增伤","镜门传送"]
+const Exhibition=preload("res://src/ui/festival_showcase.gd")
+var shop_scene=Exhibition.new()
+var loot_scene=Exhibition.new()
 var selected=-1
+var focused_at=-100.
+var focused_rev=-1
+
+# Only a second tap on the same saved offer may collect it.
+func focus_reward(i,rev,now):
+	var again=selected==i and rev==focused_rev and now>=focused_at and now-focused_at<=.45
+	selected=i
+	focused_at=now
+	focused_rev=rev
+	return again
 var part=0
 var opened_at=-100.
 var sounded=-1
@@ -30,6 +45,10 @@ static func rank(item):
 	if item in RANKS:return RANKS[item]
 	for race in F.HERO:
 		if item==F.HERO[race][1]:return 4
+	if item in R.Items.LOCAL or item in R.Prayers.REGION:return 3
+	for pool in R.Items.SPECIAL:
+		if item in pool:return 3
+	if item in ["plume","sand","salve","stone","rope","oil"]:return 1
 	return 2
 
 static func icon(item):
@@ -49,9 +68,8 @@ static func center(h,t,pos,w,size=22,tint=K.CREAM):
 
 static func plate(h,t,pos,w,lit=false):
 	var box=Rect2(pos-Vector2(w*.5,21),Vector2(w,42))
-	h.draw_rect(box,Color("091829f6"))
-	K.edge(h,box,K.TEAL if lit else K.BRASS,8,1.5)
-	Icons.label(h,t,pos.x-w*.5+6,pos.y+7,w-12,20,K.TEAL if lit else K.GOLD,true)
+	K.plaque(h,box,lit)
+	Icons.label(h,t,pos.x-w*.5+14,pos.y+7,w-28,20,K.TEAL if lit else K.GOLD,true)
 
 static func hit(h,id,box):
 	h.buttons["cup:"+id]=box
@@ -69,10 +87,12 @@ static func backdrop(h,realm):
 	h.draw_rect(K.SHEET,Color("081b3090"))
 
 static func emblem(h,item,pos,size):
-	if item in Gilt.IDS:Gilt.still(h,item,pos,size)
+	if item in F.RELICS:Icons.treasure(h,item,pos,size)
+	elif item in Gilt.IDS:Gilt.still(h,item,pos,size)
 	else:loot(h,icon(item),pos,size)
 
 static func name_of(item,r):
+	if item in R.Camp.GOODS:return R.Camp.SERVICES[R.Camp.GOODS.find(item)]
 	if item is int:return D.CARDS[item].n
 	if item=="edition":return F.HERO[r.race][4]
 	if item=="scroll":return "王庭行军令"
@@ -80,9 +100,12 @@ static func name_of(item,r):
 	return F.SIGNS[item][0]
 
 static func description(item):
+	if item in R.Camp.GOODS:return R.Camp.INFO[R.Camp.GOODS.find(item)]
 	if item is int:return " · ".join(F.tags(item))
 	if item=="edition":return F.EXTRAS[3]
-	if item=="scroll":return D.CARDS[23].n+" · "+F.EXTRAS[4]
+	if item in F.RELICS:
+		var data=F.RELICS[item]
+		return data[1]+"。每战 %d 次 · %d 能量"%[data[2],data[4]]+(" · 冷却 %d 轮"%data[3] if data[3] else "")
 	if item=="supply":return "带到本届市集与营地"
 	return F.SIGNS[item][1]
 
@@ -100,20 +123,46 @@ func pickup(h,item,pos):
 	if not h.m.profile.reduced_motion:flight={"time":h.m.tick,"item":item,"from":pos}
 
 func header(h,v,r):
-	h.draw_rect(Rect2(0,0,1600,93),Color("061426ed"))
-	h.draw_line(Vector2(0,92),Vector2(1600,92),K.BRASS,2)
-	K.button(h,"prev",Rect2(21,18,122,56),"返回")
-	tile(h,h.PORTRAITS,r.race,4,Rect2(161,8,77,77))
-	v.line(h,H.ALL[r.race].name,257,54,103,23,K.GOLD)
-	Icons.stats(h,r,399,46)
-	v.line(h,"正赛   %d / %d"%[r.stage,r.length],785,54,200,23,K.GOLD)
-	h.road.marks(h,r.race,Vector2(177,68),14)
-	v.button(h,"deck","出战 %d · 备牌 %d"%[R.active(r).size(),r.cards.size()-R.active(r).size()],1004,18,202)
-	v.button(h,"effects","祝福与宝物",1221,18,172)
-	v.button(h,"leave","退出本届",1408,18,166)
+	# Visual groups share a baseline. Their touch targets are deliberately larger.
+	h.draw_rect(Rect2(0,0,1600,78),Color("071423f5"))
+	h.draw_line(Vector2(0,77),Vector2(1600,77),Color("ba986479"),1.5)
+	for x in [149,519,970,1392]:
+		h.draw_line(Vector2(x,21),Vector2(x,56),Color("8ba8b63d"),1.5)
+	Icons.top_button(h,"prev","返回",Rect2(16,7,120,64))
+	h.draw_polyline(PackedVector2Array([Vector2(43,31),Vector2(35,39),Vector2(43,47)]),K.SUB,2.2,true)
+	Icons.portrait(h,r.race,Vector2(204,39),26)
+	v.line(h,H.ALL[r.race].name,245,47,71,23,K.CREAM)
+	h.road.marks(h,r.race,Vector2(188,57),10)
+	Icons.stats(h,r,319,39)
+	center(h,"正赛   %d / %d"%[r.stage,r.length],Vector2(816,30),205,20,K.CREAM)
+	var stride=mini(22,142/r.length)
+	for i in r.length:
+		var x=816+(i-(r.length-1)*.5)*stride
+		h.draw_rect(Rect2(x-stride*.4,53,stride*.8,3),K.GOLD if i<r.stage else K.LINE)
+	var over=hit(h,"deck",Rect2(1007,5,123,68))
+	var deck=Vector2(1051,39)
+	if over:glow(h,deck,52,K.TEAL)
+	for i in range(2,-1,-1):
+		h.draw_set_transform(deck+Vector2(-4,1)*i,-.07-i*.12,Vector2.ONE*.295)
+		h.m.feedback.card_back(h,h.BLUE if i==0 else h.BLUE.darkened(.35))
+	h.transform_card()
+	K.label(h,str(R.active(r).size()),1078,47,51,23,K.TEAL if over else K.CREAM,false,true)
+	if r.slots.is_empty():hit(h,"effects",Rect2(1134,5,244,68))
+	for i in 3:
+		var p=Vector2(1176+78*i,39)
+		var hot=p.distance_to(h.mouse)<34.
+		if not r.slots.is_empty():
+			hot=hit(h,"worn:"+str(i),Rect2(p-Vector2(39,34),Vector2(78,68)))
+		if hot:glow(h,p,46,K.TEAL)
+		if i<r.slots.size():Icons.treasure(h,r.slots[i],p,60 if hot else 55)
+		else:
+			h.draw_circle(p,21,Color("101f30"))
+			h.draw_circle(p,21,Color(K.TEAL if hot else K.SUB,.42),false,1.35,true)
+			h.jewel(p,4,Color(K.SUB,.45))
+	Icons.top_button(h,"cup:leave","退出本届",Rect2(1416,7,159,64),K.DANGER)
 	if not flight.is_empty():
 		var t=clampf((h.m.tick-flight.time)/.55,0.,1.)
-		var pos=flight.from.lerp(Vector2(1100 if flight.item is int else 1300,52),t)
+		var pos=flight.from.lerp(Vector2(1049 if flight.item is int else 1258,46),t)
 		pos.y-=sin(PI*t)*140
 		var w=110.-70*t
 		if flight.item is int:h.full_card(flight.item,Rect2(pos-Vector2(w/2,w*.667),Vector2(w,w*1.333)),true,1.,true)
@@ -121,19 +170,31 @@ func header(h,v,r):
 		if t>=1.:flight={}
 
 func show(h,v,r):
+	if v.page not in ["fire","plan","visitor"] and not hearth.actors.is_empty():hearth.clear()
+	if v.page!="store" and shop_scene.view:shop_scene.release()
+	if loot_scene.view and (v.page!="" or r.phase not in ["boon","reward"]):loot_scene.release()
 	if h.m.profile.reduced_motion: skip()
-	if v.page=="effects":v.effects(h,r)
-	elif v.page=="deck":
+	if v.page=="effects":
+		v.effects(h,r)
+	elif v.page in ["deck","plan","enchant","recast","exchange"]:
 		h.draw_texture_rect(CAMP,K.SHEET,false)
 		h.draw_rect(K.SHEET,Color("051323da"))
 		v.workshop(h,r)
 	elif v.page=="store": shop(h,v,r)
-	elif v.page=="fire": camp(h,v,r)
+	elif v.page=="fire": hearth.show(h,v,r)
+	elif v.page=="visitor":v.guest(h,r)
+	elif r.phase=="camp" and r.grant!="":v.grant(h,r)
 	elif r.phase in ["gift","boon"] or (r.phase=="reward" and r.opened):
 		backdrop(h,r.host if r.visited.is_empty() else r.visited.back())
 		rewards(h,v,r)
 	else:map(h,v,r)
+	# Preserve modal hit regions when the shared status bar is painted last.
+	var modal=selected>=0 and (v.page=="store" or r.phase=="reward")
+	var controls=h.buttons.duplicate() if modal else null
 	header(h,v,r)
+	if modal:
+		h.buttons.assign(controls)
+		h.draw_rect(Rect2(0,0,1600,78),Color("02091573"))
 
 static func coord(i,n):
 	if n<=5:return Vector2(148+i*(848./(n-1)),368+(-1 if i%2 else 1)*79)
@@ -178,7 +239,7 @@ func map(h,v,r):
 	K.panel(h,Rect2(1118,124,445,730))
 	if pending:
 		v.line(h,"试炼成功" if r.trial else "正赛第 %d 胜"%r.stage,1153,194,354,34,K.GOLD)
-		v.line(h,Icons.MONEY+"+%d"% (6 if r.trial else 4),1154,252,345,26,K.TEAL)
+		v.line(h,Icons.MONEY+"+%d"% ((6 if r.trial else 4)-int("debt" in r.curses)),1154,252,345,26,K.TEAL)
 		v.details(h,"卡牌三选一   /   "+S.BONUS[S.bonus(r)],1154,309,361)
 		var chest=Vector2(822,683)
 		glow(h,chest,210,K.GOLD,1.3)
@@ -221,10 +282,12 @@ func map(h,v,r):
 		v.button(h,"branch:camp","跳过支路 · 回营",1149,758,381)
 	elif r.phase=="camp":
 		v.button(h,"fire","篝火营地",68,774,268,true)
-		if r.branch=="market":v.button(h,"store","巡游商铺",371,774,268)
+		v.button(h,"cart","珍宝商会" if r.branch=="market" else "基础行商",371,774,268)
 		if r.branch in ["event","contract"] and not r.event:v.button(h,"event_tab","查看契约",371,774,268)
 		if r.tried and not r.fights.back().win:v.line(h,"试炼未过 · 保留当前生命，未获得奖励",66,719,721,23,K.DANGER)
-	if not waiting:v.button(h,"resume" if live else "fight:"+str(r.choice),"继续本战" if live else "进入战斗",1150,758,380,true)
+	if not waiting:
+		var needs_plan=r.phase=="camp" and r.activity=="prepare" and r.prepared<0
+		v.button(h,"plan" if needs_plan else ("resume" if live else "fight:"+str(r.choice)),"重新指定起手" if needs_plan else ("继续本战" if live else "进入战斗"),1150,758,380,true)
 
 static func group(r,i):
 	var items=r.offers[i].duplicate() if r.phase=="reward" else [r.offers[i]]
@@ -284,12 +347,15 @@ func rewards(h,v,r):
 	center(h,title+"     /     三选一",Vector2(800,145),930,32,K.GOLD)
 	if not gift:
 		var lid=clampf(t/.19,0.,1.)
-		glow(h,origin,161+30*lid,K.GOLD,1.2)
-		loot(h,12 if lid<.42 else 13,origin-Vector2(0,sin(lid*PI)*17),245+30*sin(lid*PI))
+		var settle=0. if cards else smoothstep(.35,.89,t)
+		var chest=origin+Vector2(0,113*settle)
+		glow(h,chest,161+30*lid-93*settle,K.GOLD,1.2-settle)
+		loot(h,12 if lid<.42 else 13,chest-Vector2(0,sin(lid*PI)*17),245+30*sin(lid*PI)-160*settle)
 		if t<.45:
 			for j in 19:
 				var a=Vector2.from_angle(PI*(1.12+j*.042))
 				h.draw_line(origin,origin+a*420*lid,Color(K.GOLD,.62*(1.-t/.45)),6,true)
+	if not gift:loot_scene.present(h,seq,r)
 	var cue=-1
 	for index in seq.size():
 		var entry=seq[index]
@@ -309,23 +375,27 @@ func rewards(h,v,r):
 		var offset=j-(items.size()-1)*.5
 		var dest=midpoint+Vector2(gap*offset,absf(offset)*24)
 		var focus=selected==i and j==part
-		if focus:dest.y-=24
+		if focus and cards:dest.y-=24
+		if not cards and selected==i:glow(h,dest,175,Color(D.TINT[q]),1.2)
 		var u=clampf(age/.34,0.,1.)
 		var p=origin.lerp(dest,1.-pow(1.-u,3))-Vector2(0,sin(PI*u)*81)
 		var size=w*(.56+.44*u+.12*sin(u*PI))
 		var tint=Color(D.TINT[q])
 		if item not in Gilt.IDS:aura(h,p,size*.69,q,clampf(age/.61,0.,1.))
-		var box=Rect2(p-Vector2(size*.5,size*.666),Vector2(size,size*1.333))
-		if item is int:
-			h.draw_set_transform(p,offset*.085)
-			h.full_card(item,Rect2(-box.size*.5,box.size),focus,1.,true)
-			h.draw_set_transform(Vector2.ZERO)
-		elif item in Gilt.IDS and selected<0 and v.prompt=="":
+		if not gift and (item is int or item!="supply"):
+			if item in Gilt.IDS:
+				if opening:glow(h,p,size*.75,tint,1.2)
+				elif (not cards or selected<0) and v.prompt=="":gilt.draw(h,item,p,size*1.05,not reduced and p.distance_to(h.mouse)<120,0.)
+			if opening or item not in Gilt.IDS or (cards and selected>=0):
+				loot_scene.rise(h,index,p,size,offset,u,item is int or item=="edition",not opening and (not cards or selected<0) and p.distance_to(h.mouse)<gap*.46)
+			else:loot_scene.objects[index].visible=false
+		elif item in Gilt.IDS and (not cards or selected<0) and v.prompt=="":
 			gilt.draw(h,item,p,size*1.12,not opening and p.distance_to(h.mouse)<120,1.-clampf(age/.75,0.,1.))
 		else:emblem(h,item,p,size*.91)
 		if not opening:
 			hit(h,"peek:%d:%d"%[i,j],Rect2(dest-Vector2(gap*.5,w*.67),Vector2(gap,w*1.34)))
 			center(h,RARITY[q],Vector2(dest.x,526),100,18,tint)
+	if not gift:loot_scene.render(h)
 	if cue>=0:chime(h,seq[cue][3],cue)
 	if opening:
 		v.button(h,"skip","跳过动画",1358,119,193)
@@ -335,13 +405,33 @@ func rewards(h,v,r):
 		var label=(R.LANES[i]+"  ·  " if cards else "")+" / ".join(items.map(func(k):return name_of(k,r)))
 		if cards and i==1 and S.bonus(r) in ["fusion","foreign"]:label=H.ALL[r.foreign].name+" · "+label
 		var x=292+508*i
-		plate(h,label,Vector2(x,570),473,selected==i)
-		hit(h,"peek:%d:0"%i,Rect2(x-239,549,478,45))
-		if not cards:v.details(h,description(items[0]),x-210,637,420)
-		if selected<0:v.button(h,"peek:%d:0"%i,"查看详情",x-113,815,226)
+		if cards:plate(h,label,Vector2(x,570),473,selected==i)
+		var hot=hit(h,"pack:"+str(i),Rect2(x-239,549,478,45 if cards else 184))
+		if not cards or short:
+			var panel=Rect2(x-236,600,472,126) if cards else Rect2(x-236,549,472,181)
+			var item=items.back()
+			var text=description(item)
+			if item is String and item=="edition":text=F.extra({"mod":3,"k":F.HERO[r.race][3]})
+			var accent=K.TEAL if selected==i else (K.GOLD if hot else K.BRASS)
+			K.panel(h,panel,accent)
+			if not cards:
+				center(h,label,Vector2(x,581),415,26,accent if selected==i else K.GOLD)
+				h.draw_line(Vector2(x-185,607),Vector2(x+185,607),Color(accent,.42),1.,true)
+				h.jewel(Vector2(x,607),4,accent)
+			var lines=h.card_lines(text,421,21)
+			if item in F.RELICS:
+				var info=F.RELICS[item]
+				lines=h.card_lines(info[1],429,21)
+				lines.append("每战 %d 次   ·   %d 能量"%[info[2],info[4]]+("   ·   冷却 %d 轮"%info[3] if info[3] else ""))
+			for j in lines.size():
+				var sub=item in F.RELICS and j==lines.size()-1
+				center(h,lines[j],Vector2(x,663+32*(j-(lines.size()-1)*.5)),438,19 if sub else 21,K.GOLD if sub else K.CREAM)
+	if not cards:
+		if selected>=0:v.button(h,"take:"+str(selected),"领取",179+508*selected,756,226,true)
+		return
 	if cards:
-		v.button(h,"bench","放入备牌" if v.separate else "加入出战",63,689,243,false,v.separate)
-		v.button(h,"take:3","跳过    "+Icons.MONEY+"+2",1286,689,247)
+		v.button(h,"bench","放入备牌" if v.separate else "加入出战",63,766 if short else 689,243,false,v.separate)
+		v.button(h,"take:3","跳过    "+Icons.MONEY+"+2",1286,766 if short else 689,247)
 	if selected>=0:
 		var items=group(r,selected)
 		var item=items[part]
@@ -350,18 +440,16 @@ func rewards(h,v,r):
 		K.panel(h,Rect2(291,145,1018,625))
 		var p=Vector2(518,451)
 		if item not in Gilt.IDS:aura(h,p,190,rank(item),1.)
-		if item is int:h.full_card(item,Rect2(338,205,360,480),true,1.,true)
+		if item is int or item=="edition":
+			h.full_card(item if item is int else F.HERO[r.race][3],Rect2(338,205,360,480),true,1.,true)
+			if item is String:h.Enchant.stamp(h,Rect2(338,205,360,480),3)
 		elif item in Gilt.IDS and v.prompt=="":gilt.draw(h,item,p,306,true,0.)
 		else:emblem(h,item,p,304)
 		v.line(h,RARITY[rank(item)]+"    "+name_of(item,r),741,242,505,31,Color(D.TINT[rank(item)]))
 		v.details(h,F.extra({"mod":3,"k":F.HERO[r.race][3]}) if item is String and item=="edition" else description(item),741,303,510)
 		if item is int:
 			v.details(h,D.CARDS[item].desc.replace("**",""),741,393,505)
-		else:
-			var examples=[]
-			for c in r.cards:
-				if c.k in F.LINK.get(item,[]) and c.k not in examples:examples.append(c.k)
-			if examples.size():v.line(h,"可配合   "+F.name_list(examples),741,409,501,21,K.TEAL)
+		if item in F.BLESSINGS or item in F.RELICS:hit(h,"inspect:"+item,Rect2(358,295,320,312))
 		if items.size()>1:
 			for j in items.size():
 				var width=516./items.size()
@@ -372,111 +460,92 @@ func rewards(h,v,r):
 		v.button(h,"dismiss","继续比较",738,660,223)
 		v.button(h,"take:"+str(selected),"确认领取",978,660,269,true)
 
-static func price(r,id):
-	if r.free==id or (id=="train" and r.extra>0):return "赠礼"
-	if r.rest>0:return Icons.REST+"1 次"
-	return Icons.MONEY+str(R.COST[id])
-
-static func shield(h,p,size,tint):
-	var points=PackedVector2Array()
-	for pt in [Vector2(-.44,-.33),Vector2(0,-.5),Vector2(.44,-.33),Vector2(.37,.18),Vector2(0,.52),Vector2(-.37,.18),Vector2(-.44,-.33)]:
-		points.append(p+pt*size)
-	h.draw_colored_polygon(points,K.INSET)
-	h.draw_polyline(points,tint,size*.052,true)
-	h.jewel(p,size*.23,tint)
-
-func camp(h,v,r):
-	h.draw_texture_rect(CAMP,K.SHEET,false)
-	if not h.m.profile.reduced_motion:
-		for j in 34:
-			var d=fposmod(h.m.tick*.53+j*.713,1.)
-			h.draw_circle(Vector2(814+96*sin(j*7+d*4),581-310*d),3*(1.-d),Color(K.GOLD,1.-d))
-		glow(h,Vector2(820,514),202,K.GOLD,.43+.16*sin(h.m.tick*8))
-	plate(h,"篝火营地    ·    训练赠礼 %d 次"%r.extra,Vector2(800,157),425)
-	Icons.camp_button(h,"rest","休整","免费次数   ×  %d"%r.rest,Vector2(798,291),1)
-	Icons.camp_button(h,"deck","锻炉","训练与重铸",Vector2(265,543),4)
-	Icons.camp_button(h,"heal","疗愈   +%d"%mini(8,r.cap-r.hp),price(r,"heal") if r.hp<r.cap else "生命已满",Vector2(790,645),0,r.hp<r.cap)
-	Icons.camp_button(h,"effects","净化泉",price(r,"clean") if r.curses else "查看祝福",Vector2(1355,497),3)
-	Icons.camp_button(h,"armor","披甲   +5",price(r,"armor") if not r.armor else "已披甲",Vector2(313,718),2,not r.armor)
-	Icons.camp_button(h,"study","传承修习",price(r,"study"),Vector2(1176,685),5)
-	if r.free=="supply":
-		v.button(h,"supply:0","领 "+D.CARDS[89].n,524,733,232)
-		v.button(h,"supply:1","领取    "+Icons.MONEY+"+2",787,733,233)
-	v.button(h,"back","返回路线",1309,805,244,true)
-	if v.rest_open:
-		h.buttons.clear()
-		h.draw_rect(K.SHEET,Color("021123cf"))
-		K.panel(h,Rect2(410,180,780,548))
-		Icons.glyph(h,1,Vector2(494,263),92)
-		v.line(h,"营地休整    /    剩余 %d 次"%r.rest,565,253,554,29,K.GOLD)
-		v.line(h,"先用赠礼和免费次数，用完后按图标所示消耗战勋。",565,296,581,19,K.SUB)
-		Icons.camp_button(h,"heal","疗愈",price(r,"heal") if r.hp<r.cap else "生命已满",Vector2(627,402),0,r.hp<r.cap)
-		Icons.camp_button(h,"armor","披甲",price(r,"armor") if not r.armor else "已披甲",Vector2(975,402),2,not r.armor)
-		Icons.camp_button(h,"deck","训练与重铸","选择卡牌",Vector2(627,525),4)
-		Icons.camp_button(h,"effects","净化泉","选择契约",Vector2(975,525),3)
-		v.button(h,"rest","收起",644,621,310)
-
 func shop(h,v,r):
 	h.draw_texture_rect(SHOP,K.SHEET,false)
-	for i in (4 if r.length==3 else 6):
-		var columns=2 if r.length==3 else 3
-		var pos=Vector2(446+1090.*((i%columns)+.5)/columns,260+(i/columns)*301)
-		var item=r.market[i]
+	var cart=v.basic
+	var stock=r.cart if cart else r.market
+	var start=6 if cart else 0
+	var columns=2 if cart else 3
+	var hover=-1
+	for i in columns*2:
+		var p=Exhibition.position(i,columns)
+		if stock[i]==null:continue
+		var rect=Rect2(p-Vector2(138,116),Vector2(276,276))
+		if hit(h,"stock:"+str(i),rect) and selected<0:
+			hover=i
+			glow(h,p,153,K.GOLD)
+		h.draw_texture_rect(h.shadow_map,Rect2(p-Vector2(133,38),Vector2(265,166)),false,Color("0c0305df"))
+	shop_scene.shelf(h,{"length":3 if cart else 5,"market":stock},hover)
+	for i in columns*2:
+		var pos=Exhibition.position(i,columns)+Vector2(0,6)
+		var item=stock[i]
 		if item==null:
-			plate(h,"售罄",pos+Vector2(0,119),147)
+			Icons.sold(h,pos+Vector2(37 if i==0 else 0,126))
 			continue
-		var hot=hit(h,"stock:"+str(i),Rect2(pos-Vector2(134,116),Vector2(268,266)))
-		if hot:glow(h,pos,150,K.GOLD)
-		if item is int:h.full_card(item,Rect2(pos-Vector2(80,111),Vector2(160,213)),hot,1.,true)
-		else:emblem(h,item,pos,172)
-		var name=F.edition(item) if item is int and i in [2,5] else ("王庭行军令" if i==3 else name_of(item,r))
-		plate(h,name+"   "+Icons.MONEY+str(R.PRICE[i]),pos+Vector2(0,128),276,hot)
-	v.button(h,"back","离开商铺",1277,798,265,true)
+		var hot=i==hover
+		var name=F.edition(item) if item is int and not cart and i in [2,5] else name_of(item,r)
+		Icons.price_tag(h,pos+Vector2(0,128),name,R.price(r,start+i),hot,r.coins>=R.price(r,start+i),h.pressing("cup:stock:"+str(i)))
+	v.button(h,"fire","返回营地",1277,798,265,true)
+	if r.branch=="market":v.button(h,"shelf","珍宝商会" if cart else "基础行商",958,798,262)
+	plate(h,"基础行商" if cart else "珍宝商会",Vector2(193,142),224)
 	if selected<0:return
 	h.buttons.clear()
 	h.draw_rect(K.SHEET,Color("060c19bf"))
 	K.panel(h,Rect2(397,171,870,554))
-	var item=r.market[selected]
+	var item=stock[selected]
 	var title=name_of(item,r)
 	var desc=description(item)
 	if item is int:
 		h.full_card(item,Rect2(446,240,303,404),true,1.,true)
 		desc=D.CARDS[item].desc.replace("**","")
-		if selected in [2,5,3]:
+		if not cart and selected in [2,5,3]:
+			h.Enchant.stamp(h,Rect2(446,240,303,404),4 if selected==3 else 3)
 			title=F.edition(item) if selected!=3 else "王庭行军令"
 			desc=F.extra({"k":item,"mod":3 if selected!=3 else 4})
-	else:emblem(h,item,Vector2(582,436),292)
+	else:
+		if item=="flask":emblem(h,"salve",Vector2(582,407),268)
+		elif item=="forge":
+			h.full_card(r.forge,Rect2(446,240,303,404),true,1.,true)
+			desc="换成"+D.CARDS[r.forge].n+"。原附魔消失。"
+		else:
+			emblem(h,item,Vector2(582,407),270)
+			hit(h,"inspect:"+item,Rect2(446,269,278,278))
 	v.line(h,title,789,267,434,32,K.GOLD)
 	v.details(h,desc,789,321,423)
-	var remain=r.coins-R.PRICE[selected]
+	if item in F.RELICS:v.line(h,"主动宝物 · "+("放入背包，营地可换装" if r.slots.size()==3 else "购买后自动装备"),789,457,427,20,K.TEAL)
+	elif item in F.BLESSINGS:v.line(h,"祝福 · 获得后自动生效",789,457,427,20,K.TEAL)
+	var remain=r.coins-R.price(r,start+selected)
 	v.line(h,Icons.MONEY+"%d  →  %d"%[r.coins,remain] if remain>=0 else "还差 "+Icons.MONEY+str(-remain),788,525,409,28,K.TEAL if remain>=0 else K.DANGER)
 	v.button(h,"dismiss","放回",790,591,162)
-	v.button(h,"buy:"+str(selected),"购入   "+Icons.MONEY+str(R.PRICE[selected]),969,591,237,true,false,remain>=0)
+	if item is String and item=="forge":v.button(h,"recast","选择原牌",969,591,237,true,false,remain>=0)
+	else:v.button(h,"buy:"+str(start+selected),"购入   "+Icons.MONEY+str(R.price(r,start+selected)),969,591,237,true,false,remain>=0)
 
 var pulse={}
 const CEREMONY={
-	"heal":["疗愈","67ffbc","heal"],"armor":["披甲","85d7ff","clasp"],
+	"heal":["休息","67ffbc","heal"],"armor":["备战","85d7ff","clasp"],
 	"clean":["净化","75fff6","spring"],"study":["传承修习","ffd477","reveal"],
 	"train":["铭刻","ffbd6a","clasp"],"forge":["重铸","ff995c","clasp"],
 	"event":["契约落印","c39fff","magic"],"supply":["补给","ffda72","deal"],
-	"buy":["购入","ffe890","clasp"],"remove":["永久舍弃","c8cbeb","card"],
+	"equip":["换装","76e8d9","clasp"],"buy":["购入","ffe890","clasp"],"remove":["永久舍弃","c8cbeb","card"],
 	"move":["整备","84ded8","deal"],"swap":["交换","89e4f3","card"]
 }
 
 func feedback(h,op,i,before,r):
 	if op=="take" and i<3:
 		var pack=group(before,i)
-		pickup(h,pack.back(),Vector2(520,438))
+		pickup(h,pack.back(),Vector2(520,438) if before.phase=="reward" else Vector2(292+508*i,353))
 		h.m.sound.fx("clasp")
 		return
 	if op=="take" and i==3:
 		pickup(h,"supply",Vector2(1379,677))
 		h.m.sound.fx("clasp")
 		return
+	if op=="prepare":op="armor"
 	if op not in CEREMONY:return
 	var row=CEREMONY[op]
 	var title=row[0]
 	var card=null
+	var inscription=0
 	var mark=null
 	match op:
 		"heal":title+="   +%d"%[r.hp-before.hp]
@@ -484,28 +553,103 @@ func feedback(h,op,i,before,r):
 		"clean":title+="   "+F.CURSES[before.curses[i]].get_slice(" · ",0)
 		"train","forge":
 			card=r.cards[i].k
+			inscription=r.cards[i].mod
 			title+="   "+F.title(r.cards[i])
 		"study":
 			mark=F.HERO[r.race][1]
-			if mark in before.signs:card=r.cards.back().k
-		"event":mark=3 if i==0 else 10
+			if mark in before.relics:card=r.cards.back().k
+		"equip":
+			mark=r.relics[i]
+			title=("已装备  " if mark in r.slots else "已卸下  ")+F.RELICS[mark][0]
+		"event":
+			if i==4:mark=r.trophy
+			else:mark=3 if i==0 else 10
 		"buy":
-			pickup(h,before.market[i],Vector2(588,413))
-			title+="   "+Icons.MONEY+"−%d"%R.PRICE[i]
+			var bought=before.cart[i-6] if i>=6 else before.market[i]
+			if bought not in R.Camp.GOODS:pickup(h,bought,Vector2(588,413))
+			title+="   "+Icons.MONEY+"−%d"%R.price(before,i)
 			mark=15
 		"move","swap","remove":
 			card=before.cards[i].k
+			inscription=before.cards[i].mod
 			if op=="move":title="移入备牌" if r.cards[i].bench else "加入出战"
 		"supply":mark=15 if i else 8
 	h.m.sound.fx(row[2],-2.)
-	pulse={"at":h.m.tick,"op":op,"text":title,"color":Color(row[1]),"card":card,"mark":mark,
-		"rested":r.rest<before.rest,"start":before.hp,"end":r.hp,"cap":r.cap,"hero":r.race}
+	pulse={"at":h.m.tick,"op":op,"text":title,"color":Color(row[1]),"card":card,"mark":mark,"mod":inscription,
+		"rested":before.activity=="" and r.activity!="","start":before.hp,"end":r.hp,"cap":r.cap,"hero":r.race}
+
+# The same cut brass, inset enamel and beveled facets as the combat HUD.
+const Metal=preload("res://src/ui/ornaments.gd")
+static func ring(h,p,r):
+	h.draw_circle(p+Vector2(0,5),r+3,Color("090f1b"))
+	for band in [[0,Metal.OXIDE],[2,Metal.LIGHT],[4,Metal.BRASS],[7,Metal.OXIDE],[9,K.INSET],[13,K.NAVY]]:
+		h.draw_circle(p,r-band[0],band[1])
+	h.draw_arc(p,r-5,PI*1.12,PI*1.85,40,Metal.LIGHT,2.,true)
+
+static func glass(h,x,y,w,bright):
+	if w<1.:return
+	var palette=["0c9271","baffd9","61ffb4","18d686","08ac76","24f8be"] if bright else ["0a634b","7eeec6","29ca94","0c976a","076452","14ac87"]
+	var cuts=[0,3,5,12,22,25,27]
+	for n in 6:
+		var inset=absf(n-2.5)*2.
+		Metal.cut(h,Rect2(x+inset,y+cuts[n],maxf(.1,w-inset),cuts[n+1]-cuts[n]),1.,Color(palette[n]))
+
+static func restoration(h,a,p,u,reduced):
+	var t=1. if reduced else smoothstep(.09,.76,u)
+	var hp=lerpf(float(a.start),float(a.end),t)
+	var glint=0. if reduced else sin(t*PI)
+	glow(h,p,245,K.SUCCESS,.57+.48*glint)
+	ring(h,p,122.)
+	Icons.portrait(h,a.hero,p,107.)
+	for side in [-1,1]:
+		for j in 6:
+			var angle=side*(.6+j*.237)
+			var dir=Vector2(sin(angle),cos(angle))
+			var origin=p+dir*134
+			var rise=Vector2(dir.y,-dir.x)*side
+			var shade=Metal.LIGHT if j%2==0 else Metal.BRASS
+			h.draw_colored_polygon(PackedVector2Array([origin-rise*20,origin+dir*12,origin+dir*18+rise*20,origin+rise*6]),shade)
+			h.draw_colored_polygon(PackedVector2Array([origin-rise*20,origin,origin+dir*18+rise*20]),Metal.OXIDE)
+		h.jewel(p+Vector2(side*123,-58),6,K.GOLD)
+	var pos=p+Vector2(0,163)
+	var rail=Rect2(pos-Vector2(266,32),Vector2(532,64))
+	for layer in [[4,Metal.INSET],[1,Metal.BRASS],[-1,Metal.LIGHT],[-3,Metal.OXIDE],[-6,K.INSET]]:
+		Metal.cut(h,rail.grow(layer[0]),19.+layer[0],layer[1])
+	var start=pos.x-206
+	var span=335.
+	var y=pos.y-13
+	var track=Rect2(start,y,span,27)
+	Metal.cut(h,track.grow(4),8,Metal.OXIDE)
+	Metal.cut(h,track.grow(2),7,Color("020f19"))
+	Metal.cut(h,track,6,Color("132835"))
+	glass(h,start,y,span*hp/a.cap,true)
+	glass(h,start,y,span*a.start/a.cap,false)
+	for mark in range(5,a.cap,5):
+		var x=roundf(start+span*mark/a.cap)
+		h.draw_line(Vector2(x,y),Vector2(x,y+27),Color("04212f8f"),2.)
+		h.jewel(Vector2(x,y-6),2,Metal.BRASS)
+		h.jewel(Vector2(x,y+33),2,Metal.BRASS)
+	if glint>.16:
+		var ray=Vector2(start+span*hp/a.cap,pos.y)
+		glow(h,ray,67,Color("bdffba"),glint)
+		h.draw_line(ray-Vector2(0,13),ray+Vector2(0,13),Color(K.CREAM,glint),3.)
+		h.jewel(ray,8.*glint,K.CREAM)
+	var badge=pos-Vector2(248,0)
+	ring(h,badge,45)
+	Icons.glyph(h,0,badge,64+4*glint)
+	var amount=pos+Vector2(195,0)
+	center(h,"%d / %d"%[roundi(hp),a.cap],amount,109,25,K.CREAM)
+	Metal.stud(h,pos+Vector2(255,0),4,Metal.BRASS)
+	var label=pos+Vector2(0,67)
+	Metal.frame(h,Rect2(label-Vector2(132,23),Vector2(264,46)),K.NAVY,Metal.BRASS)
+	center(h,a.text,label,228,24,K.SUCCESS)
+	for side in [-1,1]:h.jewel(label+Vector2(side*110,0),5,Metal.LIGHT)
 
 func animate(h):
 	if pulse.is_empty():return
 	var a=pulse
 	var reduced=h.m.profile.reduced_motion
-	var small=a.op in ["move","swap","buy","remove"]
+	var small=a.op in ["equip","move","swap","buy","remove"]
 	var t=(h.m.tick-a.at)/(.62 if small else 1.17)
 	if t>=1.:
 		pulse={}
@@ -536,26 +680,14 @@ func animate(h):
 					var v=p+Vector2(238*cos(q*TAU*2.+u*4),346.-692*q)
 					h.jewel(v,maxf(1.2,6*f*sin(q*PI)),Color(color,f))
 				elif 9*f*sin(q*PI)>1.2:h.jewel(loc,9*f*sin(q*PI),color)
-	if a.rested:
-		var ember=Vector2(800,155)
-		Icons.glyph(h,1,ember,66*f)
-		if not reduced:
-			for j in 18:
-				var travel=fposmod(j*.67+u,1.)
-				var v=ember+Vector2(67*sin(j*2.19+travel)*travel,-87*travel)
-				h.jewel(v,maxf(1.2,4.8*(1.-travel)),Color(K.GOLD,f))
 	if small and not reduced:
 		for j in 22:
 			var dir=Vector2.from_angle(j*TAU/22+u)
 			var spread=1.-u if a.op=="remove" else u
 			h.jewel(p+dir*(64+87*spread),maxf(1.2,5*f),Color(color,f))
 	if a.op=="heal":
-		tile(h,h.PORTRAITS,a.hero,4,Rect2(p-Vector2(106,106),Vector2(212,212)))
-		K.edge(h,Rect2(p-Vector2(106,106),Vector2(212,212)),color)
-		var hp=lerpf(float(a.start),float(a.end),1. if reduced else smoothstep(.08,.77,u))
-		h.draw_rect(Rect2(565,534,470,29),K.INSET)
-		h.draw_rect(Rect2(565,534,470*hp/a.cap,29),color)
-		center(h,"%d / %d"%[roundi(hp),a.cap],Vector2(800,549),340,22,K.NAVY)
+		restoration(h,a,p,u,reduced)
+		return
 	elif a.op=="armor":
 		Icons.glyph(h,2,p,maxf(16.,231*f))
 		for side in [-1,1]:
@@ -565,12 +697,16 @@ func animate(h):
 		Icons.glyph(h,3,p,218)
 		for j in 8:
 			var pos=p+Vector2.from_angle(PI/4*j)*(112+190*u)
-			h.draw_arc(pos,24,j,j+PI,18,Color(K.DANGER,1.-u),8,true)
+			h.draw_arc(pos,24,j,j+PI,18,Color(Color("7012a1"),1.-u),8,true)
+			if u<.92:h.jewel(pos,22*(1.-u),Color("271139"))
 	elif a.card!=null:
 		var w=(98 if small else 220)*(.87+.13*f)
-		h.full_card(a.card,Rect2(p-Vector2(w*.5,w*.666),Vector2(w,w*1.333)),true,f,true)
+		var face=Rect2(p-Vector2(w*.5,w*.666),Vector2(w,w*1.333))
+		h.full_card(a.card,face,true,f,true)
+		var stamp=1. if reduced or small else smoothstep(.16,.42,t)
+		h.Enchant.stamp(h,face,a.mod,stamp+.39*sin(PI*stamp))
 		if not small and not reduced:
 			h.draw_line(p+Vector2(-133,280*u-140),p+Vector2(133,280*u-140),K.GOLD,7,true)
 	elif a.mark is int:loot(h,a.mark,p,(92 if small else 224)*f)
-	elif a.mark!=null:emblem(h,a.mark,p,222*f)
+	elif a.mark!=null:emblem(h,a.mark,p,(108 if small else 222)*f)
 	plate(h,a.text,p+Vector2(0,107 if small else 247-33*u),405,true)

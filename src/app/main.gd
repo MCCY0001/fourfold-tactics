@@ -756,6 +756,8 @@ func start(number = 0, theme_id = -1, opening = false, starter = -1):
 		lobby()
 		hud.tip("无法还原本战，已保留大典记录")
 		return
+	# Replay and preview boards must never light the player's live icons.
+	if not g.festival.is_empty():g.festival_triggered.connect(hud.belt.flash)
 	if strategy==Campaign.FESTIVAL and not journey.modern(self) and not classic.install(self,loadout,starter):
 		lobby()
 		hud.tip("该局无法恢复，请检查战报版本")
@@ -982,7 +984,7 @@ func pick_card(i):
 	if not g.steps.is_empty() or anchor >= 0 or i < 0 or i >= g.players[0].hand.size():
 		return false
 	var k = g.players[0].hand[i]
-	var issue = hud.turn_hints.card_issue(g,k)
+	var issue = hud.turn_hints.card_issue(g,k,i)
 	if issue != "":
 		# A rejected replacement cannot leave the previous card armed.
 		clear_focus()
@@ -1017,6 +1019,8 @@ var retired = []
 
 
 func clear_objects():
+	if g.festival_triggered.is_connected(hud.belt.flash):g.festival_triggered.disconnect(hud.belt.flash)
+	hud.belt.clear()
 	hud.mix_open = false
 	touch.reset()
 	sound.reset()
@@ -1913,6 +1917,12 @@ func hand_off_mobile_keyboard(previous: LineEdit):
 
 
 func _input(e):
+	if screen=="menu" and hud.festival_view.stage.hearth.handle(hud.festival_view,hud,e):
+		get_viewport().set_input_as_handled()
+		return
+	if screen=="menu" and hud.festival_view.exhibit.handle(e):
+		get_viewport().set_input_as_handled()
+		return
 	if classic.active: classic.capture(self)
 	hud.pointer.input(e,profile.reduced_motion)
 	if e is InputEventMouseButton or e is InputEventMouseMotion or e is InputEventScreenTouch:
@@ -1922,6 +1932,9 @@ func _input(e):
 	elif e is InputEventScreenTouch and e.pressed and e.index == 0:
 		hud.press_feedback(e.position)
 	if closing or (screen == "battle" and g.winner >= 0 and wait > 0):
+		return
+	if screen=="battle" and hud.belt.handle(hud,e):
+		get_viewport().set_input_as_handled()
 		return
 	if story_view.panel != "":
 		if not (story_view.panel == "goal" and e is InputEventKey and hud.focus_key(e)):

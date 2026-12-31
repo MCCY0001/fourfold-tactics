@@ -30,6 +30,10 @@ static func collect(g,u,armor):
 	var bad = []
 	if not u or u.get("unseen",false) or (u.s==1 and g.concealed(u)):
 		return [good,bad]
+	var seal_id=u.get("enchant",0)
+	if seal_id in [7,8,11,12,15] or (seal_id==9 and u.shield) or (seal_id==10 and u.birth==g.turn):
+		good.append([g.Festival.F.BRANCH[seal_id],g.Festival.F.EXTRAS[seal_id],"",seal_id])
+	if u.get("tempered",false) and u.w>=0:good.append(["精工","武器耐久上限 +1","",16])
 	var owner = team(u.s)
 	var next = "下次"+owner+"行动开始"
 	var attacks = "普攻后或"+next+"失效"
@@ -39,8 +43,13 @@ static func collect(g,u,armor):
 		good.append(["圣盾","挡下次伤害","血契和疲劳除外"])
 	if temporary:
 		good.append(["临时护甲","先挡 %d 点伤害"%temporary,next+"时清空"])
-	if armor>temporary:
-		good.append(["护甲","抵挡 %d 点伤害"%(armor-temporary),""])
+	var seal=mini(u.get("seal_armor",0),armor-temporary)
+	if armor>temporary+seal:
+		good.append(["护甲","抵挡 %d 点伤害"%(armor-temporary-seal),""])
+	if seal>0:good.append(["守印","护甲 %d"%seal,"抵挡伤害后消耗",1])
+	if u.get("spark_turn",-1)==g.turn:
+		good.append(["借势","本次行动已返还 %d 能量"%u.spark_gain,"",2])
+	if u.get("spirit",false):bad.append(["临时灵兽",until(g,u.birth+2)+"消散","不可续命"])
 	if u.bonus:
 		good.append(["狂怒战吼","普攻 +%d"%u.bonus,"持续到"+next])
 	if u.boost:
@@ -246,6 +255,10 @@ static func draw(h,sections,origin):
 			while size>15 and h.bold.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x>width:
 				size-=1
 			var baseline = y+section.stride*.5+6.
-			h.txt(row[0],x+19,baseline,19,hue)
-			h.txt(text,x+19+indent,baseline,size,h.CREAM,width)
+			var pad=0
+			if row.size()>3:
+				h.Enchant.rune(h,row[3],Vector2(x+32,baseline-7),13)
+				pad=32
+			h.txt(row[0],x+19+pad,baseline,19,hue)
+			h.txt(text,x+19+indent+pad,baseline,size,h.CREAM,width-pad)
 			y+=section.stride

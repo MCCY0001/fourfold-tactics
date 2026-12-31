@@ -3,6 +3,7 @@ extends RefCounted
 signal first_action(unit)
 signal unit_destroyed(unit)
 signal turn_ending(player)
+signal festival_triggered(id)
 
 const DB = preload("res://data/cards.gd")
 const H = preload("res://data/heroes.gd")
@@ -181,6 +182,11 @@ func reset(deck_a, deck_b, number, layout = 0, scene = 0, custom = [], fast = fa
 			var tmp = pile[h]
 			pile[h] = pile[j]
 			pile[j] = tmp
+		var locked=0
+		if s==0 and not cup.is_empty():
+			var prepared=cup.get("prepared",-1)
+			pile=Festival.F.Enchant.arrange(pile,prepared)
+			locked=pile.filter(func(c):return c.mod==17 or c.id==prepared).size()
 		var p = {"deck": deck, "hand": [], "pile": pile, "energy": 1, "cap": 1, "round": 0, "fatigue": 0}
 		if not cup.is_empty():
 			p.stock = pile
@@ -195,7 +201,7 @@ func reset(deck_a, deck_b, number, layout = 0, scene = 0, custom = [], fast = fa
 		heroes[s].ready = 1
 		for j in mini(pile.size(),3 + int(s != first_side)):
 			draw_card(s)
-		if p.hand.all(func(k): return not opening_play(k)):
+		if locked<p.hand.size() and p.hand.all(func(k): return not opening_play(k)):
 			for j in pile.size():
 				if opening_play(pile[j]):
 					if p.has("stock"):
@@ -248,10 +254,17 @@ func redraw(player, slots):
 		if player.has("stock"): player.stock.insert(at,tags.pop_front())
 
 
+func hand_cost(s,i):
+	var p=players[s]
+	var k=p.hand[i]
+	if not p.has("tags") or k==DB.CRYSTAL:return C[k].c
+	return Festival.F.Enchant.cost(k,p.tags[i])
+
+
 func opening_discards(s):
 	var out = []
 	for i in players[s].hand.size():
-		if C[players[s].hand[i]].c > 2 + int(first_side != s):
+		if hand_cost(s,i) > 2 + int(first_side != s):
 			out.append(i)
 	return out.slice(0,players[s].pile.size())
 
@@ -411,9 +424,12 @@ func finish_turn():
 	end_effects()
 	retain_phantoms()
 	for u in units.values():
-		if due(u):
+		if due(u) or (u.get("spirit",false) and u.s==side and turn>=u.birth+2):
 			hit(u.z, u.hp, true, "消散")
 	if not festival.is_empty() and winner<0:
+		if side==0:
+			Festival.Relics.charge(festival,"wake",players[0].energy)
+			Festival.Prayers.pulse(self,"end")
 		if players[side].energy>=2 and Festival.fire(self,side,"watch"): heroes[side].armor += 2
 		if players[side].energy>=2 and Festival.fire(self,side,"wake"): festival.wake=true
 		if side==0 and festival.limit>0 and players[side].round>=festival.limit:
@@ -446,7 +462,8 @@ func start_turn(s, staged = false):
 	for u in units.values():
 		if u.s == s:
 			u.ap = maxi(0, action_cap(u) - u.slow)
-			u.slow = 0
+			u.slow = u.get("next_slow",0)
+			u.erase("next_slow")
 			u.used = 0
 			u.spent = 0
 			u.bonus = 0
@@ -584,7 +601,7 @@ func weapon(u):
 
 
 func power(u, v):
-	var atk = weapon(u).atk + u.bonus + extra_attack(u, v)
+	var atk = weapon(u).atk + u.bonus + extra_attack(u, v)+int(u.get("enchant",0)==8)
 	if u.w == 36 and u.hp * 2 <= maxhp(u):
 		atk += 3
 	if u.w == 37 and v.k in DB.BUILDINGS:
@@ -621,7 +638,7 @@ func drum_ready(u):
 
 func maxhp(u):
 	if u.k==12 and not festival.is_empty(): return festival.cap[u.s]
-	return 2 if u.phantom else (health_cap if u.k == 12 else C[u.k].hp)
+	return 2 if u.phantom or u.get("spirit",false) else (health_cap if u.k == 12 else C[u.k].hp+u.get("extra_hp",0))
 
 
 func heal(u, n, provider_id = -1):
@@ -634,6 +651,9 @@ func heal(u, n, provider_id = -1):
 	u.hp += amount
 	if report: report.healing(self,u,amount,provider_id)
 	if not festival.is_empty() and u.s==side:
+		if u.s==0:
+			if u.k in DB.BUILDINGS or u.k in MACHINES:Festival.Relics.charge(festival,"gear",1)
+			Festival.Prayers.pulse(self,"heal",u)
 		if Festival.fire(self,u.s,"lion"): u.shield = true
 		if (u.k in DB.BUILDINGS or u.k in MACHINES) and Festival.fire(self,u.s,"heat"):u.armor+=2
 	if u.k not in DB.BUILDINGS and not u.blessed and neighbors(u, 44):
@@ -728,13 +748,13 @@ func damage_preview(u, z):
 	return hits
 
 
-func bomb_preview(k, z):
-	var dmg = {z: C[k].atk}
+func bomb_preview(k, z, bonus=0):
+	var dmg = {z: C[k].atk+bonus}
 	if k in [15,101] and not (units[z].k == 12 and damage_after_defence(units[z], dmg[z]) >= units[z].hp):
 		for n in adj(z):
 			if n in units and units[n].s != side:
-				dmg[n] = 1
-				if units[n].k == 12 and damage_after_defence(units[n], 1) >= units[n].hp:
+				dmg[n] = 1+bonus
+				if units[n].k == 12 and damage_after_defence(units[n], dmg[n]) >= units[n].hp:
 					break
 	return dmg
 
@@ -761,7 +781,7 @@ func damage_after_defence(v, dmg, spend = false):
 		if report:
 			report.block(self,v,temporary,-1,"临时甲")
 			report.block(self,v,lasting,-1,"护甲")
-		v.armor -= lasting
+		Festival.spend_armor(v,lasting)
 	dmg -= temporary + lasting
 	if dmg <= 0:
 		return 0
@@ -788,7 +808,7 @@ func damage_after_defence(v, dmg, spend = false):
 				if report: report.block(self,v,mini(dmg,3),lamp.k)
 				if not festival.is_empty() and v.s==0 and "soul" in festival.signs:
 					festival.soul=true
-					Festival.note(self,0,"引渡者之灯")
+					Festival.note(self,0,"引渡者之灯","soul")
 			dmg -= 3
 	if dmg > 0 and terrain == Realm.FLAG and v.k not in DB.BUILDINGS and v.z in realm.cells and v.id not in realm.used:
 		if spend:
@@ -835,6 +855,9 @@ func hit(z, dmg, pure = false, source = "", source_card = -1):
 			"dead": v.hp <= 0
 		}
 	)
+	if not festival.is_empty() and v.s==0 and source=="血契" and v.k==12:
+		Festival.Relics.charge(festival,"coal",mini(before,dmg))
+		Festival.Prayers.pulse(self,"blood")
 	if source_card >= 0:
 		events.back().source_card = source_card
 	if v.hp <= 0:
@@ -847,7 +870,11 @@ func hit(z, dmg, pure = false, source = "", source_card = -1):
 		if source != "消散":
 			unit_destroyed.emit(v)
 			on_destroyed(v)
-		if v.k in DB.ARMY and not v.phantom:
+			if not festival.is_empty():Festival.F.Enchant.on_death(self,v)
+		if v.k in DB.ARMY and not v.phantom and not v.get("spirit",false):
+			if not festival.is_empty() and v.s==0:
+				festival.fallen=v.k
+				Festival.Prayers.pulse(self,"loss",v)
 			fallen[v.s] = turn
 			var collector = nearest(z, v.s, 2, "soul")
 			if collector:
@@ -981,18 +1008,22 @@ func finish_magic():
 		return
 	if cast.t == "skill":
 		resolve_skill(cast.z)
+		if side==0 and not festival.is_empty():Festival.Prayers.pulse(self,"skill")
 	else:
-		resolve_spell(cast.k, cast.z, cast.plus, cast.choice)
+		resolve_spell(cast.k, cast.z, cast.plus, cast.choice,cast.get("seal",0))
 	if objective != null:
 		objective.observe(self)
 	if research != null: research.resolved(self)
 
 
-func resolve_spell(k, z, plus, choice):
+func resolve_spell(k, z, plus, choice,seal=0):
 	if k >= 89:
 		expansion_spell(k, z, choice)
 	elif k >= 41:
 		class_magic(k, z, plus, choice)
+		if seal==14 and z in units:
+			if k==53:units[z].mark+=2
+			if k in [85,88]:units[z].curse+=2
 	elif k == 21:
 		heal(units[z], 5)
 	elif k == 22:
@@ -1003,9 +1034,10 @@ func resolve_spell(k, z, plus, choice):
 		u.spent -= extra
 		u.ap += extra
 	elif k in [15, 16, 24]:
-		var damage_map = bomb_preview(k, z)
+		var damage_map = bomb_preview(k, z,int(seal==13))
 		if k == 16:
 			units[z].slow = 2
+			if seal==14:units[z].next_slow=2
 		for n in damage_map:
 			hit(n, damage_map[n])
 	else:
@@ -1019,6 +1051,9 @@ func act(t, a = -1, z = -1, plus = false, choice = -1, staged = false):
 		report.command += 1
 	if research != null and pending_magic.is_empty(): research.begin(self,t,a,z,plus,choice)
 	var ok = resolve_action(t, a, z, plus, choice, staged)
+	if ok and not festival.is_empty() and side==0:
+		if t in ["skill","relic"] and pending_magic.is_empty():Festival.Prayers.pulse(self,t)
+		if t=="travel":Festival.Prayers.pulse(self,"warp")
 	if not ok and report: report.command -= 1
 	if ok and objective != null:
 		objective.observe(self)
@@ -1033,6 +1068,14 @@ func resolve_action(t, a, z, plus, choice, staged):
 	events = []
 	protection.clear()
 	active_structures.clear()
+	if t=="potion":
+		if side!=0 or festival.get("potions",0)<=0 or not steps.is_empty() or heroes[0].hp>=maxhp(heroes[0]):return false
+		if not heal(heroes[0],4):return false
+		festival.potions-=1
+		last="饮用 · 治疗药剂"
+		Festival.note(self,0,last,"flask")
+		return true
+	if t=="relic":return Festival.Relics.activate(self,a,z,choice)
 	if t == "travel":
 		return a in units and realm.travel(self,units[a],z)
 	if t == "step":
@@ -1042,7 +1085,11 @@ func resolve_action(t, a, z, plus, choice, staged):
 			return false
 		var w = units[a]
 		steps.clear()
+		var origin=w.z
 		move_to(w, w.shadow, [w.shadow], false, true)
+		if side==0 and not festival.is_empty():
+			Festival.Prayers.pulse(self,"return",w)
+			if origin in realm.cells:Festival.Prayers.pulse(self,"warp",w)
 		w.shade_end = -1
 		if report: report.returned(self,w)
 		w.returning = 0
@@ -1083,7 +1130,7 @@ func resolve_action(t, a, z, plus, choice, staged):
 			events.append({"t": "crystal", "k": k, "z": z})
 			last = C[k].n
 			return true
-		if k not in DB.LIST or C[k].c > p.energy or z not in targets(k, side):
+		if k not in DB.LIST or hand_cost(side,a) > p.energy or z not in targets(k, side):
 			return false
 		if (k >= 89 or k == 47) and not choices_valid(k,z,choice):
 			return false
@@ -1096,12 +1143,15 @@ func resolve_action(t, a, z, plus, choice, staged):
 			hit(heroes[side].z, life, true, "血契")
 			paid = true
 		steps.clear()
+		var paid_cost=hand_cost(side,a)
 		p.hand.remove_at(a)
-		p.energy -= C[k].c
+		p.energy -= paid_cost
 		if report:
 			report.origin = k
-			report.use_card(self,k,C[k].c)
+			report.use_card(self,k,paid_cost)
 		var card = p.tags.pop_at(a) if p.has("tags") else {}
+		var seal=card.get("mod",0)
+		if side==0 and "burden" in festival.get("curses",[]) and not festival.has("burden"):seal=0
 		if not card.is_empty() and k not in DB.ARMY:
 			Festival.deployed(self,side,card,z,plus)
 		if k in DB.SPELLS:
@@ -1111,15 +1161,18 @@ func resolve_action(t, a, z, plus, choice, staged):
 			last = C[k].n + " · " + ("施放" if k >= 15 else "布设")
 			if staged and k not in [13, 14, 22, 71, 75]:
 				pending_magic = {"t": "card", "k": k, "z": z, "plus": plus, "choice": choice}
+				if seal:pending_magic.seal=seal
 			else:
-				resolve_spell(k, z, plus, choice)
+				resolve_spell(k, z, plus, choice,seal)
 			return true
 		if k in DB.WEAPONS:
 			heroes[side].w = k
-			heroes[side].dur = C[k].dur
+			heroes[side].dur = C[k].dur+int(seal==16)
+			if not festival.is_empty():heroes[side].tempered=seal==16
 			heroes[side].blood_bolt = turn if k == 122 and plus else -1
 		else:
 			after_spawn(spawn(k, side, z), plus, choice)
+			if seal==15:Festival.F.Enchant.deploy(self,units.get(z),card)
 			if k==121 and plus: heroes[side].armor += 2
 			if not card.is_empty() and k in DB.ARMY: Festival.deployed(self,side,card,z,plus)
 		events.append({"t": "card", "z": z, "k": k})
@@ -1145,6 +1198,7 @@ func resolve_action(t, a, z, plus, choice, staged):
 		u.spent += route.size()
 		steps.clear()
 		move_to(u,route.back(),route)
+		if side==0 and not festival.is_empty():Festival.Prayers.pulse(self,"walk",u)
 		if u.hp>0 and u.z in realm.cells and Festival.fire(self,side,"trail"): u.ap += 1
 		last = C[u.k].n + " · 移动 " + str(route.size()) + " 格"
 		return true
@@ -1357,6 +1411,7 @@ func push(u, origin):
 	move_to(u, z, [z], true)
 	if report and u.z==z and z in ice and ice[z].s==side and u.s!=side:
 		report.award(self,19,side,-1,u.id)
+	if not festival.is_empty() and side==0 and u.s!=side:Festival.Prayers.pulse(self,"push",u)
 	if u.hp>0 and u.s!=side and z in ice and ice[z].s==side and Festival.fire(self,side,"frost"):
 		u.slow=maxi(2,u.slow)
 	if u.hp <= 0 or winner >= 0 or z not in ice or ice[z].s == u.s:
@@ -1798,6 +1853,10 @@ func fight(u, v, plus, choice = -1):
 	if winner >= 0:
 		return
 	var actual = hp - maxi(0,v.hp)
+	if actual>0 and u.hp>0 and u.get("enchant",0)==11 and u.get("sip",-1)!=turn:
+		u.sip=turn
+		heal(u,1)
+		Festival.note(self,u.s,"血饮")
 	if u.w == 18:
 		heal(u, 2)
 	if u.w == 38:
@@ -1905,6 +1964,9 @@ func choose(depth = 0):
 		return rank_actions()
 	if drafting or winner >= 0 or pending_fatigue or not pending_magic.is_empty():
 		return ["end", -1, -1]
+	if side==0 and not festival.is_empty():
+		var action=Festival.Relics.plan(self)
+		if not action.is_empty():return action
 	return Policy.new().decide(self, depth)
 
 
@@ -2023,15 +2085,15 @@ func rank_actions(ai = null):
 		var probe = preview_copy(ai != null)
 		probe.act("card", slot, me.z)
 		var option = probe.rank_actions() if not ai else probe.choose(int(ai.deep))
-		var after = probe.players[side].hand
-		if (option[0] == "card" and C[after[option[1]]].c > p.energy) or (option[0] == "skill" and H.COST > p.energy):
+		if (option[0] == "card" and probe.hand_cost(side,option[1]) > p.energy) or (option[0] == "skill" and H.COST > p.energy):
 			return ["card", slot, me.z]
 	var seen = []
 	for i in p.hand.size():
 		var k = p.hand[i]
-		if (not DB.allowed(k, me.race) and (festival.is_empty() or k not in DB.LIST)) or k in seen or C[k].c > p.energy:
+		var key=[k,p.tags[i].get("mod",0),hand_cost(side,i)] if p.has("tags") else k
+		if (not DB.allowed(k, me.race) and (festival.is_empty() or k not in DB.LIST)) or key in seen or hand_cost(side,i) > p.energy:
 			continue
-		seen.append(k)
+		seen.append(key)
 		if (
 			k in DB.WEAPONS
 			and (k != 17 or me.z % 9 == enemy.z % 9 or int(me.z / 9) == int(enemy.z / 9))
@@ -2711,7 +2773,7 @@ func valid_attack_choice(u,choice):
 func pay_armor(u,amount):
 	var temporary = mini(amount,u.plate)
 	u.plate -= temporary
-	u.armor -= amount-temporary
+	Festival.spend_armor(u,amount-temporary)
 	return temporary
 
 

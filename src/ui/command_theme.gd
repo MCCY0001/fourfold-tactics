@@ -60,13 +60,56 @@ static func edge(h, r, color, size = 19., thick = 2.):
 			]), color, thick, true)
 
 
-static func field(h, r, selected, hot, pressed = false):
-	var color = CHOSEN if selected else (HOVER if hot else INSET)
-	var rim = TEAL if selected else (GOLD if hot else LINE)
-	Metal.cut(h, r, 10., rim)
-	Metal.cut(h, r.grow(-2. if selected or hot else -1.), 9., color.darkened(.20) if pressed else color)
-	if selected:
-		h.draw_line(r.position + Vector2(3,12), Vector2(r.position.x+3,r.end.y-12), TEAL, 4.)
+# A stepped brass casting with an inset enamel face. Coordinates are in
+# canvas pixels so the highlight stays thin on both signs and buttons.
+static func plaque(h,rect,hot=false,pressed=false,tint=TEAL,muted=false):
+	var r=rect
+	var rim=Color("96785a") if muted else (tint if hot else Color("e4a24e"))
+	var bright=Color("b5a28a") if muted else (tint.lightened(.53) if hot else Color("fff1b2"))
+	var dark=Color("34242c") if muted else (tint.darkened(.69) if hot else Color("754124"))
+	var bevel=minf(r.size.y*.24,14.)
+	Metal.cut(h,Rect2(r.position+Vector2(0,5),r.size),bevel+1,Color("100c1bca"))
+	if pressed:r.position.y+=3
+	Metal.cut(h,r.grow(1.),bevel+1,Color("20141c"))
+	Metal.cut(h,r,bevel,dark)
+	Metal.cut(h,Rect2(r.position,r.size-Vector2(0,3)),bevel,rim)
+	Metal.cut(h,r.grow(-2.),bevel-2,Color("432a23"))
+	Metal.cut(h,r.grow(-3.),bevel-3,Color("0b1324"))
+	var face=r.grow(-5.)
+	var fill=Color("1d2430") if muted else (Color("153d4d") if hot else Color("102136"))
+	if pressed:fill=fill.darkened(.26)
+	Metal.cut(h,face,bevel-4,fill)
+	var a=face.position
+	var b=face.end
+	var top=Color("345474") if not hot else tint.darkened(.58)
+	if muted or pressed:top=fill
+	var span=bevel-4
+	var mid=face.get_center().y
+	h.draw_polygon(PackedVector2Array([a+Vector2(0,span),a+Vector2(span,0),Vector2(b.x-span,a.y),Vector2(b.x,a.y+span),Vector2(b.x,mid),Vector2(a.x,mid)]),PackedColorArray([top,top,top,top,fill,fill]))
+	h.draw_line(a+Vector2(span,1),Vector2(b.x-span,a.y+1),Color(bright,.34),1.)
+	h.draw_line(Vector2(a.x+span,b.y-1),b-Vector2(span,1),Color("06111c"),2.)
+	for side in [-1,1]:
+		var pos=Vector2(r.get_center().x+r.size.x*.5*side,r.position.y)
+		var along=Vector2(-side,0)
+		var down=Vector2.DOWN
+		var ledge=pos+along*bevel
+		h.draw_line(ledge,ledge+along*r.size.x*.29,bright,1.5)
+		h.draw_line(ledge,pos+down*bevel,bright,2.)
+		h.draw_line(pos+down*bevel,pos+down*(r.size.y-bevel),rim,1.5)
+		var rivet=pos+along*8+down*(r.size.y*.5)
+		h.jewel(rivet,4.,dark)
+		h.jewel(rivet-Vector2(0,1),2.6,bright)
+		if r.size.y>50.:
+			var p=pos+down*r.size.y
+			h.draw_polyline(PackedVector2Array([p-down*(bevel+7)+along*4,p-down*bevel+along*4,p-down*4+along*bevel,p-down*4+along*(bevel+11)]),rim,2.)
+	if hot:
+		var phase=.5 if h.m.profile.reduced_motion else .5+.44*sin(h.m.tick*2.1)
+		var x=r.position.x+bevel+(r.size.x-2*bevel)*phase
+		h.jewel(Vector2(x,r.position.y),4,bright)
+
+
+static func field(h,r,selected,hot,pressed=false):
+	plaque(h,r,selected or hot,pressed,TEAL if selected else GOLD)
 
 
 static func panel(h, r, tint = BRASS):
@@ -92,7 +135,12 @@ static func primary(h, r, text, hot = false, pressed = false, size = 29, arrow =
 	h.draw_line(a, Vector2(top.end.x - 16, a.y), Color("fff1c0"), 2.)
 	var p = top.get_center()
 	var ink = Color("302015")
-	var gap = 38 if arrow else 12
+	if not arrow and r.size.x>=104:
+		for side in [-1,1]:
+			var stud=p+Vector2(side*(r.size.x*.5-14),0)
+			Metal.stud(h,stud,3.6,BRASS)
+			h.draw_line(stud+Vector2(-side*7,-3),stud+Vector2(-side*7,3),Color("ba7836"),1.6)
+	var gap = 38 if arrow else (19 if r.size.x>=104 else 10)
 	label(h,text,top.position.x+gap,p.y+size*.34-1,top.size.x-2*gap,size,ink,true,true)
 	if arrow:
 		var point = Vector2(top.end.x-43, p.y-1)
@@ -120,7 +168,7 @@ static func button(h, id, r, text, role = Role.NORMAL, selected = false, enabled
 		Metal.cut(h,r.grow(-1.5),9.,Color("753534") if hot else Color("45282c"))
 		ink = Color("ffe1d3")
 	elif not enabled:
-		Metal.cut(h,r,10.,Color("162334"))
+		plaque(h,r,false,false,TEAL,true)
 	else:
 		field(h,r,selected,hot,pressed)
 		if role == Role.TOGGLE:

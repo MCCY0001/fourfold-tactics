@@ -113,7 +113,7 @@ func resources(h, u):
 	var cost = 0
 	if m.g.side == 0 and m.wait <= 0:
 		var i = m.chosen if m.handheld or m.chosen >= 0 else h.card_at(h.mouse)
-		cost = h.C[p.hand[i]].c if i >= 0 else (h.H.COST if m.casting == "skill" else 0)
+		cost = m.g.hand_cost(0,i) if i >= 0 else (h.H.COST if m.casting == "skill" else 0)
 		if cost > p.energy:
 			cost = 0
 	var ratio = ResourceArt.SCALE
@@ -318,8 +318,9 @@ func draw_deal(h):
 				card_back(h, h.BLUE)
 			else:
 				var k = hand[i]
-				var fade = 1. if h.C[k].c <= m.g.players[0].energy else lerpf(1., .51, f)
+				var fade = 1. if m.g.hand_cost(0,i) <= m.g.players[0].energy else lerpf(1., .51, f)
 				h.full_card(k, Rect2(-r.size * .5, r.size), true, fade, true, null, true)
+				h.Enchant.in_hand(h,Rect2(-r.size*.5,r.size),i)
 		h.transform_card()
 
 

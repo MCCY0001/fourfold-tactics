@@ -87,17 +87,18 @@ func run():
 	change("take",1)
 	change("branch","event")
 	change("event",1)
-	change("train",0,2)
+	var stamp=R.F.Enchant.offers(m.profile.saga.run,m.profile.saga.run.cards[0])[0]
+	change("train",0,stamp)
 	change("swap",0,10)
 	change("remove",1)
 	r=reopen()
-	check(r.cards[0].bench and r.cards[0].mod==2 and r.curses==["weight"],"stock and instances")
+	check(r.cards[0].bench and r.cards[0].mod==stamp and r.curses==["weight"],"stock and instances")
 	var rev=m.profile.saga.rev
 	check(not m.journey.save_change(m,rev,"buy",0),"no resale")
 	m.profile.blocked=true
 	check(not m.journey.save_change(m,rev,"clean",0) and m.profile.saga.run.curses==["weight"],"atomic rollback")
 	m.profile.blocked=false
-	change("clean")
+	check(not m.journey.save_change(m,rev,"clean",0),"cannot buy extra activity")
 	change("fight")
 	m.begin_run()
 	m.g.winner=0
@@ -134,10 +135,12 @@ func run():
 		change("chest")
 		change("take")
 		if j==1: change("take")
+		if m.profile.saga.run.grant:change("pass_grant")
+		if j==0:change("branch","camp")
 	change("branch","market")
 	change("buy",0)
 	r=reopen()
-	check(r.market[0]==null and r.coins==6 and not m.journey.save_change(m,m.profile.saga.rev,"buy",0),"sold out")
+	check(r.market[0]==null and r.coins==4 and not m.journey.save_change(m,m.profile.saga.rev,"buy",0),"sold out")
 	m.free()
 	DirAccess.remove_absolute(file)
 	print("PASS ",total," festival persistence checks, staged spells ",spells)

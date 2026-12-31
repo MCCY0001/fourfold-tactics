@@ -59,6 +59,7 @@ func read_chronicle(cfg):
 	var record = cfg.get_value("chronicle","festival",{})
 	festival = record if preload("res://src/app/journey.gd").valid_tour(record) else {}
 	var book = cfg.get_value("chronicle","pilgrimage",Run.fresh())
+	Run.upgrade(book)
 	if Run.valid(book) and Path.valid(book) and (festival.is_empty() or book.run.is_empty()):
 		Path.migrate(book,self)
 		if not Path.valid(book):

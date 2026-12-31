@@ -62,11 +62,15 @@ func simulate(race,lane,length,number):
 		check(R.change(p,"chest"),"open once")
 		check(R.change(p,"take",lane%2),"loot")
 		if r.phase=="boon":check(R.change(p,"take",1 if lane==0 else 0),"bonus")
+		if r.grant=="train":
+			var i=r.cards.size()-1
+			check(R.change(p,"train",i,F.Enchant.offers(r,r.cards[i])[0]),"gift")
 		check(R.change(p,"branch","camp"),"rest")
 		if r.hp<23:R.change(p,"heal")
-		else:R.change(p,"armor")
-		R.change(p,"train",r.cards.size()-2,2)
-		if r.hp<21:R.change(p,"heal")
+		elif lane==1:R.change(p,"prepare",0)
+		else:
+			var i=r.cards.size()-2
+			R.change(p,"train",i,F.Enchant.offers(r,r.cards[i])[0])
 	print("RESULT ",[race,lane,length,number,r.result,r.stage,rounds,fatigue,r.cards.size(),r.signs])
 	return r
 

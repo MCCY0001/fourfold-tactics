@@ -3,7 +3,14 @@ extends RefCounted
 ## staggered. These sprites never own input or a reward.
 const ART=preload("res://assets/festival/gilt_art.png")
 const FX=preload("res://src/ui/festival_gilt.gdshader")
-const IDS=["wall","heat","hunt","blood","drum","mirror","frost","soul","torch","watch","trail","oath"]
+const MORE=preload("res://assets/festival/prayers.png")
+const BaseIDs=["wall","heat","hunt","blood","drum","mirror","frost","soul","torch","watch","trail","oath"]
+const Prayers=preload("res://src/core/festival_prayers.gd")
+const CAMP=preload("res://assets/festival/actions_art.png")
+static var IDS=BaseIDs+Prayers.EXTRA.keys().filter(func(id):return id not in Prayers.CAMP)+Prayers.CAMP
+
+static func texture_for(i):
+	return CAMP if i>=68 else (ART if i<12 else MORE)
 const COLORS=["78b7fe","ff992f","3feb98","ff3352","ff7534","c093ff","55c8ff","bc6aff","ffb744","48d8e4","66f5cb","e84e66"]
 const X=[0,370,720,1084,1448]
 const Y=[3,359,716,1084]
@@ -15,16 +22,27 @@ func clear():
 	active=0
 
 static func region(i):
+	if i>=68:
+		var tile=[1,2,0,4][i-68]
+		var cell=CAMP.get_size()/Vector2(4,2)
+		return Rect2(Vector2(tile%4,tile/4)*cell+Vector2.ONE*3,cell-Vector2.ONE*6)
+	if i>=12:
+		var j=i-12
+		var y0=[0,187,357,528,695,850,1006,1173]
+		var row=j/8
+		var col=j%8
+		var x0=[0,195,359,527,695,864,1032,1196,1341] if row==0 else [0,170,335,505,674,837,1006,1170,1341]
+		return Rect2(x0[col],y0[row],x0[col+1]-x0[col],y0[row+1]-y0[row])
 	var x=i%4
 	var y=i/4
 	return Rect2(X[x],Y[y],X[x+1]-X[x],Y[y+1]-Y[y])
 
 static func color(i):
-	return Color(COLORS[i])
+	return Color(COLORS[i%COLORS.size()])
 
-static func still(h,item,p,w):
+static func still(h,item,p,w,tint=Color.WHITE):
 	var id=IDS.find(item)
-	h.draw_texture_rect_region(ART,Rect2(p-Vector2.ONE*w*.5,Vector2.ONE*w),region(id))
+	h.draw_texture_rect_region(texture_for(id),Rect2(p-Vector2.ONE*w*.5,Vector2.ONE*w),region(id),tint)
 
 func draw(h,item,p,w,focus,arrival):
 	var id=IDS.find(item)
@@ -58,11 +76,12 @@ func draw(h,item,p,w,focus,arrival):
 	var sprite=sprites[active]
 	active+=1
 	sprite.visible=true
+	sprite.texture=texture_for(id)
 	sprite.position=p
-	sprite.scale=Vector2.ONE*size*1.58/ART.get_size()
+	sprite.scale=Vector2.ONE*size*1.58/sprite.texture.get_size()
 	var box=region(id)
-	var uv=box.position/ART.get_size()
-	var dims=box.size/ART.get_size()
+	var uv=box.position/sprite.texture.get_size()
+	var dims=box.size/sprite.texture.get_size()
 	var mat=sprite.material
 	mat.set_shader_parameter("frame_uv",Vector4(uv.x,uv.y,dims.x,dims.y))
 	mat.set_shader_parameter("light_color",tint)

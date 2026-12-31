@@ -73,6 +73,13 @@ static func valid(book):
 				if not c is Dictionary or c.get("k") not in D.LIST or c.get("mod") not in range(F.BRANCH.size()): return false
 			for sign_id in v.signs:
 				if sign_id not in F.SIGNS: return false
+			var slots=v.get("slots",[])
+			var relics=v.get("relics",[])
+			if not slots is Array or not relics is Array or slots.size()>3:return false
+			for id in relics:
+				if id not in F.RELICS or relics.count(id)!=1:return false
+			for id in slots:
+				if id not in relics or slots.count(id)!=1:return false
 	return true
 
 static func level(book,race):
@@ -218,6 +225,8 @@ static func crown(h,r,modern):
 	if modern:
 		v.cards=r.cards.filter(func(c):return not c.get("bench",false)).duplicate(true)
 		v.signs=r.signs.duplicate()
+		v.slots=r.get("slots",[]).duplicate()
+		v.relics=r.get("relics",[]).duplicate()
 		v.length=r.length
 		v.diff=r.diff
 		v.lane=r.lane
@@ -319,7 +328,7 @@ static func identity(m,modern):
 		data.key="%s/%d/%d"%["run" if modern else "classic",p.year,r.fights.size() if modern else r.round]
 		data.cards=r.cards.duplicate(true)
 		if modern:
-			for k in ["signs","length","diff","lane"]: data[k]=r[k]
+			for k in ["signs","length","diff","lane","relics","slots"]: data[k]=r.get(k,[])
 	elif m.strategy in [C.DUEL,C.FLAGS]:
 		data.style=linked(p,race,m.deck)
 		data.cards=p.get_deck(m.deck).counts.duplicate()

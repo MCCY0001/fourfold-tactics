@@ -13,6 +13,7 @@ var phase = LOTS
 var elapsed = 0.
 var marked = []
 var original = []
+var impressions=[]
 var sounded = -1
 
 
@@ -23,6 +24,7 @@ func begin(m):
 	elapsed = 0.
 	marked.clear()
 	original = m.g.players[0].hand.duplicate()
+	impressions=m.g.players[0].get("tags",[]).duplicate()
 	sounded = -1
 	m.clear_focus()
 	m.hud.buttons.clear()
@@ -222,6 +224,7 @@ func draw(h):
 	for i in original.size():
 		var p = center(i)
 		var k = original[i]
+		var tag=impressions[i] if i<impressions.size() else {}
 		var swap = i in marked
 		var size = Vector2.ONE
 		var spin = 0.
@@ -244,6 +247,7 @@ func draw(h):
 					p.y -= sin(PI*flip)*38.
 				if flip >= .5:
 					k = h.g.players[0].hand[i]
+					if i<impressions.size():tag=h.g.players[0].tags[i]
 			var t = smoothstep(hold_time()+.09*i,hold_time()+.09*i+.66,elapsed)
 			var dest = h.card_rect(i)
 			if h.m.profile.reduced_motion:
@@ -253,6 +257,7 @@ func draw(h):
 			spin = sin(PI*t)*.12
 		h.transform_card(p,spin,size)
 		h.full_card(k, Rect2(-CARD*.5,CARD),true,1.,true)
+		h.Enchant.face_tag(h,Rect2(-CARD*.5,CARD),tag)
 		h.transform_card()
 		if not leaving and swap:
 			var r = Rect2(p - CARD*.5,CARD)
@@ -267,9 +272,10 @@ func draw(h):
 			var label=h.D.type_line(k)
 			if not h.g.festival.is_empty():
 				var item=h.g.players[0].tags[i]
-				if item.get("mod",0)>0:label=h.g.Festival.F.title(item)
+				if item.get("mod",0)>=3:label=h.g.Festival.F.title(item)
 			h.mid(label,face.position.x,582,CARD.x,19,h.GOLD)
 			var text = h.D.mechanic(k)
+			if tag.get("mod",0)>0:text=h.g.Festival.F.extra(tag)+"。"+text
 			var caption = h.rules.caption_rect(text,face,58.,125.,19)
 			h.rules.draw(h,text,caption,19,false,true)
 	var hovered = card_at(h.mouse) if h.inspecting_slot() else -1

@@ -2,13 +2,14 @@ extends RefCounted
 ## Each change is applied to a private copy. Only a verified save publishes it.
 const F = preload("res://data/festival.gd")
 const DB = F.DB
+const Items=F.Items
+const Prayers=F.Prayers
 const Rules = preload("res://src/core/festival_rules.gd")
 const G = preload("res://src/core/battle.gd")
 const S = preload("res://data/festival_schedule.gd")
 const Path = preload("res://src/app/hero_path.gd")
 const LENGTHS = [3,5,8]
-const PRICE = [2,4,6,3,5,4]
-const COST = {"heal":3,"clean":3,"armor":2,"train":4,"forge":3,"study":4}
+const Camp=preload("res://src/app/festival_camp.gd")
 const PHASES = ["gift","road","battle","reward","boon","camp","report"]
 const LANES = ["延续","转型","补强"]
 const REGIONS = ["林中哨所","冰巢巡礼","火口盟书","渡口魂舟","王都演武","铸城旧轨","峡谷战阵","月镜双门"]
@@ -25,6 +26,31 @@ static func level(stats):
 static func active(r):
 	return r.cards.filter(func(c):return not c.bench)
 
+static func acquire(r,id):
+	if id not in F.RELICS or id in r.relics:return false
+	r.relics.append(id)
+	if r.slots.size()<3:r.slots.append(id)
+	return true
+
+static func upgrade(book):
+	if not book is Dictionary or book.get("version")!=1:return
+	var r=book.get("run")
+	if not r is Dictionary or r.is_empty() or not r.get("signs") is Array:return
+	if not r.get("cards") is Array or not r.get("stage") is int or not r.get("seed") is int or r.get("race") not in F.ROSTER:return
+	Camp.migrate(r)
+	if r.has("slots"):return
+	# Keep a previous battle's exact rules for one deterministic replay.
+	if r.get("phase")=="battle":r.legacy_signs=r.signs.duplicate()
+	r.slots=[]
+	r.relics=[]
+	for id in r.signs.duplicate():
+		if id in F.RELICS:
+			acquire(r,id)
+			r.signs.erase(id)
+	# A previously obtained march order remains a single playable card.
+	r.penalty="burden"
+	r.trophy="scroll"
+
 static func valid(book):
 	if not book is Dictionary or book.get("version")!=1 or not book.get("rev") is int or not book.get("run") is Dictionary: return false
 	if not book.get("heroes") is Dictionary or not book.get("history") is Array: return false
@@ -32,7 +58,12 @@ static func valid(book):
 	if r.is_empty(): return true
 	if r.get("phase") not in PHASES or r.get("race") not in F.HERO or r.get("length") not in LENGTHS: return false
 	if not Rules.valid(r.get("cards")) or r.cards.any(func(c):return not c.get("bench") is bool) or active(r).is_empty(): return false
-	for key in ["next","seed","year","stage","lane","diff","hp","cap","coins","armor","rest"]:
+	if not r.get("slots") is Array or not r.get("relics") is Array or r.slots.size()>3:return false
+	for id in r.slots:
+		if id not in r.relics or r.slots.count(id)!=1:return false
+	for id in r.relics:
+		if id not in F.RELICS or r.relics.count(id)!=1:return false
+	for key in ["next","seed","year","stage","lane","diff","hp","cap","coins","armor","prepared","potions"]:
 		if not r.get(key) is int: return false
 	for key in ["fights","signs","curses","route","journal","offers","market","initial","trail","visited","relics","follow"]:
 		if not r.get(key) is Array: return false
@@ -43,15 +74,19 @@ static func valid(book):
 	if r.phase=="battle" and not node_valid(r.get("matchup")):return false
 	if r.phase in ["camp","road","battle","reward","boon"]:
 		if r.choice>=r.route.size() or not r.route.all(node_valid) or not node_valid(r.get("side_trip")):return false
+	if r.get("activity") not in ["","legacy"]+Camp.ACTIONS or r.get("grant") not in [""]+Camp.GIFTS.values():return false
+	if r.potions<0 or (r.prepared!=-1 and not active(r).any(func(card):return card.id==r.prepared)):return false
 	if r.phase=="camp":
-		if r.market.size()!=PRICE.size() or not r.market.all(func(k):return k==null or k in DB.LIST or k in F.SIGNS):return false
+		if not r.get("cart") is Array or r.cart.size()!=4 or r.get("visitor") not in range(-1,8):return false
+		if not r.cart.all(func(k):return k==null or k in DB.LIST or k in Camp.GOODS):return false
+		if r.market.size()!=6 or not r.market.all(func(k):return k==null or k in DB.LIST or k in F.SIGNS):return false
 	if r.phase in ["gift","reward","boon"]:
 		if r.offers.size()!=3:return false
 		for item in r.offers:
 			if r.phase=="reward":
 				if not item is Array or item.is_empty() or not item.all(func(k):return k in DB.LIST):return false
 			elif item not in F.SIGNS and item not in ["edition","scroll","supply"]:return false
-	return r.lane in range(3) and r.diff in range(3) and r.coins>=0 and r.signs.all(func(t):return t in F.SIGNS) and r.curses.all(func(t):return t in F.CURSES)
+	return r.lane in range(3) and r.diff in range(3) and r.coins>=0 and r.signs.all(func(t):return t in F.BLESSINGS) and r.curses.all(func(t):return t in F.CURSES)
 
 static func node_valid(node):
 	return node is Dictionary and node.get("rival") in range(8) and node.get("realm") in range(8) and node.get("lane") in range(3) and node.get("seed") is int
@@ -72,10 +107,11 @@ static func open(book,race,lane,length,diff,year,number):
 	if not book.run.is_empty() or race not in F.HERO or length not in LENGTHS or diff not in range(3): return false
 	if lane not in range(3) or lane>Path.level(book,race): return false
 	var r = {"race":race,"lane":lane,"length":length,"diff":diff,"year":year,"seed":number,"stage":0,
-		"next":0,"hp":30,"cap":30,"armor":0,"coins":0,"rest":0,"fights":[],"phase":"gift",
+		"next":0,"hp":30,"cap":30,"armor":0,"coins":0,"fights":[],"phase":"gift",
 		"cards":[],"curses":[],"signs":[],"route":[],"journal":[],"initial":F.start(race,lane),
 		"offers":[F.HERO[race][0],"torch","watch"],"market":[],"trail":[],"trial":false,"tried":false,
-		"event":false,"choice":0,"follow":[],"branch":"","extra":0,"free":"","opened":false,"visited":[],"relics":[],"host":G.THEME_ART.find((year-16+5)%8),"foreign":(race+1+number%7)%8,"result":"","unlocked":""}
+		"event":false,"choice":0,"follow":[],"branch":"","opened":false,"visited":[],"relics":[],"slots":[],"penalty":"burden","trophy":"scroll","host":G.THEME_ART.find((year-16+5)%8),"foreign":(race+1+number%7)%8,"result":"","unlocked":""}
+	Camp.defaults(r)
 	for k in r.initial: give(r,k)
 	book.run = r
 	return true
@@ -114,7 +150,7 @@ static func tier(r):
 static func enemy_signs(rank):
 	var result = []
 	for i in [2,4,6,8,10,12,14]:
-		if rank>=i: result.append(["anchor","wall","trail","banner","watch","torch","oath"][i/2-1])
+		if rank>=i: result.append(["counterguard","wall","trail","vanguard","watch","torch","oath"][i/2-1])
 	return result
 
 static func config(r):
@@ -129,16 +165,18 @@ static func config(r):
 	var final=final_stage(r) and not r.trial
 	var tower=not r.trial and ((r.length==5 and r.stage==2) or (r.length==8 and r.stage==3))
 	if r.stage==r.length-2 and not r.trial:keys.append_array([5,8])
-	if tower and r.length==8 and "banner" not in signs: signs.append("banner")
+	if tower and r.length==8 and "vanguard" not in signs: signs.append("vanguard")
 	var enemy = []
 	for k in keys: enemy.append({"k":k,"id":enemy.size()+1,"mod":0})
-	return {"cards":active(r),"enemy":enemy,"signs":r.signs,"foe_signs":signs,"final":final,"tower":tower,
+	if r.has("legacy_signs"):
+		signs=signs.map(func(a):return {"counterguard":"anchor","vanguard":"banner"}.get(a,a))
+	return {"cards":active(r),"enemy":enemy,"prepared":r.prepared,"potions":r.potions,"boosted":r.boosted,"slots":[] if r.has("legacy_signs") else r.slots,"legacy":r.has("legacy_signs"),"signs":r.get("legacy_signs",r.signs),"foe_signs":signs,"final":final,"tower":tower,
 		"curses":r.curses+(["ban"] if r.trial else []),"limit":6 if r.trial else 0,
 		"hp":r.hp,"armor":r.armor,"cap":r.cap,"enemy_hp":mini(30,12+rank*2),"difficulty":rank}
 
 static func start_fight(r,which):
 	var trial = which==2
-	if r.phase not in ["road","camp"]: return false
+	if r.phase not in ["road","camp"] or r.grant!="" or (r.activity=="prepare" and r.prepared<0): return false
 	if trial:
 		if r.phase!="camp" or r.branch!="" or "trial" not in S.places(r) or r.tried:return false
 		r.branch="trial"
@@ -165,7 +203,7 @@ static func sample(r,rng,candidates,avoid):
 		if k in avoid: continue
 		var owned = r.cards.filter(func(c):return c.k==k).size()
 		var synergy=0
-		for tag in r.signs:
+		for tag in r.signs+r.slots:
 			if k in F.LINK.get(tag,[]): synergy+=4
 		var weight = maxi(1,9+synergy+mini(3,r.stage)-DB.CARDS[k].rank*2-2*owned)
 		for j in weight: pool.append(k)
@@ -178,7 +216,7 @@ static func offers(r):
 	var shift = F.path(r.race,(lane+rng.randi_range(1,2))%3)
 	var previous = r.get("seen",[])
 	var links=[]
-	for tag in r.signs: links.append_array(F.LINK.get(tag,[]).filter(func(k):return DB.allowed(k,r.race)))
+	for tag in r.signs+r.slots: links.append_array(F.LINK.get(tag,[]).filter(func(k):return DB.allowed(k,r.race)))
 	var carry = sample(r,rng,own.payoff+own.support+own.pics+links,previous)
 	var pivot = sample(r,rng,shift.opening+shift.pics,[carry])
 	var useful = [4,89,90,13,14] if active(r).filter(func(c):return DB.CARDS[c.k].c<=2).size()<4 else [15,16,22,24,5,23,100]
@@ -207,21 +245,57 @@ static func next_camp(r):
 		return
 	r.event = false
 	r.branch=""
-	r.free=""
-	r.extra = int(S.bonus(r) in ["pair","train"])
+	r.activity=""
+	r.grant="train" if S.bonus(r) in ["pair","train"] else ""
 	r.tried = false
-	r.rest = 1
+	r.stargaze=[]
 	routes(r)
 	var rng = rng_for(r,"market")
 	var road = F.path(r.race,rng.randi_range(0,2))
-	r.market = [pick(rng,road.opening),pick(rng,road.payoff),"banner",23,"trail",F.HERO[r.race][3]]
-	if "banner" in r.signs: r.market[2] = F.HERO[r.race][3]
-	if "trail" in r.signs:r.market[4]="watch" if "watch" not in r.signs else 16
-	if r.length==3:r.market[4]=null;r.market[5]=null
+	var extra=available(r,Items.SPECIAL[r.race]+Items.GENERAL+[Items.LOCAL[r.visited.back()]])
+	var treasure=pick(rng,extra) if extra else "supply"
+	extra.erase(treasure)
+	var blessing=pick(rng,available(r,Prayers.COMMON+Prayers.CAMP+Prayers.HERO[r.race]))
+	r.market=[pick(rng,road.opening),pick(rng,road.payoff),treasure,pick(rng,extra) if extra else 23,blessing,F.HERO[r.race][3]]
+	r.penalty=pick(rng,Items.PRICES.keys().filter(func(id):return id not in r.curses))
+	r.trophy=pick(rng,extra) if extra else "scroll"
+	var rare=DB.LIST.filter(func(k):return DB.allowed(k,r.race) and DB.CARDS[k].rank>=2)
+	r.market[0]=pick(rng,rare)
+	r.market[1]=pick(rng,F.path(r.foreign,r.lane).payoff)
 	r.forge = pick(rng,road.support+road.payoff)
+	Camp.stock(r)
+
+static func available(r,pool):
+	var result=[]
+	for id in pool:
+		if id not in r.relics and id not in r.signs and id not in result:result.append(id)
+	return result
+
+static func price(r,i):
+	return Camp.price(r,i)
 
 static func add_sign(r,id):
-	if id not in r.signs: r.signs.append(id)
+	if id in F.RELICS:acquire(r,id)
+	elif id in F.BLESSINGS and id not in r.signs:r.signs.append(id)
+
+static func bonuses(r,kind):
+	var rng=rng_for(r,"boon")
+	var region=r.fights.back().realm
+	var core=Items.SPECIAL[r.race][0]
+	var other=pick(rng,Items.SPECIAL[r.race].slice(1))
+	var local=Items.LOCAL[region]
+	var relic=pick(rng,Items.GENERAL)
+	var owned=pick(rng,Prayers.HERO[r.race])
+	var shared=pick(rng,Prayers.COMMON+Prayers.CAMP+["trail","torch","watch"])
+	var prayer=Prayers.REGION[region]
+	var pool=[owned,shared,prayer]+Prayers.HERO[r.race]+Prayers.COMMON
+	match kind:
+		"pair":pool=[core,"banner","anchor"]
+		"treasure":pool=[core,other,relic,local]+Items.SPECIAL[r.race]+Items.GENERAL
+		"advanced","legend":pool=[owned,local,shared,other,prayer]+pool
+		"fusion":pool=[Items.SPECIAL[r.foreign][0],other,local]+Items.SPECIAL[r.foreign]+Items.GENERAL
+		"trial":pool=["edition",local,other,core,relic]+Items.GENERAL
+	return available(r,pool+["edition","supply","scroll"]).slice(0,3)
 
 static func close(p,result):
 	var b = p.saga
@@ -237,10 +311,13 @@ static func close(p,result):
 		var lane = F.lane_for(r)
 		if lane not in h.lanes: h.lanes.append(lane)
 	if not r.fights.is_empty() and result!="退赛" and (r.stage>0 or (r.fights[0].round>=3 and not r.fights[0].plays.is_empty())):
-		for id in r.signs:
+		for id in r.signs+r.relics+r.curses:
 			if id not in h.found: h.found.append(id)
+		for f in r.fights:
+			for id in f.curses+(["ban"] if f.trial else []):
+				if id not in h.found:h.found.append(id)
 		for card in r.cards:
-			if card.mod>=3 and F.title(card) not in h.relics:h.relics.append(F.title(card))
+			if card.mod in [3,4] and F.title(card) not in h.relics:h.relics.append(F.title(card))
 		for f in r.fights:
 			if f.trial and f.win and "试炼者" not in h.records: h.records.append("试炼者")
 		if result=="夺冠" and active(r).size()<=10 and "十牌冠军" not in h.records: h.records.append("十牌冠军")
@@ -260,12 +337,19 @@ static func settle(p,g,retreat=false):
 	var f = r.matchup.duplicate()
 	f.merge({"start":r.hp,"hp":maxi(0,g.heroes[0].hp),"win":win,"trial":r.trial,"round":g.round_number(),
 		"plays":g.festival.plays.duplicate(),"log":g.festival.log.duplicate(),"reason":"撤退" if retreat else g.last,
-		"rank":tier(r),"cards":active(r).duplicate(true),"signs":r.signs.duplicate(),"curses":r.curses.duplicate()})
+		"slots":g.festival.slots.duplicate(),"uses":g.festival.uses.duplicate(),"relics":r.relics.duplicate(),"rank":tier(r),"cards":active(r).duplicate(true),"signs":r.signs.duplicate(),"curses":r.curses.duplicate()})
+	f.initial_uses={}
+	for id in f.slots:f.initial_uses[id]=F.RELICS[id][2]+int(id==r.boosted)
+	f.prepared=r.prepared
+	f.potions=r.potions-g.festival.potions
+	r.potions=g.festival.potions
+	r.boosted=""
+	r.prepared=-1
 	r.fights.append(f)
 	r.hp = f.hp
 	r.armor = 0
-	r.curses.erase("weight")
-	r.curses.erase("night")
+	r.erase("legacy_signs")
+	for id in Items.TEMP:r.curses.erase(id)
 	r.journal = []
 	r.follow = []
 	if not win:
@@ -276,7 +360,7 @@ static func settle(p,g,retreat=false):
 		r.visited.append(f.realm)
 		r.stage += 1
 		if r.stage==r.length: return close(p,"夺冠")
-	r.coins += 6 if r.trial else 4
+	r.coins += (6 if r.trial else 4)-int("debt" in r.curses)
 	r.opened=false
 	offers(r)
 	r.phase = "reward"
@@ -298,10 +382,8 @@ static func change(p,action,i=0,arg=0):
 	if r.phase in ["gift","boon"] and action=="take" and i in range(r.offers.size()):
 		var item = r.offers[i]
 		if item=="edition": give(r,F.HERO[r.race][3],3)
-		elif item=="scroll":give(r,23,4)
 		elif item=="supply": r.coins += 3
 		else: add_sign(r,item)
-		if r.phase=="boon" and S.bonus(r) in ["treasure","fusion","trial"]: r.relics.append(item)
 		if r.phase=="gift":
 			r.phase = "road"
 			routes(r)
@@ -316,61 +398,75 @@ static func change(p,action,i=0,arg=0):
 		if kind=="pair" and i<3:
 			var pair=[core,"banner","anchor"][i]
 			add_sign(r,pair)
-			r.relics.append(pair)
 			next_camp(r)
 		elif kind in ["train","foreign"]:
 			next_camp(r)
 		else:
-			var pool=["trail","anchor","watch","torch","wall","banner","oath"]
-			match kind:
-				"pair","treasure": pool=[core,"banner","anchor","scroll","gear","lion"]
-				"legend","advanced": pool=["oath","banner","torch","anchor","wall","watch"]
-				"fusion":pool=[F.HERO[r.foreign][1],"scroll","banner","anchor","edition"]
-				"trial":pool=["edition","scroll",core,"banner","anchor"]
-			var options = pool.filter(func(id):return id not in r.signs)
-			for fallback in ["edition","scroll","supply"]:
-				if fallback not in options:options.append(fallback)
-			r.offers=options.slice(0,3)
+			r.offers=bonuses(r,kind)
 			r.phase="boon"
 		return true
 	if r.phase not in ["camp","road"]: return false
-	if action=="route" and r.branch=="" and i in range(r.route.size()):
+	if action=="pass_grant" and r.phase=="camp" and r.grant!="":
+		r.grant=""
+		return true
+	if action=="route" and r.grant=="" and r.branch=="" and i in range(r.route.size()):
 		r.choice=i
 		return true
-	if action=="branch" and r.phase=="camp" and r.branch=="" and i in S.places(r)+["camp"] and i!="trial":
+	if action=="branch" and r.phase=="camp" and r.grant=="" and r.branch=="" and i in S.places(r)+["camp"] and i!="trial":
 		r.branch=i
 		r.trail.append([r.stage,i,r.route[r.choice].realm])
-		match i:
-			"supply":r.free="supply"
-			"smith":r.extra+=1
-			"clinic":r.free="heal"
-			"clean","forge","study":r.free=i
+		r.grant=Camp.GIFTS.get(i,"")
+		if r.grant=="heal" and r.hp==r.cap:r.grant="supply"
 		return true
-	if action=="supply" and r.free=="supply" and i in [0,1]:
-		if i==0:give(r,89)
-		else:r.coins+=2
-		r.free=""
+	if r.phase!="camp":return false
+	if action in Camp.ACTIONS+["forge","study","supply"]:return Camp.service(r,action,i,arg)
+	if not Camp.ready(r):return false
+	if action=="visit":
+		if not Camp.exchange(r,i,arg):return false
+		if r.visitor==1 and r.stage+1<r.length:
+			var next=r.duplicate(true)
+			next.visited.append(next.route[next.choice].realm)
+			next.stage+=1
+			next.fights.append({})
+			routes(next)
+			r.stargaze.append(next.route[0])
 		return true
 	var card = r.cards[i] if i in range(r.cards.size()) else {}
-	if r.phase!="camp":return false
 	if action in ["move","remove","swap"]:
 		if card.is_empty(): return false
 		if action=="swap":
 			if arg not in range(r.cards.size()) or r.cards[arg].bench==card.bench: return false
 			r.cards[arg].bench = card.bench
 			card.bench = not card.bench
+			Camp.purge_selection(r)
 			return true
 		if not card.bench and active(r).size()==1: return false
 		if action=="move": card.bench = not card.bench
 		else: r.cards.remove_at(i)
+		Camp.purge_selection(r)
 		return true
-	if action=="buy" and r.branch=="market" and i in range(r.market.size()):
-		var stock = r.market[i]
-		if stock==null or r.coins<PRICE[i] or stock in r.signs: return false
-		r.coins -= PRICE[i]
-		if stock is String: add_sign(r,stock)
-		else: give(r,stock,3 if i in [2,5] else (4 if i==3 else 0))
-		r.market[i] = null
+	if action=="equip" and i in range(r.relics.size()):
+		var id=r.relics[i]
+		if id in r.slots:r.slots.erase(id)
+		elif r.slots.size()<3:r.slots.append(id)
+		elif arg in range(3):r.slots[arg]=id
+		else:return false
+		return true
+	if action=="buy" and i in range(10):
+		if i<6 and r.branch!="market":return false
+		var shelf=r.cart if i>=6 else r.market
+		var index=i-6 if i>=6 else i
+		var stock=shelf[index]
+		if stock==null or r.coins<price(r,i) or stock in r.signs or stock in r.relics:return false
+		if stock is String and stock=="forge":
+			if arg not in range(r.cards.size()) or r.forge<0:return false
+			Camp.recast(r,arg,r.forge)
+			r.forge=-1
+		elif stock is String and stock=="flask":r.potions+=1
+		elif stock is String:add_sign(r,stock)
+		else:give(r,stock,3 if i in [2,5] else (4 if i==3 else 0))
+		r.coins-=price(r,i)
+		shelf[index]=null
 		return true
 	if action=="event" and not r.event and r.branch in ["event","contract"]:
 		match i:
@@ -394,43 +490,12 @@ static func change(p,action,i=0,arg=0):
 				if cost in r.curses:return false
 				give(r,F.REGION_CARD[region],2)
 				r.curses.append(cost)
+			4:
+				if r.penalty in r.curses or r.trophy in r.relics:return false
+				r.curses.append(r.penalty)
+				acquire(r,r.trophy)
 			_ : return false
 		r.event = true
 		r.trail.append([r.stage,i,r.route[r.choice].realm])
 		return true
-	var gift = r.free==action or (action=="train" and r.extra>0)
-	if action not in COST or (not gift and r.rest==0 and r.coins<COST[action]): return false
-	match action:
-		"heal":
-			if r.hp>=r.cap: return false
-			r.hp = mini(r.cap,r.hp+8)
-		"armor":
-			if r.armor>0: return false
-			r.armor=5
-		"train":
-			if card.is_empty() or card.mod!=0 or arg not in [1,2]: return false
-			card.mod=arg
-		"forge":
-			if card.is_empty() or r.forge<0: return false
-			card.k=r.forge
-			card.id=r.next+1
-			r.next+=1
-			card.mod=0
-			r.forge=-1
-		"clean":
-			if i not in range(r.curses.size()): return false
-			if r.curses.pop_at(i)=="scar":
-				r.cap+=4
-				r.signs.erase("oath")
-		"study":
-			var relic=F.HERO[r.race][1]
-			if relic in r.signs:
-				if not gift:return false
-				give(r,F.HERO[r.race][3],3)
-			else:add_sign(r,relic)
-	if gift:
-		if action=="train":r.extra-=1
-		else:r.free=""
-	elif r.rest>0: r.rest-=1
-	else: r.coins-=COST[action]
-	return true
+	return false

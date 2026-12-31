@@ -491,7 +491,7 @@ func versions(h,a):
 		button(h,"score_mode",SCORE_LABELS[score_filter]+"   ›",367,216,160,score_filter!=0)
 	if list.is_empty():
 		line(h,"夺冠后自动收藏",626,286,840,27,K.GOLD)
-		line(h,"经典保存报名牌表，巡礼保存上场牌与祝福。",626,335,842,21,K.SUB)
+		line(h,"经典保存报名牌表，巡礼记录上场牌、祝福与宝物。",626,335,842,21,K.SUB)
 		button(h,"tournament","进入大典",628,389,320,false,true,true)
 		return
 	index=clampi(index,0,list.size()-1)
@@ -531,7 +531,10 @@ func versions(h,a):
 			var stack=stacks[key]
 			art.append(key.x)
 			lines.append(stack[0]+("  ×%d"%stack[1] if stack[1]>1 else ""))
-		for id in v.signs: lines.append("祝福 · "+F.effects([id]))
+		for id in v.signs: lines.append(("旧版宝物 · " if id in F.RELICS else "祝福 · ")+F.effects([id]))
+		for id in v.get("relics",[]):
+			var num=v.slots.find(id)
+			lines.append(("装备 %d · "%[num+1] if num>=0 else "背包 · ")+F.effects([id]))
 	elif delta:
 		if page=="crowns": line(h,"第 %d 版   →   第 %d 版"%[compare+1,index+1],626,294,856,21,K.TEAL)
 		lines=Path.changes(list[compare].counts,v.counts)

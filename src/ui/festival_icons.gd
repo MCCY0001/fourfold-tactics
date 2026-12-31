@@ -3,6 +3,9 @@ extends RefCounted
 const K=preload("res://src/ui/command_theme.gd")
 const MAP=preload("res://assets/festival/realm_art.png")
 const ACTIONS=preload("res://assets/festival/actions_art.png")
+const PACK=preload("res://data/festival_items.gd")
+const ACTIVE=preload("res://assets/festival/artifacts.png")
+static var treasures
 const ITEMS=preload("res://assets/festival/loot_art.png")
 const IDS={"heal":0,"fire":1,"armor":2,"clean":3,"train":4,"study":5,"merit":6,"forge":7}
 const INKS=[Color("64ffad"),Color("ffad4a"),Color("7ec8ff"),Color("45f7ff"),Color("ff9452"),Color("d68cff"),K.GOLD,Color("ffc356")]
@@ -29,13 +32,14 @@ static func glyph(h,id,p,w):
 	var cell=symbols.get_size()/Vector2(4,2)
 	h.draw_texture_rect_region(symbols,Rect2(p-Vector2.ONE*w*.5,Vector2.ONE*w),Rect2(Vector2(id%4,id/4)*cell+Vector2.ONE*3,cell-Vector2.ONE*6))
 
-static func loot(h,id,p,w):
+static func loot(h,id,p,w,tint=Color.WHITE):
 	if id==15:
 		glyph(h,6,p,w)
 		return
 	if relics==null:relics=cutouts(ITEMS)
 	var cell=relics.get_size()/4.
-	h.draw_texture_rect_region(relics,Rect2(p-Vector2.ONE*w*.5,Vector2.ONE*w),Rect2(Vector2(id%4,id/4)*cell+Vector2.ONE*2,cell-Vector2.ONE*4))
+	var box=treasure_region(id) if id<8 else Rect2(Vector2(id%4,id/4)*cell+Vector2.ONE*2,cell-Vector2.ONE*4)
+	h.draw_texture_rect_region(relics,Rect2(p-Vector2.ONE*w*.5,Vector2.ONE*w),box,tint)
 
 static func emblem(h,id,p,size,active=false,passed=false,future=false):
 	var radius=size*.46
@@ -81,11 +85,57 @@ static func label(h,s,x,y,w,size,color,centered=false):
 	glyph(h,6 if key==MONEY else 1,Vector2(left+space+badge*.5,y-size*.36),badge)
 	K.label(h,tail,left+space+pad,y,end_width,size,color)
 
+const Metal=preload("res://src/ui/ornaments.gd")
+
+static func price_tag(h,p,title,amount,hot,afford,down):
+	var rect=Rect2(p-Vector2(137,25),Vector2(274,50))
+	K.plaque(h,rect,hot,down)
+	if down:p.y+=3
+	var color=K.TEAL if hot else K.CREAM
+	K.label(h,title,p.x-120,p.y+7,149,21,color,true,true)
+	var x=p.x+41
+	Metal.cut(h,Rect2(x-6,p.y-18,83,36),9,Color("081322"))
+	h.draw_line(Vector2(x-12,p.y-14),Vector2(x-12,p.y+14),Color(Metal.BRASS,.67),1.)
+	h.jewel(Vector2(x-12,p.y),4,K.GOLD)
+	glyph(h,6,Vector2(x+15,p.y),36)
+	K.label(h,str(amount),x+34,p.y+8,39,23,K.GOLD if afford else K.DANGER,true,true)
+
+static func sold(h,p):
+	var r=Rect2(p-Vector2(74,22),Vector2(148,44))
+	K.plaque(h,r,false,false,K.TEAL,true)
+	var q=p-Vector2(42,0)
+	h.draw_circle(q,16,Color("541827"))
+	h.draw_circle(q,14,Color("973536"))
+	h.draw_circle(q,12,Color("de875e"),false,1.5)
+	K.tick(h,q,9,K.CREAM)
+	K.label(h,"售罄",p.x-17,p.y+7,71,20,Color("e8cc9c"),true,true)
+
+static func top_button(h,key,title,rect,accent=K.TEAL):
+	h.buttons[key]=rect
+	var hot=rect.has_point(h.mouse) or h.keyboard_id==key
+	if hot:Metal.cut(h,rect.grow(-6),8,Color(accent,.12))
+	K.label(h,title,rect.position.x+int(key=="prev")*7,rect.get_center().y+7+int(h.pressing(key))*2,rect.size.x,20,accent if hot else K.SUB,true)
+
 static func stats(h,r,x,y):
-	for pair in [[0,r.hp,0],[2,r.armor,103],[6,r.coins,188],[1,r.rest,274]]:
-		var pos=Vector2(x+pair[2],y)
-		glyph(h,pair[0],pos,41)
-		K.label(h,str(pair[1]),pos.x+27,pos.y+9,58,23,K.CREAM,false,true)
+	# The combat heart and shield share a single, proportional life gauge.
+	var start=x+1
+	var w=125.
+	var top=y-8
+	h.badge_sprite(10,Vector2(start+5,top),1.)
+	K.label(h,"%d / %d"%[r.hp,r.cap],start+30,top+7,95,20,K.CREAM,false,true)
+	var gauge=Rect2(start-7,y+13,w,6)
+	Metal.cut(h,gauge.grow(1),3,Color("385169"))
+	Metal.cut(h,gauge,2,Color("102031"))
+	var length=w*float(r.hp)/maxi(1,r.cap)
+	if length>0:
+		var c=Color("53bcea") if r.hp*4>r.cap else K.DANGER
+		Metal.cut(h,Rect2(gauge.position,Vector2(length,6)),2,c.darkened(.24))
+		if length>4:h.draw_line(gauge.position+Vector2(2,1),gauge.position+Vector2(length-2,1),c.lightened(.34),2.)
+	h.medallion("shield",r.armor,Vector2(start+150,y),20.,{},h.BLUE)
+	for pair in [[6,272,r.coins]]:
+		var center=Vector2(x+pair[1],y)
+		glyph(h,pair[0],center,42)
+		K.label(h,str(pair[2]),center.x+27,y+8,59,22,K.CREAM,false,true)
 
 static func camp_button(h,op,title,cost,p,id,enabled=true):
 	var r=Rect2(p-Vector2(153,46),Vector2(306,92))
@@ -93,17 +143,25 @@ static func camp_button(h,op,title,cost,p,id,enabled=true):
 	var hot=r.has_point(h.mouse) or h.keyboard_id==key
 	h.buttons[key]=r
 	var tint=INKS[id] if enabled else K.QUIET
-	K.field(h,r,false,hot,h.pressing(key))
-	K.edge(h,r,tint if hot else K.BRASS,14,2.)
-	h.draw_circle(p-Vector2(104,0),38,K.NAVY)
-	glyph(h,id,p-Vector2(104,0),70 if hot else 63)
-	K.label(h,title,p.x-52,p.y-5,190,23,tint,false,true)
-	label(h,cost,p.x-52,p.y+28,188,19,K.CREAM)
+	var pressed=h.pressing(key)
+	K.plaque(h,r,hot and enabled,pressed,tint,not enabled)
+	if pressed:p.y+=3
+	var gem=p-Vector2(102,0)
+	h.draw_circle(gem,40,Metal.OXIDE)
+	h.draw_circle(gem,38,Metal.BRASS if enabled else K.LINE)
+	h.draw_circle(gem,36,Color("0b1524"))
+	h.draw_arc(gem,37,PI*.99,PI*1.76,29,Metal.LIGHT,2.,true)
+	h.draw_texture_rect(h.shadow_map,Rect2(gem-Vector2.ONE*51,Vector2.ONE*102),false,Color(tint,.52 if hot else .29))
+	glyph(h,id,gem,69 if hot and enabled else 62)
+	h.draw_line(p+Vector2(-50,5),p+Vector2(125,5),Color(tint,.33),1.)
+	h.jewel(p+Vector2(125,5),3.5,tint)
+	K.label(h,title,p.x-47,p.y-6,177,24,tint,false,true)
+	label(h,cost,p.x-47,p.y+31,177,19,K.CREAM)
 
 func tap(h,key,rect):
 	if rect.size.x<=0:return
 	var op=key.get_slice(":",1)
-	var id=IDS.get(op,{"rest":1,"branch":1,"buy":6,"store":6,"path":5,"effects":3,"deck":4,"take":6}.get(op,-1))
+	var id=IDS.get(op,{"rest":1,"branch":1,"buy":6,"store":6,"path":5,"effects":3,"spring":3,"deck":4,"workbench":4,"take":6}.get(op,-1))
 	sparks.append({"at":h.m.tick,"pos":rect.get_center(),"id":id,"box":rect})
 	if sparks.size()>5:sparks.pop_front()
 
@@ -136,3 +194,30 @@ static func portrait(h,race,p,radius):
 	h.draw_circle(p,radius+4,K.NAVY)
 	h.draw_polygon(points,PackedColorArray([Color.WHITE]),uv,h.PORTRAITS)
 	h.draw_circle(p,radius,K.GOLD,false,2,true)
+
+static func treasure(h,id,pos,size,tint=Color.WHITE):
+	var i=PACK.RELICS.keys().find(id)
+	if i<8:
+		loot(h,i,pos,size,tint)
+		return
+	if not treasures:treasures=cutouts(ACTIVE)
+	var region=treasure_region(i)
+	h.draw_texture_rect_region(treasures,Rect2(pos-Vector2.ONE*size*.5,Vector2.ONE*size),region,tint)
+
+static func treasure_region(i):
+	if i<8:
+		# There is no uniform grid between the crown, flute, lamp and bell.
+		var edges=[1,314,637,941,1253] if i<4 else [1,314,627,921,1253]
+		var left=edges[i%4]
+		return Rect2(left+1,1 if i<4 else 316,edges[i%4+1]-left-2,314 if i<4 else 311)
+	i-=8
+	var y=[0,224,435,636,836,1022,1254]
+	var row=i/6
+	var col=i%6
+	var x=[0,209,418,624,836,1045,1254]
+	if row==2:
+		x[1]=202
+		x[3]=610
+	if row==3:x[3]=615
+	if col==3:y[3]=647
+	return Rect2(x[col]+2,y[row]+2,x[col+1]-x[col]-4,y[row+1]-y[row]-4)
