@@ -410,8 +410,8 @@ func change(h,op):
 		page="styles"
 		hide_field(h)
 	if op=="restore":
-		h.return_to="home"
-		h.edit_deck(m.deck)
+		deck=m.deck
+		h.edit_deck(deck)
 		return
 	h.tip(message)
 
@@ -452,10 +452,12 @@ func activate(h,cmd):
 		"record": index=i;offset=0
 		"flip": offset=offset+20 if offset+20<i else 0
 		"compare": compare=index if compare<0 else -1;offset=0
-		"play","edit","tournament":
-			if op=="edit" and deck<D.PRESETS and p.decks.size()>=p.LIMIT:
+		"edit":
+			if deck<D.PRESETS and p.decks.size()>=p.LIMIT:
 				h.tip("已有 15 副自组牌，请先腾出空位")
 				return
+			h.edit_deck(deck)
+		"play","tournament":
 			var old=[p.hero,m.deck]
 			p.hero=h.trying
 			m.deck=deck
@@ -464,15 +466,11 @@ func activate(h,cmd):
 				m.deck=old[1]
 				h.tip(p.last_issue)
 				return
-			if op=="edit":
-				h.return_to="home"
-				h.edit_deck(deck)
-			else:
-				m.strategy=Path.C.FESTIVAL if op=="tournament" else Path.C.DUEL
-				h.festival_view.reset()
-				h.festival_view.race=h.trying
-				m.journey.classic=false
-				h.go("setup")
+			m.strategy=Path.C.FESTIVAL if op=="tournament" else Path.C.DUEL
+			h.festival_view.reset()
+			h.festival_view.race=h.trying
+			m.journey.classic=false
+			h.go("setup")
 
 
 func after_battle(h,atlas_page):

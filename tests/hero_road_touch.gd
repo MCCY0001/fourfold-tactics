@@ -33,6 +33,35 @@ func press(id,mouse=false):
 		e.pressed=down
 		root.push_input(e,true)
 
+func edit_from_atlas():
+	var p=m.profile
+	var original=[p.hero,m.deck,p.decks.duplicate(true)]
+	var selected=h.road.deck
+	var view=[h.viewer.zoom,h.viewer.angle,h.outfit.duplicate(),h.trials.duplicate(true)]
+	await press("road:edit",true)
+	check(h.section=="editor" and h.edit_race()==6 and h.slot<0,"copy for previewed hero")
+	await press("prev")
+	check(h.section=="heroes" and h.road.page=="atlas" and h.road.pick==11 and h.road.clue==3,"return to full clue")
+	check(view==[h.viewer.zoom,h.viewer.angle,h.outfit,h.trials],"preview retained")
+	await press("road:edit")
+	await press("cut1")
+	await press("prev")
+	check(h.modal=="discard","discard prompt")
+	await press("no")
+	check(h.draft.size()==19 and h.section=="editor","keep editing")
+	await press("prev")
+	await press("yes")
+	check(h.road.page=="atlas" and h.road.deck==selected and original==[p.hero,m.deck,p.decks],"no active loadout change on cancel")
+	await press("road:edit")
+	h.input.text="霜翼演练"
+	p.blocked=true
+	await press("save")
+	check(h.section=="editor" and original==[p.hero,m.deck,p.decks] and h.input.text=="霜翼演练","failed save retains draft")
+	p.blocked=false
+	await press("save",true)
+	check(h.section=="heroes" and h.road.page=="atlas" and h.road.pick==11 and h.road.clue==3,"saved without losing clue")
+	check(p.hero==6 and m.deck>=Path.D.PRESETS and h.road.deck==m.deck and p.get_deck(m.deck).name=="霜翼演练","active copy")
+
 func run():
 	OS.set_environment("FOURFOLD_TACTICS_TEST","1")
 	m=load("res://main.tscn").instantiate()
@@ -50,6 +79,8 @@ func run():
 		a.mastered[i]=true
 	a.cups=1
 	a.rivals={0:true,1:true,2:true,3:true,4:true}
+	h.activate("look1")
+	h.viewer.manual=true
 	h.viewer.zoom=1.1
 	h.viewer.angle=.77
 	await press("road:home",true)
@@ -60,6 +91,7 @@ func run():
 	for i in 3: await press("road:clue")
 	check(h.road.clue==3,"full clue")
 	await frame("atlas")
+	await edit_from_atlas()
 	await press("road:styles")
 	await press("road:new")
 	h.input.text="逆风龙巢"
@@ -101,13 +133,32 @@ func run():
 	check(h.section=="heroes" and h.trying==6 and h.road.page=="atlas","return to hero")
 	await press("road:styles")
 	await press("road:versions")
-	for i in 15: m.profile.decks.append(m.profile.make_deck("已存"+str(i),Path.D.preset(27,6).counts))
+	for i in range(m.profile.decks.size(),15): m.profile.decks.append(m.profile.make_deck("已存"+str(i),Path.D.preset(27,6).counts))
 	var before=m.profile.decks.duplicate(true)
 	await press("road:restore")
 	check(before==m.profile.decks and "15" in h.notice,"full slots protected")
 	m.profile.decks.pop_back()
 	await press("road:restore")
 	check(h.section=="editor" and m.profile.decks.size()==15,"restore as copy")
+	var restored=m.deck
+	await press("prev")
+	check(h.section=="heroes" and h.road.page=="versions" and h.road.deck==restored,"return to archived version")
+	await press("prev")
+	check(h.road.page=="styles" and Path.linked(m.profile,6,restored)==-1,"copy has independent results")
+	await press("road:link")
+	var id=h.road.chosen
+	var archived=Path.read(m.profile.saga,6).styles[id].versions.duplicate(true)
+	await press("road:edit")
+	await press("cut1")
+	await press("fill")
+	h.input.text="龙巢改良"
+	await press("save")
+	check(h.road.page=="styles" and h.road.chosen==id and h.road.deck==restored and m.profile.decks.size()==15,"edit in place")
+	check(Path.linked(m.profile,6,restored)==id and Path.read(m.profile.saga,6).styles[id].versions==archived,"preserve association and frozen versions")
+	await press("road:play")
+	check(h.section=="setup" and m.strategy==Path.C.DUEL and m.deck==restored,"prepare saved copy")
+	await press("begin")
+	check(m.screen=="battle" and m.g.heroes[0].race==6 and m.journey.identity.style==id and m.journey.identity.cards==m.profile.get_deck(restored).counts,"return to play")
 	m.free()
 	print("HERO_ROAD_TOUCH errors ",fails)
 	quit(int(fails>0))

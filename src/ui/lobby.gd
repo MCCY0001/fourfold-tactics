@@ -5,7 +5,8 @@ var war = preload("res://src/ui/classic_view.gd").new()
 
 
 func edit_race():
-	return war.row.race if war.editing else m.profile.hero
+	if war.editing: return war.row.race
+	return trying if section=="editor" and road.full() else m.profile.hero
 
 
 func visible_decks():
@@ -86,14 +87,18 @@ func release_studio():
 
 
 func go(next):
-	if road.page!="":
+	# An editor opened on the road is a detour. Keep the chosen tactic,
+	# revealed clues, style, comparison and hero preview until we return.
+	var road_edit = road.full() and ((section=="heroes" and next=="editor") or (section=="editor" and next=="heroes"))
+	if road.page!="" and not road_edit:
 		road.hide_field(self)
 		road.page=""
 	mode_slide = 0.
 	setup_drag.clear()
 	deck_open = false
 	pressed_id = ""
-	viewer.reset()
+	if road_edit: viewer.cancel()
+	else: viewer.reset()
 	rules.ready([], m.tick)
 	menu_focus = -1
 	keyboard_id = ""
@@ -176,7 +181,7 @@ func confirmation():
 		return
 	var picking = modal == "keep_trials"
 	var heading = "放弃这次编辑？"
-	var message = "返回牌组列表后，未保存的改动会丢失。"
+	var message = "返回英雄之路后，未保存的改动会丢失。" if road.full() else "返回牌组列表后，未保存的改动会丢失。"
 	var accept = "放弃改动"
 	var secondary = "继续编辑"
 	var save_label = ""
@@ -632,7 +637,7 @@ func edit_deck(idx, copy = false):
 	category = 0
 	deck_filter.reset()
 	if idx >= 0:
-		var item = m.profile.get_deck(idx)
+		var item = D.preset(idx,trying) if road.full() and idx<D.PRESETS else m.profile.get_deck(idx)
 		for k in D.LIST:
 			for j in item.counts[k]:
 				draft.append(k)
@@ -695,11 +700,12 @@ func persist():
 	quantities.fill(0)
 	for k in draft:
 		quantities[k] += 1
-	if not D.compatible(quantities,m.profile.hero):
+	if not D.compatible(quantities,edit_race()):
 		tip("请检查牌组张数、职业和同名牌上限")
 		return
 	var old = m.profile.decks.duplicate()
 	var before = m.deck
+	var before_hero = m.profile.hero
 	var item = m.profile.make_deck(label, quantities)
 	if slot < 0:
 		if m.profile.decks.size() >= m.profile.LIMIT:
@@ -710,13 +716,26 @@ func persist():
 		if old[slot].has("styles"): item.styles=old[slot].styles
 		m.profile.decks[slot] = item
 		m.deck = slot + D.PRESETS
+	m.profile.hero = edit_race()
 	if not m.save_options():
 		m.profile.decks = old
 		m.deck = before
+		m.profile.hero = before_hero
 		tip("保存失败，已保留本次编辑")
 		return
-	go("decks")
+	if road.full(): road.deck = m.deck
+	finish_editor()
 	tip("已保存并选用「" + label + "」")
+
+
+func finish_editor():
+	if war.editing:
+		war.finish_edit(self)
+	elif road.full():
+		go("heroes")
+		show_model()
+	else:
+		go("decks")
 
 
 func back():
@@ -739,9 +758,6 @@ func back():
 	if section=="warbook":
 		war.back(self)
 		return
-	if section=="editor" and war.editing:
-		war.finish_edit(self)
-		return
 	if section == "heroes" and not trials.is_empty():
 		ask("leave_closet")
 		return
@@ -753,7 +769,7 @@ func back():
 		"setup":
 			go("home")
 		"editor":
-			go("decks")
+			finish_editor()
 		"decks":
 			go(return_to)
 		_:
@@ -1132,8 +1148,7 @@ func activate(id):
 					tip("牌组已删除")
 					return
 				if modal == "discard":
-					if war.editing: war.finish_edit(self)
-					else: go("decks")
+					finish_editor()
 			"prev", "no":
 				back()
 			"heroes":
