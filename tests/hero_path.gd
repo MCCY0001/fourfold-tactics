@@ -113,6 +113,7 @@ func rules():
 	a.rival=6
 	result(b,a,[],false)
 	check(h.rivals.size()==5,"defeat")
+	check(result(b,a,[],true).front().ends_with("6 / 7") and P.honors(h)==1,"next rival target")
 	check(P.valid(b),"validate")
 	b.road_version=2
 	check(not P.valid(b),"newer protected")

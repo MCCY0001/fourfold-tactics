@@ -2230,10 +2230,9 @@ func _input(e):
 			if g.winner < 0 and wait <= 0 and g.side == 0:
 				story_view.objective(self)
 			return
-		"review":
+		"review","review_full":
 			if g.winner>=0:
-				journey.review+=1
-				if journey.review>=maxi(1,ceili(journey.summary.size()/6.)): journey.review=-1
+				journey.review=hud.road.review_page(journey,action=="review_full")
 				hud.buttons.clear()
 			return
 		"review_atlas","review_styles":

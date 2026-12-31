@@ -62,6 +62,39 @@ func edit_from_atlas():
 	check(h.section=="heroes" and h.road.page=="atlas" and h.road.pick==11 and h.road.clue==3,"saved without losing clue")
 	check(p.hero==6 and m.deck>=Path.D.PRESETS and h.road.deck==m.deck and p.get_deck(m.deck).name=="霜翼演练","active copy")
 
+func crown_pages():
+	var a=Path.read(m.profile.saga,6)
+	var cards=[]
+	for k in [0,1,4,5,77,78,79,80,165,167,167]:
+		cards.append({"k":k,"mod":0})
+	cards.append({"k":167,"mod":1})
+	var v={"cards":cards,"signs":Path.F.SIGNS.keys().slice(0,5),"name":"巡礼","length":8,"diff":0,"lane":0,"counts":[]}
+	a.crowns.append(v)
+	await press("road:crowns")
+	await frame("crowns")
+	check(not h.buttons.has("road:restore"),"temporary upgrades stay in tournament")
+	await press("road:flip:16")
+	check(h.road.offset==15,"stack duplicate cards but keep different upgrades")
+	await press("road:flip:16")
+	check(h.road.offset==0 and v.cards.size()==12,"wrap without changing archive")
+	await press("road:rivals")
+	a.crowns.pop_back()
+
+func atlas_coverage():
+	await press("road:home")
+	for hero in 8:
+		await press("race"+str(hero))
+		await press("road:focus")
+		for i in 12:
+			await press("road:pick:"+str(i))
+			h.road.clue=3
+			await frame()
+			var card=h.road.SAMPLE[hero][i]
+			check(card==-1 or card in Path.D.LIST,["reference",hero,i,card])
+			check(h.buttons.has("road:card") and h.buttons.has("road:edit") and h.buttons.has("road:play"),["actions",hero,i])
+		await press("prev")
+	await press("road:dress")
+
 func run():
 	OS.set_environment("FOURFOLD_TACTICS_TEST","1")
 	m=load("res://main.tscn").instantiate()
@@ -72,11 +105,14 @@ func run():
 	m.handheld=true
 	h=m.hud
 	await press("heroes")
+	await atlas_coverage()
 	await press("race6")
 	var a=Path.write(m.profile.saga,6)
 	for i in 8:
 		a.found[i]={"ways":["寒潮吐息"],"count":2}
 		a.mastered[i]=true
+	a.found[9]={"ways":["风峡枪兵 → 鸣雷翼龙","龙翼风暴 → 鸣雷翼龙","霜径幼龙","鸣雷翼龙"],"count":4}
+	a.recent=["变招 · 群龙共鸣   余能 ×1","发现 · 引雷入阵   风峡枪兵 → 鸣雷翼龙 ×1"]
 	a.cups=1
 	a.rivals={0:true,1:true,2:true,3:true,4:true}
 	h.activate("look1")
@@ -86,8 +122,20 @@ func run():
 	await press("road:home",true)
 	check(h.trying==6 and h.viewer.zoom==1.1,"preview")
 	await frame("hall")
+	await press("road:focus")
+	check(h.road.pick==9,"suggest unmastered tactic")
+	await press("road:methods")
+	await press("road:ways:1")
+	check(h.road.methods_page==1,"next methods")
+	await press("road:methods")
+	check(h.road.methods_page==-1,"back to condition")
+	await press("road:pick:1")
+	await frame("skill")
+	await press("prev")
 	await press("road:atlas")
 	await press("road:pick:11")
+	await frame()
+	check(not h.buttons.has("road:card") and not h.buttons.has("road:methods"),"no spoilers")
 	for i in 3: await press("road:clue")
 	check(h.road.clue==3,"full clue")
 	await frame("atlas")
@@ -98,6 +146,11 @@ func run():
 	await press("road:save")
 	await press("road:keep")
 	await frame("styles")
+	check(not h.buttons.has("road:style:-1"),"hide empty pages")
+	await press("road:scores")
+	check(h.road.show_scores,"show opponents")
+	await press("road:scores",true)
+	check(not h.road.show_scores,"return to tactics")
 	await press("road:decknext")
 	await press("road:link")
 	await press("road:keep")
@@ -105,8 +158,11 @@ func run():
 	await press("road:compare")
 	await press("road:record:0")
 	await frame("versions")
-	await press("road:rivals")
+	await crown_pages()
 	await frame("rivals")
+	await press("road:recent:0")
+	await press("road:recent:-1")
+	check(h.road.recent_page==-1,"close history")
 	await press("road:tournament")
 	await frame("festival")
 	await press("switch_cup")
@@ -124,9 +180,28 @@ func run():
 	await frame("result")
 	await press("review")
 	await frame("review")
+	check(h.road.highlights(m.journey.summary)[0]==["荣誉达成","传奇与宗师"],"honor priority")
 	await press("review")
 	await frame()
 	check(h.buttons.has("start"),"resume")
+	m.journey.summary=["冠军构筑已收藏 · 巡礼 · 17 年 · 推冰留雷","变招 · 群龙共鸣   风峡枪兵 → 鸣雷翼龙 ×1",
+		"发现 · 引雷入阵   风峡枪兵 → 鸣雷翼龙 ×1","变招 · 蓄势   余能 ×4","运用 · 寒潮   寒潮吐息 ×4",
+		"运用 · 双霜   寒潮吐息 ×3","运用 · 逆风   风峡枪兵 ×1"]
+	var saved=m.journey.summary.duplicate()
+	var items=h.road.highlights(saved)
+	check(items.size()==3 and items[0]==["发现","引雷入阵"] and items[2][1]=="群龙共鸣、蓄势","group by result")
+	check(h.road.record_text("首次击败 · 铃   大典对手 6 / 5").ends_with("6 / 7"),"old target")
+	await press("review")
+	await frame("highlights")
+	await press("review_full")
+	check(m.journey.review==1,"full review")
+	await press("review_full")
+	check(m.journey.review==2,"full review page 2")
+	await press("review_full")
+	check(m.journey.review==0 and m.journey.summary==saved,"summary preserves original")
+	await press("review_full")
+	await press("review")
+	check(m.journey.review==-1,"close full review")
 	await press("review")
 	await press("review_atlas")
 	await frame()

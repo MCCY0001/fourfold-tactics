@@ -240,7 +240,7 @@ static func commit_result(book,match_info,tracker,won,champion):
 	if a.mode==C.FESTIVAL and won and not a.trial:
 		if a.rival not in h.rivals and a.rival!=a.race:
 			h.rivals[a.rival]=true
-			note.push_front("首次击败 · "+D.H.ALL[a.rival].name+"   大典对手 %d / 5"%h.rivals.size())
+			note.push_front("首次击败 · "+D.H.ALL[a.rival].name+"   大典对手 %d / %d"%[h.rivals.size(),7 if h.rivals.size()>5 else 5])
 		if champion:
 			crown(h,a,a.modern)
 			note.push_front("冠军构筑已收藏 · "+h.crowns.back().name)
