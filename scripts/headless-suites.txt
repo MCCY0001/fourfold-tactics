@@ -40,6 +40,11 @@ readability
 chronicle_rules
 chronicle_flow
 chronicle_matches
+festival_runs
+festival_schedule
+festival_save
+hero_tactics
+hero_path
 grove
 regions
 classic_rules

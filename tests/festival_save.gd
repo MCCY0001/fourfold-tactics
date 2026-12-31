@@ -1,0 +1,144 @@
+extends SceneTree
+const Main = preload("res://main.tscn")
+const R = preload("res://src/app/festival_run.gd")
+const G = R.G
+var m
+var file
+var total=0
+
+func check(ok,label):
+	total+=1
+	if not ok:
+		printerr("FAIL ",label)
+		quit(1)
+		assert(ok,label)
+
+func boot():
+	m=Main.instantiate()
+	m.profile.path=file
+	root.add_child(m)
+	m.set_process(false)
+	m.profile.volatile_mode=false
+	m.profile.read_data(m)
+	m.strategy=m.Campaign.FESTIVAL
+
+func reopen():
+	var before=m.profile.saga.duplicate(true)
+	m.free()
+	boot()
+	check(before==m.profile.saga and not m.profile.blocked,"profile readback")
+	return m.profile.saga.run
+
+func change(op,index=0,arg=0):
+	var rev=m.profile.saga.rev
+	check(m.journey.save_change(m,rev,op,index,arg),op)
+	check(not m.journey.save_change(m,rev,op,index,arg),"stale "+op)
+
+func _initialize():
+	call_deferred("run")
+
+func run():
+	OS.set_environment("FOURFOLD_TACTICS_TEST","1")
+	file="user://festival-%d.cfg"%Time.get_ticks_usec()
+	boot()
+	check(m.journey.save_change(m,0,"open",0,0,[3,0,5,0,16,1491]),"enroll")
+	change("take")
+	change("fight")
+	var r=reopen()
+	m.begin_run()
+	check(m.journey.open_hand(m,[]),"opening")
+	var spells=0
+	for j in 180:
+		var g=m.g
+		if g.winner>=0:break
+		var cmd=g.choose()
+		cmd.append_array([false,-1].slice(cmd.size()-3))
+		check(m.journey.perform(m,cmd,[]),"confirmed action "+str(cmd))
+		var cast=not g.pending_magic.is_empty()
+		g.finish_magic()
+		g.finish_fatigue(g.side)
+		if j==4 or cast or g.pending_fatigue:
+			if cast:spells+=1
+			var state=[g.side,g.players,g.units,g.festival,g.winner]
+			reopen()
+			m.begin_run()
+			check([m.g.side,m.g.players,m.g.units,m.g.festival,m.g.winner]==state,"interrupt and resume")
+	check(m.g.winner>=0,"complete")
+	m.journey.settle(m)
+	m.journey.settle(m)
+	r=reopen()
+	if r.phase=="report":
+		change("again")
+		check(m.journey.save_change(m,m.profile.saga.rev,"open",0,0,[0,0,5,0,m.profile.year,9]),"next")
+		change("take")
+		change("fight")
+		m.begin_run()
+		m.g.winner=0
+		m.journey.settle(m)
+		r=reopen()
+	check(r.phase=="reward","reward")
+	var saved=r.offers.duplicate(true)
+	r=reopen()
+	check(saved==r.offers,"no reroll")
+	change("chest")
+	r=reopen()
+	check(r.opened and r.offers==saved,"persist reveal")
+	change("take",0,1)
+	change("take",1)
+	change("branch","event")
+	change("event",1)
+	change("train",0,2)
+	change("swap",0,10)
+	change("remove",1)
+	r=reopen()
+	check(r.cards[0].bench and r.cards[0].mod==2 and r.curses==["weight"],"stock and instances")
+	var rev=m.profile.saga.rev
+	check(not m.journey.save_change(m,rev,"buy",0),"no resale")
+	m.profile.blocked=true
+	check(not m.journey.save_change(m,rev,"clean",0) and m.profile.saga.run.curses==["weight"],"atomic rollback")
+	m.profile.blocked=false
+	change("clean")
+	change("fight")
+	m.begin_run()
+	m.g.winner=0
+	m.journey.settle(m)
+	change("chest")
+	change("take")
+	change("take")
+	change("fight",2)
+	m.begin_run()
+	var prior=m.profile.year
+	var tier=m.g.festival.difficulty
+	m.g.winner=1
+	m.g.heroes[0].hp=7
+	m.journey.settle(m)
+	r=reopen()
+	check(r.phase=="camp" and r.tried and r.hp==7 and r.stage==2 and m.profile.year==prior,"nonlethal trial")
+	change("fight")
+	m.begin_run()
+	check(m.g.festival.difficulty==tier+1,"next stronger after trial")
+	m.g.winner=1
+	m.g.heroes[0].hp=0
+	m.journey.settle(m)
+	r=reopen()
+	check(r.phase=="report" and m.profile.year==prior+1,"year")
+	change("again")
+	check(m.profile.saga.run.is_empty(),"reset")
+	check(m.journey.save_change(m,m.profile.saga.rev,"open",0,0,[0,0,3,0,m.profile.year,12]),"short")
+	change("take")
+	for j in 2:
+		change("fight")
+		m.begin_run()
+		m.g.winner=0
+		m.journey.settle(m)
+		change("chest")
+		change("take")
+		if j==1: change("take")
+	change("branch","market")
+	change("buy",0)
+	r=reopen()
+	check(r.market[0]==null and r.coins==6 and not m.journey.save_change(m,m.profile.saga.rev,"buy",0),"sold out")
+	m.free()
+	DirAccess.remove_absolute(file)
+	print("PASS ",total," festival persistence checks, staged spells ",spells)
+	quit()

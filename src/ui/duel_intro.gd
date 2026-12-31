@@ -152,6 +152,10 @@ func presentation(h):
 			h.mid("「" + LINES[hero.race] + "」", text_x, 78, 510, 26, Color(h.GOLD if side == speaker else Color.WHITE, opacity))
 			h.box(Rect2(-144, -144, 288, 288), h.INK, h.GOLD)
 			h.art(200 + hero.race, Rect2(-133, -133, 266, 266))
+			if not enemy:
+				h.road.marks(h,hero.race,Vector2(-112,111),25)
+				var honor=h.road.Path.title(h.road.Path.read(m.profile.saga,hero.race),hero.race)
+				if honor!="": h.mid(honor,165,-142,460,26,h.GOLD)
 			h.draw_set_transform(Vector2.ZERO)
 		if shrink > 0.:
 			var dest = m.board_c[hero.z] + Vector2.UP * 26

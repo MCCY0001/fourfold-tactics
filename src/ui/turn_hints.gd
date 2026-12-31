@@ -26,7 +26,7 @@ func has_card(g):
 
 
 static func card_issue(g, k):
-	if k != g.DB.CRYSTAL and not g.DB.allowed(k,g.heroes[0].race):
+	if k != g.DB.CRYSTAL and g.festival.is_empty() and not g.DB.allowed(k,g.heroes[0].race):
 		return "仅限%s使用" % g.H.ALL[g.C[k].race].race
 	if not affordable(g,k):
 		return "能量已满，水晶留到稍后再用" if k == g.DB.CRYSTAL else "能量还差 %d 点" % (g.C[k].c - g.players[0].energy)

@@ -1,0 +1,313 @@
+extends SceneTree
+const Main=preload("res://main.tscn")
+const R=preload("res://src/app/festival_run.gd")
+const P=R.Path
+const D=P.D
+const C=P.C
+var checks=0
+var failed=0
+var m
+var file
+
+func check(ok,label):
+	checks+=1
+	if not ok:
+		failed+=1
+		printerr("FAIL ",label)
+
+func data(race,mode,foe=1):
+	return {"race":race,"rival":foe,"mode":mode,"key":"","trial":false,"style":-1,"modern":false,"year":16,"cards":D.preset(D.ROUTES[race][0],race).counts}
+
+func result(b,a,ids,won=false,cup=false):
+	var tr=P.Tracker.new(a.race,P.read(b,a.race).found)
+	for i in ids: tr.totals[i]={"count":3,"ways":["甲","乙"]}
+	return P.commit_result(b,a,tr,won,cup)
+
+# Optional full AI pass across all 72 openings. Replay the actual commands
+# with staged effects, as on resume, and compare the resulting tactic evidence.
+func play_opening(g,r,p,foe):
+	var mirror=R.G.new()
+	check(mirror.reset(0,0,foe.seed,1,foe.realm,[],false,[r.race,foe.rival],[],0,true,[],R.config(r)),"resume board")
+	var seen=P.read(p.saga,r.race).found
+	g.research=P.Tracker.new(r.race,seen)
+	mirror.research=P.Tracker.new(r.race,seen)
+	var slots=g.opening_discards(0)
+	check(g.confirm_opening(slots),"live opening")
+	r.journal.append(["deal",slots])
+	for step in 400:
+		if g.winner>=0: break
+		var cmd=g.choose()
+		if not g.act.callv(cmd):
+			check(false,["failed command",r.race,cmd])
+			return
+		r.journal.append(cmd)
+	var tag=[r.race,r.lane,r.length]
+	check(g.winner>=0 and preload("res://src/app/journey.gd").replay(mirror,r),["recovery",tag])
+	check(mirror.winner==g.winner and mirror.units==g.units and mirror.players==g.players,["position",tag])
+	check(mirror.research.totals==g.research.totals and mirror.research.learned==g.research.learned,["tactics",tag])
+	check(R.settle(p,g) and r.phase==("reward" if g.winner==0 else "report"),["live settlement",tag])
+	print("OPENING ",tag," winner ",g.winner," tactics ",g.research.totals.size())
+
+func rules():
+	for race in 8:
+		var b=R.fresh()
+		var a=data(race,C.TUTORIAL)
+		check(P.level(b,race)==0 and not R.open(b,race,1,3,0,16,1),"locked")
+		result(b,a,[0])
+		var h=P.read(b,race)
+		check(P.level(b,race)==1 and h.found.size()==1 and not h.mastered,"first")
+		for mode in [C.STORY,C.PUZZLE,C.TUTORIAL]:
+			a.mode=mode
+			result(b,a,[0,1],true)
+			check(not h.mastered and P.level(b,race)==1 and not h.games,"discovery only")
+		a.mode=C.FLAGS
+		result(b,a,[0,0])
+		check(P.level(b,race)==1 and h.mastered.size()==1 and h.found[0].ways.size()==2,"alternative")
+		a.mode=C.DUEL
+		result(b,a,range(8))
+		check(P.level(b,race)==2 and h.mastered.size()==2 and h.found.size()==8 and h.games==2,"loss, two")
+		result(b,a,range(7))
+		check(P.honors(h)==0,"seven")
+		result(b,a,[11])
+		var news=result(b,a,[11])
+		check(P.honors(h)==2 and news.front().contains("宗师"),"hidden")
+		check(not result(b,a,[11]).front().contains("荣誉"),"one award")
+		for value in [0,1,4,10]:
+			var older=R.fresh()
+			older.heroes[race]=R.hero(older,race)
+			older.heroes[race].xp=value
+			check(P.level(older,race)==[0,1,4,10].find(value) and not P.read(older,race).found,"old xp")
+		for lane in 3:
+			for length in R.LENGTHS:
+				var p=preload("res://src/app/profile.gd").new()
+				p.saga=b.duplicate(true)
+				check(R.open(p.saga,race,lane,length,0,16,race*231+length),"lane")
+				var r=p.saga.run
+				check(r.cards.size()==10 and R.valid(p.saga) and R.change(p,"take") and R.change(p,"fight"),"start")
+				var foe=r.matchup
+				var g=R.G.new()
+				check(g.reset(0,0,foe.seed,1,foe.realm,[],false,[race,foe.rival],[],0,true,[],R.config(r)),"legal")
+				if "--simulate" in OS.get_cmdline_user_args():
+					play_opening(g,r,p,foe)
+					continue
+				check(g.heroes[0].race==race and g.confirm_opening([]) and g.act("end"),"resume")
+				g.winner=0
+				check(R.settle(p,g) and r.phase=="reward","first reward")
+	var b=R.fresh()
+	var a=data(5,C.FESTIVAL,0)
+	for i in 3:
+		a.rival=i
+		result(b,a,[0],true,i==2)
+	var h=P.read(b,5)
+	check(h.cups==1 and h.rivals.size()==3 and not P.honors(h),"cup first")
+	a.modern=true
+	a.trial=true
+	a.rival=3
+	result(b,a,[1],true)
+	check(h.rivals.size()==3,"trial")
+	a.trial=false
+	for i in [0,3,4]:
+		a.rival=i
+		result(b,a,[],true)
+	check(h.rivals.size()==5 and P.honors(h)==1,"cross edition")
+	a.rival=6
+	result(b,a,[],false)
+	check(h.rivals.size()==5,"defeat")
+	check(P.valid(b),"validate")
+	b.road_version=2
+	check(not P.valid(b),"newer protected")
+
+# Availability is a deck inspection rather than an assertion about a random
+# opponent. A = available, R = requires a response, - = unavailable.
+func inspect(race,c):
+	var out="AAAAAAAAAA"
+	var contains=func(keys):return keys.any(func(k):return c[k]>0)
+	match race:
+		0:out="RAAARRARRA"
+		1:
+			if not contains.call([48,47,50,91,109,110,34]):out[6]="-"
+			else:out[6]="R"
+			if not contains.call(D.MACHINES):out[8]="-"
+		2:
+			if not contains.call([53,57,54,145]):out[4]="-"
+			out[5]="R" if contains.call([13,14,149]) else "-"
+			if not D.ARMY.any(func(k):return c[k] and D.CARDS[k].r>=2):out[1]="-";out[7]="-"
+		3:
+			if not contains.call([2,21,36,62,63,64,123,124,125]):
+				out[3]="-"
+				out[7]="-"
+		5:
+			if not contains.call([71,72,75,76,153]):return "A-A--AAA--"
+			if c[154]==0:out[9]="-"
+		6:
+			out[3]="R"
+			if not contains.call([165,166,167]):out[5]="-"
+			if not c[167] or not contains.call([79,80,82,163,164]):out[9]="-"
+		7:out="AAARARRAAA"
+	return out
+
+func coverage():
+	var n=0
+	for race in 8:
+		var routes=D.ROUTES[race]
+		var mixed=D.preset(routes[0],race).counts.duplicate()
+		var other=D.preset(routes[1],race).counts
+		var from=D.LIST.filter(func(k):return mixed[k]>0)[0]
+		var add=D.LIST.filter(func(k):return other[k]>0 and mixed[k]==0)[0]
+		mixed[from]-=1
+		mixed[add]+=1
+		for j in 4:
+			var c=mixed if j==3 else D.preset(routes[j],race).counts
+			check(D.compatible(c,race),"legal "+str([race,j]))
+			var codes=inspect(race,c)
+			check(codes.length()==10 and codes.count("-")<=2,[race,j,codes])
+			n+=codes.length()
+	check(n==320,"deck matrix")
+
+func boot():
+	m=Main.instantiate()
+	m.profile.path=file
+	root.add_child(m)
+	m.set_process(false)
+	m.quiet=true
+	m.profile.volatile_mode=false
+	m.profile.read_data(m)
+	m.strategy=C.FESTIVAL
+
+func championship():
+	boot()
+	var p=m.profile
+	for race in 8:
+		p.hero=race
+		m.deck=D.ROUTES[race][0]
+		m.journey.enroll(m)
+		check(m.journey.valid_tour(p.festival) and p.festival.race==race,"classic all")
+		p.festival={}
+	p.hero=6
+	var h=P.write(p.saga,6)
+	var style=P.create(h,"逆风龙巢")
+	var counts=D.preset(27,6).counts.duplicate()
+	counts[100]-=1
+	counts[79]+=1
+	check(D.compatible(counts,6),"mixed wing")
+	p.decks.append(p.make_deck("实战",counts))
+	m.deck=D.PRESETS
+	P.link(p,6,m.deck,style)
+	m.journey.enroll(m)
+	p.festival.round=2
+	p.festival.choice=0
+	var rival=m.journey.next_foe(p.festival,0)
+	for i in 8:
+		if i!=6 and i!=rival and h.rivals.size()<4:h.rivals[i]=true
+	for i in range(7)+[9]:
+		h.found[i]={"count":1,"ways":["风峡枪兵"]}
+		if i!=9:h.mastered[i]=true
+	h.styles[style].name="已改名"
+	p.hero=0
+	p.decks.clear()
+	m.deck=4
+	m.stage=2
+	m.start(821,0,false,0)
+	var g=m.g
+	check(g.heroes[0].race==6 and g.heroes[1].race==rival,"registered hero")
+	g.obstacles=[]
+	g.realm.cells.clear()
+	g.units.clear()
+	g.heroes[0].z=38
+	g.heroes[1].z=16
+	g.units[38]=g.heroes[0]
+	g.units[16]=g.heroes[1]
+	g.spawn(4,1,40)
+	g.spawn(167,0,43)
+	g.players[0].energy=10
+	g.players[0].hand=[79]
+	check(g.preview_copy().research==null and g.act("card",0,40,false,-1,true),"staged")
+	g.finish_magic()
+	check(9 not in g.research.totals,"no lightning yet")
+	check(g.act("end") and 9 in g.research.totals,"same target")
+	g.winner=0
+	p.blocked=true
+	m.journey.settle(m)
+	check(m.journey.save_failed and p.year==16 and p.festival.round==2 and P.honors(P.read(p.saga,6))==0,"rollback")
+	p.blocked=false
+	m.journey.settle(m)
+	m.journey.settle(m)
+	h=P.read(p.saga,6)
+	check(P.honors(h)==3 and h.mastered.size()==8 and h.cups==1 and h.rivals.size()==5,"double honor")
+	check(h.styles[0].wins==1 and h.crowns[0].counts==counts and "逆风龙巢" in h.crowns[0].name,"frozen snapshot")
+	check(p.cups==1 and p.year==17 and P.valid(p.saga),"single settlement")
+	var before=p.saga.duplicate(true)
+	m.free()
+	boot()
+	check(before==m.profile.saga and not m.profile.blocked,"full disk read")
+	check(P.read(m.profile.saga,0).cups==0,"no cross attribution")
+	# Recreate a legacy archive from the actual on-disk classic final.
+	var archived=R.fresh()
+	P.migrate(archived,m.profile)
+	P.migrate(archived,m.profile)
+	var old=P.read(archived,6)
+	check(old.games==1 and old.cups==1 and old.rivals=={rival:true} and old.found.is_empty(),"classic archive migrated once")
+	check(old.crowns.size()==1 and old.crowns[0].counts==counts and P.valid(archived),"classic final read from report")
+	m.profile.archive.remove(m.profile,m.profile.classic.rows[0].revision,"report")
+	var missing=R.fresh()
+	P.migrate(missing,m.profile)
+	check(P.read(missing,6).cups==1 and P.read(missing,6).crowns.is_empty(),"missing report preserves only reliable information")
+	m.free()
+	DirAccess.remove_absolute(file+".classic")
+
+func archive():
+	for race in 8:
+		for flags in 4:
+			var b=R.fresh()
+			var a=P.write(b,race)
+			if flags&1:
+				a.cups=1
+				for i in range(1,6):a.rivals[(race+i)%8]=true
+			if flags&2:
+				for i in 8:
+					a.found[i]={"count":2,"ways":["测试"]}
+					a.mastered[i]=true
+			check(P.honors(a)==flags and P.title(a,race).is_empty()==(flags==0),"honor state")
+	var b=R.fresh()
+	var r={"race":6,"result":"夺冠","year":21,"length":3,"diff":2,"lane":1,"style":-1,"style_name":"试训",
+		"cards":[{"k":167,"id":1,"mod":1,"bench":false},{"k":79,"id":2,"mod":0,"bench":true}],
+		"signs":["frost"],"fights":[]}
+	var info=data(6,C.FESTIVAL,3)
+	info.merge(r,true)
+	info.modern=true
+	info.key="run/21/3"
+	result(b,info,[1],true,true)
+	check(result(b,info,[1],true,true).is_empty(),"same fight cannot pay twice")
+	var h=P.read(b,6)
+	check(h.crowns.size()==1 and h.crowns[0].cards.size()==1 and h.crowns[0].cards[0].mod==1 and h.crowns[0].signs==["frost"],"exclude bench")
+	r.fights.append({"win":true,"trial":true,"rival":0})
+	r.fights.append({"win":true,"trial":false,"rival":3,"cards":r.cards,"signs":r.signs})
+	var legacy=R.fresh()
+	legacy.history=[r]
+	legacy.run=r.duplicate(true)
+	P.migrate(legacy)
+	P.migrate(legacy)
+	check(P.read(legacy,6).cups==1 and P.read(legacy,6).rivals=={3:true} and P.valid(legacy),"history migrates once")
+	var profile=preload("res://src/app/profile.gd").new()
+	var config=ConfigFile.new()
+	config.set_value("chronicle","cups",13)
+	profile.read_chronicle(config)
+	check(profile.cups==13 and P.read(profile.saga,6).cups==0,"unattributed legacy cups")
+	legacy.road_version=999
+	config.set_value("chronicle","pilgrimage",legacy)
+	profile.read_chronicle(config)
+	check(profile.blocked,"unknown version protected")
+
+func _initialize():
+	call_deferred("run")
+
+func run():
+	OS.set_environment("FOURFOLD_TACTICS_TEST","1")
+	file="user://hero-test-%d.cfg"%Time.get_ticks_usec()
+	rules()
+	coverage()
+	archive()
+	championship()
+	DirAccess.remove_absolute(file)
+	print("HERO_PATH_OK ",checks," ERRORS ",failed)
+	quit(int(failed>0))

@@ -58,6 +58,10 @@ func open_duel(m):
 		if m.classic.practice:
 			title = "独立练习  ·  方境 %d 年  ·  "%m.classic.config.year+part
 			goal = "从头练习，重新选择起手牌。练习不会改变正式赛果。"
+		if not m.g.festival.is_empty():
+			var r=m.profile.saga.run
+			title="传承试炼" if r.trial else "方境 %d 年   ·   第 %d / %d 战" % [r.year,r.stage+1,r.length]
+			if r.trial: goal="6 次己方行动内获胜 · 禁用英雄技能 · 英雄倒下将出局"
 		lines = [C.OPENERS[b],C.ANSWERS[b]]
 	else:
 		deal(m)

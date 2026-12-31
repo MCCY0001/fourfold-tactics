@@ -1,0 +1,99 @@
+extends "res://tests/festival_play.gd"
+## A controlled two-victory fixture for rendering and testing every facility.
+## Full games without injected outcomes run under festival_play.gd.
+const R=preload("res://src/app/festival_run.gd")
+
+func hold(n=30):
+	for j in n:await frame(1./24.)
+
+func win(hp):
+	var p=m.profile
+	var r=p.saga.run
+	assert(R.start_fight(r,r.choice))
+	var foe=r.matchup
+	var g=R.G.new()
+	assert(g.reset(0,0,foe.seed,1,foe.realm,[],false,[r.race,foe.rival],[],0,true,[],R.config(r)))
+	g.heroes[0].hp=hp
+	g.winner=0
+	assert(R.settle(p,g))
+	p.saga.rev+=1
+
+func run():
+	OS.set_environment("FOURFOLD_TACTICS_TEST","1")
+	movie=true
+	m=load("res://main.tscn").instantiate()
+	root.add_child(m)
+	m.set_process(false)
+	m.profile.volatile_mode=true
+	m.profile.mix.Music=0
+	m.profile.mute_unfocused=false
+	m.quiet=false
+	m.set_volume()
+	h=m.hud
+	await press("modes")
+	await press("game4")
+	await press("cup:hero:5")
+	seed(3592)
+	await press("cup:open")
+	await receive(0)
+	await hold(22)
+	win(15)
+	await hold(33)
+	await press("cup:chest")
+	await receive(0)
+	await receive(0)
+	await hold(23)
+	await press("cup:branch:event")
+	await press("cup:event:1")
+	await press("cup:yes")
+	await hold()
+	await press("cup:fire")
+	await hold(22)
+	await press("cup:heal")
+	await press("cup:yes")
+	await hold(36)
+	assert(m.profile.saga.run.hp==23)
+	await press("cup:armor")
+	await press("cup:yes")
+	await hold(35)
+	await press("cup:effects")
+	await press("cup:clean:0")
+	await press("cup:yes")
+	await hold(36)
+	assert(m.profile.saga.run.curses.is_empty())
+	await press("cup:back")
+	win(19)
+	await hold(25)
+	await press("cup:chest")
+	await receive(1)
+	await hold(46)
+	var stage=h.festival_view.stage
+	print("REVEALS ",stage.reveal_log)
+	assert(stage.reveal_log.size()==3 and stage.reveal_log[0][1]==4)
+	await press("cup:peek:0:0")
+	await hold(27)
+	await press("cup:take:0")
+	await hold(30)
+	await press("cup:branch:market")
+	await hold(30)
+	await press("cup:stock:0")
+	await hold(30)
+	await press("cup:buy:0")
+	await hold(30)
+	assert(m.profile.saga.run.market[0]==null)
+	await press("cup:back")
+	await press("cup:fire")
+	await press("cup:deck")
+	await press("cup:train:2")
+	await press("cup:yes")
+	await hold(36)
+	assert(m.profile.saga.run.cards[0].mod==2)
+	await press("cup:back")
+	await hold(24)
+	m.profile.reduced_motion=true
+	win(15)
+	await press("cup:chest")
+	await frame()
+	assert(stage.reveal_log.is_empty() and h.buttons.has("cup:peek:0:0"))
+	print("FESTIVAL_SCENES_OK ",frames)
+	m.finish()

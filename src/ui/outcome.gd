@@ -60,6 +60,7 @@ static func result_reason(m):
 				"mirror": return "一人一影，两镜换边"
 				"return": return "夜纱与两只幻魂带回麦壳"
 		return g.objective.result
+	if not g.festival.is_empty() and g.winner==1 and g.heroes[0].hp>0: return "试炼超时 · 带伤继续"
 	var fallen = g.heroes[1-g.winner]
 	var loser = ("我方" if fallen.s == 0 else "对方") + g.H.ALL[fallen.race].name
 	if g.fatigue_loss() > 0:
@@ -145,6 +146,11 @@ static func draw(h):
 			label = "继续远征" if m.strategy==C.STORY else "下一题"
 	elif m.strategy == C.FESTIVAL:
 		label = "选择下一站" if win and m.stage<C.FINALS-1 else "回到大典"
+		if not g.festival.is_empty():
+			label = "查看战纪" if m.profile.saga.run.phase=="report" else ("领取奖励" if win else "返回营地")
+	if not g.festival.is_empty() and done>=1.:
+		var r=m.profile.saga.run
+		h.festival_view.Icons.label(h,h.festival_view.Icons.MONEY+str(r.coins),1067,y+48,160,23,h.GOLD)
 	if progress != "":
 		h.ThemeKit.label(h,progress,202,y+48,1196,23,Color(h.ThemeKit.TEAL,done),true)
 	if m.strategy == C.STORY:
@@ -165,5 +171,6 @@ static func draw(h):
 		else:
 			h.ThemeKit.button(h,"menu",Rect2(490,top,275,77),"返回主菜单")
 			h.ThemeKit.button(h,"start",Rect2(790,top,320,77),label,h.ThemeKit.Role.PRIMARY,false,true,27)
+	if done>=1. and not m.classic.practice: h.road.report(h,t)
 	if done < 1.:
 		h.buttons.clear()

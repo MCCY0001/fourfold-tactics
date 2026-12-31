@@ -16,6 +16,8 @@ func visible_decks():
 
 
 var trying = 0
+var road = preload("res://src/ui/hero_road.gd").new()
+var festival_view = preload("res://src/ui/festival_view.gd").new()
 const Wardrobe = preload("res://data/wardrobe.gd")
 var outfit = Wardrobe.expand(0)
 const HeroView = preload("res://src/ui/hero_view.gd")
@@ -84,6 +86,9 @@ func release_studio():
 
 
 func go(next):
+	if road.page!="":
+		road.hide_field(self)
+		road.page=""
 	mode_slide = 0.
 	setup_drag.clear()
 	deck_open = false
@@ -418,14 +423,28 @@ func opponent_picker():
 		if active: ThemeKit.check_seal(self,r.end-Vector2(34,35))
 
 
+func _draw():
+	festival_view.stage.gilt.clear()
+	super._draw()
+
+
 func setup():
+	if m.journey.modern(m) and festival_view.fullscreen(m.profile.saga.run):
+		festival_view.show(self)
+		return
 	title_bar("出战准备")
-	if m.strategy==m.Campaign.FESTIVAL:
-		ThemeKit.button(self,"wc_list",Rect2(1312,30,215,58),"我的战纪",ThemeKit.Role.NORMAL,false,true,21)
+	if m.strategy==m.Campaign.FESTIVAL and m.profile.festival.is_empty() and m.profile.saga.run.is_empty() and festival_view.prompt=="":
+		ThemeKit.button(self,"switch_cup",Rect2(222,29,300,59),"切换至经典三战" if m.journey.modern(m) else "切换至巡礼大典")
+	if m.strategy==m.Campaign.FESTIVAL and not m.journey.modern(m):
+		ThemeKit.button(self,"wc_list",Rect2(975,30,184,58),"我的战纪",ThemeKit.Role.NORMAL,false,true,21)
 	if CampaignView.tabs(self):
 		return
 	setup_hero()
 	setup_decks()
+	var path=road.Path.read(m.profile.saga,m.profile.hero)
+	var style=road.Path.style(path,road.Path.linked(m.profile,m.profile.hero,m.deck))
+	var record="英雄之路   ·   "+style.get("name","未关联流派") if m.strategy!=m.Campaign.TUTORIAL else "英雄之路   ·   可发现战术"
+	ThemeKit.button(self,"road_setup",Rect2(1174,29,366,59),record,ThemeKit.Role.NORMAL,false,true,20)
 	Metal.trim_line(self,768,60,1480,EDGE)
 	if m.strategy == m.Campaign.FESTIVAL:
 		var host = g.THEMES[g.THEME_ART.find(m.journey.host(m.profile.year))]
@@ -440,7 +459,7 @@ func setup():
 		var foe = "随机对手" if m.opponent < 0 else "对手  "+D.DECKS[m.opponent].name
 		ThemeKit.button(self,"foe",Rect2(609,790,305,70),foe+"  ›",ThemeKit.Role.NORMAL,false,true,22)
 	buttons.begin = Rect2(1100,784,426,82)
-	var ready = "报名大典" if m.strategy==m.Campaign.FESTIVAL else "出战"
+	var ready = "报名经典三战" if m.strategy==m.Campaign.FESTIVAL else "出战"
 	if m.strategy == m.Campaign.TUTORIAL:
 		ready = "开始引导"
 	menu_action(buttons.begin,ready,buttons.begin.has_point(mouse),true)
@@ -458,7 +477,9 @@ func setup_hero():
 		draw_arc(center,radius,0,TAU,96,Color(tint,.42),1.5,true)
 	for j in 12:
 		jewel(center+Vector2.from_angle(j*TAU/12.)*183.,5 if j%3==0 else 3,tint)
-	ThemeKit.label(self,spec.role,470,185,490,19,GOLD,true,true)
+	road.rings(self,race,center,173)
+	var title=road.Path.title(road.Path.read(m.profile.saga,race),race)
+	ThemeKit.label(self,title if title!="" else spec.role,470,185,490,19,GOLD,true,true)
 	ThemeKit.label(self,spec.name,470,223,490,32,CREAM,true,true)
 	draw_set_transform(viewer.floor_point(area),0,Vector2(1,.19))
 	draw_circle(Vector2.ZERO,140,Color(INK,.9))
@@ -686,6 +707,7 @@ func persist():
 		m.profile.decks.append(item)
 		m.deck = m.profile.decks.size() + D.PRESETS - 1
 	else:
+		if old[slot].has("styles"): item.styles=old[slot].styles
 		m.profile.decks[slot] = item
 		m.deck = slot + D.PRESETS
 	if not m.save_options():
@@ -698,6 +720,10 @@ func persist():
 
 
 func back():
+	if section=="heroes" and modal=="" and road.back(self): return
+	if section=="setup" and m.journey.modern(m) and festival_view.back():
+		buttons.clear()
+		return
 	if deck_open:
 		deck_open = false
 		buttons.clear()
@@ -760,12 +786,21 @@ func step_hero(step):
 # Touch events arrive here as mouse events too. Defer a row click until release
 # so dragging the list never changes the deck that will be taken into battle.
 func setup_input(e):
+	if m.journey.modern(m) and festival_view.fullscreen(m.profile.saga.run):
+		setup_drag.clear()
+		return false
 	if e is InputEventKey and e.pressed and not e.echo:
 		setup_drag.clear()
 		match e.keycode:
 			KEY_UP, KEY_DOWN: step_mode(1 if e.keycode == KEY_DOWN else -1)
 			KEY_LEFT, KEY_RIGHT: step_hero(1 if e.keycode == KEY_RIGHT else -1)
-			KEY_ENTER, KEY_KP_ENTER: activate("begin")
+			KEY_ENTER, KEY_KP_ENTER:
+				if m.journey.modern(m):
+					for key in buttons:
+						if key in ["cup:open","cup:resume","cup:again"] or key.begins_with("cup:fight:"):
+							activate(key)
+							break
+				else: activate("begin")
 			_: return false
 		return true
 	if not (e is InputEventMouseButton or e is InputEventMouseMotion):
@@ -830,7 +865,7 @@ func handle(e):
 	if e is InputEventMouseMotion:
 		menu_focus = -1
 	if section == "heroes" and modal == "":
-		if viewer.mouse(e):
+		if not road.full() and viewer.mouse(e):
 			return
 		if e is InputEventKey and e.pressed:
 			viewer.cancel()
@@ -885,9 +920,39 @@ func handle(e):
 
 
 func activate(id):
+	if id=="wc_enroll":
+		if not m.profile.saga.run.is_empty():
+			tip("巡礼大典进行中，请先结束当前赛程")
+			return
+		m.journey.classic = true
 	if id.begins_with("wc_"):
 		war.action(self,id)
 		return
+	if id.begins_with("road:"):
+		road.activate(self,id.trim_prefix("road:"))
+		return
+	if id=="road_setup":
+		var selected_race=m.profile.hero
+		if m.journey.modern(m): selected_race=m.profile.saga.run.get("race",festival_view.race)
+		elif m.strategy==m.Campaign.FESTIVAL: selected_race=m.profile.festival.get("race",selected_race)
+		activate("heroes")
+		activate("race"+str(selected_race))
+		road.page="home"
+		road.reset(self)
+		return
+	if id=="switch_cup" and m.profile.festival.is_empty() and m.profile.saga.run.is_empty():
+		m.journey.classic=not m.journey.classic
+		go("setup")
+		return
+	if section=="setup" and m.journey.modern(m):
+		if festival_view.prompt!="" and id not in ["cup:yes","cup:cancel","prev"]: return
+		if id.begins_with("cup:"):
+			if not buttons.has(id): return
+			festival_view.fx.tap(self,id,buttons[id])
+			buttons.clear()
+			m.sound.fx("tap")
+			festival_view.activate(self,id.trim_prefix("cup:"))
+			return
 	if id in ["mode_up","mode_down"]:
 		step_mode(-1 if id == "mode_up" else 1)
 		return
@@ -911,6 +976,7 @@ func activate(id):
 		go("setup")
 	elif id.begins_with("race"):
 		trying = int(id.substr(4))
+		road.reset(self)
 		viewer.reset()
 		expiry = 0.
 		outfit = trials.get(trying,Wardrobe.expand(m.profile.outfits[trying],trying)).duplicate()
@@ -977,6 +1043,8 @@ func activate(id):
 		mode_slide = wrapf(mode_offset()+distance,-half,half)
 		mode_since = m.tick
 		m.strategy = target
+		festival_view.reset()
+		festival_view.race = -1
 		menu_focus = m.strategy
 		m.journey.resume_page(m)
 		m.normal_layout = m.layout
@@ -1371,8 +1439,13 @@ func biography_icon():
 
 
 func hero_room():
+	if road.full():
+		road.show(self)
+		return
 	title_bar("英雄殿堂")
 	ThemeKit.button(self,"wc_skills",Rect2(235,30,202,58),"英雄精通",ThemeKit.Role.NORMAL,false,true,21)
+	road.button(self,"dress","装扮",1131,31,166,road.page=="")
+	road.button(self,"home","英雄之路",1311,31,233,road.page=="home")
 	var spec = H.ALL[trying]
 	var color = Color(spec.hue)
 	for j in H.ALL.size():
@@ -1381,6 +1454,7 @@ func hero_room():
 		var r = Rect2(x,y,168,174)
 		choice_frame("race"+str(j),r,j == trying)
 		art(200+j,Rect2(x+7,y+7,154,119))
+		road.marks(self,j,Vector2(x+25,y+107),15)
 		mid(H.ALL[j].race,x,y+157,168,21,ThemeKit.TEAL if j==trying else CREAM,j==trying)
 		if j == m.profile.hero:
 			hall_seal(r,"出战",ThemeKit.GOLD)
@@ -1397,7 +1471,9 @@ func hero_room():
 		var a = i*TAU/16. + (m.tick*.045 if m.animals else 0.)
 		jewel(center + Vector2.from_angle(a)*241.,5 if i%4 else 8,Color(color,.68))
 	draw_texture_rect(shadow_map,HeroView.RECT,false,Color(color,.23))
-	ThemeKit.label(self,spec.role,444,160,522,19,GOLD,true,true)
+	road.rings(self,trying,center,225)
+	var title=road.Path.title(road.Path.read(m.profile.saga,trying),trying)
+	ThemeKit.label(self,title if title!="" else spec.role,444,160,522,19,GOLD,true,true)
 	ThemeKit.label(self,spec.name,444,201,522,34,CREAM,true,true)
 	if viewer.zoom == 1. and viewer.pitch > 0.:
 		draw_set_transform(viewer.floor_point(HeroView.RECT),0,Vector2(1,.21))
@@ -1419,6 +1495,9 @@ func hero_room():
 	draw_colored_polygon(PackedVector2Array([tip,tip+Vector2(1,-13),tip+Vector2(12,-2)]),ink)
 	ThemeKit.panel(self,Rect2(1001,120,552,738))
 	biography_icon()
+	if road.page=="home":
+		road.overview(self)
+		return
 	dressing_room()
 	draw_line(Vector2(1025,687),Vector2(1526,687),ThemeKit.LINE,1.)
 	if expiry > m.tick and modal == "":

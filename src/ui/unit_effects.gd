@@ -176,7 +176,7 @@ static func passives(g,u,good):
 		good.append(["负伤奋战","普攻伤害 +3","生命超过 3 时解除"])
 	if u.k==132 and u.hp<=4:
 		good.append(["负伤奋战","普攻伤害 +1","生命超过 4 时解除"])
-	if u.w==36 and u.hp*2<=g.health_cap:
+	if u.w==36 and u.hp*2<=g.maxhp(u):
 		good.append([g.C[36].n,"普攻伤害 +3","生命过半或换装解除"])
 	if u.k in [133,134,135] and not g.heroes[u.s].get("unseen",false) and g.far(u):
 		var effect = {133:"攻击士兵时伤害 +2",134:team(u.s)+"行动结束时相邻兽人临甲 +1",135:"命中后目标下次行动点 −1"}

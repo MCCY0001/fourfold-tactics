@@ -226,6 +226,7 @@ func run():
 	for frame in 154: m._process(.04)
 	check(m.g.winner==0 and m.profile.puzzle_clear==1,"wind/iron trap")
 	await press("story_select")
+	m.journey.enroll(m)
 	await press("game4")
 	await press("begin")
 	m._process(10.)

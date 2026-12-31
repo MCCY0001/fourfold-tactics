@@ -680,7 +680,7 @@ func start(number = 0, theme_id = -1, opening = false, starter = -1):
 	if screen == "menu" or strategy in [Campaign.DUEL, Campaign.TUTORIAL]:
 		normal_layout = layout
 	var loadout = journey.loadout(self,number,theme_id)
-	if not DB.compatible(loadout.counts,loadout.race):
+	if not loadout.has("cup") and not DB.compatible(loadout.counts,loadout.race):
 		hud.tip("牌组含其他职业的牌，请更换英雄或编辑牌组")
 		return
 	mark_key = []
@@ -737,7 +737,7 @@ func start(number = 0, theme_id = -1, opening = false, starter = -1):
 	if not g.reset(
 		deck,
 		loadout.foe,
-		number if number != 0 or classic.practice else randi(),
+		number if number != 0 or classic.practice or loadout.has("cup") else randi(),
 		layout,
 		scenery,
 		loadout.counts,
@@ -745,16 +745,18 @@ func start(number = 0, theme_id = -1, opening = false, starter = -1):
 		[loadout.race, loadout.rival],
 		[profile.outfits[loadout.race], 0],
 		starter if opening and strategy != Campaign.PUZZLE else 0,
-		opening or classic.practice,
-		loadout.get("opposing",[])
+		opening or classic.practice, loadout.get("opposing",[]), loadout.get("cup",{})
 	):
 		lobby()
 		hud.go("setup")
 		hud.tip("牌组与英雄不匹配，请重新选择")
 		return
 	hud.mobile_panels(DisplayServer.get_name() != "headless")
-	journey.install(self)
-	if strategy==Campaign.FESTIVAL and not classic.install(self,loadout,starter):
+	if not journey.install(self):
+		lobby()
+		hud.tip("无法还原本战，已保留大典记录")
+		return
+	if strategy==Campaign.FESTIVAL and not journey.modern(self) and not classic.install(self,loadout,starter):
 		lobby()
 		hud.tip("该局无法恢复，请检查战报版本")
 		return
@@ -762,6 +764,9 @@ func start(number = 0, theme_id = -1, opening = false, starter = -1):
 	rim.covenant.build(self)
 	sync()
 	prepare_combat()
+	if opening and journey.modern(self) and not g.drafting:
+		feedback.settle()
+		return
 	if opening:
 		intro.begin(self)
 		sound.fx("card")
@@ -872,7 +877,7 @@ func play_card(z, drop_position = null):
 			back_pick()
 			return
 		# Commit only after the destination is known. Let landing finish first.
-		command("card",chosen,anchor,enhanced,[source])
+		command("card",chosen,anchor,enhanced,[source],["step",source,z])
 		if chosen < 0 and z in g.steps and g.steps[z][0] == source:
 			queued_step = [source,z]
 		return
@@ -1198,7 +1203,7 @@ func advance_ai():
 	command.callv(cmd)
 
 
-func command(t, a = -1, z = -1, plus = false, choice = -1):
+func command(t, a = -1, z = -1, plus = false, choice = -1, follow = []):
 	if wait > 0 or g.winner >= 0 or opening_hand.active or intro.active or story_view.panel != "":
 		return
 	classic.capture(self)
@@ -1229,7 +1234,8 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 			if not g.hidden_at(u.z,0):
 				hud.prior_units[u.id]=u.duplicate()
 	sound.snapshot()
-	if not g.act(t, a, z, plus, choice, true):
+	var prior_log = g.festival.get("log",[]).size()
+	if not journey.perform(self,[t,a,z,plus,choice],follow):
 		sound.before.clear()
 		if local:
 			sound.fx("refuse")
@@ -1237,6 +1243,8 @@ func command(t, a = -1, z = -1, plus = false, choice = -1):
 			ai_failures += 1
 			if t != "end": command("end")
 		return
+	if g.festival.get("log",[]).size()>prior_log:
+		history.add(g,history.unit_label(g.heroes[0]),"触发",{"name":g.festival.log.back()})
 	journey.settle(self)
 	executed.emit([t,a,z,plus,choice])
 	bonus_actor = -1
@@ -1355,7 +1363,7 @@ func commit_attack(z,plus,payment):
 		command("hit",focused,z,plus,payment)
 		return
 	var plan = {"from":dest, "to":z, "actor":g.units[focused].id, "target":g.units[z].id, "plus":plus, "payment":payment}
-	command("walk",focused,dest)
+	command("walk",focused,dest,false,-1,["hit",plan])
 	if can_finish_attack(plan):
 		queued_hit = plan
 
@@ -1425,6 +1433,7 @@ func _process(delta):
 	poster.advance(delta, screen == "menu" and hud.section == "home" and not book and animals)
 	var wait_delta = delta
 	if screen == "battle":
+		if g.research!=null and g.research.age>0.: g.research.age-=delta
 		var casting_now = not g.pending_magic.is_empty() or g.pending_fatigue > 0
 		advance_visuals()
 		if casting_now and g.pending_magic.is_empty() and not g.pending_fatigue:
@@ -1562,7 +1571,7 @@ func cancel():
 		if bonus_actor >= 0:
 			bonus_actor = -1
 		else:
-			g.steps.clear()
+			if journey.record(self,["skip"]): g.steps.clear()
 	elif focused >= 0:
 		clear_focus()
 	elif screen == "battle" and g.winner >= 0:
@@ -1676,7 +1685,7 @@ func finish_unit_drag(previous, pos):
 
 
 func touch_input(event):
-	if screen == "menu" and hud.section == "heroes" and not (book or confirm) and hud.modal == "":
+	if screen == "menu" and hud.section == "heroes" and not hud.road.full() and not (book or confirm) and hud.modal == "":
 		if touch.active == -1 and hud.viewer.touch(event):
 			get_viewport().set_input_as_handled()
 			return
@@ -2167,6 +2176,8 @@ func _input(e):
 		if ending_puzzle and action == "give_up":
 			cancel()
 			command("end")
+		elif action=="retreat" and journey.modern(self) and profile.saga.run.trial:
+			if journey.save_change(self,profile.saga.rev,"retreat"): journey.select_again(self)
 		elif not ending_puzzle and action == "leave":
 			lobby()
 		elif action == "stay":
@@ -2219,6 +2230,15 @@ func _input(e):
 			if g.winner < 0 and wait <= 0 and g.side == 0:
 				story_view.objective(self)
 			return
+		"review":
+			if g.winner>=0:
+				journey.review+=1
+				if journey.review>=maxi(1,ceili(journey.summary.size()/6.)): journey.review=-1
+				hud.buttons.clear()
+			return
+		"review_atlas","review_styles":
+			if g.winner>=0 and journey.settled: hud.road.after_battle(hud,action=="review_atlas")
+			return
 		"story_select":
 			if g.winner >= 0:
 				journey.settle(self)
@@ -2246,7 +2266,7 @@ func _input(e):
 	if not g.steps.is_empty():
 		var cell_id = action_cell(pos)
 		if action == "skip":
-			g.steps.clear()
+			if journey.record(self,["skip"]): g.steps.clear()
 			bonus_actor = -1
 		elif cell_id in bonus_targets():
 			command("step",bonus_origin(cell_id),cell_id)

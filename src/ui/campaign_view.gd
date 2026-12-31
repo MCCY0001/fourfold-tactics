@@ -22,7 +22,7 @@ static func heading(h,label,x,width):
 
 
 static func custom_loadout(m):
-	return not C.fixed(m.strategy) and not (m.strategy == C.FESTIVAL and not m.profile.festival.is_empty())
+	return not C.fixed(m.strategy) and (m.strategy!=C.FESTIVAL or (not m.journey.modern(m) and m.profile.festival.is_empty()))
 
 
 static func mode_wheel(h):
@@ -70,7 +70,9 @@ static func tabs(h):
 	var m = h.m
 	heading(h,"模式",56,347)
 	mode_wheel(h)
-	if C.fixed(m.strategy):
+	if m.journey.modern(m):
+		h.festival_view.show(h)
+	elif C.fixed(m.strategy):
 		chapters(h)
 	elif not custom_loadout(m):
 		bracket(h)
@@ -142,6 +144,8 @@ static func bracket(h):
 	Kit.panel(h,Rect2(440,171,415,581))
 	h.hero_portrait({"race":t.race},Rect2(450,181,395,561))
 	h.wash(Rect2(450,514,395,228),Color("06122000"),Color("061220"),true)
+	h.road.marks(h,t.race,Vector2(492,219),28)
+	Kit.label(h,t.get("style_name","独立出战"),464,618,365,21,Kit.TEAL,true)
 	Kit.label(h,hero.name+"   ·   "+hero.role,468,661,360,27,h.CREAM,true,true)
 	Kit.label(h,"当前生命 %d    ·    已胜 %d 场" % [t.hp,t.round],468,711,360,22,h.GOLD,true)
 	Kit.panel(h,Rect2(886,171,658,581))

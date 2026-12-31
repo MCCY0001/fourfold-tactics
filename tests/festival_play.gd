@@ -1,0 +1,153 @@
+extends SceneTree
+## Real scene, menu hit regions, staged animations and AI. The blue seat is
+## driven by the same public-information policy as in headless comparisons.
+var m
+var h
+var frames=0
+var directory=""
+var movie=false
+
+func _initialize():
+	call_deferred("run")
+
+func frame(dt=.26,hold=1):
+	for j in (hold if movie else 1):
+		m._process(dt/hold if movie else dt)
+		await process_frame
+		await RenderingServer.frame_post_draw
+		if movie:frames+=1
+	if not directory.is_empty():
+		var image=root.get_texture().get_image()
+		for i in hold:
+			frames+=1
+			image.save_jpg(directory+"/%05d.jpg"%frames,.89)
+
+func tap(pos):
+	for down in [true,false]:
+		var e=InputEventScreenTouch.new()
+		e.position=pos
+		e.pressed=down
+		root.push_input(e,true)
+
+func press(id):
+	await frame(.36,6)
+	if not h.buttons.has(id) or h.button_at(h.buttons[id].get_center())!=id:
+		printerr("FAIL missing ",id," ",h.buttons.keys())
+		quit(1)
+		return
+	tap(h.buttons[id].get_center())
+
+func receive(i):
+	for j in 42:await frame(.05)
+	await press("cup:peek:%d:0"%i)
+	await press("cup:take:"+str(i))
+
+func run():
+	OS.set_environment("FOURFOLD_TACTICS_TEST","1")
+	var args=OS.get_cmdline_user_args()
+	var race=int(args[0]) if args.size() else 0
+	movie=args.size()>1 and args[1]=="movie"
+	if args.size()>1 and not movie:
+		directory="res://build/"+args[1]
+		DirAccess.make_dir_recursive_absolute(directory)
+	m=load("res://main.tscn").instantiate()
+	root.add_child(m)
+	m.set_process(false)
+	m.profile.path="res://build/cup-"+str(OS.get_process_id())+".cfg"
+	m.profile.volatile_mode=false
+	m.quiet=not movie
+	if movie:
+		m.profile.mix.Music=0
+		m.profile.mute_unfocused=false
+		m.set_volume()
+	m.haste=true
+	m.handheld=not movie
+	h=m.hud
+	await press("modes")
+	await press("game4")
+	await press("cup:hero:"+str(race))
+	var length=int(args[2]) if args.size()>2 else 3
+	await press("cup:len:"+str(length))
+	seed(int(args[3]) if args.size()>3 else 701+race)
+	await press("cup:open")
+	await receive(0)
+	var camp=0
+	var r=m.profile.saga.run
+	for n in length:
+		if r.phase=="report":break
+		if r.phase=="camp":
+			camp+=1
+			var places=m.journey.Run.S.places(r)
+			if "market" in places:
+				await press("cup:branch:market")
+				if r.coins>=2:
+					await press("cup:stock:0")
+					await press("cup:buy:0")
+					await frame(.4,8)
+				await press("cup:back")
+			elif "event" in places:
+				await press("cup:branch:event")
+				await press("cup:event:1")
+				await press("cup:yes")
+				for k in 12:await frame(.1)
+				await press("cup:effects")
+				await press("cup:clean:0")
+				await press("cup:yes")
+				for k in 12:await frame(.1)
+				await press("cup:back")
+			else:
+				await press("cup:branch:camp")
+				await press("cup:back")
+			await press("cup:fire")
+			r=m.profile.saga.run
+			if r.hp<r.cap and (r.coins>=3 or r.rest):
+				await press("cup:heal")
+				await press("cup:yes")
+				for k in 22:await frame(.055)
+			await press("cup:deck")
+			await press("cup:card:1")
+			await press("cup:move")
+			await press("cup:move")
+			if args.has("slim") and camp==1:
+				for index in [1,3,6,8]:
+					await press("cup:card:"+str(index))
+					await press("cup:move")
+			r=m.profile.saga.run
+			if r.rest or r.extra or r.coins>=4:
+				await press("cup:card:"+str(1+camp))
+				await press("cup:train:2")
+				await press("cup:yes")
+				for k in 12:await frame(.1)
+			await press("cup:back")
+		print("SIZE ",m.journey.Run.active(m.profile.saga.run).size())
+		await press("cup:fight:0")
+		print("START ",race," ",m.profile.saga.run.seed," ",n," ",m.g.players[0].pile.size())
+		for j in 2100:
+			await frame()
+			if m.story_view.panel=="duel":
+				await press("story_next")
+			elif m.opening_hand.active:
+				if m.opening_hand.phase==1 and m.opening_hand.elapsed>.65: tap(m.opening_hand.ACCEPT.get_center())
+			elif not m.intro.active and m.g.winner<0 and m.g.side==0 and m.wait<=0:
+				var cmd=m.g.choose()
+				m.command.callv(cmd)
+			elif m.g.winner>=0 and h.buttons.has("start"):break
+		r=m.profile.saga.run
+		if m.ai_failures!=0 or m.g.winner<0:
+			printerr("FAIL incomplete or illegal action")
+			quit(1)
+			return
+		print("FINISHED ",m.g.winner," ",r.phase," ",m.g.players[0].round," ",m.ai_failures," ",r.hp)
+		await press("start")
+		if r.phase=="reward":
+			await press("cup:chest")
+			await receive(0)
+			if m.profile.saga.run.phase=="boon":await receive(0)
+			r=m.profile.saga.run
+	await frame(.5,12)
+	print("RECORD ",JSON.stringify(r))
+	await press("cup:again")
+	await frame(.5)
+	print("FESTIVAL_PLAY_OK ",race," ",frames)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(m.profile.path))
+	m.finish()

@@ -94,9 +94,11 @@ func run():
 	var opening = Snapshot.take(m.g)
 	var original = sixth()
 	var previous = p.festival.duplicate(true)
+	var before_final = p.saga.duplicate(true)
 	p.blocked = true
 	m.g.hit(m.g.heroes[0].z,50,true,"疲劳")
 	m.journey.proceed(m)
+	check(p.saga==before_final,"failed final leaves hero road untouched")
 	check(m.journey.save_failed and m.screen=="battle" and p.year==16 and p.festival==previous and p.classic.rows.size()==2,"failure rolls back")
 	m.lobby()
 	check(m.screen=="battle","no escape past failed save")
@@ -105,6 +107,9 @@ func run():
 	await show_page("loss","wc_report")
 	check(p.year==17 and p.cups==0 and p.festival.is_empty(),"loss ends year")
 	check(p.classic.rows.size()==3 and p.classic.rows[0].run==p.classic.rows[2].run,"linked season")
+	var road = p.saga.roads[6]
+	check(road.games==3 and road.won==2 and road.cups==0 and road.rivals.size()==2,"single record after retry")
+	var career = p.saga.duplicate(true)
 	var id = p.classic.rows[0].id
 	m.lobby()
 	p.hero = 0
@@ -125,6 +130,7 @@ func run():
 	await show_page("board","battle_settings")
 	check(m.classic.practice and m.g.report!=null and not m.g.drafting,"practice turn")
 	check(Snapshot.take(m.g)==original,"turn six exact")
+	check(m.g.research==null,"practice never tracks hero road tactics")
 	m.g.heroes[0].hp = 1
 	m.lobby()
 	check(h.section=="warbook" and p.classic.rows[0].tries==0,"practice abandon")
@@ -165,11 +171,13 @@ func run():
 	check(doc.attempts.size()==5 and doc.attempts[0].number==8 and doc.attempts[4].number==4,"last five practices")
 	await show_page("practice","wc_copy")
 	check(p.classic.rows[0].tries==8 and p.classic.rows[0].wins==5 and p.classic.rows.size()==3,"cumulative")
+	check(p.saga==career,"eight practice attempts leave the hero road unchanged")
 	check(p.festival==tour and p.year==17 and p.cups==0 and prefs==[p.hero,m.deck,m.layout,m.previous],"no formal mutation")
 	h.activate("wc_pin")
 	check(p.classic.rows[0].pinned,"favorite")
 	m.free()
 	enter()
+	check(p.saga==career,"practice isolation survives disk reload")
 	check(p.festival==tour and p.classic.rows[0].pinned and p.classic.rows[0].tries==8,"reload archive")
 	check(p.archive.read(p,id,"turns").turns[6]==original,"exact disk restore")
 	p.hero = 6

@@ -120,12 +120,12 @@ func input(m, event):
 		if rect(i).has_point(p) or key == KEY_1 + i:
 			if i in marked:
 				marked.erase(i)
-			else:
+			elif marked.size()<m.g.players[0].pile.size():
 				marked.append(i)
 			m.sound.fx("tap")
 			return
 	if ACCEPT.has_point(p) or key in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
-		if m.g.confirm_opening(marked):
+		if m.journey.open_hand(m,marked):
 			phase = RETURN
 			elapsed = 0.
 			m.sound.fx("deal" if marked.is_empty() else "card")
@@ -264,7 +264,11 @@ func draw(h):
 			h.ThemeKit.badge(h,Rect2(p+Vector2(-79,50),Vector2(158,48)),"换掉",h.ThemeKit.DANGER,22)
 		if not leaving and elapsed >= .115*i:
 			var face = Rect2(center(i)-CARD*.5,CARD)
-			h.mid(h.D.type_line(k),face.position.x,582,CARD.x,19,h.GOLD)
+			var label=h.D.type_line(k)
+			if not h.g.festival.is_empty():
+				var item=h.g.players[0].tags[i]
+				if item.get("mod",0)>0:label=h.g.Festival.F.title(item)
+			h.mid(label,face.position.x,582,CARD.x,19,h.GOLD)
 			var text = h.D.mechanic(k)
 			var caption = h.rules.caption_rect(text,face,58.,125.,19)
 			h.rules.draw(h,text,caption,19,false,true)

@@ -2,7 +2,7 @@ extends RefCounted
 ## A page records the historical cast, not the visitor's active deck.
 enum { DUEL, FLAGS, STORY, PUZZLE, FESTIVAL, TUTORIAL }
 const MODES = ["自由切磋", "双旗闪击", "战纪远征", "残局研习", "方境大典", "新人引导"]
-const SUBTITLES = ["借印 · 自由构筑", "窄阵 · 抢占双旗", "八章 · 重演旧战", "八题 · 一次行动制胜", "三战 · 擂台选路", "实战 · 基础操作"]
+const SUBTITLES = ["借印 · 自由构筑", "窄阵 · 抢占双旗", "八章 · 重演旧战", "八题 · 一次行动制胜", "巡礼 · 沿途构筑", "实战 · 基础操作"]
 const FINALS = 3
 const ROUNDS = ["初选","复赛","决胜"]
 # Stage positions use the ordinary 9-column board coordinates. Opening cards

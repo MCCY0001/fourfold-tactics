@@ -30,6 +30,9 @@ const Campaign = preload("res://data/campaign.gd")
 const Objective = preload("res://src/core/objective.gd")
 const MODES = Campaign.MODES
 var objective
+var research = null
+const Festival = preload("res://src/core/festival_rules.gd")
+var festival = {}
 # Each terrain uses half-turn symmetry so either army can reach a flank.
 const FIELDS = [
 	STONES,
@@ -104,7 +107,10 @@ var drafting = false
 
 
 # Interactive matches draw lots. Simulations can specify either side explicitly.
-func reset(deck_a, deck_b, number, layout = 0, scene = 0, custom = [], fast = false, races = [], looks = [], starter = 0, prepare = false, opposing_counts = []):
+func reset(deck_a, deck_b, number, layout = 0, scene = 0, custom = [], fast = false, races = [], looks = [], starter = 0, prepare = false, opposing_counts = [], cup = {}):
+	research = null
+	if not cup.is_empty() and (races.size()!=2 or not Festival.valid(cup.cards) or not Festival.valid(cup.enemy)):
+		return false
 	if not opposing_counts.is_empty() and (races.size()!=2 or not DB.compatible(opposing_counts,races[1])):
 		return false
 	if (
@@ -113,7 +119,7 @@ func reset(deck_a, deck_b, number, layout = 0, scene = 0, custom = [], fast = fa
 	):
 		return false
 	for s in 2:
-		if (s==0 and not custom.is_empty()) or (s==1 and not opposing_counts.is_empty()):
+		if not cup.is_empty() or (s==0 and not custom.is_empty()) or (s==1 and not opposing_counts.is_empty()):
 			continue
 		var index = [deck_a, deck_b][s]
 		if (
@@ -124,6 +130,9 @@ func reset(deck_a, deck_b, number, layout = 0, scene = 0, custom = [], fast = fa
 			return false
 	report = null
 	turn = 0
+	if not festival.is_empty():
+		skill_access = [true,true]
+	festival = {}
 	if objective != null and objective.rule == "riddle":
 		skill_access = [true,true]
 	objective = null
@@ -160,29 +169,42 @@ func reset(deck_a, deck_b, number, layout = 0, scene = 0, custom = [], fast = fa
 	for s in 2:
 		var deck = [deck_a, deck_b][s]
 		var counts = custom if s == 0 else opposing_counts
-		if counts.is_empty():
-			counts = DB.preset(deck, races[s] if talents else -1).counts
-		var pile = deck_pile(s,counts)
+		var pile = []
+		if cup.is_empty():
+			if counts.is_empty():
+				counts = DB.preset(deck, races[s] if talents else -1).counts
+			pile = deck_pile(s,counts)
+		else:
+			pile = (cup.cards if s==0 else cup.enemy).duplicate(true)
 		for j in range(pile.size() - 1, 0, -1):
 			var h = rng.randi_range(0, j)
 			var tmp = pile[h]
 			pile[h] = pile[j]
 			pile[j] = tmp
 		var p = {"deck": deck, "hand": [], "pile": pile, "energy": 1, "cap": 1, "round": 0, "fatigue": 0}
+		if not cup.is_empty():
+			p.stock = pile
+			p.tags = []
+			pile = pile.map(func(c):return c.k)
+			p.pile = pile
 		players.append(p)
 		heroes.append(spawn(12, s, 40 + (2 * s - 1) * int(SIZES[mode].x / 2)))
 		heroes[s].hp = health_cap
 		heroes[s].race = races[s] if talents else s
 		heroes[s].look = looks[s] if looks.size() == 2 else 0
 		heroes[s].ready = 1
-		for j in 3 + int(s != first_side):
+		for j in mini(pile.size(),3 + int(s != first_side)):
 			draw_card(s)
 		if p.hand.all(func(k): return not opening_play(k)):
 			for j in pile.size():
 				if opening_play(pile[j]):
+					if p.has("stock"):
+						p.stock.append(p.tags.pop_back())
+						p.tags.append(p.stock.pop_at(j))
 					pile.append(p.hand.pop_back())
 					p.hand.append(pile.pop_at(j))
 					break
+	if not cup.is_empty(): Festival.install(self,cup)
 	if not drafting:
 		begin_play()
 	return true
@@ -204,6 +226,7 @@ func deck_pile(_s, counts):
 
 func begin_play():
 	players[1-first_side].hand.append(DB.CRYSTAL)
+	if not festival.is_empty(): players[1-first_side].tags.append({})
 	drafting = false
 	start_turn(first_side)
 
@@ -212,11 +235,17 @@ func begin_play():
 # copies in the remaining deck are legal, but no discarded copy can return.
 func redraw(player, slots):
 	var returned = []
+	var tags = []
 	for slot in slots:
+		if player.has("stock"):
+			tags.append(player.tags[slot])
+			player.tags[slot] = player.stock.pop_back()
 		returned.append(player.hand[slot])
 		player.hand[slot] = player.pile.pop_back()
 	for k in returned:
-		player.pile.insert(rng.randi_range(0, player.pile.size()), k)
+		var at = rng.randi_range(0, player.pile.size())
+		player.pile.insert(at,k)
+		if player.has("stock"): player.stock.insert(at,tags.pop_front())
 
 
 func opening_discards(s):
@@ -224,11 +253,11 @@ func opening_discards(s):
 	for i in players[s].hand.size():
 		if C[players[s].hand[i]].c > 2 + int(first_side != s):
 			out.append(i)
-	return out
+	return out.slice(0,players[s].pile.size())
 
 
 func confirm_opening(slots):
-	if not drafting:
+	if not drafting or slots.size()>players[0].pile.size():
 		return false
 	var used = []
 	for i in slots:
@@ -305,6 +334,9 @@ func draw_card(s, staged = false):
 			finish_fatigue(s)
 	else:
 		var k = p.pile.pop_back()
+		if p.has("stock"):
+			var card = p.stock.pop_back()
+			if p.hand.size() < HAND_LIMIT: p.tags.append(card)
 		if p.hand.size() < HAND_LIMIT:
 			p.hand.append(k)
 			if report:
@@ -381,6 +413,12 @@ func finish_turn():
 	for u in units.values():
 		if due(u):
 			hit(u.z, u.hp, true, "消散")
+	if not festival.is_empty() and winner<0:
+		if players[side].energy>=2 and Festival.fire(self,side,"watch"): heroes[side].armor += 2
+		if players[side].energy>=2 and Festival.fire(self,side,"wake"): festival.wake=true
+		if side==0 and festival.limit>0 and players[side].round>=festival.limit:
+			winner = 1
+			last = "试炼超时"
 	if objective != null:
 		objective.finish(self)
 
@@ -433,6 +471,7 @@ func start_turn(s, staged = false):
 					if winner >= 0:
 						last = "雷纹碑击败英雄"
 						return
+	if not festival.is_empty(): Festival.begin(self,s)
 	p.cap = p.energy
 	last = action_label()
 	if p.round > 1:
@@ -504,7 +543,7 @@ func routes(u):
 func targets(k, s):
 	if k == DB.CRYSTAL:
 		return [heroes[s].z] if players[s].energy < 10 else []
-	if not DB.allowed(k, heroes[s].race):
+	if not DB.allowed(k, heroes[s].race) and (festival.is_empty() or k not in DB.LIST):
 		return []
 	var hero = heroes[s].z
 	if k == 22 and heroes[s].id in realm.halted:
@@ -546,7 +585,7 @@ func weapon(u):
 
 func power(u, v):
 	var atk = weapon(u).atk + u.bonus + extra_attack(u, v)
-	if u.w == 36 and u.hp * 2 <= health_cap:
+	if u.w == 36 and u.hp * 2 <= maxhp(u):
 		atk += 3
 	if u.w == 37 and v.k in DB.BUILDINGS:
 		atk += 4
@@ -581,17 +620,22 @@ func drum_ready(u):
 
 
 func maxhp(u):
+	if u.k==12 and not festival.is_empty(): return festival.cap[u.s]
 	return 2 if u.phantom else (health_cap if u.k == 12 else C[u.k].hp)
 
 
 func heal(u, n, provider_id = -1):
 	if u.hp <= 0 or winner >= 0:
 		return false
+	if not festival.is_empty() and u.k==12 and u.s==0 and "night" in festival.curses: n = mini(n,1)
 	var amount = mini(n, maxhp(u) - u.hp)
 	if amount <= 0:
 		return false
 	u.hp += amount
 	if report: report.healing(self,u,amount,provider_id)
+	if not festival.is_empty() and u.s==side:
+		if Festival.fire(self,u.s,"lion"): u.shield = true
+		if (u.k in DB.BUILDINGS or u.k in MACHINES) and Festival.fire(self,u.s,"heat"):u.armor+=2
 	if u.k not in DB.BUILDINGS and not u.blessed and neighbors(u, 44):
 		signal_neighbor(u, 44)
 		u.shield = true
@@ -742,6 +786,9 @@ func damage_after_defence(v, dmg, spend = false):
 				active_structures[lamp.id] = true
 				lamp.soul = false
 				if report: report.block(self,v,mini(dmg,3),lamp.k)
+				if not festival.is_empty() and v.s==0 and "soul" in festival.signs:
+					festival.soul=true
+					Festival.note(self,0,"引渡者之灯")
 			dmg -= 3
 	if dmg > 0 and terrain == Realm.FLAG and v.k not in DB.BUILDINGS and v.z in realm.cells and v.id not in realm.used:
 		if spend:
@@ -938,6 +985,7 @@ func finish_magic():
 		resolve_spell(cast.k, cast.z, cast.plus, cast.choice)
 	if objective != null:
 		objective.observe(self)
+	if research != null: research.resolved(self)
 
 
 func resolve_spell(k, z, plus, choice):
@@ -969,10 +1017,12 @@ func act(t, a = -1, z = -1, plus = false, choice = -1, staged = false):
 		if not pending_magic.is_empty() or drafting or winner>=0 or pending_fatigue: return false
 		report.origin = -1
 		report.command += 1
+	if research != null and pending_magic.is_empty(): research.begin(self,t,a,z,plus,choice)
 	var ok = resolve_action(t, a, z, plus, choice, staged)
 	if not ok and report: report.command -= 1
 	if ok and objective != null:
 		objective.observe(self)
+	if ok and research != null: research.resolved(self)
 	return ok
 
 
@@ -996,6 +1046,9 @@ func resolve_action(t, a, z, plus, choice, staged):
 		w.shade_end = -1
 		if report: report.returned(self,w)
 		w.returning = 0
+		if w.hp>0 and Festival.fire(self,side,"mirror"):
+			w.armor += 2
+			heroes[side].ap += 1
 		last = "返回残影"
 		return true
 	if t == "end":
@@ -1022,6 +1075,7 @@ func resolve_action(t, a, z, plus, choice, staged):
 			if plus or z not in targets(k, side):
 				return false
 			p.hand.remove_at(a)
+			if p.has("tags"): p.tags.remove_at(a)
 			steps.clear()
 			p.energy += 1
 			if report: report.use_card(self,k,0)
@@ -1047,6 +1101,9 @@ func resolve_action(t, a, z, plus, choice, staged):
 		if report:
 			report.origin = k
 			report.use_card(self,k,C[k].c)
+		var card = p.tags.pop_at(a) if p.has("tags") else {}
+		if not card.is_empty() and k not in DB.ARMY:
+			Festival.deployed(self,side,card,z,plus)
 		if k in DB.SPELLS:
 			if k in [15, 16, 24, 53, 57, 59, 77, 79, 85, 88, 100, 101, 103, 154, 156]:
 				heroes[side].revealed = true
@@ -1064,6 +1121,7 @@ func resolve_action(t, a, z, plus, choice, staged):
 		else:
 			after_spawn(spawn(k, side, z), plus, choice)
 			if k==121 and plus: heroes[side].armor += 2
+			if not card.is_empty() and k in DB.ARMY: Festival.deployed(self,side,card,z,plus)
 		events.append({"t": "card", "z": z, "k": k})
 		last = ("我方" if side == 0 else "敌方") + ("装备" if k in DB.WEAPONS else "部署") + " · " + C[k].n
 		return true
@@ -1087,6 +1145,7 @@ func resolve_action(t, a, z, plus, choice, staged):
 		u.spent += route.size()
 		steps.clear()
 		move_to(u,route.back(),route)
+		if u.hp>0 and u.z in realm.cells and Festival.fire(self,side,"trail"): u.ap += 1
 		last = C[u.k].n + " · 移动 " + str(route.size()) + " 格"
 		return true
 	if t == "hit" and z in strikes(u):
@@ -1097,7 +1156,9 @@ func resolve_action(t, a, z, plus, choice, staged):
 		steps.clear()
 		u.revealed = true
 		begin_action(u)
+		var paired = not festival.is_empty() and flank(u,units[z])
 		fight(u, units[z], plus, choice)
+		if not festival.is_empty(): Festival.strike(self,u,paired)
 		return true
 	return false
 
@@ -1296,6 +1357,8 @@ func push(u, origin):
 	move_to(u, z, [z], true)
 	if report and u.z==z and z in ice and ice[z].s==side and u.s!=side:
 		report.award(self,19,side,-1,u.id)
+	if u.hp>0 and u.s!=side and z in ice and ice[z].s==side and Festival.fire(self,side,"frost"):
+		u.slow=maxi(2,u.slow)
 	if u.hp <= 0 or winner >= 0 or z not in ice or ice[z].s == u.s:
 		return
 	for n in adj(z):
@@ -1339,8 +1402,10 @@ func move_to(u, z, route, forced = false, returning = false):
 		if forced:
 			u.slow = maxi(u.slow, 1)
 		else:
+			if u.ap>0 and research!=null: research.ice_loss=u.id
 			u.ap = maxi(u.ap - 1, 0)
 	realm.land(self,u)
+	if not festival.is_empty(): Festival.home_ground(self,u)
 
 
 func in_shadow(z, s):
@@ -1571,6 +1636,7 @@ func bonus_step(a, z):
 		var w = spawn(4, side, z)
 		w.hp = 2
 		w.phantom = true
+		Festival.phantom(self,w)
 		events.append({"t": "card", "id": w.id, "z": z, "k": 4})
 	else:
 		var u = units[a]
@@ -1826,6 +1892,8 @@ func fight(u, v, plus, choice = -1):
 						offer_walk(other, "鼓舞")
 				break
 	u.shatter = 0
+	if marked and actual>0 and Festival.fire(self,side,"hunt"): offer_walk(u)
+	if armed and Festival.fire(self,side,"gear"): u.shield=true
 	if skater:
 		offer_skate(u, v.id if marked and u.k == 58 else -1)
 	last = C[u.k].n + (" · 超载" if armed else " · 攻击") + " −" + str(actual)
@@ -1961,7 +2029,7 @@ func rank_actions(ai = null):
 	var seen = []
 	for i in p.hand.size():
 		var k = p.hand[i]
-		if not DB.allowed(k, me.race) or k in seen or C[k].c > p.energy:
+		if (not DB.allowed(k, me.race) and (festival.is_empty() or k not in DB.LIST)) or k in seen or C[k].c > p.energy:
 			continue
 		seen.append(k)
 		if (
@@ -2222,6 +2290,7 @@ func observed(viewer, public_hand = false):
 func preview_copy(public_only = false):
 	var test = get_script().new()
 	test.terrain = terrain
+	test.festival = festival.duplicate(true)
 	test.realm = realm.copy()
 	if objective != null:
 		test.objective = objective.copy()
@@ -2241,6 +2310,9 @@ func preview_copy(public_only = false):
 			var copy = players[s].duplicate()
 			copy.hand = players[s].hand.duplicate() if s==side else []
 			copy.pile = []
+			if copy.has("tags"):
+				copy.tags = players[s].tags.duplicate(true) if s==side else []
+				copy.stock = []
 			test.players.append(copy)
 	else:
 		test.players = players.duplicate(true)
@@ -2657,6 +2729,7 @@ func summon_phantom(z):
 	var ghost = spawn(4,side,z)
 	ghost.hp = 2
 	ghost.phantom = true
+	Festival.phantom(self,ghost)
 	events.append({"t":"card","id":ghost.id,"z":z,"k":4})
 
 

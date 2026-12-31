@@ -219,6 +219,8 @@ func continuation():
 func cup():
 	h.activate("modes")
 	h.activate("game4")
+	# An existing pre-upgrade tournament remains playable, including non-pilots.
+	m.journey.enroll(m)
 	m.begin_run()
 	var t=m.profile.festival
 	check(m.journey.valid_tour(t) and m.stage==0 and t.race==6,"valid draw")
@@ -253,10 +255,12 @@ func cup():
 	m.g.winner=0
 	m.journey.proceed(m)
 	check(m.profile.cups==1 and m.profile.year==17 and m.profile.festival.is_empty() and m.layout==0,"crowned")
+	m.journey.enroll(m)
 	m.begin_run()
 	m.g.winner=1
 	m.journey.proceed(m)
 	check(m.profile.cups==1 and m.profile.festival.is_empty(),"loss ends cup")
+	m.journey.enroll(m)
 	m.begin_run()
 	m.lobby()
 	h.activate("modes")

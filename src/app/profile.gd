@@ -33,7 +33,9 @@ var festival = {}
 const Archive = preload("res://src/app/classic_archive.gd")
 var archive = Archive.new()
 var classic = Archive.fresh()
-var pilgrimage = {}
+const Run = preload("res://src/app/festival_run.gd")
+var saga = Run.fresh()
+const Path = Run.Path
 
 
 func read_chronicle(cfg):
@@ -48,8 +50,6 @@ func read_chronicle(cfg):
 	story_clear = masks[0] & 255
 	puzzle_clear = masks[1] & 255
 	cups = masks[2]
-	# Preserve the alternate tournament when this build loads the same profile.
-	pilgrimage = cfg.get_value("chronicle","pilgrimage",{})
 	var stored = cfg.get_value("chronicle","classic",Archive.fresh())
 	if Archive.valid(stored):
 		classic = stored
@@ -58,6 +58,17 @@ func read_chronicle(cfg):
 		last_issue = "经典战纪索引异常，已保留原存档并暂停写入"
 	var record = cfg.get_value("chronicle","festival",{})
 	festival = record if preload("res://src/app/journey.gd").valid_tour(record) else {}
+	var book = cfg.get_value("chronicle","pilgrimage",Run.fresh())
+	if Run.valid(book) and Path.valid(book) and (festival.is_empty() or book.run.is_empty()):
+		Path.migrate(book,self)
+		if not Path.valid(book):
+			blocked=true
+			last_issue="英雄之路记录无法识别，已保留原存档并暂停写入"
+			return
+		saga = book
+	else:
+		blocked = true
+		last_issue = "大典记录无法识别，已保留原存档并暂停写入"
 
 
 func valid(numbers):
@@ -131,7 +142,9 @@ func read_data(m):
 				and not d.name.strip_edges().is_empty()
 				and valid(d.get("counts", []))
 			):
-				decks.append(make_deck(d.name, d.counts))
+				var deck_data = make_deck(d.name, d.counts)
+				if d.get("styles") is Dictionary: deck_data.styles=d.styles
+				decks.append(deck_data)
 			else:
 				blocked = true
 				last_issue = "部分牌组无法读取，已保留存档并暂停写入"
@@ -190,7 +203,7 @@ func save(m):
 	cfg.set_value("chronicle","year",year)
 	cfg.set_value("chronicle","festival",festival)
 	cfg.set_value("chronicle","classic",classic)
-	if pilgrimage: cfg.set_value("chronicle","pilgrimage",pilgrimage)
+	cfg.set_value("chronicle","pilgrimage",saga)
 	cfg.set_value("storage", "slots", DB.CARDS.size())
 	cfg.set_value("storage", "custom", m.deck >= DB.PRESETS)
 	cfg.set_value("storage", "decks", decks)
@@ -257,5 +270,5 @@ func verify_write(file, m):
 		and check.get_value("chronicle","year") == year
 		and check.get_value("chronicle","festival") == festival
 		and check.get_value("chronicle","classic") == classic
-		and check.get_value("chronicle","pilgrimage",{}) == pilgrimage
+		and check.get_value("chronicle","pilgrimage") == saga
 	)

@@ -100,6 +100,7 @@ func player(spatial=false):
 
 
 func _ready():
+	clips["reveal"] = preload("res://assets/festival/reveal.wav")
 	Catalog.install()
 	Catalog.apply_levels(get_parent().profile.mix)
 	prepare_weapons()
@@ -407,7 +408,7 @@ func fx(key, gain = 0., pitch = 1., cell = -1):
 		return
 	var m=get_parent()
 	var clip = clips.get(key)
-	var bus = Catalog.bus_for(key)
+	var bus = "UI" if key=="reveal" else Catalog.bus_for(key)
 	var family = key
 	var choice = ""
 	var take = ""

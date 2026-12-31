@@ -1,0 +1,136 @@
+extends RefCounted
+## A festival edition is a separate identity with a regular art/rules carrier.
+## This keeps all 168 ordinary cards, gallery indices and saves stable.
+const DB = preload("res://data/cards.gd")
+const Roads = preload("res://data/route_decks.gd")
+const ROSTER = [0,1,2,3,4,5,6,7]
+const OPEN = {
+	0:[137,141,89,1,4,5,43,16,42,31],
+	1:[105,91,11,4,5,16,47,34,48,107],
+	2:[149,89,53,13,5,55,16,145,57,93],
+	4:[89,129,95,4,5,65,16,67,66,3],
+	6:[161,165,77,89,4,5,16,78,79,1],
+	7:[98,94,89,4,5,16,113,83,85,84],
+	5:[153,153,96,90,1,4,5,71,16,73],
+	3:[121,121,60,94,1,4,5,59,16,62],
+}
+const SIGNS = {
+	"heat":["余热工艺","每次己方行动首次有效维修建筑或机械，目标获得 2 护甲"],
+	"gear":["铆钉王冠","每次己方行动首次超载攻击后，若射手存活则获得圣盾"],
+	"hunt":["回风之路","每次己方行动首次普攻击中标记目标，攻击者可免费移一步"],
+	"fang":["银枝兽笛","部署野兽时，若场上有己方陷阱，野兽获得圣盾"],
+	"drum":["不落战鼓","每次己方行动首次普攻击杀后，存活的攻击者可免费移一步"],
+	"clan":["游骑长缨","每次己方行动首次在距英雄至少 3 格处部署士兵，该兵获 2 行动点"],
+	"frost":["冰脊之风","每次己方行动首次将敌人击退至己方霜地，使其迟缓至少 2"],
+	"wake":["鳞火灯","结束己方行动时若剩 2 能量，下次行动获得 1 能量，上限 10"],
+	"soul":["引渡者之灯","余魂被归魂灯消耗后，下一只幻魂获圣盾，不叠加"],
+	"ghost":["百渡铃","每次己方行动首次召唤幻魂，幻魂立即获得 2 行动点"],
+	"wall":["白石誓约","己方每次行动首次部署结阵士兵，该兵获得圣盾"],
+	"mirror":["镜海余光","己方每次行动首次主动折返，折返者获护甲 2，英雄恢复 1 行动点"],
+	"blood":["赤血回响","每次主动支付血契后，英雄获得 2 护甲"],
+	"torch":["烽火相传","己方每次行动首次部署士兵，若与英雄相邻，获得 1 行动点并可立刻行动"],
+	"watch":["守望余晖","己方行动结束留 2 能量，英雄获得 2 护甲"],
+	"trail":["星桥渡令","己方每次行动首次步行到地图事件格，返还 1 行动点"],
+	"oath":["断桥契印","每次己方行动开始获得 1 能量，最多 10"],
+	"banner":["行军仪仗","每战首个部署的士兵获得圣盾且能立即行动"],
+	"anchor":["重铸军旗","每次己方行动首次普通击杀后，英雄获 2 护甲"],
+	"lion":["银狮号角","每次己方行动首次实际治疗后，受疗友军获圣盾"],
+	"glass":["两面星盘","每次己方行动首次夹击后，英雄获得 1 能量"],
+	"coal":["余烬之杯","每次己方行动首次普通击杀后，英雄恢复 3 生命"],
+}
+const HERO = {
+	0:["wall","lion","白石营火",137,"守誓扈从"],
+	1:["heat","gear","轮轴重燃",47,"炉心工兵"],
+	2:["hunt","fang","深林鸟信",149,"巡夜幼狼"],
+	3:["blood","coal","断链余烬",121,"焚血侍者"],
+	4:["drum","clan","鼓声未歇",129,"裂阵斧手"],
+	5:["mirror","glass","水庭试镜",153,"星渡行者"],
+	6:["frost","wake","冬关灯誓",161,"引霜幼龙"],
+	7:["soul","ghost","暮钟归舟",113,"渡灯侍者"],
+}
+const CURSES = {
+	"weight":"负重行军 · 下一战英雄首个己方行动少 1 行动点",
+	"scar":"血色契约 · 本届生命上限 −4，净化同时放弃断桥契印",
+	"night":"漫长寒夜 · 下一战英雄每次治疗量至多 1",
+	"burden":"沉重行囊 · 本届每战首张牌不触发强化，可净化",
+	"ban":"封印 · 试炼中英雄技能不可用",
+}
+const BRANCH = ["原版","守印","借势","传承","宝物"]
+const EXTRAS = ["","使用后英雄获 2 护甲","使用后返还 1 能量，最多 10","部署后若结阵则获圣盾，否则获得 2 护甲","恢复行动点，并为目标赋予圣盾"]
+# Edition ids have a separate run identity. The carrier supplies legal targets,
+# cost, stats and art, while the edition adds one explicit deployment effect.
+const EDITIONS = {
+	137:"结阵登场时，同时为四邻友军各加 1 护甲",
+	47:"登场时，同时为四邻友方机械与建筑各修复 1 点",
+	149:"己方有陷阱时，登场额外获得 1 行动点",
+	121:"支付血契登场时，额外恢复英雄 1 点生命",
+	129:"登场时若英雄已受伤，额外获得 1 行动点",
+	153:"登场时获得一次相邻空格的免费移步机会",
+	161:"登场时在脚下铺设霜地",
+	113:"登场时携带一缕余魂"
+}
+static func extra(card):
+	if card.mod==3:return EXTRAS[3]+"。"+EDITIONS.get(card.k,"")
+	return EXTRAS[card.mod]
+
+const REGION_CARD = [13,79,59,85,43,47,65,71]
+const REGION_PRICE = ["weight","night","burden","weight","night","burden","weight","night"]
+const LINK = {
+	"wall":[137,31,42,41],"lion":[43,44,46,139],"heat":[47,48,105],"gear":[107,49,50],
+	"hunt":[53,54,57,145],"fang":[149,13,14,151],"blood":[59,60,121,122],"coal":[61,123,124],
+	"drum":[65,66,129],"clan":[133,134,135],"mirror":[71,72,153,154],"glass":[73,74,155,156],
+	"frost":[77,79,161,163],"wake":[165,166,167],"soul":[83,113,117],"ghost":[117,118,119],
+	"torch":[4,89,90,96],"watch":[21,25,27],"trail":[6,22,23],"banner":[6,7],"anchor":[15,16],
+}
+static func tags(k):
+	var out=[DB.PURPOSE[k]]
+	for race in 8:
+		for i in 3:
+			var row=path(race,i)
+			if k in row.pics or (DB.CARDS[k].race==race and k in row.opening+row.payoff):
+				out.append(TRACKS[race][i])
+	return out
+const DIFFICULTY = ["初行","精锐","传奇"]
+const TRACKS = [["结阵","圣盾","行军"],["维修","超载","护甲"],["标记","游射","野兽"],["血契","汲取","献祭"],["破阵","狂怒","远征"],["残影","夹击","连攻"],["霜地","击退","余能"],["余魂","怨咒","幻魂"]]
+
+static func path(race, lane):
+	return Roads.LISTS[3*race + lane]
+
+static func start(race, lane):
+	if lane == 0:
+		return OPEN[race].duplicate()
+	var road = path(race,lane)
+	return [1,4,5,16]+road.opening.slice(0,4)+[road.payoff[0],road.pics[2]]
+
+static func guest(r):
+	return HERO[r.route[r.choice].rival][3]
+
+static func edition(k):
+	for a in HERO.values():
+		if a[3] == k: return a[4]
+	return "驿路前锋"
+
+static func title(card):
+	if card.mod == 4: return "王庭行军令"
+	if card.mod == 3: return edition(card.k)
+	return DB.CARDS[card.k].n + ("" if card.mod == 0 else "·"+BRANCH[card.mod])
+
+static func name_list(cards):
+	return "  ".join(cards.map(func(k):return DB.CARDS[k].n))
+
+static func effects(ids):
+	return "  ".join(ids.map(func(id):return SIGNS[id][0] if id in SIGNS else CURSES[id].split(" · ")[0]))
+
+static func lane_for(r):
+	var best = -1
+	var lane = r.lane
+	for i in 3:
+		var road = path(r.race,i)
+		var score = 2 if i == r.lane else 0
+		for c in r.cards:
+			if not c.bench and c.k in road.opening+road.payoff+road.support:
+				score += 1 + int(c.mod != 0)
+		if score > best:
+			best = score
+			lane = i
+	return lane

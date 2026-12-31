@@ -544,6 +544,8 @@ func paint_interface():
 			return
 		battle()
 		m.impact.edges(self)
+		if g.research!=null and g.research.age>0. and g.winner<0 and not m.scenic:
+			ThemeKit.badge(self,Rect2(572,93,456,45),g.research.flash,ThemeKit.TEAL,21)
 		if m.choice_target >= 0:
 			action_choice()
 			return
@@ -872,6 +874,11 @@ func draw_preview():
 	var tint = (BLUE if u.s == 0 else RED) if u else frame_color(k)
 	var description = "" if hero else D.mechanic(k)
 	var caption = "" if hero else D.type_line(k)
+	if target.has("i") and not g.festival.is_empty() and target.i<g.players[0].tags.size():
+		var item = g.players[0].tags[target.i]
+		if item.get("mod",0)>0:
+			caption = g.Festival.F.title(item)
+			description = g.Festival.F.extra(item)+"。"+description
 	if u and u.phantom:
 		caption = D.type_line(k,true)
 		description = D.PHANTOM_RULE
@@ -1215,6 +1222,8 @@ func hand(live = 0):
 		var available = g.side == 0 and i in m.hud.turn_hints.playable and g.steps.is_empty()
 		var can = (available and m.anchor < 0) or m.chosen == i
 		full_card(k, r, false, 1. if can else .55, true, null, true)
+		if p.has("tags") and p.tags[i].get("mod",0)>0:
+			ThemeKit.badge(self,Rect2(r.end.x-73,r.position.y-12,72,32),g.Festival.F.BRANCH[p.tags[i].mod],ThemeKit.TEAL,16)
 		if can:
 			var ink = ThemeKit.GOLD if m.chosen == i else ThemeKit.TEAL
 			ThemeKit.edge(self,r.grow(2),ink,15.,2.7)
@@ -1604,6 +1613,10 @@ func prompt():
 		reason = "返回原战报，本次练习不计胜负和战术进度。"
 	elif m.strategy == m.Campaign.FESTIVAL:
 		reason = "保留本届赛程，下次从本战开头重来。"
+		if not m.g.festival.is_empty():
+			reason = "下次从已确认的操作继续本战。"
+			if m.profile.saga.run.trial and m.wait<=0 and m.g.side==0:
+				ThemeKit.button(self,"retreat",Rect2(594,630,412,63),"撤退 · 带伤返回并放弃奖励",ThemeKit.Role.DANGER_ACTION)
 	elif m.Campaign.fixed(m.strategy):
 		reason = "已通过的关卡会保留，本关下次从头开始。"
 	ThemeKit.label(self,"结束本次解题？" if puzzle else ("结束练习？" if m.classic.practice else "返回主菜单？"),490,377,620,32,GOLD,true,true)

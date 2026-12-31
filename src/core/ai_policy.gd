@@ -3,6 +3,8 @@ extends "res://src/core/ai_actions.gd"
 ## private copies. Fixed limits keep decisions independent of frame rate.
 var remaining = 0
 var depth = 0
+var budget = 0
+var rank = 0
 
 
 var queue = []
@@ -16,15 +18,17 @@ func decide(board, mode):
 
 
 func start(board, mode):
-	setup(board, mode>0)
-	remaining = 256 if deep else 64
-	depth = 7 if deep else 4
+	rank = board.festival.get("difficulty",0) if board.side==1 else 0
+	setup(board, mode>0 or rank>=4)
+	budget = 40+rank*16 if rank else (256 if deep else 64)
+	remaining = budget
+	depth = 3+mini(7,rank/2) if rank else (7 if deep else 4)
 	result = g.rank_actions(self)
 	g.ai_stats = {"candidates":by_kind.size(),"nodes":0,"primary":result[0]}
 	board.ai_stats = g.ai_stats
 	if result!=best or best_score>=10000 or best[0]=="end":
 		return
-	if should_search or (foe.hp<=5 and best_score>=55 and by_kind.size()>1):
+	if rank>=3 or should_search or (foe.hp<=5 and best_score>=55 and by_kind.size()>1):
 		queue = by_kind.values()
 
 
@@ -40,7 +44,7 @@ func advance(deadline = -1):
 			result = candidate[1]
 		if value>=100000:
 			break
-	g.ai_stats.nodes = (256 if deep else 64) - remaining
+	g.ai_stats.nodes = budget - remaining
 	return result
 
 
@@ -65,7 +69,7 @@ func line(cmd, prior):
 			score -= 3
 		pos = t.heroes[1-side].z
 		var hit = next_strike(t,pos)
-		if hit.is_empty() and t.heroes[1-side].hp<=5 and step+1<depth and t.players[side].energy>=1:
+		if hit.is_empty() and t.heroes[1-side].hp<=5+rank and step+1<depth and t.players[side].energy>=1:
 			# Continue a forced line through a spell, equipment or a charge.
 			hit = t.rank_actions()
 			if hit[0] not in ["skill","card","hit","walk"]:
@@ -85,6 +89,17 @@ func line(cmd, prior):
 		var reach = w.r if v.k in t.DB.BUILDINGS else w.r + maxi(0,t.C[v.k].ap-1-v.slow)
 		if t.dist(v.z,me.z)<=reach:
 			risk += w.atk
+	if rank>=2:
+		# Increasing value for visible counterplay, protection and objective control.
+		var caution=minf(4.,rank*.24)
+		score-=maxi(0,risk-me.armor-me.plate)*caution if not me.shield else 0.
+		score+=caution*(int(me.shield)*2+mini(me.armor,4))
+		if rank>=4:
+			for u in t.units.values():
+				if u.s!=side:continue
+				if u.z in t.realm.cells and t.terrain in [t.Realm.FLAG,t.Realm.DRUM]:
+					score+=caution*2
+				if rank>=6 and u.k in t.DB.ARMY and t.dist(u.z,them.z)<=2:score+=caution
 	if risk>=me.hp+me.armor+me.plate and not me.shield:
 		score -= 160
 	return score
