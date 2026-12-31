@@ -628,7 +628,7 @@ func section_is_editor():
 	return section == "editor" and modal == ""
 
 
-func edit_deck(idx, copy = false):
+func edit_deck(idx, copy = false, seed_deck = null):
 	war.editing = false
 	slot = idx - D.PRESETS if idx >= D.PRESETS and not copy else -1
 	draft = []
@@ -636,7 +636,10 @@ func edit_deck(idx, copy = false):
 	last_added = -1
 	category = 0
 	deck_filter.reset()
-	if idx >= 0:
+	if seed_deck != null:
+		draft = seed_deck.cards.duplicate()
+		original_name = seed_deck.name
+	elif idx >= 0:
 		var item = D.preset(idx,trying) if road.full() and idx<D.PRESETS else m.profile.get_deck(idx)
 		for k in D.LIST:
 			for j in item.counts[k]:
@@ -710,6 +713,8 @@ func persist():
 	if slot < 0:
 		if m.profile.decks.size() >= m.profile.LIMIT:
 			return
+		if road.page=="extract" and road.extraction.style>=0:
+			item.styles={trying:road.extraction.style}
 		m.profile.decks.append(item)
 		m.deck = m.profile.decks.size() + D.PRESETS - 1
 	else:
@@ -723,7 +728,7 @@ func persist():
 		m.profile.hero = before_hero
 		tip("保存失败，已保留本次编辑")
 		return
-	if road.full(): road.deck = m.deck
+	if road.full(): road.saved_deck(self)
 	finish_editor()
 	tip("已保存并选用「" + label + "」")
 
@@ -1217,7 +1222,8 @@ func activate(id):
 					tip("已撤销上一步")
 			"fill":
 				remember_draft()
-				for k in D.FILL_ORDER:
+				var order = road.Path.core_fill(road.extraction,edit_race()) if road.page=="extract" else D.FILL_ORDER
+				for k in order:
 					if draft.size() == D.DECK_SIZE:
 						break
 					if k not in draft and D.allowed(k,edit_race()):

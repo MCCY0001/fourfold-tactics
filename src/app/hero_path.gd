@@ -6,6 +6,7 @@ const C = preload("res://data/campaign.gd")
 const D = preload("res://data/cards.gd")
 const Tracker = preload("res://src/core/tactic_tracker.gd")
 const F = preload("res://data/festival.gd")
+const DECK_MODES = [C.DUEL,C.FLAGS,C.FESTIVAL]
 
 static func blank():
 	return {"found":{},"mastered":{},"rivals":{},"cups":0,"styles":[],"presets":{},
@@ -55,6 +56,7 @@ static func valid(book):
 			if s.has("last"):
 				if not s.get("modern") is bool or not s.last is Array: return false
 				if not s.modern and not D.compatible(s.last,race): return false
+			if not valid_results(s,race): return false
 			for v in s.versions:
 				if not v is Dictionary or not v.get("counts") is Array or not D.compatible(v.counts,race) or not v.get("name") is String: return false
 			for i in s.foes:
@@ -108,12 +110,105 @@ static func stamp(p,race,id):
 static func version(label,counts):
 	return {"name":label,"counts":counts.duplicate(),"cards":[],"signs":[]}
 
+# Results follow an exact 20-card list inside one hero/style. Store only
+# used card IDs in numeric order, independent of labels, slots and favorites.
+static func deck_key(counts):
+	var ids=PackedStringArray()
+	for k in counts.size():
+		for copy in counts[k]: ids.append(str(k))
+	return ",".join(ids)
+
+static func valid_results(s,race):
+	var results=s.get("deck_results",{})
+	if not results is Dictionary: return false
+	var total=[0,0]
+	for key in results:
+		if not key is String or not results[key] is Dictionary: return false
+		var ids=key.split(",")
+		if ids.size()!=D.DECK_SIZE: return false
+		var prev=-1
+		var copies=0
+		for id in ids:
+			if not id.is_valid_int(): return false
+			var k=int(id)
+			if str(k)!=id or k<prev or not D.allowed(k,race): return false
+			copies=copies+1 if k==prev else 1
+			if copies>D.cap(k): return false
+			prev=k
+		for mode in results[key]:
+			if not mode is int or mode not in DECK_MODES: return false
+			var pair=results[key][mode]
+			if not pair is Array or pair.size()!=2: return false
+			for i in 2:
+				if not pair[i] is int or pair[i]<0: return false
+				if pair[i]>(s.wins if i==0 else s.losses)-total[i]: return false
+				total[i]+=pair[i]
+	return true
+
+static func record_deck(s,counts,mode,won):
+	if not s.has("deck_results"): s.deck_results={}
+	var key=deck_key(counts)
+	if not s.deck_results.has(key): s.deck_results[key]={}
+	var scores=s.deck_results[key]
+	if not scores.has(mode): scores[mode]=[0,0]
+	scores[mode][int(not won)]+=1
+
+static func score(s,counts,mode=-1):
+	var scores=s.get("deck_results",{}).get(deck_key(counts),{})
+	var total=[0,0]
+	for id in scores:
+		if mode==-1 or mode==id:
+			total[0]+=scores[id][0]
+			total[1]+=scores[id][1]
+	return total
+
 static func changes(a,b):
 	var delta=[]
 	for k in D.LIST:
 		var diff=b[k]-a[k]
 		if diff: delta.append(("%+d  "%diff)+D.CARDS[k].n)
 	return delta
+
+# Only ordinary, playable base cards leave the tournament. Rank the final
+# lineup using its investments and synergies, but let the player override it.
+static func core_draft(v,race):
+	var path=F.path(race,v.lane)
+	var pool={}
+	var weight={}
+	for c in v.cards:
+		var k=c.k
+		if c.get("bench",false) or c.mod==4 or not D.allowed(k,race): continue
+		pool[k]=mini(D.cap(k),pool.get(k,0)+1)
+		if not weight.has(k):
+			weight[k]=int(D.CARDS[k].race==race)
+			if k in path.pics or k in path.payoff: weight[k]+=4
+			elif k in path.opening+path.support: weight[k]+=2
+			for sign_id in v.signs:
+				if k in F.LINK.get(sign_id,[]): weight[k]+=2
+		weight[k]+=1+2*int(c.mod!=0)
+	var ids=pool.keys()
+	ids.sort_custom(func(a,b):return weight[a]>weight[b] if weight[a]!=weight[b] else a<b)
+	var plan={"pool":{},"picked":[],"lane":v.lane,"style":v.get("style",-1)}
+	for k in ids:
+		plan.pool[k]=pool[k]
+		if plan.picked.size()+pool[k]<=8: toggle_core(plan,k)
+	return plan
+
+static func toggle_core(plan,k):
+	if k not in plan.pool: return false
+	var remove=k in plan.picked
+	if not remove and plan.picked.size()+plan.pool[k]>D.DECK_SIZE: return false
+	for i in plan.pool[k]:
+		if remove: plan.picked.erase(k)
+		else: plan.picked.append(k)
+	return true
+
+static func core_fill(plan,race):
+	var path=F.path(race,plan.lane)
+	var order=[]
+	for k in path.opening+path.payoff+path.support+path.response+D.FILL_ORDER+D.LIST:
+		if k not in plan.pool and k not in order and D.allowed(k,race): order.append(k)
+	return order
 
 static func crown(h,r,modern):
 	h.cups+=1
@@ -128,9 +223,45 @@ static func crown(h,r,modern):
 		v.lane=r.lane
 	h.crowns.append(v)
 
+# Earlier styles only have aggregate wins. A linked classic crown identifies
+# the enrollment. Only matching formal reports in that run can be attributed.
+static func restore_results(profile,race,h):
+	var entries={}
+	for v in h.crowns:
+		if v.cards or not v.get("year") is int: continue
+		var s=style(h,v.get("style",-1))
+		if s.is_empty() or s.has("deck_results"): continue
+		entries[v.year]=v if not entries.has(v.year) else {}
+	if entries.is_empty(): return
+	var finals={}
+	for row in profile.classic.rows:
+		if row.race!=race or row.year not in entries or not row.won or row.stage!=C.FINALS-1: continue
+		if row.year in finals: finals[row.year]=-1
+		else: finals[row.year]=row.run
+	var recovered={}
+	var seen={}
+	for row in profile.classic.rows:
+		if row.race!=race or not row.won or row.run!=finals.get(row.year,-1): continue
+		var v=entries[row.year]
+		var key=[row.year,row.run,row.stage]
+		if v.is_empty() or key in seen: continue
+		var report=profile.archive.report(profile,row.id)
+		var config=report.get("config",{})
+		if config.get("run")!=row.run or config.get("counts")!=v.counts: continue
+		seen[key]=true
+		if not recovered.has(v.style): recovered[v.style]=[]
+		recovered[v.style].append(v.counts)
+	for id in recovered:
+		var s=h.styles[id]
+		if recovered[id].size()>s.wins: continue
+		for counts in recovered[id]: record_deck(s,counts,C.FESTIVAL,true)
+
 # Existing saves only have reliable per-hero evidence in the detailed journals.
 static func migrate(book,profile=null):
-	if book.has("roads"): return
+	if book.has("roads"):
+		if profile!=null:
+			for race in book.roads: restore_results(profile,race,book.roads[race])
+		return
 	var rows=profile.classic.rows if profile!=null else []
 	if rows.is_empty() and book.history.is_empty() and book.run.get("fights",[]).is_empty(): return
 	book.road_version=1
@@ -201,7 +332,7 @@ static func commit_result(book,match_info,tracker,won,champion):
 	var rank=honors(h)
 	var before=level(book,a.race)
 	var note=[]
-	var real=a.mode in [C.DUEL,C.FLAGS,C.FESTIVAL]
+	var real=a.mode in DECK_MODES
 	var s=style(h,a.style) if real else {}
 	h.last=a.key
 	if real:
@@ -214,6 +345,7 @@ static func commit_result(book,match_info,tracker,won,champion):
 			else: s.losses+=1
 			if a.rival not in s.foes: s.foes[a.rival]=[0,0]
 			s.foes[a.rival][int(not won)]+=1
+			if not a.modern: record_deck(s,a.cards,a.mode,won)
 		s.last=a.cards.duplicate(true)
 		s.modern=a.modern
 		if a.modern: s.last=s.last.filter(func(c):return not c.bench)

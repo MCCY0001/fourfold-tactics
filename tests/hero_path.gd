@@ -175,6 +175,82 @@ func boot():
 	m.profile.read_data(m)
 	m.strategy=C.FESTIVAL
 
+func scorecards():
+	var b=R.fresh()
+	var h=P.write(b,6)
+	var a=data(6,C.DUEL)
+	a.style=P.create(h,"甲")
+	var s=h.styles[0]
+	var first=a.cards
+	var other=D.preset(27,6).counts
+	s.wins=5
+	check(P.valid(b) and P.score(s,first)==[0,0],"legacy aggregate is not a version result")
+	result(b,a,[],true)
+	s.versions.append(P.version("原版",first))
+	s.versions.append(P.version("重命名",first))
+	var snapshots=s.versions.duplicate(true)
+	a.mode=C.FLAGS
+	result(b,a,[],false)
+	a.mode=C.FESTIVAL
+	a.key="classic/20/2"
+	result(b,a,[],true)
+	result(b,a,[],true)
+	a.key=""
+	a.cards=other
+	result(b,a,[],false)
+	check(P.score(s,first)==[2,1] and P.score(s,other)==[0,1],"pre-favorite, duplicate and changed list")
+	check(P.score(s,first,C.DUEL)==[1,0] and P.score(s,first,C.FLAGS)==[0,1] and P.score(s,first,C.FESTIVAL)==[1,0],"mode filter")
+	a.modern=true
+	a.cards=[{"k":167,"mod":1,"bench":false}]
+	result(b,a,[],true)
+	a.trial=true
+	result(b,a,[],true)
+	check(s.wins==8 and s.losses==2 and s.trials==1 and s.deck_results.size()==2,"pilgrimage separate from decks")
+	check(s.versions==snapshots and P.valid(b),"frozen versions")
+	a=data(6,C.DUEL)
+	a.style=P.create(h,"乙")
+	result(b,a,[],false)
+	check(P.score(h.styles[1],first)==[0,1] and P.score(s,first)==[2,1],"same list in independent styles")
+	var key=P.deck_key(first)
+	var history=s.deck_results
+	for bad in [{"invalid":{}},{key:{C.STORY:[1,0]}},{key:{C.DUEL:[-1,0]}},{key:{C.DUEL:[1]}},{key:{C.DUEL:[9,1]}}]:
+		s.deck_results=bad
+		check(not P.valid(b),"invalid result record")
+	s.deck_results=history
+	check(P.valid(b),"scores restored")
+
+func extraction():
+	for race in 8:
+		for lane in 3:
+			var v={"cards":[],"signs":[],"lane":lane}
+			for k in P.F.start(race,lane): v.cards.append({"k":k,"mod":0})
+			var plan=P.core_draft(v,race)
+			check(plan.picked.size() in range(1,9) and plan.style==-1,["seed",race,lane])
+			var draft=plan.picked.duplicate()
+			for k in P.core_fill(plan,race):
+				if draft.size()==D.DECK_SIZE: break
+				if k not in draft: draft.append(k)
+			var counts=[]
+			counts.resize(D.CARDS.size())
+			counts.fill(0)
+			for k in draft: counts[k]+=1
+			check(D.compatible(counts,race),["legal draft",race,lane])
+	var v={"cards":[{"k":167,"mod":1},{"k":167,"mod":2},{"k":167,"mod":0},
+		{"k":161,"mod":3},{"k":23,"mod":4},{"k":137,"mod":3},{"k":165,"mod":0,"bench":true}],
+		"lane":2,"style":0,"signs":["wake"]}
+	var original=v.duplicate(true)
+	var plan=P.core_draft(v,6)
+	check(plan.pool=={167:2,161:1} and plan.picked.size()==3,"base copies, cap, no treasure, guest or bench")
+	check(P.toggle_core(plan,167) and plan.picked==[161] and not P.toggle_core(plan,137),"deselect stack")
+	check(v==original,"extraction leaves champion intact")
+	var many={"cards":[],"lane":0,"signs":[]}
+	for k in D.LIST:
+		if D.allowed(k,6): many.cards.append({"k":k,"mod":0})
+	var large=P.core_draft(many,6)
+	for k in large.pool:
+		if k not in large.picked: P.toggle_core(large,k)
+	check(large.picked.size()==D.DECK_SIZE,"large archives cannot overflow")
+
 func championship():
 	boot()
 	var p=m.profile
@@ -235,13 +311,25 @@ func championship():
 	m.journey.settle(m)
 	h=P.read(p.saga,6)
 	check(P.honors(h)==3 and h.mastered.size()==8 and h.cups==1 and h.rivals.size()==5,"double honor")
+	check(P.score(h.styles[0],counts,C.FESTIVAL)==[1,0],"registered deck after rollback and retry")
 	check(h.styles[0].wins==1 and h.crowns[0].counts==counts and "逆风龙巢" in h.crowns[0].name,"frozen snapshot")
 	check(p.cups==1 and p.year==17 and P.valid(p.saga),"single settlement")
 	var before=p.saga.duplicate(true)
 	m.free()
 	boot()
 	check(before==m.profile.saga and not m.profile.blocked,"full disk read")
+	check(P.score(P.read(m.profile.saga,6).styles[0],counts)==[1,0],"scores persist independently of deck slots")
 	check(P.read(m.profile.saga,0).cups==0,"no cross attribution")
+	var legacy=m.profile.saga.duplicate(true)
+	var prior=P.read(legacy,6).styles[0]
+	prior.erase("deck_results")
+	var wrong=legacy.duplicate(true)
+	P.read(wrong,6).crowns[0].counts=D.preset(27,6).counts.duplicate()
+	P.migrate(wrong,m.profile)
+	check(not P.read(wrong,6).styles[0].has("deck_results"),"mismatched archive ignored")
+	P.migrate(legacy,m.profile)
+	P.migrate(legacy,m.profile)
+	check(prior.wins==1 and P.score(prior,counts)==[1,0],"recover verified old result once")
 	# Recreate a legacy archive from the actual on-disk classic final.
 	var archived=R.fresh()
 	P.migrate(archived,m.profile)
@@ -250,6 +338,9 @@ func championship():
 	check(old.games==1 and old.cups==1 and old.rivals=={rival:true} and old.found.is_empty(),"classic archive migrated once")
 	check(old.crowns.size()==1 and old.crowns[0].counts==counts and P.valid(archived),"classic final read from report")
 	m.profile.archive.remove(m.profile,m.profile.classic.rows[0].revision,"report")
+	prior.erase("deck_results")
+	P.migrate(legacy,m.profile)
+	check(P.score(prior,counts)==[0,0],"no report, no invented win")
 	var missing=R.fresh()
 	P.migrate(missing,m.profile)
 	check(P.read(missing,6).cups==1 and P.read(missing,6).crowns.is_empty(),"missing report preserves only reliable information")
@@ -307,6 +398,8 @@ func run():
 	file="user://hero-test-%d.cfg"%Time.get_ticks_usec()
 	rules()
 	coverage()
+	scorecards()
+	extraction()
 	archive()
 	championship()
 	DirAccess.remove_absolute(file)

@@ -5,6 +5,7 @@ const T = Path.T
 const K = preload("res://src/ui/command_theme.gd")
 const H = D.H
 const F = Path.F
+const SCORE_LABELS = ["全部","切磋","闪击","经典"]
 const CARDS_PER_PAGE = 15
 const REVIEW_ROWS = 6
 # Example card per technique. -1 uses the combat skill icon.
@@ -30,6 +31,9 @@ var renaming=false
 var methods_page=-1
 var show_scores=false
 var recent_page=-1
+var score_filter=0
+var extraction={}
+var core_offset=0
 
 func full():
 	return page not in ["","home"]
@@ -153,6 +157,8 @@ func reset(h):
 	chosen=Path.linked(p,h.trying,deck)
 	if chosen<0: chosen=a.featured
 	pick=suggestion(a)
+	score_filter=0
+	extraction={}
 	clue=0
 	methods_page=-1
 	show_scores=false
@@ -166,6 +172,9 @@ func back(h):
 	match page:
 		"home": page=""
 		"versions","name": page="styles"
+		"extract":
+			page="crowns"
+			extraction={}
 		_: page="home"
 	hide_field(h)
 	h.buttons.clear()
@@ -183,15 +192,16 @@ func show(h):
 	h.title_bar(H.ALL[race].name+"  ·  英雄之路")
 	marks(h,race,Vector2(1067,60),22)
 	var tabs=[["atlas","战术图鉴"],["rivals","对决记录"],["styles","我的流派"],["crowns","冠军构筑"]]
+	var current="crowns" if page=="extract" else page
 	for j in tabs.size():
-		button(h,tabs[j][0],tabs[j][1],52+j*216,108,205,tabs[j][0]==page)
+		button(h,tabs[j][0],tabs[j][1],52+j*216,108,205,tabs[j][0]==current)
 	if page=="atlas":
 		line(h,"发现  %d / 12       掌握  %d / 12"%[a.found.size(),a.mastered.size()],1116,148,409,23,K.TEAL)
 	elif Path.honors(a): line(h,Path.title(a,race),1092,147,423,23,K.GOLD)
 	match page:
 		"atlas": atlas(h,a)
 		"styles","name": styles(h,a)
-		"crowns","versions": versions(h,a)
+		"crowns","versions","extract": versions(h,a)
 		"rivals": rivals(h,a)
 	if h.expiry>h.m.tick: K.badge(h,Rect2(399,27,802,58),h.notice,K.GOLD,20)
 
@@ -441,13 +451,44 @@ func styles(h,a):
 	if page!="name": select_deck(h)
 
 func records(a):
-	return a.crowns if page=="crowns" else Path.style(a,chosen).get("versions",[])
+	return a.crowns if page in ["crowns","extract"] else Path.style(a,chosen).get("versions",[])
+
+func score_for(s,v):
+	var mode=-1 if score_filter==0 else Path.DECK_MODES[score_filter-1]
+	return Path.score(s,v.counts,mode)
+
+func rate(pair):
+	var games=pair[0]+pair[1]
+	return "%d%%"%roundi(100.*pair[0]/games) if games else "—"
+
+func score_bar(h,x,y,w,pair):
+	var games=pair[0]+pair[1]
+	h.draw_rect(Rect2(x,y,w,6),K.BRASS if games else K.LINE)
+	if games and pair[0]: h.draw_rect(Rect2(x,y,w*pair[0]/float(games),6),K.TEAL)
+
+func score_panel(h,s,v,number,x):
+	var pair=score_for(s,v)
+	line(h,"第 %d 版"%number,x,254,118,25,K.GOLD)
+	line(h,"%d 胜  %d 负"%pair if pair!=[0,0] else "暂无记录",x+124,254,178,22,K.CREAM)
+	line(h,rate(pair),x+315,254,99,26,K.TEAL)
+	score_bar(h,x,281,402,pair)
+
+func version_entry(h,s,v,j,y):
+	var r=Rect2(81,y,447,61)
+	h.choice_frame("road:record:"+str(j),r,j==index)
+	line(h,"对照" if compare==j else "%02d"%(j+1),98,y+39,56,20,K.GOLD if compare==j else K.SUB)
+	var label=v.name.rsplit(" · ",true,1)[-1]
+	line(h,label,157,y+39,262,21)
+	line(h,rate(score_for(s,v)),434,y+39,80,21,K.TEAL)
 
 func versions(h,a):
 	var list=records(a)
 	K.panel(h,Rect2(53,195,507,651),K.LINE)
 	K.panel(h,Rect2(587,195,956,651))
-	line(h,"冠军构筑" if page=="crowns" else "关键版本",87,252,422,28,K.GOLD)
+	var s=Path.style(a,chosen)
+	line(h,"关键版本" if page=="versions" else "冠军构筑",87,252,251,28,K.GOLD)
+	if page=="versions":
+		button(h,"score_mode",SCORE_LABELS[score_filter]+"   ›",367,216,160,score_filter!=0)
 	if list.is_empty():
 		line(h,"夺冠后自动收藏",626,286,840,27,K.GOLD)
 		line(h,"经典保存报名牌表，巡礼保存上场牌与祝福。",626,335,842,21,K.SUB)
@@ -458,16 +499,27 @@ func versions(h,a):
 	var start=index/6*6
 	for i in mini(6,list.size()-start):
 		var j=start+i
-		var prefix="对照   " if compare==j else ("%02d   "%(j+1))
-		button(h,"record:"+str(j),prefix+list[j].name,81,289+74*i,447,j==index)
+		if page=="versions":
+			version_entry(h,s,list[j],j,286+74*i)
+		else:
+			var prefix="对照   " if compare==j else ("%02d   "%(j+1))
+			button(h,"record:"+str(j),prefix+list[j].name,81,289+74*i,447,j==index)
 	if list.size()>6:
 		button(h,"record:"+str(start-1),"上一页",81,765,209,false,start>0)
 		button(h,"record:"+str(start+6),"下一页",314,765,213,false,start+6<list.size())
+	if page=="extract":
+		core_view(h,a,v)
+		return
 	var lines=[]
 	var art=[]
-	var modern=not v.cards.is_empty()
+	var modern=page=="crowns" and not v.cards.is_empty()
 	var delta=compare>=0 and compare!=index and not modern
-	line(h,v.name,628,250,851,27,K.GOLD)
+	if page=="versions" and delta:
+		score_panel(h,s,list[compare],compare+1,625)
+		h.arrow(Vector2(1063,254),K.SUB)
+		score_panel(h,s,v,index+1,1100)
+	else:
+		line(h,v.name,628,250,851,27,K.GOLD)
 	if modern:
 		line(h,"%d 战  ·  %s  ·  %s  ·  %d 张出战牌"%[v.length,F.DIFFICULTY[v.diff],F.TRACKS[h.trying][v.lane],v.cards.size()],626,294,872,20,K.TEAL)
 		var stacks={}
@@ -481,13 +533,20 @@ func versions(h,a):
 			lines.append(stack[0]+("  ×%d"%stack[1] if stack[1]>1 else ""))
 		for id in v.signs: lines.append("祝福 · "+F.effects([id]))
 	elif delta:
-		line(h,"第 %d 版   →   第 %d 版"%[compare+1,index+1],626,294,856,21,K.TEAL)
+		if page=="crowns": line(h,"第 %d 版   →   第 %d 版"%[compare+1,index+1],626,294,856,21,K.TEAL)
 		lines=Path.changes(list[compare].counts,v.counts)
 		for k in D.LIST:
 			if list[compare].counts[k]!=v.counts[k]: art.append(k)
-		if lines.is_empty(): lines.append("两版牌表相同")
+		if lines.is_empty(): lines.append("同牌表，战绩共享" if page=="versions" else "两版牌表相同")
 	else:
-		line(h,"选择另一版查看增减" if index==compare else "20 张出战牌",626,294,862,21,K.TEAL)
+		if page=="versions":
+			var pair=score_for(s,v)
+			line(h,"%d 胜   %d 负"%pair if pair!=[0,0] else "暂无记录",628,296,192,22)
+			line(h,rate(pair),826,296,94,23,K.TEAL)
+			score_bar(h,935,285,228,pair)
+			if index==compare: line(h,"选择另一版",1302,295,195,20,K.GOLD)
+		else:
+			line(h,"选择另一版查看增减" if index==compare else "20 张出战牌",626,294,862,21,K.TEAL)
 		for k in D.LIST:
 			if v.counts[k]:
 				art.append(k)
@@ -510,10 +569,64 @@ func versions(h,a):
 		var pages=ceili(lines.size()/float(CARDS_PER_PAGE))
 		button(h,"flip:"+str(lines.size()),"%d / %d   ›"%[1+offset/CARDS_PER_PAGE,pages],1324,763,177)
 	if modern:
-		line(h,"巡礼限定   ·   仅供回顾",627,803,663,20,K.SUB)
+		button(h,"extract","提取核心",625,762,312,false,true,true)
 	else:
 		button(h,"compare","取消对照" if compare>=0 else "设为对照",625,762,239)
 		button(h,"restore","另存并改牌",881,762,313,false,true,true)
+
+func core_view(h,a,v):
+	line(h,"提取核心",627,254,308,28,K.GOLD)
+	line(h,"%d / %d"%[extraction.picked.size(),D.DECK_SIZE],1367,254,141,25,K.TEAL)
+	var source=Path.style(a,v.get("style",-1))
+	if source:
+		var label=("已关联   " if extraction.style>=0 else "关联   ")+source.name
+		button(h,"core_link",label,941,217,361,extraction.style>=0)
+	var keys=extraction.pool.keys()
+	for i in mini(CARDS_PER_PAGE,keys.size()-core_offset):
+		var k=keys[core_offset+i]
+		var x=624+(i%3)*297
+		var y=287+(i/3)*90
+		var included=k in extraction.picked
+		h.choice_frame("road:core:"+str(k),Rect2(x,y,281,80),included)
+		h.art(k,Rect2(x+10,y+9,62,62),1. if included else .65)
+		line(h,D.CARDS[k].n,x+84,y+48,143,21,K.CREAM if included else K.SUB)
+		line(h,"×%d"%extraction.pool[k],x+233,y+48,42,19,K.SUB)
+		if included: K.check_seal(h,Vector2(x+65,y+62),13)
+	button(h,"core_cancel","取消",625,762,205)
+	button(h,"core_edit","去组牌",849,762,344,false,not extraction.picked.is_empty(),true)
+	if keys.size()>CARDS_PER_PAGE:
+		var pages=ceili(keys.size()/float(CARDS_PER_PAGE))
+		button(h,"core_next","%d / %d   ›"%[1+core_offset/CARDS_PER_PAGE,pages],1324,763,177)
+
+func begin_core(h,a):
+	var v=a.crowns[index]
+	if v.cards.is_empty(): return
+	var plan=Path.core_draft(v,h.trying)
+	if plan.picked.is_empty():
+		h.tip("没有可带出的常规牌")
+		return
+	if Path.style(a,plan.style).is_empty(): plan.style=-1
+	extraction=plan
+	core_offset=0
+	page="extract"
+
+func edit_core(h):
+	if extraction.picked.is_empty(): return
+	if h.m.profile.decks.size()>=h.m.profile.LIMIT:
+		h.tip("已有 15 副自组牌，请先腾出空位")
+		return
+	var label=H.ALL[h.trying].name+"·"+F.TRACKS[h.trying][extraction.lane]+"核心"
+	h.edit_deck(-1,false,{"name":label,"cards":extraction.picked})
+
+func saved_deck(h):
+	deck=h.m.deck
+	if page!="extract": return
+	if extraction.style>=0: chosen=extraction.style
+	page="styles"
+	show_scores=false
+	extraction={}
+	offset=0
+	compare=-1
 
 func naming(h,rename):
 	renaming=rename
@@ -553,7 +666,7 @@ func change(h,op):
 		"restore":
 			var v=records(a)[index]
 			if p.decks.size()>=p.LIMIT: fail="已有 15 副自组牌，请先在我的牌组腾出空位"
-			elif not v.cards.is_empty() or not D.compatible(v.counts,race): fail="本届临时构筑仅供回顾"
+			elif v.get("cards",[]) or not D.compatible(v.counts,race): fail="请先提取核心"
 			else:
 				p.hero=race
 				var label=h.Workshop.free_name(h,H.ALL[race].name+"·留档副本")
@@ -591,6 +704,7 @@ func activate(h,cmd):
 		"atlas","styles","rivals","crowns","versions":
 			hide_field(h)
 			page=op
+			extraction={}
 			show_scores=false
 			recent_page=-1
 			methods_page=-1
@@ -626,7 +740,21 @@ func activate(h,cmd):
 			var opts=options(h)
 			deck=opts[posmod(opts.find(deck)+(1 if op=="decknext" else -1),opts.size())]
 		"link","unlink","keep","feature","save","restore": change(h,op)
-		"record": index=i;offset=0
+		"score_mode": score_filter=(score_filter+1)%SCORE_LABELS.size()
+		"extract": begin_core(h,a)
+		"core":
+			if not Path.toggle_core(extraction,i): h.tip("最多 20 张")
+		"core_link":
+			extraction.style=-1 if extraction.style>=0 else a.crowns[index].style
+		"core_next":
+			core_offset+=CARDS_PER_PAGE
+			if core_offset>=extraction.pool.size(): core_offset=0
+		"core_edit": edit_core(h)
+		"core_cancel": back(h)
+		"record":
+			if page=="extract": back(h)
+			index=i
+			offset=0
 		"flip": offset=offset+CARDS_PER_PAGE if offset+CARDS_PER_PAGE<i else 0
 		"compare": compare=index if compare<0 else -1;offset=0
 		"edit":
