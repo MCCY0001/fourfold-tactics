@@ -383,9 +383,9 @@ func draw_banner(h):
 		center = Vector2(800,y)
 		size = 1.
 	var scale = .87 if not realm_cue.is_empty() else .8
-	# Leave both starting flags and the score visible above the ribbon.
+	# Anchor the ribbon to the center tile between the initial standards.
 	if m.g.objective!=null and m.g.objective.rule=="flags":
-		center=Vector2(800,548)
+		center=m.board_c[40]
 		scale=.60
 	h.draw_set_transform(center,0,Vector2.ONE*size*scale)
 	h.draw_texture_rect(
