@@ -9,6 +9,8 @@ func check(ok,message):
 func shot(label):
 	await frame(.52)
 	if "shots" in OS.get_cmdline_user_args():
+		await create_timer(.32).timeout
+		await frame()
 		root.get_texture().get_image().save_png("res://build/map-"+label+".png")
 
 func pan(origin,delta):
@@ -75,11 +77,21 @@ func run():
 	check(m.profile.saga.run.choice==1 and stage.map_scroll==0,"choose opponent")
 	win(23)
 	await shot("chest")
+	var pending=m.profile.saga.duplicate(true)
+	await press("prev")
+	await press("cup:resume")
+	check(m.profile.saga==pending,"pending chest unchanged")
 	await press("cup:chest")
 	await receive(0)
 	if m.profile.saga.run.phase=="boon":await receive(0)
 	await shot("branch")
 	check(h.buttons.has("cup:branch:supply") and h.buttons.has("cup:branch:event"),"available stops")
+	await press("prev")
+	await press("game0")
+	await press("game4")
+	await shot("current")
+	check(h.buttons.has("cup:resume") and not h.buttons.has("cup:trial"),"return to setup after victory")
+	await press("cup:resume")
 	await press("cup:route:1")
 	await press("cup:branch:camp")
 	await press("cup:back")

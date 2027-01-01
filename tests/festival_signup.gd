@@ -10,6 +10,8 @@ func capture(label):
 	await frame()
 	await frame(.5)
 	if "shots" in OS.get_cmdline_user_args():
+		await create_timer(.32).timeout
+		await frame()
 		root.get_texture().get_image().save_png("res://build/signup-"+label+".png")
 
 func wheel(pos,direction):
@@ -36,8 +38,13 @@ func check_layout(v):
 	var edges=[Vector2(230,404),Vector2(404,458.5),Vector2(230,513),Vector2(56,458.5),Vector2(230,404)]
 	for i in edges.size():
 		check(v.K.rim_point(box,14.,i*.25).is_equal_approx(edges[i]),"rim quarter "+str(i))
+	for length in v.R.LENGTHS:
+		for row in v.R.S.HINT[length]:
+			check(h.reading.get_string_size(row,HORIZONTAL_ALIGNMENT_LEFT,-1,21).x<=270,"duration fits "+str(length))
 	for race in v.F.ROSTER:
 		for lane in 3:
+			var tip=v.F.STARTER_TIPS[v.F.TRACKS[race][lane]]
+			check(h.reading.get_string_size(tip,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x<=440,"tip fits "+tip)
 			for k in v.F.start(race,lane):
 				var text=v.DB.mechanic(k)
 				for rect in [v.SUMMARY,v.RULES]:
@@ -121,6 +128,14 @@ func run():
 	await press("cup:lane:2")
 	await capture("unlocked")
 	check(v.lane==2 and v.first_card==0,"new starting deck")
+	await press("cup:hero:5")
+	m.profile.saga.heroes[5]=v.R.hero(m.profile.saga,5).duplicate(true)
+	m.profile.saga.heroes[5].xp=4
+	await press("cup:len:5")
+	await capture("ling")
+	await press("cup:hero:0")
+	await press("cup:len:3")
+	await press("cup:lane:2")
 	await press("cup:open")
 	var run_data=m.profile.saga.run
 	check(run_data.lane==2 and run_data.diff==2 and run_data.length==3 and run_data.initial==v.F.start(0,2),"submitted selections")

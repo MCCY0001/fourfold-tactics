@@ -9,6 +9,7 @@ const Icons = preload("res://src/ui/festival_icons.gd")
 var fx=Icons.new()
 var shadow=preload("res://src/ui/festival_shadows.gd").new()
 var page = ""
+var playing = false
 var race = -1
 var length = 5
 var lane = 0
@@ -45,9 +46,15 @@ var exhibit=Showcase.new()
 var stage = preload("res://src/ui/festival_stage.gd").new()
 
 func fullscreen(r):
-	return not r.is_empty() and r.phase!="report" and page in ["","spring","fire","store","deck","effects","enchant","plan","recast","exchange","visitor"]
+	return playing and not r.is_empty() and r.phase!="report" and page in ["","spring","fire","store","deck","effects","enchant","plan","recast","exchange","visitor"]
 
+# Selecting a mode always lands in setup. Changing scenes within an edition
+# only clears transient controls and keeps the player inside that edition.
 func reset():
+	playing=false
+	clear_page()
+
+func clear_page():
 	report.reset()
 	shadow.dragged=-1
 	shadow.chosen=-1
@@ -90,6 +97,9 @@ func back():
 		stage.selected=-1
 		return true
 	if page!="":
+		clear_page()
+		return true
+	if playing:
 		reset()
 		return true
 	return false
@@ -129,6 +139,7 @@ func show(h):
 	var p = h.m.profile
 	var b = p.saga
 	var r = b.run
+	if r.is_empty() or r.phase=="report":playing=false
 	if revision!=b.rev:
 		revision=b.rev
 		if page=="": offset=0
@@ -138,7 +149,7 @@ func show(h):
 		overlay(h)
 		return
 	var empty = r.is_empty()
-	var tab = page if page!="" else r.get("phase","join")
+	var tab = page if page!="" else ("join" if empty else "report")
 	var who = race if empty else r.race
 	var status = "%s    ·    方境 %d 年" % [H.ALL[who].name,r.get("year",p.year)]
 	if page=="archive":
@@ -208,8 +219,6 @@ func enrollment(h,b):
 		h.jewel(Vector2(x,277),4.,ACCENTS[diff])
 		h.jewel(Vector2(x,710),4.,ACCENTS[diff])
 	line(h,"初始牌组",768,298,148,25,K.GOLD)
-	var hint=["发现一项战术解锁第二组","掌握两项战术解锁第三组","全部解锁"][mini(lv,2)]
-	K.label(h,hint,923,297,285,18,K.SUB,true)
 	for j in 3:
 		var x=768+j*151
 		K.button(h,"cup:lane:"+str(j),Rect2(x,314,139,53),F.TRACKS[race][j],K.Role.NORMAL,lane==j,lv>=j,22)
@@ -218,7 +227,7 @@ func enrollment(h,b):
 			h.draw_arc(p,6,PI,TAU,12,K.QUIET,2.,true)
 			K.Metal.cut(h,Rect2(p-Vector2(8,1),Vector2(16,12)),2.,K.QUIET)
 			h.draw_circle(p+Vector2(0,4),2.,K.NAVY)
-	line(h,F.path(race,lane).tag,770,403,316,21,K.CREAM)
+	line(h,F.STARTER_TIPS[F.TRACKS[race][lane]],770,403,440,20,K.CREAM)
 	var cards=F.start(race,lane)
 	var hovered=starter_list(h,cards)
 	if hovered>=0:
@@ -226,28 +235,28 @@ func enrollment(h,b):
 	else:
 		hero_summary(h,b)
 	settings(h)
-	button(h,"open","报名  ·  选祝福",1245,779,288,true)
+	button(h,"open","报名",1245,779,288,true)
 	if starting>=0:
 		preview(h,cards[starting])
 
 func hero_summary(h,b):
 	var hero=H.ALL[race]
-	var portrait=Rect2(454,276,274,307)
+	var portrait=Rect2(454,276,274,295)
 	var source=h.hero_region(race)
 	source.size.y=source.size.x*portrait.size.y/portrait.size.x
 	h.draw_texture_rect_region(h.HERO_ART,portrait,source)
-	h.wash(Rect2(454,490,274,93),Color(K.NAVY,0.),K.NAVY,true)
+	h.wash(Rect2(454,478,274,93),Color(K.NAVY,0.),K.NAVY,true)
 	h.road.marks(h,race,Vector2(485,308),22)
 	var title=R.Path.title(R.Path.read(b,race),race)
-	line(h,hero.name,469,566,86,28,K.GOLD)
-	line(h,hero.role if title=="" else title,555,565,166,19,K.CREAM)
+	line(h,hero.name,469,554,86,28,K.GOLD)
+	line(h,hero.role if title=="" else title,555,553,166,19,K.CREAM)
 	K.edge(h,portrait,K.BRASS)
-	line(h,hero.skill,455,622,272,24,ACCENTS[diff])
-	h.rules.draw(h,hero.desc,Rect2(455,637,273,79),19)
+	h.skill_art(race,Vector2(480,604),23.)
+	line(h,hero.skill,518,612,210,24,ACCENTS[diff])
+	h.rules.draw(h,hero.desc,Rect2(455,637,264,79),19)
 
 func starter_list(h,cards):
 	var hovered=-1
-	K.label(h,"%d–%d / %d"%[first_card+1,first_card+ROWS,cards.size()],1100,403,110,18,K.SUB,true)
 	for j in ROWS:
 		var i=first_card+j
 		var key="cup:starter:"+str(i)
@@ -283,8 +292,8 @@ func settings(h):
 	for j in R.LENGTHS.size():
 		var n=R.LENGTHS[j]
 		K.button(h,"cup:len:"+str(n),Rect2(1246+92*j,314,82,53),"%d 战"%n,K.Role.NORMAL,length==n,true,21)
-	line(h,hint.pace+"   ·   "+hint.duration,1246,405,270,21,K.CREAM)
-	line(h,"试炼 0–%d   ·   %s"%[R.S.TRIAL[length].size(),hint.reward],1246,438,270,19,K.SUB)
+	line(h,hint[0],1246,404,270,21,K.CREAM)
+	line(h,hint[1],1246,436,270,21,K.CREAM)
 	K.Metal.trim_line(h,462,1246,266,ACCENTS[diff])
 	line(h,"挑战难度",1246,504,270,25,K.GOLD)
 	for j in F.DIFFICULTY.size():
@@ -672,8 +681,16 @@ func archive(h,b):
 	Icons.portrait(h,r.race,Vector2(491,217),28)
 	line(h,H.ALL[r.race].name+"   ·   "+F.TRACKS[r.race][r.lane],537,226,310,26,K.CREAM)
 	line(h,"方境 %d 年   ·   %s   ·   正赛 %d / %d"%[r.year,F.DIFFICULTY[r.diff],r.stage,r.length],864,225,484,21,K.SUB)
-	stage.center(h,r.result,Vector2(1436,216),137,26,K.GOLD if r.result=="夺冠" else K.SUB)
+	var current=page=="" and r.phase!="report"
+	if current:
+		stage.center(h,"进行中",Vector2(1436,216),137,26,K.TEAL)
+	else:
+		stage.center(h,r.result,Vector2(1436,216),137,26,K.GOLD if r.result=="夺冠" else K.SUB)
 	report.show(h,stage,r)
+	if current:
+		if r.phase=="battle":button(h,"leave","退出本届",1015,785,185)
+		button(h,"resume","继续大典",1250,785,274,true)
+		return
 	if r.result=="夺冠": button(h,"champion","试用冠军打法",925,785,275,page=="archive")
 	if page!="archive": button(h,"again","开启新一届",1250,785,274,r.result!="夺冠")
 
@@ -707,9 +724,9 @@ func activate(h,cmd):
 			var record=b_record(p)
 			m.Tryout.from_crown(m,record.race,record)
 			return
-		"back": reset();return
+		"back": clear_page();return
 		"spring":
-			reset()
+			clear_page()
 			page="spring"
 			return
 		"water":shadow.chosen=i;return
@@ -761,12 +778,12 @@ func activate(h,cmd):
 		"branch":
 			var id=cmd.get_slice(":",1)
 			if m.journey.save_change(m,revision,"branch",id):
-				reset()
+				clear_page()
 				page="" if p.saga.run.grant else {"market":"store","event":"event","contract":"event"}.get(id,"fire")
 				basic=false
 			return
 		"effects","curses","worn":
-			reset()
+			clear_page()
 			page="effects"
 			if op=="curses":bag=2
 			elif op=="worn":
@@ -777,7 +794,7 @@ func activate(h,cmd):
 				bag=2 if not r.curses.is_empty() else (1 if op=="effects" and not r.relics.is_empty() else 0)
 			return
 		"deck","archive","store","event_tab":
-			reset()
+			clear_page()
 			page={"event_tab":"event"}.get(op,op)
 			return
 		"hero":race=i;lane=0;first_card=0;return
@@ -796,10 +813,15 @@ func activate(h,cmd):
 			report.close()
 			report.pages[i]+=1 if op=="report_next" else -1
 			return
-		"resume":m.begin_run();return
+		"resume":
+			clear_page()
+			playing=true
+			if r.phase=="battle":m.begin_run()
+			return
 		"open":
 			if m.journey.save_change(m,revision,"open",-1,0,[race,lane,length,diff,p.year,randi()]):
-				reset()
+				clear_page()
+				playing=true
 				stage.start(h)
 			return
 		"swap":
@@ -818,7 +840,7 @@ func activate(h,cmd):
 			return
 		"quit":op="leave"
 		"fire","cart","enchant","plan","recast","visitor","exchange":
-			reset()
+			clear_page()
 			if op=="cart":
 				page="store"
 				basic=r.branch!="market"
@@ -927,10 +949,10 @@ func activate(h,cmd):
 				shadow.fly={"time":m.tick,"clean":false,"id":offer.cost}
 				m.sound.fx("reveal",-2.,.72)
 				if offer.id in F.SIGNS:stage.pickup(h,offer.id,Vector2(298+502*i,310))
-			if op!="bargain":reset()
+			if op!="bargain":clear_page()
 			return
 		if op=="fight":
-			reset()
+			clear_page()
 			m.begin_run()
 		elif op=="chest":
 			m.sound.fx("clasp")
@@ -939,11 +961,11 @@ func activate(h,cmd):
 			stage.selected=-1
 			if i==9:page="store";basic=true
 		elif op in ["heal","train","prepare","clean","study","forge","supply","visit","pass_grant","event","pact"]:
-			reset()
+			clear_page()
 			if next.branch!="" and not next.grant:page="fire"
 			if op=="visit":h.tip("已完成 · "+R.Camp.VENDORS[r.visitor])
 		elif op in ["again","leave","take"]:
-			reset()
+			clear_page()
 			if op=="take" and next.phase=="boon":stage.start(h)
 	elif op=="visit":h.tip("条件不符，请检查战勋和所选目标")
 
