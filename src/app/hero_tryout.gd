@@ -51,7 +51,7 @@ func handle_card(h,event):
 static func from_crown(m,hero,v):
 	var plan=Path.core_draft(v,hero)
 	var cards=plan.picked.duplicate()
-	# Preserve the chosen core, then use the same order as manual completion.
+	# Fill the trial deck without changing the archived cards.
 	for k in Path.core_fill(plan,hero):
 		if cards.size()==D.DECK_SIZE: break
 		cards.append(k)

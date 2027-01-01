@@ -63,19 +63,23 @@ func show(h,stage,r):
 			var item=items[i]
 			if group==3:
 				card_tile(h,item,box)
-			elif group==2:
-				Icons.Sigil.draw(h,item,box.get_center(),61)
-			elif group==1 and item in R.Prayers.CAMP:
-				Icons.glyph(h,[1,2,0,4][R.Prayers.CAMP.find(item)],box.get_center(),60)
-			else:
-				stage.emblem(h,item,box.get_center(),60)
-				if group==0 and item in r.get("slots",[]):K.check_seal(h,box.end-Vector2(9,10),9)
+			else: symbol(h,stage,r,group,item,box)
 	var ready=h.rules.ready([] if hovered=="" else ["report",r.year,hovered],h.m.tick)
 	var key=pinned if pinned!="" else (hovered if ready else "")
 	if key!="" and h.buttons.has(key):
 		var group=int(key.get_slice(":",2))
 		var item=lists[group][int(key.get_slice(":",3))]
 		popup=detail(h,stage,r,group,item,h.buttons[key])
+
+static func symbol(h,stage,r,group,item,box):
+	var size=box.size.x-4
+	if group==2:
+		Icons.Sigil.draw(h,item,box.get_center(),size)
+	elif group==1 and item in R.Prayers.CAMP:
+		Icons.glyph(h,[1,2,0,4][R.Prayers.CAMP.find(item)],box.get_center(),size)
+	else:
+		stage.emblem(h,item,box.get_center(),size)
+		if group==0 and item in r.get("slots",[]):K.check_seal(h,box.end-Vector2(9,10),9)
 
 static func card_tile(h,item,box):
 	var c=item.card

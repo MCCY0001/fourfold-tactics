@@ -286,15 +286,14 @@ func extraction():
 	var original=v.duplicate(true)
 	var plan=P.core_draft(v,6)
 	check(plan.pool=={167:2,161:1} and plan.picked.size()==3,"base copies, cap, no treasure, guest or bench")
-	check(P.toggle_core(plan,167) and plan.picked==[161] and not P.toggle_core(plan,137),"deselect stack")
+	check(plan.picked.count(167)==2 and plan.picked.count(161)==1,"combine upgraded copies")
 	check(v==original,"extraction leaves champion intact")
 	var many={"cards":[],"lane":0,"signs":[]}
 	for k in D.LIST:
 		if D.allowed(k,6): many.cards.append({"k":k,"mod":0})
 	var large=P.core_draft(many,6)
-	for k in large.pool:
-		if k not in large.picked: P.toggle_core(large,k)
-	check(large.picked.size()==D.DECK_SIZE,"large archives cannot overflow")
+	var fill=P.core_fill(large,6)
+	check(large.picked.size()<=8 and large.picked.size()+fill.size()>=D.DECK_SIZE,"large archives still supply a full trial deck")
 
 func championship():
 	boot()

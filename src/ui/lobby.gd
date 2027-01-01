@@ -665,7 +665,7 @@ func persist():
 		m.profile.hero = before_hero
 		tip("保存失败，已保留本次编辑")
 		return
-	if road.full(): road.saved_deck(self)
+	if road.full(): road.deck=m.deck
 	finish_editor()
 	tip("已保存并选用「" + label + "」")
 
@@ -883,6 +883,10 @@ func handle(e):
 		return
 	input.release_focus()
 	var id = button_at(e.position)
+	if section=="heroes" and road.page=="crowns" and road.trophy.pinned!="":
+		if road.trophy.popup.has_point(e.position) or id=="":
+			road.trophy.close()
+			return
 	if section_is_editor() and deck_filter.handle(id):
 		if id!="":
 			m.sound.fx("tap")
@@ -1140,8 +1144,7 @@ func activate(id):
 					tip("已撤销上一步")
 			"fill":
 				remember_draft()
-				var order = road.Path.core_fill(road.extraction,edit_race()) if road.page=="extract" else D.FILL_ORDER
-				for k in order:
+				for k in D.FILL_ORDER:
 					if draft.size() == D.DECK_SIZE:
 						break
 					if k not in draft and D.allowed(k,edit_race()):

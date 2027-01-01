@@ -238,7 +238,7 @@ static func changes(a,b):
 	return delta
 
 # Only ordinary, playable base cards leave the tournament. Rank the final
-# lineup using its investments and synergies, but let the player override it.
+# lineup by investments and synergies to build the automatic trial deck.
 static func core_draft(v,race):
 	var path=F.path(race,v.lane)
 	var pool={}
@@ -261,26 +261,21 @@ static func core_draft(v,race):
 			if k in weight: weight[k]+=1000-100*n
 	var ids=pool.keys()
 	ids.sort_custom(func(a,b):return weight[a]>weight[b] if weight[a]!=weight[b] else a<b)
-	var plan={"pool":{},"picked":[],"lane":v.lane}
+	var picked=[]
 	for k in ids:
-		plan.pool[k]=pool[k]
-		if plan.picked.size()+pool[k]<=8: toggle_core(plan,k)
-	return plan
-
-static func toggle_core(plan,k):
-	if k not in plan.pool: return false
-	var remove=k in plan.picked
-	if not remove and plan.picked.size()+plan.pool[k]>D.DECK_SIZE: return false
-	for i in plan.pool[k]:
-		if remove: plan.picked.erase(k)
-		else: plan.picked.append(k)
-	return true
+		if picked.size()+pool[k]<=8:
+			for i in pool[k]: picked.append(k)
+	return {"pool":pool,"picked":picked,"lane":v.lane}
 
 static func core_fill(plan,race):
 	var path=F.path(race,plan.lane)
 	var order=[]
 	for k in path.opening+path.payoff+path.support+path.response+D.FILL_ORDER+D.LIST:
 		if k not in plan.pool and k not in order and D.allowed(k,race): order.append(k)
+	# Unusually large archives may leave too few options outside the pool.
+	if order.size()+plan.picked.size()<D.DECK_SIZE:
+		for k in plan.pool:
+			if k not in plan.picked: order.append(k)
 	return order
 
 static func crown(h,r,modern):
