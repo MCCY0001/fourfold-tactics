@@ -1,8 +1,7 @@
-<img src="docs/screenshots/council-wide.jpg" width="100%" alt="方境战纪 · Fourfold Tactics">
-
-<p align="center">离线单人卡牌战棋 · 8 位英雄 · 168 张牌</p>
+<img src="docs/screenshots/fourfold-tactics.png" width="100%" alt="方境战纪 · Fourfold Tactics — 八位英雄在山谷中围着行军图商量路线">
 
 <p align="center">
+  离线单人卡牌战棋 · 8 位英雄 · 168 张牌<br>
   <a href="https://github.com/MCCY0001/fourfold-tactics/releases/latest">下载 v1.3.9</a> · <a href="https://github.com/MCCY0001/fourfold-tactics/releases/download/v1.3.9/FourfoldTactics-Windows-x64-1.3.9.zip"><b>Windows</b></a> · <a href="https://github.com/MCCY0001/fourfold-tactics/releases/download/v1.3.9/FourfoldTactics-macOS-1.3.9.zip"><b>macOS</b></a> · <a href="https://github.com/MCCY0001/fourfold-tactics/releases/download/v1.3.9/FourfoldTactics-Android-1.3.9.apk"><b>Android</b></a>
 </p>
 
@@ -14,7 +13,7 @@
 
 10 张牌起步，凑齐三件宝物。一次折返，打出三连击。
 
-**选宝物**　「镜海余光」让你退回来再隔空出剑。
+**选宝物**　带上「镜海余光」，折返后隔空出剑。
 
 <img src="docs/screenshots/festival-relic.webp" width="100%" alt="选宝物、走岔路。镜湖行者上前再折返，从刚才的位置隔空刺中盾兵。">
 
@@ -50,7 +49,7 @@
 
 ## 英雄之路
 
-风暴把敌人推进兽夹，发现「逆风」。下局换枪兵复现，掌握这招。集齐八招，成为宗师。
+风暴把敌人推进兽夹，发现「逆风」。下局换枪兵复现。掌握八招，成为宗师。
 
 <img src="docs/screenshots/hero-mastery.webp" width="100%" alt="霜翼用龙翼风暴击退盾兵，再用风峡枪兵复现。图鉴点亮逆风，掌握八招获得冰川宗师。">
 
