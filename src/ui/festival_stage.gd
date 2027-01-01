@@ -682,7 +682,6 @@ func rewards(h,v,r):
 	if not gift:loot_scene.render(h)
 	if cue>=0:chime(h,seq[cue][3],cue)
 	if opening:
-		v.button(h,"skip","跳过动画",1358,119,193)
 		return
 	if cards:
 		packs(h,v,r,seq)
@@ -822,6 +821,7 @@ func feedback(h,op,i,before,r):
 		h.m.sound.fx("clasp")
 		return
 	if op=="prepare":op="armor"
+	if op=="visit" and before.visitor in [0,11]:op="train"
 	if op not in CEREMONY:return
 	var row=CEREMONY[op]
 	var title=row[0]
@@ -851,7 +851,7 @@ func feedback(h,op,i,before,r):
 			card=before.cards[i].k
 			inscription=before.cards[i].mod
 		"supply":mark=15 if i else 8
-	h.m.sound.fx(row[2],-2.)
+	if op!="train":h.m.sound.fx(row[2],-2.)
 	pulse={"at":h.m.tick,"op":op,"text":title,"color":Color(row[1]),"card":card,"mark":mark,"mod":inscription,
 		"rested":before.activity=="" and r.activity!="","start":before.hp,"end":r.hp,"cap":r.cap,"hero":r.race}
 
@@ -926,6 +926,9 @@ func animate(h):
 	if pulse.is_empty():return
 	var a=pulse
 	var reduced=h.m.profile.reduced_motion
+	if a.op=="train":
+		if h.Enchant.imprint(h,a,h.m.tick-a.at,DECK_POS,reduced):pulse={}
+		return
 	var small=a.op in ["buy","remove"]
 	var t=(h.m.tick-a.at)/(.62 if small else 1.17)
 	if t<0.:return
@@ -950,7 +953,7 @@ func animate(h):
 					loc=p+Vector2(sin(j*7.31)*575*(1.-q*.84),325-615*q)
 					h.draw_line(loc-Vector2(0,10),loc+Vector2(0,10),Color(color,f*sin(q*PI)),5,true)
 					h.draw_line(loc-Vector2(10,0),loc+Vector2(10,0),Color(color,f*sin(q*PI)),5,true)
-				elif a.op in ["train","forge"]:
+				elif a.op=="forge":
 					var ray=Vector2.from_angle(-PI*.94+PI*.88*fposmod(j*.52,1.))
 					loc=p+ray*q*410+Vector2(0,q*q*350)
 					h.draw_line(loc,loc+ray*16,Color(color,sin(PI*q)*f),3.,true)
@@ -987,5 +990,4 @@ func animate(h):
 			h.draw_line(p+Vector2(-133,280*u-140),p+Vector2(133,280*u-140),K.GOLD,7,true)
 	elif a.mark is int:loot(h,a.mark,p,(92 if small else 224)*f)
 	elif a.mark!=null:emblem(h,a.mark,p,(108 if small else 222)*f)
-	if a.op!="train":
-		plate(h,a.text,p+Vector2(0,107 if small else 247-33*u),405,true)
+	plate(h,a.text,p+Vector2(0,107 if small else 247-33*u),405,true)

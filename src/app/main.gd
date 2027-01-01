@@ -71,6 +71,7 @@ var tryout = null
 var journey = preload("res://src/app/journey.gd").new()
 var story_view = preload("res://src/ui/story_view.gd").new()
 var intro = preload("res://src/ui/duel_intro.gd").new()
+var page_fade = preload("res://src/ui/page_fade.gd").new()
 var opening_hand = preload("res://src/ui/opening_hand.gd").new()
 var down = Vector2.ZERO
 var pressed = -1
@@ -494,6 +495,7 @@ func _ready():
 	var overlay = CanvasLayer.new()
 	add_child(overlay)
 	overlay.add_child(hud)
+	overlay.add_child(page_fade)
 	hud.cinder = preload("res://src/ui/burning_card.gd").new()
 	hud.cinder.m = self
 	hud.add_child(hud.cinder)
@@ -1449,6 +1451,11 @@ func track_mobile_keyboard(field: LineEdit, visible_keyboard: bool):
 func _process(delta):
 	if closing:
 		return
+	advance_game(delta)
+	page_fade.advance(self, delta)
+
+
+func advance_game(delta):
 	if handheld and (screen == "menu" or book or keyboard_owner != null):
 		var field = get_viewport().gui_get_focus_owner() as LineEdit
 		var can_show = field != null and DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD)
@@ -1627,7 +1634,7 @@ func cancel():
 
 
 func system_back():
-	if intro.covered(self):return
+	if intro.covered(self) or page_fade.covered():return
 	if screen == "battle" and guide.course != null and guide.course.current().is_empty():
 		if guide.course.cleared_at >= 0.: journey.select_again(self)
 		return
@@ -1966,7 +1973,7 @@ func hand_off_mobile_keyboard(previous: LineEdit):
 
 
 func _input(e):
-	if (screen=="battle" and intro.active) or intro.covered(self):
+	if (screen=="battle" and intro.active) or intro.covered(self) or page_fade.covered():
 		get_viewport().set_input_as_handled()
 		return
 	if screen=="menu" and hud.festival_view.shadow.handle(hud.festival_view,hud,e):

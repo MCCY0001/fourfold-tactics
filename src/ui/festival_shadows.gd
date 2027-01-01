@@ -65,7 +65,6 @@ func chest(h,v,r):
 		if t>.78 and played==-1:
 			h.m.sound.fx("clasp",-2.,.72)
 			played=0
-		v.button(h,"fastshadow","跳过动画",1310,112,201)
 		return
 	var seq=[]
 	for i in 3:
@@ -101,7 +100,6 @@ func chest(h,v,r):
 		offer(h,v,rect,q.label,C.desc(r,q),F.CURSES[q.cost],tip)
 		if s.selected==i:K.check_seal(h,rect.position+Vector2(26,28),13.)
 	s.loot_scene.render(h)
-	if t<Chest.DARK_READY:v.button(h,"fastshadow","跳过动画",1310,112,201)
 	if t>=Chest.DARK_READY:
 		v.button(h,"refuse","放弃交易",677,766,246)
 		if s.selected>=0:v.button(h,"shadow_confirm:"+str(s.selected),"确认契约",1158,766,288,true)

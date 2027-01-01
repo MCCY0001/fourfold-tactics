@@ -749,7 +749,11 @@ func change_scene(h,before):
 	var m=h.m
 	if m.screen!="menu" or h.section!="setup":return
 	var after=scene(m.profile.saga.run)
-	if before==after:return
+	if before==after:
+		# The workbench closes back into the same camp with a short page fade.
+		if stage.pulse.get("at")==m.tick and stage.pulse.op=="train" and not m.profile.reduced_motion:
+			stage.pulse.at+=m.page_fade.REVEAL_AT+.16
+		return
 	m.intro.launch(m,true)
 	if not m.intro.departure:return
 	# Let the lid, pickups and engraving start in view, not behind the curtain.
@@ -807,7 +811,6 @@ func perform(h,cmd):
 			return
 		"water":shadow.chosen=i;return
 		"hazard":op="challenge"
-		"fastshadow":shadow.start=-100.;return
 		"shadow","shadow_confirm":
 			if op=="shadow" and not stage.focus_reward(i,revision,m.tick):return
 			var opt=r.dark.list[i]
@@ -824,7 +827,6 @@ func perform(h,cmd):
 		"items_prev","items_next":
 			at=(at/ITEM_PAGE+(1 if op=="items_next" else -1))*ITEM_PAGE
 			return
-		"skip":stage.skip();return
 		"stock":stage.selected=i;return
 		"peek","pack":
 			if r.phase not in ["gift","boon"] or not stage.focus_reward(i,revision,m.tick):return

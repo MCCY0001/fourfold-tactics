@@ -53,14 +53,14 @@ func run():
 	if m.profile.reduced_motion:
 		require(h.buttons.has("cup:shadow:1") and not h.buttons.has("cup:fastshadow"),"reduced motion reveals instantly")
 	else:
-		require(h.buttons.has("cup:fastshadow") and not h.buttons.has("cup:shadow:1"),"only skip during opening")
-		if "skip" in args:await press("cup:fastshadow")
+		require(not h.buttons.has("cup:fastshadow") and not h.buttons.has("cup:shadow:1"),"no skip or trade during opening")
 	await hold(6)
 	snapshot("crack")
 	await hold(7)
 	snapshot("open")
 	await hold(12)
 	snapshot("rise")
+	require(not h.buttons.has("cup:fastshadow"),"no skip during flight")
 	await hold(28)
 	snapshot("offers")
 	require(h.festival_view.stage.gilt.active==3,"all three treasures float")

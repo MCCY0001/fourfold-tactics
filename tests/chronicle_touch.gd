@@ -43,6 +43,7 @@ func swipe(from, to):
 
 func press(id):
 	if m.intro.interlude:m._process(m.intro.FADE_END)
+	if m.page_fade.covered():m._process(m.page_fade.END-m.page_fade.age)
 	await draw()
 	check(h.buttons.has(id),["missing",id,h.buttons.keys()])
 	var rect = h.buttons[id]

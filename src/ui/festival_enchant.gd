@@ -5,6 +5,11 @@ const M=preload("res://src/ui/ornaments.gd")
 const INKS=[Color.WHITE,Color("53caff"),Color("fcb43d"),Color("bf85ff"),Color("76ead3"),Color("44ecb6"),Color("bd91ff"),Color("73e38b"),Color("f58551"),Color("ffe785"),Color("71ebed"),Color("ff5979"),Color("ff7834"),Color("dd9cff"),Color("78a7ff"),Color("85b1e0"),Color("ffd97a"),Color("ecd589"),Color("ff4177"),Color("b963e9"),Color("a480f7"),Color("d15791"),Color("fdc97e"),Color("d688ff")]
 
 const Icons=preload("res://src/ui/festival_icons.gd")
+const Light=preload("res://src/ui/festival_chest.gd")
+const SEAL_AT=Vector2(.11,.365)
+const IMPACT=.64
+const RETURN=1.46
+const END=1.86
 const F=preload("res://data/festival.gd")
 const Enchants=F.Enchant
 const STAMPS=["plume","glass","salve","vow","lion","clan","coal","torchpot","dust","sand","stone","rivet","anchor"]
@@ -55,12 +60,88 @@ static func rune(h,mod_id,p,r):
 static func stamp(h,face,mod_id,scale=1.):
 	if mod_id not in range(1,INKS.size()) or scale<.05:return
 	var r=clampf(face.size.x*.121,14.,28.)*scale
-	var p=face.position+Vector2(.110*face.size.x,.365*face.size.y)
+	var p=face.position+face.size*SEAL_AT
 	var color=INKS[mod_id]
 	var path=PackedVector2Array([p+Vector2(-.75,0)*r,p+Vector2(.75,0)*r,p+Vector2(.75,1.56)*r,p+Vector2(0,1.22)*r,p+Vector2(-.75,1.56)*r])
 	h.draw_colored_polygon(path,color.darkened(.53))
 	h.draw_polyline(path,M.BRASS,1.4,true)
 	rune(h,mod_id,p,r)
+
+# Wind up over the actual stamp socket, strike once, then carry the card to the deck.
+static func imprint(h,a,t,deck,reduced):
+	if t<0.:return false
+	if t>=(1.12 if reduced else END):return true
+	var face=Rect2(-144,-192,288,384)
+	var center=Vector2(800,430)
+	var ink=INKS[a.mod]
+	var elapsed=t-IMPACT
+	var hit=reduced or elapsed>=0.
+	if not reduced and not a.has("charging"):
+		a.charging=true
+		h.m.sound.fx("magic",-7.,1.15)
+	if hit and not a.has("struck"):
+		a.struck=true
+		h.m.sound.fx("clasp",-1.,.84)
+	var rise=1. if reduced else smoothstep(0.,.32,t)
+	var leave=0. if reduced else smoothstep(RETURN,END,t)
+	var alpha=rise*(1.-leave)
+	var recoil=0. if reduced or not hit else sin(elapsed*33.)*exp(-12.*elapsed)
+	var flash=0. if reduced or not hit else exp(-8.*elapsed)
+	var size=(rise+.12*sin(PI*rise)-.16*recoil)*(1.-leave)
+	var pos=center.lerp(deck,leave)+Vector2(0,100.*(1.-rise)+17.*recoil-58.*sin(PI*leave))
+	h.draw_rect(Rect2(0,0,1600,900),Color(Color("060b20"),.79*alpha))
+	Light.haze(h,center,Vector2(482,455),ink,.58*alpha)
+	if not reduced:
+		for j in 16:
+			var dir=Vector2.from_angle(j*TAU/16.+t*.14)
+			Light.ray(h,center,center+dir*(320.+78.*sin(j*7.)+145.*flash),26.,ink,.32*alpha+flash*.55)
+	if size>.008:
+		h.transform_card(pos,.12*(rise-1.)+.19*leave,Vector2.ONE*size)
+		h.full_card(a.card,face,true,1.,true)
+		if hit:stamp(h,face,a.mod)
+		h.transform_card()
+	if reduced:return false
+	var socket=center+face.size*(SEAL_AT-Vector2(.5,.5))
+	if not hit:
+		charge(h,a.mod,socket,t,ink)
+	elif elapsed<.8:
+		burst(h,socket,elapsed,ink,flash)
+		var sweep=smoothstep(.05,.63,elapsed)
+		var band=Rect2(center+face.position+Vector2(0,290*sweep),Vector2(288,94))
+		h.draw_texture_rect(h.gleam,band,false,Color(ink.lightened(.7),.82*sin(PI*sweep)))
+	elif leave>0.:
+		Light.star(h,deck,24.*sin(PI*leave),M.LIGHT,sin(PI*leave))
+	return false
+
+static func charge(h,id,socket,t,ink):
+	var u=smoothstep(.16,.41,t)
+	if u<.01:return
+	var drop=pow(smoothstep(.38,IMPACT,t),3.)
+	var p=socket+Vector2(-100,-95)*(1.-drop)
+	var r=lerpf(78.*u,28.,drop)
+	Light.haze(h,p,Vector2.ONE*r*2.5,ink,.94)
+	for j in 8:
+		var angle=TAU*j/8.+t*2.2
+		h.draw_arc(p,r*1.29,angle,angle+.58,12,Color(M.LIGHT,u),2.,true)
+		Light.star(h,p+Vector2.from_angle(angle-.1)*r*1.29,r*.13,ink.lightened(.6),u)
+	rune(h,id,p,r)
+
+static func burst(h,p,t,ink,flash):
+	var u=t/.8
+	var wave=1.-pow(1.-u,4.)
+	Light.haze(h,p,Vector2(450,112),M.LIGHT,flash)
+	Light.haze(h,p,Vector2.ONE*190,ink.lightened(.6),flash)
+	Light.star(h,p,112.*flash,M.LIGHT,flash)
+	for j in 12:
+		var angle=j*TAU/12.+u*.46
+		h.draw_arc(p,36.+228.*wave,angle,angle+.46,16,Color(ink.lightened(.55),1.-wave),5.-4.*wave,true)
+	var travel=1.-pow(1.-u,2.6)
+	for j in 48:
+		var d=Vector2.from_angle(j*2.4)
+		var end=p+d*(31.+travel*(95.+(j*97)%279))+Vector2.DOWN*u*u*123.
+		var c=ink.lightened(.44) if j%3 else M.LIGHT
+		h.draw_line(end-d*(3.+35.*(1.-wave)),end,Color(c,1.-u),1.+j%3,true)
+		if j%3==0:Light.star(h,end,(6.+j%7)*(1.-u),M.LIGHT,1.-u)
 
 static func face_tag(h,face,tag,actual=-1):
 	stamp(h,face,tag.get("mod",0))

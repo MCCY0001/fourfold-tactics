@@ -53,7 +53,6 @@ var expiry = 0.
 var modal = ""
 var category = 0
 var input = LineEdit.new()
-var changed_at = 0.0
 var hover = -1
 var last_pick = 0
 var return_to = "home"
@@ -117,7 +116,6 @@ func go(next):
 	input.visible = section == "editor" and not testing_deck()
 	modal = ""
 	buttons.clear()
-	changed_at = m.tick
 	expiry = 0
 	hover = -1
 	if next == "setup":
@@ -163,8 +161,6 @@ func menu():
 		Workshop.detail(self)
 	elif modal != "":
 		confirmation()
-	if m.animals and m.tick - changed_at < .22:
-		draw_rect(Rect2(0, 0, 1600, 900), Color(.03, .07, .12, .36 * (1. - (m.tick - changed_at) / .22)))
 
 
 func battle_options():

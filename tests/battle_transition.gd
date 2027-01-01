@@ -27,6 +27,32 @@ func play_guided_lesson():
 	check(m.guide.course==course and h.buttons.has("learn_more") and h.buttons.has("learn_list"),"wait for choice")
 
 
+func check_pages():
+	await press("settings")
+	await frame(.1)
+	check(m.page_fade.covered() and h.section=="settings","hold previous page")
+	tap(h.buttons.prev.get_center())
+	m.system_back()
+	check(h.section=="settings","no click or back through the fade")
+	await frame(.14)
+	var picture=root.get_texture().get_image()
+	for uv in [Vector2(.1,.1),Vector2(.5,.5),Vector2(.92,.83)]:
+		check(picture.get_pixelv(Vector2(picture.get_size())*uv).get_luminance()<.06,"black between pages")
+	await frame(.35)
+	check(not m.page_fade.previous,"release page capture")
+	await press("prev")
+	await frame(.12)
+	check(m.page_fade.covered() and h.section=="home","return also fades")
+	await frame(.5)
+	m.profile.reduced_motion=true
+	await press("book")
+	await frame(.1)
+	check(m.book and not m.page_fade.previous,"reduced motion opens immediately")
+	m.system_back()
+	await frame(.1)
+	check(not m.book and not m.page_fade.previous,"reduced motion returns immediately")
+	m.profile.reduced_motion=false
+
 func run():
 	OS.set_environment("FOURFOLD_TACTICS_TEST","1")
 	m=load("res://main.tscn").instantiate()
@@ -36,6 +62,7 @@ func run():
 	m.quiet=true
 	m.handheld=true
 	h=m.hud
+	await check_pages()
 	for mode in [0,1,2,3,4,5]:
 		m.lobby()
 		await press("modes")
@@ -59,6 +86,7 @@ func run():
 				await press("begin")
 		check(m.screen=="battle" and m.strategy==mode and m.intro.covered(m),"departure mode "+str(mode))
 		await frame(.16)
+		check(not m.page_fade.previous,"only one battle transition")
 		if mode==0:shot("sparks")
 		await frame(m.intro.BLACK_AT+.04-.16)
 		var screen=root.get_texture().get_image()

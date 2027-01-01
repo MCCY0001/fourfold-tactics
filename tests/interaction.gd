@@ -38,6 +38,8 @@ func move(pt):
 
 func settle():
 	await create_timer(0.17).timeout
+	while m.page_fade.covered():
+		await process_frame
 	await RenderingServer.frame_post_draw
 
 

@@ -23,6 +23,8 @@ func check(ok, label):
 func tap(id):
 	await process_frame
 	await RenderingServer.frame_post_draw
+	while m.page_fade.covered():
+		await process_frame
 	check(id in h.buttons, "missing " + id)
 	if not id in h.buttons:
 		return
@@ -34,6 +36,9 @@ func tap(id):
 		event.pressed = down
 		root.push_input(event, true)
 	await process_frame
+	await RenderingServer.frame_post_draw
+	while m.page_fade.covered():
+		await process_frame
 
 
 func touch_at(index, pos, state, twice = false):

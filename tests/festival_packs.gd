@@ -28,11 +28,11 @@ func run():
 	await press("cup:chest")
 	await finish_fade()
 	await hold(10)
-	require(h.buttons.has("cup:skip") and not h.buttons.has("cup:take:0"),"sealed during reveal")
+	require(not h.buttons.has("cup:skip") and not h.buttons.has("cup:take:0"),"no skip or claim during reveal")
 	if "shots" in OS.get_cmdline_user_args():
 		root.get_texture().get_image().save_png("res://build/pack-opening.png")
-	if "skip" in OS.get_cmdline_user_args():await press("cup:skip")
 	await hold(24)
+	require(not h.buttons.has("cup:skip"),"no skip during flight")
 	if "shots" in OS.get_cmdline_user_args():
 		root.get_texture().get_image().save_png("res://build/pack-flight.png")
 	await hold(30)
