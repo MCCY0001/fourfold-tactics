@@ -25,6 +25,7 @@ var prologue_seen = false
 # Missing fields in an existing profile belong to returning commanders.
 var guide_enabled = true
 var guide_done = false
+var lesson_mask = 0
 var story_clear = 0
 var puzzle_clear = 0
 var cups = 0
@@ -115,6 +116,8 @@ func read_data(m):
 	var complete = config.get_value("settings","guide_done",true)
 	guide_done = complete if complete is bool else true
 	guide_enabled = guided is bool and guided and not guide_done
+	var lessons = config.get_value("settings","lessons",0)
+	lesson_mask = lessons if lessons is int and lessons in range(32) else 0
 	var version = int(config.get_value("storage", "version", 2))
 	var width = int(config.get_value("storage", "slots", 0))
 	if version > 4 or (version == 4 and (width not in [89,105,121,137,153,169] or width > DB.CARDS.size())):
@@ -234,6 +237,7 @@ func save(m):
 		"layout": m.normal_layout if m.strategy != 0 and m.screen == "battle" else m.layout,
 		"guide": guide_enabled,
 		"guide_done": guide_done,
+		"lessons": lesson_mask,
 		"grid": m.grid_level,
 		"fast": m.haste,
 		"quiet": m.quiet,
@@ -283,6 +287,7 @@ func verify_write(file, m):
 		and check.get_value("heroes", "active", -1) == hero
 		and check.get_value("settings", "guide") == guide_enabled
 		and check.get_value("settings", "guide_done") == guide_done
+		and check.get_value("settings","lessons") == lesson_mask
 		and check.get_value("chronicle","opened") == prologue_seen
 		and check.get_value("chronicle","story") == story_clear
 		and check.get_value("chronicle","puzzles") == puzzle_clear

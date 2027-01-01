@@ -120,6 +120,9 @@ func input(m, event):
 		return
 	for i in original.size():
 		if rect(i).has_point(p) or key == KEY_1 + i:
+			if m.guide.course != null and i != m.guide.course.SWAP:
+				m.sound.fx("refuse")
+				return
 			if i in marked:
 				marked.erase(i)
 			elif marked.size()<m.g.players[0].pile.size():
@@ -220,7 +223,12 @@ func draw(h):
 			h.full_card(h.D.CRYSTAL,Rect2(-dest.size*.5,dest.size),true)
 			h.transform_card()
 	if not leaving:
-		h.ThemeKit.button(h,"opening_confirm",ACCEPT,"全部保留" if marked.is_empty() else "确认换 %d 张"%marked.size(),h.ThemeKit.Role.PRIMARY,false,elapsed>=.49,30)
+		var course = h.m.guide.course
+		var label = "全部保留" if marked.is_empty() else "确认换 %d 张"%marked.size()
+		if course != null:
+			label = "确认换牌"
+			h.mid("首轮只有 1 点能量。留下扈从和弓手，点选 6 费的「王都总动员」。" if marked.is_empty() else "点「确认换牌」，把高费牌换回牌库。",100,191,1400,24,h.GOLD)
+		h.ThemeKit.button(h,"opening_confirm",ACCEPT,label,h.ThemeKit.Role.PRIMARY,false,elapsed>=.49 and (course==null or not marked.is_empty()),30)
 	for i in original.size():
 		var p = center(i)
 		var k = original[i]
@@ -278,6 +286,9 @@ func draw(h):
 			if tag.get("mod",0)>0:text=h.g.Festival.F.extra(tag)+"。"+text
 			var caption = h.rules.caption_rect(text,face,58.,125.,19)
 			h.rules.draw(h,text,caption,19,false,true)
+	if h.m.guide.course != null and not leaving and elapsed>=.49:
+		var focus = Rect2(center(h.m.guide.course.SWAP)-CARD*.5,CARD) if marked.is_empty() else ACCEPT
+		h.ThemeKit.edge(h,focus.grow(6),h.GOLD,20.,4.)
 	var hovered = card_at(h.mouse) if h.inspecting_slot() else -1
 	if h.rules.ready(["opening", hovered] if hovered >= 0 else [], h.m.tick):
 		var row = Rect2(center(0) - Vector2(138, 156), Vector2(276 + 288 * (original.size() - 1), 493))

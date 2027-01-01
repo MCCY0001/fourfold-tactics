@@ -84,14 +84,40 @@ static func tabs(h):
 
 
 static func tutorial(h):
-	# Scrolling through the wheel previews the lesson. A tap on the mode starts it.
-	var frame = Rect2(454,166,1072,588)
-	Kit.panel(h,frame)
-	Story.picture(h,1,frame.grow(-7))
-	h.wash(Rect2(461,378,1058,369),Color("07142700"),Color("061424"),true)
-	Kit.label(h,"从部署第一名士兵到击败敌方英雄",466,562,1048,32,Kit.CREAM,true,true)
-	h.buttons.begin = Rect2(777,611,426,82)
-	h.menu_action(h.buttons.begin,"开始引导",h.buttons.begin.has_point(h.mouse),true)
+	var course = h.m.journey.Tutorial
+	var mask = h.m.profile.lesson_mask
+	var recommended = course.recommended(mask)
+	heading(h,"实战练习",457,697)
+	heading(h,"完整对战",1178,351)
+	for i in course.LESSONS.size():
+		var item = course.LESSONS[i]
+		var final = i == course.FINAL
+		var r = Rect2(1178,166,351,588) if final else Rect2(457+(i%2)*359,166+(i/2)*304,338,284)
+		var id = "learn_"+str(i)
+		var hot = r.has_point(h.mouse) or h.keyboard_id == id
+		var done = mask & (1<<i)
+		var tint = Kit.GOLD if hot or recommended==i else (Kit.TEAL if done else Kit.BRASS)
+		h.buttons[id] = r
+		Kit.panel(h,r,tint)
+		var art = r.grow(-8)
+		h.source_art(item.art,art,1. if hot else .88)
+		h.wash(art,Color("07142700"),Color("061424ce"),true)
+		var base = r.end.y-86
+		h.wash(Rect2(art.position.x,base-93,art.size.x,171),Color("07142700"),Color("051427"),true)
+		Kit.badge(h,Rect2(r.position+Vector2(15,15),Vector2(65,41)),"%02d"%(i+1),tint,21)
+		if done:
+			Kit.check_seal(h,r.end-Vector2(41,r.size.y-38),18.)
+		elif recommended==i:
+			Kit.badge(h,Rect2(r.end.x-103,r.position.y+15,88,41),"推荐",Kit.GOLD,20)
+		Kit.label(h,item.name,r.position.x+25,base+22,258,32,Kit.CREAM,false,true)
+		Kit.label(h,item.topic,r.position.x+26,base+60,245,22,tint)
+		h.arrow(Vector2(r.end.x-35,base+28),tint)
+		if hot: Kit.edge(h,r,Kit.GOLD,21.,3.)
+	var selected = h.m.journey.lesson
+	for i in course.LESSONS.size():
+		if h.buttons["learn_"+str(i)].has_point(h.mouse): selected=i
+	Kit.label(h,course.LESSONS[selected].goal,460,827,830,23,Kit.CREAM)
+	Kit.label(h,"已完成  %d / 5"%course.count(mask),1302,827,228,23,Kit.TEAL,true,true)
 
 
 static func board_preview(h):

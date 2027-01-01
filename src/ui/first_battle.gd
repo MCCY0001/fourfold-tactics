@@ -130,7 +130,8 @@ func observe(m, kind, local):
 	if course != null:
 		if local:
 			progress[kind] = true
-			course.step += 1
+		course.step += 1
+		if course.current().is_empty(): course.complete(m)
 		return
 	# Keep the promised card in view until the next successful command.
 	# Cancelling a target does not undo the crystal or its energy.
@@ -543,10 +544,10 @@ func unit_choice(m,g,state):
 
 
 func guidance(m, g):
+	if course != null:
+		return course.cue(m) if can_show(m) else []
 	if not can_teach(m) or m.chosen >= 0 or m.casting != "" or not g.steps.is_empty():
 		return []
-	if course != null:
-		return course.cue(m)
 	var state = m.hud.turn_hints
 	if not first_hit.is_empty() and m.tick < first_hit_until:
 		return first_hit
@@ -626,19 +627,19 @@ func draw(h):
 	showing = false
 	var m = h.m
 	if course != null:
-		course.draw(h)
-		if course.cleared_at >= 0.:
-			return
+		if course.current().is_empty(): return
+		var caption = "第 %d / %d 关    %s" % [course.level+1,course.LESSONS.size(),course.page().name]
+		Kit.badge(h,Rect2(611,89,378,50),caption,h.GOLD,22)
 	if m.tick < until and notice != "" and m.can_inspect() and m.g.side == 0 and not m.dragging:
 		var r = Rect2(1238,591,342,91)
 		Kit.panel(h,r,notice_color)
 		var rows = h.card_lines(notice,306,21)
 		for i in rows.size():
 			Kit.label(h,rows[i],r.position.x+10,r.get_center().y+7+(i-(rows.size()-1)*.5)*28,r.size.x-20,21,notice_color,true,true)
-		return
+		if course == null: return
 	if not can_show(m):
 		return
-	if m.casting == "skill":
+	if course == null and m.casting == "skill":
 		var spec = h.H.ALL[h.g.heroes[0].race]
 		var r = Rect2(SIDE.position,Vector2(334,145))
 		Kit.panel(h,r,Kit.TEAL)
@@ -665,6 +666,9 @@ func draw(h):
 		h.panel_copy("guide", [content[0], content[1], is_opening])
 	Kit.button(h,"guide_notes",Rect2(1404,159,79,50),"要点",Kit.Role.LINK,false,true,18)
 	Kit.button(h,"guide_skip",Rect2(1486,159,81,50),"退出" if course != null else "关闭",Kit.Role.LINK,false,true,18)
+	if course != null:
+		var cost = course.spending(m)
+		if cost != "": Kit.badge(h,Rect2(1245,382,334,50),cost,Kit.TEAL,22)
 	var target = content[2]
 	if target == null:
 		return

@@ -81,9 +81,13 @@ static func result_reason(m):
 static func draw(h):
 	var m = h.m
 	var g = m.g
-	var win = g.winner == 0
+	var course = m.guide.course
+	var win = course != null or g.winner == 0
 	var age = maxf(0., m.tick - m.impact.final_at - m.impact.FALL - m.impact.FREEZE - m.impact.RESULT_DELAY)
+	if course != null:
+		age = maxf(0.,m.tick-course.cleared_at-.28)
 	var t = age if m.animals else 1.
+	if course != null and m.profile.reduced_motion: t = 1.
 	var show = smoothstep(0., .38, t)
 	var scale = .775 * (1. - .24 * (1. - show) + (.065 if win else .025) * sin(PI * show))
 	var gold = Color("ffca53") if win else Color("fe6734")
@@ -105,8 +109,9 @@ static func draw(h):
 	portrait(h, win, g.heroes[0].race, Color(Color.WHITE if win else Color("c5bfd0"), fade))
 	h.draw_set_transform(Vector2.ZERO)
 	var title = "战斗胜利" if win else "战斗失利"
-	if win and m.guide.course != null:
-		title = "引导通关"
+	if course != null:
+		title = "第 %d 关完成" % (course.level+1)
+		if course.graduated: title = "五关全部完成"
 	elif win and m.strategy == C.STORY:
 		title = "远征通关" if m.journey.next_page(m)<0 else "此章告捷"
 	elif win and m.strategy == C.PUZZLE:
@@ -131,6 +136,9 @@ static func draw(h):
 				h.jewel(p, (2 + i % 5) * (.54 + .46 * alpha), glint)
 			else:
 				h.draw_line(p, p + Vector2(-2, 3 + i % 7), glint, 1. + i % 3, true)
+	if course != null:
+		lesson_result(h,course,age,t)
+		return
 	var detail = result_reason(m)
 	var done = smoothstep(.26,.55,t)
 	var y = 603+17*(1.-done)
@@ -139,10 +147,8 @@ static func draw(h):
 		var actions = m.guide.totals
 		progress = "出牌 %d 张    ·    移动 %d 次    ·    普攻 %d 次" % [actions.card,actions.walk,actions.hit]
 	var summary = "第 %d 轮    ·    "%g.round_number()+detail
-	if m.guide.course != null:
-		summary = "已完成全部 %d 关" % m.guide.course.LESSONS.size()
 	h.ThemeKit.label(h,summary,221,y,1158,26,Color(h.CREAM,done),true,true)
-	var label = "重玩引导" if m.guide.course != null else "再来一局"
+	var label = "再来一局"
 	if C.fixed(m.strategy):
 		if not win:
 			label = "重试本关" if m.strategy == C.STORY else "重试本题"
@@ -186,6 +192,26 @@ static func draw(h):
 		if m.tryout!=null and m.tryout.detail>=0: draw_changes(h,m.tryout)
 	if done < 1.:
 		h.buttons.clear()
+
+static func lesson_result(h,course,age,t):
+	var m = h.m
+	var mask = m.profile.lesson_mask
+	var shown = smoothstep(.32,.68,t)
+	var name = course.page().name
+	if course.graduated: name = "第 %d 关  ·  "%(course.level+1)+name
+	K.label(h,name+"     %d / 5"%course.count(mask),200,606,1200,28,Color(K.GOLD,shown),true,true)
+	K.label(h,course.page().result,140,663,1320,24,Color(K.CREAM,shown),true)
+	if age < (.2 if m.profile.reduced_motion else .78): return
+	var next = course.following(mask)
+	var label = "前往自由切磋"
+	if next == course.level+1: label = "继续下一关"
+	elif next >= 0: label = "继续学习 · 第 %d 关"%(next+1)
+	if m.journey.save_failed:
+		label = "重试保存"
+		h.mid("进度暂未保存  ·  "+m.profile.last_issue,0,854,1600,19,h.RED)
+	K.button(h,"learn_list",Rect2(439,723,319,79),"返回新人引导")
+	K.button(h,"learn_more",Rect2(784,723,377,79),label,K.Role.PRIMARY,false,true,27)
+
 
 static func draw_tryout(h,m,y):
 	var trial=m.tryout

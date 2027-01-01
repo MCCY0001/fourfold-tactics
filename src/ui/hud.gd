@@ -553,6 +553,10 @@ func paint_interface():
 			m.opening_hand.draw(self)
 			return
 		battle()
+		if m.guide.course != null and m.guide.course.current().is_empty():
+			buttons.clear()
+			if m.guide.course.cleared_at >= 0.: result_panel()
+			return
 		belt.draw(self)
 		m.impact.edges(self)
 		if g.research!=null and g.research.age>0. and g.winner<0 and not m.scenic:
@@ -1366,7 +1370,8 @@ func battle():
 		ThemeKit.label(self,tag,947,638,205,20,GOLD,true,true)
 	if m.pending_ai.is_empty() and m.choice_target < 0 and belt.slot<0:
 		details()
-	var show_skill = m.guide.course == null and abilities() and m.casting != "skill"
+	var skill_step = m.guide.course == null or m.guide.course.teaching("skill")
+	var show_skill = skill_step and abilities() and m.casting != "skill"
 	if g.side == 0 and g.winner < 0 and m.wait <= 0:
 		var actions = []
 		var prompt_text = ""
@@ -1426,7 +1431,7 @@ func battle():
 		skill_description(limit)
 		limit -= 162
 	m.history.draw(self, top, limit)
-	if g.winner >= 0 and m.wait == 0:
+	if g.winner >= 0 and m.wait == 0 and m.guide.course == null:
 		result_panel()
 
 

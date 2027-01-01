@@ -5,6 +5,7 @@ const DB = preload("res://data/cards.gd")
 const Tutorial = preload("res://src/app/tutorial.gd")
 var story = 0
 var puzzle = 0
+var lesson = 0
 var settled = false
 var save_failed = false
 var previously_clear = false
@@ -69,6 +70,7 @@ func record(m,cmd,follow=[]):
 	return false
 
 func open_hand(m,slots):
+	if m.guide.course != null and slots != [Tutorial.SWAP]: return false
 	if modern(m):
 		var test = m.g.preview_copy()
 		if not test.confirm_opening(slots) or not record(m,["deal",slots]): return false
@@ -129,6 +131,7 @@ func pick(mode, index):
 
 
 func resume_page(m):
+	if m.strategy == C.TUTORIAL: recommend(m)
 	if not C.fixed(m.strategy):
 		return
 	var mask = clear_mask(m)
@@ -143,10 +146,14 @@ func clear_mask(m):
 	return m.profile.story_clear if m.strategy == C.STORY else m.profile.puzzle_clear
 
 
+func recommend(m):
+	lesson = maxi(0,Tutorial.recommended(m.profile.lesson_mask))
+
+
 func begin(m):
 	m.stage = 0
 	if m.strategy == C.TUTORIAL:
-		Tutorial.new().start(m)
+		Tutorial.new().start(m,lesson)
 		return
 	if C.fixed(m.strategy):
 		m.stage = selected(m.strategy)
@@ -236,9 +243,8 @@ func settle(m):
 		return
 	var won = m.g.winner == 0
 	var p = m.profile
-	if won and m.guide.course != null:
-		p.guide_done = true
-		p.guide_enabled = false
+	if m.guide.course != null and not m.guide.course.current().is_empty():
+		return # Commit discoveries together with the final lesson after observe().
 	var old = [p.story_clear,p.puzzle_clear,p.saga,p.decks,identity.style]
 	match m.strategy:
 		C.STORY:

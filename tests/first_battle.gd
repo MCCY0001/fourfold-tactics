@@ -93,11 +93,16 @@ func tutorial_profile():
 	check(profile.guide_enabled and not profile.guide_done, "new profile opts into guidance")
 	profile.prologue_seen = true
 	profile.story_clear = 13
+	profile.lesson_mask = 17
 	profile.puzzle_clear = 7
 	profile.volume = 40
 	check(profile.save(m), "isolated save")
 	var file = ConfigFile.new()
 	check(file.load(path) == OK, "read back profile")
+	profile.lesson_mask = 0
+	profile.read_data(m)
+	check(profile.lesson_mask == 17, "partial lesson progress persists")
+	file.erase_section_key("settings", "lessons")
 	file.erase_section_key("settings", "guide")
 	file.erase_section_key("settings", "guide_done")
 	check(file.save(path) == OK, "simulate older save")
@@ -108,7 +113,7 @@ func tutorial_profile():
 	check(not profile.guide_enabled and profile.guide_done and not profile.blocked, "no retroactive tutorial")
 	check(
 		(
-			profile.story_clear == 13
+			profile.story_clear == 13 and profile.lesson_mask == 0
 			and profile.puzzle_clear == 7
 			and profile.prologue_seen
 			and profile.volume == 40
@@ -148,21 +153,61 @@ func advice():
 	return guide.guidance(m, g)
 
 
-func next_lesson(level):
-	for i in 240:
-		m._process(.06)
-		if guide.course.level == level:
-			break
-	check(guide.course.level == level and guide.course.step == 0 and g.side == 0, ["auto lesson",level])
-	check(not m.profile.guide_done and not m.journey.settled, "no early completion or separate result")
-
-
-func lesson_move(source, target):
-	if m.focused != source:
-		click(m.board_c[source])
-	check(target in m.focus_path or target in m.marks, ["legal lesson target",source,target])
-	click(m.board_c[target])
-	settle()
+func play_lesson(index):
+	var course = guide.course
+	var seats = [[30,30],[30,30],[30,26],[23,21],[16,15],[7,8]]
+	g = m.g
+	if index==4:
+		m.intro.finish(m)
+		m._process(3.)
+		m._process(1.)
+		check(m.opening_hand.active and g.drafting and g.players[0].hand==[137,5,144],"real opening")
+		key(KEY_1)
+		key(KEY_ENTER)
+		check(m.opening_hand.marked.is_empty() and g.drafting,"reject wrong redraw")
+		key(KEY_3)
+		key(KEY_ENTER)
+		m._process(3.)
+		check(g.players[0].hand==[137,5,16] and g.players[0].pile.size()==17,"redraw from full deck")
+	for i in 1500:
+		m._process(.08)
+		if course.cleared_at >= 0.: break
+		if g.side or m.wait>0 or course.current().is_empty(): continue
+		var cmd = course.current()
+		var step = course.step
+		if index==4 and g.players[0].round>1 and course.page().steps[step-1][0]=="end":
+			check([g.heroes[0].hp,g.heroes[1].hp]==seats[g.players[0].round-2],"round damage "+str(g.players[0].round))
+		check(not guide.guidance(m,g).is_empty(),["cue",index,step])
+		match cmd[0]:
+			"end": key(KEY_C)
+			"skill":
+				key(KEY_Q)
+				check(m.aim==[cmd[2]],"skill target")
+				click(m.board_c[cmd[2]])
+			"card":
+				key(KEY_1+cmd[1])
+				check(m.aim==[cmd[2]],["single target",index,step,m.aim])
+				click(m.board_c[cmd[2]])
+			_:
+				if m.focused!=cmd[1]: click(m.board_c[cmd[1]])
+				check(cmd[2] in m.focus_path or cmd[2] in m.marks,["legal target",index,step,cmd])
+				if index==3 and cmd[0]=="walk" and cmd[2]==42:
+					check(course.spending(m)=="行动点    4 → 1","charge leaves one attack")
+				click(m.board_c[cmd[2]])
+		if course.step != step+1:
+			check(false,["stuck",index,step,cmd,m.focused,m.wait,m.guide.notice])
+			return false
+	check(course.current().is_empty() and course.cleared_at>=0.,["lesson complete",index,course.step])
+	if course.cleared_at<0.: return false
+	m._process(4.)
+	check(guide.course==course and m.profile.lesson_mask & (1<<index),"wait for player at result")
+	match index:
+		0: check(32 not in g.units and g.heroes[0].hp==28 and g.units[40].hp==1,"hold road")
+		1: check(41 not in g.units and 32 not in g.units and g.formed(g.units[40]),"reform")
+		2: check(g.units[40].hp==4 and 41 not in g.units and 42 not in g.units,"rescue and slow")
+		3: check(g.units[42].k==6 and g.units[42].ap==0 and 43 not in g.units,"charge")
+		4: check(g.winner==0 and g.heroes[1].hp==0 and g.heroes[0].hp==7 and g.turn==13,"exact lethal")
+	return true
 
 
 func quick_start():
@@ -183,50 +228,40 @@ func quick_start():
 	key(KEY_C)
 	check(g.side == 0 and guide.course.step == 0, "cannot skip the first exercise")
 	key(KEY_1)
-	check(m.aim == [39], "only the taught gold tile")
+	check(m.aim == [39] and guide.course.spending(m) == "能量    1 → 0", "only the taught gold tile and price")
 	key(KEY_ESCAPE)
 	check(guide.course.step == 0 and g.players[0].energy == 1, "cancel does not progress")
 	key(KEY_1)
 	click(m.board_c[39])
 	settle()
-	check("card" in guide.progress and points_to(advice(),m.hud.NEXT_RECT), "real first play leads to handover")
-	key(KEY_C)
-	for i in 240:
-		m._process(.06)
-		if guide.course.cleared_at >= 0.: break
-	check(g.side == 0 and g.heroes[1].z == 42 and g.players[0].energy == 2, "real turn and draw before the next board")
+	check("card" in guide.progress and guide.course.actor()==37, "deployment leads to movement")
+	m.command("walk",37,28)
+	check(guide.course.step==1 and g.heroes[0].z==37,"cannot stray from path")
 	guide.open_notes(m)
 	m._process(3.)
-	check(guide.course.level == 0, "paused lesson cannot change boards")
+	check(guide.course.level==0,"pause")
 	guide.close_notes(m)
-	next_lesson(1)
-	m.command("walk",37,28)
-	check(g.heroes[0].z == 37 and guide.course.step == 0, "off-route command costs nothing")
-	lesson_move(37,38)
-	lesson_move(38,39)
-	check(39 not in g.units,"wounded archer defeated")
-	next_lesson(2)
-	key(KEY_1)
-	click(m.board_c[40])
-	settle()
-	check(g.pending_magic.is_empty() and 40 not in g.units,"frost resolves before changing boards")
-	next_lesson(3)
-	check(41 not in g.strikes(g.units[39]), "target out of range before formation")
-	key(KEY_1)
-	click(m.board_c[38])
-	settle()
-	check(41 in g.strikes(g.units[39]), "adjacent recruit extends range")
-	lesson_move(39,41)
-	next_lesson(4)
-	key(KEY_1)
-	click(m.board_c[39])
-	settle()
-	lesson_move(39,42)
-	lesson_move(42,43)
-	check(g.winner == 0 and m.profile.guide_done and not m.profile.guide_enabled, "victory completes the course")
-	check(guide.totals == {"card":4,"walk":2,"hit":3}, "counts span the five boards")
-	m.journey.proceed(m)
-	check(g.players[0].hand == hand and guide.progress.is_empty(), "rematch repeats the lesson")
+	for i in 5:
+		if i>0:
+			m.journey.lesson=i
+			m.begin_run()
+		if not play_lesson(i): return
+		check(m.profile.guide_done==(i==4) and m.profile.lesson_mask==((1<<(i+1))-1),"incremental completion")
+	check(not m.profile.guide_enabled and guide.course.graduated,"final graduation")
+	m.lobby()
+	check(m.hud.home_items()[0][0]=="modes","regular home after graduation")
+	m.strategy=C.TUTORIAL
+	m.journey.lesson=4
+	m.profile.lesson_mask=0
+	m.profile.guide_enabled=true
+	m.profile.guide_done=false
+	m.begin_run()
+	if not play_lesson(4): return
+	check(m.profile.lesson_mask==16 and not m.profile.guide_done and guide.course.following(16)==0,"final first")
+	m.lobby()
+	check("1 / 5" in m.hud.home_items()[0][1],"resume by lesson count")
+	m.hud.activate("tutorial")
+	check(guide.course.level==0,"home resumes first missing")
 	m.lobby()
 	check([m.layout,m.profile.hero,m.deck] == [0,6,17] and m.cycle == [1,2], "duel selections survive tutorial and replay")
 	m.strategy = C.FLAGS

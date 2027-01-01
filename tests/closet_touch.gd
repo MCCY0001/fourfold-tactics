@@ -178,6 +178,9 @@ func run():
 	await tap("modes")
 	await tap("game5")
 	await draw_setup()
+	check(m.screen=="menu" and "learn_4" in h.buttons,"show all lessons")
+	await tap("learn_0")
+	await draw_setup()
 	check(m.screen=="battle" and m.guide.active(m) and not m.g.drafting and m.g.side==0,"tap tutorial starts play")
 	m.lobby()
 	await tap("modes")
@@ -193,7 +196,7 @@ func run():
 	check(h.buttons.game5.size.y>h.buttons.game0.size.y and h.buttons.game0.size.y>h.buttons.game1.size.y, "mode focus scale")
 	var hero = h.CampaignView.HERO_RECT.get_center()
 	for id in h.buttons:
-		check(id in ["prev","mode_up","mode_down","begin"] or id.begins_with("game"), "no tutorial loadout: "+id)
+		check(id in ["prev","mode_up","mode_down","begin"] or id.begins_with("game") or id.begins_with("learn_"), "no tutorial loadout: "+id)
 	await swipe_setup(hero,Vector2(-160,0))
 	check(m.profile.hero==7 and h.studio==null,"tutorial has no hidden hero control")
 	await swipe_setup(wheel,Vector2(0,-97))

@@ -291,8 +291,10 @@ func cover_lights():
 
 
 func home_items():
-	if m.previous < 0 and m.profile.guide_enabled and not m.profile.guide_done:
-		return [["tutorial","开始第一局"],["modes","其他模式"]] + HOME_ITEMS.slice(1)
+	if m.profile.guide_enabled and not m.profile.guide_done:
+		var done = m.journey.Tutorial.count(m.profile.lesson_mask)
+		var title = "开始第一局" if done == 0 else "继续引导   %d / 5"%done
+		return [["tutorial",title],["modes","其他模式"]] + HOME_ITEMS.slice(1)
 	return HOME_ITEMS
 
 
@@ -750,7 +752,10 @@ func select_mode(target):
 
 
 func step_hero(step):
-	if CampaignView.custom_loadout(m):
+	if m.strategy == m.Campaign.TUTORIAL:
+		m.journey.lesson = posmod(m.journey.lesson+step,m.journey.Tutorial.LESSONS.size())
+		keyboard_id = "learn_"+str(m.journey.lesson)
+	elif CampaignView.custom_loadout(m):
 		activate("hero_"+str(posmod(m.profile.hero+step,H.ALL.size())))
 
 
@@ -818,6 +823,8 @@ func setup_input(e):
 			lane = "decks"
 		elif CampaignView.HERO_RECT.grow(6).has_point(e.position):
 			lane = "hero"
+	elif m.strategy == m.Campaign.TUTORIAL and button_at(e.position).begins_with("learn_"):
+		lane = "lessons"
 	if lane == "":
 		return false
 	if e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
@@ -1001,8 +1008,12 @@ func activate(id):
 		elif section == "decks":
 			go("decks")
 			tip("已选用"+H.ALL[race].name)
-	elif id == "tutorial" or id == "game"+str(m.Campaign.TUTORIAL):
+	elif id == "tutorial":
 		m.strategy = m.Campaign.TUTORIAL
+		m.journey.recommend(m)
+		m.begin_run()
+	elif id.begins_with("learn_") and m.strategy == m.Campaign.TUTORIAL:
+		m.journey.lesson = int(id.trim_prefix("learn_"))
 		m.begin_run()
 	elif id.begins_with("game"):
 		select_mode(int(id.substr(4)))

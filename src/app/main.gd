@@ -715,7 +715,7 @@ func start(number = 0, theme_id = -1, opening = false, starter = -1, course = nu
 	hud.controls_open = false
 	layout = loadout.size
 	scenery = loadout.realm
-	previous = scenery
+	if course == null: previous = scenery
 	if not profile.volatile_mode:
 		save_options()
 	orbit = Vector2.ZERO
@@ -922,6 +922,9 @@ func select_unit(z, manual = true):
 		guide.first_hit = []
 	guide.last_pointer = hud.press_pos
 	clear_focus()
+	if guide.course != null and z != guide.course.actor():
+		if manual: guide.tell(self,"请点金色箭头标出的目标")
+		return
 	if z in g.units and not g.hidden_at(z,0):
 		focused = z
 		var u = g.units[z]
@@ -961,7 +964,8 @@ func toggle_enhancement():
 
 
 func prepare_skill():
-	if guide.course != null or g.winner >= 0 or g.side != 0 or wait > 0:
+	if guide.course != null and not guide.course.teaching("skill"): return
+	if g.winner >= 0 or g.side != 0 or wait > 0:
 		return
 	var targets = g.skill_targets(0)
 	if targets.is_empty():
@@ -974,6 +978,8 @@ func prepare_skill():
 	clear_focus()
 	guide.first_hit = []
 	aim = targets
+	if guide.course != null:
+		aim = aim.filter(func(z): return guide.course.allows("skill",-1,z))
 	casting = "skill"
 	sound.fx("tap")
 
@@ -984,7 +990,8 @@ func crystal_selected():
 
 
 func pick_card(i):
-	if guide.course != null and guide.course.current().is_empty():
+	if guide.course != null and not guide.course.teaching("card",i):
+		guide.tell(self,"先跟着金色箭头完成这一步")
 		return false
 	if not g.steps.is_empty() or anchor >= 0 or i < 0 or i >= g.players[0].hand.size():
 		return false
@@ -1172,21 +1179,21 @@ func visible_cover(u):
 # Only advance when the same clock that drives action recovery reaches zero.
 # Keep the chosen command intact while the hand and board are still unchanged.
 func advance_ai():
-	if guide.course != null:
-		guide.course.opponent(self)
-		return
 	if pending_ai.is_empty():
 		ai_speed = .7 if haste else 1.
 	var arrow_time = aim_time()
 	if pending_ai.is_empty():
-		var deadline = Time.get_ticks_usec()+4000
-		if thinking == null:
-			thinking = g.Policy.new()
-			thinking.start(g, 0)
-		pending_ai = thinking.advance(deadline)
-		if pending_ai.is_empty():
-			return
-		thinking = null
+		if guide.course != null:
+			pending_ai = guide.course.current().slice(0,3)
+		else:
+			var deadline = Time.get_ticks_usec()+4000
+			if thinking == null:
+				thinking = g.Policy.new()
+				thinking.start(g, 0)
+			pending_ai = thinking.advance(deadline)
+			if pending_ai.is_empty():
+				return
+			thinking = null
 		ai_stage = 0
 		n_ai += 1
 		if n_ai>55 and pending_ai[0]!="end":
@@ -1222,7 +1229,7 @@ func command(t, a = -1, z = -1, plus = false, choice = -1, follow = []):
 	if wait > 0 or g.winner >= 0 or opening_hand.active or intro.active or story_view.panel != "":
 		return
 	var local = g.side == 0
-	if local and guide.course != null and not guide.course.allows(t,a,z):
+	if guide.course != null and not guide.course.allows(t,a,z):
 		clear_focus()
 		guide.tell(self,"先完成本关提示的动作")
 		return
@@ -1513,10 +1520,10 @@ func _process(delta):
 		floats.pop_front()
 	if g.winner < 0 and wait <= 0 and g.side == 1:
 		advance_ai()
-	if g.side == 0 and wait <= 0. and g.winner < 0:
+	if g.side == 0 and wait <= 0.:
 		if guide.course != null:
 			guide.course.advance(self)
-		else:
+		elif g.winner < 0:
 			guide.advance(self)
 	for u in g.units.values():
 		# A tower that triggered the freeze must still finish its pulse.
@@ -1608,6 +1615,9 @@ func cancel():
 
 
 func system_back():
+	if screen == "battle" and guide.course != null and guide.course.current().is_empty():
+		if guide.course.cleared_at >= 0.: journey.select_again(self)
+		return
 	if story_view.panel != "":
 		story_view.close(self)
 		return
@@ -1959,6 +1969,9 @@ func _input(e):
 		hud.press_feedback(e.position)
 	elif e is InputEventScreenTouch and e.pressed and e.index == 0:
 		hud.press_feedback(e.position)
+	if screen == "battle" and guide.course != null and guide.course.current().is_empty():
+		guide.course.result_input(self,e)
+		return
 	if closing or (screen == "battle" and g.winner >= 0 and wait > 0):
 		return
 	if screen=="battle" and hud.belt.handle(hud,e):
@@ -2250,9 +2263,10 @@ func _input(e):
 			return
 		"guide_skip":
 			if guide.active(self):
-				guide.toggle(self)
 				if guide.course != null:
-					lobby()
+					journey.select_again(self)
+				else:
+					guide.toggle(self)
 				sound.fx("tap")
 				hud.buttons.clear()
 			return

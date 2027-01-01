@@ -176,9 +176,8 @@ func exercise():
 	expect(m.chosen==0 and 39 in m.aim,"starter can be selected when the board appears")
 	key(KEY_ESCAPE)
 	await press("guide_skip")
-	expect(m.screen=="menu" and m.guide.course==null and not m.profile.guide_enabled,"exit clears the course")
+	expect(m.screen=="menu" and m.guide.course==null and m.profile.guide_enabled and m.hud.section=="setup","leave for lesson list")
 	await settle()
-	key(KEY_ENTER)
 	var order = m.hud.CampaignView.ORDER
 	var focus = order.find(m.strategy)
 	for direction in [1,-1]:
@@ -192,7 +191,7 @@ func exercise():
 			var current = m.hud.buttons["game"+str(m.strategy)]
 			expect(current.get_center().distance_to(wheel)<1.,"mode settles at center")
 			if m.strategy == m.Campaign.TUTORIAL:
-				expect("begin" in m.hud.buttons and "road_setup" not in m.hud.buttons and m.hud.studio==null, "tutorial preview without customization")
+				expect("learn_4" in m.hud.buttons and "road_setup" not in m.hud.buttons and m.hud.studio==null, "tutorial preview without customization")
 	if m.strategy == m.Campaign.TUTORIAL:
 		key(KEY_DOWN)
 	key(KEY_DOWN)
