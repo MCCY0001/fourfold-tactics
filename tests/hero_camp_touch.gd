@@ -46,7 +46,18 @@ func run():
 	await press("cup:back")
 	m._process(m.intro.FADE_END)
 	await frame()
-	check(not h.buttons.has("cup:fire") and not h.buttons.has("cup:cart"),"no shortcuts")
+	check(h.buttons.has("cup:fire") and not h.buttons.has("cup:store"),"only the chosen camp can reopen")
+	var spent=m.profile.saga.duplicate(true)
+	await press("cup:fire")
+	m._process(m.intro.FADE_END)
+	await frame()
+	check(h.festival_view.page=="fire" and h.buttons.has("cup:back"),"revisit spent camp")
+	for id in ["heal","plan","enchant"]:
+		check(not h.buttons.has("cup:"+id),"revisit keeps activity spent: "+id)
+	await press("prev")
+	m._process(m.intro.FADE_END)
+	await frame()
+	check(m.profile.saga==spent and h.buttons.has("cup:fire"),"return to map without refreshing camp")
 	r=m.profile.saga.run
 	r.stage=2
 	r.visited.append(r.route[0].realm)

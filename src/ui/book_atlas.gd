@@ -116,8 +116,7 @@ func pick(h,id):
 
 func filters(h, count):
 	var f = h.gallery_filter
-	Kit.button(h,"type",Rect2(483,115,204,74),("全部类型" if not h.m.group else D.CATEGORIES[h.m.group])+"  ﹀",Kit.Role.LINK,false,true,24)
-	h.draw_rect(h.buttons.type,Kit.LINE,false,1.)
+	Kit.button(h,"type",Rect2(483,115,204,74),("全部类型" if not h.m.group else D.CATEGORIES[h.m.group])+"  ﹀",Kit.Role.NORMAL,panel=="type",true,24)
 	for i in D.MAX_COST:
 		var r = Rect2(707+i*80,115,76,74)
 		var selected = i+1 in f.costs
@@ -137,11 +136,10 @@ func filters(h, count):
 	var x = 230
 	for key in active:
 		var r = Rect2(x,195,173,42)
-		Metal.cut(h,r,8,Color("143849"))
-		Kit.button(h,"clear_"+key,r,active[key]+"  ×",Kit.Role.LINK,false,true,20)
+		Kit.button(h,"clear_"+key,r,active[key]+"  ×",Kit.Role.SECONDARY,true,true,20)
 		x += 185
 	if not active.is_empty() or not f.costs.is_empty() or f.text != "":
-		Kit.button(h,"resetbook",Rect2(1363,193,182,46),"清空筛选",Kit.Role.LINK,false,true,21)
+		Kit.button(h,"resetbook",Rect2(1363,193,182,46),"清空筛选",Kit.Role.SECONDARY,false,true,21)
 
 
 func overlay(h,b):

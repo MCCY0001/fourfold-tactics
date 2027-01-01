@@ -181,7 +181,7 @@ func confirmation():
 		var who = H.ALL[trials.keys()[0]].name if trials.size() == 1 else "%d 位英雄" % trials.size()
 		ThemeKit.shade(self,Rect2(473,340,654,220))
 		ThemeKit.label(self,"返回前保存%s的装扮吗？" % who,496,419,608,30,GOLD,true,true)
-		ThemeKit.button(self,"no",Rect2(508,460,180,62),"继续试穿",ThemeKit.Role.LINK,false,true,21)
+		ThemeKit.button(self,"no",Rect2(508,460,180,62),"继续试穿",ThemeKit.Role.SECONDARY,false,true,21)
 		ThemeKit.button(self,"yes",Rect2(710,460,180,62),"不保存",ThemeKit.Role.NORMAL,false,true,21)
 		ThemeKit.button(self,"keep_all",Rect2(912,460,180,62),"保存",ThemeKit.Role.PRIMARY,false,true,22)
 		return
@@ -219,7 +219,7 @@ func confirmation():
 	ThemeKit.label(self,heading,427,370,746,32,GOLD,true,true)
 	ThemeKit.label(self,message,426,432,748,22,CREAM,true)
 	if picking:
-		ThemeKit.button(self,"no",Rect2(422,501,185,67),secondary,ThemeKit.Role.LINK,false,true,22)
+		ThemeKit.button(self,"no",Rect2(422,501,185,67),secondary,ThemeKit.Role.SECONDARY,false,true,22)
 		ThemeKit.button(self,"yes",Rect2(620,501,251,67),accept,ThemeKit.Role.DANGER_ACTION,false,true,22)
 		ThemeKit.button(self,"keep_all",Rect2(888,501,282,67),save_label,ThemeKit.Role.PRIMARY,false,true,23)
 	else:
@@ -341,28 +341,25 @@ func home():
 		elif i >= 4:
 			r = Rect2(89+(i-4)*204,733,194,61)
 		buttons[item[0]] = r
-		var hot = menu_focus == index if menu_focus >= 0 else r.has_point(mouse)
+		var hot = menu_focus == index if menu_focus >= 0 else (r.has_point(mouse) or keyboard_id == item[0])
 		if index == 0:
 			menu_action(r,item[1],hot,true)
 			continue
+		var pressed = pressing(item[0])
+		ThemeKit.secondary_face(self,r,hot,pressed,true)
+		var p = r.get_center() + Vector2.DOWN * (2 if pressed else 0)
+		var ink = GOLD if hot else CREAM
 		if i == 0:
-			ThemeKit.label(self,item[1],r.position.x,r.get_center().y+8,r.size.x,22,GOLD if hot else CREAM,true)
-			arrow(r.get_center()+Vector2(76,0),GOLD if hot else MUTED)
-			continue
-		var p = r.get_center()
-		if hot:
-			wash(r,Color("154f64c9"),Color("1849590d"))
-			draw_line(r.position+Vector2(0,6),Vector2(r.position.x,r.end.y-6),ThemeKit.TEAL,3.)
-		var ink = GOLD if hot else (CREAM if i < 4 else MUTED)
-		if i < 4:
-			home_symbol(p+Vector2(-106,0),i,ink)
+			ThemeKit.label(self,item[1],r.position.x,p.y+8,r.size.x,22,ink,true)
+			arrow(p+Vector2(76,0),GOLD if hot else MUTED)
+		elif i < 4:
+			home_symbol(p+Vector2(-106,0),i,GOLD)
 			ThemeKit.label(self,item[1],r.position.x+142,p.y+10,195,27,ink,false,true)
-			if hot: arrow(p+Vector2(137,0),ink)
+			arrow(p+Vector2(137,0),GOLD if hot else MUTED)
 		else:
-			if i == 4: home_symbol(p+Vector2(-61,0),i,ink)
+			if i == 4: home_symbol(p+Vector2(-61,0),i,GOLD)
 			ThemeKit.label(self,item[1],r.position.x+(17 if i==4 else 0),p.y+8,r.size.x,21,ink,true)
 	Metal.trim_line(self,701,111,358,EDGE.darkened(.24))
-	draw_line(Vector2(290,750),Vector2(290,777),Color(EDGE,.62),1.5)
 	ThemeKit.label(self,"八方盟约    ·    v"+str(ProjectSettings.get_setting("application/config/version")),0,859,580,17,MUTED,true)
 	if m.profile.last_issue != "":
 		ThemeKit.panel(self,Rect2(570,812,976,60),ThemeKit.DANGER)
@@ -408,7 +405,8 @@ func shortcut():
 	if label=="": return
 	var box=Rect2(1290,29,255,59)
 	if section=="editor": box=Rect2(1133,28,260,52)
-	ThemeKit.button(self,"nav_origin",box,label,ThemeKit.Role.LINK,false,true,22)
+	var icon=ThemeKit.Nav.HOME if target=="home" else ThemeKit.Nav.RETURN_TO
+	ThemeKit.navigation(self,"nav_origin",box,label,icon,22,4 if section=="editor" else 0)
 
 
 func return_origin(target):
@@ -428,7 +426,7 @@ func return_origin(target):
 
 func menu_backdrop():
 	draw_rect(Rect2(16,16,1568,868),Color("08172994"))
-	ThemeKit.button(self,"prev",Rect2(46,28,150,62),"‹  复盘" if from_review and road.compare<0 else "‹  返回",ThemeKit.Role.LINK)
+	ThemeKit.navigation(self,"prev",Rect2(46,28,150,62),"复盘" if from_review and road.compare<0 else "返回")
 	shortcut()
 
 
@@ -598,7 +596,8 @@ func setting_toggle(id, label, x, y, on, yes = "开", no = "关"):
 
 func settings():
 	title_bar("游戏设置")
-	ThemeKit.button(self,"controls",Rect2(1275,27,225,62),control_label(),ThemeKit.Role.NORMAL,false,true,22)
+	if not (controls_open or mix_open):
+		ThemeKit.button(self,"controls",Rect2(1275,27,225,62),control_label(),ThemeKit.Role.NORMAL,false,true,22)
 	ThemeKit.panel(self,Rect2(94,130,688,650),ThemeKit.LINE)
 	ThemeKit.panel(self,Rect2(815,130,688,650),ThemeKit.LINE)
 	ThemeKit.label(self,"画面与声音",141,195,529,27,GOLD,false,true)
@@ -1519,13 +1518,10 @@ func biography_icon():
 func hall_tab(id, r, label, selected):
 	buttons[id] = r
 	var hot = r.has_point(mouse) or keyboard_id == id
-	var ink = ThemeKit.TEAL if selected else (GOLD if hot else MUTED)
-	var p = r.get_center() + Vector2.DOWN * (2 if pressing(id) else 0)
-	if selected or hot:
-		wash(r,Color(ink,0),Color(ink,.16 if selected else .09),true)
-		draw_line(Vector2(r.position.x,r.end.y),r.end,ink,2.)
-		if selected:
-			jewel(Vector2(p.x,r.end.y),7,ink)
+	var pressed = pressing(id)
+	var ink = ThemeKit.TEAL if selected else (GOLD if hot else CREAM)
+	ThemeKit.secondary_face(self,r.grow(-5),hot,pressed,true,selected)
+	var p = r.get_center() + Vector2.DOWN * (2 if pressed else 0)
 	ThemeKit.label(self,label,r.position.x,p.y+9,r.size.x,26,ink,true,true)
 
 

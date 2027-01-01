@@ -92,11 +92,13 @@ static func overview_entry(h,id,r,accent=null):
 	var hot=r.has_point(h.mouse) or h.keyboard_id==id
 	var pressed=h.pressing(id)
 	var ink=accent if accent!=null else K.GOLD
-	if accent!=null or hot or pressed:
+	if accent==null:
+		K.secondary_face(h,r,hot,pressed,true)
+	else:
 		var fill=K.INSET.lerp(ink,.16 if hot else .04)
 		K.Metal.cut(h,r,6.,ink if hot else K.LINE)
 		K.Metal.cut(h,r.grow(-1.5),5.,K.NAVY if pressed else fill)
-		if accent!=null: K.edge(h,r,accent,20.,2.)
+		K.edge(h,r,accent,20.,2.)
 	h.arrow(Vector2(r.end.x-26,r.get_center().y),ink if hot or accent!=null else K.SUB)
 
 func overview(h):
@@ -127,7 +129,6 @@ func overview(h):
 	for j in PAGES.size():
 		var key=PAGES.keys()[j]
 		var y=523+j*105
-		if j: h.draw_line(Vector2(1040,y),Vector2(1515,y),Color(K.LINE,.65))
 		overview_entry(h,"road:"+key,Rect2(1025,y+5,505,95))
 		line(h,PAGES[key],1051,y+61,387,25)
 
@@ -317,7 +318,7 @@ func rivals(h,a):
 		if past_start>=0:
 			ForgeView.past(h,self,a)
 			return
-		K.button(h,"road:past",Rect2(905,758,140,60),"往届",K.Role.LINK)
+		K.button(h,"road:past",Rect2(905,758,140,60),"往届",K.Role.SECONDARY)
 	var counts=[Path.Forge.breadth(a),a.rivals.size(),a.mastered.size()]
 	for i in 3:
 		var n=counts[i]

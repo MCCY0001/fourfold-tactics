@@ -132,12 +132,6 @@ static func sold(h,p):
 	K.tick(h,q,9,K.CREAM)
 	K.label(h,"售罄",p.x-17,p.y+7,71,20,Color("e8cc9c"),true,true)
 
-static func top_button(h,key,title,rect,accent=K.TEAL):
-	h.buttons[key]=rect
-	var hot=rect.has_point(h.mouse) or h.keyboard_id==key
-	if hot:Metal.cut(h,rect.grow(-6),8,Color(accent,.12))
-	K.label(h,title,rect.position.x+int(key=="prev")*7,rect.get_center().y+7+int(h.pressing(key))*2,rect.size.x,20,accent if hot else K.SUB,true)
-
 static func stats(h,r,x,y):
 	var ink=K.DANGER if r.hp*4<=r.cap else K.CREAM
 	h.badge_sprite(10,Vector2(x,y),1.12)

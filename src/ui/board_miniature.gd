@@ -105,9 +105,11 @@ func crystal(x,ink):
 	var foot = project(x,0,2.3)
 	var center = (peak+foot)*.5
 	draw_texture_rect(shadow,Rect2(center-Vector2.ONE*10,Vector2.ONE*20),false,Color(ink[1],.63))
+	# Facets are already triangles. Some turn edge-on during rotation and
+	# have no area for the general polygon triangulator.
 	for i in 4:
-		draw_colored_polygon(PackedVector2Array([points[i],points[i+1],foot]),ink[4-int(i*.6)])
-		draw_colored_polygon(PackedVector2Array([points[i],points[i+1],peak]),ink[3-i])
+		draw_primitive(PackedVector2Array([points[i],points[i+1],foot]),PackedColorArray([ink[4-int(i*.6)]]),PackedVector2Array())
+		draw_primitive(PackedVector2Array([points[i],points[i+1],peak]),PackedColorArray([ink[3-i]]),PackedVector2Array())
 
 func _draw():
 	if dimensions == Vector2i.ZERO:return

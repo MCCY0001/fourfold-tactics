@@ -171,8 +171,7 @@ func header(h,v,r,modal):
 	h.draw_line(Vector2(0,TOP-1),Vector2(1600,TOP-1),Color("ba986479"),1.5)
 	for x in [149,298,1209,1392]:
 		h.draw_line(Vector2(x,16),Vector2(x,50),Color("8ba8b63d"),1.5)
-	Icons.top_button(h,"prev","返回",Rect2(16,1,120,64))
-	h.draw_polyline(PackedVector2Array([Vector2(43,25),Vector2(35,33),Vector2(43,41)]),K.SUB,2.2,true)
+	K.navigation(h,"prev",Rect2(16,1,120,64),"返回",K.Nav.BACK,21,7)
 	Icons.portrait(h,r.race,Vector2(204,33),25)
 	v.line(h,H.ALL[r.race].name,245,41,71,23,K.CREAM)
 	h.road.marks(h,r.race,Vector2(188,50),10)
@@ -181,7 +180,7 @@ func header(h,v,r,modal):
 	if showing_map and not peeking:
 		center(h,map_title,Vector2(1081,33),222,22,K.GOLD)
 	elif v.page!="" or peeking:
-		Icons.top_button(h,"cup:overview","本届战绩",Rect2(972,1,215,64))
+		K.navigation(h,"cup:overview",Rect2(972,1,215,64),"本届战绩",K.Nav.PLAIN,21,7)
 	var over=hit(h,"deck",Rect2(1221,1,160,64))
 	if over:glow(h,DECK_POS,52,K.TEAL)
 	for i in range(2,-1,-1):
@@ -189,7 +188,7 @@ func header(h,v,r,modal):
 		h.m.feedback.card_back(h,h.BLUE if i==0 else h.BLUE.darkened(.35))
 	h.transform_card()
 	K.label(h,str(R.active(r).size()),1310,41,65,23,K.TEAL if over else K.CREAM,false,true)
-	Icons.top_button(h,"cup:settings","设置",Rect2(1416,1,159,64))
+	K.navigation(h,"cup:settings",Rect2(1416,1,159,64),"设置",K.Nav.PLAIN,21,7)
 	var target=item_strip(h,v,r,modal)
 	if not flight.is_empty() and h.m.tick>=flight.time:
 		var t=clampf((h.m.tick-flight.time)/.55,0.,1.)

@@ -1716,8 +1716,9 @@ func option_switch(id,label,y,enabled):
 func option_link(id,label,y):
 	var r = Rect2(492,y,616,54)
 	buttons[id] = r
-	if r.has_point(mouse):
-		Metal.cut(self,r,9.,ThemeKit.CHOSEN)
+	var pressed = pressing(id)
+	ThemeKit.secondary_face(self,r,r.has_point(mouse) or keyboard_id==id,pressed,true)
+	if pressed: y += 2
 	option_row(label,y)
 	ThemeKit.label(self,"›",1056,y+36,48,28,GOLD,true)
 
@@ -1729,7 +1730,7 @@ const MIX_LABELS = ["总音量","音乐与结算","战斗音效","环境声","�
 
 func settings_shortcut():
 	var label = "返回暂停" if m.screen=="battle" else ("返回大典" if m.hud.festival_view.playing else "主菜单")
-	ThemeKit.button(self,"settings_origin",Rect2(1325,19,237,61),label,ThemeKit.Role.LINK,false,true,23)
+	ThemeKit.navigation(self,"settings_origin",Rect2(1325,19,237,61),label,ThemeKit.Nav.HOME if label=="主菜单" else ThemeKit.Nav.RETURN_TO,23)
 
 
 func mixer_panel():

@@ -126,18 +126,22 @@ static func board_preview(h):
 	var layout = 2 if flags else h.m.layout
 	var size = h.g.SIZES[layout]
 	var ink = Kit.CREAM
-	h.wash(BOARD_RECT,Color("f8c4680a"),Color("f4ad5212"),false)
+	var offset = 0
 	if not flags:
 		h.buttons.map = BOARD_RECT
-		if BOARD_RECT.has_point(h.mouse) or h.keyboard_id == "map":
-			ink = Kit.GOLD
-			h.draw_rect(BOARD_RECT,Color(Kit.GOLD,.14 if h.pressing("map") else .07))
-		h.arrow(Vector2(353,825),Kit.GOLD)
+		var hot = BOARD_RECT.has_point(h.mouse) or h.keyboard_id == "map"
+		var pressed = h.pressing("map")
+		Kit.secondary_face(h,BOARD_RECT,hot,pressed,true)
+		if hot: ink = Kit.GOLD
+		if pressed: offset = 2
+		h.arrow(Vector2(353,825+offset),Kit.GOLD)
+	else:
+		h.wash(BOARD_RECT,Color("f8c4680a"),Color("f4ad5212"),false)
 	if h.board_model == null:
 		h.board_model = Miniature.new()
 		h.board_model.mount(h)
-	h.board_model.paint(h,size,flags,BOARD_RECT.position)
-	Kit.label(h,"%s %d × %d" % [BOARD_NAMES[layout],size.x,size.y],218,833,122,23,ink,true)
+	h.board_model.paint(h,size,flags,BOARD_RECT.position+Vector2.DOWN*offset)
+	Kit.label(h,"%s %d × %d" % [BOARD_NAMES[layout],size.x,size.y],218,833+offset,122,23,ink,true)
 	h.draw_line(Vector2(384,806),Vector2(384,844),Kit.LINE,2.)
 	var peak = Vector2(429,825)
 	h.draw_polyline(PackedVector2Array([peak+Vector2(-19,12),peak+Vector2(-5,-13),

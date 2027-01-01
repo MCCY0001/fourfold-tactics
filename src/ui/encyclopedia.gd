@@ -353,10 +353,11 @@ func header(h, title):
 	elif not history.is_empty():
 		var last = history.back()
 		label = "搜索结果" if from_search else ("宝物详情" if last.page==TREASURES else "卡牌详情")
-	Kit.button(h,"back",Rect2(48,30,238,65),"‹  "+label,Kit.Role.LINK,false,true,25)
+	Kit.navigation(h,"back",Rect2(48,30,238,65),label,Kit.Nav.BACK,25)
 	var quick = "暂停" if h.m.battle_options_open else source
 	if label != quick:
-		Kit.button(h,"book_origin",Rect2(1298,30,254,65),"返回"+quick if quick!="主菜单" else quick,Kit.Role.LINK,false,true,23)
+		var home = quick=="主菜单"
+		Kit.navigation(h,"book_origin",Rect2(1298,30,254,65),quick if home else "返回"+quick,Kit.Nav.HOME if home else Kit.Nav.RETURN_TO,25)
 	Kit.label(h,title,353,80,894,46,h.GOLD,true,true)
 	for sign0 in [-1,1]:
 		var x = 800+sign0*(title.length()*23+40)
@@ -394,16 +395,16 @@ func draw(h):
 func index_button(h, id, rect, label, selected, indent=0):
 	h.buttons[id] = rect
 	var hot = rect.has_point(h.mouse) or h.keyboard_id==id
-	if selected or hot:
-		Metal.cut(h,rect,10,Color("13434e") if selected else Color("183144"))
-		Kit.edge(h,rect,Kit.TEAL if selected else Kit.BRASS,13.,2.)
+	var fill = Kit.CHOSEN if selected else (Kit.HOVER if hot else Color("10263acc"))
+	Metal.cut(h,rect,10,Kit.NAVY if h.pressing(id) else fill)
+	if selected or hot: Kit.edge(h,rect,Kit.TEAL if selected else Kit.BRASS,13.,2.)
 	Kit.label(h,label,rect.position.x+indent,rect.get_center().y+8,rect.size.x-indent,19 if label.length()>6 else 23,Kit.TEAL if selected else h.GOLD if hot else Kit.CREAM,true,selected)
 
 
 func dictionary(h):
 	h.draw_line(Vector2(656,138),Vector2(656,834),Kit.LINE,2.)
 	Metal.cut(h,Rect2(677,119,878,740),18,Color("0b1c2cc9"))
-	Kit.button(h,"clear_terms",Rect2(545,151,89,56),"清空",Kit.Role.LINK,false,not search.text.is_empty(),19)
+	Kit.button(h,"clear_terms",Rect2(545,151,89,56),"清空",Kit.Role.SECONDARY,false,not search.text.is_empty(),19)
 	var groups = D.TERM_GROUPS.keys()
 	for i in groups.size():
 		var section = groups[i]
@@ -510,7 +511,7 @@ func card_detail(h):
 	var face = Rect2(207,165,447,601)
 	h.buttons.artwork = face
 	h.full_card(detail,face,true,1.,true)
-	Kit.button(h,"show_card_art",Rect2(265,782,333,66),"欣赏原画",Kit.Role.LINK,false,true,23)
+	Kit.button(h,"show_card_art",Rect2(265,782,333,66),"欣赏原画",Kit.Role.SECONDARY,false,true,23)
 	Kit.label(h,d.n,770,221,680,44,h.GOLD,false,true)
 	Kit.label(h,D.type_line(detail)+"    ·    "+D.RANKS[d.rank],770,277,680,25,Color(D.TINT[d.rank]))
 	Metal.trim_line(h,307,770,650,h.EDGE)

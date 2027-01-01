@@ -24,6 +24,43 @@ func shot(name):
 		root.get_texture().get_image().save_png("res://build/"+name+".png")
 
 
+# Sample above the label, where a bare text link has no visible edge.
+func has_button_rim(frame,rect):
+	var scale=Vector2(frame.get_size())/Vector2(1600,900)
+	for dy in 8:
+		var lit=0
+		for i in range(2,9):
+			var point=rect.position+Vector2(rect.size.x*i*.1,dy)
+			if frame.get_pixelv(Vector2i(point*scale)).get_luminance()>.4: lit+=1
+		if lit>=5: return true
+	return false
+
+
+func encyclopedia_buttons():
+	await press("book")
+	await press("tab_book_2")
+	await press("tribe_矮人")
+	await shot("units")
+	var frame=root.get_texture().get_image()
+	for id in ["back","book_origin"]:
+		var rect=h.buttons[id]
+		check(has_button_rim(frame,rect),["visible when idle",id])
+		for dx in [14,rect.size.x-14]:
+			check(h.button_at(rect.position+Vector2(dx,rect.size.y*.5))==id,["button sides",id])
+	var back=h.buttons.back
+	tap(back.position+Vector2(14,back.size.y*.5))
+	await draw()
+	check(m.book and "tab_book_2" in h.buttons and not h.buttons.has("book_origin"),"one level back without duplicate shortcut")
+	await press("tab_book_2")
+	await draw()
+	for i in h.buttons.size():
+		key(KEY_TAB)
+		if h.keyboard_id=="book_origin": break
+	check(h.keyboard_id=="book_origin","keyboard reaches shortcut")
+	key(KEY_ENTER)
+	check(not m.book and h.section=="home","keyboard returns to menu")
+
+
 func match_returns():
 	var c=m.Campaign
 	for mode in [c.DUEL,c.FLAGS,c.STORY,c.PUZZLE]:
@@ -66,6 +103,7 @@ func pause_lookup():
 	check(not m.book and m.battle_settings and not m.battle_options_open,"return directly to pause")
 	await press("battle_options")
 	await press("options_tab_2")
+	await shot("help")
 	await press("controls")
 	await press("settings_origin")
 	check(m.battle_settings and not h.controls_open and not m.battle_options_open,"help shortcut")
@@ -169,6 +207,7 @@ func run():
 	m.quiet=true
 	m.animals=false
 	h=m.hud
+	await encyclopedia_buttons()
 	await origin_shortcuts()
 	await pause_lookup()
 	await match_returns()

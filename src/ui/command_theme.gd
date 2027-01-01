@@ -24,7 +24,8 @@ const BUTTON = 24
 const PRESS = .13
 const SHEET = Rect2(0, 0, 1600, 900)
 
-enum Role { NORMAL, PRIMARY, DANGER_ACTION, TOGGLE, LINK, EXIT }
+enum Role { NORMAL, PRIMARY, DANGER_ACTION, TOGGLE, SECONDARY, EXIT }
+enum Nav { BACK, HOME, RETURN_TO, PLAIN }
 
 
 static func label(h, text, x, baseline, width, size = BODY, color = CREAM, centered = false, strong = false):
@@ -166,6 +167,42 @@ static func primary(h, r, text, hot = false, pressed = false, size = 29, arrow =
 		h.diamond(Vector2(top.position.x+41,p.y-1),6.,ink)
 
 
+# Keep the full touch target even when the top bar needs a shorter face.
+static func navigation(h,id,r,text,icon=Nav.BACK,size=BUTTON,inset=0):
+	h.buttons[id]=r
+	var hot=r.has_point(h.mouse) or h.keyboard_id==id
+	var pressed=h.pressing(id)
+	var face=r.grow_individual(0,-inset,0,-inset)
+	plaque(h,face,hot,pressed)
+	var center=face.get_center()+Vector2(0,2 if pressed else -1)
+	var gap=0 if icon==Nav.PLAIN else size+10
+	var width=minf(r.size.x-36-gap,h.bold.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x)
+	var x=roundf(center.x-(width+gap)*.5)
+	if icon!=Nav.PLAIN:
+		var p=Vector2(x+size*.5,center.y)
+		var tint=TEAL if hot else GOLD
+		var d=size*.41
+		if icon==Nav.HOME:
+			h.draw_polyline(PackedVector2Array([p+Vector2(-d,0),p+Vector2(0,-d),p+Vector2(d,0)]),tint,3.,true)
+			h.draw_rect(Rect2(p+Vector2(-.74*d,0),Vector2(1.48*d,d)),tint)
+			h.draw_rect(Rect2(p+Vector2(-.24*d,.36*d),Vector2(.48*d,.7*d)),NAVY)
+		else:
+			var tip=p+Vector2(-d,0)
+			h.draw_polyline(PackedVector2Array([tip+Vector2(.84*d,-.84*d),tip,tip+Vector2(.84*d,.84*d)]),tint,3.5,true)
+			h.draw_line(tip,p+Vector2(d,0),tint,3.5,true)
+			if icon==Nav.RETURN_TO:
+				h.draw_line(p+Vector2(d,-d),p+Vector2(d,1.75),tint,3.5,true)
+	label(h,text,x+gap,center.y+size*.34,width,size,CREAM,true,true)
+
+
+static func secondary_face(h,r,hot,pressed,enabled,selected=false):
+	var face=Rect2(r.position+Vector2.DOWN*(2 if pressed else 0),r.size)
+	var rim=GOLD if hot else (TEAL if selected else LINE)
+	var fill=HOVER if hot else (CHOSEN if selected else INSET)
+	Metal.cut(h,face,9.,rim if enabled else LINE.darkened(.4))
+	Metal.cut(h,face.grow(-1.5),8.,NAVY if pressed or not enabled else fill)
+
+
 static func button(h, id, r, text, role = Role.NORMAL, selected = false, enabled = true, size = BUTTON):
 	if enabled:
 		h.buttons[id] = r
@@ -177,10 +214,10 @@ static func button(h, id, r, text, role = Role.NORMAL, selected = false, enabled
 	var ink = CREAM if enabled else QUIET
 	var x = r.position.x
 	var width = r.size.x
-	if role == Role.LINK:
-		ink = (GOLD if hot else SUB) if enabled else QUIET
-		if hot:
-			Metal.cut(h,r,9.,Color("35546b77"))
+	if role == Role.SECONDARY:
+		hot = hot or (enabled and h.keyboard_id == id)
+		secondary_face(h,r,hot,pressed,enabled,selected)
+		if hot: ink = GOLD
 	elif not enabled:
 		plaque(h,r,false,false,TEAL,true)
 	elif role in [Role.EXIT,Role.DANGER_ACTION]:

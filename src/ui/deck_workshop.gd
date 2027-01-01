@@ -179,11 +179,11 @@ static func editor(h):
 		h.editor_start = 0
 	var view = cards.slice(h.editor_start,h.editor_start+PAGE)
 	h.draw_rect(Rect2(16,16,1568,868),Color("071729ac"))
-	Kit.button(h,"prev",Rect2(38,29,116,55),"‹  返回",Kit.Role.LINK,false,true,22)
+	Kit.navigation(h,"prev",Rect2(38,29,116,55),"返回",Kit.Nav.BACK,22)
 	Kit.label(h,H.ALL[hero].race+"组牌",162,67,161,25,Kit.GOLD,false,true)
 	for j in D.CATEGORIES.size():
 		Kit.tabs(h,"group"+str(j),Rect2(327+j*120,28,111,56),D.CATEGORIES[j],j==h.category,20)
-	Kit.button(h,"clearfilters",Rect2(939,28,145,56),"清除筛选",Kit.Role.LINK,false,true,20)
+	Kit.button(h,"clearfilters",Rect2(939,28,145,56),"清除筛选",Kit.Role.SECONDARY,false,true,20)
 	bar.bar(h)
 	if not view.is_empty():
 		Kit.label(h,"%d 张可选" % cards.size(),52,199,149,20,Kit.SUB)
@@ -225,7 +225,7 @@ static func editor(h):
 		Kit.label(h,"长按标记核心" if forge else "试战改牌",1126,113,380,20,Kit.SUB)
 	else:
 		h.shortcut()
-	Kit.button(h,"undo",Rect2(1412,32,124,48),"撤销",Kit.Role.LINK,false,not h.undo_decks.is_empty(),19)
+	Kit.button(h,"undo",Rect2(1412,32,124,48),"撤销",Kit.Role.SECONDARY,false,not h.undo_decks.is_empty(),19)
 	Kit.label(h,"%d / %d" % [h.draft.size(),D.DECK_SIZE],1126,181,147,26,Kit.TEAL if h.draft.size()==D.DECK_SIZE else Kit.GOLD,false,true)
 	Kit.button(h,"fill",Rect2(1291,140,120,58),"补满",Kit.Role.NORMAL,false,h.draft.size()<D.DECK_SIZE,20)
 	Kit.button(h,"empty",Rect2(1421,140,114,58),"清空",Kit.Role.NORMAL,false,not h.draft.is_empty(),20)

@@ -175,7 +175,7 @@ static func draw(h):
 		if m.journey.save_failed:
 			K.button(h,"start",Rect2(625,top,350,73),"重试保存",K.Role.PRIMARY)
 		elif m.tryout!=null:
-			K.button(h,"result_back",Rect2(39,39,300,65),"‹  "+m.tryout.source_label(),K.Role.LINK)
+			K.navigation(h,"result_back",Rect2(39,39,300,65),m.tryout.source_label())
 			draw_tryout(h,m,top)
 		elif m.strategy==C.FESTIVAL and m.journey.settled and m.profile.saga.run.result=="夺冠":
 			K.button(h,"menu",Rect2(352,top,202,73),"主菜单")
@@ -193,7 +193,7 @@ static func draw(h):
 			h.ThemeKit.button(h,"menu",Rect2(490,top,275,77),"返回主菜单")
 			h.ThemeKit.button(h,"start",Rect2(790,top,320,77),label,h.ThemeKit.Role.PRIMARY,false,true,27)
 		if m.strategy==C.FESTIVAL and not m.journey.save_failed and m.profile.saga.run.phase!="report":
-			K.button(h,"result_back",Rect2(39,39,260,65),"‹  本届战绩",K.Role.LINK)
+			K.navigation(h,"result_back",Rect2(39,39,260,65),"本届战绩")
 	if done>=1. and m.guide.course == null:
 		h.road.report(h,t)
 		if m.tryout!=null and m.tryout.detail>=0: draw_changes(h,m.tryout)
@@ -218,7 +218,7 @@ static func lesson_result(h,course,age,t):
 		h.mid("进度暂未保存  ·  "+m.profile.last_issue,0,854,1600,19,h.RED)
 	if not m.journey.save_failed:
 		K.button(h,"learn_list",Rect2(439,723,319,79),"返回新人引导")
-		K.button(h,"menu",Rect2(1325,35,216,61),"主菜单",K.Role.LINK)
+		K.navigation(h,"menu",Rect2(1325,35,216,61),"主菜单",K.Nav.HOME)
 	K.button(h,"learn_more",Rect2(784,723,377,79),label,K.Role.PRIMARY,false,true,27)
 
 
@@ -229,9 +229,9 @@ static func draw_tryout(h,m,y):
 	var record=trial.score(m,trial.counts)
 	if not trial.previous.is_empty():
 		record="上版  "+trial.score(m,trial.previous)+"     ›     本版  "+record
-		K.button(h,"try_delta",Rect2(1110,y-64,165,53),"换牌明细",K.Role.LINK,false,true,20)
+		K.button(h,"try_delta",Rect2(1110,y-64,165,53),"换牌明细",K.Role.SECONDARY,false,true,20)
 	K.label(h,label+"    ·    "+record,260,y-28,1000,23,K.TEAL,true)
-	K.button(h,"menu",Rect2(1340,43,196,59),"主菜单",K.Role.LINK)
+	K.navigation(h,"menu",Rect2(1340,43,196,59),"主菜单",K.Nav.HOME)
 	K.button(h,"try_save",Rect2(369,y,254,74),"已收藏" if saved else ("收藏此版" if trial.style_id>=0 else "收藏"),K.Role.NORMAL,saved,not saved,24)
 	K.button(h,"try_edit",Rect2(644,y,247,74),"改牌",K.Role.NORMAL,false,true,25)
 	K.button(h,"start",Rect2(912,y,318,74),"再战",K.Role.PRIMARY,false,true,27)

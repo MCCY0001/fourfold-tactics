@@ -736,8 +736,8 @@ func draw(h):
 		paint_hint(h, content[0], content[1], is_opening, enter)
 	else:
 		h.panel_copy("guide", [content[0], content[1], is_opening])
-	Kit.button(h,"guide_notes",Rect2(1404,159,79,50),"要点",Kit.Role.LINK,false,true,18)
-	Kit.button(h,"guide_skip",Rect2(1486,159,81,50),"退出" if course != null else "关闭",Kit.Role.LINK,false,true,18)
+	Kit.button(h,"guide_notes",Rect2(1404,159,79,50),"要点",Kit.Role.SECONDARY,false,true,18)
+	Kit.button(h,"guide_skip",Rect2(1486,159,81,50),"退出" if course != null else "关闭",Kit.Role.SECONDARY,false,true,18)
 	if course != null:
 		var cost = course.spending(m)
 		if cost != "": Kit.badge(h,Rect2(1245,382,334,50),cost,Kit.TEAL,22)
