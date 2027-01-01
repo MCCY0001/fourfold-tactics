@@ -239,13 +239,16 @@ func settle(m):
 	if won and m.guide.course != null:
 		p.guide_done = true
 		p.guide_enabled = false
-	var old = [p.story_clear,p.puzzle_clear,p.saga]
+	var old = [p.story_clear,p.puzzle_clear,p.saga,p.decks,identity.style]
 	match m.strategy:
 		C.STORY:
 			if won: p.story_clear |= 1 << m.stage
 		C.PUZZLE:
 			if won: p.puzzle_clear |= 1 << m.stage
 	p.saga=p.saga.duplicate(true)
+	if m.tryout==null and m.strategy in [C.DUEL,C.FLAGS]:
+		p.decks=p.decks.duplicate(true)
+		identity.style=Path.track_deck(p,identity.race,m.deck)
 	var results=Path.commit_result(p.saga,identity,m.g.research,won,false)
 	if m.tryout!=null and m.tryout.race==1 and m.tryout.style_id>=0:
 		var style=m.tryout.style(m)
@@ -262,6 +265,8 @@ func settle(m):
 		p.story_clear=old[0]
 		p.puzzle_clear=old[1]
 		p.saga=old[2]
+		p.decks=old[3]
+		identity.style=old[4]
 
 
 # Chapters are freely selectable. Completing the last page first must not

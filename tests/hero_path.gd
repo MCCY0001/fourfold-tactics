@@ -175,6 +175,51 @@ func boot():
 	m.profile.read_data(m)
 	m.strategy=C.FESTIVAL
 
+func deck_history():
+	boot()
+	var p=m.profile
+	p.hero=5
+	m.deck=D.PRESETS
+	var first=D.preset(D.ROUTES[5][0],5).counts
+	var second=D.preset(D.ROUTES[5][1],5).counts
+	p.decks.append(p.make_deck("镜影",first))
+	m.strategy=C.DUEL
+	m.start(821,0,false,0)
+	m.g.winner=0
+	p.blocked=true
+	var before=[p.saga.duplicate(true),p.decks.duplicate(true)]
+	m.journey.settle(m)
+	check(m.journey.save_failed and m.journey.identity.style==-1 and before==[p.saga,p.decks],"rollback first score and deck history")
+	p.blocked=false
+	m.journey.settle(m)
+	m.journey.settle(m)
+	var id=P.linked(p,5,m.deck)
+	var s=P.deck_history(p,5,m.deck)
+	check(id==0 and P.score(s,first)==[1,0] and s.versions.size()==1,"first duel counted once")
+	p.decks[0].counts=second.duplicate()
+	check(P.track_deck(p,5,m.deck,first)==id and s.versions.size()==2,"automatic version on edit")
+	check(s.versions[0].counts==first and s.versions[1].counts==second,"immutable snapshots")
+	p.decks.append(p.make_deck("副本",second))
+	var other=P.track_deck(p,5,m.deck+1)
+	check(other!=id and P.score(P.deck_history(p,5,m.deck+1),second)==[0,0],"independent copy")
+	var preset=P.track_deck(p,5,D.ROUTES[5][0])
+	check(preset not in [id,other] and not P.collections(p,5),"preset history is separate")
+	var a=P.read(p.saga,5)
+	var old=P.create(a,"往届收藏")
+	a.styles[old].last=first.duplicate()
+	a.styles[old].modern=false
+	check(P.collections(p,5)==[old] and not a.styles[old].versions,"read legacy without mutating")
+	P.link(p,5,D.ROUTES[5][1],id)
+	var separate=P.track_deck(p,5,D.ROUTES[5][1])
+	check(separate!=id and P.linked(p,5,m.deck)==id and s.wins==1,"split old shared mapping without double credit")
+	check(P.valid(p.saga) and m.save_options(),"save automatic histories")
+	var frozen=p.saga.duplicate(true)
+	m.free()
+	boot()
+	check(frozen==m.profile.saga and P.linked(m.profile,5,m.deck)==id,"reload history without migration writes")
+	m.free()
+	DirAccess.remove_absolute(file)
+
 func scorecards():
 	var b=R.fresh()
 	var h=P.write(b,6)
@@ -225,7 +270,7 @@ func extraction():
 			var v={"cards":[],"signs":[],"lane":lane}
 			for k in P.F.start(race,lane): v.cards.append({"k":k,"mod":0})
 			var plan=P.core_draft(v,race)
-			check(plan.picked.size() in range(1,9) and plan.style==-1,["seed",race,lane])
+			check(plan.picked.size() in range(1,9) and not plan.has("style"),["seed",race,lane])
 			var draft=plan.picked.duplicate()
 			for k in P.core_fill(plan,race):
 				if draft.size()==D.DECK_SIZE: break
@@ -444,6 +489,7 @@ func run():
 	rules()
 	forge_progress()
 	coverage()
+	deck_history()
 	scorecards()
 	extraction()
 	archive()

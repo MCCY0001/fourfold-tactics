@@ -110,6 +110,8 @@ static func collection(h):
 	var race = m.profile.hero
 	var ok = D.compatible(d.counts,race)
 	h.title_bar("我的牌组")
+	if not h.road.Path.collections(m.profile,race).is_empty():
+		h.road.button(h,"collection","收藏牌组",1311,28,229)
 	h.deck_hero()
 	Kit.label(h,d.name,372,157,856,27,Kit.TEAL if ok else Kit.GOLD,false,true)
 	Kit.pager(h,Rect2(1277,116,263,56),int(h.page_start/4),ceili(total/4.),"earlier","later")
@@ -144,6 +146,9 @@ static func collection(h):
 		Kit.button(h,"edit",Rect2(559,784,183,67),"编辑",Kit.Role.NORMAL,false,true,22)
 		Kit.button(h,"delete",Rect2(760,784,177,67),"删除",Kit.Role.DANGER_ACTION,false,true,22)
 	if ok:
+		var history=h.road.Path.deck_history(m.profile,race,m.deck)
+		if h.road.Path.deck_versions(history):
+			h.road.button(h,"history","版本战绩",954,784,198,false,true,false,67)
 		Kit.button(h,"modes",Rect2(1170,779,369,75),"前往出战准备",Kit.Role.PRIMARY,false,true,26)
 	else:
 		var owner = H.ALL[D.owner(d.counts)]

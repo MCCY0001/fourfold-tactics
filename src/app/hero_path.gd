@@ -1,6 +1,7 @@
 extends RefCounted
 ## The archive lives in the same atomic save as the tournament. An index in
-## styles is permanent. Deck slots can be moved, deleted or renamed freely.
+## styles is permanent. Keep this legacy storage key for deck histories.
+## Deck slots can be moved, deleted or renamed freely.
 const T = preload("res://data/hero_tactics.gd")
 const C = preload("res://data/campaign.gd")
 const D = preload("res://data/cards.gd")
@@ -57,7 +58,7 @@ static func valid(book):
 			if not s.get("foes") is Dictionary or not s.get("tactics") is Dictionary: return false
 			for k in ["wins","losses","trials"]:
 				if not s.get(k) is int or s[k]<0: return false
-			if not s.get("quick",false) is bool: return false
+			if not s.get("quick",false) is bool or not s.get("managed",false) is bool: return false
 			if s.has("last"):
 				if not s.get("modern") is bool or not s.last is Array: return false
 				if not s.modern and not D.compatible(s.last,race): return false
@@ -100,8 +101,11 @@ static func style(h,id):
 static func create(h,label):
 	var clean=label.strip_edges().left(12)
 	if clean=="" or h.styles.any(func(s):return s.name==clean): return -1
+	return append_history(h,clean)
+
+static func append_history(h,label):
 	var id=h.styles.size()
-	h.styles.append({"name":clean,"wins":0,"losses":0,"trials":0,"foes":{},"tactics":{},"versions":[]})
+	h.styles.append({"name":label,"wins":0,"losses":0,"trials":0,"foes":{},"tactics":{},"versions":[]})
 	if h.featured<0: h.featured=id
 	return id
 
@@ -117,6 +121,56 @@ static func linked(p,race,deck):
 	var h=read(p.saga,race)
 	var id=h.presets.get(deck,-1) if deck<D.PRESETS else p.get_deck(deck).get("styles",{}).get(race,-1)
 	return id if not style(h,id).is_empty() else -1
+
+# Old profiles can have several decks mapped to the same manually named
+# history. Keep that history intact, but never pool new results across slots.
+static func owners(p,race):
+	var ids=read(p.saga,race).presets.values()
+	for d in p.decks:
+		if D.compatible(d.counts,race): ids.append(d.get("styles",{}).get(race,-1))
+	return ids
+
+static func deck_history(p,race,deck):
+	return style(read(p.saga,race),linked(p,race,deck))
+
+static func collections(p,race):
+	var a=read(p.saga,race)
+	var used=owners(p,race)
+	var ids=[]
+	for i in a.styles.size():
+		var s=a.styles[i]
+		if i not in used and not s.get("managed",false) and deck_versions(s):
+			ids.push_front(i)
+	return ids
+
+# Show an unbookmarked legacy list without altering the profile on load.
+static func deck_versions(s):
+	if not s.get("versions",[]) and s.has("last") and not s.modern:
+		return [version(s.name,s.last)]
+	return s.get("versions",[])
+
+static func remember_version(s,counts):
+	if not s.versions: s.versions=deck_versions(s)
+	if s.versions.any(func(v):return v.counts==counts): return
+	s.versions.append(version(s.name+" · 第%d版"%(s.versions.size()+1),counts))
+
+# Called inside the editor/settlement save transaction, never while browsing.
+static func track_deck(p,race,deck,previous=[]):
+	var d=p.get_deck(deck)
+	var a=write(p.saga,race)
+	var id=linked(p,race,deck)
+	if id<0 or owners(p,race).count(id)>1:
+		# Deck names can be reused after deletion. Only the stable ID matters.
+		id=append_history(a,d.name)
+		a.styles[id].managed=true
+		link(p,race,deck,id)
+	var s=a.styles[id]
+	if not previous.is_empty() and D.compatible(previous,race):
+		remember_version(s,previous)
+	# An archive follows its deck through renames. Old snapshots keep their names.
+	s.name=d.name
+	remember_version(s,d.counts)
+	return id
 
 static func stamp(p,race,id):
 	return {"style":id,"style_name":style(read(p.saga,race),id).get("name","独立出战")}
@@ -207,7 +261,7 @@ static func core_draft(v,race):
 			if k in weight: weight[k]+=1000-100*n
 	var ids=pool.keys()
 	ids.sort_custom(func(a,b):return weight[a]>weight[b] if weight[a]!=weight[b] else a<b)
-	var plan={"pool":{},"picked":[],"lane":v.lane,"style":v.get("style",-1)}
+	var plan={"pool":{},"picked":[],"lane":v.lane}
 	for k in ids:
 		plan.pool[k]=pool[k]
 		if plan.picked.size()+pool[k]<=8: toggle_core(plan,k)

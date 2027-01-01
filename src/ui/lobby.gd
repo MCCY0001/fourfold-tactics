@@ -87,12 +87,10 @@ func release_studio():
 
 
 func go(next):
-	# An editor opened on the road is a detour. Keep the chosen tactic,
-	# revealed clues, style, comparison and hero preview until we return.
-	var road_edit = road.full() and ((section=="heroes" and next=="editor") or (section=="editor" and next=="heroes"))
-	if road.page!="" and not road_edit:
-		road.hide_field(self)
-		road.page=""
+	# Return from editing to the exact checklist, crown or deck comparison.
+	var parent="decks" if road.page=="versions" else "heroes"
+	var road_edit = road.full() and ((section==parent and next=="editor") or (section=="editor" and next==parent))
+	if not road_edit: road.page=""
 	mode_slide = 0.
 	setup_drag.clear()
 	deck_open = false
@@ -176,6 +174,7 @@ func confirmation():
 	var picking = modal == "keep_trials"
 	var heading = "放弃这次编辑？"
 	var message = "返回英雄之路后，未保存的改动会丢失。" if road.full() else "返回牌组列表后，未保存的改动会丢失。"
+	if road.page=="versions": message="返回版本战绩后，未保存的改动会丢失。"
 	if testing_deck(): message="返回结算，保留上场牌组。"
 	var accept = "放弃改动"
 	var secondary = "继续编辑"
@@ -401,10 +400,7 @@ func setup():
 		return
 	setup_hero()
 	setup_decks()
-	var path=road.Path.read(m.profile.saga,m.profile.hero)
-	var style=road.Path.style(path,road.Path.linked(m.profile,m.profile.hero,m.deck))
-	var record="英雄之路   ·   "+style.get("name","未关联流派")
-	ThemeKit.button(self,"road_setup",Rect2(1174,29,366,59),record,ThemeKit.Role.NORMAL,false,true,20)
+	ThemeKit.button(self,"road_setup",Rect2(1311,29,229,59),"英雄之路",ThemeKit.Role.NORMAL,false,true,20)
 	Metal.trim_line(self,768,60,1480,EDGE)
 	CampaignView.board_preview(self)
 	buttons.begin = Rect2(1100,784,426,82)
@@ -516,7 +512,8 @@ func draw_loadout():
 
 
 func collection():
-	Workshop.collection(self)
+	if road.page=="versions": road.history(self)
+	else: Workshop.collection(self)
 
 
 func setting_toggle(id, label, x, y, on, yes = "开", no = "关"):
@@ -645,22 +642,24 @@ func persist():
 		m.tryout.finish_editor(m,quantities)
 		return
 	var old = m.profile.decks.duplicate()
+	var old_saga = m.profile.saga
 	var before = m.deck
 	var before_hero = m.profile.hero
 	var item = m.profile.make_deck(label, quantities)
 	if slot < 0:
 		if m.profile.decks.size() >= m.profile.LIMIT:
 			return
-		if road.page=="extract" and road.extraction.style>=0:
-			item.styles={trying:road.extraction.style}
 		m.profile.decks.append(item)
 		m.deck = m.profile.decks.size() + D.PRESETS - 1
 	else:
-		if old[slot].has("styles"): item.styles=old[slot].styles
+		if old[slot].has("styles"): item.styles=old[slot].styles.duplicate()
 		m.profile.decks[slot] = item
 		m.deck = slot + D.PRESETS
 	m.profile.hero = edit_race()
+	m.profile.saga = old_saga.duplicate(true)
+	road.Path.track_deck(m.profile,m.profile.hero,m.deck,old[slot].counts if slot>=0 else [])
 	if not m.save_options():
+		m.profile.saga = old_saga
 		m.profile.decks = old
 		m.deck = before
 		m.profile.hero = before_hero
@@ -674,6 +673,8 @@ func persist():
 func finish_editor():
 	if testing_deck():
 		m.tryout.finish_editor(m)
+	elif road.page=="versions":
+		go("decks")
 	elif road.full():
 		go("heroes")
 		show_model()
@@ -682,7 +683,7 @@ func finish_editor():
 
 
 func back():
-	if section=="heroes" and modal=="" and road.back(self): return
+	if section in ["heroes","decks"] and modal=="" and road.back(self): return
 	if section=="setup" and m.journey.modern(m) and festival_view.back():
 		buttons.clear()
 		return

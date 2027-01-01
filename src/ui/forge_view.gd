@@ -88,35 +88,17 @@ static func review(h,items,lead):
 
 static func signature(h,road,s):
 	var options=Forge.signatures(s)
+	if options.is_empty():return
 	var name=s.get("signature","")
-	if not name and not options and not s.has("core"):return false
-	if road.sign_page>=0 and options:
-		var n=road.sign_page
-		road.line(h,"选择招牌",768,341,260,23,K.GOLD)
-		road.button(h,"sign_back","收起",1102,300,146)
-		for i in mini(3,options.size()-n):
-			road.button(h,"signature:"+str(i+n),options[i+n],768+244*i,383,227,name==options[i+n],true,false,72)
-		if options.size()>3:road.button(h,"sign_next","下一组",1278,474,215)
-		return true
-	road.line(h,"招牌战术" if name else "核心卡牌",768,341,237,23,K.GOLD)
-	if options:road.button(h,"sign_list","换招牌" if name else "选招牌",1102,300,146)
-	var cards=[]
-	if s.has("core"):cards.append(s.core)
-	if name:
-		for k in s.plays[name].cards:
-			if k not in cards:cards.append(k)
-	for j in mini(3,cards.size()):
-		var r=Rect2(768+105*j,391,91,91)
-		h.art(cards[j],r)
-		K.edge(h,r,K.GOLD if s.get("core",-1)==cards[j] else K.LINE,8.)
-		if s.get("core",-1)==cards[j]:h.jewel(r.position+Vector2(11,11),9,K.GOLD)
-	if name:
-		road.line(h,name,1113,429,380,26,K.GOLD)
-		var play=s.plays[name]
-		road.line(h,Path.T.BOOK[1][play.id][0]+"   ·   %d 局"%play.games,1113,469,372,21,K.TEAL)
-	elif s.has("core"): road.line(h,Path.D.CARDS[s.core].n,901,448,454,25,K.GOLD)
-	else: road.line(h,"已有可选招牌",768,442,399,22,K.SUB)
-	return true
+	if road.sign_page<0:
+		road.button(h,"sign_list","招牌  ·  "+name if name else "选招牌",647,106,321)
+		if s.has("core"):road.line(h,"核心  ·  "+Path.D.CARDS[s.core].n,992,143,260,21,K.TEAL)
+		return
+	var n=road.sign_page
+	for i in mini(3,options.size()-n):
+		road.button(h,"signature:"+str(i+n),options[i+n],467+175*i,106,165,name==options[i+n])
+	if options.size()>3:road.button(h,"sign_next","下一组",992,106,126)
+	road.button(h,"sign_back","收起",1128,106,116)
 
 static func past(h,road,a):
 	road.line(h,"往届打法   ·   掌握 %d / 12"%a.past.mastered.size(),903,252,439,25,K.GOLD)

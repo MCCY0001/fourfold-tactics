@@ -2280,7 +2280,7 @@ func _input(e):
 				journey.review=hud.road.review_page(journey,action=="review_full")
 				hud.buttons.clear()
 			return
-		"review_atlas","review_styles":
+		"review_atlas","review_deck":
 			if g.winner>=0 and journey.settled: hud.road.after_battle(hud,action=="review_atlas")
 			return
 		"story_select":
