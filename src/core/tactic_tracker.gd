@@ -10,7 +10,10 @@ var seen = {}
 var pending = {}
 var learned = []
 var totals = {}
-var flash = ""
+# learned also feeds the recap. A separate cursor lets simultaneous
+# discoveries play in order without consuming the recap or changing saves.
+const NOTICE_TIME = 2.35
+var announced = 0
 var age = 0.
 var clock_turn = -1
 var step = {}
@@ -44,11 +47,26 @@ func record(facts, method):
 			totals[i] = {"count":0, "ways":[]}
 			if i not in seen:
 				learned.append(i)
-				flash = "战术发现   ·   "+T.BOOK[race][i][0]
-				age = 2.6
 		totals[i].count += 1
 		if method not in totals[i].ways:
 			totals[i].ways.append(method)
+
+func skip_notices():
+	announced = learned.size()
+	age = 0.
+
+func notice_id():
+	return learned[announced] if announced < learned.size() else -1
+
+func advance_notice(delta):
+	if notice_id() < 0: return
+	age += delta
+	if age >= NOTICE_TIME:
+		announced += 1
+		age = 0.
+
+func notice_alpha():
+	return smoothstep(0.,.22,age) * smoothstep(0.,.38,NOTICE_TIME-age)
 
 func begin(g,t,a,z,plus,choice):
 	ice_loss=-1

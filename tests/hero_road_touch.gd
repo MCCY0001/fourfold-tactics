@@ -33,17 +33,14 @@ func press(id,mouse=false):
 		e.pressed=down
 		root.push_input(e,true)
 
-func edit_from_atlas():
+func copy_in_library():
 	var p=m.profile
 	var original=[p.hero,m.deck,p.decks.duplicate(true)]
-	var selected=h.road.deck
-	var view=[h.viewer.zoom,h.viewer.angle,h.outfit.duplicate(),h.trials.duplicate(true)]
-	await press("road:edit",true)
-	check(h.section=="editor" and h.edit_race()==6 and h.slot<0,"copy for previewed hero")
+	await press("copy",true)
+	check(h.section=="editor" and h.edit_race()==6 and h.slot<0,"copy in deck library")
 	await press("prev")
-	check(h.section=="heroes" and h.road.page=="atlas","return to checklist")
-	check(view==[h.viewer.zoom,h.viewer.angle,h.outfit,h.trials],"preview retained")
-	await press("road:edit")
+	check(h.section=="decks","return to library")
+	await press("copy")
 	await press("cut1")
 	await press("prev")
 	check(h.modal=="discard","discard prompt")
@@ -51,16 +48,16 @@ func edit_from_atlas():
 	check(h.draft.size()==19 and h.section=="editor","keep editing")
 	await press("prev")
 	await press("yes")
-	check(h.road.page=="atlas" and h.road.deck==selected and original==[p.hero,m.deck,p.decks],"no active loadout change on cancel")
-	await press("road:edit")
+	check(h.section=="decks" and original==[p.hero,m.deck,p.decks],"no active loadout change on cancel")
+	await press("copy")
 	h.input.text="霜翼演练"
 	p.blocked=true
 	await press("save")
 	check(h.section=="editor" and original==[p.hero,m.deck,p.decks] and h.input.text=="霜翼演练","failed save retains draft")
 	p.blocked=false
 	await press("save",true)
-	check(h.section=="heroes" and h.road.page=="atlas","saved without leaving checklist")
-	check(p.hero==6 and m.deck>=Path.D.PRESETS and h.road.deck==m.deck and p.get_deck(m.deck).name=="霜翼演练","active copy")
+	check(h.section=="decks","save returns to library")
+	check(p.hero==6 and m.deck>=Path.D.PRESETS and p.get_deck(m.deck).name=="霜翼演练","active copy")
 
 func crown_pages():
 	var a=Path.read(m.profile.saga,6)
@@ -128,13 +125,16 @@ func atlas_coverage():
 		await press("race"+str(hero))
 		await press("road:atlas")
 		await frame("hero"+str(hero))
-		check(h.buttons.size()==15 and "road:edit" in h.buttons and "road:play" in h.buttons,"only tactics and practice actions")
+		check(h.buttons.size()==13 and "road:edit" not in h.buttons and "road:play" not in h.buttons,"read-only atlas with back and twelve tactics")
 		var levels=Path.T.tiers(hero)
 		for i in 12:
 			var row=Path.T.BOOK[hero][i]
 			check(not row[0].is_empty() and not row[3].is_empty() and levels[i] in range(4),["name and rule",hero,i])
-			for part in h.card_lines(row[3],565,26):
-				check(h.reading.get_string_size(part,HORIZONTAL_ALIGNMENT_LEFT,-1,26).x<=588,["rule fits",hero,i])
+			var text=Path.T.highlighted(row)
+			check("**" in text and text.replace("**","")==row[3] and h.rules.lines(text,580,26).size()<=3,["keyword rule fits",hero,i])
+			check(not row[1].is_empty() and row[1].length()<=46,["short lore",hero,i])
+			for part in h.card_lines(row[1],574,22):
+				check(h.reading.get_string_size(part,HORIZONTAL_ALIGNMENT_LEFT,-1,22).x<=588,["story fits",hero,i])
 			await press("road:pick:"+str(i),i%2==0)
 			check(h.road.pick==i and not Path.read(m.profile.saga,hero).found,"selection cannot unlock tactics")
 		if hero==5:
@@ -152,6 +152,41 @@ func atlas_coverage():
 		await press("prev")
 	await press("road:dress")
 
+func battle_notices():
+	m.lobby()
+	m.profile.hero=3
+	m.deck=Path.D.ROUTES[3][0]
+	m.strategy=Path.C.DUEL
+	m.start(884,0)
+	m.feedback.settle()
+	var g=m.g
+	var own=g.heroes[0]
+	var cells=g.adj(own.z).filter(func(z):return z not in g.units and z not in g.obstacles)
+	var target=g.spawn(4,1,cells[0])
+	target.hp=6
+	g.players[0].energy=10
+	own.ap=3
+	m.sync()
+	await frame()
+	check(g.act("skill",-1,target.z),"blood pact")
+	check(g.act("hit",own.z,target.z),"attack after blood pact")
+	m.sync()
+	var tr=g.research
+	check(tr.learned==[0,1,4],"one skill and one attack, three discoveries")
+	await frame("notice")
+	check(h.showing_tactic() and tr.notice_id()==0 and tr.notice_alpha()==1.,"first announcement")
+	var elapsed=tr.age
+	m.battle_settings=true
+	await frame()
+	check(not h.showing_tactic() and tr.age==elapsed,"pause notice under settings")
+	m.battle_settings=false
+	for i in [1,4]:
+		tr.advance_notice(tr.NOTICE_TIME)
+		await frame("notice"+str(i))
+		check(h.showing_tactic() and tr.notice_id()==i,"notice follows discovery order")
+	tr.advance_notice(tr.NOTICE_TIME)
+	check(not h.showing_tactic() and tr.learned==[0,1,4],"no HUD replay")
+
 func run():
 	OS.set_environment("FOURFOLD_TACTICS_TEST","1")
 	m=load("res://main.tscn").instantiate()
@@ -161,6 +196,16 @@ func run():
 	m.quiet=true
 	m.handheld=true
 	h=m.hud
+	await press("heroes")
+	await press("road:home")
+	await press("prev")
+	check(h.section=="home","leave directly without opening outfits")
+	await press("modes")
+	await press("game0")
+	await press("road_setup")
+	await press("prev")
+	check(h.section=="setup","return directly to setup")
+	await press("prev")
 	await press("heroes")
 	await atlas_coverage()
 	await press("race6")
@@ -193,21 +238,25 @@ func run():
 	await frame("hall")
 	await press("road:atlas")
 	await frame("atlas")
-	await edit_from_atlas()
+	await press("prev")
+	check(h.road.page=="home" and h.trying==6 and h.viewer.zoom==1.1,"atlas returns to same hero")
+	await press("prev")
+	check(h.modal=="leave_closet" and h.road.page=="home","protect unsaved outfit on exit")
+	await press("yes")
+	await press("heroes")
+	await press("race6")
+	await press("choosehero")
+	await press("decks")
+	await copy_in_library()
 	var id=Path.linked(m.profile,6,m.deck)
 	check(id==0 and Path.read(m.profile.saga,6).styles[id].versions.size()==1,"automatic initial version")
-	await press("road:edit")
+	await press("edit")
 	await press("cut1")
 	await frame()
 	var adds=h.buttons.keys().filter(func(key):return key.begins_with("add") and int(key.substr(3)) not in h.original)
 	await press(adds[0])
 	await press("save")
 	check(Path.read(m.profile.saga,6).styles[id].versions.size()==2,"edit creates second version")
-	await press("prev")
-	await press("prev")
-	await press("prev")
-	if h.modal=="leave_closet": await press("yes")
-	await press("decks")
 	await frame("decks")
 	await press("road:history")
 	await press("road:compare")
@@ -272,7 +321,7 @@ func run():
 	await frame()
 	check(h.section=="heroes" and h.trying==6 and h.road.page=="atlas","return to hero")
 	await press("prev")
-	await press("prev")
+	check(h.road.page=="home","return to road from recap")
 	await press("prev")
 	if h.section!="decks":await press("decks")
 	await press("road:history")
@@ -296,10 +345,8 @@ func run():
 	h.input.text="龙巢改良"
 	await press("save")
 	check(Path.linked(m.profile,6,restored)==new_id and Path.read(m.profile.saga,6).styles[new_id].versions==archived,"rename preserves history")
-	await press("heroes")
-	await press("road:home")
-	await press("road:atlas")
-	await press("road:play")
+	await press("modes")
+	await press("game0")
 	check(h.section=="setup" and m.strategy==Path.C.DUEL and m.deck==restored,"prepare saved copy")
 	await press("begin")
 	check(m.screen=="battle" and m.g.heroes[0].race==6 and m.journey.identity.style==new_id and m.journey.identity.cards==m.profile.get_deck(restored).counts,"return to play")
@@ -309,6 +356,7 @@ func run():
 	m.journey.settle(m)
 	m.journey.settle(m)
 	check(Path.score(Path.read(m.profile.saga,6).styles[new_id],played)==[before_score[0]+1,before_score[1]],"actual duel scored once")
+	await battle_notices()
 	m.free()
 	print("HERO_ROAD_TOUCH errors ",fails)
 	quit(int(fails>0))

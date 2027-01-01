@@ -523,6 +523,59 @@ func _draw():
 			keyboard_id = ""
 
 
+# Read the live tracker, even when the board is drawing a fog-of-war preview.
+func showing_tactic():
+	return m.g.research!=null and m.g.research.notice_id()>=0 and m.choice_target<0 and not (
+		m.scenic or m.dragging_view or m.intro.active or m.opening_hand.active or
+		m.confirm or m.battle_settings or m.book or m.story_view.panel!="" or
+		mix_open or controls_open or belt.expanded or belt.drinking or m.journey.review>=0)
+
+
+func draw_tactic():
+	var tr=m.g.research
+	var i=tr.notice_id()
+	var alpha=tr.notice_alpha()
+	if alpha<=0.: return
+	var name=tr.T.BOOK[tr.race][i][0]
+	var ink=Color(ThemeKit.GOLD,alpha)
+	var mint=Color(ThemeKit.TEAL,alpha)
+	# Leave the top strip, flag score and end-of-battle crest unobstructed.
+	var side=belt.visible_in(self) or m.strategy==m.Campaign.FLAGS or m.g.winner>=0 or not m.feedback.overflow.is_empty()
+	var center=Vector2(1364,94) if side else Vector2(800,116)
+	var animated=m.animals and not m.profile.reduced_motion
+	if animated: center.y-=9.*(1.-smoothstep(0.,.27,tr.age))
+	var panel=Rect2(center-Vector2(205,37),Vector2(410,74))
+	Metal.cut(self,panel.grow(4),18,Color(ThemeKit.NAVY,.65*alpha))
+	Metal.cut(self,panel,16,ink)
+	Metal.cut(self,panel.grow(-2),14,Color(ThemeKit.NAVY,alpha))
+	Metal.cut(self,panel.grow(-6),11,Color(ThemeKit.CHOSEN,.82*alpha))
+	var face=Rect2(panel.position+Vector2(15,10),Vector2(54,54))
+	var k=tr.T.ART[tr.race][i]
+	var tint=Color(Color.WHITE,alpha)
+	if k<0:
+		var tile=SKILLS.get_size()/Vector2(4,2)
+		draw_texture_rect_region(SKILLS,face,Rect2(Vector2(tr.race%4,tr.race/4)*tile,tile),tint)
+	else:
+		var crop=source_crop(k,face)
+		draw_texture_rect_region(crop[0],face,crop[1],tint)
+	ThemeKit.edge(self,face,ink,8.,1.5)
+	var badge=face.end-Vector2(3,5)
+	draw_circle(badge,14,Color(ThemeKit.NAVY,alpha),true,-1,true)
+	draw_circle(badge,12,mint,true,-1,true)
+	ThemeKit.tick(self,badge,8,Color(ThemeKit.NAVY,alpha))
+	var x=center.x+34
+	var width=bold.get_string_size(name,HORIZONTAL_ALIGNMENT_LEFT,-1,28).x
+	var suffix="战术已达成！"
+	var left=x-(width+10+reading.get_string_size(suffix,HORIZONTAL_ALIGNMENT_LEFT,-1,24).x)*.5
+	draw_string(bold,Vector2(left,center.y+10),name,HORIZONTAL_ALIGNMENT_LEFT,-1,28,ink)
+	draw_string(reading,Vector2(left+width+10,center.y+9),suffix,HORIZONTAL_ALIGNMENT_LEFT,-1,24,Color(ThemeKit.CREAM,alpha))
+	if animated:
+		for j in 8:
+			var t=fposmod(tr.age*.72+j*.37,1.)
+			var p=center+Vector2((-1 if j%2 else 1)*(193+22*t),27-63*t)
+			jewel(p,2.+3.*sin(PI*t),Color(ink,alpha*sin(PI*t)))
+
+
 func paint_interface():
 	if paint_slot != "":
 		paint_panel()
@@ -576,8 +629,6 @@ func paint_interface():
 			return
 		belt.draw(self)
 		m.impact.edges(self)
-		if g.research!=null and g.research.age>0. and g.winner<0 and not m.scenic:
-			ThemeKit.badge(self,Rect2(572,114 if belt.visible_in(self) else 93,456,45),g.research.flash,ThemeKit.TEAL,21)
 		if m.choice_target >= 0:
 			action_choice()
 			return
@@ -595,6 +646,7 @@ func paint_interface():
 		elif g.winner >= 0 and m.wait > 0:
 			m.feedback.draw_deal(self)
 			m.feedback.draw_notice(self)
+		if showing_tactic(): draw_tactic()
 		var age = m.tick - m.landed
 		if m.animals and age < .48:
 			draw_rect(Rect2(0, 0, 1600, 900), Color(.026, .038, .067, .8 * (1. - smoothstep(0., .48, age))))

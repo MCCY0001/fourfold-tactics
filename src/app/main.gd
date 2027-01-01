@@ -1473,7 +1473,7 @@ func _process(delta):
 	poster.advance(delta, screen == "menu" and hud.section == "home" and not book and animals)
 	var wait_delta = delta
 	if screen == "battle":
-		if g.research!=null and g.research.age>0.: g.research.age-=delta
+		if hud.showing_tactic(): g.research.advance_notice(delta)
 		var casting_now = not g.pending_magic.is_empty() or g.pending_fatigue > 0
 		advance_visuals()
 		if casting_now and g.pending_magic.is_empty() and not g.pending_fatigue:

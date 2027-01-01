@@ -225,7 +225,7 @@ func install(m):
 	if modern(m):
 		var r = m.profile.saga.run
 		if not replay(m.g,r): return false
-		m.g.research.age=0.
+		m.g.research.skip_notices()
 		if not r.follow.is_empty():
 			if r.follow[0]=="step": m.queued_step = r.follow.slice(1)
 			else: m.queued_hit = r.follow[1].duplicate()

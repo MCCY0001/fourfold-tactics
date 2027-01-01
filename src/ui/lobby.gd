@@ -92,7 +92,7 @@ func release_studio():
 
 func go(next):
 	if next=="home" and festival_view.playing:festival_view.reset()
-	# Return from editing to the exact checklist, crown or deck comparison.
+	# Return from editing to the same archived championship or deck comparison.
 	var parent="decks" if road.page=="versions" else "heroes"
 	var road_edit = road.full() and ((section==parent and next=="editor") or (section=="editor" and next==parent))
 	if not road_edit: road.page=""
@@ -1432,8 +1432,6 @@ func hero_room():
 		road.show(self)
 		return
 	title_bar("英雄殿堂")
-	road.button(self,"dress","装扮",1131,31,166,road.page=="")
-	road.button(self,"home","英雄之路",1311,31,233,road.page=="home")
 	var spec = H.ALL[trying]
 	var color = Color(spec.hue)
 	for j in H.ALL.size():
@@ -1461,8 +1459,8 @@ func hero_room():
 	draw_texture_rect(shadow_map,HeroView.RECT,false,Color(color,.23))
 	road.rings(self,trying,center,225)
 	var title=road.Path.title(road.Path.read(m.profile.saga,trying),trying)
-	ThemeKit.label(self,title if title!="" else spec.role,444,160,522,19,GOLD,true,true)
-	ThemeKit.label(self,spec.name,444,201,522,34,CREAM,true,true)
+	var caption=title if title!="" else spec.role
+	ThemeKit.label(self,spec.name+"  ·  "+caption,444,210,522,23,GOLD,true,true)
 	if viewer.zoom == 1. and viewer.pitch > 0.:
 		draw_set_transform(viewer.floor_point(HeroView.RECT),0,Vector2(1,.21))
 		draw_circle(Vector2.ZERO,165,Color(INK,.94))
@@ -1482,6 +1480,8 @@ func hero_room():
 	var tip = center_arrow + Vector2(-14,-6)
 	draw_colored_polygon(PackedVector2Array([tip,tip+Vector2(1,-13),tip+Vector2(12,-2)]),ink)
 	ThemeKit.panel(self,Rect2(1001,120,552,738))
+	road.button(self,"dress","装扮",508,127,164,road.page=="",true,false,53)
+	road.button(self,"home","英雄之路",684,127,205,road.page=="home",true,false,53)
 	biography_icon()
 	if road.page=="home":
 		road.overview(self)

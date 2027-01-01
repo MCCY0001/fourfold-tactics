@@ -10,17 +10,6 @@ const SCORE_LABELS = ["全部","切磋","闪击","往届"]
 const Icons=preload("res://src/ui/festival_icons.gd")
 const Report=preload("res://src/ui/festival_report.gd")
 const PAGES={"atlas":"战术图鉴","rivals":"对决记录","crowns":"冠军构筑"}
-# Illustration only. The actual unlock state always comes from this hero's record.
-const ART=[
-	[-1,4,42,42,21,21,4,4,138,4,42,4],
-	[-1,47,47,48,110,107,49,48,111,50,51,109],
-	[-1,5,55,-1,53,13,55,5,5,-1,53,149],
-	[59,-1,60,21,59,-1,60,21,60,60,-1,59],
-	[-1,66,67,66,133,67,-1,67,66,67,67,0],
-	[-1,76,73,-1,76,-1,76,73,73,154,76,159],
-	[77,-1,79,78,-1,165,77,79,77,167,166,79],
-	[-1,84,-1,84,84,84,88,84,84,84,115,88]
-]
 const CARDS_PER_PAGE = 15
 const REVIEW_ROWS = 6
 var page=""
@@ -149,10 +138,9 @@ func reset(h):
 	offset=0
 
 func back(h):
-	if page=="": return false
+	if page in ["","home"]: return false
 	if page=="crowns" and trophy.close(): return true
 	match page:
-		"home": page=""
 		"versions":
 			page=""
 			h.go("decks")
@@ -163,11 +151,7 @@ func back(h):
 func show(h):
 	var race=h.trying
 	var a=Path.read(h.m.profile.saga,race)
-	if page=="atlas":
-		h.title_bar(PAGES[page])
-	else:
-		h.title_bar(H.ALL[race].name+"  ·  "+PAGES[page])
-		marks(h,race,Vector2(1067,60),22)
+	h.title_bar(PAGES[page])
 	match page:
 		"atlas": atlas(h,a)
 		"crowns": crowns(h,a)
@@ -186,9 +170,9 @@ static func padlock(h,p,r,ink):
 func atlas(h,a):
 	var race=h.trying
 	var levels=T.tiers(race)
-	K.panel(h,Rect2(52,123,790,637),K.LINE)
+	K.panel(h,Rect2(52,123,790,721),K.LINE)
 	for tier in T.TIERS.size():
-		var y=175+tier*153
+		var y=179+tier*173
 		line(h,T.TIERS[tier],85,y,90,24,K.GOLD)
 		for n in tier+1: h.jewel(Vector2(153+n*19,y-8),7,K.BRASS)
 		h.draw_line(Vector2(177+tier*19,y-8),Vector2(810,y-8),K.LINE)
@@ -197,34 +181,46 @@ func atlas(h,a):
 		var w=(738.-12.*count)/count
 		for j in count:
 			var i=start+j
-			var r=Rect2(84+j*(w+12),y+19,w,84)
+			var r=Rect2(84+j*(w+12),y+21,w,96)
 			var found=i in a.found
 			h.choice_frame("road:pick:"+str(i),r,i==pick)
-			var mark=r.position+Vector2(29,42)
+			var mark=r.position+Vector2(29,48)
 			if i in a.mastered: K.check_seal(h,mark,13)
 			elif not found: padlock(h,mark,11,K.QUIET)
-			line(h,T.BOOK[race][i][0],r.position.x+52,y+69,w-60,23,K.CREAM if found else K.SUB)
-	K.panel(h,Rect2(864,123,680,637))
-	var center=Vector2(1204,392)
+			line(h,T.BOOK[race][i][0],r.position.x+52,y+77,w-60,23,K.CREAM if found else K.SUB)
+	K.panel(h,Rect2(864,123,680,721))
+	var center=Vector2(1204,436)
 	if pick not in a.found:
 		h.draw_circle(center,88,K.INSET)
 		h.draw_circle(center,88,K.LINE,false,2,true)
 		padlock(h,center,42,K.SUB)
-		K.label(h,"未解锁",888,551,632,30,K.SUB,true,true)
+		K.label(h,"未解锁",888,595,632,30,K.SUB,true,true)
 	else:
 		var row=T.BOOK[race][pick]
-		var k=ART[race][pick]
-		var r=Rect2(1108,208,192,192)
+		var k=T.ART[race][pick]
+		var r=Rect2(1108,186,192,192)
 		if k<0: h.skill_art(race,r.get_center(),96)
 		else:
 			h.art(k,r)
 			K.edge(h,r,K.BRASS)
-		K.label(h,row[0],894,477,620,36,K.GOLD,true,true)
-		var parts=h.card_lines(row[3],565,26)
-		for n in parts.size():
-			K.label(h,parts[n],910,578+45*n,588,26,K.CREAM,true)
-	button(h,"edit","改牌" if deck>=D.PRESETS else "复制改牌",980,791,230)
-	button(h,"play","带牌练习",1230,791,314,false,true,true)
+		K.label(h,row[0],894,448,620,36,K.GOLD,true,true)
+		var text=T.highlighted(row)
+		# Keep the setup and the payoff on separate lines when both fit.
+		if h.rules.lines(text,580,26).size()==2:
+			for split in ["。","，"]:
+				var at=text.find(split)
+				if at<0 or at==text.length()-1: continue
+				var pair=text.insert(at+1,"\n")
+				if h.rules.lines(pair,580,26).size()==2:
+					text=pair
+					break
+		h.rules.draw(h,text,Rect2(914,480,580,120),26,true,true)
+		for sign_x in [-1,1]:
+			h.draw_line(Vector2(1204+sign_x*22,635),Vector2(1204+sign_x*173,635),K.LINE)
+		h.jewel(Vector2(1204,635),7,K.BRASS)
+		var story=h.card_lines(row[1],574,22)
+		for n in story.size():
+			K.label(h,story[n],910,731-(story.size()-1)*18+36*n,588,22,K.SUB,true)
 
 # Saved records are full text. Group the headlines only when drawing the summary.
 static func highlights(records):
@@ -589,12 +585,7 @@ func activate(h,cmd):
 			offset=0
 		"flip": offset=offset+CARDS_PER_PAGE if offset+CARDS_PER_PAGE<i else 0
 		"compare": compare=index if compare<0 else -1;offset=0
-		"edit":
-			if deck<D.PRESETS and p.decks.size()>=p.LIMIT:
-				h.tip("已有 15 副自组牌，请先腾出空位")
-				return
-			h.edit_deck(deck)
-		"play","tournament":
+		"tournament":
 			var old=[p.hero,m.deck]
 			p.hero=h.trying
 			m.deck=deck
@@ -603,7 +594,7 @@ func activate(h,cmd):
 				m.deck=old[1]
 				h.tip(p.last_issue)
 				return
-			m.strategy=Path.C.FESTIVAL if op=="tournament" else Path.C.DUEL
+			m.strategy=Path.C.FESTIVAL
 			h.festival_view.reset()
 			h.festival_view.race=h.trying
 			h.go("setup")
