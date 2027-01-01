@@ -198,6 +198,11 @@ func run():
 	check(m.profile.hero==7 and h.studio==null,"tutorial has no hidden hero control")
 	await swipe_setup(wheel,Vector2(0,-97))
 	check(m.strategy==m.Campaign.DUEL, "mode swipe")
+	for size in [2,0,1]:
+		touch_at(0,Vector2(140,825),"down")
+		touch_at(0,Vector2(140,825),"up")
+		await draw_setup()
+		check(m.layout==size and "realms" not in h.buttons and "foe" not in h.buttons,"tap board to change size")
 	await swipe_setup(hero,Vector2(-160,0))
 	check(m.profile.hero==0 and "pick4" in h.buttons and "pick18" not in h.buttons, "hero swipe wraps to human routes")
 	var decks = h.CampaignView.DECKS_RECT.get_center()

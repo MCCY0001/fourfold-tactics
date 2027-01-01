@@ -10,6 +10,8 @@ const MODES_RECT = Rect2(56,166,347,588)
 const HERO_RECT = Rect2(510,224,410,410)
 const DECKS_RECT = Rect2(1025,169,520,489)
 const ROWS = 5
+const BOARD_NAMES = ["大局","标准","窄阵"]
+const BOARD_RECT = Rect2(69,777,305,96)
 
 
 static func heading(h,label,x,width):
@@ -92,20 +94,31 @@ static func tutorial(h):
 	h.menu_action(h.buttons.begin,"开始引导",h.buttons.begin.has_point(h.mouse),true)
 
 
-static func flag_board(h):
-	var size = h.g.SIZES[2]
+static func board_preview(h):
+	var flags = h.m.strategy == C.FLAGS
+	var layout = 2 if flags else h.m.layout
+	var size = h.g.SIZES[layout]
+	var pitch = minf(17.,floorf(90. / size.y))
+	var tile = Vector2.ONE * (pitch - (3. if pitch > 12 else 2.))
+	var ink = Kit.CREAM
+	if not flags:
+		h.buttons.map = BOARD_RECT
+		if BOARD_RECT.has_point(h.mouse) or h.keyboard_id == "map":
+			ink = Kit.GOLD
+			h.draw_rect(BOARD_RECT,Color(Kit.GOLD,.14 if h.pressing("map") else .07))
+		h.arrow(Vector2(356,825),Kit.GOLD)
 	for row in size.y:
 		for col in size.x:
 			var offset = Vector2i(col-size.x/2,row-size.y/2)
-			var p = Vector2(140,825) + Vector2(offset)*17.
-			var post = 40 + offset.y*9 + offset.x in h.g.Objective.POST
-			h.draw_rect(Rect2(p-Vector2(7,7),Vector2(14,14)),Kit.BRASS if post else Kit.LINE)
+			var p = Vector2(140,825) + Vector2(offset)*pitch
+			var post = flags and 40 + offset.y*9 + offset.x in h.g.Objective.POST
+			h.draw_rect(Rect2((p-tile*.5).round(),tile),Kit.BRASS if post else Kit.LINE)
 			if post:
 				h.draw_line(p+Vector2(-3,-5),p+Vector2(-3,5),h.INK,2.)
 				h.draw_colored_polygon(PackedVector2Array([p+Vector2(-3,-5),p+Vector2(6,-2),p+Vector2(-3,1)]),h.INK)
 			elif row == size.y/2 and col in [0,size.x-1]:
-				h.jewel(p,6,h.BLUE if col == 0 else h.RED)
-	Kit.label(h,"窄阵  %d × %d" % [size.x,size.y],224,833,166,23,Kit.CREAM)
+				h.jewel(p,minf(6.,pitch*.42),h.BLUE if col == 0 else h.RED)
+	Kit.label(h,"%s  %d × %d" % [BOARD_NAMES[layout],size.x,size.y],224,833,128,23,ink)
 	h.draw_line(Vector2(384,806),Vector2(384,844),Kit.LINE,2.)
 	var peak = Vector2(429,825)
 	h.draw_polyline(PackedVector2Array([peak+Vector2(-19,12),peak+Vector2(-5,-13),

@@ -121,7 +121,6 @@ var previous = -1
 var strategy = 0
 var normal_layout = 1
 var stage = 0
-var realm_choice = -1
 var scenery = 0
 var star_bits = 0
 var cycle = []
@@ -140,8 +139,6 @@ func next_terrain():
 		return Campaign.chapters(strategy)[stage].realm
 	if strategy == Campaign.TUTORIAL:
 		return Game.FOREST
-	if strategy == Campaign.DUEL and realm_choice >= 0 and realm_choice < Game.THEMES.size():
-		return realm_choice
 	if cycle.is_empty():
 		cycle = range(Game.THEMES.size())
 		cycle.shuffle()
@@ -2273,9 +2270,6 @@ func _input(e):
 			return
 		"exit":
 			finish()
-			return
-		"foe":
-			opponent = (opponent + 2) % 5 - 1
 			return
 		"objective":
 			if g.winner < 0 and wait <= 0 and g.side == 0:

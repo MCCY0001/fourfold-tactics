@@ -62,7 +62,6 @@ const HOME_ITEMS = [
 ]
 var menu_focus = -1
 var deck_open = false
-const MAPS = ["大局  9 × 9", "标准  7 × 7", "窄阵  7 × 5"]
 const FX = ["落叶与树影", "飘雪与寒雾", "沙尘与阵风", "萤光与星辉"]
 
 
@@ -134,7 +133,7 @@ func tip(text):
 
 
 func menu():
-	if section in ["heroes", "editor", "setup", "decks", "opponents", "realms"]:
+	if section in ["heroes", "editor", "setup", "decks"]:
 		playmat()
 	elif section != "home":
 		draw_rect(Rect2(0, 0, 1600, 900), Color("071325c9"))
@@ -144,14 +143,10 @@ func menu():
 			home()
 		"setup":
 			setup()
-		"realms":
-			realm_picker()
 		"heroes":
 			hero_room()
 		"decks":
 			collection()
-		"opponents":
-			opponent_picker()
 		"settings":
 			settings()
 		"editor":
@@ -392,52 +387,6 @@ func choice_frame(id, r, selected):
 	ThemeKit.field(self,r,selected,r.has_point(mouse),pressing(id))
 
 
-func realm_picker():
-	title_bar("方境")
-	var notes = g.Realm.SHORT
-	for j in g.THEMES.size() + 1:
-		var theme = j - 1
-		var r = Rect2(85 + (j % 3) * 484, 210 + int(j / 3) * 211, 460, 182)
-		var p = r.position
-		var selected = theme == m.realm_choice
-		choice_frame("realm_" + str(theme), r, selected)
-		if theme < 0:
-			mid("随机方境", p.x, p.y+100, r.size.x, 34, GOLD, true)
-		else:
-			var race = g.THEME_ART[theme]
-			var ink = Color(H.ALL[race].hue)
-			art(200 + race, Rect2(p.x+12, p.y+15, 108, 150))
-			txt(H.ALL[race].race, p.x+138, p.y+47, 20, ink.lightened(.27))
-			txt(g.THEMES[theme], p.x+136, p.y+94, 32, GOLD, 176, false, true)
-			txt(notes[theme], p.x+137, p.y+139, 18, CREAM)
-			var size0 = g.SIZES[m.layout]
-			var step = 13. if size0.x == 9 else 16.
-			for z in 81:
-				var d = Vector2(z%9-4, int(z/9)-4)
-				if abs(d.x)*2 >= size0.x or abs(d.y)*2 >= size0.y:
-					continue
-				var at = p + Vector2(382,91) + d*step
-				draw_rect(Rect2(at-Vector2.ONE*(step-2)*.5,Vector2.ONE*(step-2)), ink.lightened(.5) if z in g.FIELDS[theme][m.layout] else Color(ink,.21))
-		if selected:
-			jewel(r.end-Vector2(19,17),8,GOLD)
-
-
-func opponent_picker():
-	title_bar("电脑对手")
-	var random_foe = m.opponent < 0
-	ThemeKit.button(self,"enemy0",Rect2(568,207,464,60),"随机英雄与牌组",ThemeKit.Role.TOGGLE,random_foe,true,22)
-	for j in D.PRESETS:
-		var r = Rect2(96 + j % 4 * 357, 287 + int(j/4)*81, 337,71)
-		var active = j == m.opponent
-		choice_frame("enemy"+str(j+1),r,active)
-		var owner = "随机英雄" if j < 4 else H.ALL[D.deck_race(j)].name
-		var icon = D.DECKS[j].pics[0] if j < 4 else 200 + D.deck_race(j)
-		art(icon,Rect2(r.position+Vector2(8,6),Vector2(60,59)),1. if active else .85)
-		ThemeKit.label(self,owner,r.position.x+86,r.position.y+27,191,17,ThemeKit.TEAL if active else MUTED)
-		ThemeKit.label(self,D.DECKS[j].name,r.position.x+86,r.position.y+56,202,22,CREAM,false,true)
-		if active: ThemeKit.check_seal(self,r.end-Vector2(34,35))
-
-
 func _draw():
 	festival_view.stage.gilt.clear()
 	super._draw()
@@ -457,14 +406,7 @@ func setup():
 	var record="英雄之路   ·   "+style.get("name","未关联流派")
 	ThemeKit.button(self,"road_setup",Rect2(1174,29,366,59),record,ThemeKit.Role.NORMAL,false,true,20)
 	Metal.trim_line(self,768,60,1480,EDGE)
-	if m.strategy == m.Campaign.FLAGS:
-		CampaignView.flag_board(self)
-	else:
-		var realm = "随机方境" if m.realm_choice < 0 else g.THEMES[m.realm_choice]
-		ThemeKit.button(self,"map",Rect2(74,790,235,70),MAPS[m.layout]+"  ›",ThemeKit.Role.NORMAL,false,true,22)
-		ThemeKit.button(self,"realms",Rect2(326,790,266,70),realm+"  ›",ThemeKit.Role.NORMAL,false,true,22)
-		var foe = "随机对手" if m.opponent < 0 else "对手  "+D.DECKS[m.opponent].name
-		ThemeKit.button(self,"foe",Rect2(609,790,305,70),foe+"  ›",ThemeKit.Role.NORMAL,false,true,22)
+	CampaignView.board_preview(self)
 	buttons.begin = Rect2(1100,784,426,82)
 	menu_action(buttons.begin,"出战",buttons.begin.has_point(mouse),true)
 
@@ -762,8 +704,6 @@ func back():
 	match section:
 		"heroes":
 			go(hero_from)
-		"opponents", "realms":
-			go("setup")
 		"setup":
 			go("home")
 		"editor":
@@ -986,12 +926,6 @@ func activate(id):
 			"7":
 				m.profile.shake = amount
 		m.save_options()
-	elif id.begins_with("realm_"):
-		m.realm_choice = int(id.trim_prefix("realm_"))
-		go("setup")
-	elif id.begins_with("enemy"):
-		m.opponent = int(id.substr(5)) - 1
-		go("setup")
 	elif id.begins_with("race"):
 		trying = int(id.substr(4))
 		road.reset(self)
@@ -1219,12 +1153,9 @@ func activate(id):
 			"reduce_motion":
 				m.profile.reduced_motion = not m.profile.reduced_motion
 			"map":
-				m.layout = (m.layout + 1) % 3
-				m.save_options()
-			"realms":
-				go("realms")
-			"foe":
-				go("opponents")
+				if m.strategy == m.Campaign.DUEL:
+					m.layout = (m.layout + 1) % g.SIZES.size()
+					m.save_options()
 			"deck_list":
 				deck_open = true
 				buttons.clear()

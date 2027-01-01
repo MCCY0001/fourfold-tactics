@@ -187,7 +187,8 @@ func loadout(m, number, theme_id):
 			arena = m.next_terrain()
 			size = 1
 		_:
-			var options = DB.setup(m.strategy,m.opponent,m.stage,race,
+			# Only seeded fixtures and captures can specify a rival.
+			var options = DB.setup(m.strategy,m.opponent if number else -1,m.stage,race,
 				absi(number)%7 if number else randi_range(0,6),
 				absi(number)%100 if number else randi_range(0,99))
 			foe = options[0]

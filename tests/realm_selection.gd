@@ -49,19 +49,23 @@ func run():
 	m.quiet = true
 	m.profile.volatile_mode = true
 	m.hud.go("setup")
-	check(m.realm_choice == -1 and Battle.THEMES.size() == 8, "random by default")
+	check(Battle.THEMES.size() == 8, "eight realms in the shuffle")
+	m.profile.hero = 0
+	m.deck = 4
+	m.opponent = 4 # A stale same-race fixture would be impossible in random matchmaking.
 	for batch in 4:
 		var picked = []
 		for i in Battle.THEMES.size():
-			var next = m.next_terrain()
+			var match_up = m.journey.loadout(m,0,-1)
+			var next = match_up.realm
 			check(next != m.previous and next not in picked, "shuffle without repetition")
+			check(match_up.rival != 0 and match_up.foe != 4, "unseeded duel always draws a rival")
 			picked.append(next)
 			m.previous = next
 	for id in Battle.THEMES.size():
 		scenery(id)
-		m.hud.activate("realms")
-		m.hud.activate("realm_" + str(id))
-		check(m.hud.section == "setup" and m.next_terrain() == id and m.next_terrain() == id, "fixed classic realm")
+		var fixture = m.journey.loadout(m,42,id)
+		check(fixture.realm == id and fixture.foe == 4, "seeded captures keep their arena and rival")
 		for size in Battle.SIZES.size():
 			for starter in 2:
 				play_to_result(id, size, starter)
@@ -84,7 +88,7 @@ func run():
 					check(g.grass.is_empty() and g.sprouts.is_empty() and g.forest_message == "", "ordinary realm")
 	m.strategy = 1
 	m.cycle = [2]
-	check(m.next_terrain() == 2, "blitz ignores fixed realm")
+	check(m.next_terrain() == 2, "blitz uses the same shuffle")
 	m.strategy = 2
 	m.cycle = [1,4]
 	var visited = []
@@ -95,7 +99,6 @@ func run():
 		visited.append(arena)
 	check(visited.size()==Battle.THEMES.size() and m.cycle==[1,4],"campaign cannot spend the free-play shuffle")
 	m.strategy = 0
-	m.hud.activate("realm_-1")
-	check(m.realm_choice == -1, "back to random")
+	check(m.next_terrain() == 4, "duel resumes the shuffle after a chapter")
 	print("REALMS_OK ", checks, " ERRORS ", failed)
 	quit(int(failed > 0))

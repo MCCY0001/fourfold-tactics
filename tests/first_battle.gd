@@ -169,7 +169,6 @@ func quick_start():
 	m.profile.hero = 6
 	m.deck = 17
 	m.layout = 0
-	m.realm_choice = 7
 	m.opponent = 8
 	m.cycle = [1,2]
 	key(KEY_ENTER)
@@ -229,15 +228,14 @@ func quick_start():
 	m.journey.proceed(m)
 	check(g.players[0].hand == hand and guide.progress.is_empty(), "rematch repeats the lesson")
 	m.lobby()
-	check([m.layout,m.realm_choice,m.opponent,m.profile.hero,m.deck] == [0,7,8,6,17] and m.cycle == [1,2], "duel selections survive tutorial and replay")
+	check([m.layout,m.profile.hero,m.deck] == [0,6,17] and m.cycle == [1,2], "duel selections survive tutorial and replay")
 	m.strategy = C.FLAGS
 	var flags = m.journey.loadout(m,1,-1)
-	check(flags.size == 2 and flags.realm == 2 and flags.rival == 0 and flags.foe == 4, "flags ignores duel arena and opponent")
+	check(flags.size == 2 and flags.realm == 2 and flags.rival == 0 and flags.foe == 4, "flags uses narrow arena and random rival")
 	m.strategy = C.DUEL
 	var duel = m.journey.loadout(m,1,-1)
-	check(duel.size == 0 and duel.realm == 7 and duel.foe == 8, "manual duel choices still apply")
+	check(duel.size == 0 and duel.realm == 1 and m.cycle.is_empty(), "duel keeps size and draws the next realm")
 	m.opponent = -1
-	m.realm_choice = -1
 
 
 func hand_and_lesson():
