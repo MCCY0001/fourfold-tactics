@@ -1,71 +1,142 @@
-extends RefCounted
-## Project a small rotating model directly into the setup control. Real board
-## coordinates, input and camera are independent from the display angle.
-const TILT=.63
-const FOCAL=455.
-const BRASS=Color("b86d27")
-const LIGHT=Color("ffe193")
-const STEEL=Color("192b43")
-var camera:Transform3D
-var center:Vector2
+extends Node2D
+## The setup board has its own small render target. Downsample the beveled
+## tiles together so the thin gold rails stay continuous as the board turns.
+const SIZE = Vector2i(150,96)
+const FOCAL = 455.
+const RISE = .595
+const BLUE = [Color("efffff"),Color("64f5ff"),Color("239eff"),Color("2357ca"),Color("0c3287")]
+const RED = [Color("ffead1"),Color("ff634d"),Color("ee291e"),Color("a00d2a"),Color("690a27")]
+var rotation_basis: Basis
+var dimensions: Vector2i
+var half: Vector2
+var pitch: float
+var posts = []
+var started: float
+var last_angle = INF
+var shadow: Texture2D
+var surface: SubViewport
 
-func point(x,y,z):
-	var v=camera*Vector3(x,y,z)
-	return center+Vector2(v.x,-v.y)*(FOCAL/(FOCAL-v.z))
+static func target(factor):
+	var view = SubViewport.new()
+	view.size = SIZE * factor
+	view.disable_3d = true
+	view.gui_disable_input = true
+	view.transparent_bg = true
+	view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	return view
 
-func face(x,z,w,d,y):
-	return PackedVector2Array([point(x-w,y,z-d),point(x+w,y,z-d),point(x+w,y,z+d),point(x-w,y,z+d)])
+func mount(h):
+	# GLES3 has no 2D MSAA. Two linear half-size passes average all
+	# sixteen samples per output pixel without reading the GPU back.
+	var view = target(4)
+	surface = target(2)
+	surface.add_child(view)
+	var resolve = Sprite2D.new()
+	resolve.centered = false
+	resolve.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	resolve.texture = view.get_texture()
+	resolve.scale = Vector2.ONE * .5
+	surface.add_child(resolve)
+	scale = Vector2.ONE * 4
+	shadow = h.shadow_map
+	started = h.m.tick
+	view.add_child(self)
+	h.add_child(surface)
 
-func layer(h,w,d,y,height,paint,edge):
-	var base=face(0,0,w,d,y)
-	var top=face(0,0,w,d,y+height)
+func paint(h, layout, flags, origin):
+	var angle = 0. if h.m.profile.reduced_motion else deg_to_rad(18.) * sin((h.m.tick-started)*TAU/8.)
+	if dimensions != layout or flags != (not posts.is_empty()) or angle != last_angle:
+		dimensions = layout
+		posts = h.g.Objective.POST if flags else []
+		last_angle = angle
+		# Positive depth approaches the viewer, so the near rail must
+		# project below the far rail. Height points up on screen.
+		rotation_basis = Basis(Vector3.RIGHT,asin(RISE)) * Basis(Vector3.UP,-angle)
+		pitch = 15.2 if dimensions.y == 5 else (13. if dimensions.y == 7 else 10.3)
+		half = Vector2(dimensions)*pitch*.5
+		queue_redraw()
+		get_viewport().render_target_update_mode = SubViewport.UPDATE_ONCE
+		surface.render_target_update_mode = SubViewport.UPDATE_ONCE
+	h.draw_texture_rect(surface.get_texture(),Rect2(origin,SIZE),false)
+
+func project(x,z,height):
+	var v = rotation_basis * Vector3(x,height,z)
+	return Vector2(74,41.5) + Vector2(v.x,-v.y) * (FOCAL / (FOCAL-v.z))
+
+func bevel(x,z,a,b,cut,height):
+	var left = x-a
+	var right = x+a
+	var back = z-b
+	var front = z+b
+	return PackedVector2Array([
+		project(left+cut,back,height), project(right-cut,back,height),
+		project(right,back+cut,height), project(right,front-cut,height),
+		project(right-cut,front,height), project(left+cut,front,height),
+		project(left,front-cut,height), project(left,back+cut,height)
+	])
+
+func rim(extra,height):
+	return bevel(0,0,half.x+extra,half.y+extra,extra+1.,height)
+
+func layer(extra,low,high,top,front,side):
+	var lower = rim(extra,low)
+	var upper = rim(extra,high)
+	for i in 8:
+		var j = (i+1)%8
+		if (upper[j]-upper[i]).cross(lower[i]-upper[i]) >= 0:continue
+		var color = front if i == 4 else (Color("ce9347") if i in [3,5] else side)
+		draw_colored_polygon(PackedVector2Array([upper[i],upper[j],lower[j],lower[i]]),color)
+	draw_colored_polygon(upper,top)
+
+func ring(x,radius,height):
+	var points = PackedVector2Array()
+	for i in 8:
+		var d = Vector2.from_angle(i*TAU/8.) * radius
+		points.append(project(x+d.x,d.y,height))
+	return points
+
+func crystal(x,ink):
+	var r = pitch*.39
+	draw_colored_polygon(ring(x,r*1.17,1.),Color("172038"))
+	draw_colored_polygon(ring(x,r*1.05,2.),Color("ffdd82"))
+	draw_colored_polygon(ring(x,r*.8,2.3),Color("262442"))
+	var points = ring(x,r*.86,r*1.55)
+	var peak = project(x,0,r*3.)
+	var foot = project(x,0,2.3)
+	var center = (peak+foot)*.5
+	draw_texture_rect(shadow,Rect2(center-Vector2.ONE*10,Vector2.ONE*20),false,Color(ink[1],.63))
 	for i in 4:
-		var j=(i+1)%4
-		if (top[j]-top[i]).cross(base[i]-top[i])>=0:continue
-		h.draw_colored_polygon(PackedVector2Array([base[i],base[j],top[j],top[i]]),edge if i==2 else edge.darkened(.32))
-	h.draw_colored_polygon(top,paint)
+		draw_colored_polygon(PackedVector2Array([points[i],points[i+1],foot]),ink[4-int(i*.6)])
+		draw_colored_polygon(PackedVector2Array([points[i],points[i+1],peak]),ink[3-i])
 
-func crystal(h,x,r,blue):
-	var c=Color("36caff") if blue else Color("ff5755")
-	layer_at(h,x,r)
-	var a=point(x-r,1.55*r,0)
-	var b=point(x+r,1.55*r,0)
-	var p=point(x,1.55*r,r)
-	var peak=point(x,3.5*r,0)
-	var foot=point(x,1.,0)
-	h.draw_colored_polygon(PackedVector2Array([peak,a,p]),c.lightened(.63))
-	h.draw_colored_polygon(PackedVector2Array([peak,b,p]),c)
-	h.draw_colored_polygon(PackedVector2Array([foot,a,p]),c.darkened(.18))
-	h.draw_colored_polygon(PackedVector2Array([foot,b,p]),c.darkened(.57))
-
-func layer_at(h,x,r):
-	h.draw_colored_polygon(face(x,0,r,r,.65),LIGHT)
-	h.draw_colored_polygon(face(x,0,r*.78,r*.78,.7),STEEL)
-
-func draw(h,size,flags,origin):
-	var angle=0. if h.m.profile.reduced_motion else deg_to_rad(18.)*sin(h.m.tick*TAU/8.)
-	camera=Transform3D(Basis(Vector3.RIGHT,-TILT)*Basis(Vector3.UP,angle),Vector3.ZERO)
-	center=origin-Vector2(0,6)
-	var pitch=15.2 if size.y==5 else (13. if size.y==7 else 10.3)
-	var extent=Vector2(size)*pitch*.5
-	layer(h,extent.x+3,extent.y+3,-7,1.7,BRASS,LIGHT)
-	layer(h,extent.x+3,extent.y+3,-5.3,4,STEEL,Color("56332a"))
-	layer(h,extent.x+4,extent.y+4,-1.3,1.3,LIGHT,BRASS)
-	h.draw_colored_polygon(face(0,0,extent.x+2.5,extent.y+2.5,0),BRASS)
-	h.draw_colored_polygon(face(0,0,extent.x+1.5,extent.y+1.5,0),STEEL)
-	for row in size.y:
-		for col in size.x:
-			var pos=Vector2(col-size.x/2,row-size.y/2)*pitch
-			var tone=Color("355576") if (row+col)%2 else Color("789bb2")
-			var r=pitch*.458
-			h.draw_colored_polygon(face(pos.x,pos.y,r,r,0),tone.lightened(.48))
-			h.draw_colored_polygon(face(pos.x,pos.y+.52,r-.46,r-.65,.1),tone)
-	for side in [-1,1]:
-		crystal(h,side*(extent.x-pitch*.5),pitch*.37,side<0)
-	if flags:
-		for z in h.g.Objective.POST:
-			var y=(z/9-4)*pitch
-			var p=point(-3,15,y)
-			h.draw_line(point(-3,0,y),p,Color("673823"),2.6,true)
-			h.draw_colored_polygon(PackedVector2Array([p,point(7,13,y),point(6,7,y),point(-3,8,y)]),LIGHT)
-			h.jewel(point(1,11,y),2.4,BRASS)
+func _draw():
+	if dimensions == Vector2i.ZERO:return
+	var base = rim(2,-6)
+	for i in range(5,0,-1):
+		var outline = PackedVector2Array()
+		for p in base:
+			outline.append(p + Vector2.DOWN*1.5 + (p-Vector2(74,46)).normalized()*i)
+		draw_colored_polygon(outline,Color("010413",.18))
+	layer(3,-6,-4.5,Color("775030"),Color("9a5b29"),Color("6b391a"))
+	layer(3.6,-4.5,-3.5,Color("c78940"),Color("ffdd86"),Color("d6993b"))
+	layer(3.1,-3.5,-.8,Color("605032"),Color("492a1e"),Color("2f1f1d"))
+	layer(4,-1,0,Color("ffdf92"),Color("b26b26"),Color("86471b"))
+	draw_colored_polygon(rim(3,0),Color("9c6125"))
+	draw_colored_polygon(rim(1.9,.1),Color("0c2033"))
+	var r = pitch*.47
+	for row in dimensions.y:
+		var z = (row-dimensions.y/2)*pitch
+		for col in dimensions.x:
+			var x = (col-dimensions.x/2)*pitch
+			var dark = (col+row)%2
+			draw_colored_polygon(bevel(x,z,r,r,.8,.3),Color("6483a1") if dark else Color("b3d2d1"))
+			draw_colored_polygon(bevel(x,z+.43,r-.55,r-.61,.7,.32),Color("294862") if dark else Color("60839a"))
+			draw_colored_polygon(bevel(x,z-.1,r-.7,r-1.,.6,.37),Color("365775") if dark else Color("779bad"))
+	crystal(-half.x+pitch*.5,BLUE)
+	crystal(half.x-pitch*.5,RED)
+	for cell in posts:
+		var z = (cell/9-4)*pitch
+		var peak = project(-3,z,15)
+		draw_line(project(-3,z,0),peak,Color("673823"),2.6,true)
+		draw_colored_polygon(PackedVector2Array([peak,project(7,z,13),project(6,z,7),project(-3,z,8)]),Color("ffe193"))
+		draw_circle(project(1,z,11),1.5,Color("b86d27"))

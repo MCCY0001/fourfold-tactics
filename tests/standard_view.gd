@@ -21,12 +21,31 @@ func run():
 	h.go("setup")
 	for j in 3:
 		m.layout=j
-		await frame(2.,"layout-"+str(j))
+		await frame(0.,"layout-"+str(j))
+		var model=h.board_model
+		check(model.dimensions==g.SIZES[j] and model.posts.is_empty(),"matching duel grid")
+		var far=model.rim(4.,0.)
+		var rear=far[1]-far[0]
+		var front=far[4]-far[5]
+		check(far[4].y>far[1].y and front.x>rear.x,"front rail is lower and wider")
+		check(model.rim(3.,-6.)[4].y-far[4].y>3.,"visible gold base")
+		await frame(2.,"right-"+str(j))
+		check(model.last_angle>0.,"right turn")
+		await frame(4.,"left-"+str(j))
+		check(model.last_angle<0.,"left turn")
+		await frame(2.,"front-"+str(j))
+		check(absf(model.last_angle)<.001,"one full cycle")
 		check(h.buttons.get("map")==h.CampaignView.BOARD_RECT,"fixed layout hit box")
+	m.profile.reduced_motion=true
+	await frame(1.,"static")
+	check(h.board_model.last_angle==0.,"reduced motion stays front-facing")
+	m.profile.reduced_motion=false
 	m.strategy=m.Campaign.FLAGS
 	await frame(.25,"preview")
+	check(h.board_model.posts==g.Objective.POST and h.board_model.dimensions==Vector2i(7,5),"both objectives on narrow board")
 	check(not h.buttons.has("map"),"flags cannot switch layout")
 	m.start(412,1)
+	check(h.board_model==null,"preview released before combat")
 	m.feedback.settle()
 	await frame(3.,"neutral")
 	var markers=m.rim.covenant.standards

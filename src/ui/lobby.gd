@@ -20,6 +20,7 @@ func visible_decks():
 var trying = 0
 var road = preload("res://src/ui/hero_road.gd").new()
 var festival_view = preload("res://src/ui/festival_view.gd").new()
+var board_model
 const Wardrobe = preload("res://data/wardrobe.gd")
 var outfit = Wardrobe.expand(0)
 const HeroView = preload("res://src/ui/hero_view.gd")
@@ -80,6 +81,9 @@ func _ready():
 
 
 func release_studio():
+	if board_model != null:
+		board_model.surface.queue_free()
+		board_model = null
 	if studio != null:
 		studio.queue_free()
 		studio = null
