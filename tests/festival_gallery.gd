@@ -7,7 +7,23 @@ func _initialize():
 
 func run():
 	var gallery=Show.new()
-	var ids=Show.F.RELICS.keys()+Show.Gilt.IDS+Show.F.CURSES.keys()
+	var ids=Show.F.RELICS.keys()+Show.F.BLESSINGS.keys()+Show.F.CURSES.keys()
+	if Show.Gilt.IDS.size()!=Show.F.BLESSINGS.size() or not Show.F.BLESSINGS.has_all(Show.Gilt.IDS):
+		printerr("Blessing artwork and catalog disagree")
+		quit(1)
+		return
+	var seen={}
+	for id in ids+["_medal","_book","_champion","_chest","_empty","_scroll","_compass"]:
+		var rect=Show.Icons.Art.regions.get(id,Rect2())
+		if seen.has(rect) or not rect.has_area() or not Rect2(Vector2.ZERO,Show.Icons.Art.ART.get_size()).encloses(rect):
+			printerr("Duplicate or missing sprite ",id)
+			quit(1)
+			return
+		seen[rect]=id
+		if Show.Icons.Art.picture(id).get_used_rect().get_area()<1100:
+			printerr("Empty sprite ",id)
+			quit(1)
+			return
 	var height=110*ceili(ids.size()/15.)
 	var panel=Control.new()
 	root.add_child(panel)

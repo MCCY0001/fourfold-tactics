@@ -383,6 +383,11 @@ func draw_banner(h):
 		center = Vector2(800,y)
 		size = 1.
 	var scale = .87 if not realm_cue.is_empty() else .8
+	# The normal ribbon sits exactly on the upper standard. Keep the
+	# turn cue between the life bar and the two scoring tiles instead.
+	if m.g.objective!=null and m.g.objective.rule=="flags":
+		center=Vector2(800,126)
+		scale=.60
 	h.draw_set_transform(center,0,Vector2.ONE*size*scale)
 	h.draw_texture_rect(
 		h.shadow_map, Rect2(-485,-157,970,314),false,Color(Color("061129"),.83*alpha)

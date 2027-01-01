@@ -101,10 +101,18 @@ func rewards(h,r,kind,origin,interactive=true):
 		var text="获得 %d 战勋"%merit if detail=="merit" else TIPS[detail]
 		K.badge(h,Rect2(origin-Vector2(183,104),Vector2(366,44)),text,K.CREAM,21)
 
-func show(h,r,node,challenged):
+static func scenery(realm,target):
 	var cell=WORLD.get_size()/Vector2(4,2)
+	var size=target*minf(cell.x/target.x,cell.y/target.y)
+	# Most landmarks sit in the upper half. Frame the horns of the drum
+	# and the top of the moon gate above the lower gradient.
+	var anchor=[.09,.03,.015,.012,.007,.012,.145,.21][realm]
+	var start=Vector2(realm%4,realm/4)*cell+(cell-size)*Vector2(.5,anchor)
+	return Rect2(start,size)
+
+func show(h,r,node,challenged):
 	var banner=Rect2(1132,140,417,212)
-	var source=Rect2(Vector2(node.realm%4,node.realm/4)*cell,cell)
+	var source=scenery(node.realm,banner.size)
 	h.draw_texture_rect_region(WORLD,banner,source,Color(.76,.81,.88))
 	h.wash(banner,Color("0b1c2c05"),Color("0b1c2c"),true)
 	Icons.portrait(h,node.rival,Vector2(1340,239),73.)
@@ -122,8 +130,10 @@ func victory(h,r,offset=0):
 	var f=r.fights.back()
 	var title="试炼成功" if r.trial else "正赛第 %d 胜"%r.stage
 	K.label(h,title,1150,214+offset,380,35,K.GOLD,true,true)
-	h.badge_sprite(10,Vector2(1272,272+offset),1.15)
-	K.label(h,"%d → %d"%[f.start,f.hp],1301,281+offset,137,26,K.CREAM,true,true)
+	var change=int(f.hp)-int(f.start)
+	var ink=Color("ff7676") if change<0 else (Color("6ee998") if change>0 else K.SUB)
+	h.badge_sprite(10,Vector2(1308,272+offset),1.15)
+	K.label(h,"%+d"%change if change else "0",1335,283+offset,74,31,ink,true,true)
 	heading(h,"胜利奖励",Vector2(1340,346+offset))
 	rewards(h,r,R.S.bonus(r),Vector2(1340,424+offset),offset==0)
 	if not r.trial and R.F.Hex.BAN.keys()[f.realm] in f.get("conditions",[]):

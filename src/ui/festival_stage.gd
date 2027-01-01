@@ -228,6 +228,8 @@ var tapped_at=-1.
 var marked=""
 var marked_at=-1.
 var pending_stop=""
+var destination=Vector2.INF
+var challenge_at=-100.
 # Revealed landmarks are inspectable even when they are not destinations.
 var map_names={}
 
@@ -271,18 +273,26 @@ func advance_stop(h):
 	if h.m.tick-marked_at<.32:return
 	var id=pending_stop
 	pending_stop=""
-	if showing_map and h.section=="setup" and h.buttons.has(id):h.activate(id)
+	marked=""
+	if not showing_map or h.section!="setup":return
+	# Confirming a trial clears the modal's buttons. At low frame rates
+	# the next update can arrive before the map's buttons are drawn again.
+	if id=="cup:trial":
+		h.festival_view.activate(h,"fight:2")
+	elif h.buttons.has(id):h.activate(id)
+
+func mark_stop(h,id):
+	if h.m.profile.reduced_motion:return false
+	marked=id
+	marked_at=h.m.tick
+	pending_stop=id
+	return true
 
 func tap_node(h,id):
 	var r=h.m.profile.saga.run
 	var again=id==tapped and h.m.tick-tapped_at<=.4
 	tapped=""
-	if not h.m.profile.reduced_motion:
-		marked=id
-		marked_at=h.m.tick
-		if id.begins_with("cup:branch:") or id=="cup:trial":
-			pending_stop=id
-			return
+	if id.begins_with("cup:branch:") and mark_stop(h,id):return
 	if id.begins_with("cup:route:") or id.begins_with("cup:node:"):
 		var target="cup:resume" if r.phase=="battle" else "cup:fight:"+str(r.choice)
 		if again and h.buttons.has(target) and int(id.get_slice(":",2))==r.choice:
@@ -338,7 +348,7 @@ func road_rows(r):
 	var focus=map.path.size()-int(r.phase in ["battle","reward"])
 	var base=map_area.end.y-222.+(focus-1)*STEP*.5
 	map_min=map_area.end.y-222.-base
-	map_max=STEP*(r.length-1)+238.-base
+	map_max=STEP*(r.length-1)+map_area.position.y+128.-base
 	map_scroll=clampf(map_scroll,map_min,map_max)
 	base+=roundf(map_scroll)
 	var rows=[[Vector2(Chart.AXIS,base+STEP*.5)]]
@@ -377,14 +387,16 @@ func route_marker(h,r,p,y,j,reachable,taken):
 	else:
 		var realm=r.visited[i] if passed else r.route[j].realm
 		var chosen=live or (reachable and j==r.choice)
+		if chosen and map_area.has_point(p):destination=p
 		var key=""
 		if live or reachable:
 			key=("cup:node:" if live or S.Map.next(r.atlas).size()==1 else "cup:route:")+str(j)
 		var hot=label_node(h,p,106 if chosen else 86,G.THEMES[realm],key)
 		if chosen or hot:glow(h,p,118,K.TEAL if hot else K.GOLD)
 		Icons.emblem(h,realm,p,101 if chosen else 81,chosen,passed)
-		if key!="" and marked==key:Chart.arrival(h,p,51,h.m.tick-marked_at)
-	if final:loot(h,14,p+Vector2(34,-28),47)
+	if final:
+		var lift=86 if taken or reachable else 62
+		loot(h,14,p-Vector2(0,lift),62)
 
 static func stop_key(id):
 	return "cup:trial" if id=="trial" else "cup:branch:"+id
@@ -392,6 +404,7 @@ static func stop_key(id):
 func stop_marker(h,r,p,y,j,available,taken):
 	var id=r.atlas.stops[y/2-1][j]
 	var live=taken and r.trial and y==2*r.stage
+	if live and map_area.has_point(p):destination=p
 	var lit=available or live
 	var label=S.TRIAL[r.length].get(y/2,"试炼") if id=="trial" else S.NAMES[id]
 	var key=stop_key(id) if available else ""
@@ -417,6 +430,7 @@ func direction(h,p):
 
 func map(h,v,r):
 	showing_map=true
+	destination=Vector2.INF
 	map_names.clear()
 	var pending=r.phase=="reward"
 	var waiting=r.phase=="camp" and r.branch==""
@@ -427,7 +441,7 @@ func map(h,v,r):
 	backdrop(h,r.visited.back() if waiting else node.realm)
 	var rows=road_rows(r)
 	var challenged=r.get("challenge",false) and not r.trial and not pending and not waiting
-	Chart.paper(h,map_area,challenged)
+	Chart.paper(h,map_area,challenged,h.m.tick-challenge_at)
 	roads(h,r,rows)
 	var path=r.atlas.path
 	var options=[] if pending or live else S.Map.next(r.atlas)
@@ -462,11 +476,10 @@ func map(h,v,r):
 	if selectable or challenged:map_names[preview.hazard(h,r,selectable)]="禁制挑战"
 	if waiting:
 		K.panel(h,Rect2(1118,175,445,597))
-		var cell=WORLD.get_size()/Vector2(4,2)
 		var realm=r.visited.back()
 		var banner=Rect2(1132,190,417,205)
-		h.draw_texture_rect_region(WORLD,banner,Rect2(Vector2(realm%4,realm/4)*cell,cell))
-		h.wash(banner,Color("0b1c2c05"),Color("0b1c2c"),true)
+		h.draw_texture_rect_region(WORLD,banner,preview.scenery(realm,banner.size))
+		h.wash(banner.grow_individual(0,-116,0,0),Color("0b1c2c00"),Color("0b1c2c"),true)
 		if r.fights:preview.victory(h,r,206)
 		return
 	K.panel(h,Rect2(1118,124,445,730))

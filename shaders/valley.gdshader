@@ -27,6 +27,12 @@ void vertex() {
     pos = (MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
     n = normalize(MODEL_NORMAL_MATRIX*NORMAL);
     substrate = round(UV.x);
+    if (substrate == 8.) {
+        float free_edge = smoothstep(0.,.50,VERTEX.x);
+        float phase = VERTEX.x*10.-wind*3.1;
+        VERTEX.z += free_edge*.065*sin(phase);
+        VERTEX.y += free_edge*.026*sin(phase+.84);
+    }
     if (substrate == 7.) {
         VERTEX.z += .105*sin(pos.x*4.4 + wind*4.);
         VERTEX.y += .055*sin(pos.x*5.8 + wind*4.);
@@ -71,7 +77,9 @@ void fragment(){
         col*=ambient*(.95+grain*.107);
         col*=mix(.68,1.,smoothstep(-1.3,.2,pos.y));
         col+=vec3(.98,.81,.54)*.17*pow(max(0.,dot(n,normalize(vec3(-.4,.74,-.58)))),10.);
-        if(substrate==2. || substrate==6.){
+        if(substrate==8.){
+            col=COLOR.rgb*(.97+.12*key+.11*sin(pos.x*11.-wind*3.1));
+        }else if(substrate==2. || substrate==6.){
             col*=1.14+.17*noise(uv*3.+vec2(.64*t,pos.y));
         }else if(substrate==3.){
             float flash=pow(max(0.,sin(pos.y*7.+pos.z*3.+t*2.)),6.);

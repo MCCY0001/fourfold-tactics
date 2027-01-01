@@ -11,6 +11,7 @@ const JADE = Color("70ffed")
 var objectives = {}
 var fires = []
 var kind = ""
+var standards=preload("res://src/world/battle_standard.gd").new()
 
 
 func build(m):
@@ -59,7 +60,9 @@ func build(m):
 				target.position = Vector3(z%9-4,0,int(z/9)-4)*m.spacing.x+Vector3.UP*.035
 				objectives[z] = target
 				add_child(target)
-		"muster", "flags", "mirror", "return":
+		"flags":
+			standards.build(m,self)
+		"muster", "mirror", "return":
 			for z in o.marks + ([37] if kind=="return" else []):
 				var tile = Mason.new(z)
 				tile.beam(Vector3.ZERO,Vector3.UP*.035,.228,.216,GOLD,12)
@@ -90,17 +93,6 @@ func prop(b, z):
 				b.beam(Vector3.ZERO,Vector3.UP*.21,.055,.059,GOLD)
 				b.kind = Mason.GEM
 				b.crag(Vector3.UP*.2,Vector3(.133,.242,.127),JADE)
-		"flags":
-			var pole = Vector3(-.09,.68,0)
-			b.beam(Vector3(-.09,0,0),pole,.023,.022,GOLD)
-			b.beam(pole,pole+Vector3.UP*.081,.049,.002,LIGHT,5)
-			b.kind = 7
-			for j in 5:
-				var a = pole + Vector3(.067*j, -.06+.014*sin(j),.031*cos(j))
-				var x = pole + Vector3(.067*(j+1),-.06+.014*sin(j+1),.031*cos(j+1))
-				var low = a-Vector3.UP*(.218-.015*j)
-				b.face(a,low,x,GOLD)
-				b.face(low,x-Vector3.UP*(.203-.015*j),x,Color("ffd450"))
 		"muster":
 			for i in 3:
 				var p = Vector3.UP*(.059+.118*i)
@@ -128,4 +120,7 @@ func update(m):
 	for z in objectives:
 		# No prop may reveal an occupant of an unscouted grass tile.
 		var occupied = m.g.units.has(z) and not m.g.hidden_at(z,0)
+		if kind=="flags":
+			standards.update(m,z,occupied)
+			continue
 		objectives[z].visible = z in o.marks and not occupied and z not in m.g.traps and z not in m.g.realm.cells

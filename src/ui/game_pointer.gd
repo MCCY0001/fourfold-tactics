@@ -139,6 +139,8 @@ func draw(h):
 		ripples.pop_front()
 	for fx in ripples:
 		var p = fx[0]
+		if h.m.screen=="menu" and h.section=="setup" and h.m.journey.modern(h.m) and h.festival_view.stage.showing_map and h.festival_view.stage.map_area.has_point(p):
+			continue
 		var t = (now - fx[1]) / 300.
 		var ease = 1. - (1. - t) * (1. - t)
 		var cancel = fx[2]

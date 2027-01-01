@@ -5,6 +5,7 @@ const Campaign = preload("res://data/campaign.gd")
 const POST = [31,49]
 const LIGHTS = [29,49,31]
 const QUOTA = 4
+signal scored(cell,seat)
 var rule = ""
 var targets = []
 var marks = []
@@ -242,6 +243,7 @@ func finish(g):
 			for z in marks:
 				if holds(g,z,s):
 					points[s] += 1
+					scored.emit(z,s)
 			if points[s] >= QUOTA:
 				conclude(g,s,"夺得四枚旗印")
 		"riddle":

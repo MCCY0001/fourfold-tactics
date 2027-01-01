@@ -21,18 +21,20 @@ static func spots(seed,row,n,y):
 	return points
 
 static func arrival(h,p,radius,age):
-	if age<=0. or age>=.46:return
-	var arc=smoothstep(0.,.24,age)
-	var close=smoothstep(.21,.34,age)
-	var fade=1.-smoothstep(.28,.46,age)
-	var size=radius+17.-15.*close
-	var start=-PI*.68
+	if age<=0. or age>=.32 or h.m.profile.reduced_motion:return
+	var arc=smoothstep(0.,.254,age)
+	var fade=1.-smoothstep(.24,.32,age)
+	var size=radius+6.-5.*smoothstep(.15,.32,age)
+	var start=-PI*.73
 	var end=start+TAU*arc
-	h.draw_arc(p,size,start,end,64,Color("632716",fade),8.,true)
-	h.draw_arc(p,size,start,end,64,Color(h.GOLD,fade),4.,true)
-	h.jewel(p+Vector2.from_angle(end)*size,9.*fade,Color(h.CREAM,fade))
-	if close>0.:
-		h.draw_circle(p,size+close*17.,Color(h.CREAM,.75*fade),false,2.,true)
+	h.draw_arc(p,size,start,end,72,Color("fe9428",.34*fade),9.,true)
+	h.draw_arc(p,size,start,end,72,Color("ffc256",fade),4.,true)
+	h.draw_arc(p,size,maxf(start,end-1.6),end,32,Color("fffbdc",fade),2.5,true)
+	var head=p+Vector2.from_angle(end)*size
+	h.draw_texture_rect(h.shadow_map,Rect2(head-Vector2.ONE*24,Vector2.ONE*48),false,Color("fff096",fade))
+	for axis in [Vector2.UP,Vector2.RIGHT]:
+		h.draw_line(head-axis*8.,head+axis*8.,Color("ffffed",fade),1.6,true)
+	h.draw_circle(head,3.2,Color("ffffff",fade),true,-1.,true)
 
 static func trail(h,a,b,ink):
 	# Stagger both handles of a cubic path, keeping its height monotone.
@@ -56,7 +58,7 @@ static func trail(h,a,b,ink):
 		var wing=dir.orthogonal()*7.
 		h.draw_colored_polygon(PackedVector2Array([p+dir*10,p-dir*6+wing,p-dir*6-wing]),ink)
 
-static func paper(h,area,challenge):
+static func paper(h,area,challenge,age):
 	var left=PackedVector2Array()
 	var right=PackedVector2Array()
 	for i in 49:
@@ -73,7 +75,7 @@ static func paper(h,area,challenge):
 	for side in [-1,1]:
 		var edge=left if side<0 else right
 		h.draw_polyline(edge,Color("69422d"),4.,true)
-		if challenge:embers(h,area,edge,side)
+		if challenge:embers(h,area,edge,side,age)
 		for i in edge.size():edge[i].x-=side*14
 		h.draw_polyline(edge,Color("80523377"),1.5,true)
 	# Fine contour lines fade into the margin.
@@ -85,29 +87,47 @@ static func paper(h,area,challenge):
 				ridge.append(Vector2(AXIS+side*x,area.position.y+j*area.size.y/48.))
 			h.draw_polyline(ridge,Color("86572e19"),1.4,true)
 
-# Screen-space embers follow the torn edge while the route scrolls underneath.
-static func embers(h,area,edge,side):
+# A ribbon on each side follows the paper contour, even when scrolling.
+static func embers(h,area,edge,side,age):
 	var still=h.m.profile.reduced_motion
 	var time=0. if still else h.m.tick
-	var top=area.position.y
-	var height=area.size.y
-	var x=0. if side<0 else area.end.x-130.
-	var red=Color("901923")
-	red.a=.91+.07*sin(time*3.)
-	var clear=Color(red,0.)
-	h.wash(Rect2(x,top,130,height),red if side<0 else clear,clear if side<0 else red)
-	h.draw_polyline(edge,Color("ff572683"),15.,true)
-	h.draw_polyline(edge,Color("ff9637"),6.,true)
-	h.draw_polyline(edge,Color("ffeab0"),2.,true)
+	var wave=age*920.-60. if not still else -1000.
+	var colors=[Color("721126c9"),Color("a0191bf0"),Color("f35027ee"),Color("ad1a12aa"),Color("9a0e1000")]
+	var widths=[0.,-5.,0.,10.,65.]
+	var previous=[]
+	var margin=area.position.x if side<0 else area.end.x
+	for p in edge:
+		var y=p.y-area.position.y
+		var pulse=0. if still else sin(y*.034-time*1.9)*.08+sin(y*.072+time*2.1)*.05
+		var hot=exp(-pow((y-wave)/116.,2.))
+		widths[0]=(p.x-margin)*side
+		var row=[]
+		for j in widths.size():
+			var tone=colors[j].lerp(Color(1.,.66,.21,colors[j].a),hot*.72)
+			tone.a*=clampf(.76+pulse+hot*.35,0.,1.)
+			row.append(tone)
+			if j>0 and previous:
+				var x=Vector2.LEFT*side*widths[j-1]
+				var z=Vector2.LEFT*side*widths[j]
+				var q=previous.back()
+				var outer=Vector2(margin,q.y) if j==1 else q+x
+				h.draw_polygon(PackedVector2Array([p+x,p+z,q+z,outer]),PackedColorArray([row[j-1],tone,previous[j],previous[j-1]]))
+		row.append(p)
+		previous=row
 	if still:return
-	for i in 40:
-		var seed_value=drift(side,i,7)
-		var t=fposmod(time*(.11+.04*seed_value)+i*.618,1.)
-		var idx=t*(edge.size()-1) if side>0 else (1.-t)*(edge.size()-1)
+	for i in 34:
+		var salt=drift(side,i,7)
+		var phase=fposmod(time*(.49+.23*salt)+i*.618,1.)
+		var y=fposmod(.5+.5*drift(side,i,2)-phase*(.14+salt*.06),1.)
+		var burst=exp(-pow((y*area.size.y-wave)/118.,2.))
+		if i>=18 and burst<.06:continue
+		var idx=(1.-y if side>0 else y)*(edge.size()-1)
 		var j=mini(int(idx),edge.size()-2)
 		var p=edge[j].lerp(edge[j+1],idx-j)
-		p.x-=side*(15.+seed_value*27.+sin(time*3.+i)*10.)
-		var alpha=smoothstep(0.,.12,t)*smoothstep(0.,.12,1.-t)
-		var size=2.+(1.+sin(time*5.+i))*1.45
-		h.draw_line(p,p+Vector2(1.,size*3.),Color(1.,.23,.04,alpha*.68),size,true)
-		h.jewel(p,size,Color(1.,.84,.33,alpha))
+		p.x-=side*(salt*13.+phase*(21.+drift(i,side,4)*16.)+sin(time*2.+i)*5.)
+		var alpha=pow(maxf(0.,sin(phase*PI)),1.5)*(burst if i>=18 else .93)
+		var size=1.5+.8*drift(i,side,5)+burst
+		var ext=Vector2.ONE*size*5.
+		h.draw_texture_rect(h.shadow_map,Rect2(p-ext,ext*2.),false,Color(1.,.28,.04,alpha*.66))
+		h.draw_line(p,p+Vector2(side*salt*2.,size*2.6),Color(1.,.32,.06,alpha*.8),size,true)
+		h.draw_circle(p,size*.64,Color(1.,.92,.54,alpha),true,-1.,true)

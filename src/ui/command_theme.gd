@@ -24,7 +24,7 @@ const BUTTON = 24
 const PRESS = .13
 const SHEET = Rect2(0, 0, 1600, 900)
 
-enum Role { NORMAL, PRIMARY, DANGER_ACTION, TOGGLE, LINK }
+enum Role { NORMAL, PRIMARY, DANGER_ACTION, TOGGLE, LINK, EXIT }
 
 
 static func label(h, text, x, baseline, width, size = BODY, color = CREAM, centered = false, strong = false):
@@ -62,7 +62,7 @@ static func edge(h, r, color, size = 19., thick = 2.):
 
 # A stepped brass casting with an inset enamel face. Coordinates are in
 # canvas pixels so the highlight stays thin on both signs and buttons.
-static func plaque(h,rect,hot=false,pressed=false,tint=TEAL,muted=false):
+static func plaque(h,rect,hot=false,pressed=false,tint=TEAL,muted=false,wine=false):
 	var r=rect
 	var rim=Color("96785a") if muted else (tint if hot else Color("e4a24e"))
 	var bright=Color("b5a28a") if muted else (tint.lightened(.53) if hot else Color("fff1b2"))
@@ -77,11 +77,13 @@ static func plaque(h,rect,hot=false,pressed=false,tint=TEAL,muted=false):
 	Metal.cut(h,r.grow(-3.),bevel-3,Color("0b1324"))
 	var face=r.grow(-5.)
 	var fill=Color("1d2430") if muted else (Color("153d4d") if hot else Color("102136"))
+	if wine:fill=Color("742736") if hot else Color("501e2b")
 	if pressed:fill=fill.darkened(.26)
 	Metal.cut(h,face,bevel-4,fill)
 	var a=face.position
 	var b=face.end
 	var top=Color("345474") if not hot else tint.darkened(.58)
+	if wine:top=Color("ca6951") if hot else Color("a74a45")
 	if muted or pressed:top=fill
 	var span=bevel-4
 	var mid=face.get_center().y
@@ -179,6 +181,9 @@ static func button(h, id, r, text, role = Role.NORMAL, selected = false, enabled
 		ink = (GOLD if hot else SUB) if enabled else QUIET
 		if hot:
 			Metal.cut(h,r,9.,Color("35546b77"))
+	elif role == Role.EXIT:
+		plaque(h,r,hot,pressed,GOLD,false,true)
+		ink=Color("fff0d5")
 	elif role == Role.DANGER_ACTION:
 		Metal.cut(h,r,10.,DANGER.darkened(.3))
 		Metal.cut(h,r.grow(-1.5),9.,Color("753534") if hot else Color("45282c"))

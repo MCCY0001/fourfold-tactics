@@ -6,16 +6,13 @@ const HAZARD=18
 const UNKNOWN=19
 const ACTIONS=preload("res://assets/festival/actions_art.png")
 const Sigil=preload("res://src/ui/festival_sigil.gd")
-const PACK=preload("res://data/festival_items.gd")
-const ACTIVE=preload("res://assets/festival/artifacts.png")
-static var treasures
-const ITEMS=preload("res://assets/festival/loot_art.png")
+const Art=preload("res://src/ui/festival_art.gd")
+const LOOT=["lion","gear","fang","coal","clan","glass","wake","ghost","banner","_compass","_scroll","watch","_chest","_empty","_champion","_medal"]
 const IDS={"heal":0,"fire":1,"armor":2,"clean":3,"train":4,"study":5,"merit":6,"forge":7}
 const INKS=[Color("64ffad"),Color("ffad4a"),Color("7ec8ff"),Color("45f7ff"),Color("ff9452"),Color("d68cff"),K.GOLD,Color("ffc356")]
 const MONEY="{medal}"
 const REST="{fire}"
 static var symbols
-static var relics
 var sparks=[]
 
 # Suppress low-alpha edge haze in the atlas when it is drawn on dark panels.
@@ -31,18 +28,15 @@ static func cutouts(tex):
 	return ImageTexture.create_from_image(clean)
 
 static func glyph(h,id,p,w,tint=Color.WHITE):
+	if id in [IDS.study,IDS.merit]:
+		Art.draw(h,"_medal" if id==IDS.merit else "_book",p,w,tint)
+		return
 	if symbols==null:symbols=cutouts(ACTIONS)
 	var cell=symbols.get_size()/Vector2(4,2)
 	h.draw_texture_rect_region(symbols,Rect2(p-Vector2.ONE*w*.5,Vector2.ONE*w),Rect2(Vector2(id%4,id/4)*cell+Vector2.ONE*3,cell-Vector2.ONE*6),tint)
 
 static func loot(h,id,p,w,tint=Color.WHITE):
-	if id==15:
-		glyph(h,6,p,w)
-		return
-	if relics==null:relics=cutouts(ITEMS)
-	var cell=relics.get_size()/4.
-	var box=treasure_region(id) if id<8 else Rect2(Vector2(id%4,id/4)*cell+Vector2.ONE*2,cell-Vector2.ONE*4)
-	h.draw_texture_rect_region(relics,Rect2(p-Vector2.ONE*w*.5,Vector2.ONE*w),box,tint)
+	Art.draw(h,LOOT[id],p,w,tint)
 
 const CAMP=-1
 
@@ -64,13 +58,7 @@ static func emblem(h,id,p,size,active=false,passed=false,future=false):
 	if id==CAMP:
 		h.draw_circle(p,radius*.86,Color("411821"),true,-1,true)
 		glyph(h,IDS.fire,p,size*.78,tint)
-	h.draw_circle(p,radius,tint.lerp(K.GOLD,.4),false,1.5,true)
-	if active:
-		var spin=h.m.tick*.56 if h.m.animals else 0.
-		for i in 4:
-			var angle=spin+i*PI/2.
-			h.draw_arc(p,radius+6,angle+.08,angle+1.48,30,K.GOLD,3.5,true)
-			h.jewel(p+Vector2.from_angle(angle)*(radius+6),6,K.CREAM)
+	h.draw_circle(p,radius,K.CREAM if active else tint.lerp(K.GOLD,.4),false,2.5 if active else 1.5,true)
 	if passed:
 		var mark=p+Vector2(.72,.58)*radius
 		h.draw_circle(mark,19,K.NAVY)
@@ -207,31 +195,4 @@ static func portrait(h,race,p,radius):
 	h.draw_circle(p,radius,K.GOLD,false,2,true)
 
 static func treasure(h,id,pos,size,tint=Color.WHITE):
-	if id in Sigil.Hex.RELICS:
-		h.draw_texture_rect_region(Sigil.Relics,Rect2(pos-Vector2.ONE*size*.5,Vector2.ONE*size),Sigil.gift(16+Sigil.Hex.RELICS.keys().find(id)),tint)
-		return
-	var i=PACK.RELICS.keys().find(id)
-	if i<8:
-		loot(h,i,pos,size,tint)
-		return
-	if not treasures:treasures=cutouts(ACTIVE)
-	var region=treasure_region(i)
-	h.draw_texture_rect_region(treasures,Rect2(pos-Vector2.ONE*size*.5,Vector2.ONE*size),region,tint)
-
-static func treasure_region(i):
-	if i<8:
-		# There is no uniform grid between the crown, flute, lamp and bell.
-		var edges=[1,314,637,941,1253] if i<4 else [1,314,627,921,1253]
-		var left=edges[i%4]
-		return Rect2(left+1,1 if i<4 else 316,edges[i%4+1]-left-2,314 if i<4 else 311)
-	i-=8
-	var y=[0,224,435,636,836,1022,1254]
-	var row=i/6
-	var col=i%6
-	var x=[0,209,418,624,836,1045,1254]
-	if row==2:
-		x[1]=202
-		x[3]=610
-	if row==3:x[3]=615
-	if col==3:y[3]=647
-	return Rect2(x[col]+2,y[row]+2,x[col+1]-x[col]-4,y[row+1]-y[row]-4)
+	Art.draw(h,id,pos,size,tint)

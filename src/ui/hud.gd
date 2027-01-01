@@ -1535,7 +1535,7 @@ func battle_options():
 		ThemeKit.shade(self,Rect2(590,298,420,304))
 		ThemeKit.button(self,"resume",Rect2(622,328,356,76),"继续战斗",ThemeKit.Role.PRIMARY,false,true,27)
 		ThemeKit.button(self,"battle_options",Rect2(622,420,356,68),"设置",ThemeKit.Role.NORMAL,false,true,23)
-		ThemeKit.button(self,"menu",Rect2(622,504,356,68),"返回主菜单",ThemeKit.Role.DANGER_ACTION,false,true,23)
+		ThemeKit.button(self,"menu",Rect2(622,504,356,68),"返回主菜单",ThemeKit.Role.EXIT,false,true,23)
 		return
 	ThemeKit.shade(self,Rect2(450,176,700,548))
 	var tabs = ["战斗","声音","帮助"]
@@ -1647,7 +1647,7 @@ func prompt():
 		reason = "已通过的关卡会保留，本关下次从头开始。"
 	ThemeKit.label(self,"结束本次解题？" if puzzle else "返回主菜单？",490,377,620,32,GOLD,true,true)
 	ThemeKit.label(self,reason,481,437,638,22,CREAM,true)
-	ThemeKit.button(self,"give_up" if puzzle else "leave",Rect2(512,489,271,70),"结束解题" if puzzle else "返回主菜单",ThemeKit.Role.DANGER_ACTION)
+	ThemeKit.button(self,"give_up" if puzzle else "leave",Rect2(512,489,271,70),"结束解题" if puzzle else "返回主菜单",ThemeKit.Role.DANGER_ACTION if puzzle else ThemeKit.Role.EXIT)
 	ThemeKit.button(self,"stay",Rect2(817,489,271,70),"继续解题" if puzzle else "继续战斗",ThemeKit.Role.PRIMARY)
 
 

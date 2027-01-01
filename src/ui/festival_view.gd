@@ -69,6 +69,8 @@ func clear_page():
 	stage.tapped=""
 	stage.marked=""
 	stage.pending_stop=""
+	stage.destination=Vector2.INF
+	stage.showing_map=false
 	stage.preview.picked=""
 	stage.skip()
 	page = ""
@@ -158,6 +160,7 @@ func show(h):
 		stage.show(h,self,r)
 		overlay(h)
 		return
+	stage.showing_map=false
 	var empty = r.is_empty()
 	var tab = page if page!="" else ("join" if empty else "report")
 	var who = race if empty else r.race
@@ -731,6 +734,7 @@ func activate(h,cmd):
 		if cmd!="yes":return
 		prompt=""
 		cmd=action
+		if cmd=="fight:2" and stage.mark_stop(h,"cup:trial"):return
 	var op=cmd.get_slice(":",0)
 	var i=int(cmd.get_slice(":",1))
 	var arg=0
@@ -835,11 +839,14 @@ func activate(h,cmd):
 			report.pages[i]+=1 if op=="report_next" else -1
 			return
 		"resume":
+			var point=stage.destination if playing else Vector2.INF
 			if r.phase=="battle" and (r.journal or r.follow):
 				if not m.journey.save_change(m,revision,"restart_fight"):return
 			clear_page()
 			playing=true
-			if r.phase=="battle":m.begin_run()
+			if r.phase=="battle":
+				m.begin_run()
+				m.intro.map_point=point
 			return
 		"open":
 			if m.journey.save_change(m,revision,"open",-1,0,[race,lane,length,diff,p.year,randi()]):
@@ -950,6 +957,7 @@ func activate(h,cmd):
 		"sign":op="event"
 	if m.journey.save_change(m,revision,op,i,arg):
 		var next=p.saga.run
+		if op=="challenge" and next.challenge:stage.challenge_at=m.tick
 		if op=="pact" or op=="event" or (op=="visit" and r.visitor==4):
 			shadow.fly={"time":m.tick,"clean":false,"id":next.curses.back()}
 			m.sound.fx("reveal",-2.,.72)
@@ -972,8 +980,10 @@ func activate(h,cmd):
 			if op!="bargain":clear_page()
 			return
 		if op=="fight":
+			var point=stage.destination if stage.showing_map and not next.trial else Vector2.INF
 			clear_page()
 			m.begin_run()
+			m.intro.map_point=point
 		elif op=="chest":
 			m.sound.fx("clasp")
 			stage.start(h)

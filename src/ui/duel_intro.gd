@@ -20,6 +20,7 @@ var age = 0.
 var speaker = -1
 var orbs = []
 var departure:ImageTexture
+var map_point=Vector2.INF
 var contact=Vector2.ZERO
 var launch_time=-10.
 const BLACK_AT=.56
@@ -122,6 +123,7 @@ func draw(h):
 # Hold just the last rendered frame while the live board warms up underneath.
 # Tutorial and resumed games skip the hero entrance but share this curtain.
 func launch(m):
+	map_point=Vector2.INF
 	m.hud.pointer.held=false
 	m.hud.pointer.ripples.clear()
 	if m.profile.reduced_motion or DisplayServer.get_name()=="headless":return
@@ -151,10 +153,13 @@ func transition(h):
 		departure=null
 		return
 	var screen=h.ThemeKit.SHEET
-	if t<BLACK_AT:h.draw_texture_rect(departure,screen,false)
+	if t<BLACK_AT:
+		h.draw_texture_rect(departure,screen,false)
+		if map_point.is_finite():preload("res://src/ui/festival_chart.gd").arrival(h,map_point,51.,t)
 	var shade=smoothstep(.1,BLACK_AT,t)*(1.-smoothstep(REVEAL_AT,FADE_END,t))
 	h.draw_rect(screen,Color(.008,.015,.036,shade))
-	if t<BLACK_AT:sparks(h,t)
+	if t<BLACK_AT and (not map_point.is_finite() or not h.festival_view.stage.map_area.has_point(contact)):
+		sparks(h,t)
 
 func presentation(h):
 	var m = h.m

@@ -26,31 +26,11 @@ var accent=K.GOLD
 var anim=[]
 
 static func art_for(id):
-	var tex
-	var box
-	if id in F.CURSES:
-		tex=Icons.Sigil.Seals
-		box=Icons.Sigil.region(Icons.Sigil.index(id))
-	elif id in F.Hex.RELICS:
-		tex=Icons.Sigil.Relics
-		box=Icons.Sigil.gift(16+F.Hex.RELICS.keys().find(id))
-	elif id=="forge":
-		tex=Icons.ACTIONS
-		var cell=tex.get_size()/Vector2(4,2)
-		box=Rect2(Vector2(cell.x*3,cell.y),cell)
-	elif id in F.RELICS:
-		var i=F.RELICS.keys().find(id)
-		tex=Icons.ITEMS if i<8 else Icons.ACTIVE
-		box=Icons.treasure_region(i)
-	else:
-		var i=Gilt.IDS.find(id)
-		tex=Gilt.texture_for(i)
-		box=Gilt.region(i)
-	var image=tex.get_image()
+	if id!="forge":return Icons.Art.picture(id)
+	var image=Icons.ACTIONS.get_image()
 	if image.is_compressed():image.decompress()
-	var region=image.get_region(Rect2i(box))
-	region.convert(Image.FORMAT_RGBA8)
-	return region
+	var cell=image.get_size()/Vector2i(4,2)
+	return image.get_region(Rect2i(Vector2i(cell.x*3,cell.y),cell))
 
 static func coating(tint,polish=.25):
 	var material=ShaderMaterial.new()
@@ -65,7 +45,6 @@ static func solid(id):
 	thumb.resize(EDGE,EDGE,Image.INTERPOLATE_BILINEAR)
 	var depth=PackedFloat32Array()
 	depth.resize(SIZE*SIZE)
-	var medallion=id in F.BLESSINGS
 	for y in EDGE:
 		for x in EDGE:
 			var c=thumb.get_pixel(x,y)
@@ -86,9 +65,8 @@ static func solid(id):
 			var i=clampi(y,1,SIZE-1)*SIZE+clampi(x,1,SIZE-1)
 			var d=(depth[i]+depth[i-1]+depth[i-SIZE]+depth[i-SIZE-1])*.25
 			var c=thumb.get_pixel(clampi(x-1,0,EDGE-1),clampi(y-1,0,EDGE-1))
-			var convex=clampf(1.-(coord-Vector2(.5,.5)).length_squared()*4.,0.,1.)
-			var thick=.07+(.072*convex if medallion else .205*sqrt(minf(d/14.,1.)))+.018*minf(2,d)
-			var height=thick+c.get_luminance()*(.052 if medallion else .035)
+			var thick=.07+.205*sqrt(minf(d/14.,1.))+.018*minf(2,d)
+			var height=thick+c.get_luminance()*.04
 			for side in [1,-1]:
 				vertices.append(Vector3(coord.x*2.-1.,1.-coord.y*2.,height*side))
 				uv.append(coord)
@@ -156,7 +134,9 @@ func prepare(h,dimensions):
 	anim.clear()
 
 func release():
-	if is_instance_valid(view):view.queue_free()
+	if is_instance_valid(view):
+		view.queue_free()
+		Icons.Art.pixels=null
 	view=null
 	holder=null
 	source=[]

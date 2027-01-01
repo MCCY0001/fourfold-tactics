@@ -1296,6 +1296,8 @@ func command(t, a = -1, z = -1, plus = false, choice = -1, follow = []):
 		hud.gear.change(g.heroes[g.side],old_gear,tick,.82*Model.Sculpt.CATCH*speed,origin,not user_drop)
 	if t=="end" and g.winner>=0:
 		play_events(t,before,speed)
+		if g.objective!=null and g.objective.rule=="flags" and not rim.covenant.standards.flashes.is_empty():
+			wait=maxf(wait,.58)
 		return
 	if t == "end":
 		if not touch.pinching:
