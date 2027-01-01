@@ -7,22 +7,22 @@ var puzzle = 0
 var settled = false
 var save_failed = false
 var previously_clear = false
-var season = 16
-var route = 0
 const Run = preload("res://src/app/festival_run.gd")
 
 const Path = Run.Path
-var classic = false
 var identity = {}
 var summary = []
 var review = -1
 
 static func modern(m):
-	return m.strategy==C.FESTIVAL and not m.classic.practice and m.profile.festival.is_empty() and (not m.journey.classic or not m.profile.saga.run.is_empty())
+	return m.strategy==C.FESTIVAL
 
 static func save_change(m,revision,action,i=0,arg=0,opening=[]):
 	var p = m.profile
-	if p.saga.rev!=revision or not p.festival.is_empty(): return false
+	if p.saga.rev!=revision: return false
+	if not p.festival.is_empty() and not p.seal_legacy(m):
+		m.hud.tip("旧战纪尚未保存，请检查存档后重试")
+		return false
 	var old = [p.saga,p.cups,p.year]
 	p.saga = p.saga.duplicate(true)
 	var changed = false
@@ -128,7 +128,6 @@ func pick(mode, index):
 
 
 func resume_page(m):
-	route = 0
 	if not C.fixed(m.strategy):
 		return
 	var mask = clear_mask(m)
@@ -143,74 +142,21 @@ func clear_mask(m):
 	return m.profile.story_clear if m.strategy == C.STORY else m.profile.puzzle_clear
 
 
-# The first season is set in the book's closing year at Moonmirror.
-# Regional qualifiers rotate independently of the eight-year host cycle.
-static func host(year):
-	return (year-16+5)%8
-
-
-static func venue(m, selection):
-	var t = m.profile.festival
-	var race = host(m.profile.year) if t.round == C.FINALS-1 else next_foe(t,selection)
-	return m.Game.THEME_ART.find(race)
-
-
-func enroll(m):
-	if not m.profile.saga.run.is_empty() or not m.profile.festival.is_empty(): return
-	var foes = range(8)
-	foes.erase(m.profile.hero)
-	var local = host(m.profile.year)
-	foes.erase(local)
-	foes.shuffle()
-	if local != m.profile.hero:
-		foes.insert(3+randi_range(0,1),local)
-	m.profile.festival = {
-		"race":m.profile.hero, "cards":m.profile.get_deck(m.deck).counts.duplicate(),
-		"run":m.profile.classic.serial+1, "hp":DB.CARDS[12].hp, "foes":foes.slice(0,5), "round":0, "choice":0
-	}
-	m.profile.festival.merge(Path.stamp(m.profile,m.profile.hero,Path.linked(m.profile,m.profile.hero,m.deck)))
-
-
-static func next_foe(t, selection):
-	return t.foes[0 if t.round == 0 else 2*t.round-1+selection]
-
-
-static func health(t, selection):
-	if t.round == 0:
-		return t.hp
-	return mini(DB.CARDS[12].hp,t.hp+(7 if selection == 0 else 2))
-
-
 func begin(m):
 	m.stage = 0
 	if C.fixed(m.strategy):
 		m.stage = selected(m.strategy)
 	elif m.strategy == C.FESTIVAL:
-		if modern(m):
-			var r = m.profile.saga.run
-			if r.get("phase")!="battle": return
-			m.stage = 2 if Run.final_stage(r) and not r.trial else mini(1,r.stage)
-			m.start(r.matchup.seed,r.matchup.realm,true)
-			return
-		var old = m.profile.festival.duplicate(true)
-		if m.profile.festival.is_empty():
-			if not DB.compatible(m.profile.get_deck(m.deck).counts,m.profile.hero):
-				m.hud.tip("请先选择与英雄相符的牌组")
-				return
-			enroll(m)
-		var t = m.profile.festival
-		m.stage = t.round
-		if t.choice < 0:
-			t.choice = route
-		if not m.save_options():
-			m.profile.festival = old
-			m.hud.tip("报名未保存，请检查存档后再试")
-			return
+		var r = m.profile.saga.run
+		if r.get("phase")!="battle": return
+		m.stage = 2 if Run.final_stage(r) and not r.trial else mini(1,r.stage)
+		m.start(r.matchup.seed,r.matchup.realm,true)
+		return
 	m.start(0,-1,true)
 
 
 func loadout(m, number, theme_id):
-	if m.classic.practice: return m.classic.loadout()
+	if m.strategy==C.DUEL and m.tryout!=null: return m.tryout.loadout(m)
 	if modern(m):
 		var r = m.profile.saga.run
 		var foe = r.matchup
@@ -232,14 +178,6 @@ func loadout(m, number, theme_id):
 			foe = match_up[0]
 			arena = m.next_terrain()
 			size = 1
-		C.FESTIVAL:
-			var t = m.profile.festival
-			race = t.race
-			cards = t.cards
-			rival = next_foe(t,t.choice)
-			foe = DB.ROUTES[rival][m.stage]
-			arena = venue(m,t.choice)
-			size = 1
 		_:
 			var options = DB.setup(m.strategy,m.opponent,m.stage,race,
 				absi(number)%7 if number else randi_range(0,6),
@@ -254,14 +192,16 @@ func loadout(m, number, theme_id):
 
 
 func install(m):
-	season = m.profile.year
 	previously_clear = C.fixed(m.strategy) and (clear_mask(m) & (1 << m.stage)) != 0
 	settled = false
 	save_failed = false
 	m.g.set_objective(m.strategy,m.stage)
 	summary=[]
 	review=-1
-	if m.classic.practice: return true
+	if m.tryout!=null:
+		m.tryout.played.clear()
+		m.tryout.detail=-1
+		m.tryout.issue=""
 	identity=Path.identity(m,modern(m))
 	m.g.research=Path.Tracker.new(identity.race,Path.read(m.profile.saga,identity.race).found)
 	if modern(m):
@@ -273,28 +213,11 @@ func install(m):
 			else: m.queued_hit = r.follow[1].duplicate()
 		settle(m)
 		return true
-	if m.strategy == C.FESTIVAL:
-		var t = m.profile.festival
-		m.g.heroes[0].hp = health(t,t.choice)
-		if t.choice == 1:
-			m.g.heroes[0].armor = 4
 	return true
 
 
 func settle(m):
 	if settled or m.g.winner < 0:
-		return
-	if m.classic.active:
-		var prior_book = m.profile.saga
-		var updates = []
-		if not m.classic.practice:
-			m.profile.saga = prior_book.duplicate(true)
-			var victory = m.g.winner==0
-			updates = Path.commit_result(m.profile.saga,identity,m.g.research,victory,victory and m.stage==C.FINALS-1)
-		settled = m.classic.settle(m)
-		if settled: summary = updates
-		else: m.profile.saga = prior_book
-		save_failed = not settled
 		return
 	if modern(m):
 		settled = save_change(m,m.profile.saga.rev,"finish")
@@ -302,26 +225,24 @@ func settle(m):
 		return
 	var won = m.g.winner == 0
 	var p = m.profile
-	var old = [p.festival.duplicate(true),p.year,p.cups,p.story_clear,p.puzzle_clear,p.saga]
-	var champion = false
+	var old = [p.story_clear,p.puzzle_clear,p.saga]
 	match m.strategy:
 		C.STORY:
 			if won: p.story_clear |= 1 << m.stage
 		C.PUZZLE:
 			if won: p.puzzle_clear |= 1 << m.stage
 	p.saga=p.saga.duplicate(true)
-	var results=Path.commit_result(p.saga,identity,m.g.research,won,champion)
+	var results=Path.commit_result(p.saga,identity,m.g.research,won,false)
 	settled=m.save_options()
 	save_failed=not settled
 	if settled:
 		summary=results
+		if m.tryout!=null and m.tryout.style_id<0:
+			Path.record_style(m.tryout.pending,identity,m.g.research,won)
 	else:
-		p.festival=old[0]
-		p.year=old[1]
-		p.cups=old[2]
-		p.story_clear=old[3]
-		p.puzzle_clear=old[4]
-		p.saga=old[5]
+		p.story_clear=old[0]
+		p.puzzle_clear=old[1]
+		p.saga=old[2]
 
 
 # Chapters are freely selectable. Completing the last page first must not
@@ -337,8 +258,6 @@ func next_page(m):
 
 
 func result_progress(m):
-	if m.strategy==C.FESTIVAL and m.classic.practice:
-		return "独立练习   ·   "+("从第 %d 轮接手"%m.classic.start_round if m.classic.start_round else "从头重练")+"   ·   不计正式成绩"
 	if modern(m) and not m.g.festival.is_empty():
 		var r = m.profile.saga.run
 		if save_failed: return "写入失败，点继续重试"
@@ -355,12 +274,6 @@ func result_progress(m):
 		var achievement = "首次通过" if not previously_clear else "已通过"
 		var progress = achievement if m.g.winner == 0 else pages[m.stage].title
 		return "%s   ·   %s进度  %d / %d" % [progress,prefix,n,pages.size()]
-	if m.strategy == C.FESTIVAL:
-		if m.g.winner != 0:
-			return "方境 %d 年大典结束   ·   已胜 %d 场" % [season,m.stage]
-		if m.stage == C.FINALS-1:
-			return "方境 %d 年三战全胜   ·   累计夺冠 %d 次" % [season,m.profile.cups]
-		return "已胜 %d / %d 场   ·   保留 %d 点生命" % [m.stage+1,C.FINALS,m.g.heroes[0].hp]
 	if m.strategy == C.FLAGS and m.g.objective:
 		return "旗印    我方 %d    对方 %d" % m.g.objective.points
 	return ""
@@ -371,10 +284,6 @@ func proceed(m):
 		return
 	settle(m)
 	if save_failed: return
-	if m.classic.active and not settled: return
-	if m.classic.practice:
-		m.lobby()
-		return
 	if C.fixed(m.strategy):
 		if m.g.winner == 0:
 			var next = next_page(m)
@@ -392,7 +301,6 @@ func proceed(m):
 
 func select_again(m):
 	var mode = m.strategy
-	classic = m.classic.active
 	m.lobby()
 	m.strategy = mode
 	m.hud.go("setup")

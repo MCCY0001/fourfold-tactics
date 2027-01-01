@@ -1,11 +1,12 @@
 extends "res://src/ui/hud.gd"
 
 
-var war = preload("res://src/ui/classic_view.gd").new()
+func testing_deck():
+	return m.tryout!=null and m.tryout.editing
 
 
 func edit_race():
-	if war.editing: return war.row.race
+	if testing_deck(): return m.tryout.race
 	return trying if section=="editor" and road.full() else m.profile.hero
 
 
@@ -111,7 +112,7 @@ func go(next):
 		tile_key.clear()
 	if section not in ["heroes","decks","setup"]:
 		release_studio()
-	input.visible = section == "editor"
+	input.visible = section == "editor" and not testing_deck()
 	modal = ""
 	buttons.clear()
 	changed_at = m.tick
@@ -133,7 +134,7 @@ func tip(text):
 
 
 func menu():
-	if section in ["warbook","heroes", "editor", "setup", "decks", "opponents", "realms"]:
+	if section in ["heroes", "editor", "setup", "decks", "opponents", "realms"]:
 		playmat()
 	elif section != "home":
 		draw_rect(Rect2(0, 0, 1600, 900), Color("071325c9"))
@@ -141,8 +142,6 @@ func menu():
 	match section:
 		"home":
 			home()
-		"warbook":
-			war.draw(self)
 		"setup":
 			setup()
 		"realms":
@@ -182,15 +181,11 @@ func confirmation():
 	var picking = modal == "keep_trials"
 	var heading = "放弃这次编辑？"
 	var message = "返回英雄之路后，未保存的改动会丢失。" if road.full() else "返回牌组列表后，未保存的改动会丢失。"
+	if testing_deck(): message="返回结算，保留上场牌组。"
 	var accept = "放弃改动"
 	var secondary = "继续编辑"
 	var save_label = ""
 	match modal:
-		"withdraw":
-			heading = "退出本届大典？"
-			message = "本届赛程将清空。想保留进度，返回出战准备即可。"
-			accept = "退出本届"
-			secondary = "保留赛程"
 		"delete":
 			heading = "删除「"+m.profile.get_deck(m.deck).name+"」？"
 			message = "删除后无法恢复。"
@@ -334,7 +329,6 @@ func home():
 		else:
 			if i == 4: home_symbol(p+Vector2(-61,0),i,ink)
 			ThemeKit.label(self,item[1],r.position.x+(17 if i==4 else 0),p.y+8,r.size.x,21,ink,true)
-	ThemeKit.button(self,"wc_list",Rect2(1253,711,270,69),"我的战纪   ›",ThemeKit.Role.NORMAL,false,true,24)
 	Metal.trim_line(self,701,111,358,EDGE.darkened(.24))
 	draw_line(Vector2(290,750),Vector2(290,777),Color(EDGE,.62),1.5)
 	ThemeKit.label(self,"八方盟约    ·    v"+str(ProjectSettings.get_setting("application/config/version")),0,859,580,17,MUTED,true)
@@ -438,10 +432,6 @@ func setup():
 		festival_view.show(self)
 		return
 	title_bar("出战准备")
-	if m.strategy==m.Campaign.FESTIVAL and m.profile.festival.is_empty() and m.profile.saga.run.is_empty() and festival_view.prompt=="":
-		ThemeKit.button(self,"switch_cup",Rect2(222,29,300,59),"切换至经典三战" if m.journey.modern(m) else "切换至巡礼大典")
-	if m.strategy==m.Campaign.FESTIVAL and not m.journey.modern(m):
-		ThemeKit.button(self,"wc_list",Rect2(975,30,184,58),"我的战纪",ThemeKit.Role.NORMAL,false,true,21)
 	if CampaignView.tabs(self):
 		return
 	setup_hero()
@@ -451,20 +441,16 @@ func setup():
 	var record="英雄之路   ·   "+style.get("name","未关联流派") if m.strategy!=m.Campaign.TUTORIAL else "英雄之路   ·   可发现战术"
 	ThemeKit.button(self,"road_setup",Rect2(1174,29,366,59),record,ThemeKit.Role.NORMAL,false,true,20)
 	Metal.trim_line(self,768,60,1480,EDGE)
-	if m.strategy == m.Campaign.FESTIVAL:
-		var host = g.THEMES[g.THEME_ART.find(m.journey.host(m.profile.year))]
-		ThemeKit.label(self,"方境 %d 年   ·   %s主办     /     历届夺冠 %d 次" % [m.profile.year,host,m.profile.cups],76,836,1000,23,CREAM)
-	elif m.strategy == m.Campaign.FLAGS:
+	if m.strategy == m.Campaign.FLAGS:
 		ThemeKit.label(self,"固定窄阵   7 × 5      ·      随机方境",74,836,530,22,MUTED)
 	else:
 		var realm = "随机方境" if m.realm_choice < 0 else g.THEMES[m.realm_choice]
 		ThemeKit.button(self,"map",Rect2(74,790,235,70),MAPS[m.layout]+"  ›",ThemeKit.Role.NORMAL,false,true,22)
 		ThemeKit.button(self,"realms",Rect2(326,790,266,70),realm+"  ›",ThemeKit.Role.NORMAL,false,true,22)
-	if m.strategy != m.Campaign.FESTIVAL:
-		var foe = "随机对手" if m.opponent < 0 else "对手  "+D.DECKS[m.opponent].name
-		ThemeKit.button(self,"foe",Rect2(609,790,305,70),foe+"  ›",ThemeKit.Role.NORMAL,false,true,22)
+	var foe = "随机对手" if m.opponent < 0 else "对手  "+D.DECKS[m.opponent].name
+	ThemeKit.button(self,"foe",Rect2(609,790,305,70),foe+"  ›",ThemeKit.Role.NORMAL,false,true,22)
 	buttons.begin = Rect2(1100,784,426,82)
-	var ready = "报名经典三战" if m.strategy==m.Campaign.FESTIVAL else "出战"
+	var ready = "出战"
 	if m.strategy == m.Campaign.TUTORIAL:
 		ready = "开始引导"
 	menu_action(buttons.begin,ready,buttons.begin.has_point(mouse),true)
@@ -545,8 +531,6 @@ func setup_decks():
 func draw_loadout():
 	buttons.clear()
 	var deck = m.profile.get_deck(m.deck)
-	if section=="setup" and m.strategy == m.Campaign.FESTIVAL and not m.profile.festival.is_empty():
-		deck = {"name":"本届参赛牌组","counts":m.profile.festival.cards}
 	var rows = D.LIST.filter(func(k): return deck.counts[k]>0)
 	rows.sort_custom(func(a,b):return C[a].c < C[b].c if C[a].c!=C[b].c else a<b)
 	var split = ceili(rows.size()*.5)
@@ -629,7 +613,6 @@ func section_is_editor():
 
 
 func edit_deck(idx, copy = false, seed_deck = null):
-	war.editing = false
 	slot = idx - D.PRESETS if idx >= D.PRESETS and not copy else -1
 	draft = []
 	undo_decks.clear()
@@ -690,9 +673,6 @@ func cut_card(i):
 
 
 func persist():
-	if war.editing:
-		war.save_copy(self)
-		return
 	var reason = Workshop.issue(self)
 	if reason != "":
 		tip(reason)
@@ -705,6 +685,9 @@ func persist():
 		quantities[k] += 1
 	if not D.compatible(quantities,edit_race()):
 		tip("请检查牌组张数、职业和同名牌上限")
+		return
+	if testing_deck():
+		m.tryout.finish_editor(m,quantities)
 		return
 	var old = m.profile.decks.duplicate()
 	var before = m.deck
@@ -734,8 +717,8 @@ func persist():
 
 
 func finish_editor():
-	if war.editing:
-		war.finish_edit(self)
+	if testing_deck():
+		m.tryout.finish_editor(m)
 	elif road.full():
 		go("heroes")
 		show_model()
@@ -755,13 +738,10 @@ func back():
 	if modal != "":
 		modal = ""
 		buttons.clear()
-		input.visible = section == "editor"
+		input.visible = section == "editor" and not testing_deck()
 		return
 	if section == "editor" and (input.text != original_name or draft != original):
 		ask("discard")
-		return
-	if section=="warbook":
-		war.back(self)
 		return
 	if section == "heroes" and not trials.is_empty():
 		ask("leave_closet")
@@ -941,29 +921,16 @@ func handle(e):
 
 
 func activate(id):
-	if id=="wc_enroll":
-		if not m.profile.saga.run.is_empty():
-			tip("巡礼大典进行中，请先结束当前赛程")
-			return
-		m.journey.classic = true
-	if id.begins_with("wc_"):
-		war.action(self,id)
-		return
 	if id.begins_with("road:"):
 		road.activate(self,id.trim_prefix("road:"))
 		return
 	if id=="road_setup":
 		var selected_race=m.profile.hero
 		if m.journey.modern(m): selected_race=m.profile.saga.run.get("race",festival_view.race)
-		elif m.strategy==m.Campaign.FESTIVAL: selected_race=m.profile.festival.get("race",selected_race)
 		activate("heroes")
 		activate("race"+str(selected_race))
 		road.page="home"
 		road.reset(self)
-		return
-	if id=="switch_cup" and m.profile.festival.is_empty() and m.profile.saga.run.is_empty():
-		m.journey.classic=not m.journey.classic
-		go("setup")
 		return
 	if section=="setup" and m.journey.modern(m):
 		if festival_view.prompt!="" and id not in ["cup:yes","cup:cancel","prev"]: return
@@ -1073,8 +1040,6 @@ func activate(id):
 		buttons.clear()
 	elif id.begins_with("episode_"):
 		m.journey.pick(m.strategy,int(id.trim_prefix("episode_")))
-	elif id.begins_with("tour_path_"):
-		m.journey.route = int(id.trim_prefix("tour_path_"))
 	elif id == "hero_bio":
 		m.book = true
 		library.open_volume(8,H.ALL[trying].name+" ·")
@@ -1084,8 +1049,6 @@ func activate(id):
 		m.book = true
 		library.open_volume(page.volume,page.topic)
 		buttons.clear()
-	elif id == "withdraw":
-		ask("withdraw")
 	elif id.begins_with("pick"):
 		var previous = m.deck
 		m.deck = int(id.substr(4))
@@ -1130,13 +1093,6 @@ func activate(id):
 					return
 				if modal == "keep_trials":
 					save_looks(true,false)
-					return
-				if modal == "withdraw":
-					if not m.profile.archive.withdraw(m):
-						tip("退赛未保存，本届赛程已保留")
-					modal = ""
-					sync_setup()
-					buttons.clear()
 					return
 				if modal == "delete":
 					var before = m.deck
@@ -1464,7 +1420,6 @@ func hero_room():
 		road.show(self)
 		return
 	title_bar("英雄殿堂")
-	ThemeKit.button(self,"wc_skills",Rect2(235,30,202,58),"英雄精通",ThemeKit.Role.NORMAL,false,true,21)
 	road.button(self,"dress","装扮",1131,31,166,road.page=="")
 	road.button(self,"home","英雄之路",1311,31,233,road.page=="home")
 	var spec = H.ALL[trying]

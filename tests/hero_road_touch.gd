@@ -209,10 +209,15 @@ func run():
 	check(h.road.recent_page==-1,"close history")
 	await press("road:tournament")
 	await frame("festival")
-	await press("switch_cup")
-	await frame("classic")
-	await press("begin")
-	check(m.screen=="battle" and m.profile.festival.get("race")==6,"classic")
+	check(not h.buttons.has("switch_cup") and h.buttons.has("cup:len:3"),"single tournament")
+	await press("cup:len:3")
+	await press("cup:open")
+	m.tick+=3.
+	await press("cup:peek:0:0")
+	await press("cup:take:0")
+	m.tick+=3.
+	await press("cup:fight:0")
+	check(m.screen=="battle" and m.profile.saga.run.get("race")==6,"pilgrimage")
 	m.intro.finish(m)
 	m.story_view.panel=""
 	m.opening_hand.active=false

@@ -219,61 +219,27 @@ func continuation():
 func cup():
 	h.activate("modes")
 	h.activate("game4")
-	# An existing pre-upgrade tournament remains playable, including non-pilots.
-	m.journey.enroll(m)
-	m.begin_run()
-	var t=m.profile.festival
-	check(m.journey.valid_tour(t) and m.stage==0 and t.race==6,"valid draw")
+	const Legacy=preload("res://tests/legacy_records.gd")
+	var t=Legacy.tour(6)
+	check(m.journey.valid_tour(t),"legacy enrollment")
 	var invalid=t.duplicate(true)
 	invalid.foes[2]=invalid.foes[3]
 	check(not m.journey.valid_tour(invalid),"reject duplicated foe")
-	var saved=t.cards.duplicate()
-	m.g.winner=0
-	m.g.heroes[0].hp=13
-	m.journey.settle(m)
-	m.journey.settle(m)
-	check(t.hp==13 and t.round==1 and t.choice==-1 and m.profile.cups==0,"waiting for choice once")
-	m.lobby()
+	m.profile.festival=t
 	m.profile.hero=2
 	m.deck=8
-	m.save_options()
+	check(m.save_options(),"pre-upgrade save")
 	leave()
 	enter()
-	check(m.profile.festival==t and m.profile.puzzle_clear==1,"bracket persisted")
+	check(m.profile.festival.is_empty() and m.profile.puzzle_clear==1,"retired bracket released")
+	check(m.profile.classic.withdrawals[0].sealed==t,"original enrollment retained")
+	check(m.profile.year==16 and m.profile.cups==0 and m.profile.hero==2 and m.deck==8,"selections survive")
 	h.activate("modes")
 	h.activate("game4")
-	h.activate("tour_path_1")
-	m.begin_run()
-	check(m.g.heroes[1].race==t.foes[2] and m.g.heroes[0].hp==15 and m.g.heroes[0].armor==4,"armor path")
-	check(m.g.heroes[0].race==6 and m.profile.hero==2 and m.profile.festival.cards==saved,"locked enrollment")
-	m.g.winner=0
-	m.g.heroes[0].hp=12
-	m.journey.proceed(m)
-	m.begin_run()
-	check(m.profile.year==16 and m.scenery==7,"Moonmirror hosts the final")
-	check(m.g.heroes[1].race==t.foes[3] and m.g.heroes[0].hp==19 and m.g.heroes[0].armor==0,"rest path")
-	m.g.winner=0
-	m.journey.proceed(m)
-	check(m.profile.cups==1 and m.profile.year==17 and m.profile.festival.is_empty() and m.layout==0,"crowned")
-	m.journey.enroll(m)
-	m.begin_run()
-	m.g.winner=1
-	m.journey.proceed(m)
-	check(m.profile.cups==1 and m.profile.festival.is_empty(),"loss ends cup")
-	m.journey.enroll(m)
-	m.begin_run()
-	m.lobby()
-	h.activate("modes")
-	h.activate("game4")
-	h.activate("withdraw")
-	h.activate("no")
-	check(not m.profile.festival.is_empty(),"cancel withdrawal")
-	h.activate("withdraw")
-	h.activate("yes")
-	check(m.profile.festival.is_empty(),"withdraw")
+	check(m.journey.save_change(m,m.profile.saga.rev,"open",-1,1,[6,0,3,0,m.profile.year,451]),"new contest available")
 	leave()
 	enter()
-	check(m.profile.year==19 and m.profile.cups==1 and m.profile.festival.is_empty() and m.profile.hero==2 and m.deck==8,"cup remains, selections survive")
+	check(m.profile.classic.withdrawals.size()==1 and m.profile.saga.run.race==6,"resume new contest after reload")
 
 
 func _initialize():

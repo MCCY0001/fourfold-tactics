@@ -215,17 +215,14 @@ func goals():
 			check("轮内" not in page.goal,"unlimited objective")
 		m.lobby()
 		m.strategy = C.STORY
-	var tour = {"hp":29,"round":1}
-	check(m.journey.health(tour,0)==30 and m.journey.health(tour,1)==30,"capped cup healing")
 	m.strategy = C.FESTIVAL
-	m.journey.enroll(m)
-	var before = m.profile.festival.duplicate(true)
-	var year = m.profile.year
-	m.profile.blocked = true
-	h.activate("withdraw")
-	h.activate("yes")
-	check(m.profile.year==year and m.profile.festival==before,"failed withdrawal restored")
-	m.profile.blocked = false
+	var before = preload("res://tests/legacy_records.gd").tour()
+	m.profile.festival=before
+	var year=m.profile.year
+	m.profile.blocked=true
+	check(not m.profile.seal_legacy(m) and m.profile.year==year and m.profile.festival==before,"failed archive preserves original")
+	m.profile.blocked=false
+	m.profile.festival={}
 
 
 func check_goals():

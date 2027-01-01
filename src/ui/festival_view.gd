@@ -21,6 +21,8 @@ var bag=0
 var starting=-1
 var offset = 0
 var old = -1
+var legacy = preload("res://src/ui/classic_view.gd").new()
+var editions = []
 var prompt = ""
 var confirm_text = ""
 var action = ""
@@ -49,6 +51,8 @@ func reset():
 	page = ""
 	prompt = ""
 	old = -1
+	legacy.doc={}
+	editions=[]
 	offset = 0
 	swap_at = -1
 	pact_kind=-1
@@ -57,6 +61,9 @@ func reset():
 	at = 0
 
 func back():
+	if not legacy.doc.is_empty():
+		legacy.doc={}
+		return true
 	if exhibit.item!="":
 		exhibit.close()
 		return true
@@ -121,7 +128,9 @@ func show(h):
 	var tab = page if page!="" else r.get("phase","join")
 	var who = race if empty else r.race
 	var status = "%s    ·    方境 %d 年" % [H.ALL[who].name,r.get("year",p.year)]
-	if not empty:
+	if page=="archive":
+		status="历届战纪    ·    累计夺冠 %d 次"%p.cups
+	elif not empty:
 		status+="    正赛 %d / %d"%[r.stage,r.length]
 		Icons.stats(h,r,904,135)
 	else: status+="     巡礼大典    ·    历届夺冠 %d 次"%p.cups
@@ -135,9 +144,9 @@ func show(h):
 		"path": milestones(h,b,who)
 		"catalogue":catalogue(h,b,who)
 	if page=="" and starting<0:
-		var tabs = [["path","英雄之路"],["archive","历届战纪"]]
-		for i in tabs.size():
-			button(h,tabs[i][0],tabs[i][1],445+170*i,784,157)
+		K.button(h,"road_setup",Rect2(445,784,157,56),"英雄之路",K.Role.NORMAL,false,true,21)
+		button(h,"archive","历届战纪",615,784,157)
+		button(h,"path","巡礼进度",1350,100,184)
 	overlay(h)
 
 func overlay(h):
@@ -218,10 +227,9 @@ func enrollment(h,b):
 
 func milestones(h,b,who):
 	var stats=R.hero(b,who)
-	line(h,H.ALL[who].name+"   /   英雄之路",465,236,950,32,K.GOLD)
+	line(h,H.ALL[who].name+"   /   巡礼进度",465,236,950,32,K.GOLD)
 	var path=R.Path.read(b,who)
 	line(h,"已掌握 %d / 12   ·   大典夺冠 %d 次   ·   击败 %d 位对手   ·   巡礼最高难度 %s"%[path.mastered.size(),path.cups,path.rivals.size(),"尚未夺冠" if stats.best<0 else F.DIFFICULTY[stats.best]],465,287,1025,22)
-	K.button(h,"road_setup",Rect2(1262,781,273,58),"进入英雄殿堂")
 	for j in 3:
 		var road=F.path(who,j)
 		line(h,F.TRACKS[who][j]+"   ·   "+road.tag+("   ✓ 冠军" if j in stats.lanes else ""),465,348+j*89,900,24,K.TEAL)
@@ -259,7 +267,7 @@ func catalogue(h,b,who):
 		stage.center(h,F.effects([id]),p+Vector2(0,49),127,17,K.GOLD if id in discovered else K.SUB)
 	button(h,"less","上一页",460,660,160,false,false,offset>0)
 	button(h,"more","下一页",628,660,160,false,false,offset+1<(items.size()+11)/12)
-	button(h,"path","返回英雄之路",795,660,231)
+	button(h,"path","返回巡礼进度",795,660,231)
 	var current=items[at]
 	var pos=Vector2(1280,392)
 	if bag==2:
@@ -536,11 +544,22 @@ func effects(h,r):
 	button(h,"more","下一页",792,739,169,false,false,offset+1<(items.size()+5)/6)
 
 func archive(h,b):
-	if b.history.is_empty():
-		line(h,"首届大典结束后，战纪将保存在这里。",520,429,950,25,K.SUB)
-		return
-	if old<0: old=b.history.size()-1
-	var r=b.history[old]
+	var r=b.run
+	if page=="archive":
+		if editions.is_empty():
+			editions=legacy.catalog(h.m.profile)
+		if editions.is_empty():
+			line(h,"首届大典结束后，战纪将保存在这里。",520,429,950,25,K.SUB)
+			return
+		if old<0: old=editions.size()-1
+		var entry=editions[old]
+		button(h,"older","上一届",463,785,190,false,false,old>0)
+		button(h,"newer","下一届",670,785,190,false,false,old+1<editions.size())
+		if not entry.modern:
+			legacy.summary(h,self,entry)
+			if not legacy.doc.is_empty(): legacy.draw_report(h)
+			return
+		r=entry.data
 	line(h,"方境 %d 年   ·   %s   /   %s    %d 战   ·   %s"%[r.year,H.ALL[r.race].name,F.TRACKS[r.race][r.lane],r.length,r.result],462,229,785,26,K.GOLD)
 	h.road.marks(h,r.race,Vector2(1230,220),18)
 	line(h,"种子 "+str(r.seed),1301,229,213,19,K.SUB)
@@ -570,10 +589,8 @@ func archive(h,b):
 		button(h,"prevfight","上一战",464,634,166,false,false,at>0)
 		button(h,"nextfight","下一战",648,634,166,false,false,at+1<r.fights.size())
 	button(h,"deckpage","终局牌表 · 翻页",1150,634,325,false,false,names.size()>10)
-	if page=="archive":
-		button(h,"older","上一届",463,785,190,false,false,old>0)
-		button(h,"newer","下一届",670,785,190,false,false,old+1<b.history.size())
-	else: button(h,"again","开启新一届",1250,785,274,true)
+	if r.result=="夺冠": button(h,"champion","试用冠军打法",925,785,275,page=="archive")
+	if page!="archive": button(h,"again","开启新一届",1250,785,274,r.result!="夺冠")
 
 func ask(title,explain,cmd):
 	prompt=title
@@ -595,7 +612,15 @@ func activate(h,cmd):
 	var op=cmd.get_slice(":",0)
 	var i=int(cmd.get_slice(":",1))
 	var arg=0
+	if not legacy.doc.is_empty():
+		legacy.activate(op,i)
+		return
 	match op:
+		"legacy": legacy.open(h,i);return
+		"champion":
+			var record=b_record(p)
+			m.Tryout.from_crown(m,record.race,record)
+			return
 		"back": reset();return
 		"spring":
 			reset()
@@ -837,4 +862,4 @@ func activate(h,cmd):
 	elif op=="visit":h.tip("条件不符，请检查战勋和所选目标")
 
 func b_record(p):
-	return p.saga.history[old]
+	return editions[old].data if page=="archive" else p.saga.run

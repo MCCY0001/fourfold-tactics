@@ -1,64 +1,82 @@
 extends SceneTree
-## Drive the real staged combat paths. Use legal actions throughout, including fatal hits.
-const Main = preload("res://main.tscn")
-const Snapshot = preload("res://src/core/classic_snapshot.gd")
-var m
-var count = 0
-var turns = 0
+## Regression for the only playable tournament and its regular duel bridge.
+const R=preload("res://src/app/festival_run.gd")
+const P=R.Path
+const D=P.D
+var count=0
+var failed=0
 
-func check(ok,label):
-	count += 1
+func check(ok,desc):
+	count+=1
 	if not ok:
-		printerr("FAIL ",label)
-		quit(1)
-		assert(ok,str(label))
-
-func play(pass_only):
-	for i in 850:
-		if m.g.winner>=0 and m.wait<=0: break
-		if m.g.winner<0 and m.g.side==0 and m.wait<=0:
-			var cmd = ["end"] if pass_only else m.g.choose()
-			m.command.callv(cmd)
-		m._process(maxf(.02,m.wait+.02))
-		if i%40==0: await process_frame
-	check(m.g.winner>=0 and m.ai_failures==0,"no stall in staged battle")
-	check(m.classic.committed and m.journey.settled,"real terminal effect reached settlement")
-	check(m.classic.result.reason!="" and m.classic.result.timeline.size()>0,"recorded actual final hit")
-
-func run():
-	OS.set_environment("FOURFOLD_TACTICS_TEST","1")
-	m = Main.instantiate()
-	root.add_child(m)
-	m.set_process(false)
-	m.haste = true
-	m.quiet = true
-	var p = m.profile
-	for race in 8:
-		p.hero = race
-		m.deck = m.DB.ROUTES[race][race%3]
-		m.hud.activate("wc_list")
-		m.hud.activate("wc_enroll")
-		m.journey.enroll(m)
-		m.stage = 0
-		m.start(914137+race,-1,true,race%2)
-		m.intro.clear()
-		m.g.confirm_opening([0] if race%2 else [])
-		await play(true)
-		check(m.g.winner==1 and p.year==17+race,"real loss ends year")
-		var id = m.classic.source
-		var saved = m.classic.frames.turns
-		var n = saved.keys()[saved.size()/2]
-		turns += saved.size()
-		m.lobby()
-		check(m.classic.launch(m,id,n),"replay archived loss")
-		check(Snapshot.take(m.g)==saved[n],"identical actionable turn")
-		await play(false)
-		m.journey.proceed(m)
-		check(p.year==17+race and p.classic.rows.size()==race+1,"no duplicate row")
-		check(p.classic.rows[0].tries==1 and m.hud.section=="warbook","one attempt and correct return")
-		m.lobby()
-	print("CLASSIC_PLAY_OK ",count," checks, ",turns," turns, 16 battles")
-	m.finish()
+		failed+=1
+		printerr("FAIL ",desc)
 
 func _initialize():
 	call_deferred("run")
+
+func run():
+	OS.set_environment("FOURFOLD_TACTICS_TEST","1")
+	var m=load("res://main.tscn").instantiate()
+	root.add_child(m)
+	m.set_process(false)
+	m.quiet=true
+	var p=m.profile
+	for i in p.LIMIT: p.decks.append(p.make_deck(str(i),D.preset(3,0).counts))
+	var saved=[p.decks.duplicate(true),m.deck,p.hero]
+	for race in 8:
+		for lane in 3:
+			var v={"cards":[],"lane":lane,"signs":[]}
+			for k in P.F.start(race,lane): v.cards.append({"k":k,"mod":0})
+			var original=v.duplicate(true)
+			check(m.Tryout.from_crown(m,race,v),"crown "+str([race,lane]))
+			var trial=m.tryout
+			check(m.strategy==P.C.DUEL and m.journey.identity.race==race and m.g.heroes[0].race==race,"hero")
+			check(m.journey.identity.cards==trial.counts and D.compatible(trial.counts,race),"exact list")
+			for k in P.core_draft(v,race).picked: check(trial.counts[k]>0,"retain core")
+			check(v==original and m.g.festival.is_empty() and not m.journey.identity.trial,"no enchantment or relic")
+			if lane!=2:
+				m.lobby()
+				continue
+			m.g.research.totals[1]={"count":2,"ways":["测试"]}
+			m.g.winner=1
+			p.blocked=true
+			m.journey.settle(m)
+			check(m.journey.save_failed and trial.pending.losses==0,"failed settlement")
+			p.blocked=false
+			m.journey.settle(m)
+			m.journey.settle(m)
+			var a=P.read(p.saga,race)
+			check(a.games==1 and a.styles.is_empty() and trial.pending.losses==1,"independent before favorite")
+			p.blocked=true
+			trial.collect(m)
+			check(trial.style_id<0 and P.read(p.saga,race).styles.is_empty(),"favorite rollback")
+			p.blocked=false
+			trial.collect(m)
+			trial.collect(m)
+			a=P.read(p.saga,race)
+			var s=trial.style(m)
+			check(a.games==1 and a.found[1].count==2 and a.styles.size()==1 and s.tactics[1]==2,"no double credit")
+			check(s.versions.size()==1 and s.losses==1 and s.foes[trial.opponent[1]]==[0,1],"transfer debut")
+			var old=trial.counts.duplicate()
+			var arena=[m.g.heroes[1].race,m.scenery]
+			var changed=old.duplicate()
+			var remove=D.LIST.filter(func(k):return old[k]>0)[0]
+			var add=D.LIST.filter(func(k):return not old[k] and D.allowed(k,race))[0]
+			changed[remove]-=1
+			changed[add]+=1
+			trial.edit(m)
+			trial.finish_editor(m,changed)
+			check(arena==[m.g.heroes[1].race,m.scenery] and m.journey.identity.cards==changed,"controlled rematch")
+			m.g.winner=0
+			m.journey.settle(m)
+			check(trial.previous==old and trial.style(m).versions.size()==1,"manual bookmark")
+			trial.collect(m)
+			s=trial.style(m)
+			check(P.score(s,old,P.C.DUEL)==[0,1] and P.score(s,changed,P.C.DUEL)==[1,0],"compare")
+			check(s.versions.size()==2 and s.versions[0].counts==old and P.valid(p.saga),"immutable versions")
+			m.lobby()
+			check(m.tryout==null and saved==[p.decks,m.deck,p.hero],"full deck slots untouched")
+	m.free()
+	print("CLASSIC_PLAY_OK ",count," ERRORS ",failed)
+	quit(int(failed>0))

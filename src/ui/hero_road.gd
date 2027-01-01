@@ -5,7 +5,7 @@ const T = Path.T
 const K = preload("res://src/ui/command_theme.gd")
 const H = D.H
 const F = Path.F
-const SCORE_LABELS = ["全部","切磋","闪击","经典"]
+const SCORE_LABELS = ["全部","切磋","闪击","往届"]
 const CARDS_PER_PAGE = 15
 const REVIEW_ROWS = 6
 # Example card per technique. -1 uses the combat skill icon.
@@ -30,6 +30,7 @@ var offset=0
 var renaming=false
 var methods_page=-1
 var show_scores=false
+var choosing_deck=false
 var recent_page=-1
 var score_filter=0
 var extraction={}
@@ -137,7 +138,8 @@ func overview(h):
 	if Path.level(book,race)<2:
 		tip+="     "+("发现 1 项开启第二传承" if Path.level(book,race)==0 else "掌握 2 项开启第三传承")
 	h.mid(tip,1026,733,502,20,K.TEAL)
-	button(h,"focus","战术图鉴",1026,765,502,false,true,true,66)
+	button(h,"focus","战术图鉴",1026,765,237,false,true,false,66)
+	button(h,"tournament","方境大典",1280,765,248,false,true,true,66)
 
 func options(h):
 	var race=h.trying
@@ -150,6 +152,7 @@ func loadout(h):
 	return h.m.profile.get_deck(deck) if deck>=D.PRESETS else D.preset(deck,h.trying)
 
 func reset(h):
+	choosing_deck=false
 	var opts=options(h)
 	deck=h.m.deck if h.m.deck in opts else opts[0]
 	var p=h.m.profile
@@ -345,7 +348,7 @@ func rivals(h,a):
 		if won: K.check_seal(h,r.end-Vector2(12,12),16)
 		h.mid(H.ALL[i].name,x,y+146,158,21,K.CREAM if won else K.SUB)
 		j+=1
-	line(h,"经典与巡礼正赛合计，同一对手只算一次。",87,723,728,20,K.SUB)
+	line(h,"同一对手只算一次。",87,723,728,20,K.SUB)
 	K.panel(h,Rect2(875,190,668,571),K.LINE)
 	line(h,"荣誉收藏",914,251,540,28,K.GOLD)
 	for i in 2:
@@ -431,10 +434,21 @@ func styles(h,a):
 				line(h,"× %d"%s.tactics[i],x+108,466,129,22,K.TEAL)
 		h.draw_line(Vector2(768,546),Vector2(1501,546),K.LINE)
 		var linked=Path.linked(p,h.trying,deck)==chosen
-		button(h,"unlink" if linked else "link","解除关联" if linked else "关联此牌组",766,586,225)
-		button(h,"keep","收藏此版",1004,586,239,false,linked)
 		button(h,"versions","版本对比  "+str(s.versions.size()),1256,586,244,false,not s.versions.is_empty())
-		var hint="关联下方牌组后可收藏版本" if not linked else ""
+		if not linked and s.get("quick",false) and s.has("last") and not s.modern:
+			button(h,"choose_deck","收起牌组" if choosing_deck else "关联其他牌组",766,586,223,choosing_deck)
+			if not choosing_deck:
+				var cards=p.make_deck(s.name,s.last).pics
+				for i in cards.size():
+					h.art(cards[i],Rect2(768+69*i,665,60,60))
+				line(h,"上场牌组",991,706,206,21,K.SUB)
+				button(h,"latest","继续试战",1256,665,244,false,true,true)
+				return
+			button(h,"link","关联此牌组",1004,586,239)
+		else:
+			button(h,"unlink" if linked else "link","解除关联" if linked else "关联此牌组",766,586,225)
+			button(h,"keep","收藏此版",1004,586,239,false,linked)
+		var hint="关联下方牌组后可收藏版本" if not linked and not s.has("last") else ""
 		if s.has("last") and linked:
 			if s.modern: hint="上场巡礼   ·   %d 张出战牌"%s.last.size()
 			else:
@@ -491,7 +505,7 @@ func versions(h,a):
 		button(h,"score_mode",SCORE_LABELS[score_filter]+"   ›",367,216,160,score_filter!=0)
 	if list.is_empty():
 		line(h,"夺冠后自动收藏",626,286,840,27,K.GOLD)
-		line(h,"经典保存报名牌表，巡礼记录上场牌、祝福与宝物。",626,335,842,21,K.SUB)
+		line(h,"保留出战牌、祝福与宝物。",626,335,842,21,K.SUB)
 		button(h,"tournament","进入大典",628,389,320,false,true,true)
 		return
 	index=clampi(index,0,list.size()-1)
@@ -572,10 +586,12 @@ func versions(h,a):
 		var pages=ceili(lines.size()/float(CARDS_PER_PAGE))
 		button(h,"flip:"+str(lines.size()),"%d / %d   ›"%[1+offset/CARDS_PER_PAGE,pages],1324,763,177)
 	if modern:
-		button(h,"extract","提取核心",625,762,312,false,true,true)
+		button(h,"extract","提取核心",625,762,230)
+		button(h,"test_crown","试用冠军打法",874,762,327,false,true,true)
 	else:
 		button(h,"compare","取消对照" if compare>=0 else "设为对照",625,762,239)
-		button(h,"restore","另存并改牌",881,762,313,false,true,true)
+		button(h,"restore","另存并改牌",881,762,210)
+		if page=="versions": button(h,"test_version","试战",1106,762,152,false,true,true)
 
 func core_view(h,a,v):
 	line(h,"提取核心",627,254,308,28,K.GOLD)
@@ -687,6 +703,7 @@ func change(h,op):
 		page="styles"
 		hide_field(h)
 	if op=="restore":
+		choosing_deck=true
 		deck=m.deck
 		h.edit_deck(deck)
 		return
@@ -725,6 +742,7 @@ func activate(h,cmd):
 			methods_page=-1
 		"methods": methods_page=0 if methods_page<0 else -1
 		"ways": methods_page=i
+		"choose_deck": choosing_deck=not choosing_deck
 		"scores": show_scores=not show_scores
 		"recent": recent_page=i
 		"clue": clue+=1
@@ -738,12 +756,18 @@ func activate(h,cmd):
 			hide_field(h)
 			page="styles"
 			chosen=i
+			choosing_deck=false
 			show_scores=false
 		"deckprev","decknext":
 			var opts=options(h)
 			deck=opts[posmod(opts.find(deck)+(1 if op=="decknext" else -1),opts.size())]
 		"link","unlink","keep","feature","save","restore": change(h,op)
 		"score_mode": score_filter=(score_filter+1)%SCORE_LABELS.size()
+		"test_crown":
+			m.Tryout.from_crown(m,h.trying,a.crowns[index])
+		"latest","test_version":
+			var s=Path.style(a,chosen)
+			m.Tryout.launch(m,h.trying,s.last if op=="latest" else s.versions[index].counts,chosen,s.name)
 		"extract": begin_core(h,a)
 		"core":
 			if not Path.toggle_core(extraction,i): h.tip("最多 20 张")
@@ -777,7 +801,6 @@ func activate(h,cmd):
 			m.strategy=Path.C.FESTIVAL if op=="tournament" else Path.C.DUEL
 			h.festival_view.reset()
 			h.festival_view.race=h.trying
-			m.journey.classic=false
 			h.go("setup")
 
 

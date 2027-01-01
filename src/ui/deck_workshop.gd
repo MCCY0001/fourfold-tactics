@@ -35,11 +35,11 @@ static func unavailable(h, k):
 
 static func issue(h):
 	var label = h.input.text.strip_edges()
-	if label.is_empty():
+	if not h.testing_deck() and label.is_empty():
 		return "输入牌组名称"
-	if taken(h,label):
+	if not h.testing_deck() and taken(h,label):
 		return "名称已用，请换一个"
-	if h.slot < 0 and h.m.profile.decks.size() >= h.m.profile.LIMIT:
+	if not h.testing_deck() and h.slot < 0 and h.m.profile.decks.size() >= h.m.profile.LIMIT:
 		return "已达牌组上限"
 	for k in h.draft:
 		if not D.allowed(k,h.edit_race()):
@@ -207,7 +207,11 @@ static func editor(h):
 		else:
 			Kit.label(h,"已满  %d / %d" % [copies,cap] if copies>=cap else "%d / %d" % [copies,cap],x,action.end.y-17,138,19,Kit.GOLD if over or copies==cap else Kit.SUB,true)
 	Kit.panel(h,Rect2(1103,29,453,838),Kit.LINE)
-	Kit.label(h,"牌组名称",1126,65,196,19,Kit.SUB)
+	if h.testing_deck():
+		Kit.label(h,h.m.tryout.style(h.m).name,1126,68,277,23,Kit.GOLD)
+		Kit.label(h,"试战改牌",1126,113,380,20,Kit.SUB)
+	else:
+		Kit.label(h,"牌组名称",1126,65,196,19,Kit.SUB)
 	Kit.button(h,"undo",Rect2(1412,32,124,48),"撤销",Kit.Role.LINK,false,not h.undo_decks.is_empty(),19)
 	Kit.label(h,"%d / %d" % [h.draft.size(),D.DECK_SIZE],1126,181,147,26,Kit.TEAL if h.draft.size()==D.DECK_SIZE else Kit.GOLD,false,true)
 	Kit.button(h,"fill",Rect2(1291,140,120,58),"补满",Kit.Role.NORMAL,false,h.draft.size()<D.DECK_SIZE,20)
@@ -238,12 +242,8 @@ static func editor(h):
 		if i == h.last_added and h.m.tick < h.expiry:
 			Kit.edge(h,r,Kit.TEAL,15.,3.)
 	var ready = issue(h)
-	if h.war.editing:
-		var valid = D.compatible(h.war.quantities(h),hero)
-		Kit.button(h,"wc_save",Rect2(1125,788,196,61),"另存新牌组" if ready=="" else ready,Kit.Role.NORMAL,false,ready=="",19)
-		Kit.button(h,"wc_try",Rect2(1332,788,201,61),"从头练习",Kit.Role.PRIMARY,false,valid and h.war.ready,21)
-	else:
-		Kit.button(h,"save",Rect2(1125,788,408,61),"保存并选用" if ready=="" else ready,Kit.Role.PRIMARY,false,ready=="",23)
+	var action="换牌试战" if h.testing_deck() else "保存并选用"
+	Kit.button(h,"save",Rect2(1125,788,408,61),action if ready=="" else ready,Kit.Role.PRIMARY,false,ready=="",23)
 	if selected < 0:
 		h.rules.ready([],h.m.tick)
 		return

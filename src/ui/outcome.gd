@@ -3,6 +3,7 @@ extends RefCounted
 ## race atlas, clipped against the raised gem at the bottom of the socket.
 const C = preload("res://data/campaign.gd")
 const CRESTS = preload("res://assets/outcomes.png")
+const K = preload("res://src/ui/command_theme.gd")
 
 
 static func portrait(h, win, race, tint):
@@ -110,7 +111,7 @@ static func draw(h):
 		title = "残局已解"
 	elif win and m.strategy == C.FESTIVAL and m.stage == C.FINALS-1:
 		title = "大典夺魁"
-	if m.classic.practice: title = "练习胜利" if win else "练习落败"
+	if m.tryout!=null: title = "试战胜利" if win else "试战失利"
 	var title_pos = Vector2(550, center.y + 229. * .775 + 22. + 13. * (1. - show))
 	var text_alpha = smoothstep(.17, .36, t)
 	h.draw_string_outline(h.bold, title_pos, title, HORIZONTAL_ALIGNMENT_CENTER, 500, 56, 9, Color(Color("27101e"), text_alpha))
@@ -145,9 +146,7 @@ static func draw(h):
 		else:
 			label = "继续远征" if m.strategy==C.STORY else "下一题"
 	elif m.strategy == C.FESTIVAL:
-		label = "选择下一站" if win and m.stage<C.FINALS-1 else "回到大典"
-		if not g.festival.is_empty():
-			label = "查看战纪" if m.profile.saga.run.phase=="report" else ("领取奖励" if win else "返回营地")
+		label = "查看战纪" if m.profile.saga.run.phase=="report" else ("领取奖励" if win else "返回营地")
 	if not g.festival.is_empty() and done>=1.:
 		var r=m.profile.saga.run
 		h.festival_view.Icons.label(h,h.festival_view.Icons.MONEY+str(r.coins),1067,y+48,160,23,h.GOLD)
@@ -158,12 +157,18 @@ static func draw(h):
 		var lines = h.card_lines(page.win if win else page.loss,1170,21)
 		for i in lines.size():
 			h.ThemeKit.label(h,lines[i],161,y+92+i*30,1278,21,Color(h.MUTED,done),true)
-	if m.journey.save_failed and not m.classic.active:
+	if m.journey.save_failed:
 		h.mid("进度暂未保存  ·  "+m.profile.last_issue,0,882,1600,18,h.RED)
 	if t > .34:
 		var top = y+(155 if m.strategy==C.STORY else (103 if progress!="" else 77))
-		if m.classic.active:
-			h.war.result_buttons(h,top)
+		if m.journey.save_failed:
+			K.button(h,"start",Rect2(625,top,350,73),"重试保存",K.Role.PRIMARY)
+		elif m.tryout!=null:
+			draw_tryout(h,m,top)
+		elif m.strategy==C.FESTIVAL and m.journey.settled and m.profile.saga.run.result=="夺冠":
+			K.button(h,"menu",Rect2(352,top,202,73),"主菜单")
+			K.button(h,"start",Rect2(575,top,249,73),label)
+			K.button(h,"try_crown",Rect2(845,top,402,73),"试用冠军打法",K.Role.PRIMARY,false,true,27)
 		elif C.fixed(m.strategy) and not label.begins_with("返回"):
 			h.ThemeKit.button(h,"menu",Rect2(355,top,256,73),"主菜单")
 			h.ThemeKit.button(h,"story_select",Rect2(638,top,283,73),"选择章节" if m.strategy==C.STORY else "选择残局")
@@ -171,6 +176,45 @@ static func draw(h):
 		else:
 			h.ThemeKit.button(h,"menu",Rect2(490,top,275,77),"返回主菜单")
 			h.ThemeKit.button(h,"start",Rect2(790,top,320,77),label,h.ThemeKit.Role.PRIMARY,false,true,27)
-	if done>=1. and not m.classic.practice: h.road.report(h,t)
+	if done>=1.:
+		h.road.report(h,t)
+		if m.tryout!=null and m.tryout.detail>=0: draw_changes(h,m.tryout)
 	if done < 1.:
 		h.buttons.clear()
+
+static func draw_tryout(h,m,y):
+	var trial=m.tryout
+	var saved=trial.bookmarked(m)
+	var label=trial.style(m).name if trial.style_id>=0 else "冠军试战"
+	var record=trial.score(m,trial.counts)
+	if not trial.previous.is_empty():
+		record="上版  "+trial.score(m,trial.previous)+"     ›     本版  "+record
+		K.button(h,"try_delta",Rect2(1110,y-64,165,53),"换牌明细",K.Role.LINK,false,true,20)
+	K.label(h,label+"    ·    "+record,260,y-28,1000,23,K.TEAL,true)
+	K.button(h,"menu",Rect2(56,43,196,59),"‹  主菜单",K.Role.LINK)
+	K.button(h,"try_save",Rect2(369,y,254,74),"已收藏" if saved else ("收藏此版" if trial.style_id>=0 else "收藏"),K.Role.NORMAL,saved,not saved,24)
+	K.button(h,"try_edit",Rect2(644,y,247,74),"改牌",K.Role.NORMAL,false,true,25)
+	K.button(h,"start",Rect2(912,y,318,74),"再战",K.Role.PRIMARY,false,true,27)
+	if trial.issue: K.label(h,trial.issue,250,y+125,1100,22,K.DANGER,true)
+
+static func draw_changes(h,trial):
+	h.buttons.clear()
+	h.draw_rect(Rect2(0,0,1600,900),Color("030919de"))
+	K.panel(h,Rect2(323,130,954,630))
+	K.label(h,"上版    ›    本版",376,204,810,28,K.GOLD)
+	var rows=trial.D.LIST.filter(func(k):return trial.previous[k]!=trial.counts[k])
+	var pages=ceili(rows.size()/12.)
+	for j in mini(12,rows.size()-12*trial.detail):
+		var k=rows[12*trial.detail+j]
+		var delta=trial.counts[k]-trial.previous[k]
+		var x=376+439*(j/6)
+		var y=237+66*(j%6)
+		var rect=Rect2(x,y,54,54)
+		h.art(k,rect)
+		K.edge(h,rect,K.LINE,8.,1.5)
+		K.label(h,"%+d  "%delta+trial.D.CARDS[k].n,x+69,y+35,215,21,K.TEAL if delta>0 else K.DANGER)
+		if delta>0:
+			var used=trial.played.get(k,0)
+			K.label(h,"打出 ×%d"%used if used else "未打出",x+286,y+35,128,19,K.GOLD if used else K.SUB)
+	if pages>1: K.button(h,"try_more",Rect2(380,655,258,64),"翻页   %d / %d"%[trial.detail+1,pages])
+	K.button(h,"try_close",Rect2(904,655,315,64),"返回结算",K.Role.PRIMARY)

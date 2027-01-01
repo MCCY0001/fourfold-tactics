@@ -290,10 +290,14 @@ func modes():
 	m.stage = 0
 	m.profile.hero = 0
 	m.deck = g.DB.ROUTES[0][0]
-	m.journey.enroll(m)
-	m.profile.festival.foes = [2, 1, 3, 4, 5]
-	check(m.journey.valid_tour(m.profile.festival), "legal tournament pool")
-	m.start(412)
+	var run=m.journey.Run
+	check(run.open(m.profile.saga,0,0,3,0,16,412),"open pilgrimage")
+	var cup=m.profile.saga.run
+	check(run.change(m.profile,"take",0),"boon")
+	cup.route[0].realm=0
+	cup.route[0].rival=2
+	check(run.change(m.profile,"fight",0),"legal tournament pool")
+	m.begin_run()
 	check(g.terrain == 0 and g.mode == 1 and m.rim.grove != null and g.heroes[1].race == 2, "festival venue")
 	m.profile.hero = 2
 	m.deck = 9

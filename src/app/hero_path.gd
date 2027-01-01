@@ -1,5 +1,5 @@
 extends RefCounted
-## The archive lives in the same atomic save as both tournaments. An index in
+## The archive lives in the same atomic save as the tournament. An index in
 ## styles is permanent. Deck slots can be moved, deleted or renamed freely.
 const T = preload("res://data/hero_tactics.gd")
 const C = preload("res://data/campaign.gd")
@@ -53,6 +53,7 @@ static func valid(book):
 			if not s.get("foes") is Dictionary or not s.get("tactics") is Dictionary: return false
 			for k in ["wins","losses","trials"]:
 				if not s.get(k) is int or s[k]<0: return false
+			if not s.get("quick",false) is bool: return false
 			if s.has("last"):
 				if not s.get("modern") is bool or not s.last is Array: return false
 				if not s.modern and not D.compatible(s.last,race): return false
@@ -331,10 +332,27 @@ static func identity(m,modern):
 		data.cards=r.cards.duplicate(true)
 		if modern:
 			for k in ["signs","length","diff","lane","relics","slots"]: data[k]=r.get(k,[])
+	elif m.strategy==C.DUEL and m.tryout!=null:
+		data.style=m.tryout.style_id
+		data.cards=m.tryout.counts.duplicate()
 	elif m.strategy in [C.DUEL,C.FLAGS]:
 		data.style=linked(p,race,m.deck)
 		data.cards=p.get_deck(m.deck).counts.duplicate()
 	return data
+
+static func record_style(s,a,tracker,won):
+	if a.trial: s.trials+=1
+	else:
+		if won: s.wins+=1
+		else: s.losses+=1
+		if a.rival not in s.foes: s.foes[a.rival]=[0,0]
+		s.foes[a.rival][int(not won)]+=1
+		if not a.modern: record_deck(s,a.cards,a.mode,won)
+	s.last=a.cards.duplicate(true)
+	s.modern=a.modern
+	if a.modern: s.last=s.last.filter(func(c):return not c.bench)
+	for i in tracker.totals:
+		s.tactics[i]=s.tactics.get(i,0)+tracker.totals[i].count
 
 static func commit_result(book,match_info,tracker,won,champion):
 	var a=match_info
@@ -349,22 +367,11 @@ static func commit_result(book,match_info,tracker,won,champion):
 	if real:
 		h.games+=1
 		h.won+=int(won)
-	if not s.is_empty():
-		if a.trial: s.trials+=1
-		else:
-			if won: s.wins+=1
-			else: s.losses+=1
-			if a.rival not in s.foes: s.foes[a.rival]=[0,0]
-			s.foes[a.rival][int(not won)]+=1
-			if not a.modern: record_deck(s,a.cards,a.mode,won)
-		s.last=a.cards.duplicate(true)
-		s.modern=a.modern
-		if a.modern: s.last=s.last.filter(func(c):return not c.bench)
+	if not s.is_empty(): record_style(s,a,tracker,won)
 	for i in tracker.totals:
 		var t=tracker.totals[i]
 		var label=T.BOOK[a.race][i][0]
 		var action="运用"
-		if not s.is_empty(): s.tactics[i]=s.tactics.get(i,0)+t.count
 		if i not in h.found:
 			h.found[i]={"ways":[],"count":0}
 			action="发现"

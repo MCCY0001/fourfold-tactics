@@ -254,12 +254,8 @@ func extraction():
 func championship():
 	boot()
 	var p=m.profile
-	for race in 8:
-		p.hero=race
-		m.deck=D.ROUTES[race][0]
-		m.journey.enroll(m)
-		check(m.journey.valid_tour(p.festival) and p.festival.race==race,"classic all")
-		p.festival={}
+	const Legacy=preload("res://tests/legacy_records.gd")
+	for race in 8: check(m.journey.valid_tour(Legacy.tour(race)),"old tour is readable")
 	p.hero=6
 	var h=P.write(p.saga,6)
 	var style=P.create(h,"逆风龙巢")
@@ -270,23 +266,19 @@ func championship():
 	p.decks.append(p.make_deck("实战",counts))
 	m.deck=D.PRESETS
 	P.link(p,6,m.deck,style)
-	m.journey.enroll(m)
-	p.festival.round=2
-	p.festival.choice=0
-	var rival=m.journey.next_foe(p.festival,0)
+	var rival=1
+	var info=data(6,C.FESTIVAL,rival)
+	info.merge({"key":"classic/16/2","cards":counts,"style":style,"style_name":h.styles[style].name},true)
 	for i in 8:
 		if i!=6 and i!=rival and h.rivals.size()<4:h.rivals[i]=true
 	for i in range(7)+[9]:
 		h.found[i]={"count":1,"ways":["风峡枪兵"]}
 		if i!=9:h.mastered[i]=true
 	h.styles[style].name="已改名"
-	p.hero=0
-	p.decks.clear()
-	m.deck=4
-	m.stage=2
+	m.strategy=C.DUEL
 	m.start(821,0,false,0)
 	var g=m.g
-	check(g.heroes[0].race==6 and g.heroes[1].race==rival,"registered hero")
+	check(g.heroes[0].race==6,"registered hero")
 	g.obstacles=[]
 	g.realm.cells.clear()
 	g.units.clear()
@@ -302,16 +294,20 @@ func championship():
 	g.finish_magic()
 	check(9 not in g.research.totals,"no lightning yet")
 	check(g.act("end") and 9 in g.research.totals,"same target")
-	g.winner=0
-	p.blocked=true
-	m.journey.settle(m)
-	check(m.journey.save_failed and p.year==16 and p.festival.round==2 and P.honors(P.read(p.saga,6))==0,"rollback")
-	p.blocked=false
-	m.journey.settle(m)
-	m.journey.settle(m)
+	# The retired mode no longer starts battles. Import the result and a
+	# matching report, then check migration and attribution on actual disk.
+	P.commit_result(p.saga,info,g.research,true,true)
+	P.commit_result(p.saga,info,g.research,true,true)
+	check(Legacy.add(p,2,true,6,rival,counts),"write final report")
+	p.hero=0
+	p.decks.clear()
+	m.deck=4
+	p.cups=1
+	p.year=17
+	check(m.save_options(),"save combined records")
 	h=P.read(p.saga,6)
 	check(P.honors(h)==3 and h.mastered.size()==8 and h.cups==1 and h.rivals.size()==5,"double honor")
-	check(P.score(h.styles[0],counts,C.FESTIVAL)==[1,0],"registered deck after rollback and retry")
+	check(P.score(h.styles[0],counts,C.FESTIVAL)==[1,0],"registered deck after repeat import")
 	check(h.styles[0].wins==1 and h.crowns[0].counts==counts and "逆风龙巢" in h.crowns[0].name,"frozen snapshot")
 	check(p.cups==1 and p.year==17 and P.valid(p.saga),"single settlement")
 	var before=p.saga.duplicate(true)
@@ -337,7 +333,7 @@ func championship():
 	var old=P.read(archived,6)
 	check(old.games==1 and old.cups==1 and old.rivals=={rival:true} and old.found.is_empty(),"classic archive migrated once")
 	check(old.crowns.size()==1 and old.crowns[0].counts==counts and P.valid(archived),"classic final read from report")
-	m.profile.archive.remove(m.profile,m.profile.classic.rows[0].revision,"report")
+	Legacy.remove(m.profile,m.profile.classic.rows[0].revision,"report")
 	prior.erase("deck_results")
 	P.migrate(legacy,m.profile)
 	check(P.score(prior,counts)==[0,0],"no report, no invented win")

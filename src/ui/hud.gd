@@ -980,11 +980,7 @@ func battle_header():
 	draw_rect(face,EDGE,false,2.)
 	mid(H.ALL[a.race].name,640,44,117,22,RED)
 	var turn = g.action_label()
-	if m.classic.practice:
-		mid("独立练习",840,29,178,16,ThemeKit.TEAL)
-		mid(turn,840,52,178,18,active)
-	else:
-		mid(turn,840,43,178,21,active)
+	mid(turn,840,43,178,21,active)
 	# Both globes sample the same impact clock as their unit bars.
 	var scale0 = .605
 	draw_set_transform(m.feedback.FOE - m.feedback.ResourceArt.CENTER * scale0,0.,Vector2.ONE * scale0)
@@ -1629,8 +1625,6 @@ func prompt():
 	var reason = "返回后，本局将从头开始。"
 	if puzzle:
 		reason = "还未达成目标。现在结束将判负，可重新挑战。"
-	elif m.classic.practice:
-		reason = "返回原战报，本次练习不计胜负和战术进度。"
 	elif m.strategy == m.Campaign.FESTIVAL:
 		reason = "保留本届赛程，下次从本战开头重来。"
 		if not m.g.festival.is_empty():
@@ -1639,9 +1633,9 @@ func prompt():
 				ThemeKit.button(self,"retreat",Rect2(594,630,412,63),"撤退 · 带伤返回并放弃奖励",ThemeKit.Role.DANGER_ACTION)
 	elif m.Campaign.fixed(m.strategy):
 		reason = "已通过的关卡会保留，本关下次从头开始。"
-	ThemeKit.label(self,"结束本次解题？" if puzzle else ("结束练习？" if m.classic.practice else "返回主菜单？"),490,377,620,32,GOLD,true,true)
+	ThemeKit.label(self,"结束本次解题？" if puzzle else "返回主菜单？",490,377,620,32,GOLD,true,true)
 	ThemeKit.label(self,reason,481,437,638,22,CREAM,true)
-	ThemeKit.button(self,"give_up" if puzzle else "leave",Rect2(512,489,271,70),"结束解题" if puzzle else ("返回原战报" if m.classic.practice else "返回主菜单"),ThemeKit.Role.DANGER_ACTION)
+	ThemeKit.button(self,"give_up" if puzzle else "leave",Rect2(512,489,271,70),"结束解题" if puzzle else "返回主菜单",ThemeKit.Role.DANGER_ACTION)
 	ThemeKit.button(self,"stay",Rect2(817,489,271,70),"继续解题" if puzzle else "继续战斗",ThemeKit.Role.PRIMARY)
 
 

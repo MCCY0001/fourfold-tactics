@@ -358,24 +358,28 @@ func campaign():
 	# inlay cannot accidentally follow the hero or the opponent's portrait.
 	m.strategy = m.Campaign.FESTIVAL
 	var first_year = m.profile.year
-	m.journey.enroll(m)
-	var cup = m.profile.festival
-	cup.round = m.Campaign.FINALS - 1
-	m.stage = cup.round
+	var run=m.journey.Run
 	var visited_hosts = {}
-	check(m.journey.valid_tour(cup), "finals draw")
 	for year in range(first_year, first_year + 8):
 		m.profile.year = year
-		m.start(412)
-		var host = m.journey.host(year)
+		m.profile.saga.run={}
+		check(run.open(m.profile.saga,2,0,3,0,year,412),"pilgrimage")
+		check(run.change(m.profile,"take",0),"first boon")
+		var cup=m.profile.saga.run
+		cup.stage=2
+		run.routes(cup)
+		cup.route[0].rival=3
+		check(run.change(m.profile,"fight",0),"finals draw")
+		m.begin_run()
+		var host = (year-16+5)%8
 		check(g.mode == 1 and g.terrain == g.THEME_ART.find(host), "festival venue")
 		check(m.ground_fx.get_shader_parameter("home_race") == host, "host seal")
-		check(g.heroes[0].race == cup.race and g.heroes[1].race == cup.foes[3], "finalists")
+		check(g.heroes[0].race == cup.race and g.heroes[1].race == 3, "finalists")
 		visited_hosts[g.terrain] = true
 		await process_frame
 	check(visited_hosts.size() == 8, "all eight hosts")
 	m.profile.year = first_year
-	m.profile.festival = {}
+	m.profile.saga.run={}
 
 
 func run():

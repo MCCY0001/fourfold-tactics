@@ -188,6 +188,25 @@ func read_data(m):
 	if source==path: archive.clean(self)
 	if m.previous < -1 or m.previous >= m.Game.THEMES.size():
 		m.previous = -1
+	if not blocked and not festival.is_empty(): seal_legacy(m)
+
+
+# Store the entire unfinished enrollment alongside earlier withdrawals.
+# The current year and all counters remain unchanged, even on a retry.
+func seal_legacy(m):
+	if festival.is_empty(): return true
+	if blocked or not Archive.current(self): return false
+	var old=classic
+	var tour=festival
+	classic=old.duplicate(true)
+	classic.serial+=1
+	classic.withdrawals.push_front({"year":year,"race":tour.race,"wins":tour.round,
+		"run":tour.get("run",classic.serial),"sealed":tour})
+	festival={}
+	if save(m): return true
+	festival=tour
+	classic=old
+	return false
 
 
 func save(m):

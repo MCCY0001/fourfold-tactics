@@ -22,7 +22,7 @@ static func heading(h,label,x,width):
 
 
 static func custom_loadout(m):
-	return not C.fixed(m.strategy) and (m.strategy!=C.FESTIVAL or (not m.journey.modern(m) and m.profile.festival.is_empty()))
+	return not C.fixed(m.strategy) and m.strategy!=C.FESTIVAL
 
 
 static func mode_wheel(h):
@@ -74,8 +74,6 @@ static func tabs(h):
 		h.festival_view.show(h)
 	elif C.fixed(m.strategy):
 		chapters(h)
-	elif not custom_loadout(m):
-		bracket(h)
 	else:
 		return false
 	return true
@@ -129,58 +127,6 @@ static func chapters(h):
 	Kit.button(h,"begin",Rect2(1166,782,378,78),"重演此战" if story else "解开残局",Kit.Role.PRIMARY,false,true,26)
 
 
-static func stage_label(tour):
-	return "%s  ·  第 %d / %d 战" % [C.ROUNDS[tour.round],tour.round+1,C.FINALS]
-
-
-static func bracket(h):
-	var m = h.m
-	var t = m.profile.festival
-	var choosing = t.choice < 0
-	var choice = m.journey.route if choosing else t.choice
-	var hero = h.H.ALL[t.race]
-	heading(h,"参赛英雄",440,415)
-	heading(h,"路线" if choosing else "本场对手",886,658)
-	Kit.panel(h,Rect2(440,171,415,581))
-	h.hero_portrait({"race":t.race},Rect2(450,181,395,561))
-	h.wash(Rect2(450,514,395,228),Color("06122000"),Color("061220"),true)
-	h.road.marks(h,t.race,Vector2(492,219),28)
-	Kit.label(h,t.get("style_name","独立出战"),464,618,365,21,Kit.TEAL,true)
-	Kit.label(h,hero.name+"   ·   "+hero.role,468,661,360,27,h.CREAM,true,true)
-	Kit.label(h,"当前生命 %d    ·    已胜 %d 场" % [t.hp,t.round],468,711,360,22,h.GOLD,true)
-	Kit.panel(h,Rect2(886,171,658,581))
-	Kit.label(h,"方境 %d 年大典" % m.profile.year,913,240,300,30,h.GOLD,false,true)
-	Kit.label(h,stage_label(t),1210,239,300,23,Kit.TEAL,true,true)
-	h.Metal.trim_line(h,277,913,605,Kit.LINE)
-	for route in ([0,1] if choosing else [choice]):
-		var race = m.journey.next_foe(t,route)
-		var arena = m.journey.venue(m,route)
-		var y = 313+route*210 if choosing else 408
-		var row = Rect2(912,y,606,181)
-		if choosing:
-			h.choice_frame("tour_path_"+str(route),row,choice==route)
-			if choice == route:
-				Kit.check_seal(h,Vector2(row.end.x-33,y+34))
-		else:
-			Kit.field(h,row,false,false)
-		h.art(200+race,Rect2(929,y+22,136,136))
-		h.txt(h.H.ALL[race].name+"  ·  "+m.Game.THEMES[arena],1090,y+47,25,h.CREAM)
-		h.txt(h.D.DECKS[h.D.ROUTES[race][t.round]].name,1090,y+82,21,h.MUTED)
-		var hp = m.journey.health(t,route)
-		var gain = hp-t.hp
-		var prize = ("休整" if route==0 else "披甲")+"    恢复 %d 点生命" % gain
-		if gain==0:
-			prize = "生命已满" if route==0 else "披甲   ·   生命已满"
-		Kit.label(h,prize if t.round else "揭幕战",1090,y+120,390,21,h.GOLD)
-		var armor = "    护甲 4" if route==1 else ""
-		Kit.label(h,"入场生命  %d" % hp + armor,1090,y+152,390,20,h.CREAM)
-	Kit.button(h,"withdraw",Rect2(56,788,233,70),"退出本届",Kit.Role.DANGER_ACTION,false,true,22)
-	Kit.button(h,"deck_list",Rect2(440,788,415,70),"本届牌组",Kit.Role.NORMAL,false,true,22)
-	Kit.button(h,"begin",Rect2(1118,783,426,80),"确认出发" if choosing else "继续大典",Kit.Role.PRIMARY,false,true,27)
-
-
-# Show the same objective nouns as the chapter selector. The small banner
-# describes the next input, while the result screen reports what happened.
 static func goal_label(g):
 	var o = g.objective
 	return o.label(g) + (" · %d轮" % o.limit if o.limit > 0 else "")
