@@ -17,6 +17,9 @@ func _init():
 		cards[k].caption = Cards.type_line(k)
 		cards[k].terms = Cards.CARD_KEYWORDS.get(k, [])
 		cards[k].labels = Cards.NOTE_LABELS.get(k, {})
+		cards[k].notes = {}
+		for term in cards[k].terms:
+			cards[k].notes[term] = Cards.meaning(term, cards[k].labels[term])
 		cards[k].search_terms = search_words.filter(func(word): return Cards.describes(k, word))
 		cards[k].segments = Cards.mechanic(k).split("**")
 		cards[k].desc = Cards.rule_text(k)

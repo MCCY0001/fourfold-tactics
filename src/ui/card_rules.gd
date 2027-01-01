@@ -165,9 +165,7 @@ static func glossary_term(label):
 
 # The dictionary shows X. A card with a single printed value can show it directly.
 static func note_text(term, label):
-	var text = D.meaning(term)
-	var amount = label.get_slice(" ", 1)
-	return text.replace("X", amount) if term in D.NUMBERED and amount.is_valid_int() else text
+	return D.meaning(term, label)
 
 
 # Draw after all offer panels so later columns cannot cover a definition.
@@ -214,7 +212,7 @@ func draw(h, text, rect, size = 18, interactive = false, centered = false, tone 
 				continue
 			var width = font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x
 			var hit = Rect2(at.x,at.y-size,width,size+4)
-			var id = "lookup_" + D.ALIASES.get(word,word)
+			var id = "lookup_" + (label if word in D.NUMBERED else D.ALIASES.get(word,word))
 			if h.m.book:
 				if id in h.buttons:
 					id += "#" + str(h.buttons.size())

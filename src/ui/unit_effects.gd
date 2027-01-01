@@ -40,9 +40,9 @@ static func collect(g,u,armor):
 	var temporary = maxi(0,armor-u.armor)
 	var building = u.k in g.DB.BUILDINGS
 	if u.shield:
-		good.append(["圣盾","挡下次伤害","血契和疲劳除外"])
+		good.append(["圣盾","抵挡下次伤害","血契和疲劳除外"])
 	if temporary:
-		good.append(["临时护甲","先挡 %d 点伤害"%temporary,next+"时清空"])
+		good.append(["临时护甲","先抵挡 %d 点伤害"%temporary,next+"时清空"])
 	var seal=mini(u.get("seal_armor",0),armor-temporary)
 	if armor>temporary+seal:
 		good.append(["护甲","抵挡 %d 点伤害"%(armor-temporary-seal),""])
@@ -61,20 +61,20 @@ static func collect(g,u,armor):
 	if u.w==122 and u.get("blood_bolt",-1)==g.turn:
 		good.append(["血契","下次攻击 +2","持续到"+owner+"行动结束"])
 	if u.steal:
-		good.append(["汲取","下次攻击为英雄回血，最多 %d 点"%u.steal,"持续到"+next])
+		good.append(["汲取","下次攻击为英雄恢复最多 %d 点生命"%u.steal,"持续到"+next])
 	if u.flank:
 		good.append(["镜中伏击","下次攻击 +1，夹击改为 +3","持续到"+next])
 	if u.shatter:
 		good.append(["突破","下次攻击并击败目标可占位","持续到"+next])
 	if u.charge:
-		good.append(["冲锋","击败后免费走 1 格","持续到"+next])
+		good.append(["冲锋","击败后免费移动 1 格","持续到"+next])
 	if u.shade_end>=g.turn and u.shadow>=0:
 		var text = "配合夹击"
 		if g.can_return(u): text+="，可回影"
 		elif not g.in_shadow(u.shadow,u.s): text="原格暂不可用"
 		good.append(["残影",text,"最迟"+until(g,u.shade_end)+"消失"])
 	if u.soul:
-		var effect = {83:"替四邻友军减伤 3",84:"攻击 +2，攻后回血 1",87:"攻击伤害 +2",113:owner+"行动结束时英雄回血 2",114:"攻击 +2，溅射 1"}
+		var effect = {83:"替四邻友军减伤 3",84:"攻击 +2，攻击后恢复 1 点生命",87:"攻击伤害 +2",113:owner+"行动结束时英雄恢复 2 点生命",114:"攻击 +2，溅射 1"}
 		good.append(["余魂 ×1",effect.get(u.k,"已收集 1 份余魂"),"用后消耗"])
 	if u.phantom:
 		var expires = u.get("expires",u.birth+2)
@@ -145,7 +145,7 @@ static func passives(g,u,good):
 	if unit and g.nearest(u.z,u.s,1,"lamp"):
 		good.append([g.C[83].n,"耗 1 余魂减伤 3","离开范围失效"])
 	if unit and g.neighbors(u,56) and not u.skate:
-		good.append(["游射","攻后免费走 1 格",WHILE_NEAR])
+		good.append(["游射","攻击后免费移动 1 格",WHILE_NEAR])
 	if unit and g.neighbors(u,74):
 		good.append(["夹击支援","夹击至少 +1，友军回 1",WHILE_NEAR])
 	if u.k in g.DB.ARMY and g.neighbors(u,68):

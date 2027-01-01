@@ -520,9 +520,9 @@ func unit_choice(m,g,state):
 	var u = g.units[m.focused]
 	if not m.marks.is_empty() and "hit" not in progress:
 		var z = m.marks[0]
-		var text = "攻击花 1 点行动点。每枚棋子通常一轮能攻击一次。留意敌人脚下的生命。"
+		var text = "攻击消耗 1 点行动点。每枚棋子通常一轮能攻击一次。留意敌人脚下的生命。"
 		if z in m.approaches:
-			text = "点红框敌人，棋子会先走进射程再攻击。每走一格花 1 点行动点，攻击再花 1 点。"
+			text = "点红框敌人，棋子会先走进射程再攻击。每移动 1 格消耗 1 点行动点，攻击再消耗 1 点。"
 		return ["点红框敌人攻击",text,m.board_c[z]]
 	if not m.focus_path.is_empty() and "walk" not in progress:
 		var text = "每枚棋子有自己的行动点。这枚还剩 %d 点。通常走 1 格花 1 点，攻击也要留 1 点。" % u.ap
@@ -878,8 +878,8 @@ func draw_notes(h):
 	h.Metal.trim_line(h,181,249,1103,Kit.BRASS)
 	var steps = [
 		["card", "出一张牌", "牌左上角是费用。点亮起的手牌，再点金格或金框目标。出牌消耗能量。"],
-		["walk", "移动棋子", "点绿框棋子，再点蓝格。每走一格花 1 点行动点。每枚棋子各算各的，新兵通常下次才能动。"],
-		["hit", "攻击敌人", "选棋子，点红框敌人。攻击花 1 点行动点，通常每轮一次。距离较远时会先移动，移动另算。"],
+		["walk", "移动棋子", "点绿框棋子，再点蓝格。每移动 1 格消耗 1 点行动点。每枚棋子各算各的，新兵通常下次才能动。"],
+		["hit", "攻击敌人", "选棋子，点红框敌人。攻击消耗 1 点行动点，通常每轮一次。距离较远时会先移动，移动另算。"],
 		["end", "结束行动", "双方各行动一次算一轮。下次抽 1 张牌，恢复行动点。基础能量每轮加 1，最多 10 点，余量不保留。"]
 	]
 	var icons = [h.g.players[0].hand[0] if not h.g.players[0].hand.is_empty() and h.g.players[0].hand[0]!=D.CRYSTAL else 137,4,15,9]

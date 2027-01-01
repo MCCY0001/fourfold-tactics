@@ -21,16 +21,16 @@ const EXAMPLES = {
 	"部署": "从手牌打出一名士兵算部署，召唤幻魂不算。",
 	"回影": "回影步和镜湖行者可当次回影，月镜台要等下次己方行动。",
 	"远袭": "荒原奔卒距己方英雄横向 2 格、纵向 1 格，攻击士兵伤害 +2。",
-	"攻城": "裂山斧对建筑多打 4 点，对士兵没有这项加成。",
+	"攻城": "裂山斧攻击建筑时伤害 +4，攻击士兵时不加伤害。",
 	"坚守": "护甲完全挡下第一击时，坚守仍能抵挡下一次伤害。",
 	"追猎": "先打伤士兵，再用荆棘投矛手追猎。它不能追猎英雄。",
-	"接应": "铃攻击两次后，雾尾追迹者再出手就能多打 2 点。",
+	"接应": "铃攻击两次后，雾尾追迹者攻击时伤害 +2。",
 	"背水": "狂战士剩 3 点生命就能增伤，恢复到 4 点后失去加成。",
 	"四邻": "在棋子右侧一格属于四邻，右上角一格不算。",
-	"恢复生命": "只损失了 1 点生命时，王旗赐福实际只能恢复 1 点。",
+	"恢复生命": "只失去 1 点生命时，王旗赐福实际只能恢复 1 点。",
 	"维修": "让岩钉工兵维修受损的己方建筑。",
-	"消耗护甲": "卸甲强攻要主动花掉护甲，并让敌人因此多损失生命。",
-	"击败": "敌人只剩 1 点生命时，再让它损失 1 点生命即可击败。",
+	"消耗护甲": "用卸甲强攻主动消耗护甲，让敌人失去更多生命。",
+	"击败": "敌人只剩 1 点生命时，再让它失去 1 点生命即可击败。",
 	"阵亡": "己方士兵阵亡后，附近的收集者有机会获得余魂。",
 	"能量": "留 2 点能量结束行动，可以让鸣雷翼龙引雷。",
 	"士兵": "步兵可以替英雄守旗，建筑不能守旗。",
@@ -39,7 +39,7 @@ const EXAMPLES = {
 	"恶魔": "用烬角的血契支付代价后，再部署一名恶魔士兵。",
 	"幽魂": "让幽魂士兵接在另一名友军之后，攻击同一个敌人。",
 	"幻魂": "墓园路标能让幻魂多留一次己方行动。幻魂消散不产生余魂。",
-	"王旗赐福": "友军至少损失 4 点生命时，才能吃满这次治疗。",
+	"王旗赐福": "友军至少失去 4 点生命时，王旗赐福才能恢复 4 点。",
 	"铸造壁垒": "把墙建在敌人的必经之路上。",
 	"穿林箭": "先攻击并打伤敌人，再用穿林箭追击。",
 	"狂怒战吼": "先对还有攻击机会的友军施放，再让它出手。",
@@ -54,7 +54,7 @@ const EXAMPLES = {
 	"长期代价": "只影响下一战的代价不计入长期代价。",
 	"净化": "在营地选择需要去除的代价。",
 	"附魔": "同名卡牌可以有不同的附魔，点开卡牌查看效果。",
-	"调位": "山道信使先选四邻的一名己方士兵，再选该士兵能免费走到的空格。",
+	"调位": "山道信使先选四邻的一名己方士兵，再选其四邻的空格。",
 	"献祭": "深井刑官献祭灰庭哨卫时，哨卫仍会伤害四邻敌方士兵。",
 	"入场": "岩钉工兵只在部署时维修建筑，走到建筑旁不会再次维修。",
 	"主动移动时": "千面剑客自己走开会留下残影，被敌人推开则不会。",
@@ -71,25 +71,25 @@ const EXAMPLES = {
 	"击退": "目标背后已有单位时，龙翼风暴只能造成伤害。",
 	"永久": "林地长弓可以一直用，换上长剑后就会被替换。",
 	"冲锋": "疾风骑士刚上场就能攻击射程内的敌方英雄。",
-	"连攻": "拿着双刃，若只剩 1 点行动点，就只能再打一次。",
-	"斜走": "往右上角斜走一格，只花 1 点行动点。",
+	"连攻": "拿着双刃，若只剩 1 点行动点，就只能再攻击一次。",
+	"斜走": "往右上角斜走 1 格，只消耗 1 点行动点。",
 	"飞行": "狮鹫能飞过石墙，但不能停在墙上。",
-	"溅射": "爆裂弹打主目标 3 点，四邻敌人各受 1 点。",
+	"溅射": "爆裂弹对主目标造成 3 点伤害，四邻敌人各受 1 点伤害。",
 	"陷阱": "敌人踩中捕兽夹后，这一格就安全了。",
 	"迟缓": "原有 3 点行动点，受迟缓 2 影响，下次行动只剩 1 点。",
 	"结阵": "执旗卫身边只有己方建筑时，无法结阵。",
 	"圣盾": "受到 5 点伤害，圣盾挡下全部 5 点，护甲和生命都保留。",
-	"护甲": "护甲 2 先挡 1 点，还剩 1 点。再受 3 点伤害时掉 2 点生命。",
+	"护甲": "护甲 2 抵挡 1 点伤害后，再受 3 点伤害会失去 2 点生命。",
 	"超载": "城垛重弩在蒸汽工坊旁超载一击后，还能再射击一次。",
 	"标记": "弓箭手原本造成 2 点伤害，命中标记目标时造成 4 点。",
 	"游射": "林间斥候射击后可退后 1 格，给友军让路。",
 	"血契": "英雄只剩 2 点生命时，无法选择血契 2。",
-	"汲取": "有汲取 2 时，若目标只掉 1 点生命，英雄也只回 1 点。",
+	"汲取": "有汲取 2 时，若目标只失去 1 点生命，英雄也只恢复 1 点。",
 	"狂怒": "先获得狂怒 1，再获得狂怒 2，下一击伤害 +2。",
 	"残影": "镜中伏击会留下残影，但单靠这张牌无法回影。",
 	"夹击": "从左侧贴身攻击，右侧有友军或可用的残影即可夹击。",
 	"霜地": "地面敌人被推上霜地，下次行动点 −1。",
-	"余魂": "归魂灯消耗一份余魂可抵挡最多 3 点伤害。幻魂不产余魂。",
+	"余魂": "归魂灯消耗一份余魂可抵挡最多 3 点伤害。幻魂不产生余魂。",
 	"怨咒": "怨咒 2 让目标下次攻击后受到 2 点伤害，可被圣盾或护甲抵挡。"
 }
 # Topic, illustration, question, two rules and a worked example.
@@ -106,7 +106,7 @@ const LESSONS = [
 	["部署与入场", 9, "士兵可以放在哪里？", "在英雄 2 格内选一处无陷阱的空格。兵营四邻也能部署士兵，但不会扩大建造范围。",
 	"从手牌部署时触发入场效果。新士兵通常要等下次己方行动，冲锋可以让它立刻行动。",
 	"兵营离英雄很远时，仍能在兵营旁的空格部署士兵。"],
-	["移动与行动点", 7, "金色行动点用来移动和攻击", "每个角色有自己的行动点。走 1 格花 1 点，攻击一次也花 1 点。己方行动开始时重置行动点。",
+	["移动与行动点", 7, "金色行动点用来移动和攻击", "每个角色有自己的行动点。移动 1 格或攻击一次，各消耗 1 点行动点。己方行动开始时重置行动点。",
 	"先选角色，再点亮起的格子。地面单位要绕开障碍和其他单位，飞行单位能越过它们。",
 	"剩 2 点行动点时，先走 1 格还能攻击。走完 2 格就没有行动点攻击了。"],
 	["攻击与武器", 2, "一次攻击要满足哪些条件？", "选中能攻击的己方单位，再点射程内的敌人。距离不够时，行动点足够的角色会先走到能攻击的位置。",
@@ -194,13 +194,26 @@ func filter_terms():
 	offset = 0
 
 
+func term_value():
+	var query = search.text.strip_edges()
+	if term in D.NUMBERED and query.begins_with(term):
+		var value = query.trim_prefix(term).strip_edges()
+		if value.is_valid_int(): return value
+	return ""
+
+
+func term_label():
+	if term not in D.NUMBERED: return D.action_text(term)
+	var value = term_value()
+	return term + " " + (value if not value.is_empty() and not examples().is_empty() else "X")
+
+
 func examples():
 	var query = search.text.strip_edges()
 	var cards = related.get(query if D.ALIASES.get(query) == term else term, [])
-	if term in D.NUMBERED and query.begins_with(term):
-		var value = query.trim_prefix(term).strip_edges()
-		if value.is_valid_int():
-			return cards.filter(func(k): return ("**%s %s**" % [term,value]) in D.CARDS[k].desc)
+	var value = term_value()
+	if not value.is_empty():
+		return cards.filter(func(k): return ("**%s %s**" % [term,value]) in D.CARDS[k].desc)
 	return cards
 
 
@@ -283,10 +296,15 @@ func select(id):
 			treasure_index = int(id.trim_prefix("treasure_pick_"))
 			detail = treasure_index
 			return true
-	if id.begins_with("lookup_") and id.trim_prefix("lookup_").get_slice("#",0) in word_groups:
+	var lookup = id.trim_prefix("lookup_").get_slice("#",0) if id.begins_with("lookup_") else ""
+	var word = lookup.get_slice(" ",0)
+	if word in word_groups:
 		remember()
 		search.reset()
-		term = id.trim_prefix("lookup_").get_slice("#",0)
+		if word in D.NUMBERED and lookup != word:
+			search.text = lookup
+			search.search(lookup)
+		term = word
 		group = word_groups[term]
 		from_search = false
 		page = TERMS
@@ -438,13 +456,16 @@ func dictionary(h):
 		var word = words[i]
 		var rect = Rect2(65 + (i % 3) * 193, top + int(i / 3) * 65, 182, 56)
 		index_button(h, "word_" + word, rect, D.action_text(word), word == term)
-	h.txt(D.action_text(term) + (" X" if term in D.NUMBERED else ""), 722, 204, 42, h.GOLD)
+	var label = term_label()
+	h.txt(label, 722, 204, 42, h.GOLD)
 	if term in ["幻魂","余魂","残影","回影"]:
 		var other = {"幻魂":"余魂","余魂":"幻魂","残影":"回影","回影":"残影"}[term]
 		Kit.button(h,"lookup_"+other,Rect2(1280,151,230,57),"查看"+other+"  ›",Kit.Role.NORMAL,false,true,22)
 	Metal.trim_line(h, 236, 719, 790, h.EDGE)
-	h.rules.draw(h,meaning(term),Rect2(722,253,785,102),26)
-	Kit.label(h,EXAMPLES[term],722,391,785,22,Kit.ARMOR)
+	h.rules.draw(h,D.meaning(term, label),Rect2(722,253,785,102),26)
+	# The general example may describe a different printed value.
+	if term_value().is_empty():
+		Kit.label(h,EXAMPLES[term],722,391,785,22,Kit.ARMOR)
 	var total = examples().size()
 	if not total and term not in D.NUMBERED: return
 	Kit.label(h,"相关卡牌" if total else "没有符合数值的例牌",722,451,462,24,Kit.GOLD,false,true)

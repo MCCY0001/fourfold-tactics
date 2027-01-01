@@ -102,6 +102,15 @@ func inspect_library(hud):
 		var cards=library.examples().duplicate()
 		cards.sort()
 		expect(cards==lookups[label], "exact examples for "+label)
+		if label == "攻城4" or label == "追猎 2":
+			var title = library.term_label()
+			expect(title == hud.D.note_label(cards[0],library.term), "numbered dictionary title: "+label)
+			expect(hud.D.meaning(library.term,title) == hud.rules.note_text(library.term,title), "numbered lookup matches hover: "+label)
+	for label in ["攻城 4", "汲取 2", "汲取 3"]:
+		var previous = library.search.text
+		expect(library.select("lookup_"+label+"#8") and library.term_label()==label, "open exact printed keyword: "+label)
+		expect(library.examples().has(37 if label=="攻城 4" else 64), "source card remains visible: "+label)
+		expect(not library.back() and library.search.text==previous, "restore search after numbered keyword")
 	for pair in [["幻魂","余魂"],["回影","残影"]]:
 		library.search.text=pair[0]
 		library.search.text_changed.emit(pair[0])
