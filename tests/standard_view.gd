@@ -68,7 +68,10 @@ func run():
 	check(m.confirm and h.buttons.has("leave") and h.buttons.has("stay"),"confirm return to menu")
 	tap(h.buttons.stay.get_center())
 	await frame(.1,"resume")
-	check(not m.confirm and not m.battle_settings and m.screen=="battle","cancel keeps battle")
+	check(not m.confirm and m.battle_settings and m.screen=="battle","stay returns to pause")
+	tap(h.buttons.resume.get_center())
+	await frame(.1,"resumed")
+	check(not m.battle_settings,"explicitly resume")
 	g.spawn(4,0,31)
 	g.units.erase(g.heroes[0].z)
 	g.heroes[0].z=48

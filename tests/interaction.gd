@@ -37,6 +37,8 @@ func move(pt):
 
 
 func settle():
+	# Let the first render register the transition even on a slow frame.
+	await RenderingServer.frame_post_draw
 	await create_timer(0.17).timeout
 	while m.page_fade.covered():
 		await process_frame
@@ -58,7 +60,7 @@ func wait_for_action(actor = null, destination = -1):
 
 func press(id):
 	await settle()
-	expect(m.hud.buttons.has(id), "button " + id)
+	expect(m.hud.buttons.has(id), "button " + id + " in " + str(m.hud.buttons.keys()))
 	var center = m.hud.buttons[id].get_center()
 	click(center)
 	click(center, false)
@@ -311,18 +313,22 @@ func exercise():
 	expect(m.hud.library.detail == 72, "open mirror from shadow")
 	key(KEY_ESCAPE)
 	expect(m.book and m.hud.library.term == "残影" and m.hud.library.detail == -1, "back to term")
+	await press("back")
 	await press("tab_book_2")
 	await press("tribe_机械")
 	await press("example_50")
 	expect(m.hud.library.detail == 50, "inspect a machine")
-	await press("to_term")
+	await press("back")
+	await press("back")
 	await press("tab_book_3")
 	await press("lesson_5")
+	await press("back")
 	await press("tab_book_0")
 	await settle()
 	check_targets("cost_",8)
 	await press("cost_2")
 	await press("cost_3")
+	await press("type")
 	await press("tab2")
 	var query = m.hud.gallery_filter
 	query.grab_focus()
@@ -331,31 +337,38 @@ func exercise():
 	query.text = "击退"
 	query.text_changed.emit(query.text)
 	await settle()
-	expect(m.hud.buttons.has("item79") and m.entry == 79, "cost and effect")
+	expect(m.hud.buttons.has("item79") and query.cards(m.group)==[79], "cost and effect")
 	key(KEY_ESCAPE)
 	expect(m.book and not query.has_focus(), "escape dismisses keyboard")
+	await press("item79")
 	await press("artwork")
 	expect(m.hud.artwork == 79, "clean artwork")
 	key(KEY_ESCAPE)
 	expect(m.book and m.hud.artwork == -1 and m.entry == 79, "restore filtered selection")
-	await press("filter_rank")
+	await press("back")
+	await press("filters")
 	await press("pick_rank4")
+	await press("filters_done")
 	await settle()
 	expect(not m.hud.buttons.has("item79") and m.hud.buttons.has("resetbook"), "recover from zero results")
 	expect("relax_filter" not in m.hud.buttons and "artwork" not in m.hud.buttons,"no empty-state actions")
 	await press("resetbook")
-	await press("filter_race")
+	await press("filters")
 	await press("pick_race6")
+	await press("filters_done")
 	await settle()
 	expect(m.hud.buttons.has("item82") and not m.hud.buttons.has("item0"), "race menu")
 	await press("resetbook")
 	for idx in 5:
+		await press("type")
 		await press("tab" + str(idx))
 		await settle()
 		expect(m.group == idx, "category")
 		var first = [0, 0, 13, 9, 4][idx]
 		await press("item" + str(first))
 		expect(m.entry == first, "index")
+		await press("back")
+		await settle()
 	# A physical mouse over another card can override the selected card
 	# in a hidden window. Keep the inspection pointer on the tested slots.
 	m.handheld = true
@@ -371,7 +384,7 @@ func exercise():
 	key(KEY_ESCAPE)
 	expect(m.entry == 6 and m.hud.library.page == m.hud.library.CARDS, "return to selected card")
 	m.handheld = false
-	key(KEY_ESCAPE)
+	await press("book_origin")
 	await press("settings")
 	await press("mixer")
 	await settle()
@@ -381,7 +394,7 @@ func exercise():
 	await press("controls")
 	await settle()
 	expect(m.hud.controls_open and m.hud.control_label() == "键位与操作", "keyboard guide")
-	expect(not m.poster.visible and m.hud.buttons.size() == 1, "poster paused and controls modal")
+	expect(not m.poster.visible and m.hud.buttons.size() == 2 and "settings_origin" in m.hud.buttons, "poster paused and controls modal")
 	key(KEY_TAB)
 	expect(m.hud.keyboard_id=="control_back","tab stays on active modal")
 	key(KEY_ENTER)
@@ -515,7 +528,11 @@ func exercise():
 	key(KEY_C)
 	expect(m.g.side == 0 and m.battle_settings, "no shortcut through settings")
 	await settle()
-	expect(m.hud.buttons.keys() == ["resume","battle_options","menu"],"only three pause actions")
+	expect(m.hud.buttons.keys() == ["resume","book","battle_options","menu"],"direct encyclopedia from pause")
+	await press("book")
+	await press("tab_book_0")
+	await press("book_origin")
+	expect(m.battle_settings and not m.battle_options_open and not m.book,"shortcut remains paused")
 	await press("battle_options")
 	key(KEY_ESCAPE)
 	expect(m.battle_settings and not m.battle_options_open,"back remains paused")
@@ -751,6 +768,8 @@ func exercise():
 		await finish_for_ui()
 		await press("start")
 	expect(m.screen=="menu" and m.hud.section=="setup" and m.profile.story_clear==255,"eight chapters complete")
+	expect(m.journey.story==m.Campaign.PAGES.size()-1,"return to last completed chapter")
+	await press("episode_0")
 	await press("begin")
 	expect(m.stage == 0,"new campaign")
 	for field in m.g.THEMES.size():

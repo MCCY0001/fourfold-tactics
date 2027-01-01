@@ -160,7 +160,7 @@ func play_lesson(index):
 	g = m.g
 	if index==4:
 		m.intro.finish(m)
-		m._process(3.)
+		m._process(m.opening_hand.LOT_TIME+.01)
 		m._process(1.)
 		check(m.opening_hand.active and g.drafting and g.players[0].hand==[137,5,144],"real opening")
 		key(KEY_1)

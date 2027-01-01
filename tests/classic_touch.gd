@@ -136,7 +136,8 @@ func run():
 	m.wait=0.
 	m.impact.final_at=m.tick-8.
 	await press("try_delta")
-	await press("try_close")
+	m.system_back()
+	check(m.tryout.detail<0 and m.screen=="battle","dismiss changes before leaving")
 	await press("try_save")
 	var expected=m.tryout.counts.duplicate()
 	await press("review")
@@ -144,10 +145,25 @@ func run():
 	await draw()
 	check(h.road.page=="versions" and not h.buttons.has("road:link") and h.road.index==1,"current bookmarked deck")
 	await press("prev")
-	check(h.section=="decks","bookmarks live in deck library")
+	check(m.screen=="battle" and m.journey.review==0,"review returns from deck history")
+	m.system_back()
+	check(m.journey.review<0 and m.tryout!=null,"back to trial result")
+	await press("result_back")
+	check(m.tryout==null and h.section=="heroes" and h.road.page=="crowns" and h.trying==6,"back to championship")
+	await press("nav_origin")
+	await press("decks")
 	await press("road:collection")
 	await press("road:test_version")
 	check(m.screen=="battle" and m.journey.identity.cards==expected,"same list after revisiting")
+	m.intro.finish(m)
+	m.story_view.panel=""
+	m.opening_hand.active=false
+	m.g.winner=1
+	m.journey.settle(m)
+	m.wait=0.
+	m.impact.final_at=m.tick-8.
+	m.system_back()
+	check(m.screen=="menu" and h.section=="decks" and h.road.page=="versions" and h.road.index==1,"version source restored")
 	await forge_flow()
 	print("CLASSIC_TOUCH_OK ",checks," ERRORS 0")
 	m.finish()

@@ -224,7 +224,7 @@ static func editor(h):
 		Kit.label(h,h.m.tryout.style(h.m).name,1126,68,277,23,Kit.GOLD)
 		Kit.label(h,"长按标记核心" if forge else "试战改牌",1126,113,380,20,Kit.SUB)
 	else:
-		Kit.label(h,"牌组名称",1126,65,196,19,Kit.SUB)
+		h.shortcut()
 	Kit.button(h,"undo",Rect2(1412,32,124,48),"撤销",Kit.Role.LINK,false,not h.undo_decks.is_empty(),19)
 	Kit.label(h,"%d / %d" % [h.draft.size(),D.DECK_SIZE],1126,181,147,26,Kit.TEAL if h.draft.size()==D.DECK_SIZE else Kit.GOLD,false,true)
 	Kit.button(h,"fill",Rect2(1291,140,120,58),"补满",Kit.Role.NORMAL,false,h.draft.size()<D.DECK_SIZE,20)

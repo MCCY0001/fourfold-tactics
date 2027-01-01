@@ -150,6 +150,19 @@ func reset(h):
 func back(h):
 	if page in ["","home"]: return false
 	if page=="crowns" and trophy.close(): return true
+	if sign_page>=0 or past_start>=0:
+		sign_page=-1
+		past_start=-1
+		h.buttons.clear()
+		return true
+	if page=="versions" and compare>=0:
+		compare=-1
+		offset=0
+		h.buttons.clear()
+		return true
+	if h.from_review:
+		h.restore_review()
+		return true
 	match page:
 		"versions":
 			page=""
@@ -627,7 +640,10 @@ func after_battle(h,atlas_page):
 	var tracker=m.g.research
 	var race=m.g.heroes[0].race
 	var id=m.journey.identity.get("style",-1)
-	m.lobby()
+	# Keep the settled game, review cursor and trial alive while browsing.
+	m.screen="menu"
+	m.world.hide()
+	h.from_review=true
 	if atlas_page:
 		h.activate("heroes")
 		h.activate("race"+str(race))

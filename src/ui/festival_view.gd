@@ -10,6 +10,9 @@ var fx=Icons.new()
 var shadow=preload("res://src/ui/festival_shadows.gd").new()
 var page = ""
 var playing = false
+# Leaving the scene never spends a visit. The saved run owns the station.
+var at_map = false
+var parents = []
 var race = -1
 var length = 5
 var lane = 0
@@ -49,10 +52,45 @@ func fullscreen(r):
 # Selecting a mode always lands in setup. Changing scenes within an edition
 # only clears transient controls and keeps the player inside that edition.
 func reset():
+	at_map=false
 	playing=false
 	clear_page()
 
+# Inspection pages remember only UI state. The run, stock and branch always
+# come from the latest successful save, even after changing the deck.
+func inspect_page(next):
+	if page==next: return
+	var trail=parents.duplicate()
+	var seen=trail.find_custom(func(item):return item.page==next)
+	if seen>=0:
+		parents.resize(seen+1)
+		restore_page()
+		return
+	if page!="":
+		trail.append({"page":page,"at":at,"offset":offset,"swap":swap_at,"old":old,
+			"kind":pact_kind,"choice":pact_choice,"pages":report.pages.duplicate()})
+	clear_page()
+	parents=trail
+	page=next
+
+
+func restore_page():
+	var trail=parents.duplicate()
+	var state=trail.pop_back()
+	clear_page()
+	parents=trail
+	page=state.page
+	at=state.at
+	offset=state.offset
+	swap_at=state.swap
+	old=state.old
+	pact_kind=state.kind
+	pact_choice=state.choice
+	report.pages=state.pages
+
+
 func clear_page():
+	parents.clear()
 	report.reset()
 	shadow.dragged=-1
 	shadow.chosen=-1
@@ -105,9 +143,18 @@ func close_page(h):
 	if stage.selected>=0:
 		stage.selected=-1
 		return true
+	if page=="event" and pact_kind>=0:
+		pact_kind=-1
+		return true
+	if page=="visitor" and swap_at>=0:
+		swap_at=-1
+		return true
+	if not parents.is_empty():
+		restore_page()
+		return true
 	if page!="":
 		if page in ["fire","store"]:
-			if not h.m.journey.save_change(h.m,revision,"leave_stop"):return true
+			at_map=true
 		clear_page()
 		return true
 	if playing:
@@ -154,7 +201,7 @@ func show(h):
 	if race<0: race=p.hero if p.hero in F.ROSTER else 0
 	if fullscreen(r):
 		# Returning from the deck, relics or a save stays in the same visit.
-		if page=="":
+		if page=="" and not at_map:
 			if R.Camp.here(r,"camp"):page="fire"
 			elif R.Camp.here(r,"market"):page="store"
 		stage.show(h,self,r)
@@ -739,8 +786,8 @@ func scene(r):
 	if r.get("dark",{}):return "sealed"
 	if r.phase=="gift":return "gift"
 	if r.phase=="boon" or (r.phase=="reward" and r.opened):return "loot"
-	if R.Camp.here(r,"camp"):return "camp"
-	if R.Camp.here(r,"market"):return "market"
+	if not at_map and R.Camp.here(r,"camp"):return "camp"
+	if not at_map and R.Camp.here(r,"market"):return "market"
 	if r.get("grant","")!="":return "grant"
 	if page=="event":return "event"
 	return "map"
@@ -793,6 +840,9 @@ func perform(h,cmd):
 			stage.preview.until=m.tick+1.8
 			return
 		"settings":h.go("settings");return
+		"overview":
+			reset()
+			return
 		"progress":
 			if stage.peeking:stage.peeking=false
 			elif stage.showing_map:stage.locate()
@@ -806,8 +856,7 @@ func perform(h,cmd):
 			return
 		"back":back(h);return
 		"spring":
-			clear_page()
-			page="spring"
+			inspect_page("spring")
 			return
 		"water":shadow.chosen=i;return
 		"hazard":op="challenge"
@@ -820,7 +869,7 @@ func perform(h,cmd):
 			var opt=r.bargain
 			ask(opt.label+" · %d 战勋"%opt.price,R.Contracts.desc(r,opt),"bargain",F.CURSES[opt.cost])
 			return
-		"catalogue":report.reset();page="catalogue";offset=0;at=0;return
+		"catalogue":inspect_page("catalogue");return
 		"starter":starting=i;return
 		"unpeek":starting=-1;return
 		"item":at=i;return
@@ -835,19 +884,18 @@ func perform(h,cmd):
 		"branch":
 			var id=cmd.get_slice(":",1)
 			if m.journey.save_change(m,revision,"branch",id):
+				at_map=false
 				clear_page()
 				if id in ["event","contract"]:page="event"
 				basic=false
 			return
 		"effects":
 			stage.peeking=false
-			if page!="effects":clear_page()
-			page="effects"
+			inspect_page("effects")
 			at=i
 			return
 		"deck","archive","event_tab":
-			clear_page()
-			page={"event_tab":"event"}.get(op,op)
+			inspect_page({"event_tab":"event"}.get(op,op))
 			return
 		"hero":race=i;lane=0;first_card=0;return
 		"lane":lane=i;first_card=0;return
@@ -866,6 +914,7 @@ func perform(h,cmd):
 			return
 		"resume":
 			var point=stage.destination if playing else Vector2.INF
+			at_map=R.Camp.here(r,"camp") or R.Camp.here(r,"market")
 			if r.phase=="battle" and (r.journal or r.follow):
 				if not m.journey.save_change(m,revision,"restart_fight"):return
 			clear_page()
@@ -876,7 +925,7 @@ func perform(h,cmd):
 			return
 		"open":
 			if m.journey.save_change(m,revision,"open",-1,0,[race,lane,length,diff,p.year,randi()]):
-				clear_page()
+				reset()
 				playing=true
 				stage.start(h)
 			return
@@ -887,9 +936,14 @@ func perform(h,cmd):
 			ask("放弃本届大典？","本届构筑将写入战纪，已获战术和正赛胜场保留。","quit")
 			return
 		"quit":op="leave"
-		"fire","enchant","plan","recast","visitor","exchange":
+		"fire","store":
+			if not R.Camp.here(r,"camp" if op=="fire" else "market"):return
 			clear_page()
+			at_map=false
 			page=op
+			return
+		"enchant","plan","recast","visitor","exchange":
+			inspect_page(op)
 			if op=="enchant":
 				at=maxi(0,r.cards.find_custom(func(c):return c.mod==0))
 				offset=at/10
@@ -900,7 +954,11 @@ func perform(h,cmd):
 		"shelf":basic=not basic;stage.shop_scene.release();return
 		"select_hex":swap_at=i;offset=0;return
 		"trade_next":offset=(offset+1)%ceili(R.Camp.trade_options(r,swap_at).size()/6.);return
-		"engrave":page="exchange";offset=0;at=0;return
+		"engrave":
+			var selected_hex=swap_at
+			inspect_page("exchange")
+			swap_at=selected_hex
+			return
 		"visitor_choice":
 			if r.visitor==3:
 				if swap_at<0:swap_at=i;h.tip("再选一张普通牌");return
@@ -996,7 +1054,10 @@ func perform(h,cmd):
 			stage.start(h)
 		elif op=="buy":
 			stage.selected=-1
-			if i==9:page="store";basic=true
+			if i==9:
+				clear_page()
+				page="store"
+				basic=true
 		elif op in ["heal","train","prepare","clean","study","forge","supply","visit","pass_grant","event","pact"]:
 			clear_page()
 			if op=="visit":h.tip("已完成 · "+R.Camp.VENDORS[r.visitor])

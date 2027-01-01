@@ -90,6 +90,9 @@ func release_studio():
 
 
 func go(next):
+	if section in ["setup","decks"] and next in ["heroes","decks","editor"] and next!=section:
+		saved_rows[section] = [m.strategy,m.profile.hero,m.deck,page_start]
+	if next=="home": saved_rows.clear()
 	if next=="home" and festival_view.playing:festival_view.reset()
 	# Return from editing to the same archived championship or deck comparison.
 	var parent="decks" if road.page=="versions" else "heroes"
@@ -126,6 +129,12 @@ func go(next):
 		if m.deck >= 4 and m.deck < D.PRESETS and D.deck_race(m.deck) != m.profile.hero:
 			m.deck = D.change_race(m.deck, m.profile.hero)
 		page_start = int(maxi(0, visible_decks().find(m.deck)) / 4) * 4
+	if next in saved_rows:
+		var row=saved_rows[next]
+		saved_rows.erase(next)
+		if row.slice(0,3)==[m.strategy,m.profile.hero,m.deck]:
+			var last=maxi(0,ready_decks().size()-CampaignView.ROWS) if next=="setup" else maxi(0,(visible_decks().size()-1)/4*4)
+			page_start=mini(row[3],last)
 
 
 func tip(text):
@@ -181,6 +190,7 @@ func confirmation():
 	var message = "返回英雄之路后，未保存的改动会丢失。" if road.full() else "返回牌组列表后，未保存的改动会丢失。"
 	if road.page=="versions": message="返回版本战绩后，未保存的改动会丢失。"
 	if testing_deck(): message="返回结算，保留上场牌组。"
+	if pending_origin!="": message="未保存的改动会丢失。"
 	var accept = "放弃改动"
 	var secondary = "继续编辑"
 	var save_label = ""
@@ -368,9 +378,58 @@ func diamond(pt, r, c):
 	)
 
 
+var saved_rows = {}
+var from_review = false
+var pending_origin = ""
+
+
+func restore_review():
+	from_review=false
+	go("home")
+	m.screen="battle"
+	if not m.result_only: m.world.show()
+
+
+func origin():
+	if from_review: return "result"
+	if section=="editor" and testing_deck(): return ""
+	if section=="heroes" or (section=="editor" and road.page=="crowns"):
+		if hero_from=="decks": return return_to
+		if road.full(): return hero_from
+	if section=="editor" or (section=="decks" and road.full()):
+		return return_to
+	return ""
+
+
+func shortcut():
+	var target=origin()
+	if target=="": return
+	var label={"home":"主菜单","setup":"返回出战准备","result":"返回结算"}.get(target,"")
+	if label=="": return
+	var box=Rect2(1290,29,255,59)
+	if section=="editor": box=Rect2(1133,28,260,52)
+	ThemeKit.button(self,"nav_origin",box,label,ThemeKit.Role.LINK,false,true,22)
+
+
+func return_origin(target):
+	if section=="editor" and (input.text!=original_name or draft!=original):
+		pending_origin=target
+		ask("discard")
+		return
+	if (section=="heroes" or road.page=="crowns") and not trials.is_empty():
+		pending_origin=target
+		ask("leave_closet")
+		return
+	if target=="result":
+		m.journey.review=-1
+		restore_review()
+	elif target in ["setup","home"]: go(target)
+
+
 func menu_backdrop():
 	draw_rect(Rect2(16,16,1568,868),Color("08172994"))
-	ThemeKit.button(self,"prev",Rect2(46,28,150,62),"‹  返回",ThemeKit.Role.LINK)
+	ThemeKit.button(self,"prev",Rect2(46,28,150,62),"‹  复盘" if from_review and road.compare<0 else "‹  返回",ThemeKit.Role.LINK)
+	shortcut()
 
 
 func title_bar(s):
@@ -703,6 +762,7 @@ func finish_editor():
 
 
 func back():
+	pending_origin=""
 	if section in ["heroes","decks"] and modal=="" and road.back(self): return
 	if section=="settings" and festival_view.playing and modal=="":
 		go("setup")
@@ -909,6 +969,9 @@ func handle(e):
 		return
 	if input.visible and input.get_rect().has_point(e.position):
 		return
+	if input.has_focus() and button_at(e.position)=="prev":
+		input.release_focus()
+		return
 	input.release_focus()
 	var id = button_at(e.position)
 	if section=="heroes" and road.page=="crowns" and road.trophy.shown!="":
@@ -933,6 +996,20 @@ func handle(e):
 
 
 func activate(id):
+	if id=="nav_origin" and modal=="":
+		return_origin(origin())
+		return
+	if pending_origin!="" and id in ["yes","keep_all"]:
+		var target=pending_origin
+		pending_origin=""
+		if modal=="discard":
+			finish_editor()
+			return_origin(target)
+		elif modal=="leave_closet":
+			if id=="keep_all": save_looks(false,true)
+			else: trials.clear()
+			if trials.is_empty() and section!=target: return_origin(target)
+		return
 	if id=="festival_home" and section=="settings" and festival_view.playing and modal=="":
 		go("home")
 		return

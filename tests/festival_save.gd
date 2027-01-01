@@ -171,6 +171,9 @@ func run():
 			r=m.profile.saga.run
 			var stamp=R.F.Enchant.offers(r,r.cards[0])[0]
 			change("train",0,stamp)
+			r=reopen()
+			check(R.Camp.here(r,"camp") and r.cards[0].mod==stamp and r.activity!="","same spent camp after load")
+			check(not m.journey.save_change(m,m.profile.saga.rev,"heal"),"cannot rest after engraving")
 			change("leave_stop")
 			r=reopen()
 			check(r.cards[0].mod==stamp and r.stop_closed and not R.Camp.here(r,"camp"),"enchant and departure persisted")
@@ -178,6 +181,12 @@ func run():
 	change("buy",0)
 	r=reopen_legacy()
 	check(r.market[0]==null and r.coins==4 and not m.journey.save_change(m,m.profile.saga.rev,"buy",0),"sold out")
+	check(R.Camp.here(r,"market"),"shop remains accessible after reload")
+	var bought=m.profile.saga.duplicate(true)
+	m.profile.blocked=true
+	check(not m.journey.save_change(m,bought.rev,"fight",r.choice) and m.profile.saga==bought,"failed start preserves visit")
+	m.profile.blocked=false
+	check(R.Camp.here(m.profile.saga.run,"market"),"failed start does not close shop")
 	change("leave_stop")
 	r=reopen()
 	check(r.stop_closed and not m.journey.save_change(m,m.profile.saga.rev,"buy",8),"no shopping after exit and reload")

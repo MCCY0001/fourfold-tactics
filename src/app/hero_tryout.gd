@@ -23,6 +23,61 @@ var suggestions=[]
 var comparison=""
 var holding=""
 var started=0
+var source={}
+
+
+func source_label():
+	if source.screen=="battle": return "夺冠结算"
+	if source.section=="heroes": return "冠军构筑"
+	if source.section=="decks": return "版本战绩"
+	return "历届战绩" if source.archive=="archive" else "本届战绩"
+
+
+func remember(m):
+	var h=m.hud
+	source={"screen":m.screen,"mode":m.strategy,"stage":m.stage,"section":h.section,
+		"road":h.road,"trying":h.trying,"archive":h.festival_view.page,
+		"review":h.from_review,"trial":m.tryout,"deck":m.deck,"layout":m.layout,
+		"hero_from":h.hero_from,"return_to":h.return_to,"outfit":h.outfit.duplicate(),
+		"looks":h.trials.duplicate(true),"rows":h.saved_rows.duplicate(true),"start":h.page_start}
+	h.road=h.road.get_script().new()
+	h.from_review=false
+	if source.screen=="battle" or source.review:
+		source.board=m.g
+		source.journey=m.journey
+		m.g=m.Game.new()
+		m.journey=m.journey.get_script().new()
+
+
+func return_to_source(m):
+	var h=m.hud
+	m.lobby()
+	m.strategy=source.mode
+	m.stage=source.stage
+	m.tryout=source.trial
+	m.deck=source.deck
+	m.layout=source.layout
+	if source.has("board"):
+		m.g=source.board
+		m.journey=source.journey
+		m.result_only=true
+	h.from_review=source.review
+	h.hero_from=source.hero_from
+	h.return_to=source.return_to
+	h.outfit=source.outfit
+	h.trials=source.looks
+	h.trying=source.trying
+	if source.screen=="battle":
+		m.screen="battle"
+	else:
+		h.go(source.section)
+		if source.section=="heroes": h.show_model()
+		h.festival_view.page=source.archive
+	h.saved_rows=source.rows
+	h.page_start=source.start
+	h.road=source.road
+	h.buttons.clear()
+
 
 func pin(h,slot):
 	var i=int(slot.substr(3))
@@ -74,6 +129,7 @@ static func launch(m,hero,deck,id,label):
 		trial.pending=temp.styles[0]
 	elif Path.style(Path.read(m.profile.saga,hero),id).is_empty(): return false
 	trial.core=trial.style(m).get("core",-1)
+	trial.remember(m)
 	if m.screen=="battle" and m.strategy!=C.DUEL: m.layout=m.normal_layout
 	m.hud.go("home")
 	m.tryout=trial

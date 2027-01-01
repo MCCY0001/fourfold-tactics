@@ -107,7 +107,7 @@ func show(h,v,r):
 	var reselect=r.activity=="prepare" and r.prepared<0
 	if night:
 		if reselect:v.button(h,"plan","重选备战牌",653,801,294,true)
-		else:v.button(h,"back","前进",653,801,294,true)
+		else:v.button(h,"back","返回地图",653,801,294,true)
 		return
 	var texts=["选一张牌，三选一烙印","查看宝物" if not r.curses else "净化一项代价","生命已满" if r.hp==r.cap else "生命  %d → %d"%[r.hp,r.hp+Camp.rest_amount(r)],"护甲 +5  ·  备战附魔"]
 	for j in ZONES.size():
@@ -127,7 +127,7 @@ func show(h,v,r):
 		figure(h,Camp.GUESTS[r.visitor],Rect2(936,341,195,195),-.75,"guest",night)
 		stage.hit(h,"visitor",Rect2(944,329,190,247))
 		stage.plate(h,Camp.VENDORS[r.visitor],Vector2(1041,552),175,true)
-	v.button(h,"back","离开营地",672,807,256)
+	v.button(h,"back","返回地图",672,807,256)
 	if r.stargaze:
 		stage.plate(h,"预见   "+"  →  ".join(r.stargaze.map(func(n):return Run.G.THEMES[n.realm]+" · "+h.H.ALL[n.rival].name)),Vector2(796,146),667)
 

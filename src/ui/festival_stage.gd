@@ -180,6 +180,8 @@ func header(h,v,r,modal):
 	progress_tab(h,r)
 	if showing_map and not peeking:
 		center(h,map_title,Vector2(1081,33),222,22,K.GOLD)
+	elif v.page!="" or peeking:
+		Icons.top_button(h,"cup:overview","本届战绩",Rect2(972,1,215,64))
 	var over=hit(h,"deck",Rect2(1221,1,160,64))
 	if over:glow(h,DECK_POS,52,K.TEAL)
 	for i in range(2,-1,-1):
@@ -529,7 +531,8 @@ func map(h,v,r):
 	var node={} if peeking else (r.matchup if pending or live else r.route[r.choice])
 	var contract=r.phase=="camp" and r.branch in ["event","contract"] and not r.event
 	map_area.position.x=247 if peeking else 0
-	map_area.size.y=608 if contract and not peeking else 732
+	var station = R.Camp.here(r,"camp") or R.Camp.here(r,"market")
+	map_area.size.y=608 if (contract or station) and not peeking else 732
 	backdrop(h,r.host if peeking else (r.visited.back() if waiting else node.realm))
 	var rows=road_rows(h,r)
 	var challenged=r.get("challenge",false) and not r.trial and not pending and not waiting
@@ -585,6 +588,9 @@ func map(h,v,r):
 		K.primary(h,Rect2(1150,758,380,56),"开启宝箱",h.buttons["cup:chest"].has_point(h.mouse),h.pressing("cup:chest"),22)
 		return
 	preview.show(h,r,node,challenged)
+	if station:
+		var camp = r.branch=="camp"
+		v.button(h,"fire" if camp else "store","返回营地" if camp else "返回商店",422,808,265)
 	if contract:v.button(h,"event_tab","查看契约",436,808,236)
 	var needs_plan=r.phase=="camp" and r.activity=="prepare" and r.prepared<0
 	if needs_plan:v.button(h,"plan","重新指定起手",1150,758,380,true)
@@ -755,7 +761,7 @@ func shop(h,v,r):
 			else:emblem(h,"salve" if item=="flask" else item,art_pos,size)
 		var name=F.edition(item) if item is int and not cart and i in [2,5] else name_of(item,r)
 		Icons.price_tag(h,pos+Vector2(0,128),name,R.price(r,start+i),hot,r.coins>=R.price(r,start+i),h.pressing("cup:stock:"+str(i)))
-	v.button(h,"back","离开商店",1277,798,265,true)
+	v.button(h,"back","返回地图",1277,798,265,true)
 	if r.branch=="market":v.button(h,"shelf","珍宝商会" if cart else "补给货架",958,798,262)
 	plate(h,"补给货架" if cart else "珍宝商会",Vector2(193,142),224)
 	if not cart and r.get("bargain",{}) and selected<0:

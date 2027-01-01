@@ -12,7 +12,10 @@ var age = END
 func current(m):
 	var h = m.hud
 	if m.story_view.panel == "opening": return "prologue/" + str(m.story_view.cursor)
-	if m.book: return "book"
+	if m.book:
+		if h.artwork>=0: return "book/art"
+		if h.library.reader.card>=0: return "book/tale"
+		return "book/%d/%s" % [h.library.page, "detail" if h.library.detail>=0 else "list"]
 	if h.mix_open: return "mixer"
 	if h.controls_open: return "controls"
 	if m.screen == "battle":

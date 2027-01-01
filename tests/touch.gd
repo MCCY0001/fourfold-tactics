@@ -79,7 +79,7 @@ func inspect_library(hud):
 		expect(hud.bold.get_string_size(sample, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x <= 785, "example fits: " + word)
 		expect(hud.rules.lines(library.meaning(word), 785, 28).size() <= 3, "definition fits: " + word)
 	hud.activate("book")
-	expect(game.book and hud.active_filter() == hud.gallery_filter, "open card gallery by default")
+	expect(game.book and library.page==library.HOME and hud.active_filter()==null, "open illustrated contents")
 	hud.gallery_filter.costs = [2, 3]
 	game.group = 2
 	game.entry = 79
@@ -135,6 +135,7 @@ func inspect_library(hud):
 	game.system_back()
 	expect(game.book and library.page == library.TERMS and library.search.text == "幻魂", "back to query")
 	library.search.reset()
+	game.system_back()
 	hud.buttons = {"tab_book_2": box}
 	tap(pos)
 	hud.buttons = {"tribe_机械": box}
@@ -157,18 +158,22 @@ func inspect_library(hud):
 	expect(library.detail == 50, "inspect unit")
 	game.system_back()
 	expect(game.book and library.tribe == "机械" and library.detail == -1, "back to units")
+	game.system_back()
 	hud.buttons = {"tab_book_3": box}
 	tap(pos)
 	expect(library.page == library.BASICS and hud.active_filter() == null, "no keyboard in guide")
 	hud.buttons = {"lesson_5": box}
 	tap(pos)
 	expect(library.lesson == 5, "select a lesson")
+	game.system_back()
 	hud.buttons = {"tab_book_0": box}
 	tap(pos)
 	expect(game.group == 2 and game.entry == 79 and hud.gallery_filter.costs == [2, 3], "preserve gallery")
 	game.group = 0
 	hud.gallery_filter.reset()
 	game.entry = 0
+	game.system_back()
+	expect(game.book and library.page==library.HOME,"return to contents")
 	game.system_back()
 	expect(not game.book and hud.section == "home", "return to home")
 
@@ -621,14 +626,16 @@ func run():
 	expect(hud.durability(hud.equipped(0)) == "3/4" and hud.D.insignia(0)[1] == "4", "remaining vs printed durability")
 	game.battle_settings = true
 	game.settings_action("book")
-	expect(hud.library.page == hud.library.CARDS, "battle shortcut goes to cards")
+	expect(hud.library.page == hud.library.HOME, "battle shortcut goes to contents")
 	hud.library.select("tab_book_1")
+	game.system_back()
+	expect(game.book and hud.library.page==hud.library.HOME,"back to book contents")
 	game.system_back()
 	expect(not game.book and game.battle_settings and not game.confirm, "back to battle settings")
 	game.system_back()
 	expect(not game.battle_settings, "resume after reading")
 	game.system_back()
-	expect(game.confirm, "confirm leaving")
+	expect(game.battle_settings and not game.confirm, "pause on idle back")
 	game.system_back()
 	expect(not game.confirm and game.screen == "battle", "resume")
 	hud.buttons = {"next": Rect2(1270, 765, 304, 106)}

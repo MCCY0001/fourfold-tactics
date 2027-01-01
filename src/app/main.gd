@@ -45,6 +45,7 @@ var wait = 0.0
 var deck = 4
 var opponent = -1
 var confirm = false
+var confirm_from_pause = false
 var ending_puzzle = false
 var battle_options_open = false
 var battle_settings = false:
@@ -169,7 +170,30 @@ func fullscreen():
 	save_options()
 
 
+# A championship result can outlive the 3D board when a trial is played
+# from it. Returning shows the saved result without replaying a battle.
+var result_only = false
+
+
+func result_back():
+	if g.winner<0 or wait>0 or screen!="battle": return
+	if animals and tick-impact.final_at < impact.FALL+impact.FREEZE+impact.RESULT_DELAY+.55: return
+	if tryout!=null and tryout.detail>=0:
+		tryout.detail=-1
+	elif journey.review>=0:
+		journey.review=-1
+	elif journey.save_failed or not journey.settled:
+		return
+	elif tryout!=null:
+		tryout.return_to_source(self)
+	else:
+		journey.select_again(self)
+	hud.buttons.clear()
+
+
 func lobby():
+	result_only = false
+	hud.from_review = false
 	tryout = null
 	story_view.return_to_goal = false
 	guide.reset()
@@ -183,6 +207,7 @@ func lobby():
 	sound.music("hall")
 	world.hide()
 	confirm = false
+	confirm_from_pause = false
 	battle_settings = false
 	clear_focus()
 	hud.go("home")
@@ -689,6 +714,7 @@ func start(number = 0, theme_id = -1, opening = false, starter = -1, course = nu
 		hud.tip("牌组含其他职业的牌，请更换英雄或编辑牌组")
 		return
 	mark_key = []
+	result_only = false
 	hud.release_studio()
 	guide.reset(strategy == Campaign.TUTORIAL,course)
 	ending_puzzle = false
@@ -1463,6 +1489,10 @@ func advance_game(delta):
 		var can_show = field != null and DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD)
 		track_mobile_keyboard(field, can_show and DisplayServer.virtual_keyboard_get_height() > 0)
 	hud.rules.elapsed += delta
+	if result_only and screen=="battle":
+		tick += delta
+		hud.queue_redraw()
+		return
 	if story_view.panel != "":
 		if story_view.panel != "goal":
 			tick += delta
@@ -1477,7 +1507,7 @@ func advance_game(delta):
 			hud.queue_redraw()
 			return
 	tick += delta
-	if screen=="menu" and hud.festival_view.stage.pending_stop!="":
+	if screen=="menu" and not book and hud.festival_view.stage.pending_stop!="":
 		hud.festival_view.stage.advance_stop(hud)
 	poster.advance(delta, screen == "menu" and hud.section == "home" and not book and animals)
 	var wait_delta = delta
@@ -1601,6 +1631,9 @@ func cancel():
 		hud.buttons.clear()
 	elif confirm:
 		confirm = false
+		if confirm_from_pause:
+			battle_settings = true
+			confirm_from_pause = false
 		ending_puzzle = false
 		hud.buttons.clear()
 	elif guide.notes_open:
@@ -1613,6 +1646,8 @@ func cancel():
 		else:
 			battle_settings = false
 		hud.buttons.clear()
+	elif screen=="battle" and g.winner>=0:
+		result_back()
 	elif not queued_step.is_empty():
 		return
 	elif anchor >= 0:
@@ -1627,18 +1662,16 @@ func cancel():
 			if journey.record(self,["skip"]): g.steps.clear()
 	elif focused >= 0:
 		clear_focus()
-	elif screen == "battle" and g.winner >= 0:
-		if wait <= 0:
-			lobby()
 	elif screen == "battle":
-		confirm = true
+		battle_settings = true
+		battle_options_open = false
 		hud.buttons.clear()
 
 
 func system_back():
 	if intro.covered(self) or page_fade.covered():return
 	if screen == "battle" and guide.course != null and guide.course.current().is_empty():
-		if guide.course.cleared_at >= 0.: journey.select_again(self)
+		if guide.course.cleared_at >= 0. and hud.buttons.has("learn_list"): journey.select_again(self)
 		return
 	if story_view.panel != "":
 		if story_view.panel != "duel":story_view.close(self)
@@ -1658,6 +1691,12 @@ func system_back():
 	hud.dismiss_preview()
 	if inspecting:
 		return
+	if screen=="battle" and not (book or confirm or battle_settings) and g.winner<0:
+		var escape = InputEventKey.new()
+		escape.pressed=true
+		escape.keycode=KEY_ESCAPE
+		if hud.belt.handle(hud,escape):return
+	if book: hud.library.atlas.dragging = false
 	if book and hud.artwork >= 0:
 		hud.artwork = -1
 		return
@@ -1676,9 +1715,6 @@ func system_back():
 			finish()
 		else:
 			hud.back()
-	elif g.winner >= 0:
-		if wait <= 0:
-			lobby()
 	else:
 		cancel()
 
@@ -1763,6 +1799,7 @@ func touch_input(event):
 	if pointer == null:
 		return
 	if pointer is InputEventMouseButton and pointer.canceled:
+		hud.library.atlas.dragging = false
 		hud.setup_drag.clear()
 		restore_drag(previous)
 		if pressed >= 0 or dragging:
@@ -1772,6 +1809,24 @@ func touch_input(event):
 		if pointer is InputEventMouseButton and not pointer.pressed:
 			finish_unit_drag(previous,pointer.position)
 		return
+	var atlas = hud.library.atlas
+	if subject.has("grid"):
+		var moved = pointer.position.distance_to(touch.origin)>touch.SLOP
+		if pointer is InputEventMouseMotion and (moved or atlas.dragging):
+			atlas.dragging = true
+			atlas.scroll(hud,-pointer.relative.y)
+		elif pointer is InputEventMouseButton:
+			if not (moved or atlas.dragging or held_long) and hud.button_at(pointer.position)==subject.grid:
+				hud.book_click(pointer.position)
+			atlas.dragging = false
+		return
+	if book and hud.artwork<0 and hud.library.grid() and atlas.panel=="" and atlas.VIEW.has_point(pointer.position):
+		if pointer is InputEventMouseButton and pointer.pressed:
+			var field = hud.active_filter()
+			if field: field.release_focus()
+			atlas.dragging = false
+			touch.subject = {"grid":hud.button_at(pointer.position)}
+			return
 	if subject.has("page"):
 		if pointer is InputEventMouseButton and not pointer.pressed and book and hud.library.page == hud.library.WORLD:
 			var step = touch.page_step(pointer.position)
@@ -1870,7 +1925,20 @@ func touch_input(event):
 	get_viewport().push_input(pointer, true)
 
 
+func settings_origin():
+	hud.mix_open=false
+	hud.controls_open=false
+	hud.buttons.clear()
+	if screen=="battle":
+		battle_options_open=false
+	else:
+		hud.back()
+
+
 func mix_action(action):
+	if action=="settings_origin":
+		settings_origin()
+		return
 	if action == "mix_back":
 		cancel()
 		return
@@ -1947,6 +2015,7 @@ func settings_action(action):
 			book = true
 			hud.library.open_volume(4,Game.THEMES[scenery])
 		"menu":
+			confirm_from_pause = true
 			battle_settings = false
 			confirm = true
 		"sound":
@@ -1978,10 +2047,10 @@ func _input(e):
 	if (screen=="battle" and intro.active) or intro.covered(self) or page_fade.covered():
 		get_viewport().set_input_as_handled()
 		return
-	if screen=="menu" and hud.festival_view.shadow.handle(hud.festival_view,hud,e):
+	if screen=="menu" and not book and hud.festival_view.shadow.handle(hud.festival_view,hud,e):
 		get_viewport().set_input_as_handled()
 		return
-	if screen=="menu" and hud.festival_view.stage.hearth.handle(hud.festival_view,hud,e):
+	if screen=="menu" and not book and hud.festival_view.stage.hearth.handle(hud.festival_view,hud,e):
 		get_viewport().set_input_as_handled()
 		return
 	hud.pointer.input(e,profile.reduced_motion)
@@ -1996,7 +2065,7 @@ func _input(e):
 		return
 	if closing or (screen == "battle" and g.winner >= 0 and wait > 0):
 		return
-	if screen=="battle" and hud.belt.handle(hud,e):
+	if screen=="battle" and not (book or battle_settings or confirm) and hud.belt.handle(hud,e):
 		get_viewport().set_input_as_handled()
 		return
 	if story_view.panel != "":
@@ -2058,7 +2127,9 @@ func _input(e):
 		if e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_ESCAPE:
 			cancel()
 		elif e is InputEventMouseButton and e.pressed:
-			if e.button_index == MOUSE_BUTTON_RIGHT or (e.button_index == MOUSE_BUTTON_LEFT and hud.button_at(e.position) == "control_back"):
+			if e.button_index==MOUSE_BUTTON_LEFT and hud.button_at(e.position)=="settings_origin":
+				settings_origin()
+			elif e.button_index == MOUSE_BUTTON_RIGHT or (e.button_index == MOUSE_BUTTON_LEFT and hud.button_at(e.position) == "control_back"):
 				cancel()
 		return
 	if book and hud.artwork >= 0:
@@ -2089,7 +2160,11 @@ func _input(e):
 					hand_off_mobile_keyboard(hud.input)
 				elif hud.input.get_rect().has_point(e.position):
 					hand_off_mobile_keyboard(bar)
+			if bar.has_focus() and hud.button_at(e.position) in ["prev","back"]:
+				bar.dismiss()
+				return
 			if bar.get_rect().has_point(e.position):
+				if book: hud.library.atlas.dismiss()
 				bar.menu = ""
 				return
 			bar.release_focus()
@@ -2103,7 +2178,12 @@ func _input(e):
 		hud.handle(e)
 		return
 	if book:
-		if e is InputEventKey and e.pressed and (e.keycode == KEY_ESCAPE or (screen == "menu" and e.keycode == KEY_C)):
+		if e is InputEventMouseButton and e.pressed and hud.library.grid() and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+			hud.library.atlas.scroll(hud,147 if e.button_index==MOUSE_BUTTON_WHEEL_DOWN else -147)
+		elif e is InputEventKey and e.pressed and hud.library.grid() and e.keycode in [KEY_DOWN,KEY_UP,KEY_PAGEDOWN,KEY_PAGEUP]:
+			var step = 622 if e.keycode in [KEY_PAGEDOWN,KEY_PAGEUP] else 147
+			hud.library.atlas.scroll(hud,step if e.keycode in [KEY_DOWN,KEY_PAGEDOWN] else -step)
+		elif e is InputEventKey and e.pressed and not e.echo and (e.keycode == KEY_ESCAPE or (screen == "menu" and e.keycode == KEY_C)):
 			hud.book_back()
 		elif e is InputEventMouseButton and e.pressed and hud.library.page == hud.library.WORLD and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 			hud.library.reader.turn(hud,1 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
@@ -2213,7 +2293,7 @@ func _input(e):
 			hud.pin_preview(subject)
 		elif not hud.pinned.is_empty():
 			hud.dismiss_preview()
-		elif focused >= 0 or chosen >= 0 or casting != "" or not g.steps.is_empty() or confirm or battle_settings or hud.controls_open:
+		elif g.winner>=0 or focused >= 0 or chosen >= 0 or casting != "" or not g.steps.is_empty() or confirm or battle_settings or hud.controls_open:
 			cancel()
 		return
 	if e.button_index != MOUSE_BUTTON_LEFT:
@@ -2251,7 +2331,7 @@ func _input(e):
 			cancel()
 			command("end")
 		elif action=="retreat" and journey.modern(self) and profile.saga.run.trial:
-			if journey.save_change(self,profile.saga.rev,"retreat"): journey.select_again(self)
+			if journey.save_change(self,profile.saga.rev,"retreat"): journey.select_again(self,true)
 		elif not ending_puzzle and action == "leave":
 			lobby()
 		elif action == "stay":
@@ -2304,7 +2384,7 @@ func _input(e):
 		"menu":
 			if g.winner < 0:
 				confirm = true
-			else:
+			elif journey.settled and not journey.save_failed:
 				lobby()
 			return
 		"exit":
@@ -2322,10 +2402,8 @@ func _input(e):
 		"review_atlas","review_deck":
 			if g.winner>=0 and journey.settled: hud.road.after_battle(hud,action=="review_atlas")
 			return
-		"story_select":
-			if g.winner >= 0:
-				journey.settle(self)
-				journey.select_again(self)
+		"story_select","result_back":
+			result_back()
 			return
 		"start":
 			journey.proceed(self)

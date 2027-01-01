@@ -183,7 +183,6 @@ func run():
 		print("FINISHED ",m.g.winner," ",r.phase," ",m.g.players[0].round," ",m.ai_failures," ",r.hp)
 		await press("start")
 		if r.phase=="reward":
-			await press("cup:resume")
 			await press("cup:chest")
 			await receive(0)
 			if m.profile.saga.run.phase=="boon":await receive(0)

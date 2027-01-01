@@ -289,7 +289,10 @@ func _ready():
 	for bar in [gallery_filter, deck_filter]:
 		add_child(bar)
 		bar.setup(bold)
-	gallery_filter.position.y = 173
+	gallery_filter.position = Vector2(55,115)
+	gallery_filter.size = Vector2(405,74)
+	gallery_filter.placeholder_text = "牌名、类别或效果"
+	gallery_filter.add_theme_font_size_override("font_size",25)
 	library.setup(self)
 	gallery_filter.changed.connect(reset_gallery)
 	deck_filter.changed.connect(func(): editor_start = 0)
@@ -297,7 +300,7 @@ func _ready():
 
 func reset_gallery():
 	rules.ready([], m.tick)
-	gallery_start = 0
+	library.atlas.scrolls[library.CARDS] = 0.
 	m.entry = -1
 
 
@@ -305,7 +308,7 @@ func active_filter():
 	if m.story_view.panel != "":
 		return null
 	if m.book:
-		if artwork >= 0 or library.reader.card >= 0:
+		if artwork >= 0 or library.reader.card >= 0 or library.detail >= 0:
 			return null
 		if library.page == library.TERMS:
 			return library.search
@@ -621,6 +624,10 @@ func paint_interface():
 			return
 		if m.opening_hand.active:
 			m.opening_hand.draw(self)
+			return
+		if m.result_only:
+			playmat()
+			result_panel()
 			return
 		battle()
 		if m.guide.course != null and m.guide.course.current().is_empty():
@@ -1602,10 +1609,11 @@ func battle_options():
 		m.guide.draw_notes(self)
 		return
 	if not m.battle_options_open:
-		ThemeKit.shade(self,Rect2(590,298,420,304))
-		ThemeKit.button(self,"resume",Rect2(622,328,356,76),"继续战斗",ThemeKit.Role.PRIMARY,false,true,27)
-		ThemeKit.button(self,"battle_options",Rect2(622,420,356,68),"设置",ThemeKit.Role.NORMAL,false,true,23)
-		ThemeKit.button(self,"menu",Rect2(622,504,356,68),"返回主菜单",ThemeKit.Role.EXIT,false,true,23)
+		ThemeKit.shade(self,Rect2(590,249,420,402))
+		ThemeKit.button(self,"resume",Rect2(622,279,356,76),"继续战斗",ThemeKit.Role.PRIMARY,false,true,27)
+		ThemeKit.button(self,"book",Rect2(622,373,356,68),"游戏百科",ThemeKit.Role.NORMAL,false,true,23)
+		ThemeKit.button(self,"battle_options",Rect2(622,459,356,68),"设置",ThemeKit.Role.NORMAL,false,true,23)
+		ThemeKit.button(self,"menu",Rect2(622,545,356,68),"返回主菜单",ThemeKit.Role.EXIT,false,true,23)
 		return
 	ThemeKit.shade(self,Rect2(450,176,700,548))
 	var tabs = ["战斗","声音","帮助"]
@@ -1665,6 +1673,11 @@ const MIX_GROUPS = ["Master","Music","Combat","Ambience","UI","Voice"]
 const MIX_LABELS = ["总音量","音乐与结算","战斗音效","环境声","界面音效","角色语音"]
 
 
+func settings_shortcut():
+	var label = "返回暂停" if m.screen=="battle" else ("返回大典" if m.hud.festival_view.playing else "主菜单")
+	ThemeKit.button(self,"settings_origin",Rect2(1325,19,237,61),label,ThemeKit.Role.LINK,false,true,23)
+
+
 func mixer_panel():
 	buttons.clear()
 	draw_rect(Rect2(0,0,1600,900),Color("041020e4"))
@@ -1695,6 +1708,7 @@ func mixer_panel():
 	ThemeKit.button(self,"mix_mute",Rect2(363,720,248,68),"开启声音" if m.quiet else "全部静音",ThemeKit.Role.NORMAL,m.quiet)
 	ThemeKit.button(self,"mix_defaults",Rect2(636,720,250,68),"恢复默认")
 	ThemeKit.button(self,"mix_back",Rect2(914,720,321,68),"完成",ThemeKit.Role.PRIMARY,false,true,25)
+	settings_shortcut()
 	if m.profile.last_issue!="":
 		mid(m.profile.last_issue,300,813,1000,17,RED)
 
@@ -1718,7 +1732,7 @@ func prompt():
 	ThemeKit.label(self,"结束本次解题？" if puzzle else "返回主菜单？",490,377,620,32,GOLD,true,true)
 	ThemeKit.label(self,reason,481,437,638,22,CREAM,true)
 	ThemeKit.button(self,"give_up" if puzzle else "leave",Rect2(512,489,271,70),"结束解题" if puzzle else "返回主菜单",ThemeKit.Role.DANGER_ACTION if puzzle else ThemeKit.Role.EXIT)
-	ThemeKit.button(self,"stay",Rect2(817,489,271,70),"继续解题" if puzzle else "继续战斗",ThemeKit.Role.PRIMARY)
+	ThemeKit.button(self,"stay",Rect2(817,489,271,70),"继续解题" if puzzle else ("返回暂停" if m.confirm_from_pause else "继续战斗"),ThemeKit.Role.PRIMARY)
 
 
 var controls_open = false
@@ -1740,14 +1754,14 @@ func control_reference():
 		["双指开合", "放大或缩小方境"], ["双指拖动", "平移方境"],
 		["拖动模型", "在殿堂旋转英雄"], ["双指开合", "在殿堂缩放模型"],
 		["双点模型", "恢复殿堂视角"], ["系统返回", "取消选择或返回上页"],
-		["长按卡面", "查阅卡牌效果和关键词"], ["左右滑动", "在《八方盟约》中翻页"]
+		["上下滑动", "滚动图鉴，长按预览卡牌"], ["左右滑动", "在《八方盟约》中翻页"]
 	] if m.handheld else [
 		["点击或拖动", "选牌后点目标或拖放出牌"], ["悬停 / 右键", "查看牌面 / 固定棋子详情"],
 		["1 – 8", "选择对应手牌"], ["Q", "选择英雄技能"],
 		["E", "切换超载、血契或击退"], ["R", "回到残影"],
-		["C", "战斗中结束行动，菜单中开关百科"], ["Esc / 右键空地", "取消选择或返回"],
+		["C", "战斗中结束行动，菜单中开关百科"], ["Esc", "取消选择、暂停或逐层返回"],
 		["G", "切换格线强度"], ["L", "查看最新战斗记录"],
-		["滚轮", "缩放方境"], ["拖动中键", "平移方境"],
+		["滚轮", "缩放方境或滚动图鉴"], ["拖动中键", "平移方境"],
 		["双击中键", "恢复方境视角"], ["战斗中按住 Tab", "移动鼠标环视方境"],
 		["Tab / 回车", "在菜单和弹窗中切换焦点 / 确认"], ["F11", "切换全屏"]
 	]
@@ -1759,6 +1773,7 @@ func control_reference():
 		mid(bindings[j][0], x, y + 7, 160, 20, GOLD)
 		ThemeKit.label(self,bindings[j][1],x+179,y+7,356,21,CREAM)
 	ThemeKit.button(self,"control_back",Rect2(652,704,296,68),"返回设置",ThemeKit.Role.PRIMARY)
+	settings_shortcut()
 
 
 const TALE_SHEETS = [
@@ -1792,7 +1807,6 @@ const FilterBar = preload("res://src/ui/card_filter.gd")
 var artwork = -1
 var gallery_filter = FilterBar.new()
 var deck_filter = FilterBar.new()
-var gallery_start = 0
 var editor_start = 0
 var gradient
 var gleam
@@ -2083,101 +2097,49 @@ func short_stats(k):
 	return "攻%d 血%d 距%d" % [d.atk, d.hp, d.r] if d.atk > 0 else "生命 " + str(d.hp)
 
 
-func book_back():
+func book_back(shortcut = false):
 	buttons.clear()
 	rules.ready([],m.tick)
-	var close = library.back()
-	if close:
-		m.book = false
-		if m.story_view.return_to_goal:
-			m.story_view.return_to_goal = false
-			m.battle_settings = false
-			m.story_view.objective(m)
+	if shortcut:
+		library.close()
+		if m.battle_settings: m.battle_options_open = false
+	elif not library.back():
+		return
+	m.book = false
+	if m.story_view.return_to_goal:
+		m.story_view.return_to_goal = false
+		m.battle_settings = false
+		m.story_view.objective(m)
 
 
 func book_click(pos):
 	var id = button_at(pos)
 	var reader = library.reader
-	if library.page == library.CARDS and reader.card < 0 and gallery_filter.handle(id):
-		if id!="":
-			m.sound.fx("tap")
-		buttons.clear()
-		return
-	if id == "back":
-		book_back()
+	if library.page == library.CARDS and library.grid() and library.atlas.pick(self,id):
+		pass
+	elif id in ["back","book_origin"]:
+		book_back(id=="book_origin")
 	elif id == "card_tale":
-		reader.card = m.entry
-		buttons.clear()
+		reader.card = library.detail
 	elif id == "show_painting":
 		artwork = reader.card
 	elif id == "related_volume":
+		library.tale_page = library.page
 		reader.related(self)
 		library.page = library.WORLD
-		buttons.clear()
 	elif library.page == library.WORLD and reader.select(self,id):
-		buttons.clear()
+		pass
 	elif library.select(id):
 		rules.ready([], m.tick)
-	elif library.page != library.CARDS:
-		return
-	elif id == "artwork":
-		artwork = m.entry
+	elif id in ["artwork","show_card_art"]:
+		artwork = library.detail
 	elif id.begins_with("item"):
 		m.entry = int(id.substr(4))
-	elif id == "pgprev":
-		gallery_start = maxi(0, gallery_start - 18)
-	elif id == "pgnext":
-		gallery_start += 18
-	elif id == "resetbook":
-		m.group = 0
-		gallery_filter.reset()
-	elif id.begins_with("tab"):
-		m.group = int(id.substr(3))
-		reset_gallery()
+		library.detail = m.entry
 	else:
 		return
+	buttons.clear()
 	m.sound.fx("tap")
-
-
-func gallery():
-	for j in D.CATEGORIES.size():
-		ThemeKit.tabs(self,"tab"+str(j),Rect2(49+j*166,105,155,55),D.CATEGORIES[j],j==m.group,21)
-	ThemeKit.button(self,"resetbook",Rect2(922,105,158,55),"清除筛选",ThemeKit.Role.LINK,false,true,20)
-	gallery_filter.bar(self)
-	var cards = gallery_filter.cards(m.group)
-	if gallery_start >= cards.size():
-		gallery_start = 0
-	var view = cards.slice(gallery_start,gallery_start+18)
-	if view.is_empty():
-		rules.ready([],m.tick)
-		gallery_filter.empty_state(self,Rect2(48,241,1502,546))
-		return
-	if m.entry not in view:
-		m.entry = view[0]
-	var active = m.entry
-	for j in view.size():
-		var k = view[j]
-		var r = Rect2(57+j%6*176,247+int(j/6)*190,145,175)
-		buttons["item"+str(k)] = r
-		var over = gallery_filter.menu == "" and r.has_point(mouse) and inspecting_slot()
-		if over:
-			active = k
-		full_card(k,r,over,1.,true)
-		if k == m.entry:
-			ThemeKit.edge(self,r.grow(4),ThemeKit.TEAL,22.,3.)
-	ThemeKit.pager(self,Rect2(425,827,258,54),int(gallery_start/18),ceili(cards.size()/18.),"pgprev","pgnext")
-	var face = Rect2(1175,143,309,418)
-	ThemeKit.panel(self,face.grow_individual(30,38,30,309),ThemeKit.LINE)
-	buttons["artwork"] = face
-	full_card(active,buttons.artwork,false,1.,true)
-	var kind = D.unit_type(active)
-	if kind.is_empty():
-		kind = D.CATEGORIES[D.category(active)]
-	ThemeKit.label(self,kind,face.position.x,599,face.size.x,20,ThemeKit.ARMOR,true,true)
-	var text = D.card_caption(active)
-	var body = rules.caption_rect(text,face,60.,145.,20)
-	rules.draw(self,text,body,20,gallery_filter.menu == "",true)
-	ThemeKit.button(self,"card_tale",Rect2(face.position.x,785,face.size.x,60),"牌中往事",ThemeKit.Role.NORMAL,false,true,20)
 
 
 func weather(t, biome):

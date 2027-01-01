@@ -4,11 +4,11 @@ const D = preload("res://data/cards.gd")
 const Kit = preload("res://src/ui/command_theme.gd")
 const Metal = preload("res://src/ui/ornaments.gd")
 const F = preload("res://data/festival.gd")
-enum { CARDS, TERMS, UNITS, BASICS, WORLD, TREASURES }
+enum { CARDS, TERMS, UNITS, BASICS, WORLD, TREASURES, HOME }
 var reader = preload("res://src/ui/chronicle_reader.gd").new()
 var from_battle = false
 const TABS = ["卡牌图鉴", "关键词词典", "单位类别", "新手入门", "八方盟约", "宝物图鉴"]
-const TREASURE_PAGE = 18
+var atlas = preload("res://src/ui/book_atlas.gd").new()
 var treasure_groups = []
 var treasure_filter = 0
 var treasure_index = 0
@@ -109,11 +109,11 @@ const LESSONS = [
 	"牌库空了还要抽牌，英雄就会受到疲劳伤害。第一次失去 1 点生命，以后每次增加 1 点。",
 	"连续三次从空牌库抽牌，分别失去 1、2、3 点生命，共失去 6 点。"],
 	["查牌与操作", 71, "先看清效果，再选目标", "电脑上把鼠标移到牌上，手机上长按卡牌，就能查看详情。稍等片刻，旁边会显示关键词解释。",
-	"对战中从设置进入卡牌图鉴，打开关键词词典查规则。返回后仍在对战设置，继续战斗即可回到方境。",
+	"暂停战斗，打开游戏百科。点开卡牌，再点金色关键词查规则。点「返回暂停」后，选择「继续战斗」回到棋盘。",
 	"使用回影步时，先选友军，再选落点。要回去时，点「返回残影」。"],
 	["职业徽记", 50, "怎样分辨职业牌和通用牌？"]
 ]
-var page = CARDS
+var page = HOME
 var lesson = 0
 var group = "基础能力"
 var term = "永久"
@@ -127,7 +127,9 @@ var search = preload("res://src/ui/card_filter.gd").new()
 var matches = []
 var related = {}
 var word_groups = {}
-var from_index = {}
+var history = []
+var direct_volume = false
+var tale_page = CARDS
 
 
 func setup(h):
@@ -199,57 +201,67 @@ func visible_examples():
 	return examples().slice(offset, offset + PAGE_SIZE)
 
 
-# Return true only when the caller should close the entire overlay.
+# Only navigation pushes a snapshot. Filtering, scrolling and changing the
+# selected word in the same index never add extra steps to the way back.
+func remember():
+	history.append({"page":page,"detail":detail,"query":search.text,"group":group,
+		"term":term,"offset":offset,"tribe":tribe,"unit_start":unit_start,"linked":from_search})
+
+
+func close():
+	page = HOME
+	history.clear()
+	detail = -1
+	from_battle = false
+	from_search = false
+	direct_volume = false
+	reader.return_card = -1
+	reader.card = -1
+	atlas.dismiss()
+
+
 func back():
+	if atlas.dismiss():
+		return false
 	if reader.return_card >= 0:
 		reader.card = reader.return_card
 		reader.return_card = -1
-		page = CARDS
-		return false
-	if reader.card >= 0:
+		page = tale_page
+	elif reader.card >= 0 and not from_battle:
 		reader.card = -1
-		if from_battle:
-			from_battle = false
-			return true
-		return false
-	if detail >= 0:
+	elif detail >= 0:
 		detail = -1
-		return false
-	if from_search:
-		page = TERMS
-		from_search = false
-		return false
-	if not from_index.is_empty():
-		search.text = from_index.query
+	elif not history.is_empty():
+		var state = history.pop_back()
+		search.text = state.query
 		search.search(search.text)
-		group = from_index.group
-		term = from_index.term
-		offset = from_index.offset
-		page = from_index.page
-		from_index.clear()
-		return false
-	page = CARDS
-	return true
+		group = state.group
+		term = state.term
+		offset = state.offset
+		tribe = state.tribe
+		unit_start = state.unit_start
+		page = state.page
+		detail = state.detail
+		from_search = state.linked
+	elif page == HOME or direct_volume or from_battle:
+		close()
+		return true
+	else:
+		close()
+	return false
 
 
 func open_tale(k):
+	close()
 	from_battle = true
-	from_index.clear()
 	page = CARDS
-	detail = -1
-	from_search = false
-	reader.return_card = -1
 	reader.card = k
 
 
 func open_volume(index,topic=""):
-	from_battle = false
-	from_index.clear()
+	close()
+	direct_volume = true
 	page = WORLD
-	detail = -1
-	from_search = false
-	reader.card = -1
-	reader.return_card = -1
 	reader.go(index,topic)
 
 
@@ -258,30 +270,22 @@ func select(id):
 		if id.begins_with("treasure_group_"):
 			treasure_filter = int(id.trim_prefix("treasure_group_"))
 			treasure_index = 0
+			atlas.scrolls[TREASURES] = 0.
 			return true
 		if id.begins_with("treasure_pick_"):
 			treasure_index = int(id.trim_prefix("treasure_pick_"))
-			return true
-		if id in ["pgprev","pgnext"]:
-			var start = treasure_index / TREASURE_PAGE * TREASURE_PAGE
-			var target = start + (TREASURE_PAGE if id=="pgnext" else -TREASURE_PAGE)
-			if target in range(treasure_groups[treasure_filter].size()):treasure_index = target
+			detail = treasure_index
 			return true
 	if id.begins_with("lookup_") and id.trim_prefix("lookup_").get_slice("#",0) in word_groups:
-		from_index = {"query":search.text,"group":group,"term":term,"offset":offset,"page":page}
+		remember()
 		search.reset()
 		term = id.trim_prefix("lookup_").get_slice("#",0)
 		group = word_groups[term]
 		from_search = false
 		page = TERMS
 	elif id.begins_with("tab_book_"):
-		from_index.clear()
-		from_battle = false
-		reader.return_card = -1
-		reader.card = -1
+		close()
 		page = int(id.trim_prefix("tab_book_"))
-		from_search = false
-		detail = -1
 	elif id.begins_with("section_"):
 		group = id.trim_prefix("section_")
 		term = matches.filter(func(w): return word_groups[w] == group).front()
@@ -301,6 +305,7 @@ func select(id):
 	elif id == "prev_units" and unit_start >= UNITS_PER_PAGE:
 		unit_start -= UNITS_PER_PAGE
 	elif id == "lookup_unit":
+		remember()
 		unit_start = 0
 		tribe = unit_lookup()
 		from_search = true
@@ -323,90 +328,89 @@ func select(id):
 	return true
 
 
+func grid():
+	return page in [CARDS,TREASURES] and detail < 0 and reader.card < 0 and reader.return_card < 0
+
+
+func destination(h):
+	if h.m.story_view.return_to_goal: return "战斗目标"
+	if h.m.screen == "battle":
+		if h.m.battle_options_open: return "设置"
+		return "暂停" if h.m.battle_settings else "战斗"
+	if h.section=="setup" and h.festival_view.playing: return "大典"
+	if h.road.page=="versions": return "版本战绩"
+	if h.section=="heroes" and h.road.full(): return h.road.PAGES[h.road.page]
+	return {"heroes":"英雄殿堂","setup":"出战准备","settings":"设置","decks":"我的牌组"}.get(h.section,"主菜单")
+
+
+func header(h, title):
+	var source = destination(h)
+	var label = "百科首页"
+	if reader.return_card >= 0: label = "牌中往事"
+	elif reader.card >= 0: label = source if from_battle else "卡牌详情"
+	elif page == HOME or direct_volume: label = source
+	elif detail >= 0: label = TABS[page]
+	elif not history.is_empty():
+		var last = history.back()
+		label = "搜索结果" if from_search else ("宝物详情" if last.page==TREASURES else "卡牌详情")
+	Kit.button(h,"back",Rect2(48,30,238,65),"‹  "+label,Kit.Role.LINK,false,true,25)
+	var quick = "暂停" if h.m.battle_options_open else source
+	if label != quick:
+		Kit.button(h,"book_origin",Rect2(1298,30,254,65),"返回"+quick if quick!="主菜单" else quick,Kit.Role.LINK,false,true,23)
+	Kit.label(h,title,353,80,894,46,h.GOLD,true,true)
+	for sign0 in [-1,1]:
+		var x = 800+sign0*(title.length()*23+40)
+		h.wash(Rect2(x if sign0>0 else x-135,62,135,2),h.GOLD if sign0>0 else Color.TRANSPARENT,Color.TRANSPARENT if sign0>0 else h.GOLD)
+		h.jewel(Vector2(x,63),7,h.GOLD)
+
+
 func draw(h):
 	if reader.card>=0:
 		reader.draw_card(h)
+		header(h,"牌中往事")
 		return
 	h.playmat()
 	h.draw_rect(Rect2(16,16,1568,868),Color("08172994"))
-	Kit.label(h,"游戏百科",52,75,219,36,h.GOLD,false,true)
-	for i in TABS.size():
-		Kit.tabs(h,"tab_book_"+str(i),Rect2(258+182*i,31,170,60),TABS[i],page==i,23)
-	var label = "返回往事" if reader.return_card>=0 else "返回"
-	if detail >= 0:
-		label = "返回类别" if page == UNITS else "返回词条"
-	elif from_search:
-		label = "返回搜索"
-	elif not from_index.is_empty():
-		label = "返回宝物" if from_index.page==TREASURES else "返回卡牌"
-	Kit.button(h,"back",Rect2(1363,31,187,60),"‹  "+label,Kit.Role.LINK,false,true,21)
-	match page:
-		CARDS:
-			h.gallery()
-			h.gallery_filter.overlay(h)
-		TERMS:
-			dictionary(h)
-		UNITS:
-			units(h)
-		BASICS:
-			guide(h)
-		WORLD:
-			reader.draw(h)
-		TREASURES:
-			treasures(h)
+	var title = "游戏百科" if page == HOME else TABS[page]
+	if detail >= 0 and reader.return_card<0:
+		if page == TREASURES:
+			title = "宝物详情"
+			atlas.treasure_detail(h,treasure_groups[treasure_filter][detail])
+		else:
+			title = "卡牌详情"
+			card_detail(h)
+	elif grid():
+		atlas.draw(h,self)
+	elif page == HOME: atlas.home(h,self)
+	elif page == TERMS: dictionary(h)
+	elif page == UNITS: units(h)
+	elif page == BASICS: guide(h)
+	elif page == WORLD: reader.draw(h)
+	header(h,title)
+	if page == CARDS and grid():
+		atlas.overlay(h,self)
 
 
-func treasures(h):
-	var stage = h.festival_view.stage
-	var items = treasure_groups[treasure_filter]
-	var selected = items[treasure_index]
-	var grade = stage.rank(selected)
-	var tint = Color(D.TINT[grade])
-	Kit.panel(h,Rect2(43,119,467,740))
-	Kit.panel(h,Rect2(535,119,1020,740))
-	stage.center(h,F.SIGNS[selected][0],Vector2(276,189),410,33,Kit.GOLD)
-	var kind = "契约" if selected in F.CONTRACT else stage.category(selected)
-	stage.center(h,stage.RARITY[grade]+"   ·   "+kind,Vector2(276,244),410,23,tint)
-	stage.showcase(h,selected,Vector2(276,428),253,true)
-	Metal.trim_line(h,599,90,374,Kit.BRASS)
-
-	var labels = ["全部","通用","契约"]
-	for i in labels.size():
-		Kit.tabs(h,"treasure_group_"+str(i),Rect2(559+i*112,148,103,57),labels[i],treasure_filter==i,21)
-	for race in F.ROSTER:
-		var key = "treasure_group_"+str(race+3)
-		var cell = Rect2(905+race*79,146,70,62)
-		h.choice_frame(key,cell,treasure_filter==race+3)
-		stage.Icons.portrait(h,race,cell.get_center(),25)
-	var start = treasure_index / TREASURE_PAGE * TREASURE_PAGE
-	for i in range(start,mini(items.size(),start+TREASURE_PAGE)):
-		var id = items[i]
-		var slot = i-start
-		var cell = Rect2(560+163*(slot%6),236+177*(slot/6),153,165)
-		h.choice_frame("treasure_pick_"+str(i),cell,i==treasure_index)
-		var p = cell.get_center()
-		stage.emblem(h,id,p-Vector2(0,17),105)
-		stage.center(h,F.SIGNS[id][0],p+Vector2(0,55),143,19,Color(D.TINT[stage.rank(id)]))
-	var title = labels[treasure_filter] if treasure_filter<3 else stage.H.ALL[treasure_filter-3].name
-	Kit.label(h,title+"   ·   "+str(items.size()),565,819,500,22,Kit.GOLD)
-	Kit.pager(h,Rect2(1279,782,249,56),start/TREASURE_PAGE,ceili(float(items.size())/TREASURE_PAGE),"pgprev","pgnext")
-	h.rules.draw(h,h.rules.effect_text(stage.description(selected)),Rect2(75,626,403,168),23,true,true)
-
-
-func index_button(h, id, rect, label, selected):
-	Kit.tabs(h,id,rect,label,selected,19 if label.length() > 6 else 22)
+func index_button(h, id, rect, label, selected, indent=0):
+	h.buttons[id] = rect
+	var hot = rect.has_point(h.mouse) or h.keyboard_id==id
+	if selected or hot:
+		Metal.cut(h,rect,10,Color("13434e") if selected else Color("183144"))
+		Kit.edge(h,rect,Kit.TEAL if selected else Kit.BRASS,13.,2.)
+	Kit.label(h,label,rect.position.x+indent,rect.get_center().y+8,rect.size.x-indent,19 if label.length()>6 else 23,Kit.TEAL if selected else h.GOLD if hot else Kit.CREAM,true,selected)
 
 
 func dictionary(h):
-	Kit.panel(h,Rect2(43,119,614,740),Kit.LINE)
-	Kit.panel(h,Rect2(677,119,878,740))
+	h.draw_line(Vector2(656,138),Vector2(656,834),Kit.LINE,2.)
+	Metal.cut(h,Rect2(677,119,878,740),18,Color("0b1c2cc9"))
 	Kit.button(h,"clear_terms",Rect2(545,151,89,56),"清空",Kit.Role.LINK,false,not search.text.is_empty(),19)
 	var groups = D.TERM_GROUPS.keys()
 	for i in groups.size():
 		var section = groups[i]
 		var enabled = matches.any(func(w): return word_groups[w] == section)
 		var area = Rect2(65 + i % 3 * 193, 230 + int(i / 3) * 68, 182, 57)
-		Kit.button(h,"section_"+section,area,section,Kit.Role.NORMAL,group==section and enabled,enabled,21)
+		if enabled: index_button(h,"section_"+section,area,section,group==section)
+		else: Kit.label(h,section,area.position.x,area.position.y+36,area.size.x,21,Kit.LINE,true)
 	if unit_lookup() != "" and not term.is_empty():
 		Kit.button(h,"lookup_unit",Rect2(65,772,568,62),"查看"+unit_lookup()+"单位  ›",Kit.Role.NORMAL,false,true,22)
 	if term.is_empty():
@@ -426,9 +430,6 @@ func dictionary(h):
 		var word = words[i]
 		var rect = Rect2(65 + (i % 3) * 193, top + int(i / 3) * 65, 182, 56)
 		index_button(h, "word_" + word, rect, D.action_text(word), word == term)
-	if detail >= 0:
-		card_detail(h)
-		return
 	h.txt(D.action_text(term) + (" X" if term in D.NUMBERED else ""), 722, 204, 42, h.GOLD)
 	Metal.trim_line(h, 236, 719, 790, h.EDGE)
 	h.rules.draw(h,meaning(term),Rect2(722,253,785,102),26)
@@ -461,7 +462,8 @@ func card_row(h, k, pos, hint):
 	var r = Rect2(pos, Vector2(389, 103))
 	h.buttons["example_" + str(k)] = r
 	var hot = r.has_point(h.mouse)
-	Kit.field(h,r,false,hot,h.pressing("example_"+str(k)))
+	Metal.cut(h,r,11,Color("193549") if hot else Color("12293c"))
+	if hot: Kit.edge(h,r,Kit.BRASS,14.,2.)
 	h.source_art(k, Rect2(pos + Vector2(6, 6), Vector2(82, 91)), 1.)
 	Kit.label(h,D.CARDS[k].n,pos.x+106,pos.y+(60 if hint.is_empty() else 44),225,23,h.CREAM)
 	if not hint.is_empty():
@@ -480,17 +482,14 @@ func visible_units():
 
 
 func units(h):
-	Kit.panel(h,Rect2(43,119,614,740),Kit.LINE)
-	Kit.panel(h,Rect2(677,119,878,740))
+	h.draw_line(Vector2(656,138),Vector2(656,834),Kit.LINE,2.)
+	Metal.cut(h,Rect2(677,119,878,740),18,Color("0b1c2cc9"))
 	var names = D.TRIBES.keys()
 	for i in names.size():
 		var name = names[i]
 		var r = Rect2(69 + i % 2 * 289, 173 + int(i / 2) * 133, 272, 96)
-		index_button(h, "tribe_" + name, r, name, name == tribe)
+		index_button(h, "tribe_" + name, r, name, name == tribe,72)
 		h.source_art(D.TRIBES[name][0], Rect2(r.position + Vector2(23, 12), Vector2(65, 72)), 1.)
-	if detail >= 0:
-		card_detail(h)
-		return
 	var total = unit_list().size()
 	h.txt(tribe, 722, 202, 42, h.GOLD)
 	Kit.pager(h,Rect2(1240,156,270,52),int(unit_start/UNITS_PER_PAGE),ceili(float(total)/UNITS_PER_PAGE),"prev_units","next_units")
@@ -508,29 +507,28 @@ func units(h):
 
 func card_detail(h):
 	var d = D.CARDS[detail]
-	var origin = tribe if page == UNITS else D.action_text(term)
-	h.txt(origin + "   /   " + d.n, 725, 204, 32, h.GOLD)
-	Metal.trim_line(h, 237, 719, 790, h.EDGE)
-	var face = Rect2(730, 263, 258, 365)
-	h.full_card(detail, face, true, 1., true)
-	Kit.label(h,D.type_line(detail),1030,283,465,23,h.GOLD,true)
-	Kit.label(h,D.RANKS[d.rank],1030,316,465,20,Color(D.TINT[d.rank]),true)
-	Kit.label(h,D.info(detail),1030,352,465,20,Kit.ARMOR,true)
-	h.rules.side_caption(h,D.card_caption(detail),Rect2(1030,380,465,178),face.size.x,21)
-	Kit.button(h,"to_term",Rect2(1085,570,355,60),"返回「%s」" % origin,Kit.Role.NORMAL,false,true,21)
-	h.rules.definitions(h,detail,Rect2(727,650,774,179),20)
+	var face = Rect2(207,165,447,601)
+	h.buttons.artwork = face
+	h.full_card(detail,face,true,1.,true)
+	Kit.button(h,"show_card_art",Rect2(265,782,333,66),"欣赏原画",Kit.Role.LINK,false,true,23)
+	Kit.label(h,d.n,770,221,680,44,h.GOLD,false,true)
+	Kit.label(h,D.type_line(detail)+"    ·    "+D.RANKS[d.rank],770,277,680,25,Color(D.TINT[d.rank]))
+	Metal.trim_line(h,307,770,650,h.EDGE)
+	Kit.label(h,D.info(detail),770,355,655,24,Kit.ARMOR)
+	h.rules.definitions(h,detail,Rect2(770,536,655,181),22)
+	Kit.button(h,"card_tale",Rect2(771,751,310,70),"牌中往事",Kit.Role.NORMAL,false,true,24)
+	h.rules.draw(h,D.full_rule(detail),Rect2(770,389,655,140),27,true)
 
 
 func guide(h):
-	Kit.panel(h,Rect2(43,119,364,740),Kit.LINE)
-	Kit.panel(h,Rect2(425,119,1130,740))
+	h.draw_line(Vector2(408,137),Vector2(408,836),Kit.LINE,2.)
+	Metal.cut(h,Rect2(425,119,1130,740),20,Color("0b1c2cab"))
 	for i in LESSONS.size():
 		index_button(h, "lesson_" + str(i), Rect2(68, 148 + i * 77, 314, 65), LESSONS[i][0], i == lesson)
 	var item = LESSONS[lesson]
 	h.txt(item[2], 480, 215, 37, h.GOLD)
 	Metal.trim_line(h, 253, 478, 1018, h.EDGE)
 	h.full_card(item[1], Rect2(1196, 301, 289, 410), true, 1., true)
-	h.mid(D.CARDS[item[1]].n, 1196, 758, 289, 25, h.GOLD)
 	if item[0] == "职业徽记":
 		h.paragraph("牌面右上角有盾徽的是职业牌。通用牌没有盾徽。卡框颜色和顶部宝石表示稀有度。", 485, 319, 660, 25, h.CREAM)
 		for race in h.H.ALL.size():

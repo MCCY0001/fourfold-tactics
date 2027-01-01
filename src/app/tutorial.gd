@@ -346,7 +346,9 @@ func result_input(m,e):
 		if e.keycode in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE]: action = "learn_more"
 	elif (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or (e is InputEventScreenTouch and e.pressed and e.index==0):
 		action = m.hud.button_at(e.position)
-	if action == "learn_list":
+	if action == "menu" and not m.journey.save_failed:
+		m.lobby()
+	elif action == "learn_list":
 		m.journey.select_again(m)
 	elif action == "learn_more":
 		if m.journey.save_failed:

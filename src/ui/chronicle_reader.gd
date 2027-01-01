@@ -121,8 +121,8 @@ func select(h,id):
 
 func draw(h):
 	var list = locate(h.bold)
-	Kit.panel(h,Rect2(43,119,366,743),Kit.LINE)
-	Kit.panel(h,Rect2(429,119,1127,743))
+	h.draw_line(Vector2(408,137),Vector2(408,836),Kit.LINE,2.)
+	h.Metal.cut(h,Rect2(429,119,1127,743),16,Color("0b1c2c"))
 	for i in Book.TITLES.size():
 		var r = Rect2(65,143+66*i,322,55)
 		h.library.index_button(h,"volume_"+str(i),r,NUMBER[i]+"　"+Book.TITLES[i],i==volume)
@@ -131,8 +131,7 @@ func draw(h):
 	var header = Rect2(436,126,1113,97)
 	Story.picture(h,Book.ART[volume],Rect2(1009,126,540,97),Color("ccbda0"))
 	h.wash(Rect2(1008,126,345,97),Color("0b1c2c"),Color("0b1c2c00"))
-	h.txt("八方盟约   /   "+NUMBER[volume],489,164,18,h.GOLD)
-	h.txt(Book.TITLES[volume],487,206,31,h.CREAM,-1,false,true)
+	h.txt(Book.TITLES[volume],487,190,35,h.GOLD,-1,false,true)
 	h.Metal.trim_line(h,header.end.y,478,1027,h.EDGE)
 	for row in list[leaf]:
 		h.txt(row.text,489,row.y,row.size,h.GOLD if row.heading else h.CREAM)
@@ -172,15 +171,13 @@ func draw_card(h):
 	var lore = d.lore
 	var land = Book.LAND[lore.land]
 	h.playmat()
-	Kit.panel(h,Rect2(84,63,1432,775))
-	var r = Rect2(120,98,520,706)
+	var r = Rect2(120,131,495,670)
 	h.source_art(card,r,1.)
 	h.draw_rect(r.grow(2),h.frame_color(card),false,3.)
-	h.wash(Rect2(120,588,520,216),Color("06152700"),Color("061527f3"),true)
-	h.txt(d.n,157,738,45,h.CREAM,-1,false,true)
-	h.txt(h.D.type_line(card),161,782,22,h.GOLD)
-	Kit.button(h,"back",Rect2(1305,102,164,61),"‹  返回",Kit.Role.LINK,false,true,22)
-	h.txt("牌中往事    /    "+land+"    ·    "+lore.craft,705,145,25,h.GOLD)
+	h.wash(Rect2(120,588,495,213),Color("06152700"),Color("061527f3"),true)
+	h.txt(d.n,157,728,45,h.CREAM,-1,false,true)
+	h.txt(h.D.type_line(card),161,774,22,h.GOLD)
+	h.txt(land+"    ·    "+lore.craft,705,162,25,h.GOLD)
 	h.Metal.trim_line(h,192,702,756,h.EDGE)
 	var voiced = card in Voices.LINES
 	h.paragraph(d.story,705,257 if voiced else 313,746,31,h.CREAM,4)

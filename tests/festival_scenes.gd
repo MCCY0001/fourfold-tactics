@@ -133,6 +133,9 @@ func run():
 	await press("cup:back")
 	m.profile.reduced_motion=true
 	await frame()
-	assert(m.profile.saga.run.stop_closed and not h.buttons.has("cup:fire"))
+	assert(h.buttons.has("cup:fire"))
+	await press("cup:fire")
+	await frame()
+	assert(not h.buttons.has("cup:heal") and m.profile.saga.run.armor==5 and m.profile.saga.run.prepared==2)
 	print("FESTIVAL_SCENES_OK ",frames)
 	m.finish()

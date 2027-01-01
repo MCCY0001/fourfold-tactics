@@ -312,8 +312,9 @@ func result_progress(m):
 func proceed(m):
 	if m.g.winner < 0:
 		return
+	var retry = save_failed
 	settle(m)
-	if save_failed: return
+	if not settled or retry: return
 	if C.fixed(m.strategy):
 		if m.g.winner == 0:
 			var next = next_page(m)
@@ -324,16 +325,23 @@ func proceed(m):
 		else:
 			pick(m.strategy,m.stage)
 	elif m.strategy == C.FESTIVAL:
-		select_again(m)
+		select_again(m,true)
 		return
 	begin(m)
 
 
-func select_again(m):
+func select_again(m,continue_run=false):
+	if save_failed: return
 	var mode = m.strategy
+	var previous = m.stage
 	m.lobby()
 	m.strategy = mode
 	m.hud.go("setup")
-	resume_page(m)
+	if C.fixed(mode): pick(mode,previous)
+	if mode==C.TUTORIAL: recommend(m)
 	if mode==C.FESTIVAL:
+		var v=m.hud.festival_view
+		v.reset()
+		v.playing=continue_run and m.profile.saga.run.get("phase")!="report"
+		v.at_map=v.playing
 		m.intro.launch(m,true)
