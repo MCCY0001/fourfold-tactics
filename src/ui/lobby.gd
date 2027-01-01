@@ -296,6 +296,12 @@ func cover_lights():
 		draw_colored_polygon(PackedVector2Array([p + axis, p + side, p - axis, p - side]), Color(Color("ffe57b" if j % 3 else "ff992f"), .74 * sin(PI * fall)))
 
 
+func home_items():
+	if m.previous < 0 and m.profile.guide_enabled and not m.profile.guide_done:
+		return [["tutorial","开始第一局"],["modes","其他模式"]] + HOME_ITEMS.slice(1)
+	return HOME_ITEMS
+
+
 func home():
 	if m.animals:
 		cover_lights()
@@ -304,18 +310,28 @@ func home():
 	wash(Rect2(435,0,308,900),Color("061526d6"),Color("06152600"))
 	wash(Rect2(0,724,1600,176),Color("060d1a00"),Color("050b1877"),true)
 	Wordmark.draw(self,m.tick,m.animals and not m.profile.reduced_motion)
-	var newcomer = m.previous < 0 and m.profile.guide_enabled and not m.profile.guide_done
-	for i in HOME_ITEMS.size():
+	var items = home_items()
+	var newcomer = items[0][0] == "tutorial"
+	for index in items.size():
+		var item = items[index]
+		var i = index - int(newcomer)
 		var r = Rect2(88,335,404,84)
-		if i in [1,2,3]:
+		if i == -1:
+			r = Rect2(88,309,404,84)
+		elif i == 0 and newcomer:
+			r = Rect2(92,403,396,54)
+		elif i in [1,2,3]:
 			r = Rect2(92,467+(i-1)*73,396,67)
 		elif i >= 4:
 			r = Rect2(89+(i-4)*204,733,194,61)
-		var item = HOME_ITEMS[i]
 		buttons[item[0]] = r
-		var hot = menu_focus == i if menu_focus >= 0 else r.has_point(mouse)
+		var hot = menu_focus == index if menu_focus >= 0 else r.has_point(mouse)
+		if index == 0:
+			menu_action(r,item[1],hot,true)
+			continue
 		if i == 0:
-			menu_action(r,"开始第一局" if newcomer else item[1],hot,true)
+			ThemeKit.label(self,item[1],r.position.x,r.get_center().y+8,r.size.x,22,GOLD if hot else CREAM,true)
+			arrow(r.get_center()+Vector2(76,0),GOLD if hot else MUTED)
 			continue
 		var p = r.get_center()
 		if hot:
@@ -359,13 +375,13 @@ func ready_decks():
 
 
 func sync_setup():
+	if not CampaignView.custom_loadout(m):
+		release_studio()
+		return
 	var picks = ready_decks()
 	if m.deck not in picks:
 		m.deck = picks[0]
 	page_start = clampi(picks.find(m.deck)-2,0,maxi(0,picks.size()-CampaignView.ROWS))
-	if not CampaignView.custom_loadout(m):
-		release_studio()
-		return
 	var race = m.profile.hero
 	viewer.reset()
 	build_model(race,Wardrobe.expand(m.profile.outfits[race],race),CampaignView.HERO_RECT)
@@ -438,22 +454,19 @@ func setup():
 	setup_decks()
 	var path=road.Path.read(m.profile.saga,m.profile.hero)
 	var style=road.Path.style(path,road.Path.linked(m.profile,m.profile.hero,m.deck))
-	var record="英雄之路   ·   "+style.get("name","未关联流派") if m.strategy!=m.Campaign.TUTORIAL else "英雄之路   ·   可发现战术"
+	var record="英雄之路   ·   "+style.get("name","未关联流派")
 	ThemeKit.button(self,"road_setup",Rect2(1174,29,366,59),record,ThemeKit.Role.NORMAL,false,true,20)
 	Metal.trim_line(self,768,60,1480,EDGE)
 	if m.strategy == m.Campaign.FLAGS:
-		ThemeKit.label(self,"固定窄阵   7 × 5      ·      随机方境",74,836,530,22,MUTED)
+		CampaignView.flag_board(self)
 	else:
 		var realm = "随机方境" if m.realm_choice < 0 else g.THEMES[m.realm_choice]
 		ThemeKit.button(self,"map",Rect2(74,790,235,70),MAPS[m.layout]+"  ›",ThemeKit.Role.NORMAL,false,true,22)
 		ThemeKit.button(self,"realms",Rect2(326,790,266,70),realm+"  ›",ThemeKit.Role.NORMAL,false,true,22)
-	var foe = "随机对手" if m.opponent < 0 else "对手  "+D.DECKS[m.opponent].name
-	ThemeKit.button(self,"foe",Rect2(609,790,305,70),foe+"  ›",ThemeKit.Role.NORMAL,false,true,22)
+		var foe = "随机对手" if m.opponent < 0 else "对手  "+D.DECKS[m.opponent].name
+		ThemeKit.button(self,"foe",Rect2(609,790,305,70),foe+"  ›",ThemeKit.Role.NORMAL,false,true,22)
 	buttons.begin = Rect2(1100,784,426,82)
-	var ready = "出战"
-	if m.strategy == m.Campaign.TUTORIAL:
-		ready = "开始引导"
-	menu_action(buttons.begin,ready,buttons.begin.has_point(mouse),true)
+	menu_action(buttons.begin,"出战",buttons.begin.has_point(mouse),true)
 
 
 func setup_hero():
@@ -776,7 +789,23 @@ func step_mode(step):
 	var order = CampaignView.ORDER
 	var i = posmod(order.find(m.strategy)+step,order.size())
 	if m.strategy != order[i]:
-		activate("game"+str(order[i]))
+		m.sound.fx("tap")
+		select_mode(order[i])
+
+
+func select_mode(target):
+	var order = CampaignView.ORDER
+	var distance = order.find(target)-order.find(m.strategy)
+	var half = order.size()*.5
+	mode_slide = wrapf(mode_offset()+distance,-half,half)
+	mode_since = m.tick
+	m.strategy = target
+	festival_view.reset()
+	festival_view.race = -1
+	m.journey.resume_page(m)
+	m.normal_layout = m.layout
+	sync_setup()
+	buttons.clear()
 
 
 func step_hero(step):
@@ -885,12 +914,13 @@ func handle(e):
 			elif e.keycode == KEY_C and section != "editor":
 				m.book = true
 			elif section == "home":
+				var items = home_items()
 				var index = maxi(menu_focus,0)
 				if e.keycode in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN]:
 					var step = -1 if e.keycode in [KEY_LEFT, KEY_UP] else 1
-					menu_focus = clampi(index + step, 0, HOME_ITEMS.size() - 1)
+					menu_focus = clampi(index + step, 0, items.size() - 1)
 				elif e.keycode in [KEY_ENTER, KEY_KP_ENTER]:
-					activate(HOME_ITEMS[index][0])
+					activate(items[index][0])
 		return
 	if not (e is InputEventMouseButton and e.pressed):
 		return
@@ -1023,21 +1053,11 @@ func activate(id):
 		elif section == "decks":
 			go("decks")
 			tip("已选用"+H.ALL[race].name)
+	elif id == "tutorial" or id == "game"+str(m.Campaign.TUTORIAL):
+		m.strategy = m.Campaign.TUTORIAL
+		m.begin_run()
 	elif id.begins_with("game"):
-		var order = CampaignView.ORDER
-		var target = int(id.substr(4))
-		var distance = order.find(target)-order.find(m.strategy)
-		var half = order.size()*.5
-		mode_slide = wrapf(mode_offset()+distance,-half,half)
-		mode_since = m.tick
-		m.strategy = target
-		festival_view.reset()
-		festival_view.race = -1
-		menu_focus = m.strategy
-		m.journey.resume_page(m)
-		m.normal_layout = m.layout
-		sync_setup()
-		buttons.clear()
+		select_mode(int(id.substr(4)))
 	elif id.begins_with("episode_"):
 		m.journey.pick(m.strategy,int(id.trim_prefix("episode_")))
 	elif id == "hero_bio":
@@ -1139,8 +1159,6 @@ func activate(id):
 			"book":
 				m.book = true
 			"modes":
-				if section == "home" and m.previous < 0 and m.profile.guide_enabled and not m.profile.guide_done:
-					m.strategy = m.Campaign.TUTORIAL
 				m.normal_layout = m.layout
 				go("setup")
 			"settings":

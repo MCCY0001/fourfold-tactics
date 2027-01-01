@@ -1751,7 +1751,7 @@ static func setup(s, opponent, stage, hero, rival_roll, deck_roll):
 		var page = pages[clampi(stage,0,pages.size()-1)]
 		return [page.get("decks",[3,3])[1],page.cast[1]]
 	var rival = (hero + 1 + rival_roll) % 8
-	var index = opponent
+	var index = opponent if s == chapters.DUEL else -1
 	if index < 0:
 		index = foe(rival, deck_roll)
 	if index >= 4:

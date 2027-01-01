@@ -105,7 +105,9 @@ static func draw(h):
 	portrait(h, win, g.heroes[0].race, Color(Color.WHITE if win else Color("c5bfd0"), fade))
 	h.draw_set_transform(Vector2.ZERO)
 	var title = "战斗胜利" if win else "战斗失利"
-	if win and m.strategy == C.STORY:
+	if win and m.guide.course != null:
+		title = "引导通关"
+	elif win and m.strategy == C.STORY:
 		title = "远征通关" if m.journey.next_page(m)<0 else "此章告捷"
 	elif win and m.strategy == C.PUZZLE:
 		title = "残局已解"
@@ -136,8 +138,11 @@ static func draw(h):
 	if m.guide.active(m) and not m.guide.totals.is_empty():
 		var actions = m.guide.totals
 		progress = "出牌 %d 张    ·    移动 %d 次    ·    普攻 %d 次" % [actions.card,actions.walk,actions.hit]
-	h.ThemeKit.label(h,"第 %d 轮    ·    "%g.round_number()+detail,221,y,1158,26,Color(h.CREAM,done),true,true)
-	var label = "再来一局"
+	var summary = "第 %d 轮    ·    "%g.round_number()+detail
+	if m.guide.course != null:
+		summary = "已完成全部 %d 关" % m.guide.course.LESSONS.size()
+	h.ThemeKit.label(h,summary,221,y,1158,26,Color(h.CREAM,done),true,true)
+	var label = "重玩引导" if m.guide.course != null else "再来一局"
 	if C.fixed(m.strategy):
 		if not win:
 			label = "重试本关" if m.strategy == C.STORY else "重试本题"
@@ -176,7 +181,7 @@ static func draw(h):
 		else:
 			h.ThemeKit.button(h,"menu",Rect2(490,top,275,77),"返回主菜单")
 			h.ThemeKit.button(h,"start",Rect2(790,top,320,77),label,h.ThemeKit.Role.PRIMARY,false,true,27)
-	if done>=1.:
+	if done>=1. and m.guide.course == null:
 		h.road.report(h,t)
 		if m.tryout!=null and m.tryout.detail>=0: draw_changes(h,m.tryout)
 	if done < 1.:

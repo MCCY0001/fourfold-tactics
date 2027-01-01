@@ -22,7 +22,7 @@ static func heading(h,label,x,width):
 
 
 static func custom_loadout(m):
-	return not C.fixed(m.strategy) and m.strategy!=C.FESTIVAL
+	return m.strategy in [C.DUEL,C.FLAGS]
 
 
 static func mode_wheel(h):
@@ -72,11 +72,45 @@ static func tabs(h):
 	mode_wheel(h)
 	if m.journey.modern(m):
 		h.festival_view.show(h)
+	elif m.strategy == C.TUTORIAL:
+		tutorial(h)
 	elif C.fixed(m.strategy):
 		chapters(h)
 	else:
 		return false
 	return true
+
+
+static func tutorial(h):
+	# Scrolling through the wheel previews the lesson. A tap on the mode starts it.
+	var frame = Rect2(454,166,1072,588)
+	Kit.panel(h,frame)
+	Story.picture(h,1,frame.grow(-7))
+	h.wash(Rect2(461,378,1058,369),Color("07142700"),Color("061424"),true)
+	Kit.label(h,"从部署第一名士兵到击败敌方英雄",466,562,1048,32,Kit.CREAM,true,true)
+	h.buttons.begin = Rect2(777,611,426,82)
+	h.menu_action(h.buttons.begin,"开始引导",h.buttons.begin.has_point(h.mouse),true)
+
+
+static func flag_board(h):
+	var size = h.g.SIZES[2]
+	for row in size.y:
+		for col in size.x:
+			var offset = Vector2i(col-size.x/2,row-size.y/2)
+			var p = Vector2(140,825) + Vector2(offset)*17.
+			var post = 40 + offset.y*9 + offset.x in h.g.Objective.POST
+			h.draw_rect(Rect2(p-Vector2(7,7),Vector2(14,14)),Kit.BRASS if post else Kit.LINE)
+			if post:
+				h.draw_line(p+Vector2(-3,-5),p+Vector2(-3,5),h.INK,2.)
+				h.draw_colored_polygon(PackedVector2Array([p+Vector2(-3,-5),p+Vector2(6,-2),p+Vector2(-3,1)]),h.INK)
+			elif row == size.y/2 and col in [0,size.x-1]:
+				h.jewel(p,6,h.BLUE if col == 0 else h.RED)
+	Kit.label(h,"窄阵  %d × %d" % [size.x,size.y],224,833,166,23,Kit.CREAM)
+	h.draw_line(Vector2(384,806),Vector2(384,844),Kit.LINE,2.)
+	var peak = Vector2(429,825)
+	h.draw_polyline(PackedVector2Array([peak+Vector2(-19,12),peak+Vector2(-5,-13),
+		peak+Vector2(3,1),peak+Vector2(9,-7),peak+Vector2(20,12),peak+Vector2(-19,12)]),Kit.SUB,2.,true)
+	Kit.label(h,"随机",464,833,96,23,Kit.CREAM)
 
 
 static func chapters(h):

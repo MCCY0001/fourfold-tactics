@@ -2,6 +2,7 @@ extends RefCounted
 ## Resolves the chosen page before reset. Profile selections always describe free play.
 const C = preload("res://data/campaign.gd")
 const DB = preload("res://data/cards.gd")
+const Tutorial = preload("res://src/app/tutorial.gd")
 var story = 0
 var puzzle = 0
 var settled = false
@@ -144,6 +145,9 @@ func clear_mask(m):
 
 func begin(m):
 	m.stage = 0
+	if m.strategy == C.TUTORIAL:
+		Tutorial.new().start(m)
+		return
 	if C.fixed(m.strategy):
 		m.stage = selected(m.strategy)
 	elif m.strategy == C.FESTIVAL:
@@ -156,6 +160,10 @@ func begin(m):
 
 
 func loadout(m, number, theme_id):
+	if m.strategy == C.TUTORIAL:
+		var deck = DB.ROUTES[0][2]
+		return {"race":0,"rival":4,"deck":deck,"counts":DB.preset(deck,0).counts,
+			"foe":3,"realm":m.next_terrain(),"size":1}
 	if m.strategy==C.DUEL and m.tryout!=null: return m.tryout.loadout(m)
 	if modern(m):
 		var r = m.profile.saga.run
@@ -196,6 +204,8 @@ func install(m):
 	settled = false
 	save_failed = false
 	m.g.set_objective(m.strategy,m.stage)
+	if m.guide.course != null:
+		m.guide.course.install(m.g)
 	summary=[]
 	review=-1
 	if m.tryout!=null:
@@ -225,6 +235,9 @@ func settle(m):
 		return
 	var won = m.g.winner == 0
 	var p = m.profile
+	if won and m.guide.course != null:
+		p.guide_done = true
+		p.guide_enabled = false
 	var old = [p.story_clear,p.puzzle_clear,p.saga]
 	match m.strategy:
 		C.STORY:

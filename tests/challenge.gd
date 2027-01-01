@@ -167,7 +167,8 @@ func _init():
 		total += int(v >= 4)
 	for j in 100:
 		check(D.foe(4, j) == (D.ROUTES[4][int(j * D.ROUTES[4].size() / 80)] if j < 80 else int((j - 80) / 5)), "boundary")
-		check(D.setup(1, 18, 0, 1, 3, j) == [18, 7], "override")
+		check(D.setup(0, 18, 0, 1, 3, j) == [18, 7], "duel keeps specified opponent")
+		check(D.setup(1, 18, 0, 1, 3, j) == [D.foe(5,j), 5], "flags always rolls a fresh opponent")
 		for idx in Match.Campaign.PAGES.size():
 			var record = Match.Campaign.PAGES[idx]
 			check(D.setup(2,18,idx,1,3,j)==[record.decks[1],record.cast[1]],"fixed cast and opposing deck")

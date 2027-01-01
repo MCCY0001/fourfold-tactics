@@ -6,6 +6,7 @@ const D = preload("res://data/cards.gd")
 const SIDE = Rect2(1245, 151, 334, 222)
 const CLOSED = Vector2(-1,-1)
 var running = false
+var course = null
 var notes_open = false
 var notes_direct = false
 var progress = {}
@@ -36,14 +37,17 @@ var hint_started = -1.
 var hint_title = ""
 
 
-func reset(tutorial = false):
+func reset(tutorial = false, next_course = null):
+	var continuing = course != null and course == next_course
+	course = next_course
 	running = tutorial
-	totals = {"card":0, "walk":0, "hit":0}
+	if not continuing:
+		totals = {"card":0, "walk":0, "hit":0}
 	opening = true
-	reset_lessons()
+	reset_lessons(continuing)
 
 
-func reset_lessons():
+func reset_lessons(continuing = false):
 	follow_crystal = false
 	last_order = ""
 	notes_open = false
@@ -61,7 +65,8 @@ func reset_lessons():
 	attacker = -1
 	situation.clear()
 	hint_title = ""
-	progress.clear()
+	if not continuing:
+		progress.clear()
 	notice = ""
 	until = 0.
 	lesson = ""
@@ -121,6 +126,11 @@ func observe(m, kind, local):
 		if event in totals:
 			totals[event] += 1
 	if not active(m):
+		return
+	if course != null:
+		if local:
+			progress[kind] = true
+			course.step += 1
 		return
 	# Keep the promised card in view until the next successful command.
 	# Cancelling a target does not undo the crystal or its energy.
@@ -405,7 +415,7 @@ func first_card(m):
 
 
 func card_lesson(m,k):
-	if not first_card(m) or m.dragging or k==D.CRYSTAL:
+	if (course == null and not first_card(m)) or m.dragging or k==D.CRYSTAL:
 		return ""
 	if m.anchor >= 0:
 		return "点「上一步」重选，点「取消」收回这张牌。"
@@ -535,6 +545,8 @@ func unit_choice(m,g,state):
 func guidance(m, g):
 	if not can_teach(m) or m.chosen >= 0 or m.casting != "" or not g.steps.is_empty():
 		return []
+	if course != null:
+		return course.cue(m)
 	var state = m.hud.turn_hints
 	if not first_hit.is_empty() and m.tick < first_hit_until:
 		return first_hit
@@ -613,6 +625,10 @@ func lineup(h):
 func draw(h):
 	showing = false
 	var m = h.m
+	if course != null:
+		course.draw(h)
+		if course.cleared_at >= 0.:
+			return
 	if m.tick < until and notice != "" and m.can_inspect() and m.g.side == 0 and not m.dragging:
 		var r = Rect2(1238,591,342,91)
 		Kit.panel(h,r,notice_color)
@@ -631,7 +647,7 @@ func draw(h):
 		return
 	# A visitor rises into the side panel. Let it be seen until the next
 	# board action. Skills, rejection notices and combat lessons take priority.
-	if m.rim.gate.visitor.visible and m.focused < 0 and m.tick >= maxf(first_hit_until, lesson_end):
+	if course == null and m.rim.gate.visitor.visible and m.focused < 0 and m.tick >= maxf(first_hit_until, lesson_end):
 		return
 	var content = guidance(m,h.g)
 	if content.is_empty():
@@ -642,13 +658,13 @@ func draw(h):
 		hint_title = content[0]
 		hint_started = m.tick
 	var enter = smoothstep(0.,.16,m.tick-hint_started) if m.animals else 1.
-	var is_opening = opening and m.focused < 0
+	var is_opening = opening and m.focused < 0 and course == null
 	if h.panels.is_empty() or enter < 1.:
 		paint_hint(h, content[0], content[1], is_opening, enter)
 	else:
 		h.panel_copy("guide", [content[0], content[1], is_opening])
 	Kit.button(h,"guide_notes",Rect2(1404,159,79,50),"要点",Kit.Role.LINK,false,true,18)
-	Kit.button(h,"guide_skip",Rect2(1486,159,81,50),"关闭",Kit.Role.LINK,false,true,18)
+	Kit.button(h,"guide_skip",Rect2(1486,159,81,50),"退出" if course != null else "关闭",Kit.Role.LINK,false,true,18)
 	var target = content[2]
 	if target == null:
 		return

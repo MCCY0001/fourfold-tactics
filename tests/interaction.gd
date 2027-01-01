@@ -159,6 +159,18 @@ func exercise():
 	expect(not poster.visible and poster.clock == 5.5, "still poster when effects are off")
 	key(KEY_H)
 	expect(not m.hud.controls_open, "old shortcut retired")
+	await press("tutorial")
+	await settle()
+	expect(m.screen=="battle" and m.guide.active(m) and m.g.side==0 and not m.g.drafting, "one click to play")
+	expect(m.feedback.count==0 and m.guide.showing,"hand ready when the first hint appears")
+	var recruit = m.hud.card_rect(0).get_center()
+	click(recruit)
+	click(recruit,false)
+	expect(m.chosen==0 and 39 in m.aim,"starter can be selected immediately")
+	key(KEY_ESCAPE)
+	await press("guide_skip")
+	expect(m.screen=="menu" and m.guide.course==null and not m.profile.guide_enabled,"exit clears the course")
+	await settle()
 	key(KEY_ENTER)
 	var order = m.hud.CampaignView.ORDER
 	var focus = order.find(m.strategy)
@@ -172,11 +184,15 @@ func exercise():
 			expect(m.strategy==order[focus],"wheel cycles in both directions")
 			var current = m.hud.buttons["game"+str(m.strategy)]
 			expect(current.get_center().distance_to(wheel)<1.,"mode settles at center")
+			if m.strategy == m.Campaign.TUTORIAL:
+				expect("begin" in m.hud.buttons and "road_setup" not in m.hud.buttons and m.hud.studio==null, "tutorial preview without customization")
 	if m.strategy == m.Campaign.TUTORIAL:
 		key(KEY_DOWN)
 	key(KEY_DOWN)
 	expect(m.hud.section == "setup" and m.strategy == 1, "keyboard mode selection")
 	await settle()
+	for id in ["foe","map","realms"]:
+		expect(id not in m.hud.buttons,"no flags selector "+id)
 	expect(m.hud.studio != null and "guide_toggle" not in m.hud.buttons,"3D preparation without guide toggle")
 	key(KEY_LEFT)
 	await press("hero_6")
@@ -189,6 +205,8 @@ func exercise():
 	expect(m.hud.section == "setup" and m.profile.hero == 6 and m.deck == 16, "hero and deck together")
 	await press("pick17")
 	await press("game0")
+	await settle()
+	expect("foe" in m.hud.buttons and "map" in m.hud.buttons and "realms" in m.hud.buttons,"duel selectors restored")
 	expect(m.deck == 17 and m.profile.hero == 6 and m.strategy == 0, "changing mode keeps picks")
 	key(KEY_RIGHT)
 	await press("hero_0")

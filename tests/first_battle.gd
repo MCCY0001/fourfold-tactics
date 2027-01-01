@@ -65,6 +65,9 @@ func board(hand, energy = 1, race = 0, mode = C.TUTORIAL):
 	m.stage = 0
 	m.start(11, 0)
 	g = m.g
+	if mode == C.TUTORIAL:
+		# Exercise other professions' card prompts outside the fixed starter matchup.
+		g.heroes[0].race = race
 	p = g.players[0]
 	g.obstacles = []
 	m.hud.g = g
@@ -143,6 +146,98 @@ func advice():
 	hints.update(g)
 	guide.advance(m)
 	return guide.guidance(m, g)
+
+
+func next_lesson(level):
+	for i in 240:
+		m._process(.06)
+		if guide.course.level == level:
+			break
+	check(guide.course.level == level and guide.course.step == 0 and g.side == 0, ["auto lesson",level])
+	check(not m.profile.guide_done and not m.journey.settled, "no early completion or separate result")
+
+
+func lesson_move(source, target):
+	if m.focused != source:
+		click(m.board_c[source])
+	check(target in m.focus_path or target in m.marks, ["legal lesson target",source,target])
+	click(m.board_c[target])
+	settle()
+
+
+func quick_start():
+	m.profile.hero = 6
+	m.deck = 17
+	m.layout = 0
+	m.realm_choice = 7
+	m.opponent = 8
+	m.cycle = [1,2]
+	key(KEY_ENTER)
+	g = m.g
+	check(m.screen == "battle" and guide.active(m), "first home action enters tutorial")
+	check(not m.intro.active and not m.opening_hand.active and not g.drafting, "no opening decisions")
+	check(g.side == 0 and g.turn == 1 and g.mode == 1 and g.terrain == g.FOREST, "standard board, blue starts")
+	check(g.heroes[0].race == 0 and g.heroes[1].race == 4 and g.players[0].deck == 24 and g.players[1].deck == 3, "fixed lineup")
+	var hand = g.players[0].hand.duplicate()
+	settle()
+	check(hand[0] == 137 and points_to(advice(),m.hud.card_rect(0)), "first hint points to affordable recruit")
+	key(KEY_C)
+	check(g.side == 0 and guide.course.step == 0, "cannot skip the first exercise")
+	key(KEY_1)
+	check(m.aim == [39], "only the taught gold tile")
+	key(KEY_ESCAPE)
+	check(guide.course.step == 0 and g.players[0].energy == 1, "cancel does not progress")
+	key(KEY_1)
+	click(m.board_c[39])
+	settle()
+	check("card" in guide.progress and points_to(advice(),m.hud.NEXT_RECT), "real first play leads to handover")
+	key(KEY_C)
+	for i in 240:
+		m._process(.06)
+		if guide.course.cleared_at >= 0.: break
+	check(g.side == 0 and g.heroes[1].z == 42 and g.players[0].energy == 2, "real turn and draw before the next board")
+	guide.open_notes(m)
+	m._process(3.)
+	check(guide.course.level == 0, "paused lesson cannot change boards")
+	guide.close_notes(m)
+	next_lesson(1)
+	m.command("walk",37,28)
+	check(g.heroes[0].z == 37 and guide.course.step == 0, "off-route command costs nothing")
+	lesson_move(37,38)
+	lesson_move(38,39)
+	check(39 not in g.units,"wounded archer defeated")
+	next_lesson(2)
+	key(KEY_1)
+	click(m.board_c[40])
+	settle()
+	check(g.pending_magic.is_empty() and 40 not in g.units,"frost resolves before changing boards")
+	next_lesson(3)
+	check(41 not in g.strikes(g.units[39]), "target out of range before formation")
+	key(KEY_1)
+	click(m.board_c[38])
+	settle()
+	check(41 in g.strikes(g.units[39]), "adjacent recruit extends range")
+	lesson_move(39,41)
+	next_lesson(4)
+	key(KEY_1)
+	click(m.board_c[39])
+	settle()
+	lesson_move(39,42)
+	lesson_move(42,43)
+	check(g.winner == 0 and m.profile.guide_done and not m.profile.guide_enabled, "victory completes the course")
+	check(guide.totals == {"card":4,"walk":2,"hit":3}, "counts span the five boards")
+	m.journey.proceed(m)
+	check(g.players[0].hand == hand and guide.progress.is_empty(), "rematch repeats the lesson")
+	m.lobby()
+	check([m.layout,m.realm_choice,m.opponent,m.profile.hero,m.deck] == [0,7,8,6,17] and m.cycle == [1,2], "duel selections survive tutorial and replay")
+	m.strategy = C.FLAGS
+	var flags = m.journey.loadout(m,1,-1)
+	check(flags.size == 2 and flags.realm == 2 and flags.rival == 0 and flags.foe == 4, "flags ignores duel arena and opponent")
+	m.strategy = C.DUEL
+	var duel = m.journey.loadout(m,1,-1)
+	check(duel.size == 0 and duel.realm == 7 and duel.foe == 8, "manual duel choices still apply")
+	m.opponent = -1
+	m.realm_choice = -1
 
 
 func hand_and_lesson():
@@ -960,6 +1055,7 @@ func run():
 	hints = m.hud.turn_hints
 	m.executed.connect(func(cmd): commands.append(cmd))
 	tutorial_profile()
+	quick_start()
 	hand_and_lesson()
 	first_steps()
 	slowed_second_seat()

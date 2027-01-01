@@ -1364,7 +1364,7 @@ func battle():
 		ThemeKit.label(self,tag,947,638,205,20,GOLD,true,true)
 	if m.pending_ai.is_empty() and m.choice_target < 0 and belt.slot<0:
 		details()
-	var show_skill = abilities() and m.casting != "skill"
+	var show_skill = m.guide.course == null and abilities() and m.casting != "skill"
 	if g.side == 0 and g.winner < 0 and m.wait <= 0:
 		var actions = []
 		var prompt_text = ""
@@ -1409,14 +1409,15 @@ func battle():
 					mid("耗 1 甲修 2 血" if g.steps[n][1]=="维修" else "转移 2 甲",pos.x-92,pos.y+48,184,18,GOLD,true)
 		if m.choice_target < 0:
 			action_row(actions,prompt_text)
-	btn(
-		"next",
-		NEXT_RECT,
-		next_label(),
-		true,
-		g.side == 0 and m.wait <= 0 and m.anchor < 0 and g.steps.is_empty() and not m.dragging,
-		31
-	)
+	if m.guide.course == null or m.guide.course.allows("end",-1,-1) or g.side != 0:
+		btn(
+			"next",
+			NEXT_RECT,
+			next_label(),
+			true,
+			g.side == 0 and m.wait <= 0 and m.anchor < 0 and g.steps.is_empty() and not m.dragging,
+			31
+		)
 	var top = CampaignView.target(self)
 	var limit = 578
 	if show_skill:

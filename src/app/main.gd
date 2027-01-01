@@ -138,7 +138,9 @@ const TEXTURES = [
 func next_terrain():
 	if Campaign.fixed(strategy):
 		return Campaign.chapters(strategy)[stage].realm
-	if strategy in [Campaign.DUEL, Campaign.TUTORIAL] and realm_choice >= 0 and realm_choice < Game.THEMES.size():
+	if strategy == Campaign.TUTORIAL:
+		return Game.FOREST
+	if strategy == Campaign.DUEL and realm_choice >= 0 and realm_choice < Game.THEMES.size():
 		return realm_choice
 	if cycle.is_empty():
 		cycle = range(Game.THEMES.size())
@@ -365,6 +367,8 @@ func update_ground(delta):
 	if available:
 		hints.update(g)
 	var borders = hints.actors if available and chosen<0 and casting.is_empty() and g.steps.is_empty() else []
+	if guide.course != null:
+		borders = borders.filter(func(z): return z == guide.course.actor())
 	var state = [active, focused, chosen, casting, g.serial, g.side, g.players[0].round,hash(borders),hash(g.steps)]
 	if state != mark_key:
 		mark_key = state
@@ -674,9 +678,9 @@ func begin_run():
 	journey.begin(self)
 
 
-func start(number = 0, theme_id = -1, opening = false, starter = -1):
+func start(number = 0, theme_id = -1, opening = false, starter = -1, course = null):
 	if strategy==Campaign.FESTIVAL and profile.saga.run.get("phase")!="battle": return
-	if screen == "menu" or strategy in [Campaign.DUEL, Campaign.TUTORIAL]:
+	if screen == "menu" or strategy == Campaign.DUEL:
 		normal_layout = layout
 	var loadout = journey.loadout(self,number,theme_id)
 	if not loadout.has("cup") and not DB.compatible(loadout.counts,loadout.race):
@@ -684,7 +688,7 @@ func start(number = 0, theme_id = -1, opening = false, starter = -1):
 		return
 	mark_key = []
 	hud.release_studio()
-	guide.reset(strategy == Campaign.TUTORIAL)
+	guide.reset(strategy == Campaign.TUTORIAL,course)
 	ending_puzzle = false
 	clear_objects()
 	clear_focus()
@@ -734,7 +738,7 @@ func start(number = 0, theme_id = -1, opening = false, starter = -1):
 	last_chime = -10.
 	set_layout()
 	if not g.reset(
-		deck,
+		loadout.get("deck",deck),
 		loadout.foe,
 		number if number != 0 or loadout.has("cup") else randi(),
 		layout,
@@ -767,7 +771,7 @@ func start(number = 0, theme_id = -1, opening = false, starter = -1):
 	if opening:
 		intro.begin(self)
 		sound.fx("card")
-	elif strategy == Campaign.PUZZLE:
+	elif strategy in [Campaign.PUZZLE, Campaign.TUTORIAL]:
 		feedback.settle()
 		sound.turn_start()
 	else:
@@ -926,6 +930,8 @@ func select_unit(z, manual = true):
 		if u.s == 0 and g.side == 0:
 			focus_path = g.routes(u)
 			refresh_attacks(u)
+			if guide.course != null:
+				guide.course.focus(self)
 
 
 func refresh_attacks(u):
@@ -957,7 +963,7 @@ func toggle_enhancement():
 
 
 func prepare_skill():
-	if g.winner >= 0 or g.side != 0 or wait > 0:
+	if guide.course != null or g.winner >= 0 or g.side != 0 or wait > 0:
 		return
 	var targets = g.skill_targets(0)
 	if targets.is_empty():
@@ -980,6 +986,8 @@ func crystal_selected():
 
 
 func pick_card(i):
+	if guide.course != null and guide.course.current().is_empty():
+		return false
 	if not g.steps.is_empty() or anchor >= 0 or i < 0 or i >= g.players[0].hand.size():
 		return false
 	var k = g.players[0].hand[i]
@@ -998,6 +1006,8 @@ func pick_card(i):
 	chosen = i
 	sound.fx("lift")
 	aim = g.card_targets(0,chosen)
+	if guide.course != null:
+		aim = aim.filter(func(z): return guide.course.allows("card",chosen,z))
 	return true
 
 
@@ -1164,6 +1174,9 @@ func visible_cover(u):
 # Only advance when the same clock that drives action recovery reaches zero.
 # Keep the chosen command intact while the hand and board are still unchanged.
 func advance_ai():
+	if guide.course != null:
+		guide.course.opponent(self)
+		return
 	if pending_ai.is_empty():
 		ai_speed = .7 if haste else 1.
 	var arrow_time = aim_time()
@@ -1211,6 +1224,10 @@ func command(t, a = -1, z = -1, plus = false, choice = -1, follow = []):
 	if wait > 0 or g.winner >= 0 or opening_hand.active or intro.active or story_view.panel != "":
 		return
 	var local = g.side == 0
+	if local and guide.course != null and not guide.course.allows(t,a,z):
+		clear_focus()
+		guide.tell(self,"先完成本关提示的动作")
+		return
 	var wards = history.ward_snapshot(g)
 	var expiring = history.due(g) if t=="end" else []
 	var card_id = g.players[0].hand[a] if t=="card" and local and a>=0 and a<g.players[0].hand.size() else -1
@@ -1497,7 +1514,10 @@ func _process(delta):
 	if g.winner < 0 and wait <= 0 and g.side == 1:
 		advance_ai()
 	if g.side == 0 and wait <= 0. and g.winner < 0:
-		guide.advance(self)
+		if guide.course != null:
+			guide.course.advance(self)
+		else:
+			guide.advance(self)
 	for u in g.units.values():
 		# A tower that triggered the freeze must still finish its pulse.
 		if (g.winner >= 0 or tick < impact.stop_until) and u.id not in g.active_structures:
@@ -2225,6 +2245,8 @@ func _input(e):
 		"guide_skip":
 			if guide.active(self):
 				guide.toggle(self)
+				if guide.course != null:
+					lobby()
 				sound.fx("tap")
 				hud.buttons.clear()
 			return
