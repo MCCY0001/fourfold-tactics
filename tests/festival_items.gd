@@ -158,7 +158,9 @@ func pool_coverage():
 	for race in 8:
 		for n in 64:
 			var p=P.new()
-			R.open(p.saga,race,0,5,0,16+n%8,193+n)
+			p.saga.heroes[race]=R.hero(p.saga,race)
+			p.saga.heroes[race].xp=100
+			R.open(p.saga,race,n%3,5,0,16+n%8,193+n)
 			var r=p.saga.run
 			for id in r.offers:offered[id]=true
 			R.change(p,"take",0)

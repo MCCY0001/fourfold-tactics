@@ -460,9 +460,16 @@ func expedition_score(g, cmd):
 			return 180
 		if mover and mover.k==12: return -175
 	if rule=="mirror":
+		var desired=marks[1-first_mirror] if first_mirror>=0 else -1
+		if kind=="hit" and z in marks:return 260
 		if kind=="skill" and z in marks and g.heroes[0].z in marks:
-			return 1200
-		if card in g.DB.ARMY and z in marks: return -40
+			return 1200 if desired<0 or z==desired else -350
+		if mover and mover.z in marks and z in marks and mover.k in [76,153]:
+			return 980 if desired<0 or z==desired else -190
+		if first_mirror>=0 and g.turn==mirror_turn and kind in ["return","skill"]:return -350
+		if card in g.DB.ARMY and z in marks:return -190 if card not in [76,153] else 220
+		if mover and mover.k==12 and z in marks and mover.z not in marks:return 410
+		if kind=="skill" and z in marks and g.heroes[0].z not in marks:return 302
 	if rule in ["muster","mirror","beacon"]:
 		var tribe = "兽人" if rule=="muster" else "龙裔"
 		if z in marks and card in g.DB.ARMY:

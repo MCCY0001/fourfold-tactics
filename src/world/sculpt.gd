@@ -52,6 +52,7 @@ var finery: AttireFX
 var joints = {}
 var rig_id = -1
 var variant = -1
+var motion_id = -1
 var study = false
 var battle_view = false
 var motion_state = &"Idle"
@@ -202,6 +203,7 @@ func dress(u, equipped_id = null):
 	var look = slots
 	variant = u.get("variant", -1)
 	var id = "v%d" % variant if variant >= 0 else "u%d" % rig_id
+	motion_id = preload("res://src/world/expansion_art.gd").MOTION.get(variant,variant)
 	if rig_id == 12:
 		race = u.race
 		weapon = u.w
@@ -211,11 +213,11 @@ func dress(u, equipped_id = null):
 	elif TROOPS.has(rig_id):
 		race = TROOPS[rig_id][0]
 		weapon = TROOPS[rig_id][1]
-	study = Character.included(rig_id, race, variant)
-	basis = AXES * Basis.from_scale(BUILD.get(variant if variant >= 0 else rig_id, Vector3.ONE)) * SCALE
+	study = Character.included(rig_id, race, motion_id)
+	basis = AXES * Basis.from_scale(BUILD.get(motion_id if motion_id >= 0 else rig_id, Vector3.ONE)) * SCALE
 	# Mirror the throwing stance so the casting arm stays on the near
 	# shoulder for both armies instead of vanishing behind the hood.
-	if variant in [93,150]:
+	if motion_id in [93,150]:
 		basis.x = -basis.x
 	wardrobe(id, slots, look)
 	if joints.has("planted"):
@@ -223,11 +225,11 @@ func dress(u, equipped_id = null):
 		for label in ["leg1","leg-1","shin1","shin-1","thigh1","thigh-1"]:
 			leg_parts.append(joints[label].get_child(0))
 		set_planted(true)
-	if variant == 148:
+	if motion_id == 148:
 		rider_draw(0., 0., -1.)
-	if variant in BOW_SUBSTITUTES or variant in [94,107,125,160]:
+	if motion_id in BOW_SUBSTITUTES or motion_id in [94,107,125,160]:
 		# Never bind the parent rig’s string, quiver or hammer to a different prop.
-		weapon = variant
+		weapon = motion_id
 	if race < 0:
 		return
 	var parts = library(id, defer_shapes and study)
@@ -235,7 +237,7 @@ func dress(u, equipped_id = null):
 		attach("upper" + s, parts["body.upper"])
 		attach("lower" + s, parts["body.lower"])
 		var open = s == "-1" and race == 7 and weapon == 40
-		var grasp = weapon >= 0 and (s == "1" or variant in [89,146,160,163] or weapon in HEAVY or weapon in TWIN or weapon in [20, 107] or joints.has("tool") or (study and joints.has("shield")))
+		var grasp = weapon >= 0 and (s == "1" or motion_id in [89,146,160,163] or weapon in HEAVY or weapon in TWIN or weapon in [20, 107] or joints.has("tool") or (study and joints.has("shield")))
 		relaxed[int(s)] = not (grasp or open or joints.has("shield") or rig_id == 66)
 		var hand = "relaxed" if relaxed[int(s)] else "closed"
 		if open:
@@ -419,25 +421,25 @@ func bind_pose():
 			right = Vector3(span + 13, 139, 61)
 			roll = .17
 			tilt = -.23
-	if variant in BOW_SUBSTITUTES or variant == 107:
+	if motion_id in BOW_SUBSTITUTES or motion_id == 107:
 		right = Vector3(span + 20, 131, 71)
 		yaw = -.13
-		roll = -.27 if variant == 93 else 0.
-		tilt = -.14 if variant == 93 else -.12
+		roll = -.27 if motion_id == 93 else 0.
+		tilt = -.14 if motion_id == 93 else -.12
 	if race == 7 and weapon == 40:
 		left = Vector3(-span - 42, 135, 47)
 		left_basis = Basis.IDENTITY
 	rest = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, roll) * Basis(Vector3.RIGHT, tilt), right)
 	free = Transform3D(left_basis, left)
-	if variant in [89,133,138]:
+	if motion_id in [89,133,138]:
 		rest.origin = Vector3(span+13.,shoulder-19.,65.)
-		rest.basis = Basis.from_euler(Vector3(.37 if variant==133 else .18,-.08,-.12))
-	if variant == 89:
+		rest.basis = Basis.from_euler(Vector3(.37 if motion_id==133 else .18,-.08,-.12))
+	if motion_id == 89:
 		rest = Transform3D(Basis(Vector3.UP,-.96) * Basis(Vector3.RIGHT,1.24),Vector3(49.,104.,55.))
-	if variant == 145:
+	if motion_id == 145:
 		rest.origin = Vector3(106,122,103)
 		rest.basis = Basis.IDENTITY
-	if variant == 107:
+	if motion_id == 107:
 		rest.origin.x = 23.
 		free = rest.translated_local(Vector3(-27.,-4.,39.))
 	Troop.guard(self)
@@ -610,7 +612,7 @@ const DRAGONS = {
 
 
 func dragon_profile():
-	return DRAGONS[variant if variant>=0 else rig_id]
+	return DRAGONS[motion_id if motion_id>=0 else rig_id]
 
 
 func dragon_socket(point):
@@ -626,16 +628,16 @@ func dragon_head(xf, gape = 0.):
 
 
 func dragon_strike(wind,cut,settle,sample):
-	var nest = variant==165
+	var nest = motion_id==165
 	var root = Vector3(0,dragon_profile()[0],32)
-	var pitch = (-.22*wind + (.09 if variant==167 else .24)*cut - .07*settle) * (.42 if nest else 1.)
+	var pitch = (-.22*wind + (.09 if motion_id==167 else .24)*cut - .07*settle) * (.42 if nest else 1.)
 	var neck = Basis.from_euler(Vector3(pitch,.09*wind-.035*settle,0.))
 	var shift = Vector3(0,8*wind-3*cut,(9 if nest else 21)*cut-12*wind)
 	var xf = Transform3D(neck,root-neck*root+shift)
 	if not sample:
 		hitting = true
 		dragon_head(xf,.12*wind+(.26 if nest else .46)*cut+.09*settle)
-		var span = {161:.82,165:.34,167:1.14,168:.94}.get(variant,1.)
+		var span = {161:.82,165:.34,167:1.14,168:.94}.get(motion_id,1.)
 		for side in [-1,1]:
 			turn("wing"+str(side),Vector3.RIGHT,side*span*(.48*wind-.56*cut+.16*settle),Vector3.ONE)
 	return to_global(xf * dragon_socket(Vector3(0,-34,72 if nest else 99)))
@@ -837,7 +839,7 @@ func stride_pose(phase, weight, carry):
 		b.basis = Basis(Vector3.RIGHT, .17 * follow)
 	elif race == 7 and not relaxed[-1]:
 		b.origin.y += 10. * follow
-	if variant in Troop.SPECIAL:
+	if motion_id in Troop.SPECIAL:
 		var pair = Troop.walk(self,swing,follow,weight)
 		a = pair[0]
 		b = pair[1]
@@ -848,7 +850,7 @@ func stride_pose(phase, weight, carry):
 	curl_fingers(1, weight * .26)
 	curl_fingers(-1, weight * .26)
 	set_hands(a, b)
-	if variant==Troop.LANTERN:
+	if motion_id==Troop.LANTERN:
 		Troop.suspend_lamp(self,a,follow*.6)
 
 
@@ -890,9 +892,9 @@ func unclasp():
 			curl_fingers(side, .68)
 
 
-func knight_fall(variant, kneel, brace, drop, shock, bounce):
-	var front = variant == 0
-	var roll = float(variant == 2)
+func knight_fall(fall_style, kneel, brace, drop, shock, bounce):
+	var front = fall_style == 0
+	var roll = float(fall_style == 2)
 	var slump = kneel * (1. - drop)
 	# Let the fabric lag the body, then settle against the back or the floor.
 	var drape = (.47 if front else .65) * drop - .22 * brace - .18 * bounce
@@ -960,10 +962,10 @@ func set_hands(a, b, draw = 0., after = -1., aim = 0.):
 			arm(-1, b)
 			return Vector3.ZERO
 		joints.grip.transform = a
-	if variant==Troop.LANTERN:
+	if motion_id==Troop.LANTERN:
 		Troop.suspend_lamp(self,a,0.)
-	if variant in [89,146,160,163]:
-		b = Troop.support(variant,a)
+	if motion_id in [89,146,160,163]:
+		b = Troop.support(motion_id,a)
 	elif weapon in HEAVY:
 		b = a.translated_local(Vector3.DOWN * support)
 	elif weapon in TWIN:
@@ -975,7 +977,7 @@ func set_hands(a, b, draw = 0., after = -1., aim = 0.):
 		joints.shield.transform = b.translated_local(Vector3.BACK * (21. if study else 14.))
 	if joints.has("tool"):
 		joints.tool.transform = b
-	if variant == 93:
+	if motion_id == 93:
 		joints.spares.position = shoulder_shift
 	var release = Vector3.ZERO
 	if weapon in BOW or weapon == 20:
@@ -1000,7 +1002,7 @@ func set_hands(a, b, draw = 0., after = -1., aim = 0.):
 			shaft.basis *= Basis(Vector3.UP, -atan(Character.ARROW_REST.z/(62.+pull)))
 			shaft.origin += shaft.basis.x * 63.
 		joints.ammo.transform = shaft
-		joints.ammo.visible = variant not in BOW_SUBSTITUTES and (crossbow or aim > .26) and after < 0.
+		joints.ammo.visible = motion_id not in BOW_SUBSTITUTES and (crossbow or aim > .26) and after < 0.
 		release = shaft * Vector3(102 if crossbow else 114, 0, 0)
 	if race >= 0:
 		arm(1, a)
@@ -1014,7 +1016,7 @@ func weapon_tip():
 		if rig_id == 4: return Vector3.UP * 161.
 		if weapon == 33: return Vector3.UP * 202.
 		if weapon == 34: return Vector3(76.,104.,0.)
-	match variant:
+	match motion_id:
 		89: return Vector3.UP * 220.
 		94,125: return Vector3(0,0,32)
 		96: return Vector3(-40,29,13)
@@ -1213,7 +1215,7 @@ func rider_draw(face, draw, after):
 func ranged_pose(a, b, wind, cut, face, after):
 	var back = smoothstep(.05, .46, after)
 	var recover_hand = smoothstep(.52, 1., after)
-	var thrown = variant in [93,150]
+	var thrown = motion_id in [93,150]
 	if thrown:
 		var load_arm = Transform3D(Basis(Vector3.RIGHT,1.25),Vector3(60.,265.,-63.))
 		var extend = Transform3D(Basis(Vector3.RIGHT,1.38),Vector3(41.,206.,103.))
@@ -1228,7 +1230,7 @@ func ranged_pose(a, b, wind, cut, face, after):
 		b = free.translated(Vector3(-8.,76.,81.)*wind + Vector3(-18.,34.,-42.)*cut)
 		joints.grip.visible = after < 0. or after >= .65
 		joints.grip.get_child(0).scale = Vector3.ONE * (smoothstep(.64,.78,after) if after >= .65 else 1.)
-	elif variant == 145:
+	elif motion_id == 145:
 		a.origin = rest.origin + Vector3(7., -19., -21.)*wind + Vector3(-23.,63.,39.)*cut
 		a.basis = rest.basis.slerp(Basis(Vector3.BACK,-.55),face)
 		joints.grip.visible = after < 0. or after >= .84
@@ -1242,21 +1244,21 @@ func ranged_pose(a, b, wind, cut, face, after):
 	emote(0.,wind,cut)
 	set_hands(a,b)
 	var offset = Vector3.ZERO
-	if variant == 107: offset = Vector3(0,21,112)
+	if motion_id == 107: offset = Vector3(0,21,112)
 	return to_global(a * offset)
 
 
 func action(rot, wrist, wind, cut, settle, draw, after, face, sample, reverse = false):
 	if not sample and not wincing:
 		motion_state = &"Attack"
-	if variant == 148:
+	if motion_id == 148:
 		return rider_draw(face, draw, after)
 	if joints.has("jaw"):
 		return dragon_strike(wind,cut,settle,sample)
 	if rig_id == 6:
 		if not joints.has("grip"):
-			var height = {90:78,149:125,151:118,152:189}.get(variant,155)
-			var reach = {90:24.,149:30.,151:48.,152:44.}.get(variant,41.)
+			var height = {90:78,149:125,151:118,152:189}.get(motion_id,155)
+			var reach = {90:24.,149:30.,151:48.,152:44.}.get(motion_id,41.)
 			var lunge = Transform3D(Basis.IDENTITY, Vector3(0, 12 * wind - 5 * cut, reach * cut - 12 * wind))
 			if sample:
 				return to_global(lunge * Vector3(0, height, 182))
@@ -1265,10 +1267,10 @@ func action(rot, wrist, wind, cut, settle, draw, after, face, sample, reverse = 
 		var socket = Vector3(-63, 209, 39)
 		var lance = Basis(Vector3.RIGHT, -.32 * wind + .39 * cut)
 		var swing = Transform3D(lance, socket - lance * socket)
-		if variant == 143:
+		if motion_id == 143:
 			lance = Basis(Vector3.RIGHT,-.21*wind+.35*cut+.11*settle)
 			swing = Transform3D(lance,socket-lance*socket)
-		if variant == 135:
+		if motion_id == 135:
 			var knot = Vector3(-69,261,56)
 			var drag = Basis(Vector3.RIGHT,.21*wind - .24*cut + .27*settle)
 			var loop = swing * Transform3D(drag,knot - drag*knot)
@@ -1293,14 +1295,14 @@ func action(rot, wrist, wind, cut, settle, draw, after, face, sample, reverse = 
 				for j in (3 if rig_id == 61 else 1):
 					turn("wing" + str(s * (j + 1)), Vector3.RIGHT, s * (.75 * wind - .62 * cut + .22 * settle), Vector3.ONE)
 		return Vector3.ZERO
-	if variant in Troop.SPECIAL:
+	if motion_id in Troop.SPECIAL:
 		var lag = smoothstep(0.,.32,after)*(1.-smoothstep(.32,1.,after))
 		return Troop.attack(self,wind,cut,lag,face,sample,reverse)
 	var delta = AXES.transposed() * rot * AXES
 	var reach = AXES.transposed() * wrist / SCALE
 	var a = Transform3D(delta * rest.basis, rest.origin + reach)
 	var b = free
-	if variant in BOW_SUBSTITUTES or variant == 107:
+	if motion_id in BOW_SUBSTITUTES or motion_id == 107:
 		return ranged_pose(a, b, wind, cut, face, after)
 	var follow = smoothstep(.0, .32, after) * (1. - smoothstep(.32, 1., after))
 	if weapon in POLES:
@@ -1388,11 +1390,11 @@ func action(rot, wrist, wind, cut, settle, draw, after, face, sample, reverse = 
 			b.origin += Vector3(12, 28, 25) * wind + Vector3(-14, 9, -31) * cut
 	else:
 		b.origin += Vector3(-5, 17, -19) * cut
-	if variant == 141:
+	if motion_id == 141:
 		var active = clampf(wind+cut,0.,1.)
 		a = rest.interpolate_with(Transform3D(Basis(Vector3.RIGHT,-.18),Vector3(75.,164.,114.)),active)
 		b = free.translated(Vector3(12.,19.,26.)*active)
-	elif variant in [89,133,138]:
+	elif motion_id in [89,133,138]:
 		# Keep the spear outside the shield rim. Set, drive and settle
 		# using the existing lance timing, including interrupted recovery.
 		var active = clampf(wind+cut,0.,1.)
@@ -1400,7 +1402,7 @@ func action(rot, wrist, wind, cut, settle, draw, after, face, sample, reverse = 
 		var x = FRAME[race][0]+12.
 		var load_pose = Transform3D(Basis(Vector3.RIGHT,1.28),Vector3(x,h-29.,27.))
 		var thrust = Transform3D(Basis(Vector3.RIGHT,1.61),Vector3(x-19.,h-7.,115.))
-		if variant == 89:
+		if motion_id == 89:
 			load_pose = Transform3D(Basis(Vector3.UP,-.92)*Basis(Vector3.RIGHT,1.19),Vector3(61.,96.,40.))
 			thrust = Transform3D(Basis(Vector3.UP,-.59)*Basis(Vector3.RIGHT,1.52),Vector3(18.,129.,89.))
 		a = rest.interpolate_with(load_pose.interpolate_with(thrust,cut/maxf(.001,active)),active)
@@ -1436,7 +1438,7 @@ func action(rot, wrist, wind, cut, settle, draw, after, face, sample, reverse = 
 	if not wincing and (study or weapon in BOW):
 		Character.attack(self,wind,cut,follow,face,draw,after,reverse)
 	elif not wincing:
-		var drive = weapon in [19, 34, 46, 3, 37] or weapon in POLES or variant in [89,133,138]
+		var drive = weapon in [19, 34, 46, 3, 37] or weapon in POLES or motion_id in [89,133,138]
 		var lift = (11. if drive else 2.) * wind
 		var weight = Vector3(0, lift - (9. if drive else 1.6) * cut, (12. if drive else 2.4) * cut)
 		if weapon in POLES:
@@ -1514,16 +1516,16 @@ func cast(u, spell = true, self_target = false, lead = 0., skill = -1, release =
 
 func recover():
 	motion_state = &"Hit" if wincing else &"Idle"
-	if study or variant==135:
+	if study or motion_id==135:
 		flow(0.,0.)
-	if variant == 148:
+	if motion_id == 148:
 		rider_draw(0.,0.,-1.)
-	elif variant in [93,145,150]:
+	elif motion_id in [93,145,150]:
 		joints.grip.show()
 		joints.grip.get_child(0).transform = Transform3D.IDENTITY
-	elif variant in [91,109,111,130]:
+	elif motion_id in [91,109,111,130]:
 		joints.arm.transform = Transform3D.IDENTITY
-	if race < 0 and variant != 148:
+	if race < 0 and motion_id != 148:
 		for label in joints:
 			if label in ["grip", "loop", "hand-1", "piston-1", "skull", "jaw"] or label.begins_with("wing"):
 				joints[label].transform = Transform3D.IDENTITY
@@ -1545,11 +1547,11 @@ func hovering():
 
 
 func wears_boots():
-	return (rig_id == 12 and race != 7) or (rig_id in TROOP_STANCE and variant not in [98,125])
+	return (rig_id == 12 and race != 7) or (rig_id in TROOP_STANCE and motion_id not in [98,125])
 
 
 func ankle_socket():
-	if rig_id in TROOP_STANCE and variant not in [98,125]:
+	if rig_id in TROOP_STANCE and motion_id not in [98,125]:
 		return TROOP_STANCE[rig_id]
 	return FRAME[race][4] if race >= 0 else 56
 
@@ -1610,7 +1612,7 @@ func turn(label, axis, angle, stretch):
 	if label.begins_with("wing"):
 		center = Vector3(-signf(float(label.substr(4))) * 38, 151, 28)
 		if joints.has("jaw"):
-			center = Vector3(-signf(float(label.substr(4))) * (32 if variant in [161,165] else 38),dragon_profile()[0]+24,23)
+			center = Vector3(-signf(float(label.substr(4))) * (32 if motion_id in [161,165] else 38),dragon_profile()[0]+24,23)
 		if rig_id == 61:
 			var bat = int(label.substr(4))
 			center = [Vector3(0, 194, 14), Vector3(-79, 100, 6), Vector3(76, 109, -10)][absi(bat) - 1]
@@ -1620,7 +1622,7 @@ func turn(label, axis, angle, stretch):
 	elif label.begins_with("wheel") or label.begins_with("hoof"):
 		center = joints[label].get_child(0).get_aabb().get_center()
 		if label.begins_with("hoof"):
-			center.y = {90:59,149:87,151:95,152:125}.get(variant,109)
+			center.y = {90:59,149:87,151:95,152:125}.get(motion_id,109)
 	elif label == "skirt":
 		center.y = 92 + (HIP_LIFT[race] if race >= 0 else 0)
 	elif label == "tail":
@@ -1650,11 +1652,11 @@ func turn(label, axis, angle, stretch):
 	if label=="arm" and joints.has("haul"):
 		haul(xf)
 	if label == "carry" and rig_id == 6 and joints.has("grip"):
-		if variant==148:
+		if motion_id==148:
 			rider_draw(0.,0.,-1.)
 		else:
 			joints.grip.transform = xf
-			if variant == 135:
+			if motion_id == 135:
 				joints.loop.transform = xf
 
 

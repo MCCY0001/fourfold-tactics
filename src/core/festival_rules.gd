@@ -108,7 +108,7 @@ static func deployed(g, s, card, z, plus):
 		if card.k in DB.SPELLS:
 			F.Auto.apply(g,"spell")
 			if f.get("v",{}).get("skill",false):F.Auto.apply(g,"combo")
-		if card.k in [13,14]:F.Auto.apply(g,"trap")
+		if card.k in [13,14,175]:F.Auto.apply(g,"trap")
 		if card.k in DB.WEAPONS:F.Auto.apply(g,"weapon")
 		f.plays[card.id] = f.plays.get(card.id,0)+1
 		if "burden" in f.curses and not f.has("burden"):

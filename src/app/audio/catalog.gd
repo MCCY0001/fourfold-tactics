@@ -131,7 +131,25 @@ func attach(bank):
 	return true
 
 
+# The extra layers are short echoes of the same material as the action.
+# Cache them along with ordinary slices, without duplicating the sound bank.
+const EXTRA={"w171_equip": ["w17_equip", 171], "w171_wind": ["w17_wind", 171], "w171_release": ["w17_release", 171], "w171_contact": ["w17_contact", 171], "w181_equip": ["w39_equip", 181], "w181_wind": ["w39_wind", 181], "w181_release": ["w39_release", 181], "w181_contact": ["w39_contact", 181], "cast170": ["cast22", 170], "cast172": ["cast21", 172], "cast175": ["cast14", 175], "cast176": ["cast23", 176], "cast182": ["cast24", 182], "cast186": ["cast43", 186], "cast189": ["cast52", 189], "cast191": ["pierce", 191], "cast196": ["cast59", 196], "cast198": ["cast70", 198], "cast202": ["cast71", 202], "cast204": ["cast79", 204], "cast207": ["cast85", 207], "cast208": ["cast88", 208]}
 func take(key):
+	if slices.has(key):return slices[key]
+	if key in EXTRA and not pcm.is_empty():
+		var layer=take(EXTRA[key][0])
+		if not layer:return null
+		var mix=layer.duplicate()
+		var src=layer.data
+		var data=src.duplicate()
+		var delay=470+int(EXTRA[key][1]-169)*41
+		for i in range(delay,src.size()/2):
+			var x=src.decode_s16(i*2)*.81+src.decode_s16((i-delay)*2)*.19
+			data.encode_s16(i*2,roundi(x))
+		mix.data=data
+		if slices.size()>=32:slices.erase(slices.keys()[0])
+		slices[key]=mix
+		return mix
 	if key not in Takes.INDEX or pcm.is_empty():
 		return null
 	if slices.has(key):

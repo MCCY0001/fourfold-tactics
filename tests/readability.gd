@@ -5,8 +5,8 @@ const D = preload("res://data/cards.gd")
 const Realm = preload("res://src/core/realm_event.gd")
 const Marks = preload("res://src/ui/realm_marks.gd")
 const SHOTS = {
-	0:[5,55,58,114,148], 1:[8,28,80,82,87,112,120,161,167,168],
-	2:[32,49,106,107,108], 3:[102], 4:[10], 5:[145,146], 6:[93], 7:[150]
+	0:[5,55,58,114,148], 1:[8,28,80,82,87,112,120,161,167,168,205],
+	2:[32,49,106,107,108,178], 3:[102,174,183], 4:[10], 5:[145,146], 6:[93,192], 7:[150]
 }
 const MISSILES = ["箭","法术","炮弹或弹石","弩矢","塔箭","猎隼","短矛","捕兽夹"]
 var m
@@ -233,7 +233,7 @@ func inspect_actor(k,side):
 	if log_file:
 		log_file.store_csv_line(PackedStringArray([str(row+1),str(k),"幻魂" if k==88 else D.CARDS[k].n,"我方" if side==0 else "对方",mode,attachment,socket,MISSILES[actual] if actual>=0 else "无投射",sound,"OK" if failures==prior else "FAIL"]))
 	row += 1
-	if sheet and (row%8==0 or row==226):
+	if sheet and (row%8==0 or row==2*(D.ARMY.size()+D.BUILDINGS.size()+1)):
 		sheet.save_png(folder+"/units-%02d.png"%ceili(row/8.))
 		sheet.fill(Color("101829"))
 
@@ -413,7 +413,7 @@ func run():
 		for side in 2:
 			await inspect_actor(k,side)
 			await process_frame
-	expect(row==226,"all units in both seats")
+	expect(row==2*(D.ARMY.size()+D.BUILDINGS.size()+1),"all units in both seats")
 	if log_file: log_file.close()
 	print("READABILITY_OK ",checks," actors ",row," ERRORS ",failures)
 	m.finish()

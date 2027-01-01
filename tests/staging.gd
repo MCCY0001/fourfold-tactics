@@ -44,7 +44,31 @@ func prepare_spell(k):
 	m.profile.hero = maxi(0,D.crest(k))
 	m.deck = 4 + m.profile.hero * 2
 	reset()
-	if k in [15, 16, 53, 57, 59, 79, 85, 88, 100, 101, 154, 156]:
+	if k==170:
+		g.spawn(4,0,39)
+		g.spawn(5,0,40)
+	elif k in [172,198]:g.spawn(4,0,39).hp-=2
+	elif k==176:
+		g.spawn(4,0,39)
+	elif k in [182,207]:g.spawn(4,1,39)
+	elif k==186:
+		g.spawn(4,0,39).shield=true
+		g.spawn(5,0,40)
+	elif k==189:g.spawn(10,0,39).exhaust=true
+	elif k==191:
+		g.spawn(4,1,39).mark=g.turn
+		g.spawn(5,1,40)
+	elif k==194:g.spawn(60,0,39)
+	elif k==196:g.spawn(60,0,39)
+	elif k==202:
+		g.heroes[0].used=2
+		g.spawn(73,0,39)
+	elif k==204:
+		g.spawn(4,1,39)
+		g.spawn(78,0,38)
+	elif k==208:g.summon_phantom(39)
+	elif k==175:pass
+	elif k in [15, 16, 53, 57, 59, 79, 85, 88, 100, 101, 154, 156]:
 		g.spawn(4, 1, 39)
 	elif k in [24, 48, 52]:
 		var tower = g.spawn(10, int(k == 24), 39)
@@ -83,14 +107,14 @@ func spells():
 					matrices.append(mm.get_instance_transform(j))
 				seen[hash(matrices)] = true
 			check(39 in m.aim and p.hand == [k] and p.energy == 10, "drag " + tag)
-			var choice = 40 if k in [71, 75] else -1
+			var choice = 40 if k in [71, 75] else g.auto_choices(k,39) if k in g.Frontier.EXACT else -1
 			var expected = g.preview_copy()
 			check(expected.act("card", 0, 39, false, choice), "preview " + tag)
 			m.command("card", 0, 39, false, choice)
 			check(not m.deployment.ghost and p.hand.is_empty(), "drop " + tag)
 			var spell = m.films.filter(func(f): return f.kind == "spell")
 			var blink = m.films.filter(func(f): return f.kind == "blink")
-			if k in [13, 14]:
+			if k in [13, 14, 175]:
 				check(m.mechanisms[39].multimesh.instance_count == count, "mechanism " + tag)
 			else:
 				check(spell.size() >= 1 and spell[0].body.multimesh.instance_count == count, "matching cast " + tag)

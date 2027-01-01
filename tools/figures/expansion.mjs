@@ -14,7 +14,7 @@ function drop(...labels){
 function dye(swatches){
  for(const piece of pieces)for(const face of piece.faces)face.color=swatches[face.color]??face.color
 }
-export function expansion({pack,variants,rack,actor,special,weapon,role,part,
+export function expansion({pack,variants,patterns,rack,actor,special,weapon,role,part,
  sphere,spike,ring,brooch,leaf,feather,haft,axeBlade,tint,scale,specs}){
  function grip(){drop('body.grip');part('body.grip')}
  function banner(c,edge=gold){
@@ -966,6 +966,34 @@ export function expansion({pack,variants,rack,actor,special,weapon,role,part,
  }
  function troop(k,b){
   const r=role[b]
+  if(patterns[k]){
+   troop(patterns[k],b)
+   // Shared walking cycles, distinct silhouettes and field equipment.
+   const cloth=({169:'952720',174:'c56426',177:'773e29',178:'e59e22',179:'8d3428',183:'203c83',184:'902920',185:'752532',187:'165599',188:'91431d',192:'493188',193:'3c3732',194:'bc3a1c',195:'862243',197:'654032',199:'b28a45',201:'35307a',203:'567c98',205:'342285',206:'19796b'})[k]
+   dye({'174a9c':cloth,'393692':cloth,'bb3126':cloth,'771e25':cloth,'335c31':cloth,'435337':cloth,'734326':cloth,'a74b0e/g':gold,'8b491f':cloth,'244f5d':cloth})
+   if(k===177||k===193){
+    part('body.skull')
+    for(const s of ss)pipe([[s*13,98,86],[s*21,101,110],[s*27,85,136]],[9,8,4],k===193?ivory:bronze)
+   }else if(k===179){
+    part('body.torso')
+    for(const s of ss){block([s*60,170,-64],77,52,68,oak,6);block([s*60,171,-64],19,55,72,bronze,3)}
+   }else if(k===187||k===205){
+    part('body.skull')
+    for(const s of ss)feather([s*21,243,116],[s*52,311,64],19,k===187?gold:ice)
+   }else{
+    part('body.torso')
+    brooch([0,151,62],22,cloth,gold)
+    if([169,185,197,203].includes(k))for(const s of ss)block([s*67,154,1],47,24,81,cloth,8)
+    if([174,183,192,199].includes(k)){
+     part('body.skull')
+     for(let i=0;i<3;i++)feather([11,213,-6],[17+i*12,271-i*11,-46-i*9],15,i===1?gold:cloth)
+    }
+    if([184,194,195,206].includes(k))lamp([45,79,46],k===206?aqua:fire)
+    if(k===188){part('body.carry');ring([-49,127,-44],30,6,gold)}
+    if(k===201){part('body.grip');for(let i=-3;i<=3;i++)rod([0,20,0],[i*22,104-i*i*3,0],14,i%2?gold:cloth)}
+   }
+   return
+  }
   if(k===123)return leeches()
   if(k===148){
    special(6)
@@ -1227,6 +1255,10 @@ export function expansion({pack,variants,rack,actor,special,weapon,role,part,
     if(k===164)brooch([0,109,46],24,'ff9a33')
    }else{
     part('weapon.grip')
+    if(k===171||k===181){
+     for(const s of ss)pipe([[0,137,0],[s*23,160,0],[s*43,152,0],[s*46,128,0]],[10,10,7,1],k===171?iron:gold)
+     if(k===181)for(let i=0;i<3;i++)feather([0,136,0],[34+i*16,79-i*7,0],14,red)
+    }
     if(k===104){dye({'8b491f':iron,'a74b0e/g':silver});at([0,100,0],()=>scale(.8,.76,.8,()=>axeBlade(-1,steel,silver)))}
     if(k===116){
      drop('weapon.grip');part('weapon.grip')

@@ -28,6 +28,7 @@ cards_dwarf_spirit
 cards_demon_orc
 cards_human_elf
 cards_fox_dragon
+frontier
 deck_identity
 ai_decisions
 realm_selection

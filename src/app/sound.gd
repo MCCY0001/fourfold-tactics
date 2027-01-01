@@ -16,7 +16,7 @@ const BANKS = {
 	"hurt": [0, 1, 2, 3, 4, 5, 6, 7], "end": [0, 1, 2, 3, 4, 5, 6, 7]
 }
 const Art = preload("res://src/world/expansion_art.gd")
-const SPELL_CUES = {100:57,101:15,103:24,119:88,131:64,144:41,154:75,156:79}
+const SPELL_CUES = {170:22,172:21,175:14,176:23,182:24,186:43,189:52,191:57,196:59,198:70,202:71,204:79,207:85,208:88,100:57,101:15,103:24,119:88,131:64,144:41,154:75,156:79}
 var pitch_shift = {}
 var clips = {}
 const Catalog = preload("res://src/app/audio/catalog.gd")
@@ -47,7 +47,7 @@ var last_mix = {}
 
 
 # Fixed slots are independent of deck order and shared animation skeletons.
-const RACK = [0,1,2,3,17,18,19,20,33,34,35,36,37,38,39,40,99,104,116,122,147,159,162,164]
+const RACK = [0,1,2,3,17,18,19,20,33,34,35,36,37,38,39,40,99,104,116,122,147,159,162,164,171,181]
 const STAGES = ["equip", "wind", "release", "contact"]
 const GAINS = {"equip": -5., "wind": -9., "release": -4., "contact": -2.}
 const SLOT_BYTES = 22050  # 0.5 s, 22050 Hz, mono PCM16

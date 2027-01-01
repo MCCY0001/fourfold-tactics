@@ -1918,5 +1918,5 @@ for(let r=0;r<8;r++)pack('h'+r,flush=>{
 for(let [id,r] of Object.entries(role))pack('u'+id,flush=>{actor(r,+id);flush()})
 for(let k of [6,7,32,50,61,82,88])pack('u'+k,flush=>{special(k);flush()})
 
-expansion({pack,variants,rack:table('WEAPONS'),actor,special,weapon,role,part,
+expansion({pack,variants,patterns:table('MOTION'),rack:table('WEAPONS'),actor,special,weapon,role,part,
  sphere,spike,ring,brooch,leaf,feather,haft,axeBlade,tint,scale,specs})

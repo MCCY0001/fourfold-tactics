@@ -36,8 +36,8 @@ func run():
 	m.quiet = true
 	var h = m.hud
 	var q = h.gallery_filter
-	var curve = [18, 40, 43, 30, 22, 10, 3, 2]
-	check(q.cards(0).size() == 168, "all cards")
+	var curve = [26,61,51,36,22,9,1,2]
+	check(q.cards(0).size() == 208, "all cards")
 	for i in range(1,D.MAX_COST+1):
 		q.handle("cost_" + str(i))
 		check(q.cards(0).size() == curve[i-1], "cost " + str(i))
@@ -46,7 +46,7 @@ func run():
 	q.handle("cost_3")
 	check(q.cards(0).size() == curve[1]+curve[2], "two prices")
 	q.search("击退")
-	check(q.cards(2) == [79], "intersection")
+	check(q.cards(2) == [79,204], "intersection")
 	q.search("帐篷钉了")
 	check(q.cards(0).is_empty(), "no story matches")
 	q.reset()
@@ -77,7 +77,7 @@ func run():
 	check(restored.outfits == p.outfits and restored.outfits[6] == [2, 2, 1, 2, 2, 2], "reload")
 	DirAccess.remove_absolute(tmp)
 	for race in 8:
-		check(h.deck_filter.cards(0, race).size() == (63 if D.ROUTES[race].size()==3 else 55), "class limits")
+		check(h.deck_filter.cards(0, race).size() == 82, "class limits")
 		for slot in 6:
 			var signatures = []
 			for j in 3:

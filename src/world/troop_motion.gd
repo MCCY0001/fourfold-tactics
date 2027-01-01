@@ -16,7 +16,7 @@ static func pose(x,y,z,pitch=0.,yaw=0.,roll=0.):
 
 
 static func guard(f):
-	match f.variant:
+	match f.motion_id:
 		94:
 			f.rest = pose(93,120,58,-.21)
 			f.free = pose(-84,159,71,.12)
@@ -59,13 +59,13 @@ static func support(k, a):
 
 static func walk(f, swing, follow, weight):
 	var sway = Vector3(3.*swing,3.*weight+4.*absf(swing),6.*swing)
-	if f.variant in PAIRED:
+	if f.motion_id in PAIRED:
 		sway.z *= 2.
 	var a = f.rest.translated(sway)
 	var b = f.free.translated(Vector3(-sway.x,sway.y,-sway.z))
 	a.basis = Basis(Vector3.RIGHT,.14*follow) * a.basis
 	b.basis = Basis(Vector3.RIGHT,-.17*follow) * b.basis
-	if f.variant == LANTERN:
+	if f.motion_id == LANTERN:
 		# A suspended load stays clear of the hip as the opposite leg advances.
 		a.origin += Vector3(9,3,8)*weight
 	return [a,b]
@@ -85,7 +85,7 @@ static func attack(f, wind, cut, follow, face, sample, reverse):
 	var pitch = -.09*wind+.09*cut
 	var yaw = .16*wind-.11*cut
 	var lift = face
-	match f.variant:
+	match f.motion_id:
 		94:
 			a = a.interpolate_with(pose(115,189,17,-.45).interpolate_with(pose(46,137,104,.51),arc),weight)
 			b = b.interpolate_with(pose(-103,115,50).interpolate_with(pose(-44,166,103,.33),arc),weight)
@@ -100,7 +100,7 @@ static func attack(f, wind, cut, follow, face, sample, reverse):
 		137,140:
 			# The squire darts from behind a raised guard. The knight steps
 			# into a descending cut and shifts the heavy shield to one side.
-			var knight = f.variant==140
+			var knight = f.motion_id==140
 			var ready = pose(107,204,18,-.31,.16,-.35) if knight else pose(95,124,19,1.25,-.19)
 			var edge = pose(25-17*follow,111,105,1.62+.42*follow,-.48) if knight else pose(53,131,114,1.55,-.27)
 			a = a.interpolate_with(ready.interpolate_with(edge,arc),weight)
@@ -109,7 +109,7 @@ static func attack(f, wind, cut, follow, face, sample, reverse):
 		134,146:
 			# Solve from the moving head. Positioning relative to the neutral
 			# head makes the mouthpiece / eye separate during the weight shift.
-			var scout = f.variant==146
+			var scout = f.motion_id==146
 			pitch = (.155 if scout else .095)*lift
 			yaw = (.05 if scout else -.13)*lift
 			if not sample:
@@ -125,7 +125,7 @@ static func attack(f, wind, cut, follow, face, sample, reverse):
 		153:
 			a = a.interpolate_with(pose(84,162,59).interpolate_with(pose(24,127,98,.77,-.27),arc),weight)
 		155,157:
-			var hook = f.variant==155
+			var hook = f.motion_id==155
 			# A high leading hook followed by a guard, versus low raking claws.
 			var high = pose(105,176,35,.56,.56,-.25) if hook else pose(104,106,32,.35,.6)
 			var end = pose(19-32.*follow,120-20.*follow,99,1.46+.32*follow,-.46) if hook else pose(13-22.*follow,158,98,-.29,-.5)
@@ -153,19 +153,19 @@ static func attack(f, wind, cut, follow, face, sample, reverse):
 			shift.z += 12.*cut
 	if sample:
 		var tip = f.weapon_tip()
-		if reverse and f.variant in [155,157]:
+		if reverse and f.motion_id in [155,157]:
 			tip.x *= -1.
 			return f.to_global(b * tip)
 		return f.to_global(a * tip)
 	f.hitting = true
-	if not f.wincing and f.variant not in [134,146]:
+	if not f.wincing and f.motion_id not in [134,146]:
 		f.breathe(shift)
 		f.head_pose(pitch,yaw)
 	f.emote(0.,wind,cut)
 	f.curl_fingers(-1,face)
 	f.set_hands(a,b)
-	if f.variant == LANTERN:
+	if f.motion_id == LANTERN:
 		suspend_lamp(f,a,wind-cut+.65*follow)
-	if f.variant==146:
+	if f.motion_id==146:
 		return f.to_global(a * Vector3(0,124,70))
 	return Vector3.ZERO

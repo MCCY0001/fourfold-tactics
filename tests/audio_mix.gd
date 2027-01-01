@@ -60,7 +60,7 @@ func assets():
 	check(not s.unit_bank.resolve(-1,"realm") and not s.unit_bank.resolve(88,"realm") and not s.unit_bank.resolve(4,"missing"),"invalid bank lookup")
 	check(not Catalog.stream("res://assets/audio/grove/absent.ogg"),"missing resource")
 	check(s.replacement("missing",s.clips.tap)==s.clips.tap,"overlay fallback")
-	check(s.weapon_clips.size()==24 and s.channels.size()==14,"original capacity and rack")
+	check(s.weapon_clips.size()==26 and s.channels.size()==14,"original capacity and rack")
 	for key in Catalog.SCORE.values()+["canopy","weir"]:
 		var track = Catalog.stream(Catalog.SAMPLE+key+".ogg")
 		check(track and track.get_length()>3.,key)
@@ -444,7 +444,7 @@ func contacts():
 		if kind=="guard":
 			g.spawn(83,1,39).soul=true
 		var h=g.heroes[0]
-		h.w=37 if kind=="heavy" else 2 if kind=="guard" else 0
+		h.w=3 if kind=="heavy" else 2 if kind=="guard" else 0
 		h.dur=3
 		m.sync()
 		g.simulate("hit",37,38)

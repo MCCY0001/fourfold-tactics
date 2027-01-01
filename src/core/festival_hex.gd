@@ -261,7 +261,7 @@ static func lineage(g,kind,u=null):
 			v.oath_turn=g.turn
 			if race==7:
 				for a in g.units.values():
-					if not a.s and a.k in [83,84,87,113,114] and not a.soul:
+					if not a.s and a.k in [83,84,87,113,114,206] and not a.soul:
 						a.soul=true
 						g.Festival.note(g,0,"禁忌传承 · 余魂")
 						return

@@ -103,7 +103,7 @@ func placement(id,_stride):
 	var heart = anchors[id][0]
 	var radius = anchors[id][1]
 	# Keep the weapon with its owner, including at the narrow far edge.
-	var cell = cells[id].grow(-1.)
+	var cell = cells[id]
 	var clearance = heart.y-radius-2.-cell.position.y
 	var ideal = clampf(minf(cell.size.x*.245,clearance),13.,32.)
 	# A small inset seal could cover the whole weapon. Reserve its own
@@ -138,6 +138,23 @@ func placement(id,_stride):
 			if overlap<least:
 				least=overlap
 				best=slot
+	# At the smallest zoom, use the space beside a badge or above its
+	# neighbour. Candidate edges cover every axis-aligned free rectangle.
+	for dims in [Vector2(24,11),Vector2(13,26),Vector2(24,10),Vector2(24,9),Vector2(24,8),Vector2(24,7),Vector2(24,6)]:
+		var xs=[cell.position.x,cell.end.x-dims.x]
+		var ys=[cell.position.y,cell.end.y-dims.y]
+		for b in occupied:
+			if not b.intersects(cell):continue
+			xs.append(b.position.x-dims.x-.01)
+			xs.append(b.end.x+.01)
+			ys.append(b.position.y-dims.y-.01)
+			ys.append(b.end.y+.01)
+		for y in ys:
+			if y>=heart.y:continue
+			for x in xs:
+				var candidate=Rect2(Vector2(x,y),dims)
+				if not cell.encloses(candidate):continue
+				if not occupied.any(func(b):return b.intersects(candidate)):return candidate
 	return best
 
 

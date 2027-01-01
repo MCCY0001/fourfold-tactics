@@ -8,6 +8,8 @@ const FLYING = [15, 16, 24, 57, 79, 85, 100, 101, 154]
 const LAUNCH = .237
 const SKILLS = [43, 48, 57, 59, 65, 71, 16, 85]
 const COLORS = {
+	170:"86dcfc",172:"ffe7bd",175:"ffd066",176:"ffae32",182:"ffb443",186:"ffe58e",189:"dfeef4",
+	191:"93eecf",196:"ff602f",198:"bbe458",202:"b5e8d1",204:"9be9ff",207:"53e1c4",208:"97ffe5",
 	13: "ffb567", 14: "51ffac", 15: "ff6324", 16: "72eeff", 21: "a2ff4f",
 	22: "469aff", 23: "ffd261", 24: "ff9532", 41: "80abff", 43: "fff392",
 	48: "ffab45", 52: "ffe266", 53: "a7ff4b", 57: "56bfff", 59: "ff4923",
@@ -18,7 +20,7 @@ const QUAKE = {15: .82, 16: .31, 24: 1.17, 48: .33, 52: .51, 59: .32, 65: .42, 7
 
 
 static func duration(k, distance = 1):
-	if k in [13, 14]:
+	if k in [13, 14, 175]:
 		return .145
 	if k in TELEPORT:
 		return .56

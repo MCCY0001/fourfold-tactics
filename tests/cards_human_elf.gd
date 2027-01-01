@@ -25,7 +25,7 @@ func cases():
 	var foe=g.spawn(4,1,40)
 	expect(g.power(eye,foe)==1,"plain falcon")
 	foe.mark=g.turn
-	expect(g.power(eye,foe)==5,"marked falcon")
+	expect(g.power(eye,foe)==4,"marked falcon")
 	fresh(2)
 	var cat=g.spawn(151,0,38)
 	cat.ap=2

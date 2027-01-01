@@ -50,7 +50,7 @@ func inspect_library(hud):
 	for filter in [hud.gallery_filter,hud.deck_filter]:
 		filter.reset()
 		filter.search("士兵")
-		expect(filter.cards(4).size()==79 and filter.cards(4).all(func(k):return hud.D.type_line(k).begins_with("士兵 · ")),"soldier filters")
+		expect(filter.cards(4).size()==99 and filter.cards(4).all(func(k):return hud.D.type_line(k).begins_with("士兵 · ")),"soldier filters")
 		filter.reset()
 	expect(hud.D.TERM_GROUPS.size() == 6, "card, combat and festival terms")
 	var visible_words = []
@@ -100,22 +100,22 @@ func inspect_library(hud):
 	hud.buttons = {"tab_book_1": box}
 	tap(pos)
 	expect(hud.active_filter() == library.search, "touch opens dictionary")
-	var lookups = {"首次行动时":[142,143], "行动时":[142,143], "远袭":[133,134,135,136], "攻城4":[37], "攻击建筑时":[37,66,89,99], "追猎 2":[20,93], "背水":[30,132],
-		"坚守 2":[78,106], "接应":[157,160], "余能 2":[165,166,167], "折返":[71,72,76,153]}
+	var lookups = {"首次行动时":[142,143], "行动时":[142,143], "远袭":[133,134,135,136,199], "攻城5":[37], "攻击建筑时":[3,37,66,89,99,171,197], "追猎 2":[20,93,174], "背水":[30,132,184],
+		"坚守 2":[78,106], "接应":[157,160,202], "余能 2":[165,166,167], "折返":[71,72,76,153,200]}
 	for label in lookups:
 		library.search.text=label
 		library.search.text_changed.emit(label)
 		var cards=library.examples().duplicate()
 		cards.sort()
 		expect(cards==lookups[label], "exact examples for "+label)
-		if label == "攻城4" or label == "追猎 2":
+		if label == "攻城5" or label == "追猎 2":
 			var title = library.term_label()
 			expect(title == hud.D.note_label(cards[0],library.term), "numbered dictionary title: "+label)
 			expect(hud.D.meaning(library.term,title) == hud.rules.note_text(library.term,title), "numbered lookup matches hover: "+label)
-	for label in ["攻城 4", "汲取 2", "汲取 3"]:
+	for label in ["攻城 5", "汲取 2", "汲取 3"]:
 		var previous = library.search.text
 		expect(library.select("lookup_"+label+"#8") and library.term_label()==label, "open exact printed keyword: "+label)
-		expect(library.examples().has(37 if label=="攻城 4" else 64), "source card remains visible: "+label)
+		expect(library.examples().has(37 if label=="攻城 5" else 64), "source card remains visible: "+label)
 		expect(not library.back() and library.search.text==previous, "restore search after numbered keyword")
 	for pair in [["幻魂","余魂"],["回影","残影"]]:
 		library.search.text=pair[0]
@@ -127,7 +127,7 @@ func inspect_library(hud):
 	expect(library.term=="攻击" and library.meaning("攻击")==hud.D.meaning("攻击"),"one attack term")
 	library.search.text = "回影"
 	library.search.text_changed.emit(library.search.text)
-	expect(library.term == "回影" and library.examples().size() == 4 and 153 in library.examples() and 75 not in library.examples(), "return action and its cards")
+	expect(library.term == "回影" and library.examples().size() == 5 and 153 in library.examples() and 75 not in library.examples(), "return action and its cards")
 	for alias in ["亡语","遗志"]:
 		library.search.text=alias
 		library.search.text_changed.emit(alias)

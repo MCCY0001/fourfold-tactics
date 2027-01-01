@@ -120,7 +120,7 @@ func read_data(m):
 	lesson_mask = lessons if lessons is int and lessons in range(32) else 0
 	var version = int(config.get_value("storage", "version", 2))
 	var width = int(config.get_value("storage", "slots", 0))
-	if version > 4 or (version == 4 and (width not in [89,105,121,137,153,169] or width > DB.CARDS.size())):
+	if version > 4 or (version == 4 and (width not in [89,105,121,137,153,169,209] or width > DB.CARDS.size())):
 		blocked = true
 		last_issue = "存档版本不兼容，已保留原文件"
 		return

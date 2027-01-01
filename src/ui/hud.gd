@@ -1906,7 +1906,12 @@ const FOLIOS = [
 	preload("res://assets/folio17.png"),
 	preload("res://assets/folio18.png"),
 	preload("res://assets/folio19.png"),
-	preload("res://assets/folio20.png")
+	preload("res://assets/folio20.png"),
+	preload("res://assets/folio21.png"),
+	preload("res://assets/folio22.png"),
+	preload("res://assets/folio23.png"),
+	preload("res://assets/folio24.png"),
+	preload("res://assets/folio25.png")
 ]
 const FilterBar = preload("res://src/ui/card_filter.gd")
 var artwork = -1
@@ -2412,13 +2417,15 @@ func badge_layout(u, foot):
 	# Reserve the edge for the green action outline, including the peak
 	# of the impact pulse. Hold this position even if armor is broken.
 	var radius = minf(width*.106,clampf(height*.188,7.,15.))
+	if height<52.:radius=minf(radius,height*.146)
 	var heart = heart_radius(u,radius)
 	var half_width = width*.48
 	var offset = minf(width*.34,half_width-heart*1.18-1.)
-	var center = (foot+Vector2.DOWN*minf(height*.115,10.)).round()
+	var lift = 6. * smoothstep(.8,1.,m.zoom) if m.layout==1 else 0.
+	var center = (foot+Vector2.DOWN*(minf(height*.115,10.)-lift)).round()
 	var right = (center+Vector2.RIGHT*offset).round()
 	var left = (center-Vector2.RIGHT*offset).round()
-	var gem = clampf(width*.062,4.,7.)
+	var gem = clampf(width*.062,3.,7.)
 	var dots = center+Vector2.DOWN*ceilf(radius+gem+1.5)
 	var gap = ceilf(gem*2.)
 	var extent = Vector2((C[u.k].ap-1)*gap*.5+gem*.8,gem) if C[u.k].ap>0 else Vector2.ZERO

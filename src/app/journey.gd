@@ -169,7 +169,11 @@ func begin(m):
 func loadout(m, number, theme_id):
 	if m.strategy == C.TUTORIAL:
 		var deck = DB.ROUTES[0][2]
-		return {"race":0,"rival":4,"deck":deck,"counts":DB.preset(deck,0).counts,
+		# The guided finale has a scripted opening and draw order.
+		var counts=DB.preset(deck,0).counts.duplicate()
+		counts.fill(0)
+		for k in [89,89,141,141,142,142,143,143,144,6,6,5,5,137,137,4,4,8,15,16]:counts[k]+=1
+		return {"race":0,"rival":4,"deck":deck,"counts":counts,
 			"foe":3,"realm":m.next_terrain(),"size":1}
 	if m.strategy==C.DUEL and m.tryout!=null: return m.tryout.loadout(m)
 	if modern(m):

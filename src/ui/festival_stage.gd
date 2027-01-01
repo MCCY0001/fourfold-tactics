@@ -103,7 +103,9 @@ func showcase(h,item,pos,size,focus=false,arrival=0.):
 static func name_of(item,r):
 	if item in R.Camp.GOODS:return R.Camp.SERVICES[R.Camp.GOODS.find(item)]
 	if item is int:return D.CARDS[item].n
-	if item=="edition":return F.HERO[r.race][4]
+	if item=="edition":
+		var prefix="" if r.get("trial",false) else "传承补偿 · "
+		return prefix+F.HERO[r.race][4]
 	if item=="scroll":return "王庭行军令"
 	if item=="supply":return "军需嘉奖 × 3"
 	return F.SIGNS[item][0]
@@ -116,7 +118,7 @@ static func description(item,r=null):
 	var legacy=r and r.get("rules",1)<2
 	if item in R.Camp.GOODS:return R.Camp.INFO[R.Camp.GOODS.find(item)]
 	if item is int:return " · ".join(F.tags(item))
-	if item=="edition":return F.EXTRAS[3]
+	if item=="edition":return F.extra({"mod":3,"k":F.HERO[r.race][3]})
 	if item in F.RELICS:return F.SIGNS[item][1]
 	if item=="supply":return "带到本届市集与营地"
 	return F.OLD[item][1] if legacy and item in F.OLD else F.SIGNS[item][1]
@@ -702,7 +704,6 @@ func rewards(h,v,r):
 		var item=group(r,i)[0]
 		var label=name_of(item,r)
 		var text=description(item,r)
-		if item is String and item=="edition":text=F.extra({"mod":3,"k":F.HERO[r.race][3]})
 		var accent=K.TEAL if selected==i else (K.GOLD if hot else K.BRASS)
 		K.panel(h,panel,accent)
 		center(h,label,Vector2(x,543),415,26,accent if selected==i else K.GOLD)

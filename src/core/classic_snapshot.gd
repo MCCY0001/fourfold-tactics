@@ -1,7 +1,7 @@
 extends RefCounted
 ## Only stable states from the classic ruleset. No nodes, visuals, AI or pending actions.
 const DB = preload("res://data/cards.gd")
-const VERSION = 1
+const VERSION = 2
 const FIELDS = [
 	"first_side","side","turn","serial","mode","terrain","obstacles","forest_seed",
 	"forest_message","health_cap","grass","sprouts","traps","ice","units","players",
@@ -18,7 +18,7 @@ static func take(g):
 	return d.duplicate(true)
 
 static func valid(d):
-	if not d is Dictionary or d.get("version")!=VERSION or not d.has_all(FIELDS):
+	if not d is Dictionary or d.get("version") not in [1,VERSION] or not d.has_all(FIELDS):
 		return false
 	if not d.get("seed") is int or not d.get("state") is int or not d.get("realm") is Dictionary or not d.realm.has_all(REALM):
 		return false
@@ -33,7 +33,7 @@ static func valid(d):
 			var cell = d[key][z]
 			if z not in range(81) or not cell is Dictionary or cell.get("s") not in [0,1]: return false
 			if key=="ice" and not cell.get("until") is int: return false
-			if key=="traps" and cell.get("k") not in [13,14]: return false
+			if key=="traps" and cell.get("k") not in [13,14,175]: return false
 	if not d.players is Array or d.players.size()!=2: return false
 	for p in d.players:
 		if not p is Dictionary or not p.has_all(["hand","pile","energy","cap","round","fatigue"]): return false
@@ -56,6 +56,9 @@ static func valid(d):
 static func restore(g, saved):
 	if not valid(saved): return false
 	var d = saved.duplicate(true)
+	if d.version==1:
+		for p in d.players:
+			p.hand=p.hand.map(func(k):return DB.CRYSTAL if k==169 else k)
 	for key in FIELDS:
 		g.set(key,d[key])
 	g.realm = g.Realm.new()

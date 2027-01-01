@@ -147,7 +147,7 @@ static func pulse(g,kind,actor=null,k=-1):
 		"play":
 			if k in DB.BUILDINGS and g.Festival.fire(g,0,"oldwall"):
 				h.armor+=2
-			if k in [13,14] and g.Festival.fire(g,0,"quiver"):
+			if k in [13,14,175] and g.Festival.fire(g,0,"quiver"):
 				h.ap+=1
 			if k in DB.SPELLS and h.hp*2<g.maxhp(h) and g.Festival.fire(g,0,"still"):
 				g.heal(h,2)

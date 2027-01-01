@@ -1,0 +1,46 @@
+extends SceneTree
+## Round robin. Give each list both initiative positions for the same board and deal seed.
+const G=preload("res://src/core/battle.gd")
+const D=preload("res://data/cards.gd")
+
+func _init():
+	var args=OS.get_cmdline_user_args()
+	var shard=int(args[0]) if args else 0
+	var count=int(args[1]) if args else 1
+	var boards=int(args[2]) if args else 1
+	var pair=0
+	var games=0
+	for board in boards:
+		for a in 24:
+			for b in range(a+1,24):
+				pair+=1
+				if pair%count!=shard:continue
+				var seed_no=872611+pair*113
+				for start in 2:
+					var g=G.new()
+					var left=D.ROUTES[a/3][a%3]
+					var right=D.ROUTES[b/3][b%3]
+					if not g.reset(left,right,seed_no,1,board%8,[],false,[a/3,b/3],[],start,true) or not g.confirm_opening(g.opening_discards(0)):
+						printerr("FAIL setup ",a," ",b)
+						quit(1)
+						return
+					var commands=0
+					var played={}
+					while g.winner<0 and commands<650:
+						var action=g.choose(0)
+						if action[0]=="card":
+							var k=g.players[g.side].hand[action[1]]
+							played[k]=played.get(k,0)+1
+						if not g.act.callv(action):
+							printerr("FAIL ",[a,b,board,start,g.turn,action,g.players[g.side].hand])
+							quit(1)
+							return
+						commands+=1
+					if g.winner<0:
+						printerr("FAIL timeout ",[a,b,board,start])
+						quit(1)
+						return
+					games+=1
+					print("MATCH ",JSON.stringify([a,b,board,start,g.winner,g.turn,commands,played]))
+	print("LEAGUE_OK ",games)
+	quit()

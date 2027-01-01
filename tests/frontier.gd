@@ -1,0 +1,259 @@
+extends SceneTree
+const R=preload("res://src/app/festival_run.gd")
+const D=R.DB
+const G=R.G
+var g
+var total=0
+var errors=0
+
+func check(value,label):
+	total+=1
+	if not value:
+		errors+=1
+		printerr("FAIL ",label)
+
+func reset(race=0):
+	g=G.new()
+	g.reset(0,1,203,1,0,[],false,[race,1])
+	g.obstacles=[]
+	g.players[0].energy=10
+	g.players[0].cap=10
+
+func card(k,z,picks=-1,paid=false):
+	var p=g.players[0]
+	p.hand=[k]
+	p.energy=10
+	var original=g.units.duplicate(true)
+	g.simulate("card",0,z,paid,picks)
+	check(g.units==original and p.hand==[k] and p.energy==10,["preview",k])
+	check(g.act("card",0,z,paid,picks) and not p.hand,["use",k,z,picks])
+
+func unit(k,z,s=0):
+	var a=g.spawn(k,s,z)
+	a.ap=D.CARDS[k].ap
+	return a
+
+func cases():
+	reset()
+	var a=unit(169,39)
+	check(g.damage_after_defence(a,2)==2,"no guard on friendly turn")
+	g.side=1
+	check(g.damage_after_defence(a,2,true)==1 and g.damage_after_defence(a,2)==2,"lone guard")
+	reset()
+	a=unit(4,38)
+	var b=unit(5,39)
+	g.players[0].hand=[170]
+	g.realm.halted[b.id]=true
+	check(not g.act("card",0,38,false,[39]) and a.z==38 and b.z==39 and g.players[0].energy==10,"blocked swap atomic")
+	g.realm.halted.clear()
+	var points=a.ap
+	card(170,38,[39])
+	check(a.z==39 and b.z==38 and a.ap==points,"swap")
+	card(171,37)
+	var tower=unit(10,40,1)
+	check(g.power(g.heroes[0],tower)==g.C[171].atk+2,"hook")
+	a.hp-=3
+	card(172,39)
+	check(a.hp==g.maxhp(a)-1 and not g.strikes(a),"stop attacking")
+	card(173,29,[38])
+	check(b.plate==1,"cover")
+	reset()
+	a=unit(174,38)
+	b=unit(4,40,1)
+	b.hp-=1
+	check(g.act("hit",38,40) and b.hp==3 and b.slow==1,"hunt a hurt soldier")
+	card(175,28)
+	card(177,29)
+	check(g.units[29].armor==1,"hound")
+	var e=unit(4,19,1)
+	g.move_to(e,28,[28])
+	check(e.slow==2 and e.hp==6 and 28 not in g.traps,"tripwire")
+	reset()
+	a=unit(4,39)
+	card(176,39,[38])
+	check(a.z==38,"guide")
+	reset()
+	a=unit(178,38)
+	b=unit(4,39,1)
+	unit(29,31)
+	check(g.act("hit",38,39,true) and b.z==40 and b.hp==g.maxhp(b)-g.C[178].atk-1,"push next to monument")
+	reset()
+	a=unit(179,38)
+	tower=unit(10,39)
+	tower.hp-=3
+	check(not g.act("end",-1,-1,false,[["repair38",37]]) and g.side==0,"no illegal repair")
+	check(g.act("end",-1,-1,false,[["repair38",39]]) and tower.hp==g.maxhp(tower)-1,"cart")
+	reset()
+	a=unit(4,39)
+	unit(180,29)
+	check(g.act("walk",39,40) and a.plate==2,"beacon")
+	card(181,37)
+	b=unit(4,38,1)
+	check(g.power(g.heroes[0],b)==g.C[181].atk+1,"intercept")
+	b.shield=true
+	b.armor=3
+	card(182,38)
+	check(not b.shield and b.armor==3 and b.hp==7,"shield only")
+	card(182,38)
+	check(b.armor==0 and b.hp==6,"armor before damage")
+	reset()
+	a=unit(183,38)
+	unit(4,39,1)
+	unit(4,40,1)
+	check(39 not in g.strikes(a) and 40 in g.strikes(a),"crossbow range")
+	reset()
+	a=unit(184,38)
+	a.hp=2
+	unit(4,39,1)
+	check(g.act("hit",38,39) and g.steps and g.act("step",38,29),"wounded messenger")
+	reset()
+	a=unit(4,40)
+	card(185,38,[40,39])
+	check(g.formed(a),"assemble")
+	a.shield=true
+	card(186,39,[38])
+	check(not a.shield and g.units[38].shield,"transfer one shield")
+	reset()
+	a=unit(4,29)
+	card(187,38)
+	check(g.act("walk",38,39) and g.act("step",29,38) and a.z==38,"follow")
+	reset(1)
+	a=unit(109,39)
+	a.hp-=2
+	card(188,38,[39,38])
+	check(a.hp==g.maxhp(a),"precision repair")
+	a.exhaust=true
+	card(189,39)
+	check(a.plate==3,"exhausted armor")
+	reset(1)
+	a=unit(109,39)
+	a.armor=1
+	unit(190,38)
+	g.Frontier.dawn(g)
+	check(g.act("step",39,40) and a.armor==0 and a.plate==2 and not g.steps,"switch rail")
+	reset(2)
+	a=unit(4,38,1)
+	b=unit(4,39,1)
+	a.mark=g.turn+2
+	card(191,38,[39])
+	check(a.hp==5 and a.mark<g.turn and b.mark>=g.turn,"pass mark")
+	reset(2)
+	a=unit(192,38)
+	b=unit(4,29)
+	unit(4,39,1)
+	check(g.act("hit",38,39) and g.act("step",38,47) and g.act("step",29,38) and b.z==38,"skate relay")
+	reset(2)
+	card(175,38)
+	card(193,39,[38,40])
+	check(38 not in g.traps and g.traps[40].k==175,"move own trap")
+	reset(3)
+	a=unit(60,39)
+	var hp=g.heroes[0].hp
+	g.players[0].hand=[194]
+	check(not g.act("card",0,38,true,[39]) and g.heroes[0].hp==hp,"no charge for incomplete pair")
+	card(194,38,[39,40],true)
+	check(a.z==40 and g.heroes[0].hp==hp-1,"blood movement")
+	card(196,40)
+	check(40 not in g.units,"sacrifice")
+	reset(3)
+	g.heroes[0].hp=8
+	a=unit(195,38)
+	unit(4,39,1)
+	check(g.act("hit",38,39) and g.heroes[0].hp==8+mini(3,g.C[195].atk),"low health drain")
+	reset(4)
+	a=unit(197,38)
+	b=unit(4,30)
+	b.birth=g.turn-1
+	unit(11,39,1).hp=1
+	check(g.act("hit",38,39) and g.act("step",30,39),"breach")
+	b.hp=2
+	b.rage=1
+	card(198,39)
+	check(b.hp==5,"rage heal")
+	reset(4)
+	a=unit(199,40)
+	b=unit(66,39)
+	unit(4,41,1)
+	check(g.act("hit",40,41) and g.act("step",39,30) and g.far(b),"advance to raid")
+	reset(5)
+	unit(200,29)
+	a=unit(153,38)
+	a.hp-=2
+	check(g.act("walk",38,39) and g.act("return",39,38) and a.hp==g.maxhp(a),"return by lamp")
+	reset(5)
+	a=unit(201,38)
+	b=unit(73,40)
+	unit(4,39,1)
+	check(g.act("hit",38,39) and g.act("step",40,31),"flanking partner")
+	unit(73,29)
+	check(not g.targets(202,0),"two hits required")
+	g.heroes[0].used=2
+	card(202,29,[30])
+	check(g.heroes[0].z==30 and g.heroes[0].used==2,"retreat")
+	reset(6)
+	a=unit(203,38)
+	g.freeze_ground(38,0)
+	check(g.act("walk",38,39) and 39 in g.ice,"extend frost")
+	b=unit(4,40,1)
+	card(204,40,[39])
+	check(b.z==41,"crosswind")
+	unit(205,38)
+	g.players[0].energy=3
+	check(g.act("end",-1,-1,false,[["nest",39]]) and a.plate==2,"nest")
+	reset(7)
+	a=unit(206,38)
+	b=unit(4,39)
+	a.soul=true
+	g.Frontier.dawn(g)
+	check(g.act("step",38,39) and not a.soul and b.shield,"soul")
+	a=unit(4,40,1)
+	card(207,40)
+	var curse=a.curse
+	card(207,40)
+	check(curse==a.curse and a.slow==1,"keep curse")
+	card(208,28)
+	check(g.units[28].phantom and not g.units[28].shield,"summon without shield")
+	card(208,28)
+	check(g.units[28].shield and not g.targets(208,0),"do not summon if shielded phantom present")
+
+func rewards():
+	var used={}
+	for race in 8:
+		for lane in 3:
+			var row=R.F.path(race,lane)
+			var counts=D.preset(D.ROUTES[race][lane],race).counts.duplicate()
+			for k in D.LIST:
+				if counts[k]:used[k]=true
+			for k in row.swap:counts[k]-=1
+			for k in row.pivot:counts[k]+=1
+			check(D.valid(counts) and D.compatible(counts,race),["pivot",row.id])
+			for length in R.LENGTHS:
+				var book=R.fresh()
+				book.heroes[race]=R.hero(book,race)
+				book.heroes[race].xp=12
+				check(R.open(book,race,lane,length,0,16,183+lane),"start")
+				var r=book.run
+				var cards=R.Rewards.ids(r)
+				check(r.initial==row.initial and cards.size()==10 and r.offers.any(func(id):return R.Rewards.sources(cards,id).size()>0),["gift",row.id])
+				R.add_sign(r,r.offers[0])
+				r.stage=1
+				R.offers(r)
+				check(r.offers[0].size()==3 and r.offers[1].size()==2 and r.offers[2].size() in [1,2],["three packs",row.id])
+				if length==3:
+					var saved=r.duplicate(true)
+					check(r.paired.size()==3 and R.Rewards.unique(r.paired).size()==3,"three different items")
+					check(R.Rewards.hits(R.Rewards.sources(cards+r.offers[0],r.paired[0]),r.offers[0]).size()>0,["direct synergy",row.id])
+					check(R.bonuses(saved,"pair")==r.paired,"pair restored")
+					for id in R.F.pool(race):R.add_sign(saved,id)
+					R.offers(saved)
+					check(saved.paired.count("edition")==1 and saved.paired.count("supply")==2,"depleted paired pool")
+					check("edition" in R.bonuses(saved,"core"),"depleted regular pool")
+	check(used.size()==201,"preset coverage")
+	for k in range(169,209):check(k in used,["new card in preset",k])
+	check(not R.Rewards.eligible([73,155],"mirror") and R.Rewards.eligible([73,155,71],"mirror"),"removed sources")
+
+func _init():
+	cases()
+	rewards()
+	print("FRONTIER_OK ",total," ERRORS ",errors)
+	quit(int(errors>0))

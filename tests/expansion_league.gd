@@ -199,7 +199,7 @@ func _init():
 		workers = int(args[1])
 	if args.size()>=3:
 		initial_seed = int(args[2])
-	if D.LIST.size()!=168 or workers<=0 or worker<0 or worker>=workers:
+	if D.LIST.size()!=208 or workers<=0 or worker<0 or worker>=workers:
 		quit(2)
 		return
 	if OS.has_environment("FOURFOLD_TACTICS_LEAGUE_DIR"):

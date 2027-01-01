@@ -131,7 +131,7 @@ func reading():
 			var crop=h.source_crop(k,Rect2(0,0,300,400))
 			check(crop[0] in h.TALE_SHEETS and Rect2(Vector2.ZERO,crop[0].get_size()).encloses(crop[1]),["paint",k])
 			crests[[crop[0],crop[1]]]=true
-	check(crests.size()==16 and tales.size()==168 and speech.size()==79,"full gallery")
+	check(crests.size()==16 and tales.size()==208 and speech.size()==99,"full gallery")
 	reader.large = false
 
 

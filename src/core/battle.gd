@@ -18,6 +18,7 @@ var ai_stats = {}
 # Visual contact data for reductions that may not produce a hit.
 var protection = []
 const Policy = preload("res://src/core/ai_policy.gd")
+const Frontier = preload("res://src/core/frontier.gd")
 const ROCKS = [11, 15, 30, 32, 48, 50, 65, 69]
 const SIZES = [Vector2i(9, 9), Vector2i(7, 7), Vector2i(7, 5)]
 const STONES = [ROCKS, [20, 24, 56, 60], [22, 58]]
@@ -313,7 +314,7 @@ func spawn(k, s, z):
 		"z": z,
 		"hp": C[k].hp,
 		"id": serial,
-		"ap": 1 if k == 12 else (C[k].ap if k in [6, 134, 135, 143] else 0),
+		"ap": 1 if k == 12 else (C[k].ap if k in [6, 134, 135, 143, 187] else 0),
 		"bonus": 0,
 		"slow": 0,
 		"spent": 0,
@@ -511,6 +512,7 @@ func start_turn(s, staged = false):
 						last = "雷纹碑击败英雄"
 						return
 	if not festival.is_empty(): Festival.begin(self,s)
+	Frontier.dawn(self)
 	p.cap = p.energy
 	last = action_label()
 	if p.round > 1:
@@ -564,7 +566,7 @@ func routes(u):
 			and ((a in traps and traps[a].s != u.s) or (a in ice and ice[a].s != u.s) or (terrain == Realm.ICE and a in realm.cells))
 		):
 			continue
-		for z in adj(a, u.k in FLY or u.k in [6, 73, 90, 96, 151]):
+		for z in adj(a, u.k in FLY or u.k in [6, 73, 90, 96, 151, 177]):
 			if not inside(z) or visited.has(z):
 				continue
 			if u.k not in FLY:
@@ -601,7 +603,7 @@ func targets(k, s):
 		return []
 	if k in DB.WEAPONS:
 		return [hero]
-	if k >= 89 and k in DB.SPELLS:
+	if k >= 89 and k != 175 and k in DB.SPELLS:
 		return expansion_targets(k, s)
 	if k in NEW_MAGIC:
 		return class_targets(k, s)
@@ -610,6 +612,7 @@ func targets(k, s):
 		for v in units.values():
 			if dist(v.z, hero) > C[k].r and not V.reach(self,k,s,v.z):
 				continue
+			if k==24 and v.s==s and v.k in DB.BUILDINGS and v.hp<maxhp(v):out.append(v.z)
 			if v.s == s and v.k not in DB.BUILDINGS:
 				if k == 21 and v.hp < maxhp(v):
 					out.append(v.z)
@@ -646,7 +649,7 @@ func power(u, v=null):
 	if u.w == 36 and u.hp * 2 <= maxhp(u):
 		atk += 3
 	if v!=null and u.w == 37 and v.k in DB.BUILDINGS:
-		atk += 4
+		atk += 5
 	if v!=null and u.w == 20 and v.hp < maxhp(v):
 		atk += 2
 	if u.k == 30 and u.hp <= 3:
@@ -661,12 +664,12 @@ func power(u, v=null):
 		if units[z].k not in DB.BUILDINGS:
 			ally = true
 	if ally and u.w == 33:
-		atk += 2
+		atk += 3
 	if ally and u.k == 31:
 		atk += 2
 	if buff and u.k not in DB.BUILDINGS:
 		atk += 1
-	if v!=null and (u.w == 3 or u.k == 32) and v.k in DB.BUILDINGS:
+	if v!=null and u.k == 32 and v.k in DB.BUILDINGS:
 		atk *= 2
 	if drum_ready(u):
 		atk += 1
@@ -721,6 +724,7 @@ func heal(u, n, provider_id = -1):
 
 
 func strikes(u):
+	if u.get("bandaged",-1)==turn:return []
 	if festival.has("v") and u.s==0:
 		if u.ap<=0:return []
 		var legal=V.enemies(self,u)
@@ -735,9 +739,9 @@ func strikes(u):
 	for v in units.values():
 		if u.k == 102 and v.k == 12:
 			continue
-		if u.k == 32 and dist(u.z, v.z) < 2:
+		if u.k in [32,183] and dist(u.z, v.z) < 2:
 			continue
-		if u.w == 17 and u.z % 9 != v.z % 9 and int(u.z / 9) != int(v.z / 9):
+		if u.w in [17,171] and u.z % 9 != v.z % 9 and int(u.z / 9) != int(v.z / 9):
 			continue
 		var reach = 2 if u.k==137 and formed(u) else weapon(u).r
 		if v.s != u.s and dist(u.z, v.z) <= reach and not concealed(v):
@@ -793,7 +797,7 @@ func damage_preview(u, z):
 	if u.w == 17 and not lethal:
 		var n = z + int((z - u.z) / dist(u.z, z))
 		if n in units and dist(n, z) == 1 and units[n].s != u.s:
-			hits[n] = 2
+			hits[n] = 3 if units[n].k in DB.ARMY else 2
 	if (u.k == 8 or u.w == 40 or (u.w == 104 and v.k in DB.ARMY)) and not lethal:
 		for n in adj(z):
 			if units.has(n) and units[n].s != u.s:
@@ -805,6 +809,7 @@ func damage_preview(u, z):
 
 func bomb_preview(k, z, bonus=0):
 	var dmg = {z: C[k].atk+bonus}
+	if k==101 and units[z].k in DB.BUILDINGS:dmg[z]+=2
 	if k in [15,101] and not (units[z].k == 12 and damage_after_defence(units[z], dmg[z]) >= units[z].hp):
 		for n in adj(z):
 			if n in units and units[n].s != side:
@@ -848,7 +853,7 @@ func damage_after_defence(v, dmg, spend = false):
 		var reduction = 0
 		if v.k == 106 and beside(v,true):
 			reduction = 2
-		elif v.k == 42 and beside(v, false):
+		elif (v.k == 42 and beside(v,false)) or (v.k==169 and not beside(v,false)) or (v.k==183 and beside(v,true)):
 			reduction = 1
 		elif v.k == 78 and v.z in ice and ice[v.z].s == v.s:
 			reduction = 2
@@ -1128,6 +1133,8 @@ func resolve_spell(k, z, plus, choice,seal=0):
 		var extra = mini(mini(2, u.spent), action_cap(u) - u.ap)
 		u.spent -= extra
 		u.ap += extra
+	elif k==24 and units[z].s==side:
+		heal(units[z],2)
 	elif k in [15, 16, 24]:
 		var damage_map = bomb_preview(k, z,int(seal==13))
 		if k == 16:
@@ -1219,13 +1226,14 @@ func resolve_action(t, a, z, plus, choice, staged):
 		if report: report.returned(self,w)
 		w.returning = 0
 		V.returned(self,w,origin)
+		if w.hp>0:Frontier.returned(self,w)
 		if w.hp>0 and Festival.fire(self,side,"mirror"):
 			w.armor += 2
 			heroes[side].ap += 1
 		last = "回影"
 		return true
 	if t == "end":
-		if not side and festival.has("v") and choice is Array and not V.Answers.pay_end(self,choice):return false
+		if not Frontier.finish(self,choice):return false
 		finish_turn()
 		if winner < 0:
 			# Both halves of the handover share a batch. Keep outgoing
@@ -1262,15 +1270,16 @@ func resolve_action(t, a, z, plus, choice, staged):
 		var modern=side==0 and festival.has("v")
 		var rite=modern and p.tags[a].has("rite")
 		var summon=modern and p.tags[a].has("summon")
-		if not rite and not summon and (k >= 89 or k == 47) and not choices_valid(k,z,choice):
+		if not rite and not summon and (k >= 89 or k in [9,41,47]) and not choices_valid(k,z,choice):
 			return false
 		if k in [71, 75] and choice not in blink_cells(units[z]):
 			return false
 		var paid_cost=hand_cost(side,a)
 		if modern and V.shortage(self,k,p.tags[a]) and not V.ready(self,"oath"):plus=true
+		if k==194 and plus!=(selected_cells(choice).size()==2):return false
 		if plus:
 			var life=card_life(a)
-			if k not in [59,60,64,121,122] or heroes[side].hp <= life+(Hex.card_price(self,p.tags[a]) if modern else 0):
+			if k not in [59,60,64,121,122,194] or heroes[side].hp <= life+(Hex.card_price(self,p.tags[a]) if modern else 0):
 				return false
 			if modern:V.pay(self,k,p.tags[a],true)
 			hit(heroes[side].z, life, true, "血契")
@@ -1301,11 +1310,11 @@ func resolve_action(t, a, z, plus, choice, staged):
 		if not card.is_empty() and k not in DB.ARMY and not card.get("refit",false):
 			Festival.deployed(self,side,card,z,plus)
 		if k in DB.SPELLS:
-			if k in [15, 16, 24, 53, 57, 59, 77, 79, 85, 88, 100, 101, 103, 154, 156]:
+			if k in [15, 16, 24, 53, 57, 59, 77, 79, 85, 88, 100, 101, 103, 154, 156, 182, 191, 204, 207]:
 				heroes[side].revealed = true
 			events.append({"t": "effect", "k": k, "z": z})
-			last = C[k].n + " · " + ("施放" if k >= 15 else "布设")
-			if staged and k not in [13, 14, 22, 71, 75]:
+			last = C[k].n + " · " + ("施放" if k not in [13,14,175] else "布设")
+			if staged and k not in [13, 14, 175, 22, 71, 75]:
 				pending_magic = {"t": "card", "k": k, "z": z, "plus": plus, "choice": choice}
 				if seal:pending_magic.seal=seal
 			else:
@@ -1317,7 +1326,7 @@ func resolve_action(t, a, z, plus, choice, staged):
 			heroes[side].dur = card.get("left",C[k].dur+int(seal==16))
 			if not side and heroes[side].dur>0 and Hex.trigger(self,"crack",true):heroes[side].dur=maxi(1,heroes[side].dur-1)
 			if not festival.is_empty():heroes[side].tempered=seal==16
-			heroes[side].blood_bolt = turn if k == 122 and plus else -1
+			heroes[side].blood_bolt = turn+2 if k == 122 and plus else -1
 		else:
 			after_spawn(spawn(k, side, z), plus, choice)
 			if seal==15:Festival.F.Enchant.deploy(self,units.get(z),card)
@@ -1354,6 +1363,7 @@ func resolve_action(t, a, z, plus, choice, staged):
 		if teleport:V.log_event(self,"morning")
 		else:
 			V.terrain(self,u,a,route)
+			Frontier.walked(self,u,a,route,true)
 			Hex.walk(self,u,route)
 			V.intercept(self,u)
 		if side==0 and not festival.is_empty():Festival.Prayers.pulse(self,"walk",u)
@@ -1363,7 +1373,7 @@ func resolve_action(t, a, z, plus, choice, staged):
 	if t == "hit" and z in strikes(u):
 		if not valid_attack_choice(u, choice):
 			return false
-		if plus and alt_name(u) == "":
+		if plus and (alt_name(u) == "" or (u.k==178 and not close_throw(u,units[z]))):
 			return false
 		steps.clear()
 		u.revealed = true
@@ -1422,7 +1432,7 @@ func nearest(z, s, r, kind, exclude = -1):
 			continue
 		if kind == "curse" and (v.curse >= turn or v.k in DB.BUILDINGS):
 			continue
-		if kind == "soul" and (v.k not in [83,84,87,113,114] or v.soul):
+		if kind == "soul" and (v.k not in [83,84,87,113,114,206] or v.soul):
 			continue
 		var score = dist(z, v.z) * 4000 + v.hp * 100 + v.z
 		if score < rank:
@@ -1544,7 +1554,7 @@ func field_start(s):
 				active_structures[u.id] = true
 				v.mark = turn + 2
 		if u.k == 86:
-			var v = nearest(u.z, 1 - s, 2, "curse")
+			var v = nearest(u.z, 1 - s, 3, "curse")
 			if v:
 				active_structures[u.id] = true
 				apply_curse(v, C[86].curse)
@@ -1577,6 +1587,14 @@ func push(u, origin):
 		return
 	if festival.has("v") and festival.v.has("gust"):festival.v.gust.append(u.id)
 	move_to(u, z, [z], true)
+	if u.s!=side and u.k in DB.ARMY and heroes[side].get("obelisk",-1)!=turn:
+		for cell in adj(z):
+			var stone=units.get(cell)
+			if stone and stone.s==side and stone.k==29:
+				heroes[side].obelisk=turn
+				active_structures[stone.id]=true
+				if u.hp>0 and winner<0:hit(z,1,false,"雷纹碑",29)
+				break
 	if not side and u.hp>0 and u.s and z in ice and ice[z].s==0 and V.fire(self,"frost"):u.limited=true
 	if report and u.z==z and z in ice and ice[z].s==side and u.s!=side:
 		report.award(self,19,side,-1,u.id)
@@ -1597,6 +1615,7 @@ func push(u, origin):
 
 func move_to(u, z, route, forced = false, returning = false):
 	var a = u.z
+	u.moved=turn
 	var prior = cover_state()
 	var mirror = not forced and not returning and neighbors(u, 72)
 	if not forced and not returning and u.k==153:
@@ -1626,6 +1645,7 @@ func move_to(u, z, route, forced = false, returning = false):
 		var hp=u.hp
 		hit(z, C[k].atk, false, "", k)
 		V.trap(self,u,z,hp-u.hp)
+		if k==175 and u.hp>0:u.slow=maxi(2,u.slow)
 	if u.hp > 0 and z in ice and ice[z].s != u.s and u.k not in FLY:
 		if forced:
 			u.slow = maxi(u.slow, 1)
@@ -1704,6 +1724,10 @@ func after_spawn(u, plus, choice):
 	if u.k in DB.ARMY:
 		signal_neighbor(u, 9)
 	var z = u.z
+	if u.k in Frontier.HINTS:
+		Frontier.entry(self,u,selected_cells(choice))
+		return
+	if u.k==177 and adj(z).any(func(n):return n in traps and traps[n].s==side):u.armor+=1
 	if u.k >= 89:
 		expansion_entry(u, choice)
 		return
@@ -1719,6 +1743,7 @@ func after_spawn(u, plus, choice):
 		60:
 			if plus:
 				u.brand = 2
+				u.plate+=1
 		78:
 			freeze_ground(z, side)
 		81:
@@ -1739,7 +1764,9 @@ func class_magic(k, z, plus, choice):
 	var s = side
 	match k:
 		41:
-			u.boost = maxi(u.boost, 2 if beside(u, false) else 1)
+			var cells=selected_cells(choice)
+			if cells:Frontier.shift(self,u,cells[0])
+			else:u.boost = maxi(u.boost, 2 if beside(u, false) else 1)
 		43:
 			if heal(u, 3):
 				u.shield = true
@@ -1766,7 +1793,7 @@ func class_magic(k, z, plus, choice):
 			if report and marked and u.hp<old_hp: report.award(self,6,side,-1,u.id)
 			offer_skate(heroes[s])
 		59:
-			hit(z, 4 if plus else 2)
+			hit(z, (3 if u.k==12 else 4) if plus else 2)
 			if report and plus and paid: report.award(self,9,side,-1,u.id)
 		64:
 			u.boost = maxi(u.boost, 4 if plus else 2)
@@ -1822,7 +1849,7 @@ func offer_walk(u, why = "移动", dest = -1):
 		return
 	for n in adj(u.z):
 		if (dest == -1 or n == dest) and free_cell(n):
-			if why == "游射" and u.k not in [55,58,148] and u.w!=147:
+			if why == "游射" and u.k not in [55,58,148,192] and u.w!=147:
 				signal_neighbor(u, 56)
 			if n in steps and steps[n][0] != u.z:
 				var group = steps[n]
@@ -1851,6 +1878,20 @@ func bonus_step(a, z):
 			return false
 		info = [a, info[2][a]]
 	steps.clear()
+	if info[1] in ["封灯","分轨"]:
+		var giver=units[a]
+		if info[1]=="封灯":
+			giver.soul=false
+			units[z].shield=true
+			V.soul(self,giver)
+		else:
+			units[giver.rail].proc=true
+			pay_armor(giver,1)
+			Frontier.shift(self,giver,z)
+			if giver.hp>0:giver.plate+=2
+		Frontier.dawn(self)
+		last=info[1]
+		return true
 	if info[1] in ["维修","转甲"]:
 		var source = units[a]
 		var target = units[z]
@@ -1858,6 +1899,7 @@ func bonus_step(a, z):
 			pay_armor(source,1)
 			heal(target,2,source.id)
 		else:
+			source.proc=true
 			var temp = pay_armor(source,2)
 			target.plate += temp
 			target.armor += 2-temp
@@ -1872,11 +1914,16 @@ func bonus_step(a, z):
 	else:
 		var u = units[a]
 		move_to(u, z, [z])
+		Frontier.walked(self,u,a,[z],false)
 		if info[1]=="撞城" and u.hp>0: heal(u,2)
 		if report and info[1]=="游射": report.award(self,7,u.s,u.id)
 		if report and info[1]=="移动" and [u.id,report.command] in report.advance_ids: report.award(self,12,u.s,u.id)
 		if info[1] == "游射":
 			u.skate = 1
+			if u.k==192 and u.hp>0 and not u.proc:
+				u.proc=true
+				for n in Frontier.allies(self,side,a,true):
+					if n!=z:offer_walk(units[n],"补位",a)
 			if info.size() > 2 and info[2] is int and info[2] >= 0 and u.hp > 0:
 				var x = nearest(z, 1 - side, 3, "mark", info[2])
 				if x:
@@ -1914,7 +1961,7 @@ func overload(u):
 func alt_name(u):
 	if overload(u):
 		return "超载"
-	if u.k in [80,82,163] or u.w==164:
+	if (u.k==178 and not u.used) or u.k in [80,82,163] or u.w==164:
 		return "击退"
 	return ""
 
@@ -1922,15 +1969,19 @@ func alt_name(u):
 func extra_attack(u, v):
 	var b = u.boost + u.brand + u.rage
 	if v!=null:
-		if (u.k == 89 or u.w == 99) and v.k in DB.BUILDINGS: b += 1
+		if v.k in DB.BUILDINGS:
+			if u.k==89:b+=1
+			if u.w==3:b+=9
+			if u.w in [99,171] or u.k==197:b+=2
+		if u.w==181 and v.k in DB.ARMY and dist(u.z,v.z)==1:b+=1
 		if v.k in DB.ARMY:
-			if u.k == 93 and v.hp < maxhp(v): b += 2
+			if u.k in [93,174] and v.hp < maxhp(v): b += 2
 			if u.k == 95 and v.hp == maxhp(v): b += 1
 			if u.k == 133 and far(u): b += 2
 		if u.w==162 and v.z in ice and ice[v.z].s==u.s: b+=2
 		if u.w==164 and v.k not in DB.BUILDINGS and hard_backstop(u.z,v.z): b+=2
 		if u.w==159 and u.used==1 and adj(v.z).any(func(n): return n in units and units[n].s==u.s and DB.unit_type(units[n].k)=="灵狐"): b+=2
-		if u.k==145 and v.mark>=turn: b+=2
+		if u.k==145 and v.mark>=turn: b+=1
 		if u.w == 116 and v.curse >= turn: b += 2
 		if u.k == 66 and v.k in DB.BUILDINGS: b += 1
 	if u.k==157 and heroes[u.s].used>=2: b+=2
@@ -1939,7 +1990,7 @@ func extra_attack(u, v):
 	if u.k==148:
 		var attacker=u.s if v==null else side
 		if adj(u.z).any(func(n): return n in units and units[n].s!=attacker and units[n].k in DB.ARMY): b+=1
-	if u.w == 122 and u.get("blood_bolt",-1)==turn: b += 2
+	if u.w == 122 and u.get("blood_bolt",-1)>=turn: b += 2
 	if u.k == 132 and u.hp<=4: b += 1
 	if u.k == 47 and beside(u, true):
 		b += 1
@@ -1960,6 +2011,9 @@ func extra_attack(u, v):
 	return b
 
 
+func close_throw(u,v):
+	return u.k==178 and not u.used and v.k in DB.ARMY and dist(u.z,v.z)==1
+
 func fight(u, v, plus, choice = -1):
 	var start=V.attack_origin(self,u,v.z)
 	var shout=u.get("shout",-1)==turn
@@ -1970,12 +2024,15 @@ func fight(u, v, plus, choice = -1):
 	var effects = overload_effects(u) if plus else {}
 	var armed = not effects.is_empty()
 	if report: report.attack(self,u,v,armed,choice)
-	var knock = plus and (u.k in [80,82,163] or u.w==164) and v.k not in DB.BUILDINGS and can_push(u.z, z)
+	var knock = plus and (close_throw(u,v) or u.k in [80,82,163] or u.w==164) and v.k not in DB.BUILDINGS and can_push(u.z, z)
 	var splash = effects.get("splash", 0)
 	var marked = v.mark >= turn
-	var skater = u.w==147 or u.k in [55,58,148] or neighbors(u, 56)
+	var skater = u.w==147 or u.k in [55,58,148,192] or neighbors(u, 56)
 	var pincer = flank(u, v)
+	var partner=units.get(2*z-u.z) if pincer else null
+	if partner and (partner.s!=side or partner.k not in DB.ARMY):partner=null
 	var steal = u.steal
+	if u.k==195:steal=maxi(steal,3 if heroes[side].hp*2<=maxhp(heroes[side]) else 1)
 	# Red Echo grants drain to this attack, even when a shield absorbs the hit.
 	if not u.s and festival.has("v") and festival.v.paid:
 		steal = maxi(steal, festival.v.paid)
@@ -1993,7 +2050,9 @@ func fight(u, v, plus, choice = -1):
 			drain = a
 		if a.k == 63:
 			pool = a
-			steal = maxi(steal, 3 if paid else 1)
+			var boosted=paid and heroes[side].get("pool",-1)!=turn
+			steal = maxi(steal,3 if boosted else 1)
+			if boosted:heroes[side].pool=turn
 	if drain:
 		steal = maxi(2, steal)
 	var was_loaded = u.soul and u.k in [84,87,114]
@@ -2029,7 +2088,9 @@ func fight(u, v, plus, choice = -1):
 			if research!=null and research.forge and not u.s: research.forge.fired(self,u,effects.armor)
 			u.armor += effects.armor
 	u.blood_bolt = -1
-	if u.w in [19, 39] or u.k == 28 or (u.k==135 and far(u)):
+	if v.k in DB.ARMY and (u.w==19 or (u.k==28 and dist(u.z,z)==1)):
+		v.slow=maxi(v.slow,2)
+	elif u.w in [19,39] or u.k==28 or (u.k==135 and far(u)) or (v.k in DB.ARMY and ((u.w==181 and dist(u.z,z)==2) or (u.k==174 and v.hp<maxhp(v)))):
 		v.slow = maxi(v.slow, 1)
 	var hp = v.hp
 	u.rage = 0
@@ -2071,7 +2132,7 @@ func fight(u, v, plus, choice = -1):
 	if u.w == 34:
 		for n in adj(u.z):
 			if n in units and units[n].s == side and units[n].k in DB.BUILDINGS:
-				heal(units[n], 3)
+				heal(units[n], 2)
 	if u.w >= 0 and u.dur > 0:
 		u.dur -= 1
 		if u.dur == 0:
@@ -2166,6 +2227,7 @@ func fight(u, v, plus, choice = -1):
 				break
 	u.shatter = 0
 	V.combat(self,u,v,actual,armed,start,z,line,shout,blade,opposing)
+	if winner<0 and u.hp>0:Frontier.after_attack(self,u,v,z,partner)
 	if marked and actual>0 and not side and V.fire(self,"hunt"):skater=true
 	if marked and actual>0 and Festival.fire(self,side,"hunt"): offer_walk(u)
 	if armed and Festival.fire(self,side,"gear"): u.shield=true
@@ -2242,7 +2304,7 @@ func rank_actions(ai = null):
 			var effects = overload_effects(u)
 			var over = not effects.is_empty() and not v.shield and v.hp > damage_after_defence(v, base)
 			var dest = push_pos(u.z, z)
-			var knock = (u.k in [80,82,163] or u.w==164) and v.k not in DB.BUILDINGS and dest >= 0
+			var knock = (close_throw(u,v) or u.k in [80,82,163] or u.w==164) and v.k not in DB.BUILDINGS and dest >= 0
 			if ai:
 				ai.attack(u, v, base, effects, dest)
 				continue
@@ -2381,7 +2443,7 @@ func rank_actions(ai = null):
 				if k <= 40
 				else role_score(k, z, me, enemy)
 			)
-			var option = k in [59,60,64,121,122] and me.hp > blood_price(k)+2
+			var option = k in [59,60,64,121,122,194] and me.hp > blood_price(k)+2
 			if k==122:
 				option = option and me.used==0 and me.ap>0 and not me.exhaust and units.values().any(func(v): return v.s!=side and dist(v.z,me.z)<=C[k].r and not concealed(v) and not v.shield)
 			var dest = -1
@@ -2396,7 +2458,9 @@ func rank_actions(ai = null):
 				value += mini(maxhp(units[z]) - units[z].hp, 5) * 5
 			if k == 22:
 				value = 22 if d + 1 < dist(me.z, enemy.z) else -1
-			if k in [15, 16, 24]:
+			if k==24 and units[z].s==side:
+				value+=10
+			elif k in [15, 16, 24]:
 				var hits = bomb_preview(k, z)
 				for target in hits:
 					var actual = damage_after_defence(units[target], hits[target])
@@ -2407,7 +2471,7 @@ func rank_actions(ai = null):
 					value += hits[target] * 3
 				if k == 16 and units[z].slow > 0:
 					value -= 18
-			if k in [13, 14]:
+			if k in [13, 14, 175]:
 				for v in units.values():
 					if v.s != side and dist(v.z, z) == 1:
 						value += 8
@@ -2428,13 +2492,14 @@ func rank_actions(ai = null):
 					value += 90
 				if k == 11 and danger.is_empty():
 					value -= 8
+			if k==194:option=me.hp>3 and not options_for(k,z,[]).is_empty()
 			if ai:
 				ai.card(i,k,z,value,option,dest)
 				continue
 			if value > score:
 				score = value
-				if k >= 89 or k == 47:
-					best = ["card", i, z, option, auto_choices(k,z)]
+				if k >= 89 or k in [9,47]:
+					best = ["card", i, z, option, [] if k==194 and not option else auto_choices(k,z)]
 				else:
 					best = ["card", i, z, option, dest] if option or dest >= 0 else ["card", i, z]
 	for u in units.values():
@@ -2451,7 +2516,7 @@ func rank_actions(ai = null):
 			var value = gain * 3.0 - length * 0.2
 			if u.k == 12 and me.hp < 9:
 				value = -length
-			if u.s == side and (u.k in [55,58,148] or u.w==147) and d <= rr and length < u.ap:
+			if u.s == side and (u.k in [55,58,148,192] or u.w==147) and d <= rr and length < u.ap:
 				value += 10
 			if length < u.ap and d <= rr and (not concealed(enemy) or d == 1):
 				var damage = power(u, enemy)
@@ -2638,6 +2703,7 @@ func opening_play(k):
 
 
 func expansion_targets(k, s):
+	if k>=169:return Frontier.targets(self,k,s)
 	var out = []
 	var hero = heroes[s].z
 	for z in range(81):
@@ -2664,6 +2730,9 @@ func expansion_targets(k, s):
 
 
 func expansion_spell(k, z, choice):
+	if k>=169:
+		Frontier.spell(self,k,z,selected_cells(choice))
+		return
 	match k:
 		154:
 			var shadows = selected_cells(choice)
@@ -2681,7 +2750,7 @@ func expansion_spell(k, z, choice):
 		144:
 			var group = [z]+selected_cells(choice)
 			for n in group:
-				units[n].boost = maxi(units[n].boost,2 if group.size()==3 else 1)
+				units[n].boost = maxi(units[n].boost,2 if group.size()==3 or (group.size()==2 and n==z) else 1)
 		131:
 			var a = units[z]
 			var hp = a.hp
@@ -2707,6 +2776,7 @@ func selected_cells(choice):
 
 
 func pick_hint(k,picks):
+	if k in Frontier.HINTS:return Frontier.hint(k,picks)
 	match k:
 		96,141: return "选择免费移动的终点" if picks else ("选择相邻己方士兵" if k == 96 else "选择己方人类")
 		47,105,139: return "选择要恢复生命的目标"
@@ -2714,7 +2784,7 @@ func pick_hint(k,picks):
 		136: return "选择获得狂怒的兽人"
 		115: return "选择要施加怨咒的敌人"
 		117: return "选择幻魂的召唤位置"
-		129: return "选择相邻敌方建筑"
+		129: return "选择2格内敌方建筑"
 		146: return "选择要标记的敌人"
 		161: return "选择霜地位置"
 		168: return "选择敌方士兵或建筑"
@@ -2731,6 +2801,7 @@ func pick_hint(k,picks):
 
 
 func pick_limit(k):
+	if k in Frontier.MULTI:return 2
 	return 2 if k in [119,120,127,144,152] else 1
 
 
@@ -2738,6 +2809,7 @@ func options_for(k, z, picks):
 	var cells = []
 	if picks.size() >= pick_limit(k):
 		return cells
+	if k in Frontier.HINTS:return Frontier.options(self,k,z,picks)
 	match k:
 		47:
 			cells = repairs(z)
@@ -2747,7 +2819,7 @@ func options_for(k, z, picks):
 		158,160:
 			if heroes[side].id not in realm.halted and (k==158 or heroes[side].used>=2):
 				for n in 81:
-					if n==z or not landing_cell(n,side) or n in traps or dist(n,heroes[side].z)>2: continue
+					if n==z or not landing_cell(n,side) or n in traps or dist(n,heroes[side].z)>(3 if k==158 else 2): continue
 					if k==160 or dist(n,z)==1: cells.append(n)
 		161:
 			for n in adj(z):
@@ -2774,14 +2846,14 @@ func options_for(k, z, picks):
 			var enemies = units.values().filter(func(a): return a.s!=side and a.k in DB.ARMY and dist(a.z,z)<=2 and not concealed(a))
 			if picks.is_empty():
 				if k==128 or not enemies.is_empty():
-					for n in adj(z):
-						if n in units and units[n].s==side and DB.unit_type(units[n].k)=="恶魔":
+					for n in units:
+						if dist(n,z)<=(2 if k==128 else 1) and units[n].s==side and DB.unit_type(units[n].k)=="恶魔":
 							cells.append(n)
 			elif k==127:
 				cells = enemies.map(func(a): return a.z)
 		129:
-			for n in adj(z):
-				if n in units and units[n].s!=side and units[n].k in DB.BUILDINGS:
+			for n in units:
+				if dist(n,z)<=2 and not concealed(units[n]) and units[n].s!=side and units[n].k in DB.BUILDINGS:
 					cells.append(n)
 		136:
 			var allies = outpost_orcs()
@@ -2814,6 +2886,7 @@ func options_for(k, z, picks):
 
 # The first spell target is already in z. These bounds describe further picks.
 func required_picks(k, z):
+	if k in Frontier.EXACT:return 1
 	if k in [47,105,109,136,139] and not options_for(k, z, []).is_empty():
 		return 1
 	return 0
@@ -2836,7 +2909,7 @@ func choices_valid(k,z,choice):
 		if not n is int or n not in options_for(k,z,accepted):
 			return false
 		accepted.append(n)
-	return accepted.size() >= required_picks(k, z) and (k != 127 or accepted.size() != 1)
+	return accepted.size() >= required_picks(k, z) and ((k!=127 and k not in Frontier.MULTI) or accepted.size()!=1)
 
 
 func auto_choices(k, z):
@@ -2850,7 +2923,8 @@ func auto_choices(k, z):
 			options.sort_custom(func(a,b): return units[a].hp<units[b].hp)
 		if options.is_empty():
 			break
-		picks.append(options[0])
+		if k==188 and picks and units[picks[0]].hp+1<maxhp(units[picks[0]]):picks.append(z)
+		else:picks.append(options[0])
 	return picks
 
 
@@ -2897,6 +2971,7 @@ func expansion_entry(u, choice):
 		136:
 			var allies = outpost_orcs(u.id)
 			for a in allies: heal(a,2)
+			if allies.size()==1:allies[0].rage=maxi(1,allies[0].rage)
 			if allies.size()>=2:
 				var leader = units[n] if n>=0 else allies[0]
 				leader.rage = maxi(leader.rage,2)
@@ -2906,6 +2981,7 @@ func expansion_entry(u, choice):
 			units[n if n>=0 else z].armor += 2
 		111,112:
 			u.armor += 2 if u.k==111 else 4
+			if u.k==112:offer_service(u)
 		115:
 			if n>=0: apply_curse(units[n],2)
 		117:
@@ -2945,6 +3021,17 @@ func expansion_score(k,z):
 	var distance = dist(z,enemy.z)
 	var value = 38 + C[k].c*3 - distance
 	match k:
+		172,198:
+			value=18*mini(3,maxhp(units[z])-units[z].hp)
+			if k==172 and not strikes(units[z]).is_empty():value-=90
+		182:
+			value=56 if units[z].shield else 100 if units[z].hp<=2 else 32+mini(units[z].armor+units[z].plate,2)*12
+		196:
+			value=Frontier.allies(self,side,z,true).size()*24-units[z].hp*20+(38 if units[z].k==124 else 0)
+		170,176,186,202:
+			value=12 if units[z].hp<=2 else -1
+		191,204:
+			value=56
 		100,101,103:
 			value = 0
 			var damage = bomb_preview(k,z) if k != 103 else {}
@@ -3001,6 +3088,7 @@ func pay_armor(u,amount):
 
 
 func offer_service(u):
+	if u.k==112 and u.proc:return
 	var repair = u.k==109
 	if u.armor+u.plate < (1 if repair else 2): return
 	for a in units.values():
@@ -3067,7 +3155,7 @@ func end_effects():
 
 
 func blood_price(k):
-	return 1 if k==121 else 3 if k in [64,122] else 2
+	return 1 if k in [121,194] else 3 if k in [64,122] else 2
 
 
 func strike_neighbors(u,damage):

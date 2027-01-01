@@ -93,6 +93,7 @@ func visible_in(h):
 		m.opening_hand.active or m.story_view.panel!="" or m.choice_target>=0)
 
 func handle(h,e):
+	if answers.finishing:return answers.input(h.m,e)
 	# Use the same logical viewport coordinates for hover and activation.
 	if e is InputEventMouseMotion or e is InputEventMouseButton:
 		pointer=e.position
@@ -258,6 +259,9 @@ func draw_icon(h,id,r,active):
 	K.label(h,str(uses),seal.x-10,seal.y+5,20,15,K.GOLD if uses else K.DANGER,true,true)
 
 func draw(h):
+	if answers.finishing:
+		answers.draw(h)
+		return
 	if not visible_in(h):
 		reset()
 		return

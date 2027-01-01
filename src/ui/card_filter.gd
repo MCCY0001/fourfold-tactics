@@ -35,7 +35,7 @@ func setup(font, dictionary = false):
 		return
 	for k in D.LIST:
 		var d = D.CARDS[k]
-		var extra = "陷阱" if k in [13, 14] else ("炸弹" if k in [15, 16] else "")
+		var extra = "陷阱" if k in [13, 14, 175] else ("炸弹" if k in [15, 16] else "")
 		search_index[k] = " ".join(
 			[
 				d.n,

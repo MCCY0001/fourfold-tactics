@@ -146,7 +146,7 @@ func resolved(g):
 			if e.source=="怨咒":
 				f.curse_hit=true
 				method="怨咒反噬"
-			if e.get("source_card") in [13,14]:
+			if e.get("source_card") in [13,14,175]:
 				f.trap_hit=true
 				method=D.CARDS[e.source_card].n
 			if not ours: continue

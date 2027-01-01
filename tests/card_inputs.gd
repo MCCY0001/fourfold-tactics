@@ -52,7 +52,33 @@ func prepare(k):
 	g.heroes[0].ap = 3
 	g.players[0].hand = [k]
 	var z = 38
-	if k in D.WEAPONS:
+	if k==170:
+		g.spawn(4,0,38)
+		g.spawn(5,0,39)
+	elif k in [172,198]:g.spawn(4,0,38).hp-=2
+	elif k==176:
+		z=39
+		g.spawn(4,0,39)
+	elif k in [182,207]:g.spawn(4,1,38)
+	elif k==186:
+		g.spawn(4,0,38).shield=true
+		g.spawn(5,0,39)
+	elif k==189:g.spawn(10,0,38).exhaust=true
+	elif k==191:
+		g.spawn(4,1,38).mark=g.turn
+		g.spawn(5,1,39)
+	elif k==194:g.spawn(60,0,39)
+	elif k==196:g.spawn(60,0,38)
+	elif k==202:
+		g.heroes[0].used=2
+		g.spawn(73,0,38)
+	elif k==204:
+		z=39
+		g.spawn(4,1,39)
+		g.spawn(78,0,38)
+	elif k==208:g.summon_phantom(38)
+	elif k==175:pass
+	elif k in D.WEAPONS:
 		z = 37
 	elif k in [15, 16, 53, 57, 59, 79, 85, 88, 100, 101, 103, 154, 156]:
 		spawn(4, 1, 38)

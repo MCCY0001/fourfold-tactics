@@ -44,6 +44,9 @@ const BEATS = {
 
 # Card identity outranks the donor skeleton. A longer reach alone never adds an arrow.
 const STYLES = {
+	169:"bash",174:"cast",177:"dive",178:"gun",179:"ram",183:"cast",184:"sword",
+	185:"bash",187:"lance",188:"hammer",192:"throw",193:"dive",194:"sword",
+	195:"sword",197:"axe",199:"axe",201:"twin",203:"lance",205:"cast",206:"hammer",
 	90:"dive", 91:"ram", 93:"throw", 96:"dive", 97:"dive", 102:"tower",
 	107:"gun", 109:"ram", 111:"ram", 112:"hammer", 123:"dive", 125:"lance",
 	129:"axe", 130:"ram", 133:"lance", 138:"lance", 139:"cast",
@@ -57,6 +60,9 @@ static func style_for(card, rig, w):
 
 
 static func missile(card, style, reach):
+	if card in [174,183]:return 3
+	if card==178:return 2
+	if card==192:return 6
 	if card == 10: return 4
 	if card == 102: return 3
 	if card in [49,106,108,107]: return 2
@@ -381,23 +387,23 @@ static func animate(model, f, elapsed, tip_only = false):
 			angle = .22 * wind - .168 * cut
 			stride = .44 * cut
 			twist = .24 * cut
-	if figure != null and figure.variant in [97,165]:
+	if figure != null and figure.motion_id in [97,165]:
 		# A flight pass stays above ground. The guardian stays over the egg.
-		var guard = figure.variant==165
+		var guard = figure.motion_id==165
 		lift = (.012 if guard else .12)*wind
 		reach = (.13 if guard else .39)*cut-.065*wind
 		lean = .11*wind+.065*cut
-	elif figure != null and figure.variant == 96:
+	elif figure != null and figure.motion_id == 96:
 		# Keep the original short dash timing, now with a planted push-off.
 		lift = .04 * wind
 		lean = .06 * wind - .12 * cut
 		twist = -.28 * wind + .32 * cut
 		stride = .32 * cut
-	elif figure != null and figure.variant in [134,146,158]:
+	elif figure != null and figure.motion_id in [134,146,158]:
 		twist *= .32
 		lean *= .44
 		reach *= .56
-	elif figure != null and figure.variant == 157:
+	elif figure != null and figure.motion_id == 157:
 		twist = -.37 * wind + .48 * cut
 		lean = -.18 * cut
 		stride = .58 * cut

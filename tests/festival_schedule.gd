@@ -66,7 +66,9 @@ func play(length,extras,race,number):
 		settle(p,true)
 		if n==length:break
 		loot(p)
-		if n==(1 if length==3 else 2):check(R.F.HERO[race][1] in r.relics,"core relic")
+		if n==(1 if length==3 else 2):
+			var rewards=r.relics+r.signs
+			check(rewards.size()>=2 and rewards.any(func(id):return R.Rewards.sources(R.Rewards.ids(r),id).size()>0),"compatible item")
 		var available="trial" in R.S.places(r)
 		check(("trial" in r.atlas.stops[n-1])==(n in R.S.TRIAL[length]),"windows")
 		if extras and available:
@@ -87,6 +89,7 @@ func play(length,extras,race,number):
 		if r.branch=="camp":
 			check(R.change(p,"heal") and r.hp==30 and not R.change(p,"prepare",0),"one activity")
 		else:check(not R.change(p,"heal"),"trial is not a camp")
+		if r.grant:check(R.change(p,"pass_grant"),"decline rest enchantment")
 	check(r.phase=="report" and r.stage==length and r.result=="夺冠","champion")
 	check(trials<=R.S.TRIAL[length].size() and (extras or trials==0),"trial count")
 	check(r.fights.size()==length+trials and p.cups==1 and p.year==17,"once")

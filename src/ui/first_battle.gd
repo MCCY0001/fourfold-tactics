@@ -389,7 +389,7 @@ static func prompt(g, k, anchor, picks):
 	if k in D.ARMY: return "选择部署位置"
 	if k in D.BUILDINGS: return "选择建造位置"
 	if k in D.WEAPONS: return "选择己方英雄装备"
-	if k in [13,14]: return "选择布设陷阱的位置"
+	if k in [13,14,175]: return "选择布设陷阱的位置"
 	if k in [71,75]: return "选择要瞬移的友军"
 	if k in [22,119]: return "选择无陷阱的空格"
 	if k in [21,43]: return "选择受伤的友军"
@@ -397,7 +397,16 @@ static func prompt(g, k, anchor, picks):
 	if k in [41,64,65]: return "选择还能攻击的友军"
 	if k in [70,131]: return "选择生命至少为 2 的己方士兵"
 	if k == 144: return "选择 1 至 3 名己方人类"
-	if k == 24: return "选择敌方建筑"
+	if k == 24: return "选择敌方建筑，或维修受损的己方建筑"
+	if k in [170,176]: return "选择己方士兵"
+	if k in [172,198]: return "选择受伤的己方士兵"
+	if k==186:return "选择带圣盾的己方角色"
+	if k==189:return "选择休整中的机械或建筑"
+	if k==191:return "选择已标记的敌人"
+	if k==196:return "选择献祭的己方恶魔"
+	if k==202:return "选择接应英雄的灵狐"
+	if k==208:return "选择无盾幻魂，或在英雄四邻召唤"
+	if k in [182,204,207]:return "选择敌方士兵"
 	if k == 48: return "选择己方建筑"
 	if k == 52: return "选择能攻击的己方机械或建筑"
 	if k == 77: return "选择霜地中心"
@@ -410,7 +419,11 @@ static func prompt(g, k, anchor, picks):
 
 
 static func accept_label(k, picks):
-	if k in [96,141]: return "跳过调位"
+	if k in [96,141,9,185]: return "跳过调位"
+	if k in [92,110,188]:return "跳过维修"
+	if k==41:return "强化攻击"
+	if k==194:return "不付血契"
+	if k==193:return "不搬陷阱"
 	if k in [127,128]: return "不献祭"
 	if k in [119,144]: return "确认 %d 个目标" % (1+picks.size())
 	if k in [120,152] and not picks.is_empty(): return "确认 %d 个目标" % picks.size()

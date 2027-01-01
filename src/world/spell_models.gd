@@ -130,6 +130,58 @@ func create(k):
 				bar(a,a.lerp(b,.18),.046,.049,"813c21")
 				jewelcut(a,.057,SUN)
 			glint(Vector3(.012,.051,.13),.11,WHITE)
+		170:
+			for side in SIDES:
+				spike(Vector3(-.35*side,.1*side,0),Vector3(.35*side,.1*side,0),.12,SKY if side==1 else GOLD)
+			hoop(Vector3.ZERO,.44,.33,.032,[STEEL,WHITE])
+		172,198:
+			hoop(Vector3.ZERO,.3,.3,.097,[WHITE,GOLD] if k==172 else [LEAF,STEEL])
+			for side in SIDES:
+				bar(Vector3(-.2,-.2*side,0),Vector3(.2,.2*side,0),.09,.06,WHITE if k==172 else LEAF)
+			glint(Vector3(.17,.18,.05),.1,SUN)
+		176:
+			bar(Vector3(0,-.47,0),Vector3(0,.11,0),.08,.08,"905427")
+			hoop(Vector3(0,.11,0),.13,.05,.032,[STEEL,GOLD])
+			for i in 6:
+				jewelcut(Vector3(sin(i)*.06,.12+i*.05,0),.16-i*.019,SUN if i%2 else GOLD)
+			tilt=-.28
+		182:
+			plating()
+			spike(Vector3(-.36,.37,.17),Vector3(.18,-.31,.17),.107,GOLD)
+		186:
+			aegis(true)
+			for side in SIDES:glint(Vector3(.34*side,.16,.12),.1,SUN)
+		189:
+			hoop(Vector3.ZERO,.33,.33,.082,["af342b","fb613f"])
+			for i in 6:
+				bar(Vector3.ZERO,Vector3(.34*cos(i*PI/3),.34*sin(i*PI/3),0),.052,.042,STEEL)
+			jewelcut(Vector3.ZERO,.104,GOLD)
+		191:
+			arrow()
+			hoop(Vector3.ZERO,.28,.23,.024,[WHITE,SKY])
+			tilt=.94
+		196:
+			fist()
+			hoop(Vector3.ZERO,.4,.37,.032,["ff3422",GOLD])
+		202:
+			moon_fox()
+			glint(Vector3(.28,-.21,.14),.11,ICE)
+		204:
+			wing()
+			hoop(Vector3.ZERO,.44,.32,.025,[WHITE,ICE])
+			tilt=.46
+		207:
+			spike(Vector3(0,-.41,0),Vector3(0,.35,0),.114,STEEL)
+			hoop(Vector3(0,-.35,0),.16,.075,.04,[GOLD,STEEL])
+			glint(Vector3(0,.34,0),.11,SKY)
+			tilt=-2.51
+		208:
+			bar(Vector3(0,-.45,0),Vector3(0,.38,0),.041,.041,GOLD)
+			for i in 16:
+				var p=Vector3(.44*cos(i*PI/8),.056,.18*sin(i*PI/8))
+				bar(p,Vector3(0,.35,0),.124,.075,SUN if i%2 else GOLD)
+			glint(Vector3(-.13,-.13,.08),.11,SKY)
+			tilt=-.39
 		_:
 			push_error("Missing spell sculpture %s" % k)
 			return null

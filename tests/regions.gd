@@ -242,6 +242,9 @@ func combat(mode):
 	finger(card, true)
 	drag(m.board_c[target])
 	finger(m.board_c[target], false)
+	if m.anchor==target:
+		check(m.chosen==0 and start in m.aim and not g.units.has(target),"optional barracks shift")
+		m.accept_picks()
 	settle()
 	check(target in g.units and g.units[target].k == 9, "drag building")
 	if target not in g.units:

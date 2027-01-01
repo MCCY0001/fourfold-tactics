@@ -42,10 +42,20 @@ static func card_issue(g, k,slot=-1):
 	if k == 23:
 		return "2 格内没有需要补回行动点的友军"
 	if k == 24:
-		return "范围内没有敌方建筑"
+		return "附近没有敌方建筑或受损的己方建筑"
 	if k == 48:
 		return "范围内没有己方建筑"
-	if k in [13,14,119]:
+	if k==170:return "需要两名四邻士兵，双方脚下都不能有陷阱"
+	if k in [172,198]:return "范围内没有受伤的己方士兵"
+	if k==176:return "没有能向英雄靠近的士兵"
+	if k==186:return "需要带盾角色和四邻无盾友军"
+	if k==189:return "范围内没有超载休整的机械或建筑"
+	if k==191:return "已标记目标的 2 格内还须有未标记的敌人"
+	if k==196:return "范围内没有可献祭的恶魔"
+	if k==202:return "英雄攻击两次后，须有灵狐和合法落点"
+	if k==204:return "需要龙裔贴近敌方士兵，并留出击退落点"
+	if k==208:return "没有可授盾的幻魂或可召唤的空格"
+	if k in [13,14,119,175]:
 		return "2 格内没有可布设陷阱的空格" if k!=119 else "2 格内没有可召唤幻魂的空格"
 	if k == 22:
 		return "英雄踏冰，本次不能瞬移" if g.heroes[0].id in g.realm.halted else "2 格内没有可瞬移的空格"

@@ -22,6 +22,7 @@ func _init():
 			cards[k].notes[term] = Cards.meaning(term, cards[k].labels[term])
 		cards[k].search_terms = search_words.filter(func(word): return Cards.describes(k, word))
 		cards[k].segments = Cards.mechanic(k).split("**")
+		cards[k].full_rule = Cards.full_rule(k)
 		cards[k].desc = Cards.rule_text(k)
 	var decks = Cards.DECKS.duplicate(true)
 	for i in decks.size():

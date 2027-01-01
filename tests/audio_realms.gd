@@ -200,7 +200,7 @@ func banks():
 			s.weapon(k,phase,1.,39)
 			var slot=s.pool.active.keys()[0]
 			expect(s.channels[slot].stream==clip and s.channels[slot].bus=="Weapons",[key,"routed"])
-	expect(seen.size()==96,"all four actions for every weapon")
+	expect(seen.size()==4*m.DB.WEAPONS.size(),"all four actions for every weapon")
 	seen.clear()
 	for k in m.DB.SPELLS:
 		var id="cast"+str(k)
@@ -213,7 +213,7 @@ func banks():
 		var slot=s.pool.active.keys()[0]
 		var p=s.channels[slot]
 		expect(p.stream==clip and p.bus=="Spells" and is_equal_approx(p.pitch_scale,1.),[key,"identity mix"])
-	expect(seen.size()==32,"32 spell layers")
+	expect(seen.size()==m.DB.SPELLS.size(),"all spell layers")
 	for k in m.DB.ARMY+m.DB.BUILDINGS:
 		expect(k in A.Profiles.PROFILES and A.Profiles.PROFILES[k][0] in A.Profiles.MATERIALS,[k,"profile"])
 		for family in ["step","hurt"]:

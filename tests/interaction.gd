@@ -338,7 +338,7 @@ func exercise():
 	query.text = "击退"
 	query.text_changed.emit(query.text)
 	await settle()
-	expect(m.hud.buttons.has("item79") and query.cards(m.group)==[79], "cost and effect")
+	expect(m.hud.buttons.has("item79") and m.hud.buttons.has("item204") and query.cards(m.group)==[79,204], "cost and effect")
 	key(KEY_ESCAPE)
 	expect(m.book and not query.has_focus(), "escape dismisses keyboard")
 	await press("item79")

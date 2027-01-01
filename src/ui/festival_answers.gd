@@ -23,9 +23,14 @@ func reset():
 
 func ask_end(m):
 	var g=m.g
-	if not g.festival.has("v") or g.festival.v.has("drawing"):return false
+	if g.festival.has("v") and g.festival.v.has("drawing"):return false
 	reset()
-	var options=g.V.Answers.end_options(g)
+	var extra=g.Frontier.end_options(g)
+	for id in extra:
+		var k=205 if id=="nest" else 179
+		var desc="选择获得护甲的龙裔" if k==205 else "选择要维修的建筑"
+		queue.append({"id":id,"kind":"end","title":g.C[k].n,"text":desc,"targets":extra[id]})
+	var options=g.V.Answers.end_options(g) if g.festival.has("v") else {}
 	for id in options:
 		queue.append({"id":id,"text":{"watch":"选择警戒者","truce":"选择受护士兵","reserve":"预付 3 能量冬藏","sundown":"沉入牌底"}[id],"kind":"end","targets":options[id]})
 	finishing=not queue.is_empty()
@@ -33,8 +38,8 @@ func ask_end(m):
 
 func list(m):
 	var g=m.g
-	if not g.festival.has("v") or m.wait>0 or g.side or not g.steps.is_empty() or m.dragging:return []
 	if finishing:return queue
+	if not g.festival.has("v") or m.wait>0 or g.side or not g.steps.is_empty() or m.dragging:return []
 	var v=g.festival.v
 	var out=[]
 	for i in v.responses.size():
@@ -123,7 +128,7 @@ func draw(h):
 	var q=active(m)
 	if not q:return
 	K.panel(h,Rect2(1239,155,347,269),K.TEAL)
-	K.label(h,"逆转命运" if q.id=="rite" else F.SIGNS[q.id][0],1305,205,215,25,K.GOLD,true,true)
+	K.label(h,q.title if q.has("title") else "逆转命运" if q.id=="rite" else F.SIGNS[q.id][0],1305,205,215,25,K.GOLD,true,true)
 	if current.size()>1 and not finishing:
 		for r in [prev,next]:K.label(h,"‹" if r==prev else "›",r.position.x,204,76,32,K.GOLD,true)
 	K.label(h,q.text,1252,253,315,21,K.CREAM,true)

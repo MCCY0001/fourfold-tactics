@@ -215,7 +215,7 @@ func weapons():
 				actor.w = k
 				actor.dur = 2
 			actor.ap = 3
-			var z = actor.z + (2 if k == 32 else 1)
+			var z = actor.z + (2 if k in [32,183] else 1)
 			var foe = g.spawn(4, 1, z)
 			m.sync()
 			var node = m.bodies[actor.id].get_child(0)

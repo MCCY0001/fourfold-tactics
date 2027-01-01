@@ -1,19 +1,9 @@
 extends RefCounted
 ## A festival edition is a separate identity with a regular art/rules carrier.
-## This keeps all 168 ordinary cards, gallery indices and saves stable.
+## This keeps all 208 ordinary cards, gallery indices and saves stable.
 const DB = preload("res://data/cards.gd")
 const Roads = preload("res://data/route_decks.gd")
 const ROSTER = [0,1,2,3,4,5,6,7]
-const OPEN = {
-	0:[137,141,89,1,4,5,43,16,42,31],
-	1:[105,91,11,4,5,16,47,34,48,107],
-	2:[149,89,53,13,5,55,16,145,57,93],
-	4:[89,129,95,4,5,65,16,67,66,3],
-	6:[161,165,77,89,4,5,16,78,79,1],
-	7:[98,94,89,4,5,16,113,83,85,84],
-	5:[153,153,96,90,1,4,5,71,16,73],
-	3:[121,121,60,94,1,4,5,59,16,62],
-}
 const Hex=preload("res://data/festival_hex.gd")
 const Items=preload("res://data/festival_items.gd")
 const Prayers=preload("res://src/core/festival_prayers.gd")
@@ -229,10 +219,7 @@ static func path(race, lane):
 	return Roads.LISTS[3*race + lane]
 
 static func start(race, lane):
-	if lane == 0:
-		return OPEN[race].duplicate()
-	var road = path(race,lane)
-	return [1,4,5,16]+road.opening.slice(0,4)+[road.payoff[0],road.pics[2]]
+	return path(race,lane).initial.duplicate()
 
 static func guest(r):
 	return HERO[r.route[r.choice].rival][3]

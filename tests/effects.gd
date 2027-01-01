@@ -74,14 +74,14 @@ func _init():
 			17:
 				g.spawn(4, 1, 38)
 				g.spawn(5, 1, 39)
-				ok(g.act("hit", 37, 38) and g.units[39].hp == 1, "pierce")
+				ok(g.act("hit", 37, 38) and 39 not in g.units, "pierce")
 			18:
 				h.hp = 16
 				g.spawn(4, 1, 38)
 				ok(g.act("hit", 37, 38) and h.hp == 18, "heal")
 			19:
 				g.spawn(4, 1, 38)
-				ok(g.act("hit", 37, 38) and g.units[38].slow == 1, "stun")
+				ok(g.act("hit", 37, 38) and g.units[38].slow == 2, "stun")
 			20:
 				var v = g.spawn(4, 1, 38)
 				v.hp = 6
@@ -106,7 +106,7 @@ func _init():
 			28:
 				g.spawn(4, 1, 39)
 				g.start_turn(0)
-				ok(g.act("hit", 38, 39) and g.units[39].slow == 1, "frost")
+				ok(g.act("hit", 38, 39) and g.units[39].slow == 2, "frost")
 			29:
 				var enemy = g.spawn(4, 1, 39)
 				g.start_turn(0)

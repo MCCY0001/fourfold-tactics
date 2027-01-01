@@ -16,12 +16,19 @@ static func drawn(g):
 	g.draw_card(0)
 	g.V.rescue(g)
 
+static func release_partner(g):
+	for a in g.units.values():
+		if a.get("fan_step",-1)==g.turn:
+			a.erase("fan_step")
+			g.offer_walk(a,"调位")
+
 static func resolve(g,index,z):
 	var v=g.festival.v
 	var p=g.players[0]
 	if not v.responses:return false
 	if index==-1:
 		v.responses=[]
+		release_partner(g)
 		if v.has("drawing"):drawn(g)
 		g.last="继续行动"
 		return true
@@ -119,6 +126,7 @@ static func resolve(g,index,z):
 		if r.kind in ["move","rail","pursue","wall","grass"]:
 			r.targets=r.targets.filter(func(n):return g.free_cell(n))
 		if r.targets:v.responses.append(r)
+	if q.id=="pinch":release_partner(g)
 	if q.kind in ["draw","swapcard","order"]:g.V.log_event(g,q.id)
 	g.last=("逆转命运" if q.id=="rite" else g.Festival.F.SIGNS[q.id][0])+" · "+q.text
 	return true

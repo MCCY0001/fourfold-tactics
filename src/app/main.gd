@@ -822,7 +822,7 @@ func start(number = 0, theme_id = -1, opening = false, starter = -1, course = nu
 func enhancement():
 	if chosen >= 0 and chosen < g.players[0].hand.size():
 		var k = g.players[0].hand[chosen]
-		if k in [59,60,64,121,122]:
+		if k in [59,60,64,121,122,194]:
 			return "血契 %d" % g.card_life(chosen)
 	if focused in g.units and g.units[focused].s == 0:
 		return g.alt_name(g.units[focused])
@@ -892,9 +892,9 @@ func accept_picks():
 	if k in [71,75]:
 		return
 	# Skipping an optional pair abandons the entire pair, including its cost.
-	var picks = [] if k in [96,141,127] else card_picks.duplicate()
+	var picks = [] if k in [96,141,127] or k in g.Frontier.MULTI else card_picks.duplicate()
 	if g.choices_valid(k,anchor,picks):
-		command("card",chosen,anchor,enhanced,picks)
+		command("card",chosen,anchor,enhanced and k!=194,picks)
 
 
 func play_card(z, drop_position = null):
@@ -906,11 +906,12 @@ func play_card(z, drop_position = null):
 		command("card",chosen,z,false)
 		return
 	if g.festival.has("v") and g.V.can_pay_blood(g,k,g.players[0].tags[chosen]) and not g.V.ready(g,"oath"):enhanced=true
-	if k in [59,60,64,121,122] and not enhanced and g.heroes[0].hp > g.card_life(chosen):
+	if k==194 and anchor<0 and g.options_for(k,z,[]).is_empty():enhanced=false
+	elif anchor<0 and k in [59,60,64,121,122,194] and not enhanced and g.heroes[0].hp > g.card_life(chosen):
 		open_choice(z)
 		return
 	if anchor < 0:
-		if k < 89 and k not in [47,71,75]:
+		if (k < 89 and k not in [9,41,47,71,75]) or (k==194 and not enhanced):
 			command("card",chosen,z,enhanced)
 			return
 		anchor = z
@@ -988,6 +989,7 @@ func refresh_attacks(u):
 		for z in marks:
 			alternate[z] = u.z
 		for z in alternate:
+			if u.k==178 and (g.units[z].k not in DB.ARMY or g.dist(alternate[z],z)!=1):continue
 			if g.overload(u) or (g.units[z].k not in DB.BUILDINGS and g.push_pos(alternate[z],z)>=0):
 				special_shots[z] = alternate[z]
 	marks.append_array(approaches.keys())
@@ -1430,7 +1432,10 @@ func resolve_choice(action):
 	choice_target = -1
 	hud.buttons.clear()
 	if chosen >= 0:
-		command("card",chosen,z,action=="pay")
+		if action=="pay" and g.players[0].hand[chosen]==194:
+			enhanced=true
+			play_card(z)
+		else:command("card",chosen,z,action=="pay")
 	elif choice_payments.is_empty():
 		choose_payment(z,action=="pay")
 	else:
@@ -3132,7 +3137,7 @@ func play_events(t, attacker, rate, skip = 0, blocked_by = -1):
 						queue_cue({"t":"silent_cast","z":e.z},hit_at)
 						wait = maxf(wait,hit_at)
 					continue
-				if k in [13, 14] and mechanisms.has(e.z):
+				if k in [13, 14, 175] and mechanisms.has(e.z):
 					var clamp0 = mechanisms[e.z]
 					enqueue("set_trap", clamp0, 0., .224 * rate, {"base": clamp0.scale})
 				if e.t == "skill":
@@ -3143,7 +3148,7 @@ func play_events(t, attacker, rate, skip = 0, blocked_by = -1):
 				if k in SpellFX.TELEPORT:
 					teleport = k
 				else:
-					if k not in [13, 14]:
+					if k not in [13, 14, 175]:
 						SpellFX.summon(self, k, e.z, hit_at, order)
 					queue_cue(
 						{"t": "impact", "z": e.z, "landing": k, "wall": e.t == "skill" and e.race == 1,

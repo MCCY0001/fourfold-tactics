@@ -4,8 +4,8 @@ static var Data=preload("res://data/festival_vows.gd").DATA.merged(preload("res:
 const D=preload("res://data/cards.gd")
 const Items=preload("res://data/festival_items.gd")
 const Answers=preload("res://src/core/festival_answers.gd")
-const BLOOD=[59,60,64,121,122]
-const AIMED=[16,21,23,24,41,43,48,52,53,57,59,64,65,70,71,75,85,88,156]
+const BLOOD=[59,60,64,121,122,194]
+const AIMED=[16,21,23,24,41,43,48,52,53,57,59,64,65,70,71,75,85,88,156,172,176,182,186,189,196,198,207]
 
 static func install(g,cfg):
 	var f=g.festival
@@ -361,7 +361,7 @@ static func targets(g,k,out):
 	var army=k in D.ARMY
 	var ground=army and k not in g.FLY
 	var wide=army and ready(g,"surge") and not v.get("soldier",false) and not g.units.values().any(func(u):return u.s==0 and u.k in D.BUILDINGS)
-	var trap=k in [13,14] and has(g,"pathfinder")
+	var trap=k in [13,14,175] and has(g,"pathfinder")
 	var dragon=army and g.C[k].race==6 and ready(g,"hatch") and not v.get("dragon",false)
 	if army and has(g,"harbor"):
 		for u in g.units.values():
@@ -454,8 +454,8 @@ static func enemies(g,u,from=-1):
 	var a=u.z if from<0 else from
 	for w in g.units.values():
 		if w.s==u.s or g.concealed(w) or (u.k==102 and w.k==12):continue
-		if u.k==32 and g.dist(a,w.z)<2:continue
-		if u.w==17 and not g.can_push(a,w.z):continue
+		if u.k in [32,183] and g.dist(a,w.z)<2:continue
+		if u.w in [17,171] and not g.can_push(a,w.z):continue
 		if u.used and u.get("second",-1)==g.turn and w.id==u.get("last_target",-1):continue
 		if g.dist(a,w.z)<=(2 if u.k==137 and g.formed(u) else g.weapon(u).r):out.append(w.z)
 	return out

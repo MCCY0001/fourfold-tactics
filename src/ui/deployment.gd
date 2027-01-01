@@ -27,7 +27,7 @@ func miniature(m, k, side = 0):
 	var mesh
 	if k in D.ARMY or k in D.BUILDINGS:
 		mesh = m.model.actor({"k": k, "s": side, "w": -1})
-	elif k in [13, 14]:
+	elif k in [13, 14, 175]:
 		mesh = m.model.trap(k, 0)
 	elif k in D.WEAPONS:
 		mesh = m.model.Sculpt.new()
@@ -78,7 +78,7 @@ func update(m, pos, dt = 1.):
 			preview.global_transform = actor.global_transform.translated(Vector3.UP * preview.DROP_HEIGHT).scaled_local(Vector3.ONE*maxf(.001,rise))
 			return
 	var visible_units = m.g.observed(0).units
-	var spell = (k in D.SPELLS or k == D.CRYSTAL) and k not in [13, 14]
+	var spell = (k in D.SPELLS or k == D.CRYSTAL) and k not in [13, 14, 175]
 	var bob = .045 * sin(m.tick * 5.) if m.animals else 0.
 	var lift = .39 if m.handheld else .22
 	var blocked = cell in visible_units or cell in m.g.obstacles

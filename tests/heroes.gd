@@ -94,7 +94,7 @@ func _init():
 			0:
 				expect(v.hp == 1, "lion")
 			1:
-				expect(helper.hp == 4, "smith")
+				expect(helper.hp == 3, "smith")
 			2:
 				expect(g.weapon(h).r == 4, "bow")
 			3:
@@ -115,7 +115,7 @@ func _init():
 		var v = g.heroes[1]
 		g.units.erase(v.z)
 		v.z = 38
-		v.hp = 4
+		v.hp = 3 if i==0 else 4
 		g.units[v.z] = v
 		if i == 0:
 			g.players[0].energy = 3

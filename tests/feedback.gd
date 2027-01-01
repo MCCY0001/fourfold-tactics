@@ -496,7 +496,7 @@ func check_lines():
 				takes += 1
 		check(takes == (2 if expected_pair else 0), ["voice coverage",k])
 		recorded += takes
-	check(recorded==152,"152 vetted Mandarin lines")
+	check(recorded==192,"152 original and 40 new Mandarin lines")
 	print("VOICE_COVERAGE ",recorded,"/",m.DB.ARMY.size()*2)
 
 

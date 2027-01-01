@@ -128,7 +128,7 @@ func record(g, command, attacker, defender, wards = {}):
 				if g.side == 1 and (g.hidden_at(e.z,0) or (e.k == 119 and g.unscouted(e.z,0))):
 					continue
 				source = card_label(e.k, g.side)
-				add(g, hero, "布设" if e.k in [13, 14] else "施放", source)
+				add(g, hero, "布设" if e.k in [13, 14, 175] else "施放", source)
 			"skill":
 				if g.side == 1 and g.hidden_at(e.z,0):
 					continue

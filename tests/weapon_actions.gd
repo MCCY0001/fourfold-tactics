@@ -3,7 +3,7 @@ extends SceneTree
 const D = preload("res://data/cards.gd")
 const STYLES = {
 	"sword":[0,33], "bow":[1,35,147,162], "twin":[2,38,159], "axe":[3,37],
-	"lance":[17,39,104], "scythe":[18,36,116], "hammer":[19,34,99,164],
+	"lance":[17,39,104,171,181], "scythe":[18,36,116], "hammer":[19,34,99,164],
 	"crossbow":[20,122], "cast":[40]
 }
 var m

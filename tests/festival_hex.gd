@@ -197,7 +197,7 @@ func event_variants():
 	legacy.saga.heroes[3]=R.hero(legacy.saga,3)
 	legacy.saga.heroes[3].xp=10
 	check(R.change(legacy,"forbidden") and R.change(legacy,"pledge",0) and R.change(legacy,"take",0),"two opening gifts")
-	check(legacy.saga.run.signs.size()==2 and legacy.saga.run.cards.size()==10 and R.valid(legacy.saga),"retain ten cards")
+	check(legacy.saga.run.signs.size()+legacy.saga.run.relics.size()==2 and legacy.saga.run.cards.size()==10 and R.valid(legacy.saga),"retain ten cards")
 
 func specialties():
 	for race in 8:

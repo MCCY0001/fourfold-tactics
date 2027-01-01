@@ -130,9 +130,9 @@ func timings():
 func _init():
 	protection()
 	timings()
-	check(D.LIST.size() == 168 and D.PRESETS == 28, "catalogue")
+	check(D.LIST.size() == 208 and D.PRESETS == 28, "catalogue")
 	for s in 8:
-		check(D.LIST.filter(func(k): return D.allowed(k, s)).size() == (63 if D.ROUTES[s].size() == 3 else 55), "race")
+		check(D.LIST.filter(func(k): return D.allowed(k, s)).size() == 82, "race")
 	for j in D.PRESETS:
 		var r = maxi(0, D.deck_race(j))
 		var page = D.preset(j, r)
@@ -202,6 +202,19 @@ func _init():
 		a.ap = 2
 		a.hp = 3
 		g.spawn(4, 1, 39)
+		match k:
+			170:g.spawn(5,0,47)
+			176:g.spawn(4,0,47)
+			186:a.shield=true
+			189:g.units[28].exhaust=true
+			191:
+				g.units[39].mark=g.turn
+				g.spawn(4,1,40)
+			196:g.spawn(60,0,38)
+			202:
+				h.used=2
+				g.spawn(73,0,38)
+			204:g.spawn(78,0,38)
 		var targets = g.targets(k, 0)
 		check(not targets.is_empty(), "no targets " + str(k))
 		if targets.is_empty():
@@ -215,7 +228,7 @@ func _init():
 		)
 		check(preview.size() == g.events.size(), "preview")
 		if k not in D.SPELLS and k not in D.WEAPONS:
-			check(g.units[z].k == k and g.units[z].ap == (D.CARDS[k].ap if k in [134,135,143] else 0), "sleep or charge")
+			check(g.units[z].k == k and g.units[z].ap == (D.CARDS[k].ap if k in [134,135,143,187] else 0), "sleep or charge")
 	reset()
 	var enemy = g.spawn(4, 1, 38)
 	enemy.hp = 8

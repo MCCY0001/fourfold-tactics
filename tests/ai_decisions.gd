@@ -310,8 +310,8 @@ func dwarf_elf():
 	reset(2,[53],1)
 	a=put(145,38,1)
 	v=put(4,39,0,true)
-	check(play()[0]=="card" and v.mark>=g.turn and g.power(a,v)==5,"mark then falcon")
-	check(play()[0]=="hit" and v.hp==2,"marked target")
+	check(play()[0]=="card" and v.mark>=g.turn and g.power(a,v)==4,"mark then falcon")
+	check(play()[0]=="hit" and v.hp==3,"marked target")
 	reset(2,[53],2,true)
 	relocate(them,39)
 	them.mark=g.turn
@@ -351,7 +351,7 @@ func demon_orc():
 		reset(3,[59],2)
 		relocate(them,37)
 		own.hp=3
-		them.hp=4 if lethal else 7
+		them.hp=3 if lethal else 7
 		check(play()[0]=="card" and g.paid==lethal and own.hp==(1 if lethal else 3) and (g.winner==team)==lethal,"blood risk")
 	context="MB"
 	for full in [false,true]:

@@ -123,10 +123,10 @@ func check_search():
 			(term == "斜走" and k in Battle.FLY)))
 		check(bar.cards(0) == expected, term + " filter")
 	var aliases = {
-		"攻击建筑时": [37, 66], "击败后": [65, 66, 69, 70], "受伤前": [83],
-		"怨咒": [85, 86, 87, 88], "护甲": [48, 51], "回影": [71, 72, 76], "留影": [71, 72, 75, 76], "陷阱": [13, 14],
+		"攻击建筑时": [3, 37, 66], "击败后": [65, 66, 69, 70], "受伤前": [83],
+		"怨咒": [85, 86, 87, 88], "护甲": [48, 51, 60], "回影": [71, 72, 76], "留影": [71, 72, 75, 76], "陷阱": [9, 13, 14],
 		"突破": [65, 66, 69, 70], "机械": [32, 50, 51, 52], "幻魂": [88],
-		"入场": [46, 47, 60, 78, 81], "击退": [79, 80, 82], "瞬移": [22, 71, 72, 75]
+		"入场": [9, 46, 47, 60, 78, 81], "击退": [29, 79, 80, 82], "瞬移": [22, 71, 72, 75]
 	}
 	for alias in aliases:
 		bar.search(alias)
@@ -134,12 +134,12 @@ func check_search():
 		found.sort()
 		check(found.filter(func(k): return k <= 88) == aliases[alias], [alias, found])
 	bar.search("士兵")
-	check(bar.cards(0).size() >= D.ARMY.size() and bar.cards(4).size() == 79, "all soldiers searchable")
+	check(bar.cards(0).size() >= D.ARMY.size() and bar.cards(4).size() == 99, "all soldiers searchable")
 	bar.search("背水冲锋")
 	check(bar.cards(0) == [70], "full title remains searchable")
-	var expected = {"首次行动时":[142,143], "行动时":[142,143], "攻城 4":[37], "攻城4":[37], "坚守 1":[42], "背水3":[30], "背水 4":[132],
-		"余能2":[165,166,167], "追猎 2":[20,93], "远征":[133,134,135,136], "折返":[71,72,76,153],
-		"修复":[34,47,48,50,105,109,110,130], "攻击建筑时":[37,66,89,99]}
+	var expected = {"首次行动时":[142,143], "行动时":[142,143], "攻城 5":[37], "攻城5":[37], "坚守 1":[42,169,183], "背水3":[30], "背水 4":[132],
+		"余能2":[165,166,167], "追猎 2":[20,93,174], "远征":[133,134,135,136,199], "折返":[71,72,76,153,200],
+		"修复":[24,34,47,48,50,92,105,109,110,130,179,188], "攻击建筑时":[3,37,66,89,99,171,197]}
 	for query in expected:
 		bar.search(query)
 		var filtered = bar.cards(0).duplicate()
@@ -156,9 +156,9 @@ func check_search():
 	check(bar.cards(0) == D.TRIBES["机械"].filter(func(k): return D.crest(k)==1), "machine with dwarf deck ownership")
 	bar.reset()
 	bar.tribe = "野兽"
-	check(bar.cards(0) == D.TRIBES["野兽"] and bar.cards(0, 1) == [7,90], "cross-class beast and deck limits")
+	check(bar.cards(0) == D.TRIBES["野兽"] and bar.cards(0, 1) == [7,90,177], "cross-class beast and deck limits")
 	bar.reset()
-	check(bar.cards(0).size() == 168, "clear unit restriction")
+	check(bar.cards(0).size() == 208, "clear unit restriction")
 	bar.free()
 
 
@@ -230,9 +230,9 @@ func _init():
 	check_catalogue()
 	check(D.KEYWORDS.size() == 32, "32 automatic terms")
 	var abilities = {
-		"远袭":{133:0,134:0,135:0,136:0}, "攻城":{37:4,66:1,89:1,99:1}, "追猎":{20:2,93:2},
-		"背水":{30:3,132:4}, "坚守":{42:1,78:2,106:2}, "接应":{157:0,160:0},
-		"回影":{71:0,72:0,76:0,153:0}, "余能":{165:2,166:2,167:2}
+		"远袭":{133:0,134:0,135:0,136:0,199:0}, "攻城":{3:9,37:5,66:1,89:1,99:2,171:2,197:2}, "追猎":{20:2,93:2,174:2},
+		"背水":{30:3,132:4,184:2}, "坚守":{42:1,78:2,106:2,169:1,183:1}, "接应":{157:0,160:0,202:0},
+		"回影":{71:0,72:0,76:0,153:0,200:0}, "余能":{165:2,166:2,167:2,205:3}
 	}
 	for word in abilities:
 		for k in D.LIST:
@@ -240,7 +240,7 @@ func _init():
 			if abilities[word].has(k):
 				var n = abilities[word][k]
 				check(D.note_label(k,word)==word+(" "+str(n) if n else ""), [word,k,n])
-	check("双倍" in D.full_rule(3) and "双倍" in D.full_rule(32) and "一半" in D.full_rule(36), "multipliers and percentages remain distinct")
+	check("攻城 9" in D.full_rule(3) and "双倍" in D.full_rule(32) and "一半" in D.full_rule(36), "multipliers and percentages remain distinct")
 	for k in D.LIST:
 		check(D.describes(k,"遗志") == (k in [91,125,149]), ["self loss only",k])
 	check(D.describes(125,"亡语") and D.describes(125,"被消灭时") and D.describes(96,"调位"), "keyword lookup")
@@ -264,11 +264,11 @@ func _init():
 				check(("**" + word + "**") in D.CARDS[k].desc, ["action", k, word])
 		if k in D.SPELLS:
 			check(("%d 格" % D.CARDS[k].r) in D.rule_text(k), ["range", k])
-	check(marked == D.LIST.size()-48 and D.crest(D.CRYSTAL) == -1 and D.crest(12) == -1, "only class cards have a crest")
+	check(marked == D.LIST.size()-64 and D.crest(D.CRYSTAL) == -1 and D.crest(12) == -1, "only class cards have a crest")
 	check(D.unit_type(4) == "人类" and D.unit_type(4, true) == "幽魂", "phantom identity")
 	check(D.unit_type(12) == "" and D.BUILDINGS.all(func(k): return D.unit_type(k) == ""), "exclude heroes and buildings")
 	check(D.note_label(48, "护甲") == "护甲 2" and D.note_label(86, "怨咒") == "怨咒 2", "concrete amounts")
-	check(rules.note_text("攻城","攻城 4") == "攻击建筑时，伤害 +4。" and D.meaning("攻城") == "攻击建筑时，伤害 +X。","concrete notes, generic dictionary")
+	check(rules.note_text("攻城","攻城 5") == "攻击建筑时，伤害 +5。" and D.meaning("攻城") == "攻击建筑时，伤害 +X。","concrete notes, generic dictionary")
 	check("最多 2 点" in rules.note_text("汲取","汲取 2") and "最多 3 点" in rules.note_text("汲取","汲取 3"), "separate inline amounts on the same card")
 	check("最多 X 点" in rules.note_text("汲取",D.note_label(64, "汲取")), "no single amount for two different values")
 	check("不超过 3 点" in rules.note_text("背水","背水 3"),"threshold is not a damage bonus")

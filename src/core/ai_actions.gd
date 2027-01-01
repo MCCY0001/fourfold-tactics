@@ -153,7 +153,7 @@ func attack(u,v,base,effects,dest):
 				pay=n
 				bonus+=2
 				break
-	var knock = u.k in [80,82,163] or u.w==164
+	var knock = g.close_throw(u,v) or u.k in [80,82,163] or u.w==164
 	knock = knock and v.k not in g.DB.BUILDINGS and dest>=0
 	var loss = g.damage_after_defence(v,base+bonus)
 	var kill = loss>=v.hp
@@ -382,15 +382,15 @@ func choices(k,z):
 
 func card(slot,k,z,value,plus,dest):
 	var picks = -1
-	if k>=89 or k==47:
-		picks = choices(k,z)
+	if k>=89 or k in [9,47]:
+		picks = [] if k==194 and not plus else choices(k,z)
 	elif k in [71,75]:
 		picks = dest
 	match k:
 		59:
 			var v=g.units[z]
 			var base=g.damage_after_defence(v,2)
-			var enhanced=g.damage_after_defence(v,4)
+			var enhanced=g.damage_after_defence(v,3 if v.k==12 else 4)
 			var lethal = z==foe.z and enhanced>=v.hp
 			plus = base<v.hp and enhanced>base and hero.hp>g.blood_price(k) and (lethal or hero.hp>g.blood_price(k)+danger(hero.z))
 			var loss=enhanced if plus else base
@@ -480,6 +480,9 @@ func card(slot,k,z,value,plus,dest):
 			var gain = -INF
 			for n in g.blink_cells(g.units[z]):
 				var p = blink_score(g.units[z],n)
+				if not side and g.objective and g.objective.rule=="mirror" and z in g.objective.marks and n in g.objective.marks:
+					var target=g.objective.first_mirror
+					if target<0 or n!=g.objective.marks[target]:p+=900
 				if p>gain:
 					dest=n
 					gain=p

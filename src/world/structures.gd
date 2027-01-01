@@ -73,6 +73,23 @@ func build(k):
 		86:
 			belfry()
 	match original:
+		173:
+			for row in 3:
+				for i in 3:
+					block((i-1)*.31,.24+.145*row,.25-.05*row,.297,.14,.22,["96744e","c29966","d5aa76"][(i+row)%3],.05*i)
+		180:
+			for j in 3:
+				block(0,1.02+.128*j,0,.36-.09*j,.2,.32-.07*j,["b33e1e","ff9223","ffe384"][j],.33*j)
+		190:
+			for s in SIDES:
+				bar(Vector3(0,.2,.16),Vector3(.38*s,.21,.56),.06,.08,STEEL)
+			bar(Vector3(0,.22,.22),Vector3(.27,.88,.28),.055,.075,BRASS)
+			block(.27,.89,.28,.16,.155,.155,RUBY)
+		200:
+			for s in SIDES:
+				post(.32*s,0,.12,.83)
+				block(.19*s,.95,0,.49,.09,.57,"554083",-.37*s)
+				block(.32*s,.68,.11,.13,.22,.14,"69cfff")
 		105:
 			for side in SIDES:
 				for i in 4:

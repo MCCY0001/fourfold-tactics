@@ -1,7 +1,7 @@
 <img src="docs/screenshots/fourfold-tactics.png" width="100%" alt="方境战纪 · Fourfold Tactics — 八位英雄在山谷中围着行军图商量路线">
 
 <p align="center">
-  离线单人卡牌战棋 · 8 位英雄 · 168 张牌<br>
+  离线单人卡牌战棋 · 8 位英雄 · 208 张牌<br>
   <a href="https://github.com/MCCY0001/fourfold-tactics/releases/latest">下载 v1.3.9</a> · <a href="https://github.com/MCCY0001/fourfold-tactics/releases/download/v1.3.9/FourfoldTactics-Windows-x64-1.3.9.zip"><b>Windows</b></a> · <a href="https://github.com/MCCY0001/fourfold-tactics/releases/download/v1.3.9/FourfoldTactics-macOS-1.3.9.zip"><b>macOS</b></a> · <a href="https://github.com/MCCY0001/fourfold-tactics/releases/download/v1.3.9/FourfoldTactics-Android-1.3.9.apk"><b>Android</b></a>
 </p>
 

@@ -55,7 +55,8 @@ func _init():
 		var story = i<C.PAGES.size()
 		var draws = [false,true] if story else [false]
 		for keep in draws:
-			for j in 24:
+			var sample_size=96 if story else 24
+			for j in sample_size:
 				var g = sample(i,j,keep)
 				if g.winner==0 and g.objective.result==EXPECTED[i]:
 					completions[g.first_side] += 1
@@ -65,6 +66,6 @@ func _init():
 		check(completions[0]+completions[1]>0,["no objective victory",i])
 		if story:
 			check(0 not in completions,["unreachable with one initiative",i,completions])
-		print("Scenario ",i+1," objective victories by initiative ",completions," / ",24*draws.size())
+		print("Scenario ",i+1," objective victories by initiative ",completions," / ",(96 if story else 24)*draws.size())
 	print("CHRONICLE_MATCHES_OK ",games," games, ",orders," actions, ERRORS ",errors)
 	quit(int(errors>0))
