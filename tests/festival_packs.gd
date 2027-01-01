@@ -26,6 +26,7 @@ func run():
 	await receive(0)
 	win(17)
 	await press("cup:chest")
+	await finish_fade()
 	await hold(10)
 	require(h.buttons.has("cup:skip") and not h.buttons.has("cup:take:0"),"sealed during reveal")
 	if "shots" in OS.get_cmdline_user_args():

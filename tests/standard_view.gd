@@ -51,6 +51,9 @@ func run():
 	var markers=m.rim.covenant.standards
 	check(markers.posts.size()==2,"two standards")
 	check(h.buttons.objective.get_center().x==800,"scoreboard centered")
+	m.feedback.start_turn(m,0)
+	await frame(.36,"own-turn")
+	check(h.button_at(h.buttons.objective.get_center())=="objective","score remains interactive")
 	tap(h.buttons.objective.get_center())
 	await frame(.1,"rules")
 	check(m.story_view.panel=="goal","score opens flag rules")
@@ -79,6 +82,9 @@ func run():
 	m.command("end")
 	await frame(.07,"guarding")
 	check(g.objective.points==[0,0] and markers.flashes.is_empty(),"first hold shows progress only")
+	m.wait=1.
+	await frame(.34,"their-turn")
+	check(h.button_at(h.buttons.objective.get_center())=="objective","score remains interactive on enemy turn")
 	m.wait=0.
 	m.command("end")
 	m.wait=0.

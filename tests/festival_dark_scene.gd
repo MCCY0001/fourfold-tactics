@@ -33,6 +33,14 @@ func run():
 	var r=m.profile.saga.run
 	require(r.dark and not r.dark.open,"first hidden layer")
 	print("SEALED ",r.dark)
+	require(m.intro.interlude and m.intro.covered(m),"ordinary chest fades into sealed chest")
+	var rev=m.profile.saga.rev
+	await frame(m.intro.BLACK_AT+.04,19)
+	snapshot("black")
+	var image=root.get_texture().get_image()
+	require(image.get_pixelv(image.get_size()/2).get_luminance()<.05,"black midpoint")
+	tap(h.buttons["cup:unlock"].get_center())
+	require(m.profile.saga.rev==rev and not r.dark.open,"no tap through curtain")
 	await hold(26)
 	snapshot("sealed")
 	var offers=r.dark.list.duplicate(true)

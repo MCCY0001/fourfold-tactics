@@ -13,7 +13,13 @@ const LINES = [
 const Arrival = preload("res://src/ui/arrival.gd")
 const ARRIVAL = 4.42
 const DURATION = 5.27
-const SWEEP = 2.75
+const BLACK_AT=.74
+const REVEAL_AT=BLACK_AT+.10
+const FADE_END=REVEAL_AT+.84
+const TITLE_IN=.42
+const TITLE_HOLD=1.65
+const TITLE_OUT=.78
+const SWEEP = FADE_END + TITLE_IN + TITLE_HOLD + TITLE_OUT
 var active = false
 var age = 0.
 var speaker = -1
@@ -22,14 +28,13 @@ var departure:ImageTexture
 var map_point=Vector2.INF
 var contact=Vector2.ZERO
 var launch_time=-10.
-const BLACK_AT=.56
-const REVEAL_AT=BLACK_AT+.04
-const FADE_END=REVEAL_AT+.66
+var interlude=false
 
 
 func clear():
 	active = false
 	departure = null
+	interlude=false
 	launch_time=-10.
 	for orb in orbs:
 		orb.hide()
@@ -70,7 +75,8 @@ func advance(m, delta):
 		if speaker >= 0:
 			age = minf(2.55, age + delta)
 			return
-	age += delta * (1.5 if m.haste else 1.)
+	# The opening camera and curtain share a real-time clock, even in fast battles.
+	age += delta * (1.5 if m.haste and (age>=0. or launch_time<0.) else 1.)
 	if m.profile.reduced_motion and age >= 2.65:
 		finish(m)
 		return
@@ -109,19 +115,24 @@ func path(start, end, side, t):
 
 # Hold just the last rendered frame while the live board warms up underneath.
 # Tutorial and resumed games skip the hero entrance but share this curtain.
-func launch(m):
+func launch(m,between_stages=false):
 	map_point=Vector2.INF
+	departure=null
+	interlude=false
 	m.hud.pointer.held=false
 	m.hud.pointer.ripples.clear()
 	if m.profile.reduced_motion or DisplayServer.get_name()=="headless":return
 	var frame=m.get_viewport().get_texture().get_image()
 	if not frame or frame.is_empty():return
 	departure=ImageTexture.create_from_image(frame)
+	interlude=between_stages
+	# The curtain consumes the corresponding release as well as new presses.
+	if interlude:m.touch.reset()
 	launch_time=m.tick
 	contact=m.hud.press_pos if Time.get_ticks_msec()-m.hud.pressed_at<1000 else Vector2(1310,811)
 
 func covered(m):
-	return departure!=null and m.tick-launch_time<lerpf(REVEAL_AT,FADE_END,.4)
+	return departure!=null and m.tick-launch_time<lerpf(REVEAL_AT,FADE_END,.75 if interlude else .4)
 
 func sparks(h,t):
 	var fade=1.-smoothstep(.14,BLACK_AT,t)
@@ -136,8 +147,9 @@ func sparks(h,t):
 
 func transition(h):
 	var t=h.m.tick-launch_time
-	if t>=FADE_END or h.m.screen!="battle":
+	if t>=FADE_END or h.m.screen!=("menu" if interlude else "battle"):
 		departure=null
+		interlude=false
 		return
 	var screen=h.ThemeKit.SHEET
 	if t<BLACK_AT:
@@ -145,7 +157,7 @@ func transition(h):
 		if map_point.is_finite():preload("res://src/ui/festival_chart.gd").arrival(h,map_point,51.,t)
 	var shade=smoothstep(.1,BLACK_AT,t)*(1.-smoothstep(REVEAL_AT,FADE_END,t))
 	h.draw_rect(screen,Color(.008,.015,.036,shade))
-	if t<BLACK_AT and (not map_point.is_finite() or not h.festival_view.stage.map_area.has_point(contact)):
+	if not interlude and t<BLACK_AT and (not map_point.is_finite() or not h.festival_view.stage.map_area.has_point(contact)):
 		sparks(h,t)
 
 func draw(h):
@@ -156,7 +168,7 @@ func draw(h):
 		var elapsed=age+SWEEP
 		if departure:return
 		var start=FADE_END if launch_time>=0. else 0.
-		var alpha = smoothstep(start, start + .42, elapsed) * (1. - smoothstep(-1.12, -.32, age))
+		var alpha = smoothstep(start, start + TITLE_IN, elapsed) * (1. - smoothstep(-TITLE_OUT, 0., age))
 		var p = Vector2(800.,747.)
 		h.draw_texture_rect(h.shadow_map, Rect2(353,601,894,284),false,Color(Color("030817"),alpha))
 		h.mid(m.g.THEMES[m.scenery], 0, p.y, 1600, 46, Color(h.CREAM,alpha))

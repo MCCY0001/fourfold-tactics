@@ -83,6 +83,12 @@ func clear_page():
 	at = 0
 
 func back(h):
+	var before=scene(h.m.profile.saga.run)
+	var handled=close_page(h)
+	if handled:change_scene(h,before)
+	return handled
+
+func close_page(h):
 	if stage.peeking:
 		stage.peeking=false
 		return true
@@ -726,7 +732,39 @@ func ask(title,explain,cmd,curse=""):
 	confirm_curse=curse
 	action=cmd
 
+# A stop owns its submenus. Deck inspection, prompts and the second draw
+# from an already-open chest keep the same scene and its ongoing animation.
+func scene(r):
+	if not playing or r.is_empty() or r.phase=="report":return "setup"
+	if r.get("dark",{}):return "sealed"
+	if r.phase=="gift":return "gift"
+	if r.phase=="boon" or (r.phase=="reward" and r.opened):return "loot"
+	if R.Camp.here(r,"camp"):return "camp"
+	if R.Camp.here(r,"market"):return "market"
+	if r.get("grant","")!="":return "grant"
+	if page=="event":return "event"
+	return "map"
+
+func change_scene(h,before):
+	var m=h.m
+	if m.screen!="menu" or h.section!="setup":return
+	var after=scene(m.profile.saga.run)
+	if before==after:return
+	m.intro.launch(m,true)
+	if not m.intro.departure:return
+	# Let the lid, pickups and engraving start in view, not behind the curtain.
+	var reveal=m.tick+lerpf(m.intro.REVEAL_AT,m.intro.FADE_END,.62)
+	if stage.opened_at==m.tick:stage.opened_at=reveal
+	if stage.flight.get("time")==m.tick:stage.flight.time=reveal
+	if stage.pulse.get("at")==m.tick:stage.pulse.at=reveal
+	if shadow.fly.get("time")==m.tick:shadow.fly.time=reveal
+
 func activate(h,cmd):
+	var before=scene(h.m.profile.saga.run)
+	perform(h,cmd)
+	if cmd!="back":change_scene(h,before)
+
+func perform(h,cmd):
 	var m=h.m
 	var p=m.profile
 	var r=p.saga.run

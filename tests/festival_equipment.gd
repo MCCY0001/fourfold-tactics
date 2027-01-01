@@ -34,6 +34,8 @@ func run():
 	m.set_process(false)
 	m.profile.volatile_mode=false
 	m.profile.mix.Music=0
+	# The dummy audio device runs on wall time while this test advances in large steps.
+	if AudioServer.get_driver_name()=="Dummy":m.profile.mix.Voice=0
 	m.profile.mute_unfocused=false
 	m.quiet=false
 	m.set_volume()

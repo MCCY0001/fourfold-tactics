@@ -7,6 +7,7 @@ func check(ok,message):
 	assert(ok,message)
 
 func shot(label):
+	await finish_fade()
 	await frame(.52)
 	if "shots" in OS.get_cmdline_user_args():
 		await create_timer(.32).timeout
@@ -250,6 +251,7 @@ func run():
 	# The chosen opponent remains the only battle target after leaving camp.
 	await press("cup:branch:camp")
 	await press("cup:back")
+	await finish_fade()
 	await frame()
 	check(h.buttons.has("cup:prize:crown") and not h.buttons.has("cup:prize:merit"),"final awards only crown")
 	var point=h.buttons["cup:node:0"].get_center()

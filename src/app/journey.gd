@@ -335,3 +335,5 @@ func select_again(m):
 	m.strategy = mode
 	m.hud.go("setup")
 	resume_page(m)
+	if mode==C.FESTIVAL:
+		m.intro.launch(m,true)

@@ -58,7 +58,6 @@ func chest(h,v,r):
 		Chest.draw(h,point+Vector2(0,fade*78),416.,true,elapsed,tint,1.-fade)
 		if not o.open:
 			s.hit(h,"unlock:0",Rect2(584,225,432,405))
-			s.center(h,"普通奖励已收下",Vector2(800,695),610,23,LILAC)
 			v.button(h,"refuse","离开",537,757,211)
 			v.button(h,"unlock","解开封印",776,757,282,true)
 			return
@@ -161,6 +160,7 @@ func cleanse(m,r,cost):
 func animate(h,v):
 	if not fly:return
 	var t=(h.m.tick-fly.time)/(1.5 if fly.clean else 1.3)
+	if t<0.:return
 	if t>1. or h.m.profile.reduced_motion:
 		fly={}
 		return

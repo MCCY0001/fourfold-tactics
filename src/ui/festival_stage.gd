@@ -189,7 +189,7 @@ func header(h,v,r,modal):
 	K.label(h,str(R.active(r).size()),1310,41,65,23,K.TEAL if over else K.CREAM,false,true)
 	Icons.top_button(h,"cup:settings","设置",Rect2(1416,1,159,64))
 	var target=item_strip(h,v,r,modal)
-	if not flight.is_empty():
+	if not flight.is_empty() and h.m.tick>=flight.time:
 		var t=clampf((h.m.tick-flight.time)/.55,0.,1.)
 		var pos=flight.from.lerp(DECK_POS if flight.item is int else target,t)
 		pos.y-=sin(PI*t)*140
@@ -928,6 +928,7 @@ func animate(h):
 	var reduced=h.m.profile.reduced_motion
 	var small=a.op in ["buy","remove"]
 	var t=(h.m.tick-a.at)/(.62 if small else 1.17)
+	if t<0.:return
 	if t>=1.:
 		pulse={}
 		return
@@ -986,4 +987,5 @@ func animate(h):
 			h.draw_line(p+Vector2(-133,280*u-140),p+Vector2(133,280*u-140),K.GOLD,7,true)
 	elif a.mark is int:loot(h,a.mark,p,(92 if small else 224)*f)
 	elif a.mark!=null:emblem(h,a.mark,p,(108 if small else 222)*f)
-	plate(h,a.text,p+Vector2(0,107 if small else 247-33*u),405,true)
+	if a.op!="train":
+		plate(h,a.text,p+Vector2(0,107 if small else 247-33*u),405,true)

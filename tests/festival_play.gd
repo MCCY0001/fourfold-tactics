@@ -29,8 +29,14 @@ func tap(pos):
 		e.pressed=down
 		root.push_input(e,true)
 
+func finish_fade():
+	if m.intro.interlude:
+		var left=m.intro.FADE_END-(m.tick-m.intro.launch_time)
+		if left>=0.:await frame(left+.02,maxi(1,ceili(left*24)))
+
 func press(id):
 	await frame(.36,6)
+	await finish_fade()
 	if not h.buttons.has(id) or h.button_at(h.buttons[id].get_center())!=id:
 		printerr("FAIL missing ",id," ",h.buttons.keys())
 		quit(1)
@@ -38,6 +44,7 @@ func press(id):
 	tap(h.buttons[id].get_center())
 
 func receive(i,leave_sealed=true):
+	await finish_fade()
 	for j in 42:await frame(.05)
 	if m.profile.saga.run.phase!="reward":await press("cup:peek:%d:0"%i)
 	await press("cup:take:"+str(i))
@@ -176,6 +183,7 @@ func run():
 		print("FINISHED ",m.g.winner," ",r.phase," ",m.g.players[0].round," ",m.ai_failures," ",r.hp)
 		await press("start")
 		if r.phase=="reward":
+			await press("cup:resume")
 			await press("cup:chest")
 			await receive(0)
 			if m.profile.saga.run.phase=="boon":await receive(0)

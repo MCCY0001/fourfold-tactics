@@ -44,6 +44,7 @@ func run():
 	await frame("workshop")
 	await press("cup:back")
 	await press("cup:back")
+	m._process(m.intro.FADE_END)
 	await frame()
 	check(not h.buttons.has("cup:fire") and not h.buttons.has("cup:cart"),"no shortcuts")
 	r=m.profile.saga.run
@@ -52,6 +53,8 @@ func run():
 	r.atlas.path.append(0)
 	R.next_camp(r)
 	await press("cup:branch:market")
+	await frame()
+	m._process(m.intro.FADE_END)
 	await frame("shop")
 	await press("cup:stock:0")
 	await frame("price")
@@ -65,6 +68,7 @@ func run():
 	await frame()
 	check(m.profile.saga.run.cart[3]==null,"one recast")
 	await press("cup:back")
+	m._process(m.intro.FADE_END)
 	m.profile.reduced_motion=true
 	r=m.profile.saga.run
 	r.stage=3

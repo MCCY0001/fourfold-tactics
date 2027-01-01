@@ -1627,6 +1627,7 @@ func cancel():
 
 
 func system_back():
+	if intro.covered(self):return
 	if screen == "battle" and guide.course != null and guide.course.current().is_empty():
 		if guide.course.cleared_at >= 0.: journey.select_again(self)
 		return
@@ -1965,7 +1966,7 @@ func hand_off_mobile_keyboard(previous: LineEdit):
 
 
 func _input(e):
-	if screen=="battle" and (intro.active or intro.covered(self)):
+	if (screen=="battle" and intro.active) or intro.covered(self):
 		get_viewport().set_input_as_handled()
 		return
 	if screen=="menu" and hud.festival_view.shadow.handle(hud.festival_view,hud,e):
