@@ -764,8 +764,7 @@ func start(number = 0, theme_id = -1, opening = false, starter = -1, course = nu
 	prepare_combat()
 	if opening and journey.modern(self) and not g.drafting:
 		feedback.settle()
-		return
-	if opening:
+	elif opening:
 		intro.begin(self)
 		sound.fx("card")
 	elif strategy in [Campaign.PUZZLE, Campaign.TUTORIAL]:
@@ -773,6 +772,8 @@ func start(number = 0, theme_id = -1, opening = false, starter = -1, course = nu
 		sound.turn_start()
 	else:
 		feedback.start_turn(self, 0)
+	if opening or course!=null:
+		intro.launch(self)
 
 
 func enhancement():
@@ -1450,6 +1451,8 @@ func _process(delta):
 			hud.queue_redraw()
 			return
 	tick += delta
+	if screen=="menu" and hud.festival_view.stage.pending_stop!="":
+		hud.festival_view.stage.advance_stop(hud)
 	poster.advance(delta, screen == "menu" and hud.section == "home" and not book and animals)
 	var wait_delta = delta
 	if screen == "battle":
@@ -1937,6 +1940,9 @@ func hand_off_mobile_keyboard(previous: LineEdit):
 
 
 func _input(e):
+	if screen=="battle" and intro.covered(self) and not (intro.active and intro.should_skip(e)):
+		get_viewport().set_input_as_handled()
+		return
 	if screen=="menu" and hud.festival_view.shadow.handle(hud.festival_view,hud,e):
 		get_viewport().set_input_as_handled()
 		return

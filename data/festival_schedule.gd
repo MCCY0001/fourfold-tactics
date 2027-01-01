@@ -45,10 +45,5 @@ static func places(r):
 			list.append("supply")
 	return list
 
-static func pressure(r):
-	if r.trial:return "封印技能，6 次行动内击败对手"
-	if r.stage==r.length-1:return "主场 · 第 4 轮起每两轮换位，敌方首个踏入事件格的角色获得圣盾"
-	if r.length==5 and r.stage==2:return "敌方开局增设一座箭塔"
-	if r.length==8 and r.stage==3:return "敌方箭塔与首位带盾先锋联防"
-	if r.stage==r.length-2:return "侧翼施压 · 远程增援"
-	return "保全生命，击败对方英雄"
+static func upcoming(r):
+	return "trial" if r.trial else PLAN[r.length][r.stage][1]

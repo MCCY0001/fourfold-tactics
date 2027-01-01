@@ -496,6 +496,8 @@ func focus_key(e):
 func _draw():
 	paint_interface()
 	if paint_slot == "":
+		if m.intro.departure:
+			m.intro.transition(self)
 		pointer.draw(self)
 	if keyboard_id!="":
 		if buttons.has(keyboard_id):

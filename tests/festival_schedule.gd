@@ -17,7 +17,11 @@ func settle(p,win,hp=22,retreat=false):
 	var foe=r.matchup
 	var g=R.G.new()
 	var cfg=R.config(r)
+	var preview=R.S.upcoming(r)
+	var merit=R.base_merit(r,preview)
+	var before=r.coins
 	check(g.reset(0,0,foe.seed,1,foe.realm,[],false,[r.race,foe.rival],[],0,true,[],cfg),"reset")
+	check(g.heroes[1].hp==R.Rules.enemy_hp(R.tier(r)) and g.heroes[1].armor==R.Rules.enemy_armor(R.tier(r)),"map stats")
 	check(g.festival.difficulty==1+r.diff*2+r.fights.size(),"strength")
 	check(cfg.tower==g.units.values().any(func(u):return u.k==10),"tower")
 	if r.trial:check(cfg.limit==6 and not g.skill_access[0],"restriction")
@@ -27,6 +31,8 @@ func settle(p,win,hp=22,retreat=false):
 	g.winner=0 if win else 1
 	g.heroes[0].hp=hp
 	check(R.settle(p,g,retreat) and not R.settle(p,g),"one settlement")
+	if win and not retreat:
+		check(preview==R.S.bonus(r) and r.coins-before==merit,"map reward matches settlement")
 
 func loot(p):
 	var r=p.saga.run

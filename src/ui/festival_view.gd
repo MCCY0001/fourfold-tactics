@@ -66,6 +66,10 @@ func clear_page():
 	stage.hearth.clear()
 	stage.selected=-1
 	stage.map_key=[]
+	stage.tapped=""
+	stage.marked=""
+	stage.pending_stop=""
+	stage.preview.picked=""
 	stage.skip()
 	page = ""
 	prompt = ""
@@ -106,7 +110,7 @@ func back():
 
 func button(h,id,title,x,y,w,primary=false,on=false,enabled=true):
 	var op=id.get_slice(":",0)
-	var icon=Icons.IDS.get(op,1 if id=="branch:camp" else -1)
+	var icon=Icons.IDS.get(op,-1)
 	var rich=Icons.tagged(title) or icon>=0
 	var rect=Rect2(x,y,w,56)
 	var key="cup:"+id
@@ -196,6 +200,17 @@ func overlay(h):
 			details(h,confirm_text,903,395,385)
 			button(h,"cancel","取消",894,503,183)
 			button(h,"yes","确认附魔",1095,503,202,true)
+			return
+		if action=="fight:2":
+			var r=h.m.profile.saga.run
+			K.panel(h,Rect2(436,234,728,434))
+			line(h,prompt,483,301,475,29,K.GOLD)
+			stage.preview.stats(h,r,Vector2(1044,291),47)
+			details(h,confirm_text,483,365,635)
+			line(h,"胜利奖励",484,505,183,24,K.GOLD)
+			stage.preview.rewards(h,r,"trial",Vector2(903,497),false)
+			button(h,"cancel","取消",490,582,245)
+			button(h,"yes","开始试炼",843,582,245,true)
 			return
 		var tall=action=="bargain"
 		K.panel(h,Rect2(436,300,728,395 if tall else 278))
@@ -718,6 +733,10 @@ func activate(h,cmd):
 		legacy.activate(op,i)
 		return
 	match op:
+		"prize":
+			stage.preview.picked=cmd.get_slice(":",1)
+			stage.preview.until=m.tick+1.8
+			return
 		"locate":stage.map_scroll=0.;return
 		"legacy": legacy.open(h,i);return
 		"champion":
@@ -732,7 +751,7 @@ func activate(h,cmd):
 		"water":shadow.chosen=i;return
 		"hazard":
 			var id=F.Hex.BAN.keys()[r.route[i].realm]
-			ask("取消禁制挑战" if r.challenge else "方境禁制 · 胜利额外获得 3 战勋",F.Hex.BAN[id]+" · 仅本场正赛","challenge:"+str(i))
+			ask("取消禁制挑战？" if r.challenge else "开启禁制挑战？",F.Hex.BAN[id]+"。"+("取消后将失去额外的 %d 战勋。" if r.challenge else "仅本场正赛生效，获胜多得 %d 战勋。")%R.CHALLENGE_MERIT,"challenge:"+str(i))
 			return
 		"fastshadow":shadow.start=-100.;return
 		"shadow":
@@ -833,7 +852,7 @@ func activate(h,cmd):
 			i=at
 			swap_at=-1
 		"trial":
-			ask(R.S.TRIAL[r.length][r.stage]+" · "+G.THEMES[r.side_trip.realm]+" / "+H.ALL[r.side_trip.rival].name,"强度 %d · 封印技能，6 次行动内取胜得 6 战勋与传承。超时或撤退带伤返回，阵亡出局。"%R.tier(r),"fight:2")
+			ask(R.S.TRIAL[r.length][r.stage]+" · "+H.ALL[r.side_trip.rival].name,"英雄技能被封印。请在 6 次行动内击败敌方英雄。超时或撤退会带伤回营，阵亡则出局。","fight:2")
 			return
 		"leave":
 			ask("退出本届大典？","本届构筑将写入战纪，已获战术和正赛胜场保留。","quit")

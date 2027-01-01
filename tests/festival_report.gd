@@ -42,7 +42,7 @@ func run():
 	check(h.buttons.has("cup:summary:1:0") and not h.buttons.has("cup:locate"),"current blessing visible in setup")
 	await press("cup:resume")
 	await frame()
-	check(h.buttons.has("cup:locate") and not h.buttons.has("game0"),"resume map")
+	check(h.buttons.has("cup:route:0") and not h.buttons.has("game0"),"resume map")
 	await press("cup:leave")
 	await press("cup:yes")
 	await shot("retired")

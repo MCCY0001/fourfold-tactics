@@ -52,9 +52,9 @@ func open_duel(m):
 		lines = chapter(m).lines
 	elif m.strategy == C.FESTIVAL:
 		var b = m.g.heroes[1].race
-		goal = "击败对方英雄" + ("，保留剩余生命进入下一战" if m.stage+1<C.FINALS else "，赢得本届大典")
 		var r=m.profile.saga.run
-		title="传承试炼" if r.trial else "方境 %d 年   ·   第 %d / %d 战" % [r.year,r.stage+1,r.length]
+		goal = "击败敌方英雄，赢得本届大典" if r.stage==r.length-1 else "保全生命，击败敌方英雄"
+		title="传承试炼" if r.trial else "第 %d 战" % [r.stage+1]
 		if r.trial: goal="6 次己方行动内获胜 · 禁用英雄技能 · 英雄倒下将出局"
 		lines = [C.OPENERS[b],C.ANSWERS[b]]
 	else:
@@ -196,8 +196,9 @@ func draw(h):
 	for i in total:
 		var pt = Vector2(800+(i-(total-1)*.5)*32,817)
 		h.diamond(pt,10 if i==cursor else 6,h.GOLD if i<=cursor else h.EDGE.darkened(.45))
-	var destination = ("继续阅读" if h.m.book else "进入主菜单") if opening else "开始战斗"
-	h.ThemeKit.button(h,"story_next",Rect2(1209,780,315,73),destination if last else "继续  ›",h.ThemeKit.Role.PRIMARY,false,true,26)
+	var destination = "继续  ›"
+	if opening and last:destination="继续阅读" if h.m.book else "进入主菜单"
+	h.ThemeKit.button(h,"story_next",Rect2(1209,780,315,73),destination,h.ThemeKit.Role.PRIMARY,false,true,26)
 	if h.m.animals and elapsed < .22:
 		h.draw_rect(SCREEN,Color(Color("051326"),.26*(1.0-elapsed/.22)))
 

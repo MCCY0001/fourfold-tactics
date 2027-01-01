@@ -155,6 +155,13 @@ static func routes(r):
 static func tier(r):
 	return 1+r.fights.size()+r.diff*2
 
+const CHALLENGE_MERIT=3
+
+# The final awards the crown instead of the regular chest and merit.
+static func base_merit(r,kind):
+	if kind=="final":return 0
+	return (6 if kind=="trial" else 4)-int("debt" in r.curses)-int("debt" in r.get("terms",{}))
+
 static func enemy_signs(rank):
 	var result = []
 	for i in [2,4,6,8,10,12,14]:
@@ -181,7 +188,7 @@ static func config(r):
 	var challenge=[F.Hex.BAN.keys()[foe.realm]] if r.get("challenge",false) and not r.trial else []
 	return {"terms":r.get("terms",{}).duplicate(),"purged":r.get("purged",0),"rules":r.get("rules",1),"reserve":r.cards.filter(func(c):return c.bench),"cards":active(r),"enemy":enemy,"prepared":r.prepared,"potions":r.potions,"boosted":r.boosted,"slots":[] if r.has("legacy_signs") else r.slots,"legacy":r.has("legacy_signs"),"signs":r.get("legacy_signs",r.signs),"foe_signs":signs,"final":final,"tower":tower,
 		"curses":r.curses+challenge+(["ban"] if r.trial else []),"limit":6 if r.trial else 0,
-		"hp":r.hp,"armor":r.armor,"cap":r.cap,"enemy_hp":mini(30,12+rank*2),"difficulty":rank}
+		"hp":r.hp,"armor":r.armor,"cap":r.cap,"enemy_hp":Rules.enemy_hp(rank),"difficulty":rank}
 
 static func start_fight(r,which):
 	var trial = which==2
@@ -367,7 +374,7 @@ static func settle(p,g,retreat=false):
 		f.hex_damage=g.festival.v.hex.damage
 		f.conditions=g.festival.v.hex.all.duplicate()
 		if r.challenge and not r.trial:
-			if win:r.coins+=3
+			if win:r.coins+=CHALLENGE_MERIT
 			r.challenge=false
 	r.fights.append(f)
 	r.hp = f.hp
@@ -386,7 +393,7 @@ static func settle(p,g,retreat=false):
 		r.visited.append(f.realm)
 		r.stage += 1
 		if r.stage==r.length: return close(p,"夺冠")
-	r.coins += (6 if r.trial else 4)-int("debt" in r.curses)-int("debt" in r.get("terms",{}))
+	r.coins += base_merit(r,S.bonus(r))
 	r.opened=false
 	offers(r)
 	r.phase = "reward"

@@ -19,10 +19,16 @@ var active = false
 var age = 0.
 var speaker = -1
 var orbs = []
+var departure:ImageTexture
+var contact=Vector2.ZERO
+var launch_time=-10.
+const FADE_END=1.04
 
 
 func clear():
 	active = false
+	departure = null
+	launch_time=-10.
 	for orb in orbs:
 		orb.hide()
 		orb.queue_free()
@@ -111,13 +117,52 @@ func draw(h):
 	presentation(h)
 	h.ThemeKit.button(h,"skip_intro",SKIP,"跳过入场",h.ThemeKit.Role.NORMAL,false,true,21)
 
+# Hold just the last rendered frame while the live board warms up underneath.
+# Tutorial and resumed games skip the hero entrance but share this curtain.
+func launch(m):
+	m.hud.pointer.held=false
+	m.hud.pointer.ripples.clear()
+	if m.profile.reduced_motion or DisplayServer.get_name()=="headless":return
+	var frame=m.get_viewport().get_texture().get_image()
+	if not frame or frame.is_empty():return
+	departure=ImageTexture.create_from_image(frame)
+	launch_time=m.tick
+	contact=m.hud.press_pos if Time.get_ticks_msec()-m.hud.pressed_at<1000 else Vector2(1310,811)
+
+func covered(m):
+	return departure!=null and m.tick-launch_time<.72
+
+func sparks(h,t):
+	var fade=1.-smoothstep(.14,.46,t)
+	h.draw_texture_rect(h.shadow_map,Rect2(contact-Vector2(125,78),Vector2(250,156)),false,Color(h.GOLD,.7*fade))
+	for i in 38:
+		var direction=Vector2.from_angle(i*2.4)
+		var distance=(1.-exp(-7.*t))*(44.+(i*37)%101)
+		var p=contact+direction*Vector2(1.28,.65)*distance+Vector2.UP*t*55.
+		var c=Color(h.GOLD if i%3 else h.CREAM,fade)
+		h.draw_line(p-direction*11.,p,c,1.8,true)
+		h.jewel(p,2.5+i%4,c)
+
+func transition(h):
+	var t=h.m.tick-launch_time
+	if t>=FADE_END or h.m.screen!="battle":
+		departure=null
+		return
+	var screen=h.ThemeKit.SHEET
+	if t<.46:h.draw_texture_rect(departure,screen,false)
+	var shade=smoothstep(.1,.46,t)*(1.-smoothstep(.5,FADE_END,t))
+	h.draw_rect(screen,Color(.008,.015,.036,shade))
+	if t<.46:sparks(h,t)
 
 func presentation(h):
 	var m = h.m
 	if m.animals:
 		h.weather(m.tick,m.scenery)
 	if age < 0.:
-		var alpha = smoothstep(-SWEEP, -SWEEP + .42, age) * (1. - smoothstep(-1.12, -.32, age))
+		var elapsed=age+SWEEP
+		if departure:return
+		var start=FADE_END if launch_time>=0. else 0.
+		var alpha = smoothstep(start, start + .42, elapsed) * (1. - smoothstep(-1.12, -.32, age))
 		var p = Vector2(800.,747.)
 		h.draw_texture_rect(h.shadow_map, Rect2(353,601,894,284),false,Color(Color("030817"),alpha))
 		h.mid(m.g.THEMES[m.scenery], 0, p.y, 1600, 46, Color(h.CREAM,alpha))

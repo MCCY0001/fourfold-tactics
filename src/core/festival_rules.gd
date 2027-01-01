@@ -19,6 +19,12 @@ static func valid(cards):
 		ids[c.id] = true
 	return true
 
+static func enemy_hp(rank):
+	return mini(30,12+rank*2)
+
+static func enemy_armor(rank):
+	return maxi(0,rank-9)
+
 static func install(g, cfg):
 	g.festival = {"signs":cfg.signs.duplicate(),"foe":cfg.foe_signs.duplicate(),"curses":cfg.curses.duplicate(),
 		"limit":cfg.limit,"triggers":{},"log":[],"plays":{},"kills":0,"cap":[cfg.cap,cfg.enemy_hp],"difficulty":cfg.difficulty}
@@ -32,7 +38,7 @@ static func install(g, cfg):
 	g.heroes[0].armor = maxi(0,cfg.armor-(3 if "rust" in cfg.curses else 0))
 	if "snare" in cfg.curses:g.heroes[0].ready=2 if "snare" in cfg.get("terms",{}) else 3
 	g.heroes[1].hp = cfg.enemy_hp
-	g.heroes[1].armor = maxi(0,cfg.difficulty-9)
+	g.heroes[1].armor = enemy_armor(cfg.difficulty)
 	g.skill_access = ["ban" not in cfg.curses,true]
 	g.festival.final = cfg.get("final",false)
 	if cfg.get("rules",1)>=3 and g.festival.has("v"):g.Hex.install(g,cfg)

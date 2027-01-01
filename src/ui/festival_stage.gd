@@ -17,7 +17,7 @@ const RARITY = ["常规","精良","珍稀","传奇","荣耀"]
 const ICONS = {"banner":8,"anchor":9,"scroll":10,"supply":15,"trail":9,"torch":8,"watch":11,"oath":14}
 const RANKS = {"banner":3,"anchor":2,"scroll":4,"supply":0,"trail":1,"torch":1,"watch":1,"oath":3,"edition":4}
 const NODE = {"market":15,"smith":1,"trial":14,"contract":3,"event":10,"supply":8,"clean":11,"forge":1,"study":9,"clinic":11}
-const TERRAIN = ["草丛隐蔽","薄冰截停","火口灼伤","魂火治疗","王旗减伤","矿轨滑行","鼓位增伤","镜门传送"]
+var preview=preload("res://src/ui/festival_match.gd").new()
 const Exhibition=preload("res://src/ui/festival_showcase.gd")
 var shop_scene=Exhibition.new()
 var loot_scene=Exhibition.new()
@@ -181,6 +181,7 @@ func header(h,v,r):
 		if t>=1.:flight={}
 
 func show(h,v,r):
+	showing_map=false
 	if v.page not in ["fire","plan","visitor"] and not hearth.actors.is_empty():hearth.clear()
 	if v.page!="store" and shop_scene.view:shop_scene.release()
 	if v.page=="" and r.get("dark",{}):
@@ -212,29 +213,65 @@ func show(h,v,r):
 		h.draw_rect(Rect2(0,0,1600,78),Color("02091573"))
 
 # The viewport follows the current decision. Scrolling never changes the route.
-const MAP_AREA=Rect2(0,168,1106,608)
+var map_area=Rect2(0,168,1106,608)
 const STEP=310.
 const Chart=preload("res://src/ui/festival_chart.gd")
 var map_key=[]
 var map_scroll=0.
 var map_min=0.
 var map_max=0.
+var showing_map=false
+var tapped=""
+var tapped_at=-1.
+var marked=""
+var marked_at=-1.
+var pending_stop=""
+
+func advance_stop(h):
+	if h.m.tick-marked_at<.32:return
+	var id=pending_stop
+	pending_stop=""
+	if showing_map and h.section=="setup" and h.buttons.has(id):h.activate(id)
+
+func tap_node(h,id):
+	var r=h.m.profile.saga.run
+	var again=id==tapped and h.m.tick-tapped_at<=.4
+	tapped=""
+	if not h.m.profile.reduced_motion:
+		marked=id
+		marked_at=h.m.tick
+		if id.begins_with("cup:branch:") or id=="cup:trial":
+			pending_stop=id
+			return
+	if id.begins_with("cup:route:") or id.begins_with("cup:node:"):
+		var target="cup:resume" if r.phase=="battle" else "cup:fight:"+str(r.choice)
+		if again and h.buttons.has(target) and int(id.get_slice(":",2))==r.choice:
+			h.activate(target)
+			return
+		tapped=id
+		tapped_at=h.m.tick
+		if id.begins_with("cup:node:"):return
+	h.activate(id)
 
 func map_input(h,e):
-	if not h.buttons.has("cup:locate"):return false
+	if not showing_map or not h.buttons.has("cup:leave"):return false
+	if pending_stop!="":return true
 	if not (e is InputEventMouseButton or e is InputEventMouseMotion):return false
 	if h.setup_drag.get("lane")=="map":
 		var drag=h.setup_drag
 		var delta=e.position-drag.start
-		if delta.length()>12:drag.moved=true
+		if delta.length()>12:
+			drag.moved=true
+			tapped=""
 		if drag.moved:map_scroll=clampf(drag.scroll+delta.y,map_min,map_max)
 		if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT and not e.pressed:
 			h.setup_drag={}
 			if not e.canceled and not drag.moved and drag.id!="" and h.button_at(e.position)==drag.id:
-				h.activate(drag.id)
+				tap_node(h,drag.id)
 		return true
-	if not (e is InputEventMouseButton and e.pressed and MAP_AREA.has_point(e.position)):return false
+	if not (e is InputEventMouseButton and e.pressed and map_area.has_point(e.position)):return false
 	if e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+		tapped=""
 		var amount=STEP*.5*maxf(.1,e.factor)
 		map_scroll=clampf(map_scroll+(amount if e.button_index==MOUSE_BUTTON_WHEEL_UP else -amount),map_min,map_max)
 		return true
@@ -247,13 +284,13 @@ func map_input(h,e):
 # scheduled stops and the known host, never guess a future venue.
 func road_rows(r,waiting,pending,live):
 	var current=r.stage-int(pending and not r.trial)
-	var key=[r.seed,current,r.phase,r.branch,r.trial,r.choice]
+	var key=[r.seed,current,r.phase,r.branch,r.trial]
 	if key!=map_key:
 		map_key=key
 		map_scroll=0.
-	var focus=368. if waiting or r.trial else 554.
+	var focus=map_area.end.y-(412. if waiting or r.trial else 222.)
 	var base=focus+current*STEP
-	map_min=554.-base
+	map_min=map_area.end.y-222.-base
 	map_max=STEP*(r.length-1)+238.-base
 	map_scroll=clampf(map_scroll,map_min,map_max)
 	base+=roundf(map_scroll)
@@ -265,6 +302,7 @@ func road_rows(r,waiting,pending,live):
 			var kind="future"
 			if i==r.stage and waiting:
 				places=S.places(r)
+				places.insert(1,"camp")
 				kind="branch"
 			elif i==r.stage and r.trial:
 				places=["trial"]
@@ -295,17 +333,21 @@ func roads(h,r,rows):
 		var upper=rows[i]
 		var a=lower.points
 		var b=upper.points
-		if a[0].y<MAP_AREA.position.y-20 or b[0].y>MAP_AREA.end.y+20:continue
+		if a[0].y<map_area.position.y-20 or b[0].y>map_area.end.y+20:continue
 		var ink=Chart.ACTIVE if upper.kind in ["current","trial","branch"] else (Chart.PASSED if upper.kind in ["past","taken"] else Chart.FAINT)
 		# Fan out from the selected opponent. Never cross two sets of forks.
 		if b.size()>1 and upper.kind=="current":
-			for p in a:Chart.trail(h,p,b[r.choice],ink)
+			for j in a.size():
+				var dim=lower.kind=="branch" and pending_stop!="" and pending_stop!=stop_key(lower.places[j])
+				Chart.trail(h,a[j],b[r.choice],Chart.FAINT if dim else ink)
 			Chart.trail(h,a.back() if r.choice==0 else a.front(),b[1-r.choice],Chart.FAINT)
 		elif a.size()>1 and lower.kind=="current":
 			for p in b:Chart.trail(h,a[r.choice],p,ink)
 		elif a.size()==1 or b.size()==1:
 			for from in a:
-				for to in b:Chart.trail(h,from,to,ink)
+				for j in b.size():
+					var dim=upper.kind=="branch" and pending_stop!="" and pending_stop!=stop_key(upper.places[j])
+					Chart.trail(h,from,b[j],Chart.FAINT if dim else ink)
 		else:
 			# Future forks keep their left/right order. Vary where the middle
 			# path rejoins instead of drawing every possible connection.
@@ -325,31 +367,36 @@ func route_marker(h,r,row,j,node):
 	var passed=row.kind=="past" or (active and r.phase=="reward")
 	var realm=r.visited[i] if passed else r.host
 	var label=S.PLAN[r.length][i][0]
+	var key=""
 	if active:
 		var target=r.route[j] if row.points.size()>1 else node
 		realm=target.realm
 		label=G.THEMES[realm]+"  ·  "+H.ALL[target.rival].name
-		if r.phase in ["road","camp"] and r.branch=="":
-			var box=Rect2(p-Vector2(130,53),Vector2(260,134)).intersection(MAP_AREA)
-			if box.size.y>=42 and hit(h,"route:"+str(j),box):glow(h,p,101,K.TEAL)
+		if r.phase!="reward":
+			var box=Rect2(p-Vector2(130,53),Vector2(260,134)).intersection(map_area)
+			key="route:"+str(j) if r.phase!="battle" and r.branch=="" else "node:"+str(r.choice)
+			if box.size.y>=42 and hit(h,key,box):glow(h,p,101,K.TEAL)
 	elif passed or final:
 		label=G.THEMES[realm]
 	if chosen:glow(h,p,118,K.GOLD)
 	if active or passed or final:
 		Icons.emblem(h,realm,p,101 if chosen else 81,chosen,passed,not (active or passed))
+		if key!="" and marked=="cup:"+key:Chart.arrival(h,p,51,h.m.tick-marked_at)
 	else:
 		h.draw_circle(p,25,Color("86613e"))
 		h.draw_circle(p,29,Chart.FAINT,false,2.,true)
 		center(h,"?",p,45,30,Chart.PAPER)
-		if j==0:Chart.caption(h,p,"%d · %s"%[i+1,label])
 		return
 	if final:loot(h,14,p+Vector2(38,-32),51)
 	if chosen and i>0 and not passed:Icons.portrait(h,r.race,p-Vector2(46,30),23.)
 	var caption=p+Vector2(0,61 if active else 51)
 	if active:plate(h,label,caption,257,chosen)
 	else:
-		if passed or final:label="%d  ·  %s"%[i+1,label]
+		label="%d  ·  %s"%[i+1,label]
 		K.badge(h,Rect2(caption-Vector2(95,17),Vector2(190,34)),label,K.TEAL if passed else (K.GOLD if final else K.SUB),19)
+
+static func stop_key(id):
+	return "cup:trial" if id=="trial" else "cup:branch:"+id
 
 func stop_marker(h,r,row,j):
 	var p=row.points[j]
@@ -357,104 +404,92 @@ func stop_marker(h,r,row,j):
 	var available=row.kind=="branch"
 	var lit=available or row.kind=="trial"
 	var label=S.TRIAL[r.length].get(row.index,"试炼") if id=="trial" else S.NAMES.get(id,"营地")
-	if id=="camp":label="营地"
+	if id=="camp" and not available:label="营地"
 	if row.kind=="future":
-		h.draw_circle(p,29,Color("68452b66"))
-		Icons.loot(h,NODE[id],p,54,Color("bfa689"))
+		Icons.stop(h,false,NODE[id],p,false,false,true)
 		Chart.caption(h,p,label)
 		return
 	var hot=false
 	if available:
-		var box=Rect2(p-Vector2(112,47),Vector2(224,119)).intersection(MAP_AREA)
-		if box.size.y>=42:hot=hit(h,"trial" if id=="trial" else "branch:"+id,box)
-	if lit:glow(h,p,92,K.TEAL)
-	h.draw_circle(p,39 if lit else 30,K.NAVY)
-	h.draw_circle(p,38 if lit else 29,K.TEAL if lit else K.LINE,false,2.,true)
-	if id=="camp":Icons.glyph(h,1,p,56)
-	else:Icons.loot(h,NODE.get(id,1),p,77 if lit else 55)
+		var box=Rect2(p-Vector2(112,47),Vector2(224,119)).intersection(map_area)
+		if box.size.y>=42:
+			var key=stop_key(id)
+			h.buttons[key]=box
+			hot=box.has_point(h.mouse) or h.keyboard_id==key
+	var focus=hot or pending_stop==stop_key(id) or row.kind=="trial"
+	if lit and (pending_stop=="" or focus):glow(h,p,95,K.TEAL if not focus else K.GOLD)
+	Icons.stop(h,id=="camp",NODE.get(id,-1),p,lit,focus)
+	if available and marked==stop_key(id):Chart.arrival(h,p,42,h.m.tick-marked_at)
 	if lit:
-		plate(h,label,p+Vector2(0,53),218,hot or row.kind=="trial")
+		plate(h,label,p+Vector2(0,58),201,focus)
 		if row.kind=="trial":Icons.portrait(h,r.race,p-Vector2(39,25),21.)
 	else:
 		K.badge(h,Rect2(p+Vector2(-83,28),Vector2(166,32)),label,K.TEAL if row.kind=="taken" else K.SUB,18)
 
+func direction(h,p):
+	var sign_y=-1 if p.y<map_area.position.y else 1
+	if map_area.has_point(p):return
+	var pos=Vector2(clampf(p.x,90,1016),map_area.get_center().y+sign_y*(map_area.size.y*.5-45))
+	var hot=hit(h,"locate",Rect2(pos-Vector2(39,39),Vector2(78,78)))
+	var bob=0. if h.m.profile.reduced_motion else sin(h.m.tick*4.)*3.
+	pos.y+=bob*sign_y
+	h.draw_circle(pos,32,K.NAVY)
+	h.draw_circle(pos,31,K.TEAL if hot else K.GOLD,false,3.,true)
+	for y in [-6,6]:
+		var tip=pos+Vector2(0,(y+6)*sign_y)
+		h.draw_polyline(PackedVector2Array([tip+Vector2(-13,-10*sign_y),tip,tip+Vector2(13,-10*sign_y)]),K.TEAL if hot else K.GOLD,5,true)
+
 func map(h,v,r):
+	showing_map=true
 	var pending=r.phase=="reward"
 	var waiting=r.phase=="camp" and r.branch==""
 	var live=r.phase=="battle"
 	var node=r.matchup if pending or live else r.route[r.choice]
+	map_area.size.y=608 if r.phase=="camp" and not waiting else 732
 	backdrop(h,node.realm)
 	var rows=road_rows(r,waiting,pending,live)
-	Chart.paper(h,MAP_AREA)
+	var challenged=r.get("challenge",false) and not r.trial and not pending
+	Chart.paper(h,map_area,challenged)
 	roads(h,r,rows)
 	for row in rows:
-		if row.points[0].y<85 or row.points[0].y>850:continue
+		if row.points[0].y<85 or row.points[0].y>map_area.end.y+80:continue
 		for j in row.points.size():
 			if row.kind=="start":
 				var p=row.points[j]
 				Icons.portrait(h,r.race,p,31)
-				center(h,"出发",p+Vector2(0,48),110,20,Chart.INK)
 			elif row.has("places"):stop_marker(h,r,row,j)
 			else:route_marker(h,r,row,j,node)
 	var edge=Color("0b1b2d")
 	h.draw_rect(Rect2(0,78,1107,90),edge)
-	h.draw_rect(Rect2(0,776,1107,124),edge)
+	if map_area.end.y<900:h.draw_rect(Rect2(0,776,1107,124),edge)
 	h.wash(Rect2(0,168,1107,16),Color(edge,.42),Color(edge,0.),true)
-	h.wash(Rect2(0,760,1107,16),Color(edge,0.),Color(edge,.42),true)
-	var height=MAP_AREA.size.y
+	h.wash(Rect2(0,map_area.end.y-16,1107,16),Color(edge,0.),Color(edge,.42),true)
+	var height=map_area.size.y
 	var thumb=height*height/(height+map_max-map_min)
-	var y=MAP_AREA.position.y+inverse_lerp(map_max,map_min,map_scroll)*(height-thumb)
-	h.draw_rect(Rect2(1090,MAP_AREA.position.y,5,height),K.NAVY)
+	var y=map_area.position.y+inverse_lerp(map_max,map_min,map_scroll)*(height-thumb)
+	h.draw_rect(Rect2(1090,map_area.position.y,5,height),K.NAVY)
 	h.draw_rect(Rect2(1090,y,5,thumb),K.BRASS)
+	for row in rows:
+		if row.kind in ["current","trial"]:
+			direction(h,row.points[r.choice if row.points.size()>1 else 0])
+			break
 	var current=r.stage-int(pending and not r.trial)
 	var title="第 %d 战   ·   %s"%[current+1,S.PLAN[r.length][current][0]]
 	if r.trial:title=S.TRIAL[r.length].get(r.stage,"试炼")
 	v.line(h,title,52,135,342,28,K.GOLD)
-	var hint="选择对手，进入战斗" if r.route.size()>1 else "进入战斗"
-	if pending:hint="领取胜利宝箱"
-	elif live:hint="继续本战"
-	elif waiting:hint="选好对手，再选一条支路或直接回营" if r.route.size()>1 else "选一条支路或直接回营"
-	elif r.branch!="":hint="整备后进入战斗"
-	v.line(h,hint,356,133,500,21,K.CREAM)
-	if not pending and not live and r.branch=="" and r.get("rules",1)>=3:
-		var ban=F.Hex.BAN.keys()[node.realm]
-		Icons.Sigil.draw(h,ban,Vector2(1022,123),60)
-		hit(h,"hazard:"+str(r.choice),Rect2(865,90,212,67))
-		plate(h,"已应战" if r.challenge else "禁制 +3",Vector2(925,123),132,r.challenge)
-	v.button(h,"locate","回到当前",886,808,175)
-	if r.phase!="camp" or waiting:
-		v.line(h,"方境 %d 年    ·    %s主办"%[r.year,G.THEMES[r.host]],57,844,516,21,K.SUB)
-	K.panel(h,Rect2(1118,124,445,730))
+	var selectable=not pending and not live and r.branch=="" and r.get("rules",1)>=3
+	if selectable or challenged:preview.hazard(h,r,selectable)
+	K.panel(h,Rect2(1118,124,445,651 if waiting else 730))
 	if pending:
-		v.line(h,"试炼成功" if r.trial else "正赛第 %d 胜"%r.stage,1153,194,354,34,K.GOLD)
-		v.line(h,Icons.MONEY+"+%d"% ((6 if r.trial else 4)-int("debt" in r.curses)-int("debt" in r.get("terms",{}))),1154,252,345,26,K.TEAL)
-		v.details(h,"卡牌三选一   /   "+S.BONUS[S.bonus(r)],1154,309,361)
+		preview.victory(h,r)
 		var chest=Vector2(1340,652)
 		glow(h,chest,150,K.GOLD,1.3)
 		loot(h,12,chest,200)
 		hit(h,"chest",Rect2(1150,552,380,262))
 		K.primary(h,Rect2(1150,758,380,56),"开启宝箱",h.buttons["cup:chest"].has_point(h.mouse),h.pressing("cup:chest"),22)
-		var f=r.fights.back()
-		v.line(h,"生命 %d → %d    ·    %d 轮"%[f.start,f.hp,f.round],1154,392,362,22)
-		h.rules.draw(h,"  /  ".join(f.log.slice(-4)),Rect2(1154,434,362,112),19)
 		return
-	var rank=R.tier(r)
-	var road=F.path(node.rival,node.lane)
-	var pressure=S.pressure(r)
-	v.line(h,G.THEMES[node.realm]+"   ·   "+TERRAIN[node.realm],1150,179,389,26,K.GOLD)
-	tile(h,h.PORTRAITS,node.rival,4,Rect2(1151,208,99,99))
-	v.line(h,H.ALL[node.rival].name+"  ·  强度 "+str(rank),1270,243,265,24,K.TEAL)
-	v.line(h,"生命 %d    护甲 %d"%[mini(30,12+2*rank),maxi(0,rank-9)],1270,287,265)
-	v.line(h,road.tag,1152,356,375,24,K.GOLD)
-	h.rules.draw(h,road.goal,Rect2(1152,375,374,93),20)
-	h.rules.draw(h,"敌方祝福    "+(F.effects(R.enemy_signs(rank)) if rank>1 else "无"),Rect2(1152,476,374,76),20)
-	h.rules.draw(h,pressure,Rect2(1152,566,374,89),20)
-	var gain=S.BONUS["trial" if r.trial else S.PLAN[r.length][r.stage][1]]
-	if r.length==8 and r.stage in [4,5]:gain+=" · "+H.ALL[r.foreign].name+" "+F.TRACKS[r.foreign][0]
-	v.line(h,"胜利   /   "+gain,1152,695,375,21,K.TEAL)
-	if waiting:
-		v.button(h,"branch:camp","直接回营",1149,758,381)
-	elif r.phase=="camp":
+	preview.show(h,r,node,challenged)
+	if r.phase=="camp" and not waiting:
 		v.button(h,"fire","篝火营地",55,808,236,true)
 		if r.branch in ["event","contract"] and not r.event:
 			v.button(h,"event_tab","查看契约",317,808,236)
@@ -463,7 +498,9 @@ func map(h,v,r):
 		if r.tried and not r.fights.back().win:v.line(h,"试炼未过，带伤回营",586,844,281,21,K.DANGER)
 	if not waiting:
 		var needs_plan=r.phase=="camp" and r.activity=="prepare" and r.prepared<0
-		v.button(h,"plan" if needs_plan else ("resume" if live else "fight:"+str(r.choice)),"重新指定起手" if needs_plan else ("继续本战" if live else "进入战斗"),1150,758,380,true)
+		if needs_plan:v.button(h,"plan","重新指定起手",1150,758,380,true)
+		elif live:v.button(h,"resume","继续本战",1150,758,380,true)
+		else:v.button(h,"fight:"+str(r.choice),"进入战斗",1150,758,380,true)
 
 static func group(r,i):
 	var items=r.offers[i].duplicate() if r.phase=="reward" else [r.offers[i]]
