@@ -120,10 +120,10 @@ static func forecast_badge(h,z,delta):
 	var feet=m.board_c[z]
 	var center=feet-Vector2(0.,m.tile.y*(1.22 if high else 1.)+23.)
 	var top=26.
-	if absf(center.x-800.)<340.+width*.5:
-		top=89.
-		if h.g.objective and h.g.objective.rule in ["flags","riddle"]:top=157.
-		if h.belt.visible_in(h):top=maxf(top,h.belt.strip.end.y+26.)
+	if absf(center.x-800.)<400.+width*.5:
+		top=h.CampaignView.GOAL_BOTTOM+27.
+	if h.belt.visible_in(h) and center.x+width*.5>=h.belt.strip.position.x:
+		top=maxf(top,h.belt.strip.end.y+26.)
 	if center.y<top:
 		# Use a shoulder rather than cover the score or the top row's faces.
 		center.x+=(1. if feet.x<800. else -1.)*m.tile.x*.52

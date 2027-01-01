@@ -335,8 +335,12 @@ func wheel_zoom(event):
 
 func position_view():
 	var tilt_zoom = maxf(0., abs(current_pan.x) - .004) * .74 + maxf(0., abs(current_pan.y) - .003) * 1.96
-	cam.fov = rad_to_deg(2.0 * atan(450.0 / ((5510. if layout==2 else 5180.) * (1. + tilt_zoom) * zoom)))
-	var pitch = deg_to_rad(40.) + current_pan.y
+	# Leave the outer ranks between the objective and the action controls.
+	var fit = [.76,.87,.97][layout] if screen=="battle" else 1.
+	cam.fov = rad_to_deg(2.0 * atan(450.0 / ((5510. if layout==2 else 5180.) * fit * (1. + tilt_zoom) * zoom)))
+	# Steeper angles clear the near scenery on the largest board and
+	# keep flag progress above the next unit on the narrow board.
+	var pitch = deg_to_rad(35. if screen=="battle" and layout==1 else 40.) + current_pan.y
 	var center = view_target + zoom_center + pan_offset
 	var yaw = current_pan.x
 	var sweep = smoothstep(0., 1., panorama)
@@ -767,6 +771,8 @@ func start(number = 0, theme_id = -1, opening = false, starter = -1, course = nu
 	panorama = 0.
 	dragging_view = false
 	history.clear()
+	hud.goal_stage = null
+	hud.goal_since = -1.
 	last_chime = -10.
 	set_layout()
 	if not g.reset(
@@ -1703,6 +1709,10 @@ func system_back():
 		escape.pressed=true
 		escape.keycode=KEY_ESCAPE
 		if hud.belt.handle(hud,escape):return
+		if handheld and history.expanded:
+			history.toggle()
+			hud.buttons.clear()
+			return
 	if book: hud.library.atlas.dragging = false
 	if book and hud.artwork >= 0:
 		hud.artwork = -1
@@ -1816,6 +1826,24 @@ func touch_input(event):
 		if pointer is InputEventMouseButton and not pointer.pressed:
 			finish_unit_drag(previous,pointer.position)
 		return
+	# Own the entire gesture. A drag on the journal must not follow a
+	# story link or land on a different control after scrolling.
+	if subject.has("log"):
+		if not can_inspect():return
+		if pointer.position.distance_to(touch.origin)>touch.SLOP:subject.moved=true
+		if subject.moved:
+			if history.expanded:
+				history.offset = clampi(subject.offset + roundi((pointer.position.y-touch.origin.y)/history.ROW),0,history.last_offset)
+		elif pointer is InputEventMouseButton and subject.log!="" and hud.button_at(pointer.position)==subject.log:
+			var click = pointer.duplicate()
+			click.pressed=true
+			click.button_mask=MOUSE_BUTTON_MASK_LEFT
+			get_viewport().push_input(click,true)
+			get_viewport().push_input(pointer,true)
+		return
+	if handheld and can_inspect() and pointer is InputEventMouseButton and pointer.pressed and history.panel.has_point(pointer.position):
+		touch.subject={"aim":true,"log":hud.button_at(pointer.position),"offset":history.offset,"moved":false}
+		return
 	var atlas = hud.library.atlas
 	if subject.has("grid"):
 		var moved = pointer.position.distance_to(touch.origin)>touch.SLOP
@@ -1874,6 +1902,7 @@ func touch_input(event):
 			if pointer is InputEventMouseMotion and not held_long and pointer.position.distance_to(touch.origin) > touch.SLOP:
 				touch.subject = {"aim":true}
 			if pointer is InputEventMouseButton and not held_long:
+				if board_blocked(pointer.position):return
 				var tap = pointer.duplicate()
 				tap.pressed = true
 				tap.button_mask = MOUSE_BUTTON_MASK_LEFT

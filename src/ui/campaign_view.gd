@@ -198,11 +198,6 @@ static func chapters(h):
 	Kit.button(h,"begin",Rect2(1166,782,378,78),"重演此战" if story else "解开残局",Kit.Role.PRIMARY,false,true,26)
 
 
-static func goal_label(g):
-	var o = g.objective
-	return o.label(g) + (" · %d轮" % o.limit if o.limit > 0 else "")
-
-
 const SCORE_BOX=Rect2(672,76,256,50)
 
 static func flag_socket(seat):
@@ -252,16 +247,11 @@ static func hourglass(h,p):
 	h.draw_line(p-Vector2(0,5),p+Vector2(0,5),Kit.GOLD,1.5)
 
 
-static func goal_arrow(h,p):
-	h.draw_polyline(PackedVector2Array([p+Vector2(-5,-9),p+Vector2(3,0),p+Vector2(-5,9)]),Kit.BRASS,3.,true)
-
-
-static func goal_portrait(h,k,p,done=false):
+static func goal_portrait(h,k,p):
 	var face=Rect2(p-Vector2(16,16),Vector2(32,32))
 	h.draw_rect(face.grow(2),Kit.NAVY)
-	h.art(k,face,.46 if done else 1.)
-	Kit.edge(h,face.grow(1),Kit.TEAL if done else Kit.GOLD,9.,2.)
-	if done:Kit.check_seal(h,p,11.)
+	h.art(k,face)
+	Kit.edge(h,face.grow(1),Kit.GOLD,9.,2.)
 
 
 # Use the same contact timing as the numbers on the board. A unit can
@@ -281,65 +271,210 @@ static func riddle_progress(h):
 	return {"guards":guards,"cleared":cleared,"seal":seal,"covered":seal and o.holds(g,o.marks[0],0)}
 
 
-static func riddle_score(h):
+# A goal is a short row of icon, copy and optional completed state. Read
+# progress from the battle itself so undo, resumed games and previews agree.
+const TIME = -1
+const SOUL = -2
+const ENERGY = -3
+const STRIKE = -4
+const LIFE = -6
+const SEAL = -5
+const DEFEND = -7
+const GOAL_BOTTOM = 130.
+
+static func chapter_parts(g):
+	var o=g.objective
+	var parts=[[TIME,"%d/%d轮"%[maxi(1,g.round_number()),o.limit]]]
+	match o.rule:
+		"guard":
+			parts.append([4,"桥心结阵",o.guard_ready(g)])
+			parts.append([DEFEND,"守住 %d/3"%o.points[0]])
+		"muster":
+			var n=o.marks.filter(func(z):return o.runner(g,z)).size()
+			parts.append([133,"兽人距格隆 ≥3 格"])
+			parts.append([SEAL,"占鼓印 %d/2"%n,n==2])
+		"escort":
+			parts.append([91,"送到北哨" if o.marks[0]==31 else "送到东岸"])
+			parts.append([SEAL,"消印 %d/2"%o.points[0],o.points[0]>=2])
+		"breach":
+			var paid=g.side==0 and g.paid
+			parts.append([200+g.heroes[0].race,"已付血契" if paid else "先付血契",paid])
+			parts.append([126,"破门 %d/2"%(2-o.targets.size())])
+		"gale":
+			var repeat=o.points[0]==1 and o.wind_row==int(g.heroes[0].z/9)
+			if o.points[0]<2:parts.append([11,("换行左筑墙" if repeat else "偶数轮左筑墙")+" %d/2"%o.points[0]])
+			if o.targets:parts.append([80,"拆塔 %d/2"%(2-o.targets.size())])
+		"beacon":
+			parts.append([165,"龙裔点灯 %d/3"%o.points[0],o.can_light(g)])
+			parts.append([ENERGY,"留 2",g.players[0].energy>=2])
+			parts.append([SEAL,"四邻无敌方机械"])
+		"mirror":
+			var text="一人一影占双镜"
+			if o.first_mirror>=0:
+				text="下次行动换镜" if g.turn==o.mirror_turn else ("实身到下镜" if o.first_mirror==0 else "实身到上镜")
+			parts.append([200+g.heroes[0].race,text])
+		"return":
+			var mark=o.marks[0]
+			var need=1 if mark==41 else 2
+			var n=o.phantoms(g,mark)
+			parts.append([200+g.heroes[0].race,"站麦壳" if mark==41 else "回渡口",g.heroes[0].z==mark])
+			parts.append([SOUL,"四邻幻魂 %d/%d"%[n,need],n>=need])
+	return parts
+
+
+static func lesson_parts(h):
+	var course=h.m.guide.course
+	var g=h.g
+	match course.level:
+		0:
+			if course.step==0:return [[137,"部署扈从"]]
+			if course.step<9:return [[137,"拦住弓手"]]
+			return [[5,"击败敌方弓手"]]
+		1:
+			var left=0
+			for u in g.units.values():
+				if u.s==1 and u.k==5:left+=1
+			return [[5,"击退射手 %d/2"%(2-left)]]
+		2:
+			if course.step==0:return [[4,"治疗盾兵"]]
+			if course.step==1:return [[16,"冻住敌方盾兵"]]
+			if course.step>=3 and course.step<8:return [[5,"击败敌方弓手"]]
+			return [[4,"盾兵反击"]]
+		3:return [[4,"清空中路"]] if course.step<10 else [[6,"冲锋破后排"]]
+	return [[STRIKE,"击败"],[200+g.heroes[1].race,h.H.ALL[g.heroes[1].race].name]]
+
+
+static func riddle_parts(h):
 	var state=riddle_progress(h)
-	var guards=state.guards
-	var count=guards.size()
-	var verb="清除"
-	if count==1:
-		verb="一击斩杀" if guards[0].k==132 else ("摧毁" if guards[0].k in h.D.BUILDINGS else "先破")
-	var name_width=verb.length()*20+6
-	var guard_width=name_width+count*39+(48 if count>1 else 39)+28 if count else 0
-	var width=342+guard_width+(122 if state.seal else 0)
-	var box=Rect2(SCORE_BOX.get_center().x-width*.5,SCORE_BOX.position.y,width,54)
-	h.buttons.objective=box
-	var hot=box.has_point(h.mouse)
-	var pressed=h.pressing("objective")
-	Kit.plaque(h,box,hot,pressed,Kit.GOLD)
-	var y=box.get_center().y+(3 if pressed else 0)
-	var x=box.position.x
-	hourglass(h,Vector2(x+29,y))
-	Kit.label(h,"本次行动内",x+47,y+7,98,19,Kit.CREAM,true,true)
-	h.draw_line(Vector2(x+151,y-14),Vector2(x+151,y+14),Kit.LINE,2.)
-	x+=163
-	var ready=state.cleared==count
-	if count:
-		Kit.label(h,verb,x,y+7,name_width,20,Kit.TEAL if ready else Kit.GOLD,true,true)
-		var start=x+name_width
-		for i in count:
-			var guard=guards[i]
-			goal_portrait(h,guard.k,Vector2(start+21+i*39,y),guard.done and count>1)
-		var tail=start+39*count
+	var count=state.guards.size()
+	var parts=[[TIME,"本次行动内"]]
+	if state.cleared<count:
 		if count>1:
-			Kit.label(h,"%d/%d"%[state.cleared,count],tail,y+7,48,20,Kit.TEAL if ready else Kit.CREAM,true,true)
-		elif not ready:
-			h.medallion("heart",guards[0].hp,Vector2(tail+21,y),16.,{},h.RED)
+			var next=state.guards.filter(func(unit):return not unit.done).front()
+			parts.append([next.k,"清除灵狐 %d/%d"%[state.cleared,count]])
 		else:
-			Kit.check_seal(h,Vector2(tail+20,y),12.)
-		x+=guard_width
-		goal_arrow(h,Vector2(x-14,y))
-	if state.seal:
-		var p=Vector2(x+15,y)
-		if state.covered:
-			Kit.check_seal(h,p,13.)
-		else:
-			for s in [-1,1]:
-				h.draw_colored_polygon(PackedVector2Array([p,p+Vector2(s*14,-16),p+Vector2(s*9,4)]),Kit.ARMOR)
-			h.draw_circle(p,12,Color("142646"))
-			for s in [-1,1]:h.jewel(p+Vector2(5*s,0),3.,Kit.ARMOR)
-		Kit.label(h,"封残影",x+32,y+7,64,20,Kit.TEAL if state.covered else Kit.GOLD,true,true)
-		x+=122
-		goal_arrow(h,Vector2(x-14,y))
-		ready=ready and state.covered
-	var foe=h.g.heroes[1]
-	Kit.label(h,"击败",x,y+7,46,20,Kit.GOLD if ready else Kit.SUB,true,true)
-	goal_portrait(h,200+foe.race,Vector2(x+68,y))
-	h.medallion("heart",h.visible_life(foe),Vector2(x+108,y),16.,{},h.RED)
-	var help=Vector2(box.end.x-31,y)
-	h.Metal.seal(h,help,14.,Kit.CHOSEN if hot else Kit.NAVY)
-	Kit.label(h,"?",help.x-12,y+7,24,20,Kit.GOLD,true,true)
-	if ready and not foe.get("unseen",false):
-		h.target_seal(foe.z,Kit.GOLD,.32)
+			var guard=state.guards[0]
+			var verb="一击斩杀" if guard.k==132 else ("摧毁" if guard.k in h.D.BUILDINGS else "击破")
+			parts.append([guard.k,verb+" "+h.C[guard.k].n])
+			parts.append([LIFE,str(guard.hp)])
+	elif state.seal and not state.covered:
+		parts.append([SOUL,"实身封残影"])
+	else:
+		if state.seal:parts.append([SEAL,"守住残影",true])
+		var foe=h.g.heroes[1]
+		parts.append([200+foe.race,"击败 "+h.H.ALL[foe.race].name])
+		if not foe.get("unseen",false):h.target_seal(foe.z,Kit.GOLD,.32)
+	return parts
+
+
+static func goal_parts(h):
+	var g=h.g
+	if h.m.guide.course!=null:return lesson_parts(h)
+	if g.objective:
+		if g.objective.rule=="riddle":return riddle_parts(h)
+		return chapter_parts(g)
+	var foe=g.heroes[1]
+	var parts=[[STRIKE,"击败"],[200+foe.race,h.H.ALL[foe.race].name]]
+	if g.festival.get("limit",0)>0:
+		parts[0]=[TIME,"行动 %d/%d  禁技能"%[g.players[0].round,g.festival.limit]]
+		parts[1][1]="击败 "+parts[1][1]
+	return parts
+
+
+static func goal_icon(h,id,p):
+	if id>=0:
+		goal_portrait(h,id,p)
+	elif id==TIME:
+		hourglass(h,p)
+	elif id==SOUL:
+		for side in [-1,1]:
+			h.draw_colored_polygon(PackedVector2Array([p,p+Vector2(side*14,-16),p+Vector2(side*9,4)]),Kit.ARMOR)
+		h.draw_circle(p,12,Color("142646"))
+		for side in [-1,1]:h.jewel(p+Vector2(5*side,0),3.,Kit.ARMOR)
+	elif id==STRIKE:
+		h.badge_sprite(h.GLYPHS.atk,p,.82)
+	elif id==LIFE or id==DEFEND:
+		h.badge_sprite(h.GLYPHS.heart if id==LIFE else h.GLYPHS.shield,p,.8)
+	elif id==ENERGY:
+		h.badge_sprite(19,p,.86)
+	else:
+		h.Metal.seal(h,p,12.,Kit.INSET)
+		h.jewel(p,8.,Kit.GOLD)
+
+
+static func stage_key(h,parts):
+	var o=h.g.objective
+	if h.m.guide.course!=null:return parts[0][0]
+	if not o:return 0
+	match o.rule:
+		"escort","return","beacon":return o.marks[0]
+		"mirror":return o.first_mirror
+		"riddle":return parts[1][0]
+		"breach":return o.targets.size()
+	return o.points[0]
+
+
+static func goal_row(h,parts):
+	var widths=[]
+	var size=24 if h.m.handheld else 22
+	var help=h.g.objective!=null
+	var width=20+(42 if help else 0)
+	for item in parts:
+		var w=ceilf(h.bold.get_string_size(item[1],HORIZONTAL_ALIGNMENT_LEFT,-1,size).x)+66
+		widths.append(w)
+		width+=w
+	var box=Rect2(800.-width*.5,SCORE_BOX.position.y,width,GOAL_BOTTOM-SCORE_BOX.position.y)
+	h.goal_rect=box
+	if help:h.buttons.objective=box
+	var hot=help and box.has_point(h.mouse)
+	var pressed=help and h.pressing("objective")
+	Kit.plaque(h,box,hot,pressed,Kit.GOLD)
+	var stage=stage_key(h,parts)
+	if stage!=h.goal_stage:
+		h.goal_since=h.m.tick if h.goal_stage!=null else -1.
+		h.goal_stage=stage
+	var age=h.m.tick-h.goal_since
+	if age<.56 and not h.m.profile.reduced_motion and h.m.profile.flash>0:
+		Kit.edge(h,box.grow(2.),Color(Kit.CREAM,sin(PI*age/.56)*.4*h.m.profile.flash),10,2.)
+	var y=box.get_center().y+(2 if pressed else 0)
+	var x=box.position.x+10.
+	for i in parts.size():
+		var item=parts[i]
+		if i:
+			h.draw_line(Vector2(x,y-13),Vector2(x,y+13),Kit.LINE,1.6)
+		goal_icon(h,item[0],Vector2(x+28,y))
+		var color=Kit.CREAM if item[0]==TIME else Kit.GOLD
+		if item.size()>2 and item[2]:color=Kit.TEAL
+		Kit.label(h,item[1],x+53,y+size*.36,widths[i]-63,size,color,true,true)
+		x+=widths[i]
+	if help:
+		var p=Vector2(x+19,y)
+		h.Metal.seal(h,p,14.,Kit.CHOSEN if hot else Kit.NAVY)
+		Kit.label(h,"?",p.x-12,y+7,24,20,Kit.GOLD,true,true)
+
+
+static func mode_plate(h):
+	var m=h.m
+	var title=C.MODES[m.strategy]
+	var suffix=battle_label(m).trim_prefix(title).strip_edges()
+	var size=23 if m.handheld else 21
+	var right=minf(MODE_BADGE.end.x,h.battle_safe.end.x-12.)
+	var extra=0 if suffix.is_empty() else 30+ceilf(h.bold.get_string_size(suffix,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x)
+	var left=ceilf(h.bold.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x)
+	var box=Rect2(right-left-extra-64,maxf(MODE_BADGE.position.y,h.battle_safe.position.y+6.),left+extra+64,50)
+	h.mode_rect=box
+	h.Metal.cut(h,box,11,Kit.BRASS)
+	h.Metal.cut(h,box.grow(-1.6),10,Kit.NAVY)
+	h.Metal.cut(h,box.grow(-4),9,Color("162d41"))
+	var x=box.position.x+32
+	var y=box.get_center().y
+	h.jewel(Vector2(box.position.x+17,y),5,Kit.GOLD)
+	h.jewel(Vector2(right-17,y),5,Kit.GOLD)
+	Kit.label(h,title,x,y+8,left,size,Kit.CREAM,true,true)
+	if extra:
+		x+=left+15
+		h.draw_line(Vector2(x,y-13),Vector2(x,y+13),Kit.BRASS,1.4)
+		Kit.label(h,suffix,x+15,y+8,extra-30,size,Kit.GOLD,true,true)
 
 
 static func battle_label(m):
@@ -362,29 +497,18 @@ static func battle_label(m):
 
 
 static func target(h):
-	var m = h.m
-	var g = h.g
-	if g.winner < 0 and (m.guide.course == null or not m.guide.course.current().is_empty()):
-		Kit.badge(h,MODE_BADGE,battle_label(m),h.GOLD,22)
-	if g.objective == null:
-		return 21
-	if g.objective.rule=="flags":
-		if g.winner<0 or h.m.rim.covenant.standards.remaining(m.tick)>0.:
+	var m=h.m
+	var g=h.g
+	if g.winner<0 and (m.guide.course==null or not m.guide.course.current().is_empty()):
+		mode_plate(h)
+		if g.objective and g.objective.rule=="flags":
+			h.goal_rect=SCORE_BOX
 			flag_score(h,g.objective)
-		return 21
-	if g.winner >= 0:return 21
-	if g.objective.rule=="riddle":
-		riddle_score(h)
-		return 21
-	var label = goal_label(g)
-	var r = Rect2(22,18,334,56)
-	h.Metal.cut(h,r,11,h.GOLD if r.has_point(h.mouse) else h.EDGE)
-	h.Metal.cut(h,r.grow(-2),10,Color("122437f0"))
-	h.jewel(Vector2(42,46),7,h.GOLD)
-	h.mid(label,52,53,278,18 if label.length()>15 else 20,h.CREAM)
-	h.txt("›",333,55,24,h.GOLD)
-	h.buttons.objective = r
-	return 85
+		else:
+			goal_row(h,goal_parts(h))
+	elif g.objective and g.objective.rule=="flags" and m.rim.covenant.standards.remaining(m.tick)>0.:
+		flag_score(h,g.objective)
+	return maxf(21,h.battle_safe.position.y+8.)
 
 
 static func ground(h):

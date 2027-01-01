@@ -225,36 +225,40 @@ func goals():
 	m.profile.festival={}
 
 
+func goal_text(view,game):
+	return " ".join(view.chapter_parts(game).map(func(item):return item[1]))
+
+
 func check_goals():
 	var game = preload("res://src/core/battle.gd").new()
 	var view = preload("res://src/ui/campaign_view.gd")
 	var outcome = preload("res://src/ui/outcome.gd")
-	var label = ["盾兵","鼓印","粮车","门廊","回风","能量","一人一影","麦壳"]
+	var label = ["桥心","占鼓","北哨","破门","左筑墙","点灯","双镜","麦壳"]
 	for stage in C.PAGES.size():
 		var page = C.PAGES[stage]
 		check(game.reset(page.decks[0],page.decks[1],778,1,page.realm,[],false,page.cast,[],0,true),"objective setup")
 		game.set_objective(C.STORY,stage)
 		check(game.confirm_opening([]),"deal for "+page.title)
 		var o = game.objective
-		var text = view.goal_label(game)
+		var text = goal_text(view,game)
 		check(label[stage] in text and str(page.limit)+"轮" in text,"goal on board "+text)
-		check(h.bold.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,18 if text.length()>15 else 20).x<=278,"goal fits "+text)
+		check(h.bold.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,24).x+view.chapter_parts(game).size()*66+62<=766,"goal fits "+text)
 		match o.rule:
 			"muster":
 				game.hit(51,20,true)
 				game.spawn(133,0,51)
-				check("1/2" in view.goal_label(game),"one distant orc")
+				check("1/2" in goal_text(view,game),"one distant orc")
 			"guard","escort","beacon","gale":
 				o.points[0] = 1
-				check("1/" in view.goal_label(game),"partial progress "+o.rule)
+				check("1/" in goal_text(view,game),"partial progress "+o.rule)
 			"breach":
-				check(game.act("card",1,46,true) and "已付" in view.goal_label(game),"blood payment")
+				check(game.act("card",1,46,true) and "已付" in goal_text(view,game),"blood payment")
 			"mirror":
 				o.first_mirror=0
-				check("下镜" in view.goal_label(game),"orientation matters")
+				check("下镜" in goal_text(view,game),"orientation matters")
 			"return":
 				o.marks=[37]
-				check("两魂回渡口" in view.goal_label(game),"two spirits required")
+				check("回渡口" in goal_text(view,game) and "0/2" in goal_text(view,game),"two spirits required")
 		game.hit(game.heroes[1].z,80,true)
 		var reason = outcome.result_reason({"strategy":C.STORY,"g":game})
 		check(game.winner==1 and "战约中断" in reason,"enemy hero must survive")

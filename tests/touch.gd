@@ -471,6 +471,15 @@ func run():
 	game.deck = 4
 	hud.buttons = {"pick19": Rect2(0, 0, 1600, 900)}
 	game.start(123, 0)
+	var normal_hand = game.g.players[0].hand
+	game.g.players[0].hand=[4,4,4,4,4,4,4,4]
+	hud.battle_safe=Rect2(48,0,1480,864)
+	expect(hud.battle_safe.encloses(hud.end_button()),"end turn inside safe area")
+	for i in 8:
+		var face=hud.card_rect(i)
+		expect(hud.battle_safe.encloses(face) and not face.intersects(hud.end_button()) and hud.card_at(face.get_center())==i,"safe hand slot")
+	hud.battle_safe=Rect2(0,0,1600,900)
+	game.g.players[0].hand=normal_hand
 	var initial = game.board_c[game.g.heroes[0].z]
 	finger(initial, true)
 	game.touch.started_ms -= game.touch.HOLD_MS + 1
@@ -512,6 +521,12 @@ func run():
 	tap(card)
 	expect(game.chosen == 0 and 38 in game.aim, "tap card")
 	var cell = game.board_c[38]
+	hud.buttons.next=hud.end_button()
+	var turn=game.g.turn
+	finger(cell,true)
+	drag(hud.end_button().get_center())
+	finger(hud.end_button().get_center(),false)
+	expect(game.g.turn==turn and game.chosen==0 and game.g.side==0 and p.energy==10,"aim crossing a button cannot end turn")
 	finger(cell, true)
 	finger(cell + Vector2(156,0), true, 1)
 	drag(cell + Vector2(194,0), 1)

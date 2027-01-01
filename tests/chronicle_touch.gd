@@ -213,7 +213,28 @@ func run():
 	check(m.battle_settings and not m.battle_options_open,"back from options stays paused")
 	await press("resume")
 	check(m.can_inspect(),"return to board")
+	m.history.clear()
+	for i in 22:
+		m.history.add(m.g,m.history.unit_label(m.g.heroes[0]),"移动",{"name":"1 格"},0,{"action_round":mini(i+1,11)})
 	m.history.add(m.g,m.history.unit_label(m.g.heroes[0]),"部署",m.history.card_label(4,0))
+	await draw()
+	check(m.history.panel.size.y<=64 and not m.history.expanded and h.buttons.has("log_toggle"),"one compact event")
+	await press("log_toggle")
+	await draw()
+	var start=m.history.panel.get_center()
+	var turn=m.g.turn
+	swipe(start,start+Vector2(0,155))
+	await draw()
+	check(m.history.offset>0 and m.g.turn==turn and not m.book,"scroll older without tapping through")
+	# From the first visible event we have enough travel to cross every
+	# remaining row, including a page where each event has a divider.
+	swipe(m.history.panel.position+Vector2(74,88),h.end_button().get_center())
+	await draw()
+	check(m.g.turn==turn and m.history.expanded and not m.history.can_go_back,"swipe to oldest entry without ending turn")
+	m.system_back()
+	await draw()
+	check(not m.history.expanded and m.history.offset==0 and not m.battle_settings,"back collapses to latest entry")
+	await press("log_toggle")
 	await draw()
 	var row = h.buttons.keys().filter(func(id):return id.begins_with("tale_4_"))
 	check(not row.is_empty(),"inspect public action")

@@ -8,6 +8,7 @@ const DIVIDER = 29
 const HEADER = 52
 var entries = []
 var offset = 0
+var last_offset = 0
 var panel = Rect2()
 var can_go_back = false
 var expanded = false
@@ -22,6 +23,7 @@ func toggle():
 func clear():
 	expanded = false
 	entries.clear()
+	last_offset = 0
 	offset = 0
 	panel = Rect2()
 	can_go_back = false
@@ -227,7 +229,7 @@ func row(h, item, x, y, hit):
 		h.txt(subject,x+57,y+28,16,color,108)
 		h.txt(fatigue_text(item),x+164,y+28,16,h.RED,164)
 		return
-	var size = 17
+	var size = 20 if h.m.handheld else 17
 	var room = 214 if change or item.verb == "攻击" else 259
 	var phrase = subject + "   " + item.verb + "   " + target
 	while size > 12 and h.bold.get_string_size(phrase, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > room:
@@ -248,11 +250,34 @@ func toggle_rect():
 	return Rect2(panel.position + Vector2(5,1),Vector2(145 if expanded else 324,50))
 
 
+# Count from the oldest end. A page with more turn dividers holds fewer
+# events, so the newest page cannot tell us where a swipe must stop.
+func oldest_offset(room):
+	var turn = -1
+	for i in entries.size():
+		var key = entries[i].round * 2 + entries[i].side
+		room -= ROW + (DIVIDER if turn != key else 0)
+		if room < 0:return entries.size()-i
+		turn = key
+	return 0
+
+
 func draw(h, top, bottom):
 	panel = Rect2()
 	if entries.is_empty():
 		return
-	var x = 22
+	var x = maxf(22., h.battle_safe.position.x+10.)
+	if h.m.handheld and not expanded:
+		panel = Rect2(x,top,362,62)
+		h.buttons.log_toggle = panel
+		can_go_back = entries.size()>1
+		h.box(panel,Color("0d1d30ef"),h.EDGE)
+		row(h,entries.back(),x,top+9,Rect2())
+		h.mid("+",x+321,top+40,34,25,h.GOLD)
+		return
+	if expanded:
+		last_offset = oldest_offset(bottom-top-HEADER-11)
+		offset = mini(offset,last_offset)
 	var height = HEADER
 	var visible = []
 	var turn = -1
@@ -279,7 +304,7 @@ func draw(h, top, bottom):
 		h.buttons["log_toggle"] = toggle_rect()
 	# Keep the public links and hit regions live. The small, collapsed list
 	# only changes on an event, a change in available height, or player input.
-	if not expanded and not h.panels.is_empty() and not panel.has_point(h.mouse):
+	if not expanded and not h.m.handheld and not h.panels.is_empty() and not panel.has_point(h.mouse):
 		h.panel_copy("log", [panel, visible, entries.size(), can_go_back])
 	else:
 		paint(h, visible)
@@ -294,8 +319,8 @@ func paint(h, visible):
 		var bar = toggle_rect()
 		h.mid("−" if expanded else "+",x+106,top+35,39,25,h.GOLD if bar.has_point(h.mouse) else h.MUTED)
 	if expanded and (can_go_back or offset):
-		h.btn("log_older", Rect2(x + 216, top + 8, 48, 36), "‹", false, can_go_back, 23)
-		h.btn("log_newer", Rect2(x + 272, top + 8, 48, 36), "›", false, offset > 0, 23)
+		h.btn("log_older", Rect2(x + 195, top + 3, 60, 46), "‹", false, can_go_back, 23)
+		h.btn("log_newer", Rect2(x + 262, top + 3, 60, 46), "›", false, offset > 0, 23)
 	var y = top + HEADER
 	for pair in visible:
 		var item = pair[0]

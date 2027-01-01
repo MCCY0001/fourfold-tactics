@@ -328,7 +328,7 @@ func advance(m):
 			point = m.feedback.ResourceArt.SKILL_RECT
 		else:
 			report += "水晶留着，点右下角结束行动。"
-			point = m.hud.NEXT_RECT
+			point = m.hud.end_button()
 		if introduce(m,"round","轮到你了",report,point):
 			return
 	if state.drained or (m.tick < first_hit_until and not first_hit.is_empty()):
@@ -489,7 +489,7 @@ func resting_unit(m, g, state, u):
 	if state.skill_ready:
 		return [title, reason + "点左下角的技能图标。", m.feedback.ResourceArt.SKILL_RECT]
 	var keep = "水晶留到以后用。" if D.CRYSTAL in g.players[0].hand else ""
-	return [title, reason + keep + "点右下角结束行动。", m.hud.NEXT_RECT]
+	return [title, reason + keep + "点右下角结束行动。", m.hud.end_button()]
 
 
 # Pick only among the same public, legal paths highlighted on the board.
@@ -572,7 +572,7 @@ func guidance(m, g):
 			text = "还剩 %d 点能量，结束后不会保留。" % energy if energy > 0 else "没有其他可用操作。"
 		elif state.waiting_recruit and last_order == "card":
 			text = "新兵下次才能行动。双方各行动一次算一轮，下一轮基础能量加 1。"
-		return ["点右下角结束行动",text,m.hud.NEXT_RECT]
+		return ["点右下角结束行动",text,m.hud.end_button()]
 	if m.focused in g.units and g.units[m.focused].s == 0 and not supplement:
 		var cue = unit_choice(m,g,state)
 		if not cue.is_empty() or m.focused in state.actors:
@@ -598,11 +598,11 @@ func guidance(m, g):
 			text = "新兵通常要等下次才能动。点绿框棋子移动，不花能量。"
 		return ["选择能移动的棋子", text, m.board_c[target]]
 	if save_crystal and state.actors.is_empty() and not state.skill_ready:
-		return ["可以结束行动", "多 1 点能量也没有牌可打。水晶可以留到以后。", m.hud.NEXT_RECT]
+		return ["可以结束行动", "多 1 点能量也没有牌可打。水晶可以留到以后。", m.hud.end_button()]
 	if "hit" not in progress and attacker in g.units and attacker in state.actors:
 		return ["先选一枚棋子","这枚棋子能进攻。先点它，再点红框里的敌人。",m.board_c[attacker]]
 	if "end" not in progress:
-		return ["准备好就结束行动","还可以继续。点右下角交给对方。剩余能量不留到下轮。",m.hud.NEXT_RECT]
+		return ["准备好就结束行动","还可以继续。点右下角交给对方。剩余能量不留到下轮。",m.hud.end_button()]
 	if "hit" not in progress and not state.movable.is_empty():
 		return ["靠近对方英雄","点绿框棋子，朝红方移动。敌人能被攻击时会出现红框。",m.board_c[state.movable[0]]]
 	if state.skill_ready and "skill" not in progress:
@@ -611,7 +611,7 @@ func guidance(m, g):
 		return first_choice(m,g,state)
 	if not state.actors.is_empty():
 		return ["选择绿框棋子","选中后查看可用的移动、攻击和特殊行动。",m.board_c[state.actors[0]]]
-	return ["可以结束行动","下次轮到你时会补充能量和行动点。",m.hud.NEXT_RECT]
+	return ["可以结束行动","下次轮到你时会补充能量和行动点。",m.hud.end_button()]
 
 
 # Start the introductions on the first visible hint, after the camera settles.
@@ -696,7 +696,7 @@ func topic_hint(h):
 		"foe":
 			# The last attacks surround the enemy. Point to the health total
 			# instead of covering a unit or the guided attack arrow.
-			var y = 165. if h.showing_tactic() else 75.
+			var y = h.tactic_center().y+54. if h.showing_tactic() else h.goal_rect.end.y+10.
 			draw_bubble(h,Vector2(m.feedback.FOE.x,y),text,h.RED,true)
 		_:
 			piece_bubble(h,at,text)

@@ -22,6 +22,11 @@ var m
 var g
 const Enchant=preload("res://src/ui/festival_enchant.gd")
 var belt=preload("res://src/ui/festival_belt.gd").new()
+var goal_rect = Rect2()
+var mode_rect = Rect2()
+var goal_stage = null
+var goal_since = -1.
+var battle_safe = Rect2(0,0,1600,900)
 var mouse = Vector2.ZERO
 var buttons = {}
 # Tooltips also run in the paused encyclopedia. Give every UI caller the
@@ -62,7 +67,7 @@ func press_feedback(pos):
 const PANELS = {
 	"header": Rect2(536, 0, 584, 92),
 	"deck": Rect2(220, 688, 152, 196),
-	"hand": Rect2(328, 690, 944, 210),
+	"hand": Rect2(308, 690, 984, 210),
 	"meter": Rect2(384, 580, 832, 166),
 	"skill": Rect2(320, 584, 144, 144),
 	"next": Rect2(1256, 736, 340, 148),
@@ -123,6 +128,7 @@ func panel_copy(slot, key):
 	if key != brush.paint_key:
 		brush.g = g
 		brush.mouse = mouse
+		brush.battle_safe = battle_safe
 		brush.paint_key = key
 		brush.queue_redraw()
 		view.render_target_update_mode = SubViewport.UPDATE_ONCE
@@ -231,7 +237,7 @@ func panel_strip():
 		panel_copy("hand", [
 			p.hand.duplicate(), p.energy, g.side, m.chosen, m.dragging, live,
 			m.animals, turn_hints.playable.duplicate(), not g.steps.is_empty(), m.anchor,
-			p.tags.duplicate() if p.has("tags") else []
+			p.tags.duplicate() if p.has("tags") else [], battle_safe
 		])
 		if live:
 			hand(live)
@@ -371,10 +377,30 @@ func deck_rect(i):
 	return Rect2(166 + i * 322, 234, 300, 426)
 
 
+# Convert only the part of a cutout inside the stretched viewport.
+func safe_canvas():
+	var canvas = Rect2(0,0,1600,900)
+	if not m.handheld or not (OS.has_feature("android") or OS.has_feature("ios")):
+		return canvas
+	var screen = Rect2(DisplayServer.get_display_safe_area())
+	var usable = canvas.intersection(get_viewport().get_screen_transform().affine_inverse() * screen)
+	return usable if usable.has_area() else canvas
+
+
+func end_button():
+	var r = NEXT_RECT
+	if m.handheld:
+		r.position.x = minf(r.position.x, battle_safe.end.x-r.size.x-12.)
+		r.position.y = minf(r.position.y, battle_safe.end.y-r.size.y-10.)
+	return r
+
+
 func card_rect(i):
 	var n = g.players[0].hand.size()
-	var w = minf(120., 900. / maxi(n, 1) - 8.)
-	return Rect2(800 + (i - 0.5 * n) * (w + 8.) + 4., 728., w, 160.)
+	var span = minf(944., 2.*(end_button().position.x-810.)) if m.handheld else 900.
+	var w = minf(120., span / maxi(n, 1) - 8.)
+	var height = clampf(battle_safe.end.y-730.,124.,158.) if m.handheld else 160.
+	return Rect2(800 + (i - 0.5 * n) * (w + 8.) + 4., 728., w, height)
 
 
 func card_at(pos):
@@ -451,7 +477,7 @@ func btn(id, r, label, primary = false, enabled = true, sz = 21):
 		buttons[id] = r
 	var hot = r.has_point(mouse) and enabled
 	var ready = enabled and turn_hints.drained and m.can_inspect() and m.strategy != m.Campaign.PUZZLE
-	if not panels.is_empty() and not ready:
+	if not panels.is_empty() and not ready and r==NEXT_RECT:
 		panel_copy("next",[label,hot,enabled])
 	else:
 		Metal.action_button(self,r,label,hot,enabled,ready)
@@ -572,13 +598,13 @@ func showing_tactic():
 
 func tactic_center():
 	if m.g.winner>=0 or not m.feedback.overflow.is_empty():
-		return Vector2(1364,CampaignView.MODE_BADGE.end.y+59)
+		var edge=maxf(mode_rect.end.y,CampaignView.MODE_BADGE.end.y)
+		if belt.visible_in(self):edge=maxf(edge,belt.strip.end.y)
+		return Vector2(minf(1364,battle_safe.end.x-218),edge+59)
 	# Use this frame's actual bars. Reserve space for the entrance slide,
 	# the rim and the goal's shadow, even on the first visible frame.
-	var bottom=belt.strip.end.y if belt.visible_in(self) else 0.
-	var goal=buttons.get("objective",Rect2())
-	if goal.position.x<800 and goal.end.x>800:
-		bottom=maxf(bottom,goal.end.y)
+	var bottom=goal_rect.end.y
+	if belt.visible_in(self):bottom=maxf(bottom,belt.strip.end.y)
 	return Vector2(800,maxf(116.,bottom+62.))
 
 
@@ -635,6 +661,9 @@ func paint_interface():
 	mouse = m.touch.position if m.handheld or m.touch.active >= 0 else get_local_mouse_position()
 	hovered_choice = button_at(mouse) if m.choice_target >= 0 else ""
 	buttons.clear()
+	goal_rect = Rect2()
+	mode_rect = Rect2()
+	if m.screen == "battle":battle_safe = safe_canvas()
 	action_strip = Rect2()
 	if m.dragging:
 		mouse = m.drag_position
@@ -686,12 +715,13 @@ func paint_interface():
 			action_choice()
 			return
 		if m.can_inspect():
-			if not belt.drinking:m.guide.draw(self)
+			var item_open = belt.drinking or belt.expanded or belt.hover_id!=""
+			if not item_open:m.guide.draw(self)
 			m.feedback.draw_banner(self)
 			m.feedback.draw_deal(self)
 			if m.pending_ai.is_empty():
 				indicator.draw(self)
-				if not belt.drinking:draw_preview()
+				if not item_open:draw_preview()
 				if showing.is_empty() and not m.dragging:
 					m.feedback.draw_notice(self)
 		if not m.pending_ai.is_empty() and not (m.confirm or m.battle_settings or m.scenic):
@@ -737,7 +767,8 @@ func durability(a):
 
 
 func over_panel(pos):
-	if belt.visible_in(self) and (belt.strip.has_point(pos) or (belt.drinking and belt.INFO.has_point(pos))):return true
+	if goal_rect.has_point(pos) or mode_rect.has_point(pos) or end_button().has_point(pos):return true
+	if belt.visible_in(self) and (belt.strip.has_point(pos) or belt.grid.has_point(pos) or (belt.drinking and belt.INFO.has_point(pos))):return true
 	if action_strip.has_point(pos):
 		return true
 	if m.feedback.ResourceArt.contains(pos) or m.history.panel.has_point(pos):
@@ -927,7 +958,8 @@ func hover_layout(u,panel,sections,notes):
 	side_height = maxf(side_height,note_y+notes.get("height",0.))
 	var gap = m.tile.x*.55+9.
 	var available = maxf(p.x,1600.-p.x)-gap-14.
-	var scale0 = minf(HOVER_SCALE,850./maxf(1.,side_height))
+	var scale0 = minf(.93 if m.handheld else HOVER_SCALE,850./maxf(1.,side_height))
+	if m.handheld:scale0 = minf(scale0,(HOVER_BOTTOM-HOVER_TOP)/panel.size.y)
 	scale0 = minf(scale0,available/(panel.size.x+side_width+14.))
 	var size = panel.size*scale0
 	var wing = (side_width+14.)*scale0 if side_width else 0.
@@ -1039,7 +1071,9 @@ func paint_preview(target,u,hovering_unit):
 	var terms = k in D.CARD_KEYWORDS and not (u and u.phantom)
 	var center = Vector2(800, 310)
 	if target.has("i"):
-		if not m.handheld:
+		if m.handheld:
+			center.x = 1060. if card_rect(target.i).get_center().x<800 else 540.
+		else:
 			center.x = clampf(card_rect(target.i).get_center().x,230.,1370.)
 	elif not statuses:
 		var point = m.board_c[target.z]
@@ -1053,15 +1087,18 @@ func paint_preview(target,u,hovering_unit):
 	if hero:
 		height = 492.
 		width = 368.
+	if m.handheld:
+		center.y = clampf(399.,battle_safe.position.y+height*.5+10.,battle_safe.end.y-height*.5-12.)
 	var panel = Rect2(-width*.5,-height*.5,width,height)
 	var layout = {}
 	var notes = {}
-	if hovering_unit:
+	var mobile_unit = m.handheld and u!=null and m.touch.is_holding()
+	if hovering_unit or mobile_unit:
 		if terms: notes = rules.note_stack(k,UnitEffects.WIDTH if statuses else 408.,19)
 		layout = hover_layout(u,panel,sections,notes)
 		center = layout.card.get_center()
 		# Anchor to the card edge facing the piece, including at board edges.
-		pivot_offset=m.board_c[u.z].clamp(layout.card.position,layout.card.end)
+		if hovering_unit:pivot_offset=m.board_c[u.z].clamp(layout.card.position,layout.card.end)
 		zoom = layout.scale
 	transform_card(center,0,Vector2.ONE*zoom)
 	draw_texture_rect(shadow_map,panel.grow(35.),false,Color("030816dd"))
@@ -1082,6 +1119,9 @@ func paint_preview(target,u,hovering_unit):
 		if not description.is_empty():
 			rules.draw(self,description,body,text_size,false,true)
 	transform_card()
+	if mobile_unit:
+		if statuses or terms:paint_hover_effects(layout,sections,k,notes)
+		return
 	if hovering_unit:
 		if statuses or terms:
 			var delay = HOVER_REVEAL if statuses else maxf(HOVER_REVEAL,rules.DELAY)
@@ -1099,7 +1139,7 @@ func paint_hover_effects(layout,sections,k,notes):
 	var width = UnitEffects.WIDTH if sections else notes.width
 	var height = maxf(UnitEffects.height(sections),layout.notes.y-layout.origin.y+notes.get("height",0.))
 	var area = Rect2(layout.origin*layout.scale,Vector2(width,height)*layout.scale)
-	pivot_offset = layout.card.get_center().clamp(area.position,area.end)
+	if paint_slot!="":pivot_offset = layout.card.get_center().clamp(area.position,area.end)
 	transform_card(Vector2.ZERO,0,Vector2.ONE*layout.scale)
 	if sections: UnitEffects.draw(self,sections,layout.origin)
 	if notes: rules.draw_notes(self,k,notes,layout.notes)
@@ -1397,7 +1437,7 @@ func drag_face():
 	var grip = m.down - r.get_center()
 	var center = m.drag_position - grip * factor
 	if m.handheld:
-		center.y -= 52. * smoothstep(0.,90.,r.position.y-m.drag_position.y)
+		center.y -= 82. * smoothstep(0.,90.,r.position.y-m.drag_position.y)
 	if m.deployment.cell >= 0:
 		var model = m.deployment.ghost.get_child(0)
 		var landing = m.cam.unproject_position(model.global_position)
@@ -1553,7 +1593,7 @@ func battle():
 	if m.guide.course == null or m.guide.course.allows("end",-1,-1) or g.side != 0:
 		btn(
 			"next",
-			NEXT_RECT,
+			end_button(),
 			next_label(),
 			true,
 			g.side == 0 and m.wait <= 0 and m.anchor < 0 and g.steps.is_empty() and not m.dragging,
@@ -1588,6 +1628,8 @@ func action_row(actions, hint, choice = false):
 	if actions.is_empty():
 		return
 	var widths = choice_widths(actions.size()) if choice else ACTION_WIDTHS[actions.size()]
+	var height = 56 if m.handheld else 48
+	if m.handheld:widths = widths.map(func(w):return maxi(112,w))
 	var caption = 0. if hint == "" else maxf(128.,ceilf(bold.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT,-1,19).x)+40.)
 	var width = caption + 8 * (widths.size()-1)
 	for w in widths:
@@ -1595,7 +1637,7 @@ func action_row(actions, hint, choice = false):
 	var x = Energy.CENTER.x - width * .5
 	# Clear the centres of the last rank even on a nine-row board.
 	var y = Energy.CENTER.y - (99 if m.layout == 0 else 104)
-	action_strip = Rect2(x,y,width,48).grow(2. if m.layout == 0 else 4.)
+	action_strip = Rect2(x,y,width,height).grow(2. if m.layout == 0 else 4.)
 	Metal.cut(self, action_strip, 12., EDGE)
 	Metal.cut(self, action_strip.grow(-1.5), 11., Color("0b192c"))
 	for side in [-1,1]:
@@ -1603,11 +1645,11 @@ func action_row(actions, hint, choice = false):
 		draw_line(at,at+Vector2(side*24,0),GOLD,1.5,true)
 		Metal.stud(self,at+Vector2(side*24,0),4.,GOLD)
 	if hint != "":
-		ThemeKit.label(self,hint,x,y+31,caption,19,GOLD,true,true)
+		ThemeKit.label(self,hint,x,y+height*.5+7,caption,19,GOLD,true,true)
 		x += caption
 	for i in actions.size():
 		var item = actions[i]
-		var r = Rect2(x, y, widths[i], 48)
+		var r = Rect2(x, y, widths[i], height)
 		ThemeKit.button(self,item[0],r,item[1],item[2],false,true,19)
 		x += widths[i] + 8
 
@@ -2570,6 +2612,7 @@ func abilities():
 	var hero = g.heroes[0]
 	var p = g.players[0]
 	var hit = m.feedback.ResourceArt.SKILL_RECT
+	if m.handheld:hit = hit.grow_individual(12,6,6,6)
 	var selected = m.casting == "skill"
 	var hovered = hit.has_point(mouse) and not m.dragging and (not m.handheld or m.touch.active >= 0)
 	var ready = g.side == 0 and m.wait <= 0. and turn_hints.skill_ready and m.anchor < 0

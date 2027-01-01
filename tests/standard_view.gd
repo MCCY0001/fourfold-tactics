@@ -119,6 +119,48 @@ func board_paths():
 	m.handheld=true
 
 
+func mobile_bars():
+	var h=m.hud
+	m.handheld=true
+	m.strategy=m.Campaign.DUEL
+	for mode in 3:
+		m.layout=mode
+		m.start(24,0,false,0)
+		m.feedback.settle()
+		g.players[0].hand=[4,5,6,7,9,4,5,6]
+		m.history.add(g,m.history.unit_label(g.heroes[0]),"部署",m.history.card_label(4,0))
+		m.sync()
+		await frame(.5,"mobile-"+str(mode))
+		var delta=9*(g.SIZES[mode].y/2)
+		var first=m.board_c[40-delta]
+		var last=m.board_c[40+delta]
+		check(first.y>h.goal_rect.end.y+60 and last.y+24<562,"clear top and bottom ranks "+str(mode))
+		check(h.buttons.has("log_toggle") and m.history.panel.size.y<=64 and not m.history.panel.intersects(h.goal_rect),"single event and objective")
+		for i in 8:
+			var card=h.card_rect(i)
+			check(h.card_at(card.get_center())==i and card.size.x>=108 and not card.intersects(h.end_button()),"eight independent hand slots")
+	m.strategy=m.Campaign.STORY
+	for i in m.Campaign.PAGES.size():
+		m.stage=i
+		m.start(1,-1,false,0)
+		m.feedback.settle()
+		await frame(.5,"chapter-"+str(i+1))
+		check(h.goal_rect.get_center().x==800 and h.buttons.objective==h.goal_rect,"centred chapter "+str(i+1))
+		check(h.goal_rect.position.x>394 and h.goal_rect.end.x<h.mode_rect.position.x,"chapter clear of side panels")
+	g.players[0].hand=[22,22]
+	g.players[0].energy=4
+	g.heroes[0].ap=2
+	check(g.act("walk",37,39) and g.act("card",0,41),"reach first mark")
+	m.sync()
+	await frame(.1,"at-husk")
+	check(h.goal_stage==41,"position alone cannot advance")
+	g.summon_phantom(40)
+	g.objective.observe(g)
+	m.sync()
+	await frame(.18,"return")
+	check(h.goal_stage==37 and g.side==0 and h.goal_since>0,"advance immediately on resolution")
+
+
 func riddle_bars():
 	var h=m.hud
 	m.strategy=m.Campaign.PUZZLE
@@ -328,5 +370,6 @@ func run():
 	await depth_and_banner()
 	await board_paths()
 	await riddle_bars()
+	await mobile_bars()
 	print("STANDARD_VIEW_OK ",checks," ERRORS ",failures)
 	m.finish(int(failures>0))

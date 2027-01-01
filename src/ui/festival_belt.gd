@@ -4,8 +4,8 @@ const Icons=preload("res://src/ui/festival_icons.gd")
 const K=preload("res://src/ui/command_theme.gd")
 const F=preload("res://data/festival.gd")
 const FLASK=["小治疗药剂","英雄恢复 4 生命，使用后消耗一瓶。",1,0,0]
-const CENTER=Vector2(800,86)
 const DURATION=1.12
+var grid=Rect2()
 var overflow=Rect2()
 var expanded=false
 var expanded_ids=[]
@@ -37,6 +37,8 @@ func clear():
 	cells.clear()
 	actives.clear()
 	strip=Rect2()
+	grid=Rect2()
+	overflow=Rect2()
 
 func flash(id):
 	# Start on the first visible frame, even when the opening hand is still up.
@@ -59,25 +61,30 @@ func reset():
 	preview=""
 	reason=""
 
-func layout(f):
+func layout(h,f):
 	cells.clear()
 	actives.clear()
 	if f.potions or "flask" in flashes:actives.append("flask")
 	items=F.inventory(f)
 	var passive=items.keys()
-	var list=passive+actives
-	var gap=13 if passive and actives else 0
-	var cramped=list.size()>16
-	var w=minf(54.,((681. if cramped else 735.)-gap)/maxi(1,list.size()))
-	strip=Rect2(CENTER-Vector2((list.size()*w+gap)*.5,21),Vector2(list.size()*w+gap,42))
-	overflow=Rect2(strip.end.x+8,strip.position.y,44,42) if cramped else Rect2()
+	var w=58. if h.m.handheld else 48.
+	var right=minf(1574.,h.battle_safe.end.x-16.)
+	var capacity=maxi(1,floori((right-maxf(1110.,h.goal_rect.end.x+18.)-14.)/w)-actives.size())
+	var cramped=passive.size()>capacity
 	if not cramped:expanded=false
+	var shown=0 if expanded else (maxi(0,capacity-1) if cramped else passive.size())
+	var slots=shown+int(cramped)
+	var gap=14. if slots and actives else 0.
+	var width=(slots+actives.size())*w+gap
+	var top=maxf(78,h.mode_rect.end.y+8)
+	strip=Rect2(right-width,top,width,w)
+	if not actives.is_empty():cells.flask=Rect2(right-w,top,w,w)
+	overflow=Rect2(strip.position.x+shown*w,top,w,w) if cramped else Rect2()
+	for i in shown:cells[passive[i]]=Rect2(strip.position.x+i*w,top,w,w)
 	expanded_ids=passive if expanded else []
-	for i in list.size():
-		var x=strip.position.x+i*w+(gap if i>=passive.size() else 0)
-		cells[list[i]]=Rect2(x,strip.position.y,w,42)
+	grid=Rect2(451,150,704,24+56*ceili(expanded_ids.size()/12.)) if expanded else Rect2()
 	for i in expanded_ids.size():
-		cells[expanded_ids[i]]=Rect2(469+55*(i%12),137+56*(i/12),54,54)
+		cells[expanded_ids[i]]=Rect2(467+56*(i%12),162+56*(i/12),56,56)
 
 func visible_in(h):
 	var m=h.m
@@ -92,18 +99,21 @@ func handle(h,e):
 		if e is InputEventMouseMotion:pinned=""
 	elif e is InputEventScreenTouch:pointer=Vector2.INF
 	if not visible_in(h):return false
-	if (e is InputEventScreenTouch or e is InputEventMouseButton) and h.m.history.panel.has_point(e.position):
+	if e is InputEventScreenTouch:
+		if h.m.touch.active>=0 or h.m.touch.pinching:return false
+		if e.index!=0:return captured or drinking or expanded or pinned!=""
+	if not (drinking or expanded or pinned) and (e is InputEventScreenTouch or e is InputEventMouseButton) and h.m.history.panel.has_point(e.position):
 		if e.pressed:reset()
 		captured=false
 		return false
-	if not drinking and answers.input(h.m,e):return true
+	if not drinking and not expanded and pinned=="" and answers.input(h.m,e):return true
 	if e is InputEventKey:
+		if pinned!="" and e.pressed and e.keycode==KEY_ESCAPE:reset();return true
 		if expanded and e.pressed and e.keycode==KEY_ESCAPE:expanded=false;reset();return true
 		if not drinking and (pinned=="" or e.keycode!=KEY_ESCAPE):return false
 		if e.pressed and e.keycode==KEY_ESCAPE:reset()
 		return true
 	if not (e is InputEventMouseButton or e is InputEventScreenTouch):return drinking
-	if e is InputEventScreenTouch and e.index!=0:return drinking
 	if not e.pressed:
 		var block=captured
 		captured=false
@@ -115,6 +125,13 @@ func handle(h,e):
 	var m=h.m
 	var g=m.g
 	if m.dragging:return false
+	if drinking:
+		captured=true
+		if APPLY.has_point(e.position) and preview!="":
+			m.command("potion")
+			reset()
+		elif CANCEL.has_point(e.position) or not INFO.has_point(e.position):reset()
+		return true
 	if overflow.has_point(e.position):
 		captured=true
 		reset()
@@ -127,12 +144,17 @@ func handle(h,e):
 			reset()
 			if toggle and e is InputEventScreenTouch:pinned=id
 			return true
+	if pinned!="" and not cells.get("flask",Rect2()).has_point(e.position):
+		pinned=""
+		captured=true
+		return true
 	pinned=""
-	if expanded:
+	if expanded and not cells.get("flask",Rect2()).has_point(e.position):
 		expanded=false
 		captured=true
 		return true
 	if cells.get("flask",Rect2()).has_point(e.position):
+		expanded=false
 		if g.festival.potions<=0:return true
 		captured=true
 		reset()
@@ -144,13 +166,7 @@ func handle(h,e):
 				preview="生命  %d → %d"%[before,probe.heroes[0].hp]
 			else:reason="生命已满或有待完成动作"
 		return true
-	if not drinking:return false
-	captured=true
-	if APPLY.has_point(e.position) and preview!="":
-		m.command("potion")
-		reset()
-	elif CANCEL.has_point(e.position) or not INFO.has_point(e.position):reset()
-	return true
+	return false
 
 func effect_lines(h,description):
 	var lines=[]
@@ -190,14 +206,14 @@ func tooltip(h,g,id):
 		elif id in f.used_treasures:extra="本战已触发"
 	var details=effect_lines(h,extra)
 	var notes=effect_lines(h,hint)
-	var rect=Rect2(1225,72,352,85+28*(lines.size()+rows+details.size()+notes.size()))
+	var rect=Rect2(1225,148,352,85+28*(lines.size()+rows+details.size()+notes.size()))
 	K.panel(h,rect,K.GOLD if active else K.TEAL)
-	K.label(h,entry.name,1245,111,212,24,K.GOLD,false,true)
-	K.label(h,"药剂" if id=="flask" else ("契约" if id==cost else "宝物"),1486,109,70,18,K.TEAL,true)
-	h.draw_line(Vector2(1246,124),Vector2(1556,124),K.LINE,1.)
-	if effect:h.rules.draw(h,effect,Rect2(1245,131,312,28*lines.size()),20,false,false,K.SUCCESS)
-	if loss:h.rules.draw(h,loss,Rect2(1245,131+28*lines.size(),312,28*rows),20,false,false,K.DANGER)
-	var y=151+28*(lines.size()+rows)
+	K.label(h,entry.name,1245,187,212,24,K.GOLD,false,true)
+	K.label(h,"药剂" if id=="flask" else ("契约" if id==cost else "宝物"),1486,185,70,18,K.TEAL,true)
+	h.draw_line(Vector2(1246,200),Vector2(1556,200),K.LINE,1.)
+	if effect:h.rules.draw(h,effect,Rect2(1245,207,312,28*lines.size()),20,false,false,K.SUCCESS)
+	if loss:h.rules.draw(h,loss,Rect2(1245,207+28*lines.size(),312,28*rows),20,false,false,K.DANGER)
+	var y=227+28*(lines.size()+rows)
 	for line in details:
 		K.label(h,line,1245,y+3,312,19,K.ARMOR)
 		y+=28
@@ -211,7 +227,7 @@ func draw_icon(h,id,r,active):
 	var f=g.festival
 	var p=r.get_center()
 	var hot=hover_id==id or (drinking and id=="flask")
-	var size=minf(37.,r.size.x-5)
+	var size=minf(44. if m.handheld else 37.,r.size.x-5)
 	var cost=items[id].cost if not active else ""
 	var charge=maxf(radiance(id,m.tick),radiance(cost,m.tick) if cost else 0.)
 	var tint=K.DANGER if cost else K.GOLD if active else K.TEAL
@@ -256,18 +272,24 @@ func draw(h):
 			if not m.profile.reduced_motion:delay=minf(.35,delay+.085)
 		while times and m.tick-times.front()>=DURATION:times.pop_front()
 		if times.is_empty():flashes.erase(id)
-	layout(f)
+	layout(h,f)
 	if cells.is_empty():return
-	# One slim rail between the health globe and the first rank of units.
+	# The rightmost slot stays in place when passive items fold.
 	var edge=strip.grow_individual(6,-2,6,-2)
 	K.Metal.cut(h,edge,11,Color("061625dc"))
 	h.draw_line(edge.position+Vector2(11,1),Vector2(edge.end.x-11,edge.position.y+1),Color("8bddff94"),1.3,true)
-	for x in [edge.position.x,edge.end.x]:h.jewel(Vector2(x,CENTER.y),3.5,K.BRASS)
-	if actives and items:h.jewel(Vector2(cells[actives[0]].position.x-6.5,CENTER.y),3.5,K.GOLD)
-	if overflow.size.x:
-		K.panel(h,overflow,K.BRASS)
-		K.label(h,"×" if expanded else "…",overflow.position.x,CENTER.y+7,44,22,K.GOLD,true)
-	if expanded:K.panel(h,Rect2(452,120,696,32+56*ceili(expanded_ids.size()/12.)),K.BRASS)
+	var y=strip.get_center().y
+	for x in [edge.position.x,edge.end.x]:h.jewel(Vector2(x,y),3.5,K.BRASS)
+	if actives and items:h.jewel(Vector2(cells.flask.position.x-7,y),3.5,K.GOLD)
+	if overflow.has_area():
+		var glow=0.
+		for id in flashes:
+			if not cells.has(id):glow=maxf(glow,radiance(id,m.tick))
+		K.panel(h,overflow.grow(-3),K.BRASS.lerp(K.CREAM,glow))
+		if glow:h.draw_circle(overflow.get_center(),19,Color(K.GOLD,.42*glow))
+		var hidden=items.size()-cells.size()+actives.size()
+		K.label(h,"×" if expanded else "+%d"%hidden,overflow.position.x,y+7,overflow.size.x,21,K.GOLD,true)
+	if expanded:K.panel(h,grid,K.BRASS)
 	hover_id=pinned
 	if not m.dragging and pointer.is_finite():
 		for id in cells:

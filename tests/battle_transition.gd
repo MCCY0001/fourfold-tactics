@@ -120,7 +120,8 @@ func check_mode_badge(mode):
 	check(not m.intro.active and not m.opening_hand.active and m.story_view.panel=="","reached board "+str(mode))
 	var label=h.CampaignView.battle_label(m)
 	check(label.begins_with(m.Campaign.MODES[mode]),"mode name "+label)
-	var rect=h.CampaignView.MODE_BADGE
+	var rect=h.mode_rect
+	check(rect.end.x>1500 and not rect.intersects(h.goal_rect),"mode clear of goal "+label)
 	var image=root.get_texture().get_image()
 	var pixel=Vector2(image.get_size())*(rect.position+Vector2(15,12))/h.size
 	check(image.get_pixelv(pixel).get_luminance()<.19,"dark mode badge at upper right "+label)
@@ -135,8 +136,7 @@ func check_mode_badge(mode):
 		check(toast.y-50>h.buttons.objective.end.y,"clear of objective "+label)
 	if h.belt.visible_in(h):
 		check(toast.y-50>h.belt.strip.end.y,"clear of relics")
-	if mode==m.Campaign.DUEL:
-		check(toast.y==116,"default height when free")
+	check(h.goal_rect.get_center().x==800 and toast.y-50>h.goal_rect.end.y,"clear of centred goal "+label)
 	shot("notice-mode-"+str(mode))
 	m.g.research=tracker
 	if mode==m.Campaign.FESTIVAL:
@@ -147,6 +147,13 @@ func check_mode_badge(mode):
 		check("第 5 战" in h.CampaignView.battle_label(m),"actual match number beyond difficulty tiers")
 		run.trial=true
 		check("传承试炼" in h.CampaignView.battle_label(m),"trials do not count as a numbered match")
+		m.g.festival.limit=6
+		await frame(.1)
+		var parts=h.CampaignView.goal_parts(h)
+		check("/6" in parts[0][1] and "禁技能" in parts[0][1] and "击败" in parts[1][1],"trial limit and sealed skill")
+		check(not h.goal_rect.intersects(h.belt.strip),"trial objective clear of inventory")
+		shot("trial")
+		m.g.festival.limit=0
 		run.stage=stage
 		run.trial=false
 
