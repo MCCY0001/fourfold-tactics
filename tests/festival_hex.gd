@@ -165,7 +165,11 @@ func event_variants():
 		check(R.change(p,"pact",kind,0) and not R.change(p,"pact",kind,0),"commit "+str(kind))
 		check(C.COSTS[kind] in r.curses and R.valid(p.saga),"valid pact "+str(kind))
 		if kind==3:check(opts.size()==3,"three blessings")
-		if kind==4:check(r.cards.any(func(c):return c.mod and c.id==r.terms.erosion),"bound to an instance")
+		if kind==4:
+			check(r.cards.any(func(c):return c.mod and c.id==r.terms.erosion),"bound to an instance")
+			var text=F.curse_text(r,"erosion")
+			check("#" not in text and r.cards.any(func(c):return c.id==r.terms.erosion and F.title(c) in text),"show bound card name")
+		if kind==5:check(F.curse_text(r,"snare")==X.SPECIAL.snare,"special contract text")
 		if kind==6:check(r.cards.back().id>10 and not r.cards.back().mod,"no enchant copies")
 	var p=journey(5,38)
 	var r=p.saga.run

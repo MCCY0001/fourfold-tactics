@@ -629,9 +629,7 @@ func rewards(h,v,r):
 		center(h,label,Vector2(x,581),415,26,accent if selected==i else K.GOLD)
 		h.draw_line(Vector2(x-185,607),Vector2(x+185,607),Color(accent,.42),1.,true)
 		h.jewel(Vector2(x,607),4,accent)
-		var lines=h.card_lines(text,421,21)
-		for j in lines.size():
-			center(h,lines[j],Vector2(x,663+32*(j-(lines.size()-1)*.5)),438,21,K.CREAM)
+		h.rules.draw(h,h.rules.effect_text(text),Rect2(x-210,614,420,98),21,false,true)
 	if gift and r.get("rules",1)>=3 and not r.forbidden and R.Path.level(h.m.profile.saga,r.race)>=2:
 		v.button(h,"forbidden","禁忌传承",663,808,274)
 	if selected>=0:v.button(h,"take:"+str(selected),"领取",179+508*selected,756,226,true)
@@ -649,7 +647,7 @@ func packs(h,v,r,seq):
 	K.panel(h,Rect2(350,643,900,194))
 	center(h,name_of(item,r),Vector2(800,686),808,28,K.GOLD)
 	if item is String:
-		h.rules.draw(h,description(item,r),Rect2(390,700,820,112),23,false,true)
+		h.rules.draw(h,h.rules.effect_text(description(item,r)),Rect2(390,700,820,112),23,false,true)
 	else:
 		var text=D.full_rule(item)
 		h.rules.draw(h,text if text else "无额外效果",Rect2(390,700,820,112),23,false,true)
@@ -722,6 +720,7 @@ func shop(h,v,r):
 			emblem(h,item,Vector2(582,407),270)
 	v.line(h,title,789,267,434,32,K.GOLD)
 	if item is int:h.rules.draw(h,desc,Rect2(789,300,423,190),20)
+	elif item in F.SIGNS:h.rules.draw(h,h.rules.effect_text(desc),Rect2(789,304,423,122),20,true)
 	else:v.details(h,desc,789,321,423)
 	if item in F.SIGNS:v.line(h,RARITY[rank(item)]+"   ·   "+category(item),789,457,427,20,Color(D.TINT[rank(item)]))
 	var remain=r.coins-R.price(r,start+selected)

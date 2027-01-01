@@ -83,9 +83,20 @@ func run():
 		await frame()
 		require(m.profile.saga.run.event and "scar" in m.profile.saga.run.curses and v.page=="","confirm and return to map")
 		await press("cup:curses")
+		await capture("pack-curse")
+		require(v.bag==1 and v.at==0,"opening curses focuses the first curse")
+		var inventory=m.profile.saga.duplicate(true)
 		await press("cup:item:0:0")
 		await hold(24)
 		await capture("pack-bag")
+		m.handheld=false
+		m.dragging=true
+		m.drag_position=Vector2(282,631)
+		await capture("pack-keyword")
+		require(not h.buttons.has("lookup_血契"),"item glossary is read only")
+		m.dragging=false
+		m.handheld=true
+		require(v.bag==0 and v.at==0 and m.profile.saga==inventory,"switching to treasure only changes the preview")
 		await check_inline("blood")
 	print("FESTIVAL_PACKS_OK ",seq.size())
 	m.finish()

@@ -35,6 +35,13 @@ func sources():
 	for id in all_ids:
 		check(all_ids.count(id)==1 and id in F.SIGNS and F.SIGNS[id][1]!="","unique "+id)
 	for id in F.RELICS:check(id in F.Auto.DATA and F.SIGNS[id][1]==F.Auto.description(id),"automatic "+id)
+	for entry in F.SIGNS.values():
+		plain_text(entry[1])
+	for entry in F.CURSES.values()+F.Hex.SPECIAL.values():
+		plain_text(entry.get_slice(" · ",1))
+
+func plain_text(text):
+	check(text.ends_with("。") and not ["**","。。","本段","每段","下段","实伤","实付"].any(func(word):return word in text),"plain effect text "+text)
 
 func start(race,ids):
 	var p=P.new()

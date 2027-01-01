@@ -48,7 +48,7 @@ static func hazard_detail(h,r):
 	var text=R.F.Hex.BAN.values()[r.route[r.choice].realm]
 	var tone=K.TEAL if r.challenge else K.GOLD
 	K.label(h,"禁制挑战  ·  "+text.get_slice(" · ",0),326,114,558,21,tone,false,true)
-	K.label(h,"本场"+text.get_slice(" · ",1)+"。",326,147,564,21,K.CREAM)
+	K.label(h,text.get_slice(" · ",1),326,147,564,21,K.CREAM)
 
 static func stats(h,r,p,space):
 	var rank=R.tier(r)

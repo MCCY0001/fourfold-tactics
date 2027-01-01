@@ -52,15 +52,15 @@ const LOCAL=["grove","sleet","cinder","bell","castle","rail","beat","moon"]
 const CHARGED={"gear":3,"coal":8,"wake":3}
 const OLD=["lion","gear","fang","coal","clan","glass","wake","ghost","banner","anchor"]
 const PRICES={
-	"dusk":"暗潮 · 下一战首个己方行动能量少 1",
-	"rust":"锈雨 · 下一战开局护甲减少 3",
-	"snare":"封路 · 下一战英雄技能延后到第 3 次行动",
-	"silence":"哑钟 · 下一战首回合少 1 能量",
-	"debt":"欠账 · 此后每次非决赛胜利少得 1 战勋，至净化",
-	"sorrow":"薄命 · 本届营地疗愈只恢复 5 点，至净化",
-	"chill":"寒铸 · 每战首位出战士兵下次行动迟缓 1，至净化",
-	"levy":"重税 · 本届每次购买多付 1 战勋，至净化",
-	"seal":"封匣 · 每战开局敌方英雄获得 3 护甲，至净化",
-	"toll":"荆冠 · 每战首回合英雄少 1 行动点，至净化"
+	"dusk":"暗潮 · 下一战首回合少 1 点能量。",
+	"rust":"锈雨 · 下一战，英雄开战时少 3 点护甲。",
+	"snare":"封路 · 下一战，第 3 回合起才能使用英雄技能。",
+	"silence":"哑钟 · 下一战首回合少 1 点能量。",
+	"debt":"欠账 · 除决赛外，每次获胜少拿 1 战勋。",
+	"sorrow":"薄命 · 在营地休息时，基础回血降到 5 点。",
+	"chill":"寒铸 · 每战首名入场的士兵获得迟缓 1。",
+	"levy":"重税 · 每次购物多付 1 战勋。",
+	"seal":"封匣 · 每战开始时，敌方英雄获得 3 点护甲。",
+	"toll":"荆冠 · 每战首回合，英雄少 1 个行动点。"
 }
 const TEMP=["night","weight","dusk","rust","snare","silence"]

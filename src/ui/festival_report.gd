@@ -90,13 +90,14 @@ static func detail(h,stage,r,group,item,box):
 		title=F.title(c)+"   ·   %d 费"%F.Enchant.printed(c,r.get("purged",0))
 		body=h.Enchant.describe(F.DB.mechanic(c.k),c)
 	elif group==1:
-		var text=F.Hex.text(item,r.get("terms",{}),F.CURSES)
+		var text=F.curse_text(r,item)
 		title=text.get_slice(" · ",0)
 		body=text.trim_prefix(title+" · ")
 	else:
 		title=F.SIGNS[item][0]
-		title+="   ·   "+stage.RARITY[stage.rank(item)]+"   ·   "+stage.category(item)
+		title+="   ·   "+stage.RARITY[stage.rank(item)]
 		body=stage.description(item,r)
+	if group!=2:body=h.rules.effect_text(body)
 	var height=82+h.rules.lines(body,406,20).size()*25
 	var x=clampf(box.get_center().x-225,435,1080)
 	var y=box.end.y+9 if box.get_center().y<460 else box.position.y-height-9

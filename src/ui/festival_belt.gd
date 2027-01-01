@@ -160,7 +160,8 @@ func tooltip(h,g,id):
 	var active=id in actives
 	var data=F.Hex.text(id,f.get("v",{}).get("hex",{}).get("terms",{}),F.CURSES).split(" · ") if id in curses else FLASK if id=="flask" else (F.SIGNS[id] if f.has("v") or id in f.get("treasures",[]) else F.LEGACY_SIGNS.get(id,F.OLD.get(id)))
 	if not data:return
-	var lines=effect_lines(h,data[1])
+	var effect=h.rules.effect_text(data[1])
+	var lines=h.rules.lines(effect,312,20)
 	var extra=""
 	var hint=""
 	if id in curses:
@@ -181,10 +182,8 @@ func tooltip(h,g,id):
 	K.label(h,data[0],1245,111,212,24,K.GOLD,false,true)
 	K.label(h,"药剂" if id=="flask" else ("诅咒" if id in curses else "宝物"),1486,109,70,18,K.TEAL,true)
 	h.draw_line(Vector2(1246,124),Vector2(1556,124),K.LINE,1.)
-	var y=151
-	for line in lines:
-		K.label(h,line,1245,y,312,20,K.CREAM)
-		y+=28
+	h.rules.draw(h,effect,Rect2(1245,131,312,28*lines.size()),20)
+	var y=151+28*lines.size()
 	for line in details:
 		K.label(h,line,1245,y+3,312,19,K.ARMOR)
 		y+=28

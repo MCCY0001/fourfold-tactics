@@ -5,10 +5,10 @@ const COMMON=["vigil","morning","craft","sprint","accord","scout","sundown","sto
 const REGION=["fern","floe","ash","lantern","fort","motor","canyon","ripples"]
 const CAMP=["warm","sheltercamp","wild","afterglow"]
 const EXTRA={
-	"warm":["温暖余烬","营地休息时额外恢复 4 点生命"],
-	"sheltercamp":["狮心庇护","营地休息后，下场战斗获得 3 护甲"],
-	"wild":["野外生存","生命低于上限三分之一时，休息额外恢复 5 点生命"],
-	"afterglow":["余火未熄","本届首次休息后获得一次额外附魔"],
+	"warm":["温暖余烬","在营地休息时，多恢复 4 点生命。"],
+	"sheltercamp":["狮心庇护","在营地休息后，下一战开始时获得 3 点护甲。"],
+	"wild":["野外生存","生命低于上限的三分之一时，在营地休息多恢复 5 点生命。"],
+	"afterglow":["余火未熄","本届首次在营地休息时，还能为 1 张牌附魔。"],
 	"join":["恒旗","士兵紧邻英雄入场，英雄获得圣盾。每行动限一次"],
 	"white":["白石回响","结阵士兵入场，英雄获得 1 行动点。每行动限一次"],
 	"light":["朝晖","英雄实得治疗后，下一击加 2 攻击。每行动限一次"],

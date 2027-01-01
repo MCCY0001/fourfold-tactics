@@ -44,7 +44,7 @@ const LEGACY_SIGNS = {
 }
 static var OLD=blessings()
 static var BLESSINGS=OLD.merged(preload("res://data/festival_vows.gd").DATA,true).merged(Hex.SIGNS)
-const ENEMY={"counterguard":["反攻卫队","首次击杀后英雄加 2 护甲"],"vanguard":["先遣营","首个部署士兵获得圣盾并可立即行动"]}
+const ENEMY={"counterguard":["反攻卫队","首次击败敌人后，英雄获得 2 点护甲。"],"vanguard":["先遣营","首名入场的士兵获得圣盾，并可立即行动。"]}
 const Auto=preload("res://src/core/festival_passives.gd")
 # Stable historical IDs remain readable. Only these pools issue new treasures.
 const EXCLUSIVE=[
@@ -97,11 +97,11 @@ const HERO = {
 	7:["soul","ghost","暮钟归舟",113,"渡灯侍者"],
 }
 const BASE_CURSES = {
-	"weight":"负重行军 · 下一战英雄首个己方行动少 1 行动点",
-	"scar":"血色契约 · 本届生命上限 −4，净化同时放弃断桥契印",
-	"night":"漫长寒夜 · 下一战英雄每次治疗量至多 1",
-	"burden":"沉重行囊 · 本届每战首张牌不触发强化，可净化",
-	"ban":"封印 · 试炼中英雄技能不可用",
+	"weight":"负重行军 · 下一战首回合，英雄少 1 个行动点。",
+	"scar":"血色契约 · 英雄生命上限降低 4 点。净化后恢复上限，失去断桥契印。",
+	"night":"漫长寒夜 · 下一战，英雄每次最多恢复 1 点生命。",
+	"burden":"沉重行囊 · 每战打出的第一张牌，附魔不生效。",
+	"ban":"封印 · 试炼期间无法使用英雄技能。",
 }
 static var CURSES=BASE_CURSES.merged(Items.PRICES).merged(Hex.EXTRA).merged(Hex.BAN)
 const Enchant=preload("res://data/festival_enchants.gd")
@@ -199,6 +199,14 @@ static func name_list(cards):
 
 static func effects(ids):
 	return "  ".join(ids.map(func(id):return SIGNS[id][0] if id in SIGNS else CURSES[id].split(" · ")[0]))
+
+static func curse_text(r,id):
+	var terms=r.get("terms",{})
+	var text=Hex.text(id,terms,CURSES)
+	if id=="erosion" and id in terms:
+		for card in r.get("cards",[]):
+			if card.id==terms[id]:return text.replace("契约指定的附魔牌","「"+title(card)+"」")
+	return text
 
 static func lane_for(r):
 	var best = -1

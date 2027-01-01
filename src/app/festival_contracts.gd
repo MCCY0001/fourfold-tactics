@@ -145,7 +145,7 @@ static func desc(r,offer):
 static func condition(r,offer,tier):
 	var key=offer.cost
 	var duration="至少承担一场正赛" if tier==2 else X.duration(key)
-	return F.CURSES[key]+" · "+duration
+	return F.CURSES[key].trim_suffix("。")+" · "+duration
 
 static func grant(r,o,tier,source):
 	if not X.allowed(r,o.cost) or o.id in r.relics or o.id in r.signs:return false
@@ -249,7 +249,7 @@ static func variants(r,kind):
 static func price_text(kind):
 	var key=COSTS[kind]
 	var price=X.SPECIAL.get(key,F.CURSES[key])
-	return price.trim_suffix("，至净化")+"，直至净化" if X.permanent(key) else price
+	return price+"净化后解除。" if X.permanent(key) else price
 
 static func sign(r,kind,index):
 	var options=variants(r,kind)

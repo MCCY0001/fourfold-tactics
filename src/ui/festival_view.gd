@@ -374,6 +374,14 @@ func signup_input(h,e):
 		return true
 	return false
 
+func item_frame(h,key,rect,selected):
+	var hot=stage.hit(h,key,rect) or h.keyboard_id=="cup:"+key
+	if selected or hot:
+		K.field(h,rect,selected,hot)
+	else:
+		K.Metal.cut(h,rect,14,K.LINE.darkened(.4))
+		K.Metal.cut(h,rect.grow(-1.5),12.5,K.INSET)
+
 func catalogue(h,b,who):
 	var discovered=R.hero(b,who).found
 	var groups=[F.pool(who)+F.CONTRACT,F.CURSES.keys()]
@@ -392,11 +400,9 @@ func catalogue(h,b,who):
 	for i in range(offset*12,mini(items.size(),offset*12+12)):
 		var id=items[i]
 		var cell=Rect2(460+145*(i%4),278+120*((i%12)/4),134,110)
-		var hot=stage.hit(h,"effect:"+str(i),cell)
+		item_frame(h,"effect:"+str(i),cell,i==at)
 		var p=cell.get_center()-Vector2(0,12)
-		h.draw_rect(cell,K.CHOSEN if i==at else (K.HOVER if hot else K.INSET))
-		if id in discovered:h.jewel(cell.position+Vector2(14,14),6,K.GOLD)
-		if i==at:K.edge(h,cell,K.TEAL,10)
+		if id in discovered:h.jewel(cell.position+Vector2(17,17),6,K.GOLD)
 		if bag==1:Icons.Sigil.draw(h,id,p,69)
 		else:stage.emblem(h,id,p,79)
 		stage.center(h,F.effects([id]),p+Vector2(0,49),127,17,K.GOLD if id in discovered else K.SUB)
@@ -411,7 +417,8 @@ func catalogue(h,b,who):
 	elif current in stage.Gilt.IDS:stage.gilt.draw(h,current,pos,208,true,0.)
 	else:stage.emblem(h,current,pos,238)
 	stage.center(h,F.effects([current]),Vector2(1280,534),415,28,K.GOLD)
-	details(h,F.CURSES[current] if bag==1 else stage.description(current),1076,578,411)
+	var effect=F.CURSES[current].get_slice(" · ",1) if bag==1 else stage.description(current)
+	h.rules.draw(h,h.rules.effect_text(effect),Rect2(1076,552,411,112),20,true,true)
 	var status="此英雄已发现" if current in discovered else "此英雄尚未发现"
 	var marker=status if bag==1 else stage.RARITY[stage.rank(current)]+"   ·   "+stage.category(current)+"   ·   "+status
 	stage.center(h,marker,Vector2(1282,693),427,20,K.TEAL)
@@ -569,9 +576,9 @@ func deeper(h,r):
 		stage.center(h,"%d / %d"%[pact_choice+1,rows.size()],Vector2(679,554),120,20,K.GOLD)
 	Icons.Sigil.draw(h,key,Vector2(679,681),131)
 	line(h,offer[1],892,308,536,28,K.GOLD)
-	h.rules.draw(h,offer[2],Rect2(892,341,536,114),22)
+	h.rules.draw(h,h.rules.effect_text(offer[2]),Rect2(892,341,536,114),22)
 	line(h,"代价",892,519,536,26,K.DANGER)
-	h.rules.draw(h,c.price_text(pact_kind),Rect2(892,551,536,121),22)
+	h.rules.draw(h,h.rules.effect_text(c.price_text(pact_kind)),Rect2(892,551,536,121),22)
 	button(h,"pact_check","签订契约",892,699,442,true)
 
 func bargain(h,r):
@@ -604,7 +611,7 @@ func bargain(h,r):
 		h.jewel(Vector2(mid,555),4,K.BRASS)
 		Icons.Sigil.draw(h,offer.cost,Vector2(mid-81,602),57)
 		stage.center(h,cost[0],Vector2(mid+28,602),164,23,K.DANGER)
-		h.rules.draw(h,cost[1],Rect2(x+16,636,258,90),20,false,true)
+		h.rules.draw(h,h.rules.effect_text(cost[1]),Rect2(x+16,636,258,90),20,false,true)
 		var allowed=F.Hex.allowed(r,offer.cost) if r.get("rules",1)>=3 else (i==2 or offer.cost not in r.curses)
 		if i==4 and r.trophy in r.relics:allowed=false
 		button(h,"event:"+str(i),"签订契约" if allowed else "不可签订",x+26,740,238,false,false,allowed and not r.event)
@@ -612,7 +619,7 @@ func bargain(h,r):
 func terms(r,i):
 	var region=r.route[r.choice].realm
 	var cost=["scar","weight","night",F.REGION_PRICE[region],r.penalty][i]
-	var reward=["每段有一张手牌可补足 1 点能量差" if r.get("rules",1)>=2 else "每次行动多 1 能量","获得 4 战勋","获得"+F.edition(F.guest(r)),"获得借势 · "+DB.CARDS[F.REGION_CARD[region]].n,"获得"+F.RELICS[r.trophy][0]][i]
+	var reward=["打牌只差 1 点能量时自动补足，每回合一次" if r.get("rules",1)>=2 else "每次行动多 1 能量","获得 4 战勋","获得"+F.edition(F.guest(r)),"获得借势 · "+DB.CARDS[F.REGION_CARD[region]].n,"获得"+F.RELICS[r.trophy][0]][i]
 	return {"reward":reward,"cost":cost}
 
 func effects(h,r):
@@ -641,24 +648,24 @@ func effects(h,r):
 		for i in range(first,mini(first+PER_ROW,row.size())):
 			var id=row[i]
 			var rect=Rect2(599+(i-first)*130,y+67,122,179)
-			var over=stage.hit(h,"item:%d:%d"%[group,i],rect)
 			var selected=bag==group and at==i
 			var color=Color(DB.TINT[stage.rank(id)]) if group==0 else accent
-			K.Metal.cut(h,rect,9,K.CHOSEN if selected else K.HOVER if over else K.INSET)
-			if selected or over:K.edge(h,rect,K.TEAL if selected else K.BRASS,9,1.8)
+			item_frame(h,"item:%d:%d"%[group,i],rect,selected)
 			var pos=rect.get_center()-Vector2(0,18)
-			if selected:stage.glow(h,pos,79,color,.6)
+			if selected:stage.glow(h,pos,58,color,.65)
 			if group==0:stage.emblem(h,id,pos,97)
 			else:Icons.Sigil.draw(h,id,pos,93)
-			stage.center(h,F.effects([id]),pos+Vector2(0,70),117,19,color)
+			var label=F.SIGNS[id][0] if group==0 else F.curse_text(r,id).get_slice(" · ",0)
+			stage.center(h,label,pos+Vector2(0,70),rect.size.x-16,19,color)
 	var items=lists[bag]
 	if not items:
 		stage.center(h,"暂无宝物",Vector2(282,421),394,26,K.SUB)
 		return
 	var current=items[at]
-	var name=F.effects([current])
+	var curse=F.curse_text(r,current) if bag==1 else ""
+	var name=F.SIGNS[current][0] if bag==0 else curse.get_slice(" · ",0)
 	var p=Vector2(282,414)
-	stage.center(h,titles[bag]+"    /    "+name,Vector2(282,187),396,28,K.GOLD)
+	stage.center(h,name,Vector2(282,187),396,32,K.GOLD)
 	var text=""
 	if bag==1:
 		var unlocked=F.Hex.unlocked(r,current)
@@ -666,19 +673,31 @@ func effects(h,r):
 		stage.center(h,status,Vector2(282,239),405,22,K.DANGER)
 		stage.glow(h,p,186,K.DANGER)
 		Icons.Sigil.draw(h,current,p,242)
-		text=F.Hex.text(current,r.get("terms",{}),F.CURSES).trim_prefix(name+" · ")
+		text=curse.get_slice(" · ",1)
 		if unlocked and (r.grant=="clean" or (R.Camp.here(r,"camp") and not r.activity)):
 			button(h,"clean:"+str(at),"净化",132,735,304,true)
 	else:
 		var grade=stage.rank(current)
 		var tint=Color(DB.TINT[grade])
-		stage.center(h,stage.RARITY[grade]+"   ·   "+stage.category(current),Vector2(282,239),390,23,tint)
+		stage.center(h,stage.RARITY[grade],Vector2(282,239),390,23,tint)
 		if current in stage.Gilt.IDS and prompt=="":stage.gilt.draw(h,current,p,269,true,0.)
 		else:
 			stage.glow(h,p,208,tint,.76)
 			stage.emblem(h,current,p,255)
 		text=stage.description(current,r)
-	h.rules.draw(h,text,Rect2(91,593,383,134),22,false,true)
+	# Keep clauses together and balance short last lines under the artwork.
+	text=h.rules.effect_text(text)
+	var box=Rect2(91,593,383,134)
+	var size=h.rules.fit(text,box.size,22)
+	var rows=h.rules.lines(text,box.size.x,size).size()
+	if rows>1:
+		var clauses=text.replace("。","。\n") if text.count("。")>1 else text.replace("，","，\n")
+		if h.rules.lines(clauses,box.size.x,size).size()==rows:text=clauses
+		for width in [352,320,288,256,224]:
+			if h.rules.lines(text,width,size).size()>rows:break
+			box.position.x=282-width*.5
+			box.size.x=width
+	h.rules.draw(h,text,box,size,true,true)
 
 func archive(h,b):
 	var r=b.run
@@ -898,7 +917,7 @@ func activate(h,cmd):
 				"train":
 					title=F.BRANCH[i]+"    /    "+DB.CARDS[r.cards[at].k].n
 					detail=F.EXTRAS[i]
-				"clean":detail=("生命上限 %d → %d，失去断桥契印。"%[r.cap,r.cap+4]) if r.curses[i]=="scar" else "移除 "+F.Hex.text(r.curses[i],r.get("terms",{}),F.CURSES)
+				"clean":detail=("生命上限 %d → %d，失去断桥契印。"%[r.cap,r.cap+4]) if r.curses[i]=="scar" else "移除 "+F.curse_text(r,r.curses[i])
 				"study":
 					var relic=F.HERO[r.race][1]
 					detail=stage.description(relic) if relic not in r.relics else "已拥有宝物，改得"+F.HERO[r.race][4]

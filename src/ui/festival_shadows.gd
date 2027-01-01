@@ -100,8 +100,7 @@ func chest(h,v,r):
 		var rect=Rect2(x-219,458,438,255)
 		K.panel(h,rect,tint if s.selected!=i else K.GOLD)
 		s.center(h,q.label,Vector2(x,489),393,26,K.GOLD)
-		var lines=h.card_lines(C.desc(r,q),343,19)
-		for j in lines.size():s.center(h,lines[j],Vector2(x+19,527+j*24),345,19,K.CREAM)
+		h.rules.draw(h,h.rules.effect_text(C.desc(r,q)),Rect2(x-154,504,346,84),19,false,true)
 		var seal=Vector2(x-159,639)
 		Art.chain(h,Vector2(x-197,453),seal,tint)
 		Art.draw(h,q.cost,seal,73)
@@ -141,7 +140,7 @@ func spring(h,v,r):
 		var id=r.curses[chosen]
 		var allowed=F.Hex.unlocked(r,id) and (r.grant=="clean" or (R.Camp.here(r,"camp") and not r.activity))
 		K.panel(h,Rect2(419,665,762,151),K.TEAL)
-		s.center(h,F.Hex.text(id,r.get("terms",{}),F.CURSES),Vector2(800,702),718,22,LILAC)
+		s.center(h,F.curse_text(r,id),Vector2(800,702),718,22,LILAC)
 		var cost="上限 %d → %d · 失去断桥契印"%[r.cap,r.cap+4] if id=="scar" else "净化后保留奖励"
 		if not F.Hex.unlocked(r,id):cost="完成下一场正赛后可解除"
 		elif not allowed:cost="本营地已完成活动"

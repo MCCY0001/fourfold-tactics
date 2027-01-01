@@ -18,6 +18,7 @@ const PHRASES = (
 	+ "龙崽|龙巢|灯使|最高|费用|卡牌|没有|发起|减少|已有|原地|受损|阵亡|守卫|受伤|移入|同列"
 )
 var token = RegEx.new()
+var effect_terms = RegEx.new()
 var body = FontVariation.new()
 var emphasis = FontVariation.new()
 var cache = {}
@@ -27,6 +28,7 @@ var since = 0.
 
 func _init():
 	var terms = D.KEYWORDS.keys() + D.ACTIONS.keys() + D.TRIBES.keys()
+	effect_terms.compile("|".join(D.KEYWORDS.keys() + D.ACTIONS.keys() + ["折返"]))
 	token.compile("[+−-]?[0-9]+(?:[–~][0-9]+)?(?: ?[次点格张名个层轮份座])?|" + PHRASES + "|" + "|".join(terms) + "|(?s:.)")
 	body.base_font = FONT
 	body.variation_opentype = {2003265652: 450}
@@ -141,6 +143,13 @@ func side_caption(h,text,area: Rect2,face_width,size):
 	return draw(h,text,Rect2(area.get_center().x-width*.5,area.position.y,width,height),size,false,true)
 
 
+# Festival text stays plain in saves, logs and buttons. Only the rule renderer
+# adds emphasis, using the same vocabulary and definitions as card captions.
+func effect_text(text):
+	if "**" in text: return text
+	return effect_terms.sub(text, "**$0**", true)
+
+
 func draw(h, text, rect, size = 18, interactive = false, centered = false):
 	var hovered = ""
 	var anchor = Rect2()
@@ -186,7 +195,9 @@ func draw(h, text, rect, size = 18, interactive = false, centered = false):
 		var width = 374
 		var height = note_height(term,width,18)
 		var y = clampf(anchor.get_center().y-height*.5,16.,884.-height)
-		draw_note(h,hovered,term,Rect2(rect.position.x-42-width,y,width,height),18)
+		var x = rect.position.x-42-width
+		if x < 16: x = rect.end.x+42
+		draw_note(h,hovered,term,Rect2(x,y,width,height),18)
 	return pos.y - size
 
 

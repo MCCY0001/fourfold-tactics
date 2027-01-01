@@ -99,11 +99,18 @@ func run():
 	var descriptions=[]
 	for entry in belt.F.SIGNS.values():descriptions.append(entry[1])
 	for entry in belt.F.CURSES.values():descriptions.append(entry.get_slice(" · ",1))
+	for entry in belt.F.Hex.SPECIAL.values():descriptions.append(entry.get_slice(" · ",1))
+	require(h.rules.effect_text("血契与折返。")=="**血契**与**折返**。","card terms in treasure descriptions")
 	for description in descriptions:
-		var lines=belt.effect_lines(h,description)
-		require("".join(lines)==description and lines.size()>0,"full tooltip text: "+description)
-		for line in lines:
-			require(h.reading.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x<=312,"tooltip width: "+line)
+		var lines=h.rules.lines(h.rules.effect_text(description),312,20)
+		var full=""
+		for row in lines:
+			for span in row:
+				full+=span[0]
+				var font=h.rules.emphasis if span[1] else h.rules.body
+				if span[1]:require(not belt.F.DB.meaning(span[3]).is_empty(),"unknown keyword "+span[3])
+				require(span[2]+font.get_string_size(span[0],HORIZONTAL_ALIGNMENT_LEFT,-1,20).x<=312,"tooltip width: "+description)
+		require(full==description and lines.size()>0,"full tooltip text: "+description)
 	for j in 14:m.history.add(g,m.history.unit_label(g.heroes[0]),"移动",{"name":"1 格"})
 	await press("log_toggle")
 	await hold(20)
