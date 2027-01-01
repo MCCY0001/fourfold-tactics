@@ -56,12 +56,18 @@ func inspect_library(hud):
 	var visible_words = []
 	for row in hud.D.TERM_GROUPS.values():
 		visible_words.append_array(row)
-	expect(visible_words.size() == library.matches.size() and visible_words.size() == 77, "one primary group per word")
+	expect(visible_words.size() == library.matches.size() and visible_words.size() == 67, "one primary group per word")
+	expect(hud.D.TERM_GROUPS["方境大典"]==hud.D.FESTIVAL_TERMS.keys(), "festival group has just four glossary entries")
+	expect(library.EXAMPLES.size()==visible_words.size(), "one example per glossary entry")
+	for reference in hud.rules.HERO_SKILLS.keys() + hud.rules.TACTIC_CARDS.keys():
+		expect(reference not in visible_words and library.meaning(reference).is_empty(), "no dictionary entry for "+reference)
+		expect(not hud.rules.note_text(reference,reference).is_empty(), "tactic reference still has hover text: "+reference)
 	expect(library.word_groups["圣盾"] == "状态效果" and library.word_groups["残影"] == "特殊机制", "state and special mechanics")
 	var own_loss = hud.D.LIST.filter(func(k):return hud.D.describes(k,"遗志"))
 	expect(own_loss.size()==3 and 92 not in own_loss, "own destruction only")
 	expect("遗志" not in visible_words and "献祭" in visible_words and "调位" in visible_words, "aliases are not duplicate entries")
-	expect(library.related["行动时"] == [142,143], "no invented action bonuses")
+	expect(library.related["首次行动时"] == [142,143], "no invented action bonuses")
+	expect("行动时" not in visible_words and "首次行动时" in visible_words, "one visible first action term")
 	expect(88 in library.related["己方回合结束时"], "phantom expires at end")
 	expect(library.related["被消灭时"].has(91) and library.related["被消灭时"].has(92) and library.related["被消灭时"].size() >= 6, "destruction and soul collectors")
 	expect("幻魂" in visible_words and "野兽" in visible_words, "tactic units have definitions as well as unit links")
@@ -78,7 +84,7 @@ func inspect_library(hud):
 		var seen = library.visible_examples()
 		while library.select("next_examples"):
 			seen.append_array(library.visible_examples())
-		if library.word_groups[word] not in ["战斗用语","英雄与大典"]:
+		if library.word_groups[word] not in ["战斗用语","方境大典"]:
 			expect(not cards.is_empty(), "card term has examples: " + word)
 		expect(seen == cards, "all related cards reachable: " + word)
 		var sample = library.EXAMPLES[word]
@@ -94,7 +100,7 @@ func inspect_library(hud):
 	hud.buttons = {"tab_book_1": box}
 	tap(pos)
 	expect(hud.active_filter() == library.search, "touch opens dictionary")
-	var lookups = {"远袭":[133,134,135,136], "攻城4":[37], "攻击建筑时":[37,66,89,99], "追猎 2":[20,93], "背水":[30,132],
+	var lookups = {"首次行动时":[142,143], "行动时":[142,143], "远袭":[133,134,135,136], "攻城4":[37], "攻击建筑时":[37,66,89,99], "追猎 2":[20,93], "背水":[30,132],
 		"坚守 2":[78,106], "接应":[157,160], "余能 2":[165,166,167], "折返":[71,72,76,153]}
 	for label in lookups:
 		library.search.text=label

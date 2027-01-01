@@ -137,7 +137,7 @@ func check_search():
 	check(bar.cards(0).size() >= D.ARMY.size() and bar.cards(4).size() == 79, "all soldiers searchable")
 	bar.search("背水冲锋")
 	check(bar.cards(0) == [70], "full title remains searchable")
-	var expected = {"攻城 4":[37], "攻城4":[37], "坚守 1":[42], "背水3":[30], "背水 4":[132],
+	var expected = {"首次行动时":[142,143], "行动时":[142,143], "攻城 4":[37], "攻城4":[37], "坚守 1":[42], "背水3":[30], "背水 4":[132],
 		"余能2":[165,166,167], "追猎 2":[20,93], "远征":[133,134,135,136], "折返":[71,72,76,153],
 		"修复":[34,47,48,50,105,109,110,130], "攻击建筑时":[37,66,89,99]}
 	for query in expected:
@@ -276,6 +276,12 @@ func _init():
 	check(D.CARD_KEYWORDS[48] == ["护甲"] and D.CARD_KEYWORDS[51] == ["超载", "护甲"], "armor notes")
 	check(D.TERM_GROUPS["基础能力"].size() == 16 and D.TERM_GROUPS["特殊机制"].size() == 10, "categories")
 	check(D.TIMINGS.size() == 11 and D.TERM_GROUPS["状态效果"].size() == 8, "timing and status")
+	check(D.meaning("行动时")==D.meaning("首次行动时") and "行动时" not in D.TIMINGS, "first action alias only")
+	for k in [142,143]:
+		check("**首次行动时**" in D.full_rule(k) and "**行动时**" not in D.full_rule(k), ["first action timing", k])
+	check("0 或以下" in D.meaning("被消灭时"), "lethal damage includes overkill")
+	check("不相加" in D.meaning("汲取"), "drain limits do not add up")
+	check("下次行动不能攻击" in D.meaning("超载"), "overload cost stays visible")
 	for word in ["结阵", "夹击", "汲取"]:
 		check(word in D.TERM_GROUPS["基础能力"], word)
 	for k in [85, 86, 87, 88]:

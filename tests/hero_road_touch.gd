@@ -142,7 +142,9 @@ func atlas_coverage():
 			var text=Path.T.highlighted(row)
 			for term in row[2]:
 				var entry=Path.D.ALIASES.get(term,term)
-				check("**"+term+"**" in text and entry in h.library.word_groups and not Path.D.meaning(term).is_empty(),["atlas glossary",hero,i,term])
+				var reference = term in h.rules.HERO_SKILLS or term in h.rules.TACTIC_CARDS
+				check((entry in h.library.word_groups) == (not reference),["only keywords in dictionary",hero,i,term])
+				check("**"+term+"**" in text and not h.rules.note_text(term,term).is_empty(),["atlas hover",hero,i,term])
 			check("**" in text and text.replace("**","")==row[3] and h.rules.lines(text,580,26).size()<=3,["keyword rule fits",hero,i])
 			check(not row[1].is_empty() and row[1].length()<=46,["short lore",hero,i])
 			for part in h.card_lines(row[1],574,22):

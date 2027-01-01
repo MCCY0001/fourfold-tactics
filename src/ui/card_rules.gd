@@ -1,6 +1,8 @@
 extends RefCounted
-## Card rules use **...** for emphasis. Only dictionary entries get a side note.
+## Card rules use **...** for emphasis. Tactic references have hover notes only.
 const D = preload("res://data/cards.gd")
+const HERO_SKILLS = {"王旗赐福":0,"铸造壁垒":1,"穿林箭":2,"狂怒战吼":4,"踏影":5,"寒潮吐息":6,"暗影封印":7}
+const TACTIC_CARDS = {"冰川守卫":78,"碎镜飞刃":154,"鸣雷翼龙":167}
 const FONT = preload("res://assets/font.ttf")
 const DELAY = .30
 const GAP = 14
@@ -165,6 +167,10 @@ static func glossary_term(label):
 
 # The dictionary shows X. A card with a single printed value can show it directly.
 static func note_text(term, label):
+	if term in HERO_SKILLS:
+		var hero = D.H.ALL[HERO_SKILLS[term]]
+		return hero.name+" · "+hero.desc
+	if term in TACTIC_CARDS: return D.full_rule(TACTIC_CARDS[term]).replace("**","")
 	return D.meaning(term, label)
 
 
@@ -208,12 +214,13 @@ func draw(h, text, rect, size = 18, interactive = false, centered = false, tone 
 				continue
 			var label = span[3]
 			var word = glossary_term(label)
-			if D.meaning(word).is_empty():
+			var in_dictionary = not D.meaning(word).is_empty()
+			if not in_dictionary and word not in HERO_SKILLS and word not in TACTIC_CARDS:
 				continue
 			var width = font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x
 			var hit = Rect2(at.x,at.y-size,width,size+4)
 			var id = "lookup_" + (label if word in D.NUMBERED else D.ALIASES.get(word,word))
-			if h.m.book:
+			if h.m.book and in_dictionary:
 				if id in h.buttons:
 					id += "#" + str(h.buttons.size())
 				h.buttons[id] = hit
