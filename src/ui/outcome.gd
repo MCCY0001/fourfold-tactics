@@ -145,7 +145,7 @@ static func draw(h):
 	var progress = m.journey.result_progress(m)
 	if m.guide.active(m) and not m.guide.totals.is_empty():
 		var actions = m.guide.totals
-		progress = "出牌 %d 张    ·    移动 %d 次    ·    普攻 %d 次" % [actions.card,actions.walk,actions.hit]
+		progress = "出牌 %d 张    ·    移动 %d 次    ·    攻击 %d 次" % [actions.card,actions.walk,actions.hit]
 	var summary = "第 %d 轮    ·    "%g.round_number()+detail
 	h.ThemeKit.label(h,summary,221,y,1158,26,Color(h.CREAM,done),true,true)
 	var label = "再来一局"

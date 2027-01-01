@@ -166,7 +166,7 @@ func atlas_coverage():
 			touch.pressed=true
 			root.push_input(touch,true)
 			await frame("attack_tooltip")
-			check(h.rules.shown=="普通攻击",["hover the actual highlighted attack",h.mouse,h.rules.shown])
+			check(h.rules.shown=="攻击",["hover the actual highlighted attack",h.mouse,h.rules.shown])
 			touch.pressed=false
 			root.push_input(touch,true)
 			h.rules=rules

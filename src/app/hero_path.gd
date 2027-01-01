@@ -460,6 +460,8 @@ static func commit_result(book,match_info,tracker,won,champion):
 		var saved=h.found[i]
 		saved.count+=t.count
 		for way in t.ways:
+			# Renaming an old unarmed attack must not award a new tactic variant.
+			if way=="英雄攻击" and "英雄普攻" in saved.ways: continue
 			if way not in saved.ways:
 				if tracker.forge and saved.ways:
 					note.push_front("变招 · "+way+"   "+label)

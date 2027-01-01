@@ -419,7 +419,7 @@ func notices():
 	check(tr.notice_id()==-1,"previous save stays quiet")
 	tr.record({"hero_heal":true},"恢复")
 	tr.skip_notices()
-	tr.record({"paid_before":true,"hero_strike":true},"英雄普攻")
+	tr.record({"paid_before":true,"hero_strike":true},"英雄攻击")
 	check(tr.notice_id()==4 and tr.learned==[3,4],"resume skips only history")
 
 func _init():

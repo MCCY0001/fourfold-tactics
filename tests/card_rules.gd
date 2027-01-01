@@ -21,7 +21,7 @@ func check_text(k):
 	var parts = text.split("**")
 	check(parts.size() % 2 == 1 and not text.is_empty(), k)
 	for i in range(1, parts.size(), 2):
-		check(parts[i].get_slice(" ", 0) in D.KEYWORDS or parts[i] in D.TIMINGS or parts[i] in D.ACTIONS, parts[i])
+		check(parts[i].get_slice(" ", 0) in D.KEYWORDS or parts[i] in D.TIMINGS or parts[i] in D.ACTIONS or parts[i] in D.BATTLE_TERMS, parts[i])
 	var labels = []
 	for row in rules.lines(D.full_rule(k),301,20):
 		for span in row:
@@ -137,6 +137,14 @@ func check_search():
 	check(bar.cards(0).size() >= D.ARMY.size() and bar.cards(4).size() == 79, "all soldiers searchable")
 	bar.search("背水冲锋")
 	check(bar.cards(0) == [70], "full title remains searchable")
+	var expected = {"攻城 4":[37], "攻城4":[37], "坚守 1":[42], "背水3":[30], "背水 4":[132],
+		"余能2":[165,166,167], "追猎 2":[20,93], "远征":[133,134,135,136], "折返":[71,72,76,153],
+		"修复":[34,47,48,50,105,109,110,130], "攻击建筑时":[37,66,89,99]}
+	for query in expected:
+		bar.search(query)
+		var filtered = bar.cards(0).duplicate()
+		filtered.sort()
+		check(filtered == expected[query], ["effect search",query,filtered])
 	bar.search("连攻 攻击后")
 	check(bar.cards(0) == [38], "plain multi-word rule search")
 	bar.reset()
@@ -173,8 +181,8 @@ func check_catalogue():
 		var row=lines.get(c.n,[])
 		check(not row.is_empty() and row[1]==D.type_line(k) and row[2]==str(c.c) and row[3]==D.RANKS[c.rank] and row[5]==D.full_rule(k)+" |",["card reference",k])
 		var rule = D.full_rule(k)
-		check(rule==D.action_text(c.desc) and "回合" not in rule.replace("己方回合开始时",""),["single display timing",k])
-		check(rule.count("己方回合开始时")==c.desc.count("己方回合开始时"),["start of turn",k])
+		check(rule==D.action_text(c.desc) and "回合" not in rule,["single display timing",k])
+		check(rule.count("**己方行动开始时**")==c.desc.count("**己方回合开始时**"),["start of turn",k])
 		check(D.card_caption(k)==("" if k==0 else rule),["only generic durability hidden",k])
 	check("耐久" in D.rule_text(0) and D.meaning("己方行动开始时")==D.meaning("己方回合开始时"),"reference and old search term")
 	var text=JSON.stringify([D.CARDS,D.PURPOSE,D.DECKS,D.TERM_GROUPS,D.KEYWORDS,D.TIMINGS])
@@ -220,7 +228,19 @@ func _init():
 	for row in rules.lines("本次行动已攻击 2 次，伤害 +2。",170,18):
 		check(not row[0][0].begins_with("次"), "amount and unit stay together")
 	check_catalogue()
-	check(D.KEYWORDS.size() == 24, "24 automatic terms")
+	check(D.KEYWORDS.size() == 32, "32 automatic terms")
+	var abilities = {
+		"远袭":{133:0,134:0,135:0,136:0}, "攻城":{37:4,66:1,89:1,99:1}, "追猎":{20:2,93:2},
+		"背水":{30:3,132:4}, "坚守":{42:1,78:2,106:2}, "接应":{157:0,160:0},
+		"回影":{71:0,72:0,76:0,153:0}, "余能":{165:2,166:2,167:2}
+	}
+	for word in abilities:
+		for k in D.LIST:
+			check(D.describes(k,word)==abilities[word].has(k), [word,k])
+			if abilities[word].has(k):
+				var n = abilities[word][k]
+				check(D.note_label(k,word)==word+(" "+str(n) if n else ""), [word,k,n])
+	check("双倍" in D.full_rule(3) and "双倍" in D.full_rule(32) and "一半" in D.full_rule(36), "multipliers and percentages remain distinct")
 	for k in D.LIST:
 		check(D.describes(k,"遗志") == (k in [91,125,149]), ["self loss only",k])
 	check(D.describes(125,"亡语") and D.describes(125,"被消灭时") and D.describes(96,"调位"), "keyword lookup")
@@ -248,9 +268,11 @@ func _init():
 	check(D.unit_type(4) == "人类" and D.unit_type(4, true) == "幽魂", "phantom identity")
 	check(D.unit_type(12) == "" and D.BUILDINGS.all(func(k): return D.unit_type(k) == ""), "exclude heroes and buildings")
 	check(D.note_label(48, "护甲") == "护甲 2" and D.note_label(86, "怨咒") == "怨咒 2", "concrete amounts")
+	check("多打 4 点" in rules.note_text("攻城","攻城 4") and "多打 X 点" in D.meaning("攻城"),"concrete notes, generic dictionary")
+	check("不超过 3 点" in rules.note_text("背水","背水 3"),"threshold is not a damage bonus")
 	check(D.note_label(64, "汲取") == "汲取", "one shared explanation for two values")
 	check(D.CARD_KEYWORDS[48] == ["护甲"] and D.CARD_KEYWORDS[51] == ["超载", "护甲"], "armor notes")
-	check(D.TERM_GROUPS["基础能力"].size() == 13 and D.TERM_GROUPS["特殊机制"].size() == 5, "categories")
+	check(D.TERM_GROUPS["基础能力"].size() == 16 and D.TERM_GROUPS["特殊机制"].size() == 10, "categories")
 	check(D.TIMINGS.size() == 11 and D.TERM_GROUPS["状态效果"].size() == 8, "timing and status")
 	for word in ["结阵", "夹击", "汲取"]:
 		check(word in D.TERM_GROUPS["基础能力"], word)
@@ -264,11 +286,12 @@ func _init():
 	for k in D.LIST + [D.CRYSTAL]:
 		check_text(k)
 	check(D.CARD_KEYWORDS[46] == ["圣盾", "结阵"], "timing has no note")
-	check(D.CARD_KEYWORDS[71] == ["残影"] and D.CARD_KEYWORDS[72] == ["残影"], "one shadow")
+	check(D.CARD_KEYWORDS[71] == ["残影","回影"] and D.CARD_KEYWORDS[72] == ["残影","回影"], "shadow and return")
 	check(D.CARD_KEYWORDS[75] == ["残影", "夹击"] and 75 not in D.RETURN_CARDS, "no implied return")
 	check(not D.CARD_KEYWORDS.has(22) and D.CARD_KEYWORDS[82] == ["飞行", "霜地"], "context")
 	for k in D.LIST:
-		check(D.CARD_KEYWORDS.get(k, []).size() <= 2, ["too many notes", k])
+		check(D.CARD_KEYWORDS.get(k, []).size() <= 3, ["too many notes", k])
+		check(rules.note_stack(k,224,16).height <= 502, ["notes fit the deck editor",k])
 		if k in Battle.FLY:
 			check("飞行" in D.CARD_KEYWORDS[k], ["diagonal flight", k])
 	check(D.CARD_KEYWORDS[38] == ["连攻"] and "冲锋" not in D.CARD_KEYWORDS[70], "timing and title")

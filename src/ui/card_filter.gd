@@ -54,7 +54,17 @@ func setup(font, dictionary = false):
 
 
 func search(query):
-	terms = query.replace("　", " ").strip_edges().split(" ", false)
+	var words = query.replace("　", " ").strip_edges().split(" ", false)
+	terms = PackedStringArray()
+	for word in words:
+		if word.is_valid_int() and not terms.is_empty() and terms[-1] in D.NUMBERED:
+			terms[-1] += " " + word
+			continue
+		for key in D.NUMBERED:
+			if word.begins_with(key) and word.trim_prefix(key).is_valid_int():
+				word = key + " " + word.trim_prefix(key)
+				break
+		terms.append(word)
 	changed.emit()
 
 
@@ -80,7 +90,10 @@ func matches(k, hero):
 	):
 		return false
 	for term in terms:
-		if term in lookup_words:
+		if " " in term:
+			if ("**"+term+"**") not in d.desc:
+				return false
+		elif term in lookup_words:
 			if not D.describes(k, term):
 				return false
 		elif not search_index[k].contains(term):

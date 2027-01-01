@@ -11,7 +11,7 @@ const BALANCE_WIDTH = .93
 const PHRASES = (
 	"行动点|行动阶段|行动|攻击次数|已侦察|未侦察|本次|下次|首次|每次|本轮|每轮|本阶段|回合|开始|结束|"
 	+ "己方|敌方|友方|英雄|友军|敌人|目标|单位|士兵|建筑|武器|陷阱|法术|机械|野兽|幻魂|生命|能量|护甲|"
-	+ "伤害|攻击|普攻|射程|耐久|技能|造成|受到|获得|恢复|回复|失去|消耗|支付|额外|选择|一个|一名|一击|"
+	+ "伤害|攻击|射程|耐久|技能|造成|受到|获得|恢复|回复|失去|消耗|支付|额外|选择|一个|一名|一击|"
 	+ "相邻|四邻|周围|身后|空格|原格|地面|移动|移至|移到|返回|召唤|部署|装备|消灭|击败|摧毁|触发|"
 	+ "可以|不能|至多|至少|直到|所有|随机|改为|免费|角色|剩余|变为|其他|紧邻|施加|射击|持有|首个|"
 	+ "布设|留下|自身|转给|推入|消散|结算|抵消|一次|一半|超过|最近|可见|满血|回血|障碍|"
@@ -163,12 +163,19 @@ static func glossary_term(label):
 	return "附魔" if label.begins_with("附魔-") else label.get_slice(" ",0)
 
 
+# The dictionary shows X. A card with a single printed value can show it directly.
+static func note_text(term, label):
+	var text = D.meaning(term)
+	var amount = label.get_slice(" ", 1)
+	return text.replace("X", amount) if term in D.NUMBERED and amount.is_valid_int() else text
+
+
 # Draw after all offer panels so later columns cannot cover a definition.
 func effect_note(h,tip):
 	if not tip:return
 	var label=tip.label
 	var term=glossary_term(label)
-	var height=note_height(term,374,18)
+	var height=note_height(label,374,18)
 	var x=clampf(tip.hit.get_center().x-187,16,1210)
 	var y=tip.hit.position.y-height-GAP
 	if y<16:y=tip.hit.end.y+GAP
@@ -223,7 +230,7 @@ func draw(h, text, rect, size = 18, interactive = false, centered = false, tone 
 	elif hovered != "":
 		var term = glossary_term(hovered)
 		var width = 374
-		var height = note_height(term,width,18)
+		var height = note_height(hovered,width,18)
 		var y = clampf(anchor.get_center().y-height*.5,16.,884.-height)
 		var x = rect.position.x-42-width
 		if x < 16: x = rect.end.x+42
@@ -234,7 +241,8 @@ func draw(h, text, rect, size = 18, interactive = false, centered = false, tone 
 func definitions(h, k, rect, size = 20):
 	var blocks = []
 	for word in D.CARD_KEYWORDS.get(k,[]):
-		blocks.append("**%s**　%s" % [D.note_label(k, word),D.meaning(word)])
+		var label = D.note_label(k, word)
+		blocks.append("**%s**　%s" % [label,note_text(word,label)])
 	var y = rect.position.y
 	if blocks.is_empty():
 		return y
@@ -268,15 +276,15 @@ func notes(h, k, anchor: Rect2, prefer_left = false, limit = 1600., area = Vecto
 	draw_notes(h,k,stack,Vector2(x,y))
 
 
-func note_height(term,width,size):
-	return 49 + lines(D.meaning(term), width - 32, size).size() * (size + 5)
+func note_height(label,width,size):
+	return 49 + lines(note_text(glossary_term(label),label), width - 32, size).size() * (size + 5)
 
 
 func note_stack(k,width,size):
 	var heights = []
 	var total = 0.
 	for term in D.CARD_KEYWORDS.get(k,[]):
-		var height = note_height(term,width,size)
+		var height = note_height(D.note_label(k,term),width,size)
 		heights.append(height)
 		total += height + 7
 	return {"height":total,"heights":heights,"size_px":size,"width":width}
@@ -303,4 +311,4 @@ func draw_note(h,label,term,rect,size):
 	h.ThemeKit.panel(h,rect,h.ThemeKit.LINE)
 	h.jewel(Vector2(x + 20, y + 22), 5, h.GOLD)
 	h.draw_string(emphasis, Vector2(x + 34, y + 29), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, h.GOLD)
-	draw(h, D.meaning(term), Rect2(x + 16, y + 37, rect.size.x - 32, rect.size.y - 45), size)
+	draw(h, note_text(term,label), Rect2(x + 16, y + 37, rect.size.x - 32, rect.size.y - 45), size)

@@ -230,7 +230,7 @@ func introduce_free_action(m,g,state):
 			continue
 		var u = g.units[z]
 		if "rewind" not in progress and "return" not in progress and g.can_return(u):
-			return introduce(m,"rewind","可以返回残影","返回残影",z)
+			return introduce(m,"rewind","可以回影","回影",z)
 		if "realm_travel" not in progress and "travel" not in progress and g.realm.destination(g,u) >= 0:
 			var action = "月镜传送" if g.terrain == g.Realm.MIRROR else "矿轨滑行"
 			return introduce(m,"realm_travel","还能免费移动",action,z)
@@ -542,10 +542,10 @@ func unit_choice(m,g,state):
 				return warning
 			return ["还能免费移动","点能量槽上方的「"+action+"」，沿虚线到达另一端。",m.hud.buttons.get("realm_travel")]
 		if g.can_return(u):
-			var warning = landing_warning(m,g,u,u.shadow,"返回残影")
+			var warning = landing_warning(m,g,u,u.shadow,"回影")
 			if not warning.is_empty():
 				return warning
-			return ["可以返回残影","点能量槽上方的「返回残影」。回到原格不花行动点。",m.hud.buttons.get("rewind")]
+			return ["可以回影","点能量槽上方的「回影」。消耗残影，回到原格。",m.hud.buttons.get("rewind")]
 	if not m.focus_path.is_empty() and "hit" not in progress and u.used == 0:
 		return ["向对方靠近","点蓝格靠近敌人。出现红框后，点敌人攻击。",null]
 	if u.used>0 and not m.focus_path.is_empty() and m.marks.is_empty():

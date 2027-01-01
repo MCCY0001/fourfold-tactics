@@ -1222,7 +1222,7 @@ func resolve_action(t, a, z, plus, choice, staged):
 		if w.hp>0 and Festival.fire(self,side,"mirror"):
 			w.armor += 2
 			heroes[side].ap += 1
-		last = "返回残影"
+		last = "回影"
 		return true
 	if t == "end":
 		if not side and festival.has("v") and choice is Array and not V.Answers.pay_end(self,choice):return false

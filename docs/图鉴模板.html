@@ -155,18 +155,32 @@ function detail(key,open=false,inspect=false){
   noteTimer=setTimeout(()=>{
    const notes=document.createElement('div')
    notes.className='notes'
-   notes.innerHTML=d.terms.map(term=>'<p><strong>'+d.labels[term]+'</strong>'+keywords[term]+'</p>').join('')
+   notes.innerHTML=d.terms.map(term=>'<p><strong>'+d.labels[term]+'</strong>'+keywords[term].replace('X',d.labels[term].split(' ')[1]||'X')+'</p>').join('')
    pane.querySelector('.effect').after(notes)
   },300)
  }
  $('#close').onclick=()=>{hideNotes();pane.classList.remove('open')}
  document.querySelectorAll('.item').forEach(el=>el.classList.toggle('active',+el.dataset.id===key))
 }
+// Derive numbered labels from marked rule text, including cards with two values.
+const numbered=new Set(groups.flat().flatMap(k=>cards[k].segments.filter((s,i)=>i%2&&/ \d+$/.test(s)).map(s=>s.split(' ')[0])))
+function searchTerms(query){
+ const terms=[]
+ for(const part of query.split(/\s+/)){
+  if(/^\d+$/.test(part)&&numbered.has(terms.at(-1))){
+   terms[terms.length-1]+=' '+part
+   continue
+  }
+  const pair=part.match(/^(\D+)(\d+)$/)
+  terms.push(pair&&numbered.has(pair[1])?pair[1]+' '+pair[2]:part)
+ }
+ return terms
+}
 function render(){
- let j=+deck.value,r=+race.value,l=+group.value,q=search.value.trim(),list=j<0?null:counts(j,r)
+ let j=+deck.value,r=+race.value,l=+group.value,q=searchTerms(search.value.trim()),list=j<0?null:counts(j,r)
  document.querySelectorAll('#mana button').forEach((b,i)=>b.setAttribute('aria-pressed',prices.has(i+1)))
  const ids=(cat?groups[cat]:groups.slice(1).flat()).filter(k=>{
- const d=cards[k];return (!tribe.value||d.unit_type===tribe.value)&&(!prices.size||prices.has(d.c))&&(!list?(r===-2||d.race===r):list[k])&&(l<0||d.rank===l)&&q.split(/\s+/).every(term=>searchWords.has(term)?d.search_terms.includes(term):[d.n,d.desc,d.segments.join(""),d.trait,d.race<0?'通用':heroes[d.race].race,cats[groups.findIndex(a=>a.includes(k))],grades[d.rank],[15,16].includes(k)?'炸弹':''].join(' ').includes(term))
+ const d=cards[k];return (!tribe.value||d.unit_type===tribe.value)&&(!prices.size||prices.has(d.c))&&(!list?(r===-2||d.race===r):list[k])&&(l<0||d.rank===l)&&q.every(term=>term.includes(' ')?d.segments.some((s,i)=>i%2&&s===term):searchWords.has(term)?d.search_terms.includes(term):[d.n,d.desc,d.segments.join(""),d.trait,d.race<0?'通用':heroes[d.race].race,cats[groups.findIndex(a=>a.includes(k))],grades[d.rank],[15,16].includes(k)?'炸弹':''].join(' ').includes(term))
  })
  $('section').replaceChildren()
  if(!ids.length)section.textContent='没有匹配的卡牌，请撤销条件或重置。'

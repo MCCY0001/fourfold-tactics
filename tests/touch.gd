@@ -56,7 +56,7 @@ func inspect_library(hud):
 	var visible_words = []
 	for row in hud.D.TERM_GROUPS.values():
 		visible_words.append_array(row)
-	expect(visible_words.size() == library.matches.size() and visible_words.size() == 70, "one primary group per word")
+	expect(visible_words.size() == library.matches.size() and visible_words.size() == 77, "one primary group per word")
 	expect(library.word_groups["圣盾"] == "状态效果" and library.word_groups["残影"] == "特殊机制", "state and special mechanics")
 	var own_loss = hud.D.LIST.filter(func(k):return hud.D.describes(k,"遗志"))
 	expect(own_loss.size()==3 and 92 not in own_loss, "own destruction only")
@@ -68,6 +68,12 @@ func inspect_library(hud):
 	for word in library.matches:
 		var cards = library.related[word]
 		expect(word in visible_words and library.meaning(word) != "", "dictionary entry: " + word)
+		for k in cards:
+			var label = hud.D.note_label(k,word)
+			var amount = label.get_slice(" ",1)
+			var expected = library.meaning(word)
+			if amount.is_valid_int(): expected = expected.replace("X",amount)
+			expect(hud.rules.note_text(word,label)==expected, "tooltip matches dictionary: "+label)
 		library.select("word_" + word)
 		var seen = library.visible_examples()
 		while library.select("next_examples"):
@@ -88,10 +94,22 @@ func inspect_library(hud):
 	hud.buttons = {"tab_book_1": box}
 	tap(pos)
 	expect(hud.active_filter() == library.search, "touch opens dictionary")
-	for label in ["普攻","普通攻击"]:
+	var lookups = {"远袭":[133,134,135,136], "攻城4":[37], "攻击建筑时":[37,66,89,99], "追猎 2":[20,93], "背水":[30,132],
+		"坚守 2":[78,106], "接应":[157,160], "余能 2":[165,166,167], "折返":[71,72,76,153]}
+	for label in lookups:
 		library.search.text=label
 		library.search.text_changed.emit(label)
-		expect(library.term=="普通攻击" and library.meaning(label)==library.meaning(library.term),"search attack by either name")
+		var cards=library.examples().duplicate()
+		cards.sort()
+		expect(cards==lookups[label], "exact examples for "+label)
+	for pair in [["幻魂","余魂"],["回影","残影"]]:
+		library.search.text=pair[0]
+		library.search.text_changed.emit(pair[0])
+		expect(library.select("lookup_"+pair[1]) and library.term==pair[1], "related glossary entry")
+		expect(not library.back() and library.term==pair[0] and library.search.text==pair[0], "restore paired entry")
+	library.search.text = "攻击"
+	library.search.text_changed.emit(library.search.text)
+	expect(library.term=="攻击" and library.meaning("攻击")==hud.D.meaning("攻击"),"one attack term")
 	library.search.text = "回影"
 	library.search.text_changed.emit(library.search.text)
 	expect(library.term == "回影" and library.examples().size() == 4 and 153 in library.examples() and 75 not in library.examples(), "return action and its cards")

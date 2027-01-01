@@ -675,7 +675,7 @@ func bargain(h,r):
 func terms(r,i):
 	var region=r.route[r.choice].realm
 	var cost=["scar","weight","night",F.REGION_PRICE[region],r.penalty][i]
-	var reward=["打牌只差 1 点能量时自动补足，每回合一次" if r.get("rules",1)>=2 else "每次行动多 1 能量","获得 4 战勋","获得"+F.edition(F.guest(r)),"获得借势 · "+DB.CARDS[F.REGION_CARD[region]].n,"获得"+F.RELICS[r.trophy][0]][i]
+	var reward=["打牌只差 1 点能量时自动补足，每个行动阶段一次" if r.get("rules",1)>=2 else "每次行动多 1 能量","获得 4 战勋","获得"+F.edition(F.guest(r)),"获得借势 · "+DB.CARDS[F.REGION_CARD[region]].n,"获得"+F.RELICS[r.trophy][0]][i]
 	return {"reward":reward,"cost":cost}
 
 func effects(h,r):

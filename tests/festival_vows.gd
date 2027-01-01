@@ -127,7 +127,7 @@ func rescue():
 	p.pile=[4]
 	g.side=1
 	g.heroes[0].hp=12
-	g.V.harm(g,g.heroes[0],1,"普攻")
+	g.V.harm(g,g.heroes[0],1,"攻击")
 	g.side=0
 	g.V.rescue(g)
 	check(g.festival.v.responses.size()==1 and g.V.Answers.resolve(g,0,0),"rescue choice")

@@ -130,7 +130,9 @@ func draw_stats(h):
 			var y = 377+i*46
 			text_at(h,key,x,y,295,21)
 			for side in 2:
-				text_at(h,d.stats[side].get(key,0),x+310+side*144,y,138,23,Kit.CREAM,true)
+				var value = d.stats[side].get(key,0)
+				if key == "攻击": value += d.stats[side].get(Report.LEGACY_ATTACK,0)
+				text_at(h,value,x+310+side*144,y,138,23,Kit.CREAM,true)
 	text_at(h,"入场生命 %d   ·   护甲 %d   ·   %s   ·   %s"%[doc.config.hp,doc.config.armor,h.m.Game.THEMES[row.realm],"我方先手" if doc.config.first==0 else "我方后手"],836,736,612,19,Kit.SUB)
 	text_at(h,d.get("reason",""),145,736,630,20,Kit.GOLD)
 
@@ -157,7 +159,7 @@ func draw_events(h):
 		var e = events[events.size()-1-page*6-j]
 		var y = 321+j*67
 		text_at(h,"第 %d 轮"%e.round,158,y,194,21,Kit.TEAL)
-		text_at(h,e.text,356,y,805,22,Kit.GOLD if e.text.begins_with("战术") else Kit.CREAM)
+		text_at(h,e.text.replace(Report.LEGACY_ATTACK,"攻击"),356,y,805,22,Kit.GOLD if e.text.begins_with("战术") else Kit.CREAM)
 	text_at(h,"最新事件在前",157,728,1022,20,Kit.SUB)
 	pager(h,page,ceili(events.size()/6.))
 

@@ -435,12 +435,12 @@ static func enter(g,u,card,shield):
 	if v.erase("advance"):g.offer_walk(u,"无旗之军")
 	if u.z==at(g,"pyre") and D.unit_type(u.k)=="恶魔":
 		v.field.erase("pyre")
-		offer(g,"pyre","strike",u,enemies(g,u),"立即普攻")
+		offer(g,"pyre","strike",u,enemies(g,u),"立即攻击")
 	if g.dist(u.z,g.heroes[0].z)==1 and fire(g,"torch"):
 		offer(g,"torch","move",u,spaces(g,u.z),"移步并接力")
 	if g.players[0].energy==0 and fire(g,"sprint"):
 		offer(g,"sprint","move",u,spaces(g,u.z),"免费移步")
-		offer(g,"sprint","strike",u,enemies(g,u),"免费普攻")
+		offer(g,"sprint","strike",u,enemies(g,u),"免费攻击")
 	if g.weapon(u).r>1 and fire(g,"fern",true,"plant"):
 		offer(g,"fern","grass",u,spaces(g,u.z).filter(func(z):return z not in g.grass),"种下草丛")
 

@@ -107,7 +107,7 @@ func resolved(g):
 	var victims = {}
 	var reserve = {}
 	if ours and p.t=="hit" and u:
-		method = D.CARDS[u.k].n if u.k!=12 else ("英雄普攻" if p.units[u.id].w<0 else D.CARDS[p.units[u.id].w].n)
+		method = D.CARDS[u.k].n if u.k!=12 else ("英雄攻击" if p.units[u.id].w<0 else D.CARDS[p.units[u.id].w].n)
 	if ours:
 		if p.paid: f.paid_before=true
 		if hero.id in step and step[hero.id]=="walk": f.hero_walked=true

@@ -195,14 +195,14 @@ func tooltip(h,g,id):
 		elif cost in f.get("v",{}).get("hex",{}).get("trigger",{}):hint="本战已触发代价"
 	if active:extra="持有 %d 瓶"%f.potions
 	if id=="blood" and f.has("v") and f.v.paid>0:
-		extra="下次普攻　汲取 %d"%f.v.paid
+		extra="下次攻击　汲取 %d"%f.v.paid
 	if id=="drain" and f.has("v") and f.v.discount>0:
 		extra="下次血契最多少付 %d 点生命"%f.v.discount
 	if id in f.get("treasures",[]):
 		if id in F.Auto.EVERY:extra="进度  %d / %d"%[f.counters.get(id,0),F.Auto.EVERY[id]]
 		elif id=="wake":extra="已储存  %d / 2"%f.counters.get(id,0)
 		elif id in F.Auto.EACH_TURN:
-			if f.used_treasures.get(id,-1)==g.turn:extra="本回合已触发"
+			if f.used_treasures.get(id,-1)==g.turn:extra="本次行动已触发"
 		elif id in f.used_treasures:extra="本战已触发"
 	var details=effect_lines(h,extra)
 	var notes=effect_lines(h,hint)

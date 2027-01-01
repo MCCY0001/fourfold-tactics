@@ -1572,7 +1572,7 @@ func battle():
 		if m.enhanced:
 			actions.append(["enhance",m.enhancement(),ThemeKit.Role.PRIMARY])
 		if g.steps.is_empty() and m.focused in g.units and g.units[m.focused].s == 0 and g.can_return(actor):
-			actions.append(travel_action("rewind","返回残影",actor,actor.shadow))
+			actions.append(travel_action("rewind","回影",actor,actor.shadow))
 		if not g.steps.is_empty() and m.chosen < 0 and m.casting == "":
 			actions.append(["skip","跳过额外行动",ThemeKit.Role.NORMAL])
 			var sources = m.bonus_sources()

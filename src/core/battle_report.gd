@@ -2,7 +2,9 @@ extends RefCounted
 ## Installed on a real classic battle only. Never copied to AI/search boards.
 const DB = preload("res://data/cards.gd")
 const Mastery = preload("res://data/classic_mastery.gd")
-const METRICS = ["伤害","英雄受伤","有效治疗","抵挡","击败士兵","打牌","能量消耗","保留能量","技能","普攻","移动格数","血契","疲劳","抽牌","建筑","额外能量"]
+# Original report keys are read only when displaying an older archive.
+const LEGACY_ATTACK = "普攻"
+const METRICS = ["伤害","英雄受伤","有效治疗","抵挡","击败士兵","打牌","能量消耗","保留能量","技能","攻击","移动格数","血契","疲劳","抽牌","建筑","额外能量"]
 var stats = [{},{}]
 var cards = {}
 var feats = {}
@@ -99,10 +101,10 @@ func block(g, v, amount, k, cause="防护"):
 			note(g,"%s 抵挡 %d 点伤害"%[DB.CARDS[k].n,amount],v.id,-1,amount,k)
 
 func attack(g,u,v,armed,choice):
-	inc(u.s,"普攻")
+	inc(u.s,"攻击")
 	origin = u.w if u.k==12 else u.k
 	if u.s!=0: return
-	if u.k==12: note(g,"我方英雄普攻"+("  ·  "+DB.CARDS[u.w].n if u.w>=0 else ""),u.id,v.id)
+	if u.k==12: note(g,"我方英雄攻击"+("  ·  "+DB.CARDS[u.w].n if u.w>=0 else ""),u.id,v.id)
 	if u.k==140 and u.shield: award(g,1,0,u.id)
 	if u.k==49 and armed: award(g,4,0,u.id)
 	if u.k==111 and choice!=-1: award(g,5,0,u.id)
@@ -111,7 +113,7 @@ func attack(g,u,v,armed,choice):
 	if u.k==133 and v.k in DB.ARMY and g.far(u): award(g,14,0,u.id)
 	if u.id in shadows and shadows[u.id].turn==g.turn and shadows[u.id].z==u.shadow:
 		shadows[u.id].hit = true
-		note(g,"留影后已攻击  ·  可尝试回到残影")
+		note(g,"留影后已攻击  ·  可尝试回影")
 	if u.k==12 and u.w==38:
 		strikes[g.turn] = strikes.get(g.turn,0)+1
 		if strikes[g.turn]==2: award(g,17,0,u.id)

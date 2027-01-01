@@ -919,7 +919,7 @@ func free_actions():
 	settle()
 	var cue = advice()
 	check(hero.z == 38 and g.can_return(hero) and hero.ap == 0, "free action after blink at zero AP")
-	check(points_to(cue,m.board_c[38]) and "返回残影" in cue[1] and "铃" in cue[1], "identify the returning actor")
+	check(points_to(cue,m.board_c[38]) and "回影" in cue[1] and "铃" in cue[1], "identify the returning actor")
 	var box = Rect2(22,813,209,50)
 	m.hud.buttons.rewind = box
 	m.select_unit(38)
