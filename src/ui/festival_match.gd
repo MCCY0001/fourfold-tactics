@@ -118,13 +118,13 @@ func show(h,r,node,challenged):
 	rewards(h,r,R.S.upcoming(r),Vector2(1340,629 if challenged else 642))
 	if challenged:extra(h,Vector2(1340,711))
 
-func victory(h,r):
+func victory(h,r,offset=0):
 	var f=r.fights.back()
 	var title="试炼成功" if r.trial else "正赛第 %d 胜"%r.stage
-	K.label(h,title,1150,214,380,35,K.GOLD,true,true)
-	h.badge_sprite(10,Vector2(1272,272),1.15)
-	K.label(h,"%d → %d"%[f.start,f.hp],1301,281,137,26,K.CREAM,true,true)
-	heading(h,"胜利奖励",Vector2(1340,346))
-	rewards(h,r,R.S.bonus(r),Vector2(1340,424))
+	K.label(h,title,1150,214+offset,380,35,K.GOLD,true,true)
+	h.badge_sprite(10,Vector2(1272,272+offset),1.15)
+	K.label(h,"%d → %d"%[f.start,f.hp],1301,281+offset,137,26,K.CREAM,true,true)
+	heading(h,"胜利奖励",Vector2(1340,346+offset))
+	rewards(h,r,R.S.bonus(r),Vector2(1340,424+offset),offset==0)
 	if not r.trial and R.F.Hex.BAN.keys()[f.realm] in f.get("conditions",[]):
-		extra(h,Vector2(1340,511))
+		extra(h,Vector2(1340,511+offset))

@@ -422,7 +422,7 @@ func catalogue(h,b,who):
 	stage.hit(h,"inspect:"+current,Rect2(pos-Vector2.ONE*110,Vector2.ONE*220))
 
 func grant(h,r):
-	stage.backdrop(h,r.route[r.choice].realm)
+	stage.backdrop(h,r.visited.back() if r.branch=="" else r.route[r.choice].realm)
 	var kind=r.grant
 	K.panel(h,Rect2(416,165,768,591))
 	var title={"train":"附魔赠礼","heal":"疗养地","supply":"补给站","forge":"免费重铸","study":"传承修习","clean":"净化泉"}[kind]
@@ -856,7 +856,7 @@ func activate(h,cmd):
 			i=at
 			swap_at=-1
 		"trial":
-			ask(R.S.TRIAL[r.length][r.stage]+" · "+H.ALL[r.side_trip.rival].name,"英雄技能被封印。请在 6 次行动内击败敌方英雄。超时或撤退会带伤返回地图，阵亡则出局。","fight:2")
+			ask(R.S.TRIAL[r.length][r.stage],"英雄技能被封印。请在 6 次行动内击败敌方英雄。超时或撤退会带伤返回地图，阵亡则出局。","fight:2")
 			return
 		"leave":
 			ask("退出本届大典？","本届构筑将写入战纪，已获战术和正赛胜场保留。","quit")

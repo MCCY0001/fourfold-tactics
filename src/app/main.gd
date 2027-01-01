@@ -2873,7 +2873,14 @@ func play_events(t, attacker, rate, skip = 0, blocked_by = -1):
 				sound.fx("charge", -3.)
 				burst(point(e.z) + Vector3.UP * .86, "ffd65d", 13)
 			"swing":
-				var swing = prepare_strike(e, attacker, rate)
+				# A festival reaction can swing during a move, relic use or
+				# another unit's attack. Keep the original weapon snapshot.
+				var striker=attacker
+				if striker.get("id")!=e.id:
+					striker=hud.prior_units.get(e.id)
+					if not striker:striker=g.V.find(g,e.id)
+				if not striker or e.id not in bodies:continue
+				var swing = prepare_strike(e, striker, rate)
 				hit_at = swing.contact
 				if swing.card_id == 12 and swing.weapon_id in DB.WEAPONS:
 					# Snapshot the original item. Its last point can already be
@@ -2887,10 +2894,10 @@ func play_events(t, attacker, rate, skip = 0, blocked_by = -1):
 					queue_cue({"t": "release_audio", "k": swing.card_id, "ranged": swing.ranged, "z": e.a}, release_at)
 				queue_cue({"t": "impact", "z": e.z, "strike": swing.style, "blocked_by":blocked_by,
 					"weapon": swing.weapon_id if swing.card_id == 12 else swing.weapon, "actor": swing.k, "tint": swing.tint,
-					"weapon_id":attacker.w, "attacker_id":e.id, "origin":e.a, "drum":e.drum}, hit_at)
+					"weapon_id":striker.w, "attacker_id":e.id, "origin":e.a, "drum":e.drum}, hit_at)
 				if e.id in held:
-					hud.gear.swing(attacker,tick,hit_at)
-					if attacker.dur == 1 and g.heroes[attacker.s].w < 0:
+					hud.gear.swing(striker,tick,hit_at)
+					if striker.dur == 1 and g.heroes[striker.s].w < 0:
 						var snap = hit_at + .066 * rate
 						queue_cue({"t": "break", "z": e.a, "id": e.id, "swing": swing}, snap)
 						wait = maxf(wait, snap + WeaponBreak.DURATION * rate)

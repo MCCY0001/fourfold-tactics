@@ -39,6 +39,7 @@ static func upgrade(book):
 	if not r is Dictionary or r.is_empty() or not r.get("signs") is Array:return
 	if not r.get("cards") is Array or not r.get("stage") is int or not r.get("seed") is int or r.get("race") not in F.ROSTER:return
 	Camp.migrate(r)
+	S.Map.migrate(r,S.PLAN,S.NAMES)
 	if r.get("rules",1)==3 and not r.has("terms"):r.terms={}
 	if r.has("slots"):return
 	# Keep a previous battle's exact rules for one deterministic replay.
@@ -72,6 +73,7 @@ static func valid(book):
 	if r.stage<0 or r.stage>r.length or r.stage!=r.visited.size():return false
 	if r.get("host") not in range(8) or r.get("choice") not in [0,1] or r.hp<0 or r.hp>r.cap:return false
 	if r.phase!="report" and (r.stage>=r.length or r.hp<=0):return false
+	if not S.Map.valid(r,S.NAMES):return false
 	if r.initial.size()!=10 or not r.initial.all(func(k):return k in DB.LIST):return false
 	if r.get("rules",1)>=3:
 		if not r.get("terms") is Dictionary or not r.get("dark") is Dictionary or not r.get("locks") is Dictionary or not r.get("contracts") is Array:return false
@@ -120,6 +122,7 @@ static func open(book,race,lane,length,diff,year,number):
 		"offers":[F.HERO[race][0],"torch","watch"],"market":[],"trail":[],"trial":false,"tried":false,
 		"event":false,"choice":0,"follow":[],"branch":"","opened":false,"visited":[],"relics":[],"slots":[],"penalty":"burden","trophy":"scroll","host":G.THEME_ART.find((year-16+5)%8),"foreign":(race+1+number%7)%8,"result":"","unlocked":""}
 	Camp.defaults(r)
+	r.atlas=S.Map.generate(r,S.PLAN)
 	Contracts.fresh(r)
 	for k in r.initial: give(r,k)
 	book.run = r
@@ -196,15 +199,16 @@ static func start_fight(r,which):
 	if r.phase not in ["road","camp"] or r.grant!="" or (r.activity=="prepare" and r.prepared<0): return false
 	if trial:
 		if r.phase!="camp" or r.branch!="" or "trial" not in S.places(r) or r.tried:return false
+		S.Map.enter(r,"trial")
 		r.branch="trial"
 		r.tried=true
 		r.trail.append([r.stage,"trial",r.route[r.choice].realm])
 	else:
 		if which not in range(r.route.size()):return false
-		if r.branch!="" and r.choice!=which:return false
-		if r.phase=="camp" and r.branch=="":
-			r.branch="camp"
-			r.trail.append([r.stage,"camp",r.route[which].realm])
+		if r.phase=="camp" and r.branch=="":return false
+		if which not in S.Map.next(r.atlas):return false
+		if which!=r.choice and r.has("challenge"):r.challenge=false
+		r.atlas.path.append(which)
 		r.choice=which
 	if r.get("rules",1)>=3:r.dark={}
 	r.trial=trial
@@ -418,7 +422,7 @@ static func change(p,action,i=0,arg=0):
 		r.journal.clear()
 		r.follow.clear()
 		return true
-	if action=="challenge" and r.get("rules",1)>=3 and r.phase in ["road","camp"] and i==r.choice:
+	if action=="challenge" and r.get("rules",1)>=3 and (r.phase=="road" or (r.phase=="camp" and r.branch!="")) and i==r.choice:
 		r.challenge=not r.challenge
 		return true
 	if action=="fight": return start_fight(r,i)
@@ -455,17 +459,22 @@ static func change(p,action,i=0,arg=0):
 	if action=="pass_grant" and r.phase=="camp" and r.grant!="":
 		r.grant=""
 		return true
-	if action=="route" and r.grant=="" and r.branch=="" and i in range(r.route.size()):
+	if action=="route" and r.grant=="" and (r.phase=="road" or r.branch!="") and i in range(r.route.size()) and i in S.Map.next(r.atlas):
 		if r.has("challenge") and i!=r.choice:r.challenge=false
 		r.choice=i
+		if r.branch!="" and r.trail and r.trail.back().size()>=3 and r.trail.back()[0]==r.stage:
+			r.trail.back()[2]=r.route[i].realm
 		return true
 	if action=="branch" and r.phase=="camp" and r.grant=="" and r.branch=="" and i in S.places(r) and i!="trial":
+		S.Map.enter(r,i)
 		r.branch=i
 		if r.has("dark"):r.dark={}
 		if i=="market":Contracts.merchant(r)
 		r.trail.append([r.stage,i,r.route[r.choice].realm])
 		r.grant=Camp.GIFTS.get(i,"")
 		if r.grant=="heal" and r.hp==r.cap:r.grant="supply"
+		if (i=="clean" and r.curses.is_empty()) or (i=="smith" and not r.cards.any(func(c):return c.mod==0)):
+			r.grant="supply"
 		return true
 	if r.phase!="camp":return false
 	if action in Camp.ACTIONS+["forge","study","supply"]:return Camp.service(r,action,i,arg)

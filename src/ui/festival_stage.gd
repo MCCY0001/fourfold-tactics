@@ -328,131 +328,84 @@ func map_input(h,e):
 		return true
 	return false
 
-# Stages above the current one have no rolled opponents yet. Show only the
-# scheduled stops and the known host, never guess a future venue.
-func road_rows(r,waiting,pending,live):
-	var current=r.stage-int(pending and not r.trial)
-	var key=[r.seed,current,r.phase,r.branch,r.trial]
+# All rows keep their original columns, including the paths we passed by.
+func road_rows(r):
+	var map=r.atlas
+	var key=[r.seed,r.length,map.path.size(),r.phase]
 	if key!=map_key:
 		map_key=key
 		map_scroll=0.
-	var focus=map_area.end.y-(412. if waiting or r.trial else 222.)
-	var base=focus+current*STEP
+	var focus=map.path.size()-int(r.phase in ["battle","reward"])
+	var base=map_area.end.y-222.+(focus-1)*STEP*.5
 	map_min=map_area.end.y-222.-base
 	map_max=STEP*(r.length-1)+238.-base
 	map_scroll=clampf(map_scroll,map_min,map_max)
 	base+=roundf(map_scroll)
-	var rows=[{"points":[Vector2(Chart.AXIS,base+STEP*.5)],"kind":"start","index":-1}]
+	var rows=[[Vector2(Chart.AXIS,base+STEP*.5)]]
 	for i in r.length:
 		var y=base-i*STEP
-		if i>0:
-			var places=[]
-			var kind="future"
-			if i==r.stage and waiting:
-				places=S.places(r)
-				kind="branch"
-			elif i==r.stage and r.trial:
-				places=["trial"]
-				kind="trial"
-			elif i>r.stage or (pending and not r.trial and i==r.stage):
-				places=S.stops(r.length,i)
-			else:
-				for entry in r.get("trail",[]):
-					if entry[0]==i and entry[1] in NODE:
-						places=[entry[1]]
-						kind="taken"
-						break
-			if places:
-				rows.append({"points":Chart.spots(r.seed,2*i-1,places.size(),y+STEP*.5),"kind":kind,"index":i,"places":places})
-		var kind="past" if i<r.stage else "later"
-		var count=1
-		if i==current and not r.trial:
-			kind="current"
-			if not pending and not live and r.branch=="":count=r.route.size()
-		elif kind=="later" and i<r.length-1:
-			count=mini(2,G.THEMES.size()-1-i)
-		rows.append({"points":Chart.spots(r.seed,2*i,count,y),"kind":kind,"index":i})
+		if i>0:rows.append(Chart.spots(r.seed,2*i-1,map.stops[i-1].size(),y+STEP*.5))
+		rows.append(Chart.spots(r.seed,2*i,S.Map.fights(r.length,i),y))
 	return rows
 
 func roads(h,r,rows):
-	for i in range(1,rows.size()):
-		var lower=rows[i-1]
-		var upper=rows[i]
-		var a=lower.points
-		var b=upper.points
+	var map=r.atlas
+	for y in map.links.size():
+		var a=rows[y]
+		var b=rows[y+1]
 		if a[0].y<map_area.position.y-20 or b[0].y>map_area.end.y+20:continue
-		var ink=Chart.ACTIVE if upper.kind in ["current","trial","branch"] else (Chart.PASSED if upper.kind in ["past","taken"] else Chart.FAINT)
-		# Fan out from the selected opponent. Never cross two sets of forks.
-		if b.size()>1 and upper.kind=="current":
-			for j in a.size():
-				var dim=lower.kind=="branch" and pending_stop!="" and pending_stop!=stop_key(lower.places[j])
-				Chart.trail(h,a[j],b[r.choice],Chart.FAINT if dim else ink)
-			Chart.trail(h,a.back() if r.choice==0 else a.front(),b[1-r.choice],Chart.FAINT)
-		elif a.size()>1 and lower.kind=="current":
-			for p in b:Chart.trail(h,a[r.choice],p,ink)
-		elif a.size()==1 or b.size()==1:
-			for from in a:
-				for j in b.size():
-					var dim=upper.kind=="branch" and pending_stop!="" and pending_stop!=stop_key(upper.places[j])
-					Chart.trail(h,from,b[j],Chart.FAINT if dim else ink)
-		else:
-			# Future forks keep their left/right order. Vary where the middle
-			# path rejoins instead of drawing every possible connection.
-			Chart.trail(h,a.front(),b.front(),ink)
-			Chart.trail(h,a.back(),b.back(),ink)
-			var edge=0 if Chart.drift(r.seed,i,19)<0 else -1
-			if a.size()>=3:
-				for j in range(1,a.size()-1):Chart.trail(h,a[j],b[edge if a.size()==3 else j-1],ink)
-			elif b.size()>=3:
-				for j in range(1,b.size()-1):Chart.trail(h,a[edge if b.size()==3 else j-1],b[j],ink)
-			elif i%2:Chart.trail(h,a[edge],b[-1-edge],ink)
+		for j in a.size():
+			if not S.Map.visible(map,y,j):continue
+			for k in map.links[y][j]:
+				var ink=Chart.FAINT
+				if y<map.path.size() and j==map.path[y]:
+					if y+1<map.path.size():
+						if k==map.path[y+1]:ink=Chart.PASSED
+					elif r.phase not in ["reward","battle"]:
+						if pending_stop=="" or y%2==0 or pending_stop==stop_key(map.stops[y/2][k]):
+							ink=Chart.ACTIVE
+				Chart.trail(h,a[j],b[k],ink)
 
-func route_marker(h,r,row,j,node):
-	var p=row.points[j]
-	var i=row.index
+func route_marker(h,r,p,y,j,reachable,taken):
+	var i=y/2
 	var final=i==r.length-1
-	var active=row.kind=="current"
-	var chosen=active and (row.points.size()==1 or j==r.choice)
-	var passed=row.kind=="past" or (active and r.phase=="reward")
-	if not (active or passed or final):
+	var passed=taken and i<r.stage
+	var live=taken and not passed
+	if not (reachable or taken):
+		label_node(h,p,64,"决赛" if final else "战斗")
 		Icons.emblem(h,Icons.UNKNOWN,p,53,false,false,true)
-		return
-	var realm=r.visited[i] if passed else r.host
-	var key=""
-	if active:
-		var target=r.route[j] if row.points.size()>1 else node
-		realm=target.realm
-		if not passed:
-			key="cup:route:"+str(j) if r.phase!="battle" and r.branch=="" else "cup:node:"+str(r.choice)
-	var size=101 if chosen else 81
-	var hot=label_node(h,p,106 if active else 86,G.THEMES[realm],key)
-	if chosen or hot:glow(h,p,118,K.TEAL if hot else K.GOLD)
-	Icons.emblem(h,realm,p,size,chosen,passed,not (active or passed))
-	if key!="" and marked==key:Chart.arrival(h,p,51,h.m.tick-marked_at)
-	if final:loot(h,14,p+Vector2(38,-32),51)
-	if chosen and i>0 and not passed:Icons.portrait(h,r.race,p-Vector2(46,30),23.)
+	else:
+		var realm=r.visited[i] if passed else r.route[j].realm
+		var chosen=live or (reachable and j==r.choice)
+		var key=""
+		if live or reachable:
+			key=("cup:node:" if live or S.Map.next(r.atlas).size()==1 else "cup:route:")+str(j)
+		var hot=label_node(h,p,106 if chosen else 86,G.THEMES[realm],key)
+		if chosen or hot:glow(h,p,118,K.TEAL if hot else K.GOLD)
+		Icons.emblem(h,realm,p,101 if chosen else 81,chosen,passed)
+		if key!="" and marked==key:Chart.arrival(h,p,51,h.m.tick-marked_at)
+	if final:loot(h,14,p+Vector2(34,-28),47)
 
 static func stop_key(id):
 	return "cup:trial" if id=="trial" else "cup:branch:"+id
 
-func stop_marker(h,r,row,j):
-	var p=row.points[j]
-	var id=row.places[j]
-	var available=row.kind=="branch"
-	var lit=available or row.kind=="trial"
-	var label=S.TRIAL[r.length].get(row.index,"试炼") if id=="trial" else S.NAMES[id]
+func stop_marker(h,r,p,y,j,available,taken):
+	var id=r.atlas.stops[y/2-1][j]
+	var live=taken and r.trial and y==2*r.stage
+	var lit=available or live
+	var label=S.TRIAL[r.length].get(y/2,"试炼") if id=="trial" else S.NAMES[id]
 	var key=stop_key(id) if available else ""
 	var hot=label_node(h,p,90 if lit else 64,label,key)
-	var focus=hot or (available and pending_stop==key) or row.kind=="trial"
+	var focus=hot or (available and pending_stop==key) or live
 	if lit and (pending_stop=="" or focus):glow(h,p,95,K.TEAL if not focus else K.GOLD)
-	Icons.emblem(h,NODE[id],p,84 if lit else 61,focus and lit,row.kind=="taken",row.kind=="future")
+	Icons.emblem(h,NODE[id],p,84 if lit else 61,focus and lit,taken and not live,not lit and not taken)
 	if available and marked==key:Chart.arrival(h,p,42,h.m.tick-marked_at)
-	if row.kind=="trial":Icons.portrait(h,r.race,p-Vector2(39,25),21.)
 
 func direction(h,p):
 	var sign_y=-1 if p.y<map_area.position.y else 1
 	if map_area.has_point(p):return
-	var pos=Vector2(clampf(p.x,90,1016),map_area.get_center().y+sign_y*(map_area.size.y*.5-45))
+	# Keep the return arrow in the margin so it never masks a route icon.
+	var pos=Vector2(62 if p.x<Chart.AXIS else 1044,map_area.get_center().y+sign_y*(map_area.size.y*.5-45))
 	var hot=hit(h,"locate",Rect2(pos-Vector2(39,39),Vector2(78,78)))
 	var bob=0. if h.m.profile.reduced_motion else sin(h.m.tick*4.)*3.
 	pos.y+=bob*sign_y
@@ -471,19 +424,24 @@ func map(h,v,r):
 	var node=r.matchup if pending or live else r.route[r.choice]
 	var contract=r.phase=="camp" and r.branch in ["event","contract"] and not r.event
 	map_area.size.y=608 if contract else 732
-	backdrop(h,node.realm)
-	var rows=road_rows(r,waiting,pending,live)
-	var challenged=r.get("challenge",false) and not r.trial and not pending
+	backdrop(h,r.visited.back() if waiting else node.realm)
+	var rows=road_rows(r)
+	var challenged=r.get("challenge",false) and not r.trial and not pending and not waiting
 	Chart.paper(h,map_area,challenged)
 	roads(h,r,rows)
-	for row in rows:
-		if row.points[0].y<85 or row.points[0].y>map_area.end.y+80:continue
-		for j in row.points.size():
-			if row.kind=="start":
-				var p=row.points[j]
-				Icons.portrait(h,r.race,p,31)
-			elif row.has("places"):stop_marker(h,r,row,j)
-			else:route_marker(h,r,row,j,node)
+	var path=r.atlas.path
+	var options=[] if pending or live else S.Map.next(r.atlas)
+	for y in range(1,rows.size()):
+		if rows[y][0].y<85 or rows[y][0].y>map_area.end.y+80:continue
+		for j in rows[y].size():
+			if not S.Map.visible(r.atlas,y,j):continue
+			var taken=y<path.size() and path[y]==j
+			var reachable=y==path.size() and j in options
+			if y%2:route_marker(h,r,rows[y][j],y,j,reachable,taken)
+			else:stop_marker(h,r,rows[y][j],y,j,reachable,taken)
+	var here=rows[path.size()-1][path.back()]
+	Icons.portrait(h,r.race,rows[0][0],31)
+	if path.size()>1:Icons.portrait(h,r.race,here-Vector2(41,29),22.)
 	var edge=Color("0b1b2d")
 	h.draw_rect(Rect2(0,78,1107,90),edge)
 	if map_area.end.y<900:h.draw_rect(Rect2(0,776,1107,124),edge)
@@ -494,17 +452,24 @@ func map(h,v,r):
 	var y=map_area.position.y+inverse_lerp(map_max,map_min,map_scroll)*(height-thumb)
 	h.draw_rect(Rect2(1090,map_area.position.y,5,height),K.NAVY)
 	h.draw_rect(Rect2(1090,y,5,thumb),K.BRASS)
-	for row in rows:
-		if row.kind in ["current","trial"]:
-			direction(h,row.points[r.choice if row.points.size()>1 else 0])
-			break
+	direction(h,here)
 	var current=r.stage-int(pending and not r.trial)
 	var title="第 %d 战   ·   %s"%[current+1,S.PLAN[r.length][current][0]]
-	if r.trial:title=S.TRIAL[r.length].get(r.stage,"试炼")
+	if waiting:title="下一站"
+	elif r.trial:title=S.TRIAL[r.length].get(r.stage,"试炼")
 	v.line(h,title,52,135,342,28,K.GOLD)
-	var selectable=not pending and not live and r.get("rules",1)>=3
+	var selectable=not waiting and not pending and not live and r.get("rules",1)>=3
 	if selectable or challenged:map_names[preview.hazard(h,r,selectable)]="禁制挑战"
-	K.panel(h,Rect2(1118,124,445,651 if waiting else 730))
+	if waiting:
+		K.panel(h,Rect2(1118,175,445,597))
+		var cell=WORLD.get_size()/Vector2(4,2)
+		var realm=r.visited.back()
+		var banner=Rect2(1132,190,417,205)
+		h.draw_texture_rect_region(WORLD,banner,Rect2(Vector2(realm%4,realm/4)*cell,cell))
+		h.wash(banner,Color("0b1c2c05"),Color("0b1c2c"),true)
+		if r.fights:preview.victory(h,r,206)
+		return
+	K.panel(h,Rect2(1118,124,445,730))
 	if pending:
 		preview.victory(h,r)
 		var chest=Vector2(1340,652)
@@ -515,11 +480,10 @@ func map(h,v,r):
 		return
 	preview.show(h,r,node,challenged)
 	if contract:v.button(h,"event_tab","查看契约",436,808,236)
-	if not waiting:
-		var needs_plan=r.phase=="camp" and r.activity=="prepare" and r.prepared<0
-		if needs_plan:v.button(h,"plan","重新指定起手",1150,758,380,true)
-		elif live:v.button(h,"resume","继续本战",1150,758,380,true)
-		else:v.button(h,"fight:"+str(r.choice),"进入战斗",1150,758,380,true)
+	var needs_plan=r.phase=="camp" and r.activity=="prepare" and r.prepared<0
+	if needs_plan:v.button(h,"plan","重新指定起手",1150,758,380,true)
+	elif live:v.button(h,"resume","继续本战",1150,758,380,true)
+	else:v.button(h,"fight:"+str(r.choice),"进入战斗",1150,758,380,true)
 
 static func group(r,i):
 	var items=r.offers[i].duplicate() if r.phase=="reward" else [r.offers[i]]

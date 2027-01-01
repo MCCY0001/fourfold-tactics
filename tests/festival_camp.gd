@@ -2,13 +2,14 @@ extends "res://tests/festival_items.gd"
 ## Camp operations and enchantments use the same transaction / command as play.
 func camp(lock=true):
 	var p=P.new()
-	R.open(p.saga,0,0,5,0,16,531)
+	R.open(p.saga,0,0,5,0,16,4)
 	var r=p.saga.run
 	R.change(p,"take",0)
 	var realm=r.route[0].realm
 	r.fights=[{"realm":realm}]
 	r.visited=[realm]
 	r.stage=1
+	r.atlas.path.append(0)
 	R.next_camp(r)
 	r.hp=9
 	r.coins=100
@@ -33,6 +34,7 @@ func services():
 	check(R.change(p,"leave_stop") and not R.change(p,"leave_stop"),"leave camp once")
 	check(not R.change(p,"branch","market") and not R.change(p,"visit",0),"cannot revisit")
 	r.stage=2
+	r.atlas.path.append(0)
 	r.visited.append(r.route[0].realm)
 	R.next_camp(r)
 	check(R.change(p,"branch","market") and not R.change(p,"heal"),"new market, no camp services")

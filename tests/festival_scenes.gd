@@ -35,6 +35,7 @@ func run():
 	await press("cup:hero:5")
 	seed(3592)
 	await press("cup:open")
+	map_fixture(4)
 	await receive(0)
 	await hold(22)
 	win(15)

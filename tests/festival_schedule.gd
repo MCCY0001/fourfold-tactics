@@ -67,8 +67,8 @@ func play(length,extras,race,number):
 		if n==length:break
 		loot(p)
 		if n==(1 if length==3 else 2):check(R.F.HERO[race][1] in r.slots,"core relic")
-		var available=n in R.S.TRIAL[length]
-		check(("trial" in R.S.places(r))==available,"windows")
+		var available="trial" in R.S.places(r)
+		check(("trial" in r.atlas.stops[n-1])==(n in R.S.TRIAL[length]),"windows")
 		if extras and available:
 			trials+=1
 			var route=r.route.duplicate(true)
@@ -79,13 +79,16 @@ func play(length,extras,race,number):
 			loot(p)
 			check(r.stage==n and r.route==route and r.cart==cart and r.activity=="" and r.coins==coins+6,"return to origin")
 		else:
-			check(R.change(p,"branch","camp"),"skip")
+			var stops=R.S.places(r)
+			stops.erase("trial")
+			check(R.change(p,"branch","camp" if "camp" in stops else stops.front()),"follow connected stop")
+			if r.grant:check(R.change(p,"pass_grant"),"skip stop gift")
 		check(not R.change(p,"branch","market") and not R.change(p,"fight",2),"one branch")
 		if r.branch=="camp":
 			check(R.change(p,"heal") and r.hp==30 and not R.change(p,"prepare",0),"one activity")
 		else:check(not R.change(p,"heal"),"trial is not a camp")
 	check(r.phase=="report" and r.stage==length and r.result=="夺冠","champion")
-	check(trials==({3:1,5:2,8:4}[length] if extras else 0),"trial count")
+	check(trials<=R.S.TRIAL[length].size() and (extras or trials==0),"trial count")
 	check(r.fights.size()==length+trials and p.cups==1 and p.year==17,"once")
 	check(R.valid(p.saga) and r.visited.size()==length,"persistent")
 	check(R.change(p,"again") and p.saga.run.is_empty() and p.saga.history.size()==1,"archive")
@@ -93,7 +96,7 @@ func play(length,extras,race,number):
 
 func failure(hp,retreat):
 	var p=P.new()
-	R.open(p.saga,5,0,3,0,16,55)
+	R.open(p.saga,5,0,3,0,16,3)
 	var r=p.saga.run
 	R.change(p,"take")
 	R.change(p,"fight")

@@ -54,6 +54,12 @@ func receive(i,leave_sealed=true):
 	await press("cup:yes")
 	await frame(1.47,24)
 
+# Pin the map independently from the encounter/offer RNG in scene fixtures.
+func map_fixture(number):
+	var r=m.profile.saga.run
+	var schedule=m.journey.Run.S
+	r.atlas=schedule.Map.generate({"seed":number,"length":r.length},schedule.PLAN)
+
 func enchant():
 	await press("cup:enchant")
 	await frame(.12,3)
@@ -69,7 +75,7 @@ func run():
 	var args=OS.get_cmdline_user_args()
 	var race=int(args[0]) if args.size() else 0
 	movie=args.size()>1 and args[1]=="movie"
-	if args.size()>1 and not movie:
+	if args.size()>1 and not movie and args[1]!="play":
 		directory="res://build/"+args[1]
 		DirAccess.make_dir_recursive_absolute(directory)
 	m=load("res://main.tscn").instantiate()
@@ -119,7 +125,15 @@ func run():
 				await press("cup:event:1")
 				await press("cup:yes")
 				await frame(1.2,18)
-			else:await press("cup:branch:camp")
+			else:
+				places.erase("trial")
+				var stop="camp" if "camp" in places else places.front()
+				await press("cup:branch:"+stop)
+				await frame(.4)
+				if m.profile.saga.run.grant:
+					await press("cup:pass")
+					await press("cup:yes")
+				elif stop in ["event","contract"]:await press("cup:back")
 			await press("cup:deck")
 			await press("cup:card:1")
 			await press("cup:move")
@@ -146,7 +160,7 @@ func run():
 				await frame(1.37,23)
 				await press("cup:back")
 		print("SIZE ",m.journey.Run.active(m.profile.saga.run).size())
-		await press("cup:fight:0")
+		await press("cup:fight:"+str(m.profile.saga.run.choice))
 		print("START ",race," ",m.profile.saga.run.seed," ",n," ",m.g.players[0].pile.size())
 		for j in 2100:
 			await frame()

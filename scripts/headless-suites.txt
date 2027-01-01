@@ -42,6 +42,7 @@ chronicle_flow
 chronicle_matches
 festival_runs
 festival_schedule
+festival_routes
 festival_save
 festival_items
 festival_vows

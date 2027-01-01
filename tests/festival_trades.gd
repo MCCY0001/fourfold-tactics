@@ -20,6 +20,7 @@ func run():
 	m.profile.saga.heroes[3].xp=10
 	seed(3592)
 	await press("cup:open")
+	map_fixture(75)
 	await hold(46)
 	await press("cup:forbidden")
 	await hold(62)

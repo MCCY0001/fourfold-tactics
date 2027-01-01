@@ -19,6 +19,7 @@ func run():
 	var args=OS.get_cmdline_user_args()
 	seed(int(args[3]) if args.size()>3 else 3592)
 	await press("cup:open")
+	map_fixture(4)
 	await receive(0)
 	win(16)
 	await hold(25)

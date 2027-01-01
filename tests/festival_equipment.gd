@@ -72,6 +72,7 @@ func run():
 	await press("cup:back")
 	seed(3502)
 	await press("cup:open")
+	map_fixture(4)
 	await press("cup:effects")
 	await hold(6)
 	require(h.festival_view.page=="effects" and m.profile.saga.run.route.is_empty(),"before first route")

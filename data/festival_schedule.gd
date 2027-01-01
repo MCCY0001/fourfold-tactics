@@ -1,23 +1,24 @@
 extends RefCounted
+const Map=preload("res://src/app/festival_map.gd")
 ## Each row is the completion of a formal match. A trial returns to that row.
 const PLAN = {
 	3:[
 		["揭幕","pair",["supply","trial"]],
-		["突围","advanced",["market","smith"]],
+		["突围","advanced",["supply","smith"]],
 		["冠军决赛","final",[]]],
 	5:[
 		["揭幕","basic",["supply","event"]],
-		["进阶","treasure",["market","trial","contract"]],
+		["进阶","treasure",["trial","contract"]],
 		["强敌","legend",["smith","trial","clinic"]],
 		["半决赛","train",["clean","forge"]],
 		["冠军决赛","final",[]]],
 	8:[
 		["启程","basic",["supply","event"]],
-		["寻宝","treasure",["market","trial"]],
+		["寻宝","treasure",["supply","trial"]],
 		["破阵","train",["smith","contract","trial"]],
-		["守关","legend",["clinic","market"]],
+		["守关","legend",["clinic","event"]],
 		["变招","foreign",["study","trial"]],
-		["合流","fusion",["market","clean","trial"]],
+		["合流","fusion",["clean","trial"]],
 		["半决赛","train",["clinic","forge"]],
 		["冠军决赛","final",[]]],
 }
@@ -36,17 +37,8 @@ static func bonus(r):
 	if r.trial: return "trial"
 	return PLAN[r.length][r.stage-1][1]
 
-static func stops(length,stage):
-	return PLAN[length][stage-1][2]+["camp"]
-
 static func places(r):
-	if r.stage<1 or r.stage>=r.length:return []
-	var list=stops(r.length,r.stage)
-	for id in list.duplicate():
-		if (id=="clean" and r.curses.is_empty()) or (id=="smith" and not r.cards.any(func(c):return c.mod==0)):
-			list.erase(id)
-			list.append("supply")
-	return list
+	return Map.places(r)
 
 static func upcoming(r):
 	return "trial" if r.trial else PLAN[r.length][r.stage][1]

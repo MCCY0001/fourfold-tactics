@@ -30,7 +30,7 @@ func simulate(race,lane,length,number):
 	var last_budget=0
 	var fatigue=[]
 	for n in length:
-		check(R.change(p,"fight",0),"go")
+		check(R.change(p,"fight",r.choice),"go")
 		var g=board(r)
 		var mirror=board(r)
 		var probe=g.preview_copy()
@@ -65,7 +65,11 @@ func simulate(race,lane,length,number):
 		if r.grant=="train":
 			var i=r.cards.size()-1
 			check(R.change(p,"train",i,F.Enchant.offers(r,r.cards[i])[0]),"gift")
-		check(R.change(p,"branch","camp"),"rest")
+		var stops=R.S.places(r)
+		stops.erase("trial")
+		check(R.change(p,"branch","camp" if "camp" in stops else stops.front()),"follow road")
+		if r.grant:R.change(p,"pass_grant")
+		if r.branch!="camp":continue
 		if r.hp<23:R.change(p,"heal")
 		elif lane==1:R.change(p,"prepare",0)
 		else:

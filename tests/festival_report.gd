@@ -113,6 +113,7 @@ func run():
 	await frame()
 	check(h.buttons.has("cup:open"),"another edition")
 	await press("cup:open")
+	map_fixture(1)
 	await receive(0)
 	win(18)
 	await press("cup:chest")

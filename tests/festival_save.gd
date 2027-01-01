@@ -29,6 +29,21 @@ func reopen():
 	check(before==m.profile.saga and not m.profile.blocked,"profile readback")
 	return m.profile.saga.run
 
+func reopen_legacy():
+	var config=ConfigFile.new()
+	check(config.load(file)==OK,"load legacy fixture")
+	var book=config.get_value("chronicle","pilgrimage")
+	book.run.erase("atlas")
+	config.set_value("chronicle","pilgrimage",book)
+	check(config.save(file)==OK,"save legacy fixture")
+	m.free()
+	boot()
+	var restored=m.profile.saga.duplicate(true)
+	check(not m.profile.blocked and restored.run.has("atlas"),"upgrade on load")
+	restored.run.erase("atlas")
+	check(restored==book,"preserve all run data")
+	return m.profile.saga.run
+
 func change(op,index=0,arg=0):
 	var rev=m.profile.saga.rev
 	check(m.journey.save_change(m,rev,op,index,arg),op)
@@ -69,7 +84,7 @@ func run():
 	r=reopen()
 	if r.phase=="report":
 		change("again")
-		check(m.journey.save_change(m,m.profile.saga.rev,"open",0,0,[0,0,5,0,m.profile.year,9]),"next")
+		check(m.journey.save_change(m,m.profile.saga.rev,"open",0,0,[0,0,5,0,m.profile.year,2]),"next")
 		change("take")
 		change("fight")
 		m.begin_run()
@@ -81,7 +96,7 @@ func run():
 	r=reopen()
 	check(saved==r.offers,"no reroll")
 	change("chest")
-	r=reopen()
+	r=reopen_legacy()
 	check(r.opened and r.offers==saved,"persist reveal")
 	change("take",0,1)
 	change("take",1)
@@ -156,7 +171,7 @@ func run():
 			check(r.cards[0].mod==stamp and r.stop_closed and not R.Camp.here(r,"camp"),"enchant and departure persisted")
 	change("branch","market")
 	change("buy",0)
-	r=reopen()
+	r=reopen_legacy()
 	check(r.market[0]==null and r.coins==4 and not m.journey.save_change(m,m.profile.saga.rev,"buy",0),"sold out")
 	change("leave_stop")
 	r=reopen()

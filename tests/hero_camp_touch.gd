@@ -24,10 +24,12 @@ func run():
 	var r=m.profile.saga.run
 	r.hp=14
 	r.coins=20
-	r.stage=2
-	r.visited=[0,1]
+	r.stage=1
+	r.visited=[0]
+	r.atlas=R.S.Map.generate({"seed":46,"length":8},R.S.PLAN)
+	r.atlas.path.append(0)
 	R.next_camp(r)
-	r.branch="camp"
+	check(R.change(m.profile,"branch","camp"),"enter connected camp")
 	await frame("route")
 	await frame("camp")
 	check(not h.buttons.has("cup:rest"),"no rest menu")
@@ -45,6 +47,9 @@ func run():
 	await frame()
 	check(not h.buttons.has("cup:fire") and not h.buttons.has("cup:cart"),"no shortcuts")
 	r=m.profile.saga.run
+	r.stage=2
+	r.visited.append(r.route[0].realm)
+	r.atlas.path.append(0)
 	R.next_camp(r)
 	await press("cup:branch:market")
 	await frame("shop")
@@ -62,7 +67,11 @@ func run():
 	await press("cup:back")
 	m.profile.reduced_motion=true
 	r=m.profile.saga.run
+	r.stage=3
+	r.visited.append(r.route[0].realm)
+	r.atlas.path.append(0)
 	R.next_camp(r)
+	r.grant=""
 	await press("cup:branch:camp")
 	await frame("reduced")
 	await press("cup:plan")

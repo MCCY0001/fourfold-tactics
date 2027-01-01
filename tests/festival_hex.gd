@@ -52,6 +52,8 @@ func visits():
 		R.next_camp(r)
 		R.acquire(r,"gear")
 		r.branch="camp"
+		r.erase("atlas")
+		R.upgrade(p.saga)
 		r.visitor=j
 		r.curses=["toll"]
 		r.locks.toll=2
@@ -152,6 +154,8 @@ func event_variants():
 		r.visited=[2]
 		R.next_camp(r)
 		r.branch="contract"
+		r.erase("atlas")
+		R.upgrade(p.saga)
 		var opts=C.variants(r,kind)
 		check(opts and opts==C.variants(r.duplicate(true),kind),"stable contract "+str(kind))
 		var original=r.duplicate(true)
@@ -167,6 +171,8 @@ func event_variants():
 	r.visited=[2]
 	R.next_camp(r)
 	r.branch="market"
+	r.erase("atlas")
+	R.upgrade(p.saga)
 	r.coins=8
 	for number in 50:
 		r.seed=number
