@@ -13,6 +13,19 @@ func shot(label):
 		await frame()
 		root.get_texture().get_image().save_png("res://build/map-"+label+".png")
 
+func hover_shortcut(pos,label):
+	# Feed the HUD a local pointer without warping the desktop cursor.
+	m.dragging=true
+	m.drag_position=pos
+	await shot(label)
+	m.dragging=false
+	var screen=root.get_texture().get_image()
+	var tips=[]
+	for id in ["cup:fire","cup:cart"]:
+		var center=h.buttons[id].get_center()-Vector2(0,74)
+		tips.append(screen.get_region(Rect2i(center-Vector2(30,14),Vector2(60,28))).get_data())
+	return tips
+
 func pan(origin,delta):
 	var down=InputEventScreenTouch.new()
 	down.position=origin
@@ -125,6 +138,15 @@ func run():
 	check(h.buttons["cup:fire"]==camp and not h.buttons.has("cup:branch:camp"),"same camp shortcut after choice")
 	var shop=h.buttons["cup:cart"]
 	check(shop.size==camp.size and shop.position.y==camp.position.y and shop.position.x>camp.end.x,"shop beside camp")
+	m.handheld=false
+	var away=Vector2(440,839)
+	var idle=await hover_shortcut(away,"idle")
+	var fire_tip=await hover_shortcut(camp.get_center(),"hover-camp")
+	var shop_tip=await hover_shortcut(shop.get_center(),"hover-shop")
+	check(fire_tip[0]!=idle[0] and fire_tip[1]==idle[1],"only camp name appears")
+	check(shop_tip[0]==idle[0] and shop_tip[1]!=idle[1],"only shop name appears")
+	check(await hover_shortcut(away,"leave")==idle,"names disappear on mouse exit")
+	m.handheld=true
 	await press("cup:cart")
 	await shot("shop")
 	check(h.festival_view.basic and h.buttons.has("cup:stock:0"),"open camp shop")

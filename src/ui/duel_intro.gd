@@ -22,7 +22,9 @@ var orbs = []
 var departure:ImageTexture
 var contact=Vector2.ZERO
 var launch_time=-10.
-const FADE_END=1.04
+const BLACK_AT=.56
+const REVEAL_AT=BLACK_AT+.04
+const FADE_END=REVEAL_AT+.66
 
 
 func clear():
@@ -130,10 +132,10 @@ func launch(m):
 	contact=m.hud.press_pos if Time.get_ticks_msec()-m.hud.pressed_at<1000 else Vector2(1310,811)
 
 func covered(m):
-	return departure!=null and m.tick-launch_time<.72
+	return departure!=null and m.tick-launch_time<lerpf(REVEAL_AT,FADE_END,.4)
 
 func sparks(h,t):
-	var fade=1.-smoothstep(.14,.46,t)
+	var fade=1.-smoothstep(.14,BLACK_AT,t)
 	h.draw_texture_rect(h.shadow_map,Rect2(contact-Vector2(125,78),Vector2(250,156)),false,Color(h.GOLD,.7*fade))
 	for i in 38:
 		var direction=Vector2.from_angle(i*2.4)
@@ -149,10 +151,10 @@ func transition(h):
 		departure=null
 		return
 	var screen=h.ThemeKit.SHEET
-	if t<.46:h.draw_texture_rect(departure,screen,false)
-	var shade=smoothstep(.1,.46,t)*(1.-smoothstep(.5,FADE_END,t))
+	if t<BLACK_AT:h.draw_texture_rect(departure,screen,false)
+	var shade=smoothstep(.1,BLACK_AT,t)*(1.-smoothstep(REVEAL_AT,FADE_END,t))
 	h.draw_rect(screen,Color(.008,.015,.036,shade))
-	if t<.46:sparks(h,t)
+	if t<BLACK_AT:sparks(h,t)
 
 func presentation(h):
 	var m = h.m

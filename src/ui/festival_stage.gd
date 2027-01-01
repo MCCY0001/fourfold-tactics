@@ -428,7 +428,8 @@ func stop_marker(h,r,row,j):
 
 func shortcut(h,key,rect,market=false):
 	h.buttons[key]=rect
-	var hot=h.button_at(h.mouse)==key or h.keyboard_id==key or pending_stop==key
+	var hovered=h.button_at(h.mouse)==key
+	var hot=hovered or h.keyboard_id==key or pending_stop==key
 	var down=h.pressing(key)
 	K.plaque(h,rect,hot,down,K.GOLD)
 	var p=rect.get_center()+Vector2(0,3 if down else 0)
@@ -436,6 +437,9 @@ func shortcut(h,key,rect,market=false):
 	if key=="cup:cart":Icons.stall(h,p,72 if hot else 66,market)
 	else:Icons.glyph(h,Icons.IDS.fire,p,79 if hot else 72)
 	if marked==key:Chart.arrival(h,p,39,h.m.tick-marked_at)
+	if hovered and not h.m.handheld and h.m.touch.active<0 and h.setup_drag.is_empty() and pending_stop=="" and h.festival_view.prompt=="":
+		var label="商店" if key=="cup:cart" else "营地"
+		K.badge(h,Rect2(rect.position+Vector2(6,-46),Vector2(80,36)),label,K.GOLD,21)
 
 func direction(h,p):
 	var sign_y=-1 if p.y<map_area.position.y else 1
