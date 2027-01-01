@@ -163,8 +163,11 @@ func back(h):
 func show(h):
 	var race=h.trying
 	var a=Path.read(h.m.profile.saga,race)
-	h.title_bar(H.ALL[race].name+"  ·  "+PAGES[page])
-	marks(h,race,Vector2(1067,60),22)
+	if page=="atlas":
+		h.title_bar(PAGES[page])
+	else:
+		h.title_bar(H.ALL[race].name+"  ·  "+PAGES[page])
+		marks(h,race,Vector2(1067,60),22)
 	match page:
 		"atlas": atlas(h,a)
 		"crowns": crowns(h,a)
@@ -183,7 +186,6 @@ static func padlock(h,p,r,ink):
 func atlas(h,a):
 	var race=h.trying
 	var levels=T.tiers(race)
-	K.label(h,"掌握  %d / 12"%a.mastered.size(),1346,72,198,23,K.TEAL,true,true)
 	K.panel(h,Rect2(52,123,790,637),K.LINE)
 	for tier in T.TIERS.size():
 		var y=175+tier*153
@@ -221,7 +223,6 @@ func atlas(h,a):
 		var parts=h.card_lines(row[3],565,26)
 		for n in parts.size():
 			K.label(h,parts[n],910,578+45*n,588,26,K.CREAM,true)
-	line(h,"首次触发解锁，换一场实战复现后掌握",57,832,834,21,K.SUB)
 	button(h,"edit","改牌" if deck>=D.PRESETS else "复制改牌",980,791,230)
 	button(h,"play","带牌练习",1230,791,314,false,true,true)
 
