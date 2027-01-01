@@ -3,12 +3,12 @@ extends RefCounted
 enum { LOTS, SELECT, RETURN }
 const Dial = preload("res://src/ui/initiative_dial.gd")
 const SPIN = .54
-const BRAKE = 1.80
-const REVEAL = 2.24
+const BRAKE = 2.72
+const REVEAL = BRAKE + .44
 const LOT_TIME = REVEAL + .80
 const OVERSHOOT = .135
 const NOTCH = TAU / 12.
-const ROTATION = TAU * 1.75
+const ROTATION = TAU * 4.75
 const CARD = Vector2(234., 312.)
 const ACCEPT = Rect2(628, 743, 344, 81)
 var active = false
@@ -18,6 +18,7 @@ var marked = []
 var original = []
 var impressions=[]
 var sounded = -1
+var last_click = -1.
 
 
 func begin(m):
@@ -29,6 +30,7 @@ func begin(m):
 	original = m.g.players[0].hand.duplicate()
 	impressions=m.g.players[0].get("tags",[]).duplicate()
 	sounded = -1
+	last_click = -1.
 	m.clear_focus()
 	m.hud.buttons.clear()
 	m.sound.fx("rush", -7.)
@@ -63,9 +65,10 @@ func advance(m, dt):
 	match phase:
 		LOTS:
 			var notch = ceili(offset_at(elapsed)/NOTCH)
-			if not m.profile.reduced_motion and previous<BRAKE and notch < ceili(offset_at(previous)/NOTCH):
+			if not m.profile.reduced_motion and previous<BRAKE and notch < ceili(offset_at(previous)/NOTCH) and elapsed-last_click>=.045:
 				# Coalesce crossed teeth on slow frames, never queue late clicks.
-				m.sound.fx("tap",-10.,1.05+.31*minf(1.,float(notch)/21.))
+				last_click=elapsed
+				m.sound.fx("tap",-10.,1.05+.31*clampf(notch*NOTCH/ROTATION,0.,1.))
 			if sounded < 0 and elapsed >= REVEAL:
 				m.sound.fx("clasp", -3.)
 				sounded = 0

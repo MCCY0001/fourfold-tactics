@@ -6,13 +6,16 @@ const LIGHT=Color("ffed92")
 const IRON=Color("23233c")
 const COLORS=[Color("1276ec"),Color("e5233e"),Color("e6820c")]
 const CLOTH=8
-const SCORE_DURATION=.58
+const RAISE_TIME=.58
+const FLIGHT=.68
+const STAGGER=.22
+const LANDING=.40
 var bases=[]
 var flags=[]
 var posts={}
 var slots=[]
 var locations=[]
-var flashes={}
+var flights={}
 var arriving={}
 var raised={}
 
@@ -97,7 +100,7 @@ func relocate(m,objectives):
 		if z not in locations:
 			raised.erase(z)
 			arriving.erase(z)
-	if previous and flashes:
+	if previous and flights:
 		for z in locations:
 			if z not in previous: arriving[z]=m.tick
 	objectives.clear()
@@ -112,13 +115,35 @@ func relocate(m,objectives):
 		posts[z]=slots[i][1]
 
 func score(z,seat,m):
-	if not m.g.hidden_at(z,0):
-		# Scoring immediately reuses the post at another tile. Save the
-		# visible cloth position before relocation for the rising pennant.
-		var origin=m.board_c[z]+Vector2(45,-75)
-		if posts.has(z):
-			origin=m.cam.unproject_position(posts[z].to_global(fabric(.5,.5)))
-		flashes[z]=[m.tick,seat,origin]
+	if m.g.hidden_at(z,0):return
+	# Capture the visible cloth before the rules move the post to a new tile.
+	var origin=m.board_c[z]+Vector2(45,-75)
+	if posts.has(z):
+		origin=m.cam.unproject_position(posts[z].to_global(fabric(.5,.5)))
+	var start=m.tick
+	for other in flights.values():
+		start=maxf(start,other.start+STAGGER)
+	var land=m.tick if m.profile.reduced_motion else start+FLIGHT
+	flights[z]={"seat":seat,"origin":origin,"start":start,"land":land}
+
+func remaining(now):
+	var delay=0.
+	for trip in flights.values():
+		delay=maxf(delay,trip.land+LANDING-now)
+	return delay
+
+# The rules, replays and victory check always see the authoritative score.
+func displayed_points(o,seat,now):
+	var points=o.points[seat]
+	for trip in flights.values():
+		if trip.seat==seat and now<trip.land: points-=1
+	return points
+
+func landing_age(seat,now):
+	var age=LANDING
+	for trip in flights.values():
+		if trip.seat==seat and now>=trip.land: age=minf(age,now-trip.land)
+	return age
 
 func update(m,z,occupied):
 	var post=posts[z]
@@ -131,9 +156,14 @@ func update(m,z,occupied):
 			var offset=body.position-m.point(z)
 			occupied=absf(offset.x)<=m.spacing.x*.5 and absf(offset.z)<=m.spacing.y*.5
 	var side=2
+	var obscures=false
 	if occupied:
-		var seat=m.g.units[z].s
+		var unit=m.g.units[z]
+		var seat=unit.s
+		var carrier=m.bodies.get(unit.id)
+		obscures=carrier and carrier.get_child(0).get_meta("blocking_view",false)
 		if m.g.objective.holds(m.g,z,seat):side=seat
+	post.material_override=m.status_fx.foreground if obscures else m.rim.finish
 	if post.mesh!=flags[side]:
 		post.mesh=flags[side]
 		post.get_parent().mesh=bases[side]
@@ -148,41 +178,78 @@ func update(m,z,occupied):
 	post.scale=Vector3(.82,lerpf(1.,length,lift),.86) if occupied else Vector3.ONE
 	if z in arriving:
 		var age=m.tick-arriving[z]
-		if still or age>=SCORE_DURATION: arriving.erase(z)
-		else: post.scale*=maxf(.001,smoothstep(.18,SCORE_DURATION,age))
+		if still or age>=RAISE_TIME: arriving.erase(z)
+		else: post.scale*=maxf(.001,smoothstep(.18,RAISE_TIME,age))
+
+static func path(origin,target,seat,t):
+	var side=1. if seat==1 else -1.
+	var lift=origin+Vector2(68.*side,-minf(152.,maxf(54.,origin.y-target.y)))
+	var approach=target+Vector2(92.*side,68.)
+	return origin.bezier_interpolate(lift,approach,target,t)
+
+# Draw the very same emblem in transit and at rest, centred on its jewel.
+static func emblem(h,p,seat,ink,scale,tilt=0.):
+	var d=1-2*seat
+	h.draw_set_transform(p,tilt,Vector2.ONE*scale)
+	var pole=Vector2(-10*d,0)
+	h.draw_line(pole+Vector2.UP*12,pole+Vector2.DOWN*15,h.GOLD,2.6,true)
+	h.jewel(pole+Vector2.UP*13,3.6,h.GOLD)
+	var cloth=PackedVector2Array([Vector2(-10*d,-9),Vector2(14*d,-9),Vector2(9*d,0),Vector2(14*d,9),Vector2(-10*d,9)])
+	h.draw_colored_polygon(cloth,ink.darkened(.24))
+	h.draw_polyline(cloth,h.GOLD,1.4,true)
+	h.jewel(Vector2.ZERO,4.,h.CREAM)
+	h.draw_set_transform(Vector2.ZERO)
+
+func draw_flights(h,seat,target,ink):
+	for trip in flights.values():
+		if trip.seat!=seat or h.m.tick>=trip.land: continue
+		var t=clampf((h.m.tick-trip.start)/FLIGHT,0.,1.)
+		var at=path(trip.origin,target,seat,t)
+		if h.m.profile.flash>0:
+			var tail=at
+			for i in 10:
+				var u=maxf(0.,t-.023*(i+1))
+				var point=path(trip.origin,target,seat,u)
+				var weight=(1.-i*.1)*(1.-smoothstep(.84,1.,t))
+				h.draw_line(tail,point,Color(ink,weight*.52),8.*weight+1.,true)
+				if i%3==1 and weight>.2: h.jewel(point,4.*weight,Color(LIGHT,weight))
+				tail=point
+				if u==0.:break
+			h.draw_texture_rect(h.shadow_map,Rect2(at-Vector2(54,54),Vector2(108,108)),false,Color(ink,.78))
+		var scale=1.+.5*(1.-t)+.45*sin(PI*t)
+		emblem(h,at,seat,ink,scale,(.28 if seat==0 else -.28)*sin(PI*t))
+
+static func guard_rect(layout):
+	# Keep the same baseline when the turn changes and the action gems hide.
+	return Rect2(layout.dots.x-16.,ceilf(layout.actions.end.y)+2.,32.,18.)
+
+
+func draw_guard(h,u,layout):
+	if h.g.hidden_at(u.z,0):return
+	var rect=guard_rect(layout)
+	if h.m.status_fx.badge_hidden(u.id,rect.get_center()):return
+	h.gear.occupied.append(rect)
+	h.Metal.cut(h,rect,5,COLORS[u.s].lightened(.42))
+	h.Metal.cut(h,rect.grow(-1.),4,Color("091928"))
+	h.mid("1/2",rect.position.x,rect.position.y+13,rect.size.x,13,LIGHT,true)
+
 
 func draw(h):
-	for z in h.g.objective.guards:
-		if h.g.hidden_at(z,0) or z not in h.g.units:continue
-		var p=h.m.board_c[z]+Vector2(0,absf(h.m.tile.y)*.36)
-		var ink=COLORS[h.g.units[z].s].lightened(.42)
-		h.Metal.cut(h,Rect2(p-Vector2(26,13),Vector2(52,26)),7,ink)
-		h.Metal.cut(h,Rect2(p-Vector2(24,11),Vector2(48,22)),6,Color("091928"))
-		h.mid("1 / 2",p.x-24,p.y+6,48,16,LIGHT,true)
-	for z in flashes.keys():
-		var age=h.m.tick-flashes[z][0]
-		if age>=SCORE_DURATION:
-			flashes.erase(z)
+	for z in flights.keys():
+		var trip=flights[z]
+		if h.m.tick>=trip.land+LANDING:
+			flights.erase(z)
 			continue
+		var age=h.m.tick-trip.start
+		if age<0. or age>=RAISE_TIME:continue
 		var p=h.m.board_c[z]
 		var span=absf(h.m.tile.x)*.37
 		var still=h.m.profile.reduced_motion or h.m.profile.flash==0
-		var f=age/SCORE_DURATION
+		var f=age/RAISE_TIME
 		var alpha=.72 if still else (1.-smoothstep(.05,1.,f))
 		# A subpixel diamond can collapse after canvas coordinates are rounded.
 		if alpha<.02:continue
-		var color=COLORS[flashes[z][1]].lightened(.42)
-		var anchor=flashes[z][2]
-		var rise=0. if still else 39.*(1.-pow(1.-f,3.))
-		var at=anchor-Vector2(0,rise)
-		var opacity=1.-smoothstep(.68,1.,f)
-		var cloth=PackedVector2Array([at+Vector2(-16,-12),at+Vector2(18,-12),at+Vector2(12,0),at+Vector2(18,12),at+Vector2(-16,12)])
-		h.draw_colored_polygon(cloth,Color(COLORS[flashes[z][1]],opacity))
-		h.draw_polyline(cloth,Color(LIGHT,opacity),2.,true)
-		h.draw_line(at+Vector2(-16,-17),at+Vector2(-16,26),Color(GOLD,opacity),3.,true)
-		h.jewel(at,6.,Color(LIGHT,opacity))
-		h.mid("+1",at.x+14,at.y+10,56,27,Color(IRON,opacity),true)
-		h.mid("+1",at.x+14,at.y+8,56,27,Color(LIGHT,opacity),true)
+		var color=COLORS[trip.seat].lightened(.42)
 		for i in 8:
 			var d=Vector2.from_angle(i*TAU/8.)
 			var q=p+d*span*Vector2(1,.64)

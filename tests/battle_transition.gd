@@ -12,6 +12,17 @@ func shot(label):
 
 func play_guided_lesson():
 	var course=m.guide.course
+	check(m.intro.active and m.intro.age<0. and not m.guide.showing,"lesson opens on the empty venue")
+	await frame(.65)
+	check(m.bodies.values().all(func(body):return not body.visible) and not h.buttons.has("guide_skip"),"no pieces or guide over title")
+	shot("lesson-title-"+str(course.level))
+	tap(h.card_rect(0).get_center())
+	check(m.chosen<0 and course.step==0,"title does not pass input through to the hand")
+	await frame(-m.intro.age-m.intro.ASSEMBLE*.5)
+	check(m.bodies.values().all(func(body):return body.visible and body.scale.x>0. and body.scale.x<1.),"formation rises as camera settles")
+	await frame(m.intro.ASSEMBLE)
+	check(not m.intro.active and not m.opening_hand.active and m.guide.showing and course.step==0,"start at the original lesson hint")
+	shot("lesson-ready-"+str(course.level))
 	for i in 48:
 		for j in 240:
 			if course.cleared_at>=0. or (m.wait<=0 and m.g.side==0 and not course.current().is_empty()):break
@@ -52,6 +63,28 @@ func check_pages():
 	await frame(.1)
 	check(not m.book and not m.page_fade.previous,"reduced motion returns immediately")
 	m.profile.reduced_motion=false
+	await press("heroes")
+	await frame(m.page_fade.END)
+	for tab in ["home","dress","home"]:
+		await press("road:"+tab)
+		await frame(.10)
+		check(not m.page_fade.previous and h.section=="heroes","same hall when switching "+tab)
+	await press("race5")
+	await frame(.10)
+	check(not m.page_fade.previous and h.trying==5,"change hero in place")
+	await press("road:atlas")
+	await frame(.10)
+	check(m.page_fade.covered(),"entering the standalone atlas still fades")
+	await frame(m.page_fade.END)
+	await press("road:pick:3")
+	await frame(.10)
+	check(not m.page_fade.previous and h.road.pick==3,"tactic selection stays in place")
+	await press("prev")
+	await frame(.10)
+	check(m.page_fade.covered() and h.road.page=="home","back from atlas enters the hall")
+	await frame(m.page_fade.END)
+	await press("prev")
+	await frame(m.page_fade.END)
 
 func run():
 	OS.set_environment("FOURFOLD_TACTICS_TEST","1")
@@ -111,6 +144,12 @@ func run():
 	check(m.screen=="menu" and m.strategy==5 and m.journey.lesson==2 and m.profile.lesson_mask==3,"return to recommended lesson")
 	m.lobby()
 	m.profile.reduced_motion=true
+	m.strategy=m.Campaign.TUTORIAL
+	m.journey.lesson=0
+	m.begin_run()
+	await frame(.05)
+	check(not m.intro.active and not m.intro.departure and m.guide.showing,"reduced motion goes directly to the exercise")
+	m.lobby()
 	await press("modes")
 	await press("begin")
 	check(m.screen=="battle" and not m.intro.departure,"reduced motion")

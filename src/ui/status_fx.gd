@@ -13,6 +13,8 @@ const JADE = Color("55ffb4")
 const RED = Color("ff5026")
 const SIGNS = [-1, 1]
 var veil: ShaderMaterial
+var foreground: ShaderMaterial
+var occluders = {}
 var shell: SphereMesh
 var material: ShaderMaterial
 
@@ -32,29 +34,108 @@ func ward():
 	return bubble
 
 
-func set_veil(actor, hidden):
-	if actor.get_meta("veiled", false) == hidden:
+func parts(actor):
+	if not actor.has_meta("veil_parts"):
+		actor.set_meta("veil_parts",actor.find_children("*", "GeometryInstance3D", true, false))
+	return actor.get_meta("veil_parts")
+
+
+func set_veil(actor, hidden, blocking_view=false):
+	var was_hidden=actor.get_meta("veiled",false)
+	var was_blocking=actor.get_meta("blocking_view",false)
+	if was_hidden==hidden and was_blocking==blocking_view:
 		return
 	actor.set_meta("veiled", hidden)
-	if hidden and not veil:
+	actor.set_meta("blocking_view",blocking_view)
+	if not veil:
 		veil = ShaderMaterial.new()
 		veil.shader = preload("res://shaders/veil.gdshader")
+	if blocking_view and not foreground:
+		foreground=veil.duplicate()
+		foreground.set_shader_parameter("foreground",true)
 	# Do not modify the shared team materials, ward, ground shadow or UI.
 	# The pivot and its meshes share one lifetime (including a weapon swap).
 	# Restore the exact per-part material, especially deforming cloth.
-	if not actor.has_meta("veil_parts"):
-		actor.set_meta("veil_parts",actor.find_children("*", "GeometryInstance3D", true, false))
-	for part in actor.get_meta("veil_parts"):
+	for part in parts(actor):
 		if part is AttireFX:
-			part.visible = not hidden
+			part.visible = not (hidden or blocking_view)
 			continue
-		if hidden:
-			if part.material_override:
+		if hidden or blocking_view:
+			if not was_hidden and not was_blocking and part.material_override:
 				part.set_meta("before_veil", part.material_override)
-			part.material_override = veil
-		elif part.material_override == veil:
+			part.material_override = foreground if blocking_view else veil
+		elif part.material_override == veil or part.material_override == foreground:
 			part.material_override = part.get_meta("before_veil") if part.has_meta("before_veil") else null
 			part.remove_meta("before_veil")
+
+
+func inspection_cell(m):
+	if not m.can_inspect() or m.dragging or m.touch.pinching or m.wait>0. or not m.pending_ai.is_empty():
+		return -1
+	var subject=m.hud.pinned if m.hud.pinned else m.hud.showing
+	var z=subject.z if subject.has("id") else m.focused
+	var u=m.g.units.get(z)
+	if not u or subject.get("id",u.id)!=u.id or (u.s==1 and m.visible_cover(u)):
+		return -1
+	var body=m.bodies.get(u.id)
+	return z if body and body.visible else -1
+
+
+func silhouette(m,body):
+	# Project each joint separately. An ellipse inside its bounds leaves the
+	# empty corners around ears, weapons and raised arms clear for badges.
+	var shapes=[]
+	var view=m.cam.global_transform.affine_inverse()
+	for part in parts(body.get_child(0)):
+		if part is AttireFX or not part.is_visible_in_tree():continue
+		var bounds=view*part.global_transform*part.get_aabb()
+		var center=bounds.get_center()
+		var p=m.cam.unproject_position(m.cam.global_transform*center)
+		var edge=m.cam.unproject_position(m.cam.global_transform*Vector3(bounds.end.x,bounds.end.y,center.z))
+		var radius=(edge-p).abs()*.58
+		if minf(radius.x,radius.y)<1.:continue
+		shapes.append(Rect2(p-radius,2.*radius))
+	return shapes
+
+
+func badge_hidden(id,at):
+	if id not in occluders:return false
+	for shape in occluders[id]:
+		var q=(at-shape.get_center())/(shape.size*.5)
+		if q.length_squared()<1.:return true
+	return false
+
+
+func depth_order(m):
+	occluders.clear()
+	var fading={}
+	if m.intro.active or m.opening_hand.active or m.scenic or m.g.winner>=0:return fading
+	var inspecting=inspection_cell(m)
+	var poses={}
+	for rear in m.g.units.values():
+		var back=m.bodies.get(rear.id)
+		if not back or not back.visible or (rear.s==1 and m.visible_cover(rear)):continue
+		var foot=m.cam.unproject_position(back.position-Vector3(0,.02,.19))
+		var area=Rect2(foot-m.tile*Vector2(.44,.88),m.tile*Vector2(.88,1.43))
+		# The camera only orbits a few degrees. Check up to two ranks ahead,
+		# including diagonal neighbours, then test the actual projected pose.
+		for step in [8,9,10,17,18,19]:
+			var front=m.g.units.get(rear.z+step)
+			if not front or (front.s==1 and m.visible_cover(front)):continue
+			var body=m.bodies.get(front.id)
+			if not body or not body.visible:continue
+			var delta=m.cam.unproject_position(body.position)-foot
+			if absf(delta.x)>m.tile.x*1.08 or delta.y<m.tile.y*.35:continue
+			if m.cam.global_basis.z.dot(body.position-back.position)<=0.:continue
+			if front.id not in poses:poses[front.id]=silhouette(m,body)
+			for shape in poses[front.id]:
+				if not area.intersects(shape):continue
+				if rear.z==inspecting:
+					fading[front.id]=true
+					break
+				if rear.id not in occluders:occluders[rear.id]=[]
+				occluders[rear.id].append(shape)
+	return fading
 
 
 func show_ward(m, body):
@@ -77,6 +158,7 @@ func break_ward(m, body):
 # A weapon hit can spend a shield before its contact animation. Keep the
 # shell on that body until contact even when the shield blocks all damage.
 func update(m):
+	var fading=depth_order(m)
 	var striking = {}
 	var blocking = {}
 	for task in m.cues:
@@ -99,11 +181,15 @@ func update(m):
 			if covered != body.get_meta("in_cover",false) or (not m.g.grass.is_empty() and body.visible==covered):
 				body.visible = not covered
 				body.set_meta("in_cover",covered)
-		set_veil(body.get_child(0), u.s==0 and covered)
+		var blocking_view=u.id in fading
+		set_veil(body.get_child(0),u.s==0 and covered,blocking_view)
+		update_echo(m,u,body)
 		if u.shield:
 			show_ward(m,body)
 		elif not blocking.has(u.id) and not striking.has(u.z):
 			break_ward(m,body)
+		var bubble=body.get_node_or_null("Ward")
+		if bubble and not bubble.is_queued_for_deletion():bubble.visible=not blocking_view
 
 
 static func flake(h, p, r, c):
@@ -138,18 +224,28 @@ static func snow(h, t):
 				crystal(h, pt, Vector2.UP.rotated(.21 * cos(i)), .084 * r, c, .82)
 
 
-static func echo(h, u, t, r):
-	var p = h.m.board_c[u.shadow]
-	var c = BLUE if u.s == 0 else VIOLET
-	Magic.oval(h, p, r * .33, .46, c, .72, t * .36)
-	var face = p - Vector2(0, .23 * r + .036 * r * cos(t * 3.))
-	h.draw_circle(face, .169 * r, Color("211c4fd6"), true, -1., true)
-	for s in SIGNS:
-		var ear = face + Vector2(.127 * s, -.169) * r
-		crystal(h, ear, Vector2(s * .44, -.91), .154 * r, c, .91)
-		var eye = face + Vector2(.079 * s, 0) * r
-		h.draw_line(eye, eye + Vector2(.048 * s, -.049) * r, ICE, 2.6, true)
-		Magic.halo(h, eye, r * .117, c, .74)
+func update_echo(m,u,body):
+	var echo=body.get_node_or_null("FoxEcho")
+	if u.shadow<0 or u.shade_end<m.g.turn or not body.visible or u.shadow in m.player_view().units:
+		if echo:echo.hide()
+		return
+	if not echo:
+		# It lives as long as its owner but stays on the original tile.
+		echo=MeshInstance3D.new()
+		echo.name="FoxEcho"
+		echo.top_level=true
+		echo.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		echo.mesh=QuadMesh.new()
+		echo.material_override=ShaderMaterial.new()
+		echo.material_override.shader=preload("res://shaders/fox_echo.gdshader")
+		echo.material_override.set_shader_parameter("tint",BLUE if u.s==0 else VIOLET)
+		body.add_child(echo)
+	var width=m.spacing.x*(.98 if u.k==12 else .81)
+	var origin=m.point(u.shadow)-Vector3(0,0,.19)
+	echo.global_position=origin+Vector3.UP*width*.30
+	echo.global_basis=m.cam.global_basis.scaled(Vector3.ONE*width*.84)
+	echo.material_override.set_shader_parameter("phase",(m.tick if m.animals else .46)+.73*u.id)
+	echo.show()
 
 
 static func guard(h, foot, r, t, plated):
@@ -239,8 +335,7 @@ static func draw(h):
 		var r = m.tile.x * (.98 if u.k == 12 or u.k in D.BUILDINGS else .81)
 		var foot = m.cam.unproject_position(body.position - Vector3(0, .02, .19))
 		var center = foot + Vector2.UP * r * .45
-		if u.shade_end >= g.turn and u.shadow not in g.units:
-			echo(h, u, t, r)
+		if body.get_child(0).get_meta("blocking_view",false):continue
 		if u.shield:
 			guard(h, foot, r, t, false)
 		if u.id in h.armour_hits and h.visible_armor(u)>0 and m.tile.x>=84. and not m.visible_cover(u):

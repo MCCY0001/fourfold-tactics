@@ -728,6 +728,7 @@ func start(number = 0, theme_id = -1, opening = false, starter = -1, course = nu
 	hud.armour_hits.clear()
 	hud.prior_units.clear()
 	hud.gear.reset()
+	status_fx.occluders.clear()
 	hud.hand_cards.clear()
 	hud.bursts.clear()
 	world.show()
@@ -798,6 +799,8 @@ func start(number = 0, theme_id = -1, opening = false, starter = -1, course = nu
 	elif opening:
 		intro.begin(self)
 		sound.fx("card")
+	elif course!=null and not profile.reduced_motion:
+		intro.begin(self,true)
 	elif strategy in [Campaign.PUZZLE, Campaign.TUTORIAL]:
 		feedback.settle()
 		sound.turn_start()
@@ -1326,8 +1329,8 @@ func command(t, a = -1, z = -1, plus = false, choice = -1, follow = []):
 	if not old_gear.is_empty() and not g.hidden_at(z,0):
 		hud.gear.change(g.heroes[g.side],old_gear,tick,.82*Model.Sculpt.CATCH*speed,origin,not user_drop)
 	var score_time=0.
-	if t=="end" and g.objective!=null and g.objective.rule=="flags" and not rim.covenant.standards.flashes.is_empty():
-		score_time=rim.covenant.standards.SCORE_DURATION
+	if t=="end" and g.objective!=null and g.objective.rule=="flags":
+		score_time=rim.covenant.standards.remaining(tick)
 	if t=="end" and g.winner>=0:
 		play_events(t,before,speed)
 		wait=maxf(wait,score_time)
@@ -1528,7 +1531,6 @@ func advance_game(delta):
 					# sampling the public body until its actual death cue.
 					if figure.reaction.y>0.: figure.feedback(tick)
 					figure.cloth.update(figure, delta, animals)
-		status_fx.update(self)
 	hud.queue_redraw()
 	if screen == "battle":
 		var target = orbit
@@ -1539,6 +1541,7 @@ func advance_game(delta):
 		zoom_center = zoom_center.lerp(zoom_focus, blend)
 		panorama = move_toward(panorama, 1. if scenic else 0., delta * (1.18 if scenic else 3.))
 		position_view()
+		status_fx.update(self)
 		if intro.active:
 			intro.advance(self, delta)
 			update_ground(delta)

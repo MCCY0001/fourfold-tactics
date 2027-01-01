@@ -124,13 +124,14 @@ func density():
 				var unit={"id":z,"z":z,"k":12 if z==40 else 4,"s":mode%2}
 				var a=h.badge_layout(unit,m.board_c[z])
 				check((a.heart>a.radius)==(z==40),"only heroes enlarged")
-				for pair in [[a.right,a.heart],[a.left,a.radius]]:
+				check(a.left.x<a.center.x and a.right.x>a.center.x and a.actions.position.y>a.center.y+a.radius,"attack, armor, life and actions below")
+				for pair in [[a.right,a.heart],[a.center,a.radius],[a.left,a.radius]]:
 					var extent=Vector2.ONE*(pair[1]*1.19)
 					var cover=Rect2(pair[0]-extent,extent*2.)
 					check(a.bounds.encloses(cover),"impact stays in tile "+str([mode,zoom,z,cover,a.bounds]))
 					check(not footprint.any(func(b):return b.intersects(cover)),"no crossing")
 					footprint.append(cover)
-				h.gear.reserve(unit,a.dots,a.right,a.left,a.radius,true,z==40,a.heart,a.bounds)
+				h.gear.reserve(unit,a,true,z==40)
 			var icon=h.gear.placement(40,m.tile.x)
 			check(not h.gear.occupied.any(func(b):return b.intersects(icon)),"reserves HP, armour, AP and concealment "+str([mode,zoom,icon]))
 			check(icon.position.y<h.gear.anchors[40][0].y and icon.size.x>=13.,"weapon above heart")
@@ -151,12 +152,18 @@ func inspect_replacement():
 	g.players[0].hand=[36]
 	g.players[0].energy=10
 	m.sync()
+	var old_power=h.visible_attack(u)
 	h.gear.rects[u.id]=h.card_rect(0)
 	check(h.subject_at(h.card_rect(0).get_center()).get("i")==0,"hand takes priority over obscured badge")
 	m.command("card",0,u.z)
+	check(h.visible_attack(u)==old_power,"displayed attack waits for catch")
 	var old=h.inspect_effects(u)[0]
 	check(old.size()==1 and old[0][3]==0,"new weapon passive waits for catch")
 	advance(.5)
+	check(h.visible_attack(u)==g.power(u) and h.visible_attack(u)==g.C[36].atk+3,"live weapon and low life bonus")
+	var defender=g.heroes[1]
+	defender.mark=g.turn
+	check(g.power(u,defender)==h.visible_attack(u)+2,"target modifiers only count against the chosen defender")
 	var current=h.inspect_effects(u)
 	check(current[0].size()==1 and current[0][0][3]==36 and current[1].size()==1,"weapon and passive switch together in separate groups")
 	check(h.UnitEffects.layout(current).size()==2,"no debuff panel without debuffs")
@@ -220,7 +227,7 @@ func all_cells():
 					if j<0 or j>80 or not m.g.inside(j):continue
 					var unit={"id":j,"z":j,"k":12,"s":0}
 					var a=h.badge_layout(unit,m.board_c[j])
-					h.gear.reserve(unit,a.dots,a.right,a.left,a.radius,true,true,a.heart,a.bounds)
+					h.gear.reserve(unit,a,true,true)
 				var slot=h.gear.placement(z,m.tile.x)
 				var clear=not h.gear.occupied.any(func(b):return b.intersects(slot))
 				var space=absf(slot.size.x-slot.size.y)
@@ -228,9 +235,56 @@ func all_cells():
 					["weapon and durability",layout,zoom,z,slot])
 
 
+func hover_frame(dt):
+	m.tick+=dt
+	h.queue_redraw()
+	await RenderingServer.frame_post_draw
+
+
+func hover_sequence(view):
+	m.start(412,1)
+	m.handheld=false
+	m.profile.reduced_motion=false
+	m.feedback.settle()
+	m.wait=0.
+	var hero=g.heroes[0]
+	hero.armor=4
+	g.apply_curse(hero,2)
+	var motion=InputEventMouseMotion.new()
+	motion.position=m.board_c[hero.z]
+	view.push_input(motion,true)
+	await hover_frame(0.)
+	var card=h.hover_layer
+	var effects=card.hover_layer
+	check(not card.visible,"no immediate popup")
+	await hover_frame(h.HOVER_DELAY+.01)
+	await hover_frame(h.HOVER_REVEAL*.5)
+	check(card.visible and card.scale.x<1. and card.self_modulate.a>0. and card.self_modulate.a<1. and not effects.visible,"card alone grows and fades in")
+	var anchor=card.pivot_offset
+	await hover_frame(h.HOVER_REVEAL)
+	check(card.scale==Vector2.ONE and card.self_modulate.a==1. and effects.visible and effects.scale.x<1. and effects.self_modulate.a>0. and effects.self_modulate.a<1.,"effects follow the complete card")
+	await hover_frame(h.HOVER_REVEAL)
+	check(card.pivot_offset==anchor and effects.scale==Vector2.ONE and effects.self_modulate.a==1.,"stable card while effects open")
+	motion.position=Vector2.ZERO
+	view.push_input(motion,true)
+	await hover_frame(0.)
+	check(not card.visible and not effects.is_visible_in_tree(),"moving away hides both")
+	m.profile.reduced_motion=true
+	motion.position=m.board_c[hero.z]
+	view.push_input(motion,true)
+	await hover_frame(0.)
+	await hover_frame(h.HOVER_DELAY+.01)
+	check(effects.is_visible_in_tree() and effects.scale==Vector2.ONE and card.scale==Vector2.ONE,"reduced motion skips both animations")
+
+
 func run():
 	m=load("res://main.tscn").instantiate()
-	root.add_child(m)
+	# Inject a local pointer without moving the system cursor.
+	var view=SubViewport.new()
+	view.size=Vector2i(1600,900)
+	view.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+	root.add_child(view)
+	view.add_child(m)
 	m.quiet=true
 	m.haste=false
 	m.layout=1
@@ -243,5 +297,7 @@ func run():
 	inspect_replacement()
 	all_cells()
 	await obstacle_clearance()
+	if DisplayServer.get_name()!="headless":
+		await hover_sequence(view)
 	print("WEAPONS_OK ",checks," loadouts ",loadouts," ERRORS ",failures)
 	m.finish()

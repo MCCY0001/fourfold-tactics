@@ -42,25 +42,27 @@ func equipped(m,hero):
 	return m.held.get(hero.id,hero)
 
 
-static func cover_rect(left,radius,shield):
+static func cover_rect(left,radius):
 	var size = clampf(radius*.78,6.,10.)
-	var at = left+Vector2.UP*(radius+size+1.5 if shield else 0.)
+	var at = left+Vector2(-radius*.56,-radius-size-1.5)
 	return Rect2(at-Vector2.ONE*size,Vector2.ONE*size*2.)
 
 
-func reserve(u,center,right,left,radius,shield,stealth,heart=0.,cell=Rect2()):
-	heart = maxf(radius,heart)
+func reserve(u,layout,shield,stealth):
+	var radius=layout.radius
+	var heart=layout.heart
 	var span = Vector2.ONE*(radius+1.7)
 	var crown = .63*heart if heart>radius else 0.
 	var life = Vector2.ONE*(heart+1.7)
-	occupied.append(Rect2(right-life,life*2.).grow_side(SIDE_TOP,crown))
-	if shield: occupied.append(Rect2(left-span,span*2.))
+	occupied.append(Rect2(layout.right-life,life*2.).grow_side(SIDE_TOP,crown))
+	occupied.append(Rect2(layout.left-span,span*2.))
+	if shield: occupied.append(Rect2(layout.center-span,span*2.))
 	if stealth:
-		occupied.append(cover_rect(left,radius,shield))
-	occupied.append(Rect2(center-Vector2(11,4),Vector2(22,8)))
+		occupied.append(cover_rect(layout.left,radius))
+	if layout.actions.has_area(): occupied.append(layout.actions)
 	if u.k==12:
-		anchors[u.id]=[right,heart+crown]
-		cells[u.id]=cell
+		anchors[u.id]=[layout.right,heart+crown,layout.center.y-span.y]
+		cells[u.id]=layout.bounds
 
 
 # In dense ranks a fixed offset can land on the next row. Search the
@@ -106,7 +108,7 @@ func placement(id,_stride):
 	var ideal = clampf(minf(cell.size.x*.245,clearance),13.,32.)
 	# A small inset seal could cover the whole weapon. Reserve its own
 	# socket beside the artwork or below it in a narrow vertical gap.
-	var choices = [Vector2(27.,13.),Vector2(13.,27.),Vector2(11.,24.)]
+	var choices = [Vector2(27.,13.),Vector2(24.,11.),Vector2(13.,27.),Vector2(11.,24.)]
 	if ideal>=24.:
 		choices.push_front(Vector2.ONE*ideal)
 	elif ideal>13.:
@@ -115,6 +117,10 @@ func placement(id,_stride):
 	var least=INF
 	for dims in choices:
 		var y=maxf(cell.position.y,heart.y-radius-2.-dims.y)
+		# On the far rows the previous piece's action gems can overhang the
+		# cell. Slide the compact strip down into the gap between both rows.
+		if dims.y<=13.:
+			y=maxf(y,anchors[id][2]-.1-dims.y)
 		var right=cell.end.x-dims.x
 		var xs=[right]
 		for block in occupied:
@@ -190,6 +196,7 @@ func draw(h):
 		if current.w<0 and not fx: continue
 		if hero.s==1 and m.visible_cover(hero): continue
 		var rect=placement(hero.id,m.tile.x)
+		if m.status_fx.badge_hidden(hero.id,rect.get_center()):continue
 		occupied.append(rect)
 		var pulse=0.
 		var opacity=1.

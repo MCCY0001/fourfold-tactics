@@ -204,6 +204,7 @@ func wheel():
 		var deal = m.opening_hand
 		var state = g.rng.state
 		check(is_equal_approx(deal.offset_at(0.),deal.offset_at(deal.SPIN)),"dial gathers light before spinning")
+		check(deal.offset_at(deal.SPIN)-deal.offset_at(deal.BRAKE)>4.*TAU,"more than four rotations before settling")
 		var first_rebound = deal.offset_at(lerpf(deal.BRAKE,deal.REVEAL,.4))
 		check(first_rebound>0 and first_rebound<absf(deal.offset_at(deal.BRAKE)),"counter-swing loses energy")
 		var before = g.players[0].hand.duplicate()

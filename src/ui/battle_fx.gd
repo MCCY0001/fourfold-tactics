@@ -24,11 +24,11 @@ const BURN = 2.94
 var overflow = []
 var sounded = -1
 var burned = -1
-const PLAYER_BANNER = 1.54
-const OPPONENT_BANNER = 1.37
+const ENTER = .40
+const LEAVE = .46
+const PLAYER_BANNER = ENTER + 1.22 + LEAVE
+const OPPONENT_BANNER = ENTER + 1.08 + LEAVE
 const BANNER_SCALE = .66
-const ENTER = .32
-const LEAVE = .36
 var started = -10.
 var banner_delay = 0.
 var realm_cue = ""
@@ -332,7 +332,7 @@ func draw_burn(h, k, own, age):
 	var f = smoothstep(0., .58, age)
 	var flip = smoothstep(.17, .50, age)
 	# Keep the full card below the turn ribbon during an overflow draw.
-	var target = h.m.board_c[40] + Vector2.DOWN * (58. * BANNER_SCALE + h.cinder.FACE.size.y * .5 + 16.)
+	var target = banner_center(h) + Vector2.DOWN * (58. * BANNER_SCALE + h.cinder.FACE.size.y * .5 + 16.)
 	var pos = (DECK if own else FOE).lerp(target, f)
 	var zoom = lerpf(.18, 1., f)
 	var scale = Vector2(maxf(.025, absf(2. * flip - 1.)), 1.) * zoom
@@ -367,6 +367,11 @@ func banner_title(m):
 	return m.g.action_label()
 
 
+# This is a screen overlay. The camera can put the centre tile off screen.
+static func banner_center(h):
+	return h.get_viewport_rect().get_center()
+
+
 func draw_banner(h):
 	var m = h.m
 	var title = banner_title(m)
@@ -381,10 +386,11 @@ func draw_banner(h):
 	var enter = smoothstep(0., ENTER, age)
 	var leave = smoothstep(duration - LEAVE, duration, age)
 	var alpha = enter * (1. - leave)
-	var size = .82 + .18 * enter + .031 * sin(PI * enter) - .11 * leave
+	if alpha<.003:return
+	var size = .59 + .41 * enter + .077 * sin(PI * enter) - .34 * leave
 	if m.profile.reduced_motion:
 		size = 1.
-	h.draw_set_transform(m.board_c[40], 0, Vector2.ONE * size * BANNER_SCALE)
+	h.draw_set_transform(banner_center(h), 0, Vector2.ONE * size * BANNER_SCALE)
 	h.draw_texture_rect(
 		h.shadow_map, Rect2(-485,-157,970,314),false,Color(Color("061129"),.83*alpha)
 	)

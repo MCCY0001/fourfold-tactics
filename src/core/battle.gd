@@ -640,13 +640,14 @@ func weapon(u):
 	return C[u.w if u.w >= 0 else u.k]
 
 
-func power(u, v):
+# With no defender, show only the attack available before choosing a target.
+func power(u, v=null):
 	var atk = u.get("rite_power",weapon(u).atk) + u.bonus + extra_attack(u, v)+int(u.get("enchant",0)==8)
 	if u.w == 36 and u.hp * 2 <= maxhp(u):
 		atk += 3
-	if u.w == 37 and v.k in DB.BUILDINGS:
+	if v!=null and u.w == 37 and v.k in DB.BUILDINGS:
 		atk += 4
-	if u.w == 20 and v.hp < maxhp(v):
+	if v!=null and u.w == 20 and v.hp < maxhp(v):
 		atk += 2
 	if u.k == 30 and u.hp <= 3:
 		atk += 3
@@ -665,11 +666,11 @@ func power(u, v):
 		atk += 2
 	if buff and u.k not in DB.BUILDINGS:
 		atk += 1
-	if (u.w == 3 or u.k == 32) and v.k in DB.BUILDINGS:
+	if v!=null and (u.w == 3 or u.k == 32) and v.k in DB.BUILDINGS:
 		atk *= 2
 	if drum_ready(u):
 		atk += 1
-	return atk + (2 if v.mark >= turn else 0)
+	return atk + (2 if v!=null and v.mark >= turn else 0)
 
 
 func drum_ready(u):
@@ -1920,29 +1921,27 @@ func alt_name(u):
 
 func extra_attack(u, v):
 	var b = u.boost + u.brand + u.rage
-	if (u.k == 89 or u.w == 99) and v.k in DB.BUILDINGS:
-		b += 1
-	if v.k in DB.ARMY:
-		if u.k == 93 and v.hp < maxhp(v):
-			b += 2
-		if u.k == 95 and v.hp == maxhp(v):
-			b += 1
-	if u.w==162 and v.z in ice and ice[v.z].s==u.s: b+=2
-	if u.w==164 and v.k not in DB.BUILDINGS and hard_backstop(u.z,v.z): b+=2
+	if v!=null:
+		if (u.k == 89 or u.w == 99) and v.k in DB.BUILDINGS: b += 1
+		if v.k in DB.ARMY:
+			if u.k == 93 and v.hp < maxhp(v): b += 2
+			if u.k == 95 and v.hp == maxhp(v): b += 1
+			if u.k == 133 and far(u): b += 2
+		if u.w==162 and v.z in ice and ice[v.z].s==u.s: b+=2
+		if u.w==164 and v.k not in DB.BUILDINGS and hard_backstop(u.z,v.z): b+=2
+		if u.w==159 and u.used==1 and adj(v.z).any(func(n): return n in units and units[n].s==u.s and DB.unit_type(units[n].k)=="灵狐"): b+=2
+		if u.k==145 and v.mark>=turn: b+=2
+		if u.w == 116 and v.curse >= turn: b += 2
+		if u.k == 66 and v.k in DB.BUILDINGS: b += 1
 	if u.k==157 and heroes[u.s].used>=2: b+=2
-	if u.w==159 and u.used==1 and adj(v.z).any(func(n): return n in units and units[n].s==u.s and DB.unit_type(units[n].k)=="灵狐"): b+=2
 	if u.k==138 and formed(u): b+=2
 	if u.k==140 and u.shield: b+=2
-	if u.k==145 and v.mark>=turn: b+=2
-	if u.k==148 and adj(u.z).any(func(n): return n in units and units[n].s!=side and units[n].k in DB.ARMY): b+=1
+	if u.k==148:
+		var attacker=u.s if v==null else side
+		if adj(u.z).any(func(n): return n in units and units[n].s!=attacker and units[n].k in DB.ARMY): b+=1
 	if u.w == 122 and u.get("blood_bolt",-1)==turn: b += 2
 	if u.k == 132 and u.hp<=4: b += 1
-	if u.k == 133 and v.k in DB.ARMY and far(u): b += 2
-	if u.w == 116 and v.curse >= turn:
-		b += 2
 	if u.k == 47 and beside(u, true):
-		b += 1
-	if u.k == 66 and v.k in DB.BUILDINGS:
 		b += 1
 	if u.k == 46:
 		for n in adj(u.z):
@@ -1951,7 +1950,7 @@ func extra_attack(u, v):
 				break
 	if u.k in [84,87,114] and u.soul:
 		b += 2
-	if flank(u, v):
+	if v!=null and flank(u, v):
 		b += maxi(
 			2 if u.k == 73 else (2 if u.k == 76 else 0),
 			maxi(1 if neighbors(u, 74) else 0, 3 if u.flank else 0)

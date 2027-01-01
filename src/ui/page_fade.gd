@@ -21,7 +21,8 @@ func current(m):
 	if m.screen == "battle":
 		if m.g.winner >= 0 and m.wait <= 0.: return "result"
 		return "battle"
-	if h.section in ["heroes", "decks"]:
+	# A tab changes content inside the hall. Only a full view replaces it.
+	if h.section in ["heroes", "decks"] and h.road.full():
 		return h.section + "/" + h.road.page
 	if h.section == "setup" and m.journey.modern(m):
 		var v = h.festival_view
@@ -29,6 +30,7 @@ func current(m):
 		if v.stage.peeking: return "festival/map"
 		if v.page == "fire": return "festival/camp"
 		if v.page == "store": return "festival/market"
+		if v.page in ["deck","plan","enchant","recast","exchange"]: return "festival/workshop"
 		if v.page != "": return "festival/" + v.page
 		if v.fullscreen(r): return "festival/" + v.scene(r)
 	return h.section

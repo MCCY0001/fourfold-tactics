@@ -20,6 +20,8 @@ const TITLE_IN=.42
 const TITLE_HOLD=1.65
 const TITLE_OUT=.78
 const SWEEP = FADE_END + TITLE_IN + TITLE_HOLD + TITLE_OUT
+const ASSEMBLE = .42
+var lesson_pieces = []
 var active = false
 var age = 0.
 var speaker = -1
@@ -40,15 +42,28 @@ func clear():
 		orb.hide()
 		orb.queue_free()
 	orbs.clear()
+	for body in lesson_pieces:
+		if is_instance_valid(body):
+			body.show()
+			body.scale=Vector3.ONE
+	lesson_pieces.clear()
 
 
-func begin(m):
+func begin(m,lesson_only=false):
 	clear()
 	active = true
 	age = .65 if m.profile.reduced_motion else -SWEEP
 	speaker = -1
 	m.feedback.settle()
 	m.position_view()
+	if lesson_only:
+		# A prepared exercise has its own formation and no opening hand.
+		# Keep it off the empty arena until the camera has almost settled.
+		for body in m.bodies.values():
+			if body.visible:
+				lesson_pieces.append(body)
+				body.hide()
+		return
 	for hero in m.g.heroes:
 		m.bodies[hero.id].hide()
 		var orb = Arrival.create(hero.race)
@@ -60,6 +75,16 @@ func begin(m):
 
 
 func advance(m, delta):
+	if not lesson_pieces.is_empty():
+		age+=delta
+		if age>=0.:
+			finish(m)
+		elif age>-ASSEMBLE:
+			var size=smoothstep(-ASSEMBLE,0.,age)
+			for body in lesson_pieces:
+				body.scale=Vector3.ONE*maxf(.01,size)
+				body.show()
+		return
 	# Hold the portraits while each actual recording plays. A mirrored
 	# match needs only one reading.
 	if age >= .65 and age < 2.65 and not m.quiet and m.profile.volume > 0 and m.profile.mix.Voice>0 and m.sound.speech:
@@ -95,14 +120,19 @@ func advance(m, delta):
 func finish(m):
 	if not active:
 		return
+	var lesson_only=not lesson_pieces.is_empty()
 	clear()
 	m.position_view()
-	m.sound.stop_voice()
-	for hero in m.g.heroes:
-		var body = m.bodies[hero.id]
-		body.show()
-		body.scale = Vector3.ONE
-	m.story_view.open_duel(m)
+	if lesson_only:
+		m.guide.last_pointer=m.hud.mouse
+		m.sound.turn_start()
+	else:
+		m.sound.stop_voice()
+		for hero in m.g.heroes:
+			var body = m.bodies[hero.id]
+			body.show()
+			body.scale = Vector3.ONE
+		m.story_view.open_duel(m)
 	m.change_time = m.tick
 	m.mark_key = []
 	m.touch.reset()
@@ -114,7 +144,7 @@ func path(start, end, side, t):
 
 
 # Hold just the last rendered frame while the live board warms up underneath.
-# Tutorial and resumed games skip the hero entrance but share this curtain.
+# Lessons and resumed games share this curtain with regular matches.
 func launch(m,between_stages=false):
 	map_point=Vector2.INF
 	departure=null
@@ -166,18 +196,17 @@ func draw(h):
 		h.weather(m.tick,m.scenery)
 	if age < 0.:
 		var elapsed=age+SWEEP
-		if departure:return
 		var start=FADE_END if launch_time>=0. else 0.
+		if elapsed<=start:return
 		var alpha = smoothstep(start, start + TITLE_IN, elapsed) * (1. - smoothstep(-TITLE_OUT, 0., age))
 		var p = Vector2(800.,747.)
 		h.draw_texture_rect(h.shadow_map, Rect2(353,601,894,284),false,Color(Color("030817"),alpha))
 		h.mid(m.g.THEMES[m.scenery], 0, p.y, 1600, 46, Color(h.CREAM,alpha))
 		h.Metal.trim_line(h, p.y+28., 606,388, Color(h.GOLD,alpha))
 		return
-	var fade = 1. - smoothstep(2.68, 3.62, age)
 	var shrink = smoothstep(2.65, 3.14, age)
 	var flight = smoothstep(3.09, ARRIVAL, age)
-	h.draw_rect(Rect2(0, 0, 1600, 900), Color(.016, .041, .093, .85 * fade))
+	# Keep the board at gameplay brightness as the portraits become orbs.
 	for side in [1, 0]:
 		var hero = m.g.heroes[side]
 		var enemy = side == 1
@@ -192,6 +221,7 @@ func draw(h):
 			h.draw_set_transform(pos, 0., Vector2.ONE * (1. - shrink))
 			var text_x = -650 if enemy else 140
 			var base = Color("641f31") if enemy else Color("0f416e")
+			h.draw_texture_rect(h.shadow_map,Rect2(Vector2(text_x-190,-160),Vector2(890,320)),false,Color("061020e0"))
 			h.wash(Rect2(-900, -117, 900, 234), Color(base, 0.), base)
 			h.wash(Rect2(0, -117, 900, 234), base, Color(base, 0.))
 			for j in [-1, 1]:
@@ -215,6 +245,7 @@ func draw(h):
 		var scale = smoothstep(.28, .67, age) * (1. - shrink)
 		if scale > 0.:
 			h.draw_set_transform(Vector2(800, 450), 0., Vector2.ONE * scale)
+			h.draw_texture_rect(h.shadow_map,Rect2(-229,-92,458,184),false,Color("061020ed"))
 			h.wings(Vector2.ZERO, 78, 170, h.EDGE)
 			h.mid("VS", -100, 22, 200, 63, h.GOLD)
 			if m.guide.active(m):

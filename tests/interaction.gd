@@ -166,15 +166,16 @@ func exercise():
 	await press("tutorial")
 	await settle()
 	expect(m.screen=="battle" and m.guide.active(m) and m.g.side==0 and not m.g.drafting, "one click to play")
-	expect(m.feedback.count==0 and m.guide.showing,"hand ready when the first hint appears")
 	var recruit = m.hud.card_rect(0).get_center()
-	if m.intro.covered(m):
+	if m.intro.active:
+		expect(not m.guide.showing,"no tutorial overlay during fly-in")
 		click(recruit)
 		click(recruit,false)
 		expect(m.chosen<0,"launch click cannot select a hidden card")
-		m._process(m.intro.FADE_END)
+		m._process(m.intro.SWEEP+.01)
 		await RenderingServer.frame_post_draw
 		recruit=m.hud.card_rect(0).get_center()
+	expect(m.feedback.count==0 and m.guide.showing,"hand ready when the first hint appears")
 	click(recruit)
 	click(recruit,false)
 	expect(m.chosen==0 and 39 in m.aim,"starter can be selected when the board appears")

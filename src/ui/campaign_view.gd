@@ -198,10 +198,18 @@ static func goal_label(g):
 	return o.label(g) + (" · %d轮" % o.limit if o.limit > 0 else "")
 
 
+const SCORE_BOX=Rect2(672,76,256,50)
+
+static func flag_socket(seat):
+	return SCORE_BOX.get_center()+Vector2(89*(2*seat-1),-1)
+
 static func flag_score(h,o):
-	var box=Rect2(672,76,256,50)
-	h.buttons.objective=box
-	Kit.plaque(h,box,box.has_point(h.mouse),h.pressing("objective"),Kit.GOLD)
+	var standards=h.m.rim.covenant.standards
+	var now=h.m.tick
+	var box=SCORE_BOX
+	var active=h.g.winner<0
+	if active:h.buttons.objective=box
+	Kit.plaque(h,box,active and box.has_point(h.mouse),active and h.pressing("objective"),Kit.GOLD)
 	var center=box.get_center()
 	h.Metal.cut(h,Rect2(center-Vector2(22,21),Vector2(44,42)),12,Kit.GOLD)
 	h.Metal.cut(h,Rect2(center-Vector2(20,19),Vector2(40,38)),11,Color("362315"))
@@ -209,25 +217,36 @@ static func flag_score(h,o):
 	for s in 2:
 		var direction=1-2*s
 		var ink=Color("38baff") if s==0 else Color("ff5260")
-		var p=box.get_center()-Vector2(99*direction,0)
-		h.draw_line(p+Vector2.UP*13,p+Vector2.DOWN*14,Kit.GOLD,2.6,true)
-		h.jewel(p+Vector2.UP*14,3.6,Kit.GOLD)
-		var cloth=PackedVector2Array([p+Vector2(0,-10),p+Vector2(24*direction,-10),
-			p+Vector2(19*direction,-1),p+Vector2(24*direction,8),p+Vector2(0,8)])
-		h.draw_colored_polygon(cloth,ink.darkened(.24))
-		h.draw_polyline(cloth,Kit.GOLD,1.4,true)
-		h.jewel(p+Vector2(10*direction,-1),4.,Kit.CREAM)
-		Kit.label(h,str(o.points[s]),center.x-50*direction-22,110,44,26,ink.lightened(.32),true,true)
+		var p=flag_socket(s)
+		var x=center.x-50*direction
+		var points=standards.displayed_points(o,s,now)
+		var t=standards.landing_age(s,now)/standards.LANDING
+		var still=h.m.profile.reduced_motion
+		var pulse=0. if still else sin(PI*pow(t,.58))*(1.-t)
+		if t<1.:
+			if not still and h.m.profile.flash>0:
+				h.draw_arc(p,12.+24.*t,0.,TAU,32,Color(Kit.GOLD,1.-t),2.,true)
+			var y=box.end.y+29-(0. if still else 7.*t)
+			var alpha=1.-smoothstep(.52,1.,t)
+			var gain="+"+str(standards.flights.size() if still else 1)
+			h.draw_texture_rect(h.shadow_map,Rect2(x-46,y-38,92,60),false,Color(Kit.NAVY,.94*alpha))
+			h.mid(gain,x-25,y+2,50,25,Color(Kit.NAVY,alpha),true)
+			h.mid(gain,x-25,y,50,25,Color(Kit.GOLD,alpha),true)
+		standards.emblem(h,p,s,ink,1.+.38*pulse)
+		Kit.label(h,str(points),x-22,110+3*pulse,44,26+roundi(10*pulse),ink.lightened(.32).lerp(Kit.CREAM,pulse),true,true)
+		standards.draw_flights(h,s,p,ink)
 
 
 static func target(h):
 	var m = h.m
 	var g = h.g
-	if g.objective == null or g.winner >= 0:
+	if g.objective == null:
 		return 21
 	if g.objective.rule=="flags":
-		flag_score(h,g.objective)
+		if g.winner<0 or h.m.rim.covenant.standards.remaining(m.tick)>0.:
+			flag_score(h,g.objective)
 		return 21
+	if g.winner >= 0:return 21
 	var label = goal_label(g)
 	var r = Rect2(22,18,334,56)
 	h.Metal.cut(h,r,11,h.GOLD if r.has_point(h.mouse) else h.EDGE)

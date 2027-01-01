@@ -50,6 +50,9 @@ func settle():
 		m._process(.06)
 		if (
 			m.wait <= 0
+			and not m.intro.active
+			and not m.intro.covered(m)
+			and not m.page_fade.covered()
 			and m.queued_step.is_empty()
 			and m.queued_hit.is_empty()
 			and g.pending_magic.is_empty()
@@ -158,6 +161,9 @@ func play_lesson(index):
 	var enemy_start = -1.
 	var seats = [[30,30],[30,30],[30,26],[23,21],[16,15],[7,8]]
 	g = m.g
+	if m.intro.active:
+		check(m.intro.age<0. and not m.guide.showing,"venue before lesson "+str(index))
+		m._process(m.intro.SWEEP+.01)
 	if index==4:
 		m.intro.finish(m)
 		m._process(m.opening_hand.LOT_TIME+.01)
@@ -228,7 +234,7 @@ func quick_start():
 	key(KEY_ENTER)
 	g = m.g
 	check(m.screen == "battle" and guide.active(m), "first home action enters tutorial")
-	check(not m.intro.active and not m.opening_hand.active and not g.drafting, "no opening decisions")
+	check(m.intro.active and m.intro.orbs.is_empty() and not m.opening_hand.active and not g.drafting, "venue without opening decisions")
 	check(g.side == 0 and g.turn == 1 and g.mode == 1 and g.terrain == g.FOREST, "standard board, blue starts")
 	check(g.heroes[0].race == 0 and g.heroes[1].race == 4 and g.players[0].deck == 24 and g.players[1].deck == 3, "fixed lineup")
 	var hand = g.players[0].hand.duplicate()

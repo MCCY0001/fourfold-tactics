@@ -76,6 +76,7 @@ var hand_tick = 0.
 var panels = {}
 var paint_key = []
 var paint_slot = ""
+var hover_layer
 
 
 func _exit_tree():
@@ -132,6 +133,10 @@ func paint_panel():
 	if paint_key.is_empty():
 		return
 	match paint_slot:
+		"unit_hover":
+			paint_preview(paint_key[0],paint_key[1],true)
+		"unit_effects":
+			paint_hover_effects.callv(paint_key)
 		"festival_card":
 			var face=Rect2(0,0,324,432)
 			full_card(paint_key[0],face,false,1.,true)
@@ -285,6 +290,8 @@ func _ready():
 		# No lobby widgets, focus or input inside the offscreen rectangles.
 		for unused in [gallery_filter, deck_filter, library.search]:
 			unused.free()
+		if paint_slot=="unit_hover":
+			add_hover_layer("unit_effects")
 		return
 	for bar in [gallery_filter, deck_filter]:
 		add_child(bar)
@@ -296,6 +303,31 @@ func _ready():
 	library.setup(self)
 	gallery_filter.changed.connect(reset_gallery)
 	deck_filter.changed.connect(func(): editor_start = 0)
+	add_hover_layer("unit_hover")
+
+
+# The card opens from the piece. Its child opens from the card's outer edge
+# only once the card has reached full size, without moving either panel.
+func add_hover_layer(slot):
+	hover_layer=load("res://src/ui/hud.gd").new()
+	hover_layer.paint_slot=slot
+	hover_layer.m=m
+	hover_layer.gear=gear
+	hover_layer.size=Vector2(1600,900)
+	hover_layer.mouse_filter=MOUSE_FILTER_IGNORE
+	hover_layer.hide()
+	add_child(hover_layer)
+
+
+func reveal_hover(key,elapsed):
+	if elapsed<0. and not m.profile.reduced_motion:return
+	hover_layer.g=g
+	hover_layer.preview_since=preview_since
+	hover_layer.paint_key=key
+	var t=1. if m.profile.reduced_motion else clampf(elapsed/HOVER_REVEAL,0.,1.)
+	hover_layer.self_modulate.a=smoothstep(0.,.84,t)
+	hover_layer.scale=Vector2.ONE*lerpf(.32,1.,1.-pow(1.-t,3.))
+	hover_layer.queue_redraw()
 
 
 func reset_gallery():
@@ -509,7 +541,9 @@ func target_seal(z,tint,radius=.35):
 
 func _draw():
 	ground_targets.clear()
+	if hover_layer: hover_layer.paint_key=[]
 	paint_interface()
+	if hover_layer: hover_layer.visible=not hover_layer.paint_key.is_empty()
 	if paint_slot == "":
 		if ground_targets!=last_targets:
 			last_targets=ground_targets.duplicate()
@@ -670,6 +704,7 @@ func paint_interface():
 
 
 const HOVER_DELAY = .5
+const HOVER_REVEAL = .21
 var pinned = {}
 var hovering = {}
 var hover_since = 0.
@@ -944,7 +979,7 @@ func hero_card(u,panel,tint):
 	medallion("heart",visible_life(u),at,23.,{},tint,life_color(u))
 	txt("/ %d"%g.maxhp(u),at.x+28,at.y+8,21,CREAM)
 	medallion("range",weapon.r,Vector2(0,at.y),21.)
-	medallion("atk",weapon.atk,Vector2(-at.x,at.y),23.)
+	medallion("atk",visible_attack(u),Vector2(-at.x,at.y),23.)
 
 
 func draw_preview():
@@ -956,12 +991,20 @@ func draw_preview():
 	if target.has("tile"):
 		RealmMarks.inspect(self,target)
 		return
-	var k = target.k
 	var u = g.units.get(target.z) if target.has("id") else null
 	if target.has("id") and (u == null or u.id != target.id or (u.s == 1 and m.visible_cover(u))):
 		dismiss_preview()
 		return
 	var hovering_unit = u != null and pinned.is_empty() and not m.touch.is_holding()
+	if hovering_unit:
+		hover_layer.prior_units=prior_units
+		reveal_hover([target,u],m.tick-preview_since)
+		return
+	paint_preview(target,u,false)
+
+
+func paint_preview(target,u,hovering_unit):
+	var k=target.k
 	var hero = u != null and k == 12
 	var tint = (BLUE if u.s == 0 else RED) if u else frame_color(k)
 	var description = "" if hero else D.mechanic(k)
@@ -1005,6 +1048,8 @@ func draw_preview():
 		if terms: notes = rules.note_stack(k,UnitEffects.WIDTH if statuses else 408.,19)
 		layout = hover_layout(u,panel,sections,notes)
 		center = layout.card.get_center()
+		# Anchor to the card edge facing the piece, including at board edges.
+		pivot_offset=m.board_c[u.z].clamp(layout.card.position,layout.card.end)
 		zoom = layout.scale
 	transform_card(center,0,Vector2.ONE*zoom)
 	draw_texture_rect(shadow_map,panel.grow(35.),false,Color("030816dd"))
@@ -1024,20 +1069,29 @@ func draw_preview():
 			mid(caption,face.position.x,y,face.size.x,18,tint)
 		if not description.is_empty():
 			rules.draw(self,description,body,text_size,false,true)
-	var explain = terms and m.tick - preview_since >= rules.DELAY
-	if hovering_unit:
-		transform_card(Vector2.ZERO,0,Vector2.ONE*zoom)
-		if statuses: UnitEffects.draw(self,sections,layout.origin)
-		if explain: rules.draw_notes(self,k,notes,layout.notes)
-		transform_card()
-		return
 	transform_card()
+	if hovering_unit:
+		if statuses or terms:
+			var delay = HOVER_REVEAL if statuses else maxf(HOVER_REVEAL,rules.DELAY)
+			reveal_hover([layout,sections,k,notes],m.tick-preview_since-delay)
+		return
 	var left = target.has("z") and m.board_c[target.z].x > center.x
 	if statuses:
 		var top = clampf(center.y-UnitEffects.height(sections)*.5,16.,884.-UnitEffects.height(sections))
 		UnitEffects.draw(self,sections,Vector2(26. if left else 1030.,top))
-	if explain:
+	if terms and m.tick-preview_since>=rules.DELAY:
 		rules.notes(self,k,Rect2(center+panel.position,panel.size),not left if statuses else left)
+
+
+func paint_hover_effects(layout,sections,k,notes):
+	var width = UnitEffects.WIDTH if sections else notes.width
+	var height = maxf(UnitEffects.height(sections),layout.notes.y-layout.origin.y+notes.get("height",0.))
+	var area = Rect2(layout.origin*layout.scale,Vector2(width,height)*layout.scale)
+	pivot_offset = layout.card.get_center().clamp(area.position,area.end)
+	transform_card(Vector2.ZERO,0,Vector2.ONE*layout.scale)
+	if sections: UnitEffects.draw(self,sections,layout.origin)
+	if notes: rules.draw_notes(self,k,notes,layout.notes)
+	transform_card()
 
 
 func edit_race():
@@ -2284,6 +2338,17 @@ func visible_armor(u):
 	return u.armor+u.plate
 
 
+func visible_attack(u):
+	var item = equipped(u.s) if u.k==12 else u
+	var life = visible_life(u)
+	if item.w!=u.w or life!=u.hp:
+		u=u.duplicate()
+		u.w=item.w
+		u.blood_bolt=item.get("blood_bolt",-1)
+		u.hp=life
+	return g.power(u)
+
+
 func armour_change(e):
 	armour_hits[e.id] = {"born":m.tick, "speed":.54 if m.haste else 1., "healing":false}
 
@@ -2325,16 +2390,43 @@ func badge_layout(u, foot):
 	var height = absf(m.board_c[z+row].y-ground.y)
 	# Reserve the edge for the green action outline, including the peak
 	# of the impact pulse. Hold this position even if armor is broken.
-	var radius = clampf(minf(width*.115,height*.188),8.5,15.)
+	var radius = minf(width*.106,clampf(height*.188,7.,15.))
 	var heart = heart_radius(u,radius)
 	var half_width = width*.48
 	var offset = minf(width*.34,half_width-heart*1.18-1.)
-	var center = (foot+Vector2.DOWN*minf(height*.125,12.)).round()
+	var center = (foot+Vector2.DOWN*minf(height*.115,10.)).round()
 	var right = (center+Vector2.RIGHT*offset).round()
 	var left = (center-Vector2.RIGHT*offset).round()
-	var dots = (foot+Vector2.DOWN*minf(height*.32,30.)).round()
+	var gem = clampf(width*.062,4.,7.)
+	var dots = center+Vector2.DOWN*ceilf(radius+gem+1.5)
+	var gap = ceilf(gem*2.)
+	var extent = Vector2((C[u.k].ap-1)*gap*.5+gem*.8,gem) if C[u.k].ap>0 else Vector2.ZERO
 	return {"center":center,"right":right,"left":left,"radius":radius,"heart":heart,
-		"dots":dots,"bounds":Rect2(foot-Vector2(width,height)*.5,Vector2(width,height))}
+		"dots":dots,"gem":gem,"gap":gap,"actions":Rect2(dots-extent,extent*2.),
+		"bounds":Rect2(foot-Vector2(width,height)*.5,Vector2(width,height))}
+
+
+func action_gems(u,layout):
+	var cap = g.action_cap(u)
+	var radius = layout.gem
+	var animated = not m.profile.reduced_motion and m.profile.flash>0
+	for i in cap:
+		var at = layout.dots+Vector2.RIGHT*(i-(cap-1)*.5)*layout.gap
+		var light = m.feedback.brightness(u.id,i,u.ap,m.tick)
+		var glint = 0.
+		if animated and light>0.:
+			# Stagger the glints along a row and between nearby pieces.
+			var phase = m.tick/2.8-u.id*.382-i*.13
+			glint = smoothstep(.76,1.,cos(phase*TAU))*light
+			var halo = Vector2.ONE*radius*(1.9+glint)
+			draw_texture_rect(shadow_map,Rect2(at-halo,halo*2.),false,Color(GOLD,.38*light+.35*glint))
+		var dx = Vector2.RIGHT*radius*.8
+		var dy = Vector2.DOWN*radius
+		draw_colored_polygon(PackedVector2Array([at-dy,at+dx,at+dy,at-dx]),INK)
+		jewel(at,radius-1.2,Color("3c5268").lerp(Color("ffbe27"),light).lerp(CREAM,.64*glint))
+		if light>.02:
+			var shine = Color("fffde2",light*(.75+.25*glint))
+			preload("res://src/ui/wordmark.gd").star(self,at,radius*(.54+.71*glint),shine)
 
 
 static func heart_fill(side,wounded):
@@ -2354,7 +2446,7 @@ func unit_badges(u,final_hit=false, batch=false):
 	var heart = layout.heart
 	var right = layout.right
 	var left = layout.left
-	var center = layout.dots
+	var middle = layout.center
 	var life = visible_life(u)
 	var armor = visible_armor(u)
 	var hp = vitals.get(u.id)
@@ -2364,7 +2456,7 @@ func unit_badges(u,final_hit=false, batch=false):
 	var side = BLUE if u.s==0 else RED
 	# Only group separated, stationary counters. Flush before a moving figure,
 	# crown or impact can overlap the previous unit's text. Below 84 screen
-	# pixels per tile the two counters and their outlines have less room.
+	# pixels per tile the counters and their outlines have less room.
 	batch = (
 		batch and u.k != 12 and not hp and not shell and life > 0 and life < 100 and armor < 100
 		and layout.bounds.size.x >= 84. and p.is_equal_approx(m.board_c[u.z])
@@ -2372,49 +2464,47 @@ func unit_badges(u,final_hit=false, batch=false):
 	)
 	if not batch:
 		flush_badge_numbers()
-	if hp:
+	var show_life = final_hit or not m.status_fx.badge_hidden(u.id,right)
+	if hp and show_life:
 		draw_chips(hp,Rect2(right-Vector2.ONE*heart,Vector2.ONE*heart*2.),false,g.maxhp(u))
 	if life<=0 and (not hp or m.tick-hp.born>.40*hp.speed):
 		return
 	var show_shield = armor>0 or (not shield_pose.is_empty() and m.tick-shell.born<.13*shell.speed)
 	if life>0:
-		gear.reserve(u,center,right,left,radius,show_shield,u.s==0 and m.visible_cover(u),heart,layout.bounds)
+		gear.reserve(u,layout,show_shield,u.s==0 and m.visible_cover(u))
+		if not m.status_fx.badge_hidden(u.id,left):
+			medallion("atk",visible_attack(u),left,radius,{},Color.TRANSPARENT,FULL_HEALTH,batch)
+	if m.status_fx.badge_hidden(u.id,middle):
+		show_shield=false
+		shield_pose={}
 	if not shield_pose.is_empty():
 		var time = (m.tick-shell.born)/shell.speed
 		for i in 6:
 			var dir = Vector2.from_angle(i*TAU/6.+.16)
-			var spark = left + dir*radius*(1.+time*2.7)
+			var spark = middle + dir*radius*(1.+time*2.7)
 			draw_line(spark,spark+dir*5.,Color("c1f8ff",shield_pose.mix),2.,true)
 	if show_shield:
-		medallion("shield",armor,left,radius,shield_pose,side,FULL_HEALTH,batch)
-	if not heart_pose.is_empty():
-		var tint = Color("6bffd2") if hp.healing else Color("ff602e")
-		draw_circle(right,heart*(1.+.62*heart_pose.flash),Color(tint,.27*heart_pose.mix))
-	medallion("heart",life,right,heart,heart_pose,side,life_color(u),batch)
-	if heart>radius:
-		var center_top = right + Vector2.UP * (heart*1.2)
-		var extent = CROWN_ART.size * (heart/128.)
-		draw_texture_rect_region(BADGE_ART,Rect2(center_top-extent,2.*extent),CROWN_ART)
-	if not final_hit and u.s==0 and m.visible_cover(u):
-		var mark = gear.cover_rect(left,radius,show_shield)
+		medallion("shield",armor,middle,radius,shield_pose,side,FULL_HEALTH,batch)
+	if show_life:
+		if not heart_pose.is_empty():
+			var tint = Color("6bffd2") if hp.healing else Color("ff602e")
+			draw_circle(right,heart*(1.+.62*heart_pose.flash),Color(tint,.27*heart_pose.mix))
+		medallion("heart",life,right,heart,heart_pose,side,life_color(u),batch)
+		if heart>radius:
+			var center_top = right + Vector2.UP * (heart*1.2)
+			var extent = CROWN_ART.size * (heart/128.)
+			draw_texture_rect_region(BADGE_ART,Rect2(center_top-extent,2.*extent),CROWN_ART)
+	var mark = gear.cover_rect(left,radius)
+	if not final_hit and u.s==0 and m.visible_cover(u) and not m.status_fx.badge_hidden(u.id,mark.get_center()):
 		var badge = mark.get_center()
 		var r = mark.size.x*.5
 		draw_circle(badge,r,INK)
 		draw_circle(badge,r-1.,Color("256647"))
 		mid("隐",badge.x-12,badge.y+r*.41,24,roundi(r*1.29),Color("ceff9c"),true)
-	if u.s==g.side and life>0:
-		var cap = g.action_cap(u)
-		var space = minf(12.,(right.x-left.x-heart-radius)*.5)
-		var gap = clampf(space*2./maxi(1,cap),3.,8.)
-		var dot = clampf(gap*.36,1.45,2.85)
-		for i in cap:
-			var at = center+Vector2((i-(cap-1)*.5)*gap,0.)
-			var light = m.feedback.brightness(u.id,i,u.ap,m.tick)
-			if light==0. or light==1.:
-				badge_sprite(22+int(light),at,(dot+1.)/4.)
-			else:
-				draw_circle(at,dot+1.,INK)
-				draw_circle(at,dot,INK2.lerp(GOLD,light))
+	if u.s==g.side and life>0 and not m.status_fx.badge_hidden(u.id,layout.dots):
+		action_gems(u,layout)
+	if not final_hit and life>0 and g.objective!=null and g.objective.rule=="flags" and u.z in g.objective.guards:
+		m.rim.covenant.standards.draw_guard(self,u,layout)
 
 
 func draw_chips(fx, r, big, cap, globe = false):
