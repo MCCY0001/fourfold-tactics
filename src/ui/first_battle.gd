@@ -619,7 +619,10 @@ func lineup(h):
 		var tint=h.BLUE if side==0 else h.RED
 		var area=Rect2(p.x-71,p.y+51,142,40)
 		h.Metal.cut(h,area,9.,Color("051323ea"))
-		Kit.label(h,"你的英雄" if side==0 else "对方英雄",area.position.x,area.position.y+27,142,20,tint,true,true)
+		var label = "你的英雄" if side==0 else "对方英雄"
+		if course != null and course.level==0:
+			label = "我方 · 莱昂" if side==0 else "敌方 · 格隆"
+		Kit.label(h,label,area.position.x,area.position.y+27,142,20,tint,true,true)
 		h.draw_colored_polygon(PackedVector2Array([p+Vector2(-7,51),p+Vector2(0,43),p+Vector2(7,51)]),Color("051323ea"))
 
 
@@ -655,6 +658,9 @@ func draw(h):
 		return
 	showing = true
 	lineup(h)
+	if course != null and course.level == 0 and m.g.turn == 1:
+		Kit.badge(h,Rect2(447,606,218,43),"能量 · 出牌",h.BLUE,20)
+		Kit.badge(h,Rect2(935,606,218,43),"行动点 · 移动和攻击",Kit.GOLD,20)
 	if hint_title != content[0]:
 		hint_title = content[0]
 		hint_started = m.tick
@@ -672,28 +678,51 @@ func draw(h):
 	var target = content[2]
 	if target == null:
 		return
-	var pulse = sin(m.tick*3.8) if m.animals else 0.
+	draw_pointer(h,target)
+
+
+func draw_pointer(h,target):
+	var m = h.m
 	var p
+	var angle = 0.
 	if target is Rect2:
-		Kit.edge(h,target.grow(6),Kit.GOLD,22.,3.)
-		p = Vector2(target.get_center().x,target.position.y-3)
-		if target == m.feedback.DECK_RECT: p.y-=14.
+		Kit.edge(h,target.grow(6),Kit.NAVY,24.,8.)
+		Kit.edge(h,target.grow(6),Color("ffda43"),24.,4.)
+		p = Vector2(target.get_center().x,target.position.y-6)
+		if m.opening_hand.active and m.opening_hand.marked.is_empty():
+			# Point from outside the hand, leaving the cost and instruction free.
+			p = Vector2(target.end.x+10,target.get_center().y)
+			angle = PI*.5
+		elif target == m.feedback.DECK_RECT:
+			p.y -= 14.
+		elif not m.opening_hand.active and course != null and course.current()[0] == "card":
+			# Keep the arrow clear of life, energy and action counters.
+			var slot = course.current()[1]
+			if slot == 0 or slot == m.g.players[0].hand.size()-1:
+				var left = slot == 0
+				p = Vector2(target.position.x-8 if left else target.end.x+8,target.get_center().y)
+				angle = -PI*.5 if left else PI*.5
+			else:
+				p.y = target.position.y+57.
 	else:
 		if not Rect2(24,98,1552,510).has_point(target): return
-		if h.mouse.distance_to(target) < m.tile.x*.45:
-			return
 		var tile = m.cell(target)
 		p = target if tile not in h.g.units else target - Vector2(0,m.tile.y*1.14)
-		# A move up the board can project the selected model over its destination.
 		if tile not in h.g.units and tile+9 in h.g.units:
 			p.x += m.tile.x*.31
-		if p.y<92: p = target+Vector2(m.tile.x*.31,-12)
-	p.y -= 5.+pulse*3.
-	for j in [0,1]:
-		var at = p+Vector2.UP*j*9
-		var pts = PackedVector2Array([at+Vector2(-11,-8),at,at+Vector2(11,-8)])
-		h.draw_polyline(pts,Kit.NAVY,7.,true)
-		h.draw_polyline(pts,Kit.GOLD,3.6,true)
+		if (p.y<200 and absf(p.x-800)<220) or p.y<124:
+			p = target+Vector2(m.tile.x*.38,-22)
+			angle = PI*.5
+	var bob = 5.*sin(m.tick*4.8) if m.animals else 0.
+	p -= Vector2.DOWN.rotated(angle)*(7.+bob)
+	h.draw_set_transform(p,angle)
+	var shape = PackedVector2Array([Vector2(0,0),Vector2(-21,-23),Vector2(-9,-23),
+		Vector2(-9,-38),Vector2(9,-38),Vector2(9,-23),Vector2(21,-23)])
+	h.draw_colored_polygon(shape,Color("ffce21"))
+	shape.append(shape[0])
+	h.draw_polyline(shape,Kit.NAVY,8.,true)
+	h.draw_polyline(shape,Color("fff6be"),3.,true)
+	h.draw_set_transform(Vector2.ZERO)
 
 
 func paint_hint(h, title, description, is_opening, enter):

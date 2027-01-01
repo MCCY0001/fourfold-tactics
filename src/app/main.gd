@@ -1181,6 +1181,8 @@ func visible_cover(u):
 func advance_ai():
 	if pending_ai.is_empty():
 		ai_speed = .7 if haste else 1.
+		if guide.course != null and guide.course.level == guide.course.FINAL:
+			ai_speed = .48 if haste else guide.course.OPPONENT_RATE
 	var arrow_time = aim_time()
 	if pending_ai.is_empty():
 		if guide.course != null:
@@ -1286,6 +1288,9 @@ func command(t, a = -1, z = -1, plus = false, choice = -1, follow = []):
 	guide.observe(self,"crystal" if crystal else t,local)
 	guide.last_pointer = hud.press_pos if local else hud.mouse
 	var speed = 0.46 if haste else 1.0
+	# Keep turn banners and the player's reading time unchanged.
+	if not local and t != "end" and guide.course != null and guide.course.level == guide.course.FINAL:
+		speed = minf(speed,guide.course.OPPONENT_RATE)
 	wait = (0.21 if local else 0.48) * speed
 	if not old_gear.is_empty() and not g.hidden_at(z,0):
 		hud.gear.change(g.heroes[g.side],old_gear,tick,.82*Model.Sculpt.CATCH*speed,origin,not user_drop)

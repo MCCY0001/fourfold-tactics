@@ -155,6 +155,7 @@ func advice():
 
 func play_lesson(index):
 	var course = guide.course
+	var enemy_start = -1.
 	var seats = [[30,30],[30,30],[30,26],[23,21],[16,15],[7,8]]
 	g = m.g
 	if index==4:
@@ -173,13 +174,21 @@ func play_lesson(index):
 		m._process(.08)
 		if course.cleared_at >= 0.: break
 		if g.side or m.wait>0 or course.current().is_empty(): continue
+		if enemy_start>=0.:
+			var elapsed = m.tick-enemy_start
+			check(m.ai_speed == (course.OPPONENT_RATE if index==4 else 1.),"only the final opponent accelerates")
+			if index==4 and g.turn==13:
+				check(elapsed<13.,["last response tempo",elapsed])
+			enemy_start = -1.
 		var cmd = course.current()
 		var step = course.step
 		if index==4 and g.players[0].round>1 and course.page().steps[step-1][0]=="end":
 			check([g.heroes[0].hp,g.heroes[1].hp]==seats[g.players[0].round-2],"round damage "+str(g.players[0].round))
 		check(not guide.guidance(m,g).is_empty(),["cue",index,step])
 		match cmd[0]:
-			"end": key(KEY_C)
+			"end":
+				enemy_start = m.tick
+				key(KEY_C)
 			"skill":
 				key(KEY_Q)
 				check(m.aim==[cmd[2]],"skill target")
@@ -225,9 +234,11 @@ func quick_start():
 	var hand = g.players[0].hand.duplicate()
 	settle()
 	check(hand[0] == 137 and points_to(advice(),m.hud.card_rect(0)), "first hint points to affordable recruit")
+	check("蓝方" in advice()[1] and "生命归零" in advice()[1],"teach sides and objective before deploy")
 	key(KEY_C)
 	check(g.side == 0 and guide.course.step == 0, "cannot skip the first exercise")
 	key(KEY_1)
+	check("击退弓手" in advice()[1] and "费用" in advice()[1] and "能量" in advice()[1],"distinguish exercise and explain price")
 	check(m.aim == [39] and guide.course.spending(m) == "能量    1 → 0", "only the taught gold tile and price")
 	key(KEY_ESCAPE)
 	check(guide.course.step == 0 and g.players[0].energy == 1, "cancel does not progress")
