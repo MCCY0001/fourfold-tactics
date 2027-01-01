@@ -362,22 +362,6 @@ func banner_title(m):
 	return m.g.action_label()
 
 
-# Leave the center for the score and the entire board for moving standards.
-func flag_turn(h,title,panel,color,alpha):
-	var direction = -1 if h.m.g.side==0 else 1
-	var x = 800 + direction * (242 + (12*(1.-alpha) if h.m.animals else 0))
-	var y = 101.
-	var cue = not realm_cue.is_empty()
-	var box = Rect2(x-99, y-(32 if cue else 23),198,64 if cue else 46)
-	Metal.cut(h,box,12,Color(h.GOLD,alpha))
-	Metal.cut(h,box.grow(-2),11,Color(panel,alpha))
-	h.mid(title,x-94,y+(-2 if cue else 8),188,23,Color(h.CREAM,alpha),true)
-	for side in [-1,1]:
-		h.jewel(Vector2(x+side*84,y),5,Color(color,alpha))
-	if cue:
-		h.mid(realm_cue,x-90,y+22,180,19,Color(Color(Realm.COLORS[h.m.g.terrain]).lightened(.36),alpha))
-
-
 func draw_banner(h):
 	var m = h.m
 	var title = banner_title(m)
@@ -392,9 +376,6 @@ func draw_banner(h):
 	var enter = smoothstep(0., ENTER, age)
 	var leave = smoothstep(duration - LEAVE, duration, age)
 	var alpha = enter * (1. - leave)
-	if m.g.objective!=null and m.g.objective.rule=="flags":
-		flag_turn(h,title,panel,color,alpha)
-		return
 	var y = 169. if not overflow.is_empty() else 235.
 	var center = Vector2(800, y + 24 * (1. - enter) - 52 * leave)
 	var size = .82 + .18 * enter + .031 * sin(PI * enter) - .11 * leave
@@ -402,6 +383,10 @@ func draw_banner(h):
 		center = Vector2(800,y)
 		size = 1.
 	var scale = .87 if not realm_cue.is_empty() else .8
+	# Leave both starting flags and the score visible above the ribbon.
+	if m.g.objective!=null and m.g.objective.rule=="flags":
+		center=Vector2(800,548)
+		scale=.60
 	h.draw_set_transform(center,0,Vector2.ONE*size*scale)
 	h.draw_texture_rect(
 		h.shadow_map, Rect2(-485,-157,970,314),false,Color(Color("061129"),.83*alpha)
