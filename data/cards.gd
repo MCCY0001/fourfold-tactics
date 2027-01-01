@@ -2130,16 +2130,42 @@ const TIMINGS = {
 	"受伤前": "即将损失生命时先结算保护效果，再扣除剩余伤害。",
 	"受伤后": "实际损失生命后触发。伤害被完全抵消时不触发。"
 }
+# These definitions are shared by the atlas and the dictionary. Keep them
+# separate from KEYWORDS, which also controls automatic notes on cards.
+const BATTLE_TERMS = {
+	"普通攻击": "简称普攻。选中己方角色，点选攻击范围内的敌人发动攻击。技能和法术造成的伤害不算普通攻击。",
+	"同一次行动": "从轮到己方开始，到按下结束行动为止。条件中的步骤都要在这段时间内完成。",
+	"步行": "选中角色后沿路径走到目标格，消耗行动点。瞬移和被击退不算步行。",
+	"移动": "角色从一格换到另一格。战术若指定步行，就要靠角色自己走过去。",
+	"部署": "从手牌把士兵或建筑放到棋盘上。其他效果召唤的单位不算从手牌部署。",
+	"回影": "消耗自己的残影，返回它所在的格子。要在卡牌允许的时机使用，落点必须空着且没有陷阱。",
+	"恢复生命": "补回已经损失的生命，最多恢复到生命上限。满血时没有实际恢复量。",
+	"维修": "为受损的己方建筑或机械恢复生命。满血时不会产生维修量。",
+	"消耗护甲": "主动花掉护甲来发动效果。受到攻击时用护甲挡伤害不算。",
+	"击败": "把敌人的生命降到 0 或以下。战术指定攻击或技能时，最后一击要来自该方式。",
+	"阵亡": "士兵被消灭并离开棋盘。临时召唤物到期消散不算阵亡。",
+	"能量": "出牌和使用英雄技能消耗的资源。想触发余能效果，要在结束行动时留够能量。",
+	"士兵": "棋盘上的作战单位。英雄和建筑都不算士兵。",
+	"建筑": "固定在格子上的单位，不能移动。石墙、箭塔等都属于建筑。",
+	"野兽": "一种士兵类别。要求野兽参与时，看卡牌的单位类别。",
+	"恶魔": "一种士兵类别。要求部署恶魔时，要从手牌打出恶魔士兵。",
+	"幽魂": "一种士兵类别。幽魂士兵和战场上收集的余魂是两回事。",
+	"幻魂": "召唤出的幽魂士兵，攻击和生命各为 2，刚出现时不能行动。通常在下次己方行动结束时消散，离场不产生余魂。"
+}
+const HERO_SKILLS = {"王旗赐福":0,"铸造壁垒":1,"穿林箭":2,"狂怒战吼":4,"踏影":5,"寒潮吐息":6,"暗影封印":7}
+const TACTIC_CARDS = {"冰川守卫":78,"碎镜飞刃":154,"鸣雷翼龙":167}
 static var TERM_GROUPS = {
 	"基础能力": ["永久", "冲锋", "连攻", "斜走", "飞行", "溅射", "瞬移", "调位", "献祭", "击退", "结阵", "夹击", "汲取"],
 	"触发时机": TIMINGS.keys(),
 	"状态效果": ["圣盾", "护甲", "迟缓", "标记", "狂怒", "怨咒", "陷阱", "霜地"],
-	"特殊机制": ["超载", "游射", "血契", "残影", "余魂"]
+	"特殊机制": ["超载", "游射", "血契", "残影", "余魂"],
+	"战斗用语": BATTLE_TERMS.keys(),
+	"英雄与大典": HERO_SKILLS.keys() + TACTIC_CARDS.keys() + ["余能"] + FESTIVAL_TERMS.keys()
 }
 const ALIASES = {
 	"己方行动开始时":"己方回合开始时", "己方行动结束时":"己方回合结束时",
 	"遗志": "被消灭时", "亡语": "被消灭时",
-	"留影": "残影", "回影": "残影", "折返": "残影", "突破": "击败后", "击败主目标后": "击败后",
+	"留影": "残影", "普攻": "普通攻击", "折返": "残影", "突破": "击败后", "击败主目标后": "击败后",
 	"攻击建筑时": "攻击时", "将要受伤时": "受伤前", "触发时": "陷阱"
 }
 const RETURN_CARDS = {71: "本次行动可返回", 72: "下次己方行动可返回", 76: "攻击后可返回", 153: "本次行动可返回"}
@@ -2147,12 +2173,18 @@ const RETURN_CARDS = {71: "本次行动可返回", 72: "下次己方行动可返
 
 static func meaning(word):
 	var key = ALIASES.get(word,word)
+	if key in BATTLE_TERMS: return BATTLE_TERMS[key]
+	if key in HERO_SKILLS:
+		var hero = H.ALL[HERO_SKILLS[key]]
+		return hero.name+"的英雄技能。"+hero.desc
+	if key in TACTIC_CARDS: return full_rule(TACTIC_CARDS[key]).replace("**","")
+	if key=="余能": return "己方行动结束时剩余的能量。至少留下 2 点，就能触发场上相应的龙裔卡牌效果。"
 	if key in FESTIVAL_TERMS:return FESTIVAL_TERMS[key]
 	return action_text(KEYWORDS.get(key,TIMINGS.get(key,ACTIONS.get(key,""))))
 
 
 static func search_words():
-	return KEYWORDS.keys() + ACTIONS.keys() + TIMINGS.keys() + ALIASES.keys() + TRIBES.keys() + ["幻魂"]
+	return KEYWORDS.keys() + ACTIONS.keys() + TIMINGS.keys() + ALIASES.keys() + TRIBES.keys() + ["幻魂","回影","普通攻击"]
 
 
 static func describes(k, term):
@@ -2167,6 +2199,12 @@ static func describes(k, term):
 	if term in TRIBES:
 		return k in TRIBES[term] or k in UNIT_LINKS.get(term, [])
 	var word = ALIASES.get(term, term)
+	if word in TACTIC_CARDS: return k == TACTIC_CARDS[word]
+	if word == "余能": return k in [165,166,167]
+	if word == "士兵": return k in ARMY
+	if word == "建筑": return k in BUILDINGS
+	if word == "普通攻击": return k in WEAPONS or "普攻" in IN_PLAY[k].desc
+	if word in BATTLE_TERMS: return word in IN_PLAY[k].desc
 	if term == "攻击建筑时":
 		return k in [37,66,89,99]
 	if word == "击败后":

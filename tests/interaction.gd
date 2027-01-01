@@ -84,7 +84,7 @@ func choose_hand():
 			key(KEY_SPACE)
 	var deal = m.opening_hand
 	expect(deal.active and m.g.drafting, "draw lots")
-	m._process(2.5)
+	m._process(deal.LOT_TIME+.01)
 	m._process(.9)
 	expect(deal.phase == deal.SELECT, "can choose")
 	var old = m.g.players[0].hand.duplicate()

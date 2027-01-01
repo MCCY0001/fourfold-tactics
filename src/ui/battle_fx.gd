@@ -30,6 +30,7 @@ const BANNER_SCALE = .66
 const ENTER = .32
 const LEAVE = .36
 var started = -10.
+var banner_delay = 0.
 var realm_cue = ""
 var realm_sounded = false
 var speed = 1.
@@ -48,7 +49,8 @@ static func realm_title(g):
 	return Realm.TITLES[g.terrain] if number==Realm.FIRST_ACTIVE_ROUND else MOVED[g.terrain]
 
 
-func start_turn(m, previous_size):
+func start_turn(m, previous_size, delay_banner = 0.):
+	banner_delay = delay_banner
 	m.sound.turn_start()
 	realm_cue = realm_title(m.g)
 	var marks=m.g.sprouts if m.g.terrain==Realm.GROVE else m.g.realm.forecast
@@ -358,7 +360,7 @@ func draw_burn(h, k, own, age):
 
 
 func banner_title(m):
-	var age = (m.tick - started) / speed
+	var age = (m.tick - started - banner_delay) / speed
 	var own = m.g.side == 0
 	if m.g.winner >= 0 or age < 0 or age >= (PLAYER_BANNER if own else OPPONENT_BANNER):
 		return ""
@@ -375,7 +377,7 @@ func draw_banner(h):
 	var ribbon = Color("164978") if own else Color("942939")
 	var panel = Color("0c203e") if own else Color("491428")
 	var duration = PLAYER_BANNER if own else OPPONENT_BANNER
-	var age = (m.tick - started) / speed
+	var age = (m.tick - started - banner_delay) / speed
 	var enter = smoothstep(0., ENTER, age)
 	var leave = smoothstep(duration - LEAVE, duration, age)
 	var alpha = enter * (1. - leave)

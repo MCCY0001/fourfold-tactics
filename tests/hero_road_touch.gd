@@ -4,6 +4,14 @@ var m
 var h
 var fails=0
 
+class HoverProbe extends "res://src/ui/card_rules.gd":
+	var elapsed=0.
+	var shown=""
+
+	func draw_note(hud,label,term,rect,size):
+		shown=label
+		super.draw_note(hud,label,term,rect,size)
+
 func _initialize():
 	call_deferred("run")
 
@@ -82,6 +90,7 @@ func crown_pages():
 	await press("road:crowns")
 	var frozen=v.duplicate(true)
 	await frame("crowns")
+	check(h.rules.glossary_term("附魔-备战：")=="附魔" and h.rules.glossary_term("血契 2")=="血契","named and numbered glossary entries")
 	check("road:test_crown" in h.buttons and "road:extract" not in h.buttons and "road:restore" not in h.buttons,"one action for a pilgrimage champion")
 	check(h.road.index==1 and "road:item:1:10" in h.buttons and not "road:item:1:11" in h.buttons,"merge duplicates, preserve upgrades")
 	for group in 2:
@@ -131,6 +140,9 @@ func atlas_coverage():
 			var row=Path.T.BOOK[hero][i]
 			check(not row[0].is_empty() and not row[3].is_empty() and levels[i] in range(4),["name and rule",hero,i])
 			var text=Path.T.highlighted(row)
+			for term in row[2]:
+				var entry=Path.D.ALIASES.get(term,term)
+				check("**"+term+"**" in text and entry in h.library.word_groups and not Path.D.meaning(term).is_empty(),["atlas glossary",hero,i,term])
 			check("**" in text and text.replace("**","")==row[3] and h.rules.lines(text,580,26).size()<=3,["keyword rule fits",hero,i])
 			check(not row[1].is_empty() and row[1].length()<=46,["short lore",hero,i])
 			for part in h.card_lines(row[1],574,22):
@@ -147,6 +159,17 @@ func atlas_coverage():
 			await press("road:pick:10")
 			await frame("bell")
 			check(h.road.pick==10 and 10 not in book.mastered,"unlocked before mastery")
+			var rules=h.rules
+			h.rules=HoverProbe.new()
+			var touch=InputEventScreenTouch.new()
+			touch.position=Vector2(1097,557)
+			touch.pressed=true
+			root.push_input(touch,true)
+			await frame("attack_tooltip")
+			check(h.rules.shown=="普通攻击",["hover the actual highlighted attack",h.mouse,h.rules.shown])
+			touch.pressed=false
+			root.push_input(touch,true)
+			h.rules=rules
 			await press("road:pick:0")
 			await frame("mastered")
 		await press("prev")

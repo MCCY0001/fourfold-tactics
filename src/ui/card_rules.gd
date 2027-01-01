@@ -158,11 +158,16 @@ func effect(h,text,rect,size,tone,tip=null,centered=true):
 	return draw(h,effect_text(text),rect,size,tip!=null,centered,tone,tip)
 
 
+static func glossary_term(label):
+	# Numbered effects and named enchantments share their base definition.
+	return "附魔" if label.begins_with("附魔-") else label.get_slice(" ",0)
+
+
 # Draw after all offer panels so later columns cannot cover a definition.
 func effect_note(h,tip):
 	if not tip:return
 	var label=tip.label
-	var term=label.get_slice(" ",0)
+	var term=glossary_term(label)
 	var height=note_height(term,374,18)
 	var x=clampf(tip.hit.get_center().x-187,16,1210)
 	var y=tip.hit.position.y-height-GAP
@@ -197,7 +202,7 @@ func draw(h, text, rect, size = 18, interactive = false, centered = false, tone 
 			if not interactive or not span[1]:
 				continue
 			var label = span[3]
-			var word = label.get_slice(" ",0)
+			var word = glossary_term(label)
 			if D.meaning(word).is_empty():
 				continue
 			var width = font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x
@@ -216,7 +221,7 @@ func draw(h, text, rect, size = 18, interactive = false, centered = false, tone 
 		tip.label=hovered
 		tip.hit=anchor
 	elif hovered != "":
-		var term = hovered.get_slice(" ",0)
+		var term = glossary_term(hovered)
 		var width = 374
 		var height = note_height(term,width,18)
 		var y = clampf(anchor.get_center().y-height*.5,16.,884.-height)

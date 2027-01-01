@@ -52,19 +52,19 @@ func inspect_library(hud):
 		filter.search("士兵")
 		expect(filter.cards(4).size()==79 and filter.cards(4).all(func(k):return hud.D.type_line(k).begins_with("士兵 · ")),"soldier filters")
 		filter.reset()
-	expect(hud.D.TERM_GROUPS.size() == 4, "four keyword sections")
+	expect(hud.D.TERM_GROUPS.size() == 6, "card, combat and festival terms")
 	var visible_words = []
 	for row in hud.D.TERM_GROUPS.values():
 		visible_words.append_array(row)
-	expect(visible_words.size() == library.matches.size() and visible_words.size() == 37, "one primary group per word")
+	expect(visible_words.size() == library.matches.size() and visible_words.size() == 70, "one primary group per word")
 	expect(library.word_groups["圣盾"] == "状态效果" and library.word_groups["残影"] == "特殊机制", "state and special mechanics")
 	var own_loss = hud.D.LIST.filter(func(k):return hud.D.describes(k,"遗志"))
 	expect(own_loss.size()==3 and 92 not in own_loss, "own destruction only")
-	expect("遗志" not in visible_words and "献祭" in visible_words and "调位" in visible_words, "37 terms")
+	expect("遗志" not in visible_words and "献祭" in visible_words and "调位" in visible_words, "aliases are not duplicate entries")
 	expect(library.related["行动时"] == [142,143], "no invented action bonuses")
 	expect(88 in library.related["己方回合结束时"], "phantom expires at end")
 	expect(library.related["被消灭时"].has(91) and library.related["被消灭时"].has(92) and library.related["被消灭时"].size() >= 6, "destruction and soul collectors")
-	expect("机械" not in visible_words and "幻魂" not in visible_words, "units separate from keywords")
+	expect("幻魂" in visible_words and "野兽" in visible_words, "tactic units have definitions as well as unit links")
 	for word in library.matches:
 		var cards = library.related[word]
 		expect(word in visible_words and library.meaning(word) != "", "dictionary entry: " + word)
@@ -72,7 +72,9 @@ func inspect_library(hud):
 		var seen = library.visible_examples()
 		while library.select("next_examples"):
 			seen.append_array(library.visible_examples())
-		expect((not cards.is_empty()) and seen == cards, "all related cards reachable: " + word)
+		if library.word_groups[word] not in ["战斗用语","英雄与大典"]:
+			expect(not cards.is_empty(), "card term has examples: " + word)
+		expect(seen == cards, "all related cards reachable: " + word)
 		var sample = library.EXAMPLES[word]
 		expect(hud.bold.get_string_size(sample, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x <= 785, "example fits: " + word)
 		expect(hud.rules.lines(library.meaning(word), 785, 28).size() <= 3, "definition fits: " + word)
@@ -86,9 +88,13 @@ func inspect_library(hud):
 	hud.buttons = {"tab_book_1": box}
 	tap(pos)
 	expect(hud.active_filter() == library.search, "touch opens dictionary")
+	for label in ["普攻","普通攻击"]:
+		library.search.text=label
+		library.search.text_changed.emit(label)
+		expect(library.term=="普通攻击" and library.meaning(label)==library.meaning(library.term),"search attack by either name")
 	library.search.text = "回影"
 	library.search.text_changed.emit(library.search.text)
-	expect(library.term == "残影" and library.examples().size() == 4 and 153 in library.examples() and 75 not in library.examples(), "return alias")
+	expect(library.term == "回影" and library.examples().size() == 4 and 153 in library.examples() and 75 not in library.examples(), "return action and its cards")
 	for alias in ["亡语","遗志"]:
 		library.search.text=alias
 		library.search.text_changed.emit(alias)
@@ -170,6 +176,7 @@ func inspect_library(hud):
 func keyboard_back(hud):
 	game.lobby()
 	hud.edit_deck(-1)
+	game.page_fade.advance(game,game.page_fade.END)
 	var name_field = hud.input
 	var search = hud.deck_filter
 	name_field.text = "北门"

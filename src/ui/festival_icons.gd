@@ -193,7 +193,7 @@ func draw(h):
 		h.draw_arc(p,16+35*t,0,TAU,36,Color(c,.75*(1.-t)),2.,true)
 
 
-static func portrait(h,race,p,radius):
+static func portrait(h,race,p,radius,alpha=1.):
 	var points=PackedVector2Array()
 	var uv=PackedVector2Array()
 	var center=Vector2(race%4+.5,race/4+.5)*.25
@@ -201,9 +201,9 @@ static func portrait(h,race,p,radius):
 		var dir=Vector2.from_angle(i*TAU/40.)
 		points.append(p+dir*radius)
 		uv.append(center+dir*.12)
-	h.draw_circle(p,radius+4,K.NAVY)
-	h.draw_polygon(points,PackedColorArray([Color.WHITE]),uv,h.PORTRAITS)
-	h.draw_circle(p,radius,K.GOLD,false,2,true)
+	h.draw_circle(p,radius+4,Color(K.NAVY,alpha))
+	h.draw_polygon(points,PackedColorArray([Color(Color.WHITE,alpha)]),uv,h.PORTRAITS)
+	h.draw_circle(p,radius,Color(K.GOLD,alpha),false,2,true)
 
 static func treasure(h,id,pos,size,tint=Color.WHITE):
 	Art.draw(h,id,pos,size,tint)

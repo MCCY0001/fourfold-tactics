@@ -70,11 +70,23 @@ func run():
 	await frame(.1,"resume")
 	check(not m.confirm and not m.battle_settings and m.screen=="battle","cancel keeps battle")
 	g.spawn(4,0,31)
-	g.spawn(4,0,49)
+	g.units.erase(g.heroes[0].z)
+	g.heroes[0].z=48
+	g.units[48]=g.heroes[0]
+	m.bodies[g.heroes[0].id].position=m.point(48)
 	m.sync()
+	m.wait=0.
+	m.command("walk",48,49)
+	await frame(.01,"approach")
+	check(g.heroes[0].z==49 and markers.posts[49].mesh==markers.flags[2],"keep flag neutral until the hero steps onto it")
 	await frame(.35,"held")
 	check(markers.posts[31].position==markers.posts[49].position and markers.posts[31].position.normalized()==Vector3.UP,"occupied pole pivots around center")
 	check(markers.posts[31].mesh==markers.flags[0] and markers.flashes.is_empty(),"occupation alone does not score")
+	await frame(.27,"raised")
+	for z in [31,49]:
+		var post=markers.posts[z]
+		var cloth=m.cam.unproject_position(post.to_global(markers.fabric(.5,.5)))
+		check(post.mesh==markers.flags[0] and cloth.x>m.board_c[z].x+m.tile.x*.3 and cloth.y<m.board_c[z].y-40,"held flag projects beyond shoulder")
 	var ghost=g.preview_copy()
 	ghost.act("end")
 	check(markers.flashes.is_empty(),"simulation cannot light real flags")
@@ -92,9 +104,11 @@ func run():
 	await frame(.07,"scored")
 	check(markers.posts.keys()==g.objective.marks and 31 not in markers.posts and 49 not in markers.posts,"standards relocated")
 	check(g.objective.points==[2,0] and markers.flashes.size()==2,"both scores visible")
+	check(m.feedback.banner_title(m)=="" and not markers.arriving.is_empty(),"score visible before next banner")
 	await frame(.47,"fading")
 	await frame(.15,"settled")
 	check(markers.flashes.is_empty(),"flashes expire")
+	check(not m.feedback.banner_title(m).is_empty() and markers.arriving.is_empty(),"new flags settle before banner")
 	m.wait=0.
 	m.command("end")
 	await frame(.03,"other")

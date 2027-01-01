@@ -1299,22 +1299,24 @@ func command(t, a = -1, z = -1, plus = false, choice = -1, follow = []):
 	wait = (0.21 if local else 0.48) * speed
 	if not old_gear.is_empty() and not g.hidden_at(z,0):
 		hud.gear.change(g.heroes[g.side],old_gear,tick,.82*Model.Sculpt.CATCH*speed,origin,not user_drop)
+	var score_time=0.
+	if t=="end" and g.objective!=null and g.objective.rule=="flags" and not rim.covenant.standards.flashes.is_empty():
+		score_time=rim.covenant.standards.SCORE_DURATION
 	if t=="end" and g.winner>=0:
 		play_events(t,before,speed)
-		if g.objective!=null and g.objective.rule=="flags" and not rim.covenant.standards.flashes.is_empty():
-			wait=maxf(wait,.58)
+		wait=maxf(wait,score_time)
 		return
 	if t == "end":
 		if not touch.pinching:
 			touch.reset()
 		guide.last_pointer = hud.mouse
-		feedback.start_turn(self, previous_size)
+		feedback.start_turn(self, previous_size, score_time)
 		if previous_size < Game.HAND_LIMIT and g.players[g.side].hand.size() == Game.HAND_LIMIT:
 			sound.announce("fullHand", g.side, feedback.deal_time(), Game.HAND_LIMIT)
 		change_time = tick
 		n_ai = 0
 		# Let the opponent banner clear before the first AI move.
-		wait = (feedback.OPPONENT_BANNER if g.side == 1 else feedback.PLAYER_BANNER) * speed
+		wait = score_time + (feedback.OPPONENT_BANNER if g.side == 1 else feedback.PLAYER_BANNER) * speed
 		wait = maxf(wait, feedback.deal_time())
 		if g.pending_fatigue:
 			wait = maxf(wait, feedback.deal_time() + feedback.FATIGUE_DURATION + .38)

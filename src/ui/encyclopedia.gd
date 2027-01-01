@@ -14,6 +14,39 @@ var treasure_filter = 0
 var treasure_index = 0
 const PAGE_SIZE = 6
 const EXAMPLES = {
+	"普通攻击": "铃用武器打伤敌人算普攻，施放碎镜飞刃不算。",
+	"同一次行动": "铃先留下残影，打伤敌人后再回影，三个步骤要在结束行动前完成。",
+	"步行": "用行动点走到塔旁算步行，用技能直接移过去不算。",
+	"移动": "先看清战术要求的是移动、步行还是瞬移。",
+	"部署": "从手牌打出一名士兵算部署，召唤幻魂不算。",
+	"回影": "先用回影步留下残影，攻击之后再回到原格。",
+	"恢复生命": "只损失了 1 点生命时，王旗赐福实际只能恢复 1 点。",
+	"维修": "让铜锤的工程队修复受损的己方建筑。",
+	"消耗护甲": "卸甲强攻要主动花掉护甲，并让敌人因此多损失生命。",
+	"击败": "敌人只剩 1 点生命时，再让它损失 1 点生命即可击败。",
+	"阵亡": "己方士兵阵亡后，附近的收集者有机会获得余魂。",
+	"能量": "留 2 点能量结束行动，可以让鸣雷翼龙引雷。",
+	"士兵": "步兵可以替英雄守旗，建筑不能守旗。",
+	"建筑": "石墙能挡路，却不能和旁边的英雄结阵。",
+	"野兽": "两名友军先后打伤同一个敌人，第二只用野兽，就能尝试兽群出击。",
+	"恶魔": "用烬角的血契支付代价后，再部署一名恶魔士兵。",
+	"幽魂": "让幽魂士兵接在另一名友军之后，攻击同一个敌人。",
+	"幻魂": "用冥河领航者让幻魂多留一次己方行动。",
+	"王旗赐福": "友军至少损失 4 点生命时，才能吃满这次治疗。",
+	"铸造壁垒": "把墙建在敌人的必经之路上。",
+	"穿林箭": "先用普攻打伤敌人，再用穿林箭追击。",
+	"狂怒战吼": "先对还有攻击机会的友军施放，再让它出手。",
+	"踏影": "铃可以先越过障碍，再把行动点留给攻击。",
+	"寒潮吐息": "选中两个相邻敌人中的一个，可以同时打伤它们。",
+	"暗影封印": "对准备追击的敌人施放，限制它下次行动。",
+	"冰川守卫": "守卫离开己方霜地后就失去这项减伤。",
+	"碎镜飞刃": "先在目标旁留下残影，再用飞刃消耗它。",
+	"鸣雷翼龙": "把敌人推到翼龙 2 格内，留 2 点能量结束行动。",
+	"余能": "龙崽和龙巢可以在同一次行动结束时一起触发。",
+	"代价": "选择宝物前，留意收益下方的红字。",
+	"长期代价": "只影响下一战的代价不计入长期代价。",
+	"净化": "在营地选择需要去除的代价。",
+	"附魔": "同名卡牌可以有不同的附魔，点开卡牌查看效果。",
 	"调位": "山道信使先选相邻己方士兵，再选该士兵能免费走到的空格。",
 	"献祭": "深井刑官献祭灰庭哨卫时，哨卫仍会伤害四邻敌方士兵。",
 	"入场": "岩钉工兵只在部署时修复建筑，走到建筑旁不会再次修复。",
@@ -110,7 +143,8 @@ func setup(h):
 	for section in D.TERM_GROUPS:
 		for word in D.TERM_GROUPS[section]:
 			word_groups[word] = section
-	for word in D.search_words():
+	# Glossary-only terms should not replace the card gallery's text searches.
+	for word in word_groups.keys() + D.ALIASES.keys():
 		related[word] = D.LIST.filter(func(k): return D.describes(k, word))
 	filter_terms()
 
@@ -137,7 +171,9 @@ func filter_terms():
 				lookup = word
 				break
 	for word in word_groups:
-		if lookup.is_empty() or lookup in word or lookup in D.action_text(word):
+		if word==lookup:
+			matches.push_front(word)
+		elif lookup.is_empty() or (lookup not in D.NUMBERED and (lookup in word or lookup in D.action_text(word))):
 			matches.append(word)
 	if matches.is_empty() and unit_lookup() == "":
 		for word in word_groups:
@@ -369,8 +405,8 @@ func dictionary(h):
 	for i in groups.size():
 		var section = groups[i]
 		var enabled = matches.any(func(w): return word_groups[w] == section)
-		var area = Rect2(65 + i % 2 * 290, 230 + int(i / 2) * 68, 278, 57)
-		Kit.button(h,"section_"+section,area,section,Kit.Role.NORMAL,group==section and enabled,enabled,22)
+		var area = Rect2(65 + i % 3 * 193, 230 + int(i / 3) * 68, 182, 57)
+		Kit.button(h,"section_"+section,area,section,Kit.Role.NORMAL,group==section and enabled,enabled,21)
 	if unit_lookup() != "" and not term.is_empty():
 		Kit.button(h,"lookup_unit",Rect2(65,772,568,62),"查看"+unit_lookup()+"单位  ›",Kit.Role.NORMAL,false,true,22)
 	if term.is_empty():
@@ -398,6 +434,7 @@ func dictionary(h):
 	h.rules.draw(h,meaning(term),Rect2(722,253,785,102),26)
 	Kit.label(h,EXAMPLES[term],722,391,785,22,Kit.ARMOR)
 	var total = examples().size()
+	if not total and term not in D.NUMBERED: return
 	Kit.label(h,"相关卡牌" if total else "没有符合数值的例牌",722,451,462,24,Kit.GOLD,false,true)
 	Kit.pager(h,Rect2(1240,413,270,52),int(offset/PAGE_SIZE),ceili(float(total)/PAGE_SIZE),"prev_examples","next_examples")
 	var cards = visible_examples()

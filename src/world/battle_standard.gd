@@ -1,17 +1,20 @@
 extends RefCounted
-## The plinth stays on the tile. The standard folds to one side for a unit.
+## The plinth stays on the tile. Occupants raise the flag over their shoulder.
 const Mason=preload("res://src/world/stonework.gd")
 const GOLD=Color("ffa62d")
 const LIGHT=Color("ffed92")
 const IRON=Color("23233c")
 const COLORS=[Color("1276ec"),Color("e5233e"),Color("e6820c")]
 const CLOTH=8
+const SCORE_DURATION=.58
 var bases=[]
 var flags=[]
 var posts={}
 var slots=[]
 var locations=[]
 var flashes={}
+var arriving={}
+var raised={}
 
 static func spoke(a,r,height):
 	return Vector3(cos(a)*r,height,sin(a)*r)
@@ -88,7 +91,15 @@ func build(m,root):
 
 func relocate(m,objectives):
 	if locations==m.g.objective.marks:return
+	var previous=locations
 	locations=m.g.objective.marks.duplicate()
+	for z in previous:
+		if z not in locations:
+			raised.erase(z)
+			arriving.erase(z)
+	if previous and flashes:
+		for z in locations:
+			if z not in previous: arriving[z]=m.tick
 	objectives.clear()
 	posts.clear()
 	for i in slots.size():
@@ -102,10 +113,23 @@ func relocate(m,objectives):
 
 func score(z,seat,m):
 	if not m.g.hidden_at(z,0):
-		flashes[z]=[m.tick,seat]
+		# Scoring immediately reuses the post at another tile. Save the
+		# visible cloth position before relocation for the rising pennant.
+		var origin=m.board_c[z]+Vector2(45,-75)
+		if posts.has(z):
+			origin=m.cam.unproject_position(posts[z].to_global(fabric(.5,.5)))
+		flashes[z]=[m.tick,seat,origin]
 
 func update(m,z,occupied):
 	var post=posts[z]
+	var still=m.profile.reduced_motion
+	# Rules move the unit immediately. Let its model cross the tile edge
+	# before changing the flag, even on a walk spanning several tiles.
+	if occupied and not still and z not in raised:
+		var body=m.bodies.get(m.g.units[z].id)
+		if body:
+			var offset=body.position-m.point(z)
+			occupied=absf(offset.x)<=m.spacing.x*.5 and absf(offset.z)<=m.spacing.y*.5
 	var side=2
 	if occupied:
 		var seat=m.g.units[z].s
@@ -113,10 +137,19 @@ func update(m,z,occupied):
 	if post.mesh!=flags[side]:
 		post.mesh=flags[side]
 		post.get_parent().mesh=bases[side]
-	# Tilt from the socket, so the pole never slides off the plinth.
+	if occupied and z not in raised: raised[z]=m.tick
+	if not occupied: raised.erase(z)
+	var lift=1. if still or not occupied else smoothstep(0.,.26,m.tick-raised[z])
+	# Anchor the foot at the socket. Raise the cloth beyond the silhouette
+	# of wide heroes without moving the objective to an adjacent tile.
 	post.position=Vector3(0.,.086,0.)
-	post.rotation=Vector3(-.45,0.,-.37) if occupied else Vector3.ZERO
-	post.scale=Vector3(.49,.93,.7) if occupied else Vector3.ONE
+	post.rotation=Vector3(-.28,0.,-.54)*lift if occupied else Vector3.ZERO
+	var length=1.72 if occupied and m.g.units[z].k==12 else 1.42
+	post.scale=Vector3(.82,lerpf(1.,length,lift),.86) if occupied else Vector3.ONE
+	if z in arriving:
+		var age=m.tick-arriving[z]
+		if still or age>=SCORE_DURATION: arriving.erase(z)
+		else: post.scale*=maxf(.001,smoothstep(.18,SCORE_DURATION,age))
 
 func draw(h):
 	for z in h.g.objective.guards:
@@ -128,17 +161,28 @@ func draw(h):
 		h.mid("1 / 2",p.x-24,p.y+6,48,16,LIGHT,true)
 	for z in flashes.keys():
 		var age=h.m.tick-flashes[z][0]
-		if age>=.58:
+		if age>=SCORE_DURATION:
 			flashes.erase(z)
 			continue
 		var p=h.m.board_c[z]
 		var span=absf(h.m.tile.x)*.37
 		var still=h.m.profile.reduced_motion or h.m.profile.flash==0
-		var f=age/.58
+		var f=age/SCORE_DURATION
 		var alpha=.72 if still else (1.-smoothstep(.05,1.,f))
 		# A subpixel diamond can collapse after canvas coordinates are rounded.
 		if alpha<.02:continue
 		var color=COLORS[flashes[z][1]].lightened(.42)
+		var anchor=flashes[z][2]
+		var rise=0. if still else 39.*(1.-pow(1.-f,3.))
+		var at=anchor-Vector2(0,rise)
+		var opacity=1.-smoothstep(.68,1.,f)
+		var cloth=PackedVector2Array([at+Vector2(-16,-12),at+Vector2(18,-12),at+Vector2(12,0),at+Vector2(18,12),at+Vector2(-16,12)])
+		h.draw_colored_polygon(cloth,Color(COLORS[flashes[z][1]],opacity))
+		h.draw_polyline(cloth,Color(LIGHT,opacity),2.,true)
+		h.draw_line(at+Vector2(-16,-17),at+Vector2(-16,26),Color(GOLD,opacity),3.,true)
+		h.jewel(at,6.,Color(LIGHT,opacity))
+		h.mid("+1",at.x+14,at.y+10,56,27,Color(IRON,opacity),true)
+		h.mid("+1",at.x+14,at.y+8,56,27,Color(LIGHT,opacity),true)
 		for i in 8:
 			var d=Vector2.from_angle(i*TAU/8.)
 			var q=p+d*span*Vector2(1,.64)

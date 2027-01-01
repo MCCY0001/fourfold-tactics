@@ -1,9 +1,12 @@
 extends RefCounted
 ## A single roll and a single redraw. The rules own the cards and dice.
 enum { LOTS, SELECT, RETURN }
-const BRAKE = 1.39
-const REVEAL = 1.63
-const LOT_TIME = 2.48
+const Dial = preload("res://src/ui/initiative_dial.gd")
+const SPIN = .54
+const BRAKE = 1.80
+const REVEAL = 2.24
+const LOT_TIME = REVEAL + .80
+const OVERSHOOT = .135
 const NOTCH = TAU / 12.
 const ROTATION = TAU * 1.75
 const CARD = Vector2(234., 312.)
@@ -31,12 +34,15 @@ func begin(m):
 	m.sound.fx("rush", -7.)
 
 
-# The reveal reads the existing draw. It never rolls again or snaps to
-# a different angle. A small overshoot settles with zero terminal speed.
+# Both curves have zero speed at the join. Evaluate by elapsed time so a
+# slow frame cannot alter either the landing angle or the opening draw.
 func offset_at(t):
 	if t < BRAKE:
-		return (ROTATION+.069)*pow(1.-t/BRAKE,2.)-.069
-	return -.069*(1.-smoothstep(BRAKE,REVEAL,t))
+		var x=clampf((t-SPIN)/(BRAKE-SPIN),0.,1.)
+		var travel=pow(1.-x,2.)*(1.+2.*x*exp(-2.6*x))
+		return (ROTATION+OVERSHOOT)*travel-OVERSHOOT
+	var u=clampf((t-BRAKE)/(REVEAL-BRAKE),0.,1.)
+	return -OVERSHOOT*cos(TAU*1.25*u)*pow(1.-u*u,2.)*exp(-4.*u*u)
 
 
 func angle_at(first,t):
@@ -57,7 +63,7 @@ func advance(m, dt):
 	match phase:
 		LOTS:
 			var notch = ceili(offset_at(elapsed)/NOTCH)
-			if notch < ceili(offset_at(previous)/NOTCH):
+			if not m.profile.reduced_motion and previous<BRAKE and notch < ceili(offset_at(previous)/NOTCH):
 				# Coalesce crossed teeth on slow frames, never queue late clicks.
 				m.sound.fx("tap",-10.,1.05+.31*minf(1.,float(notch)/21.))
 			if sounded < 0 and elapsed >= REVEAL:
@@ -136,64 +142,20 @@ func input(m, event):
 			m.sound.fx("deal" if marked.is_empty() else "card")
 
 
-static func crystal(h, p, r):
+static func crystal(h, p, r, alpha=1.):
 	var edges = h.Energy.GEM
 	var colors = ["ffffcb","ffbe31","ef6e06","ffab12","fff09a","ffda53","ed831a","fff3a4"]
-	h.draw_texture_rect(h.shadow_map, Rect2(p - Vector2.ONE * r * 2., Vector2.ONE * 4. * r), false, Color("ffbb3677"))
+	h.draw_texture_rect(h.shadow_map, Rect2(p - Vector2.ONE * r * 2., Vector2.ONE * 4. * r), false, Color(Color("ffbb36"),.47*alpha))
 	for j in edges.size():
 		var a = p + edges[j] * r
 		var b = p + edges[(j+1)%edges.size()] * r
-		h.draw_colored_polygon(PackedVector2Array([a,b,p + Vector2(-.15,-.17) * r]), Color(colors[j]))
-		h.draw_line(a, b, Color("fff1ad"), r * .048, true)
-	h.jewel(p + Vector2(-.16,-.23) * r, .23 * r, Color.WHITE)
+		h.draw_colored_polygon(PackedVector2Array([a,b,p + Vector2(-.15,-.17) * r]), Color(Color(colors[j]),alpha))
+		h.draw_line(a, b, Color(Color("fff1ad"),alpha), r * .048, true)
+	h.jewel(p + Vector2(-.16,-.23) * r, .23 * r, Color(Color.WHITE,alpha))
 
 
 func draw_lots(h):
-	var first = h.g.first_side
-	var c = Vector2(800, 414)
-	var reveal = smoothstep(BRAKE, REVEAL, elapsed)
-	var tint = h.BLUE if first == 0 else h.RED
-	var accent = h.GOLD.lerp(tint, reveal)
-	h.draw_rect(Rect2(0,0,1600,900), Color("050f20d9"))
-	h.mid("决定先后手", 0, 137, 1600, 43, h.CREAM)
-	h.Metal.trim_line(h, 172, 510, 580, h.GOLD)
-	for side in 2:
-		var p = Vector2(358 + 884 * side, 414)
-		var hero = h.g.heroes[side]
-		var r = Rect2(p - Vector2.ONE * 102, Vector2.ONE * 204)
-		var ink = h.BLUE if side == 0 else h.RED
-		var won = first == side and reveal > .9
-		if won:
-			h.draw_texture_rect(h.shadow_map,r.grow(130),false,Color(ink,.84))
-		h.box(r.grow(11), h.INK, h.GOLD if won else h.EDGE)
-		h.art(200 + hero.race, r)
-		h.draw_rect(r, ink, false, 2.)
-		h.mid(h.H.ALL[hero.race].name, p.x - 150, 579, 300, 30, ink)
-		if won:
-			h.mid("先 手", p.x - 150, 284, 300, 30, h.GOLD)
-	h.draw_texture_rect(h.shadow_map,Rect2(c-Vector2(320,320),Vector2(640,640)),false,Color(accent,.65))
-	h.Metal.seal(h, c, 131, Color("13223a"))
-	for rad in [155., 171.]:
-		h.draw_arc(c, rad, 0., TAU, 120, Color(accent,.68), 2., true)
-	var angle = angle_at(first,elapsed)
-	for i in 48:
-		var dir = Vector2.from_angle(i * TAU / 48.)
-		var major = i%4==0
-		var light = maxf(0.,1.-absf(angle_difference(angle,i*TAU/48.))/.24)
-		h.draw_line(c + dir * 156., c + dir * (173 if major else 162), h.GOLD.lerp(Color.WHITE,light), 3. if major else 1.5)
-		if major:
-			h.draw_circle(c+dir*180.,2.7+light*3.,h.GOLD.lerp(Color.WHITE,light))
-	var arrow = Vector2.from_angle(angle)
-	var perp = arrow.orthogonal()
-	for side in [1, -1]:
-		var point = c + arrow * (216. if side == 1 else -112.)
-		for edge in [-1,1]:
-			h.draw_colored_polygon(PackedVector2Array([point,c + perp * edge * 39.,c]),
-				accent if edge == 1 else accent.darkened(.42))
-	h.Metal.seal(h,c,53.,h.INK)
-	crystal(h,c,31.)
-	if elapsed >= REVEAL:
-		h.mid("你是先手" if first == 0 else "你是后手",0,718,1600,46,accent)
+	Dial.draw(h,self)
 
 
 func draw(h):

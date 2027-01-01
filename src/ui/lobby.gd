@@ -457,7 +457,7 @@ func setup_hero():
 	skill_art(race,Vector2(508,690),32.)
 	cost_badge(H.COST,Vector2(532,665),15.)
 	ThemeKit.label(self,spec.skill,566,668,390,22,GOLD,false,true)
-	rules.draw(self,spec.desc,Rect2(566,680,391,61),20)
+	rules.draw(self,spec.desc,Rect2(566,680,391,61),20,true)
 
 
 func setup_decks():
@@ -783,9 +783,9 @@ func step_hero(step):
 # Touch events arrive here as mouse events too. Defer a row click until release
 # so dragging the list never changes the deck that will be taken into battle.
 func setup_input(e):
-	if festival_view.report.pinned!="" and e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
+	if festival_view.report.shown!="" and e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
 		var id=button_at(e.position)
-		if festival_view.report.popup.has_point(e.position) or not id.begins_with("cup:summary:"):
+		if festival_view.report.popup.has_point(e.position) or (festival_view.report.pinned!="" and not id.begins_with("cup:summary:")):
 			festival_view.report.close()
 			return true
 	if m.journey.modern(m) and festival_view.signup_input(self,e):
@@ -911,8 +911,8 @@ func handle(e):
 		return
 	input.release_focus()
 	var id = button_at(e.position)
-	if section=="heroes" and road.page=="crowns" and road.trophy.pinned!="":
-		if road.trophy.popup.has_point(e.position) or id=="":
+	if section=="heroes" and road.page=="crowns" and road.trophy.shown!="":
+		if road.trophy.popup.has_point(e.position) or (road.trophy.pinned!="" and id==""):
 			road.trophy.close()
 			return
 	if section_is_editor() and deck_filter.handle(id):
@@ -1415,7 +1415,7 @@ func hall_skill():
 	skill_art(trying,Vector2(494,797),35.)
 	cost_badge(H.COST,Vector2(524,766),16.)
 	ThemeKit.label(self,spec.skill,552,773,318,22,GOLD,false,true)
-	rules.draw(self,spec.desc,HALL_DESCRIPTION,20)
+	rules.draw(self,spec.desc,HALL_DESCRIPTION,20,true)
 
 
 func biography_icon():
@@ -1439,7 +1439,7 @@ func biography_icon():
 	draw_line(p+Vector2.UP*8,p+Vector2.DOWN*10,rim,1.5,true)
 
 
-func hall_tab(id, r, label, icon, selected):
+func hall_tab(id, r, label, selected):
 	buttons[id] = r
 	var hot = r.has_point(mouse) or keyboard_id == id
 	var ink = ThemeKit.TEAL if selected else (GOLD if hot else MUTED)
@@ -1449,18 +1449,16 @@ func hall_tab(id, r, label, icon, selected):
 		draw_line(Vector2(r.position.x,r.end.y),r.end,ink,2.)
 		if selected:
 			jewel(Vector2(p.x,r.end.y),7,ink)
-	var width = bold.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,26).x
-	road.Icons.Art.draw(self,icon,p-Vector2(width*.5+8,0),52)
-	ThemeKit.label(self,label,r.position.x+58,p.y+9,r.size.x-58,26,ink,true,true)
+	ThemeKit.label(self,label,r.position.x,p.y+9,r.size.x,26,ink,true,true)
 
 
 func hall_header():
 	menu_backdrop()
 	draw_line(Vector2(201,44),Vector2(201,75),ThemeKit.LINE,1.5)
 	ThemeKit.label(self,"英雄殿堂",230,70,170,29,GOLD,false,true)
-	wings(Vector2(800,60),254,120,EDGE)
-	hall_tab("road:dress",Rect2(566,27,234,68),"装扮","redguard",road.page=="")
-	hall_tab("road:home",Rect2(800,27,234,68),"英雄之路","_medal",road.page=="home")
+	wings(Vector2(800,60),218,110,EDGE)
+	hall_tab("road:dress",Rect2(602,27,198,68),"装扮",road.page=="")
+	hall_tab("road:home",Rect2(800,27,198,68),"英雄之路",road.page=="home")
 
 
 func hero_room():
@@ -1476,12 +1474,12 @@ func hero_room():
 		var r = Rect2(x,y,168,174)
 		var hot = hall_tile("race"+str(j),r,j == trying)
 		art(200+j,Rect2(x+7,y+7,154,119),1. if hot or j == trying else .82)
-		road.marks(self,j,Vector2(x+25,y+107),15)
+		road.marks(self,j,Vector2(x+25,y+25),15)
 		mid(H.ALL[j].race,x,y+157,168,21,ThemeKit.TEAL if j==trying else CREAM,j==trying)
 		if j == m.profile.hero:
 			ThemeKit.badge(self,Rect2(x+100,y+94,61,32),"出战",ThemeKit.GOLD)
 		if j in trials:
-			ThemeKit.badge(self,Rect2(x+9,y+9,68,32),"试穿",ThemeKit.TEAL)
+			ThemeKit.badge(self,Rect2(x+93,y+9,68,32),"试穿",ThemeKit.TEAL)
 	ThemeKit.panel(self,Rect2(426,120,558,738),ThemeKit.LINE)
 	var alcove = Rect2(437,132,536,606)
 	draw_texture_rect(m.TEXTURES[[0,2,0,2,2,3,1,3][trying]],alcove,false,Color(.42,.45,.55,.64))

@@ -239,7 +239,7 @@ func run():
 	check(m.intro.active and not m.opening_hand.active and m.chosen == -1, "tap cannot skip")
 	m._process(m.intro.SWEEP + m.intro.DURATION + .1)
 	check(m.opening_hand.active, "natural opening")
-	m._process(2.5)
+	m._process(m.opening_hand.LOT_TIME+.01)
 	m._process(.9)
 	var slot = m.opening_hand.center(1)
 	touch_at(0, slot, "down")

@@ -129,8 +129,7 @@ func overview(h):
 		var y=523+j*105
 		if j: h.draw_line(Vector2(1040,y),Vector2(1515,y),Color(K.LINE,.65))
 		overview_entry(h,"road:"+key,Rect2(1025,y+5,505,95))
-		Icons.loot(h,[9,10,14][j],Vector2(1086,y+52),72)
-		line(h,PAGES[key],1146,y+61,310,25)
+		line(h,PAGES[key],1051,y+61,387,25)
 
 func reset(h):
 	sign_page=-1
@@ -162,7 +161,9 @@ func back(h):
 func show(h):
 	var race=h.trying
 	var a=Path.read(h.m.profile.saga,race)
-	h.title_bar(PAGES[page])
+	h.menu_backdrop()
+	h.wings(Vector2(800,60),98,105,K.BRASS)
+	K.label(h,PAGES[page],500,72,600,34,h.GOLD,true,true)
 	match page:
 		"atlas": atlas(h,a)
 		"crowns": crowns(h,a)
@@ -178,43 +179,51 @@ static func padlock(h,p,r,ink):
 	h.draw_circle(p+Vector2.DOWN*r*.35,r*.17,K.NAVY)
 	h.draw_line(p+Vector2.DOWN*r*.35,p+Vector2.DOWN*r*.76,K.NAVY,r*.14,true)
 
+func section(h,label,x,y,end_x):
+	line(h,label,x,y,158,24,K.GOLD)
+	var width=h.bold.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,24).x
+	h.draw_line(Vector2(x+width+20,y-8),Vector2(end_x,y-8),Color(K.LINE,.7))
+
 func atlas(h,a):
 	var race=h.trying
 	var levels=T.tiers(race)
-	K.panel(h,Rect2(52,123,790,721),K.LINE)
+	K.panel(h,Rect2(50,120,800,738),K.LINE)
 	for tier in T.TIERS.size():
-		var y=179+tier*173
-		line(h,T.TIERS[tier],85,y,90,24,K.GOLD)
-		for n in tier+1: h.jewel(Vector2(153+n*19,y-8),7,K.BRASS)
-		h.draw_line(Vector2(177+tier*19,y-8),Vector2(810,y-8),K.LINE)
+		var y=180+tier*177
+		section(h,T.TIERS[tier],82,y,818)
 		var start=levels.find(tier)
 		var count=levels.count(tier)
-		var w=(738.-12.*count)/count
+		var w=(736.-12.*(count-1))/count
 		for j in count:
 			var i=start+j
-			var r=Rect2(84+j*(w+12),y+21,w,96)
+			var r=Rect2(82+j*(w+12),y+21,w,84)
 			var found=i in a.found
-			h.choice_frame("road:pick:"+str(i),r,i==pick)
-			var mark=r.position+Vector2(29,48)
-			if i in a.mastered: K.check_seal(h,mark,13)
-			elif not found: padlock(h,mark,11,K.QUIET)
-			line(h,T.BOOK[race][i][0],r.position.x+52,y+77,w-60,23,K.CREAM if found else K.SUB)
-	K.panel(h,Rect2(864,123,680,721))
-	var center=Vector2(1204,436)
+			var marked=not found or i in a.mastered
+			h.hall_tile("road:pick:"+str(i),r,i==pick)
+			var name=T.BOOK[race][i][0]
+			var ink=K.TEAL if i==pick else (K.CREAM if found else K.SUB)
+			var offset=34 if marked else 0
+			var width=minf(w-16-offset,h.bold.get_string_size(name,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x)
+			var mark=r.get_center()-Vector2(width*.5+5,0)
+			if i in a.mastered: K.check_seal(h,mark,12)
+			elif not found: padlock(h,mark,10,K.QUIET)
+			K.label(h,name,r.position.x+8+offset,r.get_center().y+8,w-16-offset,23,ink,true,i==pick)
+	K.panel(h,Rect2(870,120,680,738))
+	var center=Vector2(1210,436)
 	if pick not in a.found:
 		h.draw_circle(center,88,K.INSET)
 		h.draw_circle(center,88,K.LINE,false,2,true)
 		padlock(h,center,42,K.SUB)
-		K.label(h,"未解锁",888,595,632,30,K.SUB,true,true)
+		K.label(h,"未解锁",894,586,632,28,K.SUB,true,true)
 	else:
 		var row=T.BOOK[race][pick]
 		var k=T.ART[race][pick]
-		var r=Rect2(1108,186,192,192)
+		var r=Rect2(1114,186,192,192)
 		if k<0: h.skill_art(race,r.get_center(),96)
 		else:
 			h.art(k,r)
 			K.edge(h,r,K.BRASS)
-		K.label(h,row[0],894,448,620,36,K.GOLD,true,true)
+		K.label(h,row[0],900,444,620,34,K.GOLD,true,true)
 		var text=T.highlighted(row)
 		# Keep the setup and the payoff on separate lines when both fit.
 		if h.rules.lines(text,580,26).size()==2:
@@ -225,13 +234,15 @@ func atlas(h,a):
 				if h.rules.lines(pair,580,26).size()==2:
 					text=pair
 					break
-		h.rules.draw(h,text,Rect2(914,480,580,120),26,true,true)
-		for sign_x in [-1,1]:
-			h.draw_line(Vector2(1204+sign_x*22,635),Vector2(1204+sign_x*173,635),K.LINE)
-		h.jewel(Vector2(1204,635),7,K.BRASS)
+		var tip={}
+		h.rules.draw(h,text,Rect2(920,480,580,120),26,true,true,null,tip)
+		h.draw_line(Vector2(1060,635),Vector2(1360,635),K.LINE)
 		var story=h.card_lines(row[1],574,22)
 		for n in story.size():
-			K.label(h,story[n],910,731-(story.size()-1)*18+36*n,588,22,K.SUB,true)
+			K.label(h,story[n],916,716-(story.size()-1)*18+36*n,588,22,K.SUB,true)
+		# Keep the entire condition readable when inspecting its last line.
+		if tip: tip.hit.position.y=480
+		h.rules.effect_note(h,tip)
 
 # Saved records are full text. Group the headlines only when drawing the summary.
 static func highlights(records):
@@ -271,41 +282,42 @@ static func draw_highlights(h,items,x,y,w,step):
 
 func rivals(h,a):
 	var rank=Path.honors(a)
-	K.panel(h,Rect2(52,123,798,635))
-	seal(h,Vector2(123,199),1,38,rank&1)
-	line(h,"传奇",188,209,126,30,K.GOLD)
-	line(h,"夺冠  %d / 1"%mini(1,a.cups),367,207,191,23,K.TEAL if a.cups else K.SUB)
-	line(h,"击败  %d / 5"%mini(5,a.rivals.size()),605,207,202,23,K.TEAL if a.rivals.size()>=5 else K.SUB)
-	h.draw_line(Vector2(89,264),Vector2(810,264),K.LINE)
+	K.panel(h,Rect2(50,120,800,738))
+	seal(h,Vector2(127,201),1,36,rank&1)
+	if rank&1: K.check_seal(h,Vector2(154,227),12)
+	line(h,"传奇",185,211,126,29,K.GOLD)
+	line(h,"夺冠  %d / 1"%mini(1,a.cups),389,209,175,23,K.TEAL if a.cups else K.SUB)
+	line(h,"击败  %d / 5"%mini(5,a.rivals.size()),619,209,190,23,K.TEAL if a.rivals.size()>=5 else K.SUB)
+	h.draw_line(Vector2(87,279),Vector2(813,279),K.LINE)
 	var j=0
-	for i in 8:
+	for i in H.ALL.size():
 		if i==h.trying: continue
-		var pos=Vector2(177+(j%4)*182+(91 if j>=4 else 0),371+(j/4)*223)
+		var pos=Vector2(177+(j%4)*182+(91 if j>=4 else 0),415+(j/4)*245)
 		var won=i in a.rivals
 		Icons.portrait(h,i,pos,69)
 		if won: K.check_seal(h,pos+Vector2(49,49),17)
-		else: h.draw_circle(pos,71,Color(K.NAVY,.58))
+		else: h.draw_circle(pos,71,Color(K.NAVY,.5))
 		K.label(h,H.ALL[i].name,pos.x-85,pos.y+111,170,23,K.CREAM if won else K.SUB,true,true)
 		j+=1
-	K.panel(h,Rect2(875,123,669,635),K.LINE)
+	K.panel(h,Rect2(870,120,680,738),K.LINE)
 	if h.trying==1 and a.has("past"):
 		if past_start>=0:
 			ForgeView.past(h,self,a)
 			return
-		button(h,"past","往届",1379,149,121)
-	line(h,"荣誉",921,203,290,30,K.GOLD)
+		K.button(h,"road:past",Rect2(905,758,140,60),"往届",K.Role.LINK)
+	var counts=[Path.Forge.breadth(a),a.rivals.size(),a.mastered.size()]
 	for i in 3:
-		var n=[Path.Forge.breadth(a),a.rivals.size(),a.mastered.size()][i]
+		var n=counts[i]
 		var goal=[8,7,12][i]
 		var color=K.GOLD if i==1 else K.TEAL
-		var y=317+160*i
-		h.draw_line(Vector2(916,y-80),Vector2(1503,y-80),K.LINE)
-		seal(h,Vector2(971,y),1 if i==1 else 2,39,n>=goal)
-		if n>=goal: K.check_seal(h,Vector2(1000,y+29),13)
-		line(h,["宗师","七境制霸","全图鉴"][i],1050,y-5,255,25,color)
-		line(h,"%d / %d"%[mini(n,goal),goal],1376,y-5,135,23)
-		progress(h,1050,y+28,438,mini(n,goal),goal,color)
-	button(h,"tournament","方境大典",1206,790,335,false,true,true)
+		var y=236+192*i
+		h.draw_line(Vector2(914,y+96),Vector2(1506,y+96),Color(K.LINE,.7))
+		seal(h,Vector2(959,y),1 if i==1 else 2,36,n>=goal)
+		if n>=goal: K.check_seal(h,Vector2(986,y+26),12)
+		line(h,["宗师","七境制霸","全图鉴"][i],1031,y-6,255,26,color)
+		K.label(h,"%d / %d"%[mini(n,goal),goal],1383,y-6,135,23,K.CREAM,true)
+		progress(h,1031,y+26,473,mini(n,goal),goal,color)
+	button(h,"tournament","方境大典",1218,756,286,false,true,true,64)
 
 # Deck history belongs to the deck library, outside the hero's three pages.
 func open_history(h,race,id,collection=false):
@@ -451,55 +463,59 @@ static func crown_view(v):
 	r.rules=v.get("rules",3)
 	return r
 
+func page_turn(h,r,current,total,prev_id,next_id):
+	if total<=1: return
+	K.label(h,"%d / %d"%[current+1,total],r.position.x+48,r.get_center().y+7,r.size.x-96,20,K.SUB,true)
+	for side in [-1,1]:
+		var box=Rect2(r.position.x if side<0 else r.end.x-48,r.position.y,48,48)
+		var id=prev_id if side<0 else next_id
+		var enabled=current+side in range(total)
+		var hot=enabled and h.hall_tile(id,box,false)
+		h.arrow(box.get_center()+Vector2(4*side,0),K.GOLD if hot else (K.CREAM if enabled else K.LINE),side)
+
 func crowns(h,a):
 	var list=a.crowns
 	if not list:
-		K.panel(h,Rect2(53,124,1490,720),K.LINE)
-		Icons.loot(h,14,Vector2(800,357),158)
-		K.label(h,"夺冠后自动收藏",500,522,600,29,K.CREAM,true,true)
-		button(h,"tournament","方境大典",630,591,340,false,true,true,70)
+		K.panel(h,Rect2(50,120,1500,738),K.LINE)
+		Icons.loot(h,14,Vector2(800,365),136)
+		K.label(h,"夺冠后自动收藏",500,506,600,26,K.SUB,true)
+		button(h,"tournament","方境大典",657,568,286,false,true,true,64)
 		return
 	index=clampi(index,0,list.size()-1)
 	var v=list[index]
-	K.panel(h,Rect2(53,124,366,720),K.LINE)
-	K.panel(h,Rect2(444,124,1099,720))
+	K.panel(h,Rect2(50,120,360,738),K.LINE)
+	K.panel(h,Rect2(430,120,1120,738))
 	var page_no=(list.size()-1-index)/6
 	var first=list.size()-1-page_no*6
 	for i in mini(6,first+1):
 		var j=first-i
 		var entry=list[j]
-		var y=153+i*98
-		h.choice_frame("road:record:"+str(j),Rect2(76,y,320,83),index==j)
-		Icons.loot(h,14,Vector2(120,y+41),54)
+		var y=150+i*98
+		h.hall_tile("road:record:"+str(j),Rect2(74,y,312,82),index==j)
 		var year="%d 年"%entry.year if entry.has("year") else "第 %d 届"%(j+1)
-		line(h,year,164,y+49,109,23)
-		line(h,F.TRACKS[h.trying][entry.lane] if entry.cards else "往届",284,y+49,96,22,K.TEAL if index==j else K.SUB)
-	K.pager(h,Rect2(96,755,279,57),page_no,ceili(list.size()/6.),"road:record:"+str(first+6),"road:record:"+str(first-6))
-	if v.cards:
-		line(h,F.DIFFICULTY[v.diff]+"  ·  %d 战"%v.length,490,193,489,26,K.GOLD)
-		button(h,"test_crown","试战",1192,752,302,false,true,true)
-	else:
-		line(h,"往届冠军",490,193,489,26,K.GOLD)
-		button(h,"restore","另存并改牌",1192,752,302,false,true,true)
+		line(h,year,105,y+49,152,24,K.TEAL if index==j else K.CREAM)
+		line(h,F.TRACKS[h.trying][entry.lane] if entry.cards else "往届",299,y+49,82,22,K.TEAL if index==j else K.SUB)
+	page_turn(h,Rect2(122,765,216,48),page_no,ceili(list.size()/6.),"road:record:"+str(first+6),"road:record:"+str(first-6))
+	h.draw_line(Vector2(475,716),Vector2(1505,716),K.LINE)
+	if v.cards: line(h,F.DIFFICULTY[v.diff]+"  ·  %d 战"%v.length,475,797,460,24,K.CREAM)
+	button(h,"test_crown" if v.cards else "restore","试战" if v.cards else "另存并改牌",1218,756,286,false,true,true,64)
 	crown_items(h,crown_view(v))
 
 func crown_items(h,r):
 	var groups=Report.groups(r)
 	var hover=""
-	var y=285
+	var y=185
 	for group in [1,0]:
 		var items=groups[group]
 		if not items: continue
 		var count=r.cards.size() if group==1 else items.size()
-		line(h,Report.LABELS[group]+"  "+str(count),487,y+8,92,22,K.SUB)
-		h.draw_line(Vector2(486,y-55),Vector2(1503,y-55),Color(K.LINE,.68))
-		var cap=20 if group==1 else 10
+		var cap=Report.CAPACITY if group==1 else 10
 		var start=trophy.pages[group]*cap
-		K.pager(h,Rect2(1352,y-25,156,50),trophy.pages[group],ceili(float(items.size())/cap),"road:prev_items:"+str(group),"road:next_items:"+str(group))
+		section(h,Report.LABELS[group]+"  "+str(count),475,y,1290 if items.size()>cap else 1505)
+		page_turn(h,Rect2(1310,y-32,195,48),trophy.pages[group],ceili(float(items.size())/cap),"road:prev_items:"+str(group),"road:next_items:"+str(group))
 		for j in mini(items.size()-start,cap):
 			var id="road:item:%d:%d"%[group,start+j]
-			var p=Vector2(618+76*(j%10),y+82*(j/10))
-			var box=Rect2(p-Vector2.ONE*35,Vector2.ONE*70)
+			var box=Rect2(477+104*(j%10),y+36+104*(j/10),90,90)
 			h.buttons[id]=box
 			if (box.has_point(h.mouse) and not h.m.handheld) or h.keyboard_id==id: hover=id
 			var item=items[start+j]
@@ -508,15 +524,10 @@ func crown_items(h,r):
 				K.edge(h,box,K.BRASS,10.,1.)
 				if item.card.mod: h.Enchant.rune(h,item.card.mod,box.position+Vector2(7,7),13)
 				if item.count>1: K.badge(h,Rect2(box.end-Vector2(34,21),Vector2(36,24)),"×"+str(item.count),K.GOLD,18)
-			else: Icons.holding(h,item,box.get_center(),66)
+			else: Icons.holding(h,item,box.get_center(),84)
 			if id in [hover,trophy.pinned]: K.edge(h,box.grow(3),K.TEAL,13.)
-		y+=189 if group==1 and items.size()>10 else 110
-	var ready=h.rules.ready([] if hover=="" else ["crown",index,hover],h.m.tick)
-	var key=trophy.pinned if trophy.pinned else (hover if ready else "")
-	if key in h.buttons:
-		var group=int(key.get_slice(":",2))
-		var item=groups[group][int(key.get_slice(":",3))]
-		trophy.popup=Report.detail(h,r,group,item,h.buttons[key])
+		y+=339 if items.size()>10 else 263
+	trophy.inspect_item(h,r,groups,hover,"crown",index)
 
 func signature(h,option):
 	var p=h.m.profile

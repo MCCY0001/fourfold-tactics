@@ -9,15 +9,18 @@ const CAPACITY=20
 var pages=[0,0]
 var pinned=""
 var popup=Rect2()
+var shown=""
 
 func reset():
 	pages.fill(0)
-	pinned=""
+	close()
 
 func close():
-	if pinned=="":return false
+	var was_pinned=pinned!=""
 	pinned=""
-	return true
+	shown=""
+	popup=Rect2()
+	return was_pinned
 
 static func groups(r):
 	var cards={}
@@ -30,7 +33,6 @@ static func groups(r):
 
 func show(h,r):
 	var lists=groups(r)
-	popup=Rect2()
 	var hovered=""
 	for group in lists.size():
 		var items=lists[group]
@@ -58,12 +60,19 @@ func show(h,r):
 			if group==1:
 				card_tile(h,item,box)
 			else:Icons.holding(h,item,box.get_center(),60)
-	var ready=h.rules.ready([] if hovered=="" else ["report",r.year,hovered],h.m.tick)
-	var key=pinned if pinned!="" else (hovered if ready else "")
-	if key!="" and h.buttons.has(key):
-		var group=int(key.get_slice(":",2))
-		var item=lists[group][int(key.get_slice(":",3))]
-		popup=detail(h,r,group,item,h.buttons[key])
+	inspect_item(h,r,lists,hovered,"report",r.year)
+
+func inspect_item(h,r,lists,hovered,source,record):
+	# Cover the nine-pixel gap so the pointer can reach a highlighted word.
+	if shown in h.buttons and not h.m.handheld and popup.grow(10).has_point(h.mouse):
+		hovered=shown
+	var ready=h.rules.ready([] if hovered=="" else [source,record,hovered],h.m.tick)
+	shown=pinned if pinned!="" else (hovered if ready else "")
+	popup=Rect2()
+	if shown in h.buttons:
+		var group=int(shown.get_slice(":",2))
+		var item=lists[group][int(shown.get_slice(":",3))]
+		popup=detail(h,r,group,item,h.buttons[shown])
 
 static func card_tile(h,item,box):
 	var c=item.card
@@ -84,7 +93,7 @@ static func detail(h,r,group,item,box,min_x=435):
 	if group==1:
 		var c=item.card
 		title=F.title(c)+"   ·   %d 费"%F.Enchant.printed(c,r.get("purged",0))
-		body=h.Enchant.describe(F.DB.mechanic(c.k),c)
+		body=h.Enchant.describe(F.DB.full_rule(c.k),c)
 	else:
 		title=item.name
 		body=h.rules.effect_text(item.gain)
@@ -96,6 +105,8 @@ static func detail(h,r,group,item,box,min_x=435):
 	var y=box.end.y+9 if box.get_center().y<460 else box.position.y-height-9
 	K.panel(h,Rect2(x,y,450,height),K.DANGER if price else K.TEAL)
 	K.label(h,title,x+22,y+38,406,23,K.GOLD,false,true)
-	if body:h.rules.draw(h,body,Rect2(x+22,y+55,406,main_height),20,false,false,K.SUCCESS if group==0 else null)
-	if price:h.rules.draw(h,price,Rect2(x+22,y+height-loss_height-27,406,loss_height),20,false,false,K.DANGER)
+	var tip={}
+	if body:h.rules.draw(h,body,Rect2(x+22,y+55,406,main_height),20,true,false,K.SUCCESS if group==0 else null,tip)
+	if price:h.rules.draw(h,price,Rect2(x+22,y+height-loss_height-27,406,loss_height),20,true,false,K.DANGER,tip)
+	h.rules.effect_note(h,tip)
 	return Rect2(x,y,450,height)

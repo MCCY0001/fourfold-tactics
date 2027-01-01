@@ -157,7 +157,7 @@ func run():
 		check(m.story_view.cursor==i,"click pacing")
 		await press("story_next")
 	check(m.opening_hand.active and m.g.drafting,"deal")
-	m._process(3.)
+	m._process(m.opening_hand.LOT_TIME+.01)
 	m._process(1.)
 	tap(m.opening_hand.ACCEPT.get_center())
 	m._process(3.)
