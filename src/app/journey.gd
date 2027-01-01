@@ -246,12 +246,17 @@ func settle(m):
 			if won: p.puzzle_clear |= 1 << m.stage
 	p.saga=p.saga.duplicate(true)
 	var results=Path.commit_result(p.saga,identity,m.g.research,won,false)
+	if m.tryout!=null and m.tryout.race==1 and m.tryout.style_id>=0:
+		var style=m.tryout.style(m)
+		if m.tryout.core>=0:style.core=m.tryout.core
+		else:style.erase("core")
 	settled=m.save_options()
 	save_failed=not settled
 	if settled:
 		summary=results
 		if m.tryout!=null and m.tryout.style_id<0:
 			Path.record_style(m.tryout.pending,identity,m.g.research,won)
+		if m.tryout!=null: m.tryout.settled(m)
 	else:
 		p.story_clear=old[0]
 		p.puzzle_clear=old[1]

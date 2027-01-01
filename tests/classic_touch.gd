@@ -29,6 +29,51 @@ func press(id,mouse=false):
 		e.pressed = down
 		root.push_input(e,true)
 
+func forge_flow():
+	m.lobby()
+	var a=m.journey.Path.write(m.profile.saga,1)
+	var style=m.journey.Path.create(a,"借甲反冲")
+	var cards=m.DB.preset(m.DB.ROUTES[1][2],1).counts
+	check(m.Tryout.launch(m,1,cards,style,"借甲反冲"),"launch foundry")
+	for round_id in 2:
+		m.intro.finish(m)
+		m.story_view.panel=""
+		m.opening_hand.active=false
+		m.g.research.forge.record(m.g.research,8,"临时甲增伤",[111,48])
+		m.g.research.forge.damage_gain["临时甲增伤"]=2
+		m.g.winner=1
+		m.journey.settle(m)
+		m.wait=0.
+		m.impact.final_at=m.tick-8.
+		await press("review")
+		await press("review")
+		if round_id==0:
+			await press("try_edit")
+			await draw()
+			var drafted=h.draft.duplicate()
+			var rect=h.buttons.cut0
+			for down in [true,false]:
+				var pointer=InputEventMouseButton.new()
+				pointer.button_index=MOUSE_BUTTON_LEFT
+				pointer.position=rect.get_center()
+				pointer.pressed=down
+				root.push_input(pointer,true)
+				if down:await create_timer(.55).timeout
+			check(h.draft==drafted and drafted[0]==m.tryout.draft_core,"hold pins without cutting")
+			await press("cut1")
+			check(h.draft.size()==19,"tap still cuts")
+			await press("undo")
+			await press("save")
+	check(m.tryout.style(m).signature=="临时甲增伤","auto signature")
+	await press("review")
+	await press("review_styles")
+	await press("road:sign_list")
+	await press("road:signature:0")
+	await press("road:atlas")
+	await press("road:pick:8")
+	await press("road:methods")
+	await press("road:methods")
+
 func run():
 	OS.set_environment("FOURFOLD_TACTICS_TEST","1")
 	m = load("res://main.tscn").instantiate()
@@ -106,6 +151,7 @@ func run():
 	await press("road:choose_deck")
 	await press("road:latest")
 	check(m.screen=="battle" and m.journey.identity.cards==expected,"same list after revisiting")
+	await forge_flow()
 	print("CLASSIC_TOUCH_OK ",checks," ERRORS 0")
 	m.finish()
 

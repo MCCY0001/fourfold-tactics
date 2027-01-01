@@ -17,6 +17,36 @@ var editing = false
 var detail = -1
 var played = {}
 var issue = ""
+var core=-1
+var draft_core=-1
+var suggestions=[]
+var comparison=""
+var holding=""
+var started=0
+
+func pin(h,slot):
+	var i=int(slot.substr(3))
+	if i<0 or i>=h.draft.size():return
+	var k=h.draft[i]
+	draft_core=-1 if draft_core==k else k
+	h.tip("取消核心" if draft_core<0 else "核心 · "+D.CARDS[k].n)
+	h.m.sound.fx("tap")
+
+func handle_card(h,event):
+	if not editing or race!=1 or not event is InputEventMouseButton or not h.section_is_editor():return false
+	if event.button_index!=MOUSE_BUTTON_LEFT:return false
+	var slot=h.button_at(event.position)
+	if event.pressed:
+		holding=slot if slot.begins_with("cut") else ""
+		started=Time.get_ticks_msec()
+		return holding!=""
+	if holding=="":return false
+	var press=holding
+	holding=""
+	if not event.canceled and press==slot:
+		if Time.get_ticks_msec()-started>=480: pin(h,slot)
+		else: h.activate(slot)
+	return true
 
 static func from_crown(m,hero,v):
 	var plan=Path.core_draft(v,hero)
@@ -43,6 +73,7 @@ static func launch(m,hero,deck,id,label):
 		Path.create(temp,label)
 		trial.pending=temp.styles[0]
 	elif Path.style(Path.read(m.profile.saga,hero),id).is_empty(): return false
+	trial.core=trial.style(m).get("core",-1)
 	if m.screen=="battle" and m.strategy!=C.DUEL: m.layout=m.normal_layout
 	m.hud.go("home")
 	m.tryout=trial
@@ -84,6 +115,8 @@ func collect(m):
 		copy.versions.append(Path.version(label+" · 初版",first))
 		a.styles[next]=copy
 	var s=a.styles[next]
+	if core>=0: s.core=core
+	else: s.erase("core")
 	if not s.versions.any(func(v):return v.counts==counts):
 		s.versions.append(Path.version(s.name+" · 第%d版"%(s.versions.size()+1),counts))
 	if not m.save_options():
@@ -100,6 +133,8 @@ func edit(m):
 	for k in D.LIST:
 		for n in counts[k]: cards.append(k)
 	editing=true
+	draft_core=core
+	if race==1:suggestions=Path.Forge.arrange(cards,m.g.research.forge.hint(),core)
 	m.screen="menu"
 	m.world.hide()
 	m.hud.edit_deck(-1,false,{"name":style(m).name,"cards":cards})
@@ -107,14 +142,30 @@ func edit(m):
 
 func finish_editor(m,deck=[]):
 	editing=false
+	holding=""
 	m.hud.go("home")
 	m.screen="battle"
 	m.world.show()
 	if deck.is_empty(): return
+	core=draft_core if draft_core>=0 and deck[draft_core] else -1
 	if counts!=deck:
 		previous=counts
 		counts=deck.duplicate()
 	m.begin_run()
+
+func settled(m):
+	if race!=1:return
+	var s=style(m)
+	if not previous.is_empty():
+		comparison=Path.Forge.compare(s,previous,counts,Path.deck_key(previous),Path.deck_key(counts),C.DUEL,m.g.research.forge.links)
+	if style_id>=0: core=s.get("core",-1)
+
+func badge(m,k):
+	if race!=1:return ""
+	var forge=m.g.research.forge
+	if k not in forge.drawn and k not in played:return "未抽到"
+	if k not in played:return "未打出"
+	return "联动达成" if k in forge.joined else "未联动"
 
 func score(m,deck):
 	var pair=Path.score(style(m),deck,C.DUEL)

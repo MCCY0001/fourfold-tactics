@@ -3,6 +3,7 @@ extends RefCounted
 ## this observer. Hold a staged cast open until finish_magic resolves it.
 const D = preload("res://data/cards.gd")
 const T = preload("res://data/hero_tactics.gd")
+var forge
 var race
 var rules = []
 var seen = {}
@@ -26,6 +27,7 @@ var ice_loss = -1
 
 func _init(hero, previous = {}):
 	race = hero
+	if hero==1: forge=preload("res://src/core/forge_tactics.gd").new()
 	seen = previous.duplicate(true)
 	for row in T.BOOK[race]:
 		rules.append(row[4].split(" "))
@@ -67,11 +69,15 @@ func begin(g,t,a,z,plus,choice):
 		"pair":t=="hit" and src!=null and v!=null and g.flank(src,v),
 		"formed":src!=null and g.formed(src),"by_wall":src!=null and g.beside(src,true),
 		"energy":g.players[g.side].energy}
+	if forge: forge.begin(g,pending)
 
 func resolved(g):
 	if pending.is_empty() or not g.pending_magic.is_empty(): return
 	var p = pending
 	pending = {}
+	if forge:
+		forge.resolved(self,g,p)
+		return
 	var f = {}
 	if ice_loss in p.units and p.units[ice_loss].s==1: f.ice_guard=true
 	var ours = p.side==0

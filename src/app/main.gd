@@ -1759,6 +1759,8 @@ func touch_input(event):
 	if subject.has("slot"):
 		if pointer.position.distance_to(touch.origin) > touch.SLOP or inspection_slot(pointer.position) != subject.slot:
 			touch.reset()
+		elif pointer is InputEventMouseButton and held_long and tryout!=null and tryout.editing and tryout.race==1 and subject.slot.begins_with("cut"):
+			tryout.pin(hud,subject.slot)
 		elif pointer is InputEventMouseButton and not held_long:
 			var tap = pointer.duplicate()
 			tap.pressed = true
@@ -2062,6 +2064,7 @@ func _input(e):
 		if pinned and e.keycode == KEY_ESCAPE:
 			return
 	if screen == "menu" and not book:
+		if tryout!=null and tryout.handle_card(hud,e):return
 		hud.handle(e)
 		return
 	if book:

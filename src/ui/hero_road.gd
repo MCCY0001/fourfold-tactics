@@ -1,5 +1,6 @@
 extends RefCounted
 const Path = preload("res://src/app/hero_path.gd")
+const ForgeView=preload("res://src/ui/forge_view.gd")
 const D = Path.D
 const T = Path.T
 const K = preload("res://src/ui/command_theme.gd")
@@ -11,7 +12,7 @@ const REVIEW_ROWS = 6
 # Example card per technique. -1 uses the combat skill icon.
 const SAMPLE = [
 	[-1,4,42,42,21,21,4,4,138,4,42,4],
-	[11,-1,47,-1,47,11,47,47,106,47,52,106],
+	[-1,47,47,48,110,107,49,48,111,50,51,109],
 	[-1,5,55,-1,53,13,55,5,5,-1,53,149],
 	[59,-1,60,21,59,-1,60,21,60,60,-1,59],
 	[-1,66,67,66,133,67,-1,67,66,67,67,0],
@@ -35,6 +36,8 @@ var recent_page=-1
 var score_filter=0
 var extraction={}
 var core_offset=0
+var sign_page=-1
+var past_start=-1
 
 func full():
 	return page not in ["","home"]
@@ -110,7 +113,7 @@ func overview(h):
 		var bit=i+1
 		var lit=rank & bit
 		var color=K.GOLD if not i else K.TEAL
-		var n=a.rivals.size() if not i else a.mastered.size()
+		var n=a.rivals.size() if not i else Path.Forge.breadth(a)
 		var goal=(7 if lit else 5) if not i else (12 if lit else 8)
 		n=mini(n,goal)
 		h.choice_frame("road:rivals" if not i else "road:atlas",Rect2(1025,y,505,136),false)
@@ -133,7 +136,7 @@ func overview(h):
 	var target=suggestion(a)
 	var tip="已掌握全部战术"
 	if a.mastered.size()<12:
-		var shown=target in a.found or T.LEVELS[target]<3
+		var shown=target in a.found or T.tiers(race)[target]<3
 		tip=("复现" if target in a.found else "探索")+"   ·   "+(T.BOOK[race][target][0] if shown else "隐藏战术")
 	if Path.level(book,race)<2:
 		tip+="     "+("发现 1 项开启第二传承" if Path.level(book,race)==0 else "掌握 2 项开启第三传承")
@@ -152,6 +155,8 @@ func loadout(h):
 	return h.m.profile.get_deck(deck) if deck>=D.PRESETS else D.preset(deck,h.trying)
 
 func reset(h):
+	sign_page=-1
+	past_start=-1
 	choosing_deck=false
 	var opts=options(h)
 	deck=h.m.deck if h.m.deck in opts else opts[0]
@@ -233,10 +238,10 @@ func atlas(h,a):
 		var y=234+tier*137
 		line(h,T.TIERS[tier],86,y,154,21,K.SUB)
 		h.draw_line(Vector2(150,y-8),Vector2(810,y-8),K.LINE)
-		var count=T.LEVELS.count(tier)
+		var count=T.tiers(race).count(tier)
 		var width=(738.-12.*count)/count
 		for j in count:
-			var i=T.LEVELS.find(tier)+j
+			var i=T.tiers(race).find(tier)+j
 			var x=84+j*(width+12.)
 			var found=i in a.found
 			var title=T.BOOK[race][i][0] if tier<3 or found else "？？？"
@@ -248,7 +253,13 @@ func atlas(h,a):
 			line(h,title,x+55,y+62,width-65,23,K.CREAM if found or i==pick else K.SUB)
 	K.panel(h,Rect2(864,188,680,573))
 	var row=T.BOOK[race][pick]
-	var level=T.LEVELS[pick]
+	if race==1 and a.has("past"):
+		if past_start>=0:
+			ForgeView.past(h,self,a)
+			select_deck(h)
+			return
+		button(h,"past","往届",1379,205,121)
+	var level=T.tiers(race)[pick]
 	var found=a.found.get(pick,{})
 	var reveal=3 if found else mini(3,3-level+clue)
 	var card=SAMPLE[race][pick]
@@ -271,8 +282,13 @@ func atlas(h,a):
 	h.draw_line(Vector2(906,417),Vector2(1501,417),K.LINE)
 	if found and methods_page>=0:
 		var start=methods_page*3
+		if not found.ways and a.has("past"):line(h,"旧版记录可在「往届」查看",908,474,559,21,K.SUB)
 		for j in mini(3,found.ways.size()-start):
-			line(h,found.ways[start+j],908,466+39*j,579,22)
+			var label=found.ways[start+j]
+			var played=a.get("plays",{}).get(label,{})
+			line(h,label,908,466+39*j,366,22)
+			if played:
+				line(h,"已复现" if played.games>=2 else "初见",1333,466+39*j,145,20,K.TEAL)
 		if found.ways.size()>3:
 			var next=methods_page+1 if start+3<found.ways.size() else 0
 			button(h,"ways:"+str(next),"翻页",908,575,156)
@@ -303,7 +319,7 @@ static func highlights(records):
 		if not groups.has(kind): groups[kind]=[]
 		groups[kind].append(title)
 	var result=[]
-	for kind in ["荣誉达成","发现","掌握","下届开放","首次击败","冠军构筑已收藏","变招","运用"]:
+	for kind in ["荣誉达成","发现","掌握","下届开放","首次击败","冠军构筑已收藏","变招","复现","运用"]:
 		if kind not in groups: continue
 		if kind=="运用" and result: break
 		var names=groups[kind]
@@ -419,7 +435,7 @@ func styles(h,a):
 				line(h,H.ALL[i].name,x+70,y+23,108,19)
 				var text="%d 胜 %d 负"%[score[0],score[1]] if i in s.foes else "—"
 				line(h,text,x+70,y+52,108,18,K.SUB)
-		else:
+		elif h.trying!=1 or not ForgeView.signature(h,self,s):
 			line(h,"常用战术",768,341,219,24,K.GOLD)
 			if s.trials: line(h,"试炼 %d 场"%s.trials,971,341,270,20,K.SUB)
 			var names=s.tactics.keys()
@@ -532,10 +548,16 @@ func versions(h,a):
 		score_panel(h,s,list[compare],compare+1,625)
 		h.arrow(Vector2(1063,254),K.SUB)
 		score_panel(h,s,v,index+1,1100)
+		if h.trying==1:
+			var before=list[compare].counts
+			var link=Path.Forge.compare(s,before,v.counts,Path.deck_key(before),Path.deck_key(v.counts),[-1,Path.C.DUEL,Path.C.FLAGS,Path.C.FESTIVAL][score_filter])
+			if link: line(h,link,627,315,861,19,K.TEAL)
 	else:
 		line(h,v.name,628,250,851,27,K.GOLD)
 	if modern:
 		line(h,"%d 战  ·  %s  ·  %s  ·  %d 张出战牌"%[v.length,F.DIFFICULTY[v.diff],F.TRACKS[h.trying][v.lane],v.cards.size()],626,294,872,20,K.TEAL)
+		if v.get("forge_links",{}).values().any(func(link):return link.only):
+			line(h,"含巡礼专属联动",1295,294,230,19,K.GOLD)
 		var stacks={}
 		for c in v.cards:
 			var key=Vector3i(c.k,c.mod,c.get("rite",-1))
@@ -656,7 +678,7 @@ func naming(h,rename):
 	h.input.show()
 	h.input.grab_focus()
 
-func change(h,op):
+func change(h,op,option=-1):
 	var m=h.m
 	var race=h.trying
 	var p=m.profile
@@ -670,6 +692,12 @@ func change(h,op):
 	match op:
 		"link","unlink": Path.link(p,race,deck,chosen if op=="link" else -1)
 		"feature": a.featured=chosen
+		"signature":
+			var opts=Path.Forge.signatures(s)
+			if option not in range(opts.size()):return
+			s.signature=opts[option]
+			sign_page=-1
+			message="招牌 · "+s.signature
 		"save":
 			var label=h.input.text.strip_edges()
 			if label=="" or a.styles.any(func(x):return x.name==label): fail="请输入未使用的流派名称"
@@ -717,7 +745,17 @@ func activate(h,cmd):
 	var a=Path.read(p.saga,h.trying)
 	h.buttons.clear()
 	h.expiry=0
+	if op not in ["sign_list","sign_next","signature"]: sign_page=-1
+	if op not in ["past","past_next"]:past_start=-1
 	match op:
+		"past":past_start=0 if past_start<0 else -1
+		"past_next":past_start=6 if past_start==0 else 0
+		"sign_list":sign_page=0
+		"sign_back":sign_page=-1
+		"sign_next":
+			sign_page+=3
+			if sign_page>=Path.Forge.signatures(Path.style(a,chosen)).size():sign_page=0
+		"signature":change(h,op,i)
 		"home","dress":
 			page="home" if op=="home" else ""
 			reset(h)
@@ -841,7 +879,9 @@ static func report(h,t):
 	var page_num=m.journey.review
 	var items=highlights(summary)
 	var lead=items[0] if items else ["","本局暂无新战术"]
+	if race==1: lead=ForgeView.lead(m,items)
 	if m.journey.save_failed: lead=["进度未保存","点继续重试"]
+	if race==1 and not lead[1] and page_num<0:return
 	var honor=lead[0]=="荣誉达成"
 	var x=1205
 	K.panel(h,Rect2(x,152,346,375),K.GOLD if honor else K.LINE)
@@ -850,12 +890,21 @@ static func report(h,t):
 	var center=Vector2(x+(144 if rank==3 else 173),256)
 	marks(h,race,center,26)
 	if not rank:
-		K.label(h,"掌握 %d / 8    ·    对手 %d / %d"%[a.mastered.size(),a.rivals.size(),7 if a.rivals.size()>5 else 5],x+14,261,319,20,K.TEAL,true)
+		K.label(h,"掌握 %d / 8    ·    对手 %d / %d"%[Path.Forge.breadth(a),a.rivals.size(),7 if a.rivals.size()>5 else 5],x+14,261,319,20,K.TEAL,true)
 	if honor and m.animals and m.g.winner==0:
 		var r=32.+10.*sin(t*4.)
 		h.draw_circle(center,r,Color(K.GOLD,.5),false,2.,true)
-	K.label(h,lead[0],x+22,332,301,21,K.TEAL,true)
-	var y=376
+	var evidence={}
+	if race==1 and m.g.research:evidence=m.g.research.forge.links.get(lead[1],{})
+	var pair=evidence and evidence.cards.size()>=2
+	if pair:
+		for j in 2:
+			var rect=Rect2(x+94+j*96,314,61,61)
+			h.art(evidence.cards[j],rect)
+			K.edge(h,rect,K.BRASS)
+		h.arrow(Vector2(x+172,344),K.TEAL)
+	K.label(h,lead[0],x+22,305 if pair else 332,301,21,K.TEAL,true)
+	var y=413 if pair else 376
 	for part in h.card_lines(lead[1],293,24):
 		K.label(h,part,x+22,y,301,24,K.GOLD if honor else K.CREAM,true,true)
 		y+=34
@@ -870,8 +919,10 @@ static func report(h,t):
 		var label="完整记录" if page_num==0 else ("下一页   %d / %d"%[page_num,pages] if page_num<pages else "收起记录")
 		K.button(h,"review_full",Rect2(1012,142,242,58),label,K.Role.NORMAL)
 	if page_num==0:
-		draw_highlights(h,items,353,297,892,94)
-		if not items: K.label(h,lead[1],350,315,889,24,K.CREAM,true)
+		if race==1:ForgeView.review(h,items,lead)
+		else:
+			draw_highlights(h,items,353,297,892,94)
+			if not items: K.label(h,lead[1],350,315,889,24,K.CREAM,true)
 		progress(h,352,600,635,a.mastered.size(),12,K.TEAL)
 		K.label(h,"掌握  %d / 12"%a.mastered.size(),1030,612,220,23,K.TEAL,true)
 	else:

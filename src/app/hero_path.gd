@@ -4,6 +4,7 @@ extends RefCounted
 const T = preload("res://data/hero_tactics.gd")
 const C = preload("res://data/campaign.gd")
 const D = preload("res://data/cards.gd")
+const Forge = preload("res://src/app/forge_records.gd")
 const Tracker = preload("res://src/core/tactic_tracker.gd")
 const F = preload("res://data/festival.gd")
 const DECK_MODES = [C.DUEL,C.FLAGS,C.FESTIVAL]
@@ -20,10 +21,11 @@ static func write(book,race):
 		book.roads={}
 		book.road_version=1
 	if not book.roads.has(race): book.roads[race]=blank()
+	if race==1: Forge.migrate(book.roads[race])
 	return book.roads[race]
 
 static func honors(h):
-	return int(h.cups>=1 and h.rivals.size()>=5)+2*int(h.mastered.size()>=8)
+	return int(h.cups>=1 and h.rivals.size()>=5)+2*int(Forge.breadth(h)>=8)
 
 static func title(h,race):
 	var rank=honors(h)
@@ -32,6 +34,8 @@ static func title(h,race):
 static func valid(book):
 	if not book.has("roads"): return not book.has("road_version")
 	if book.get("road_version")!=1 or not book.roads is Dictionary: return false
+	for r in book.get("history",[])+[book.get("run",{})]:
+		if r is Dictionary and not Forge.valid_links(r.get("forge_links",{}),false):return false
 	for race in book.roads:
 		var h=book.roads[race]
 		if race not in range(8) or not h is Dictionary: return false
@@ -65,8 +69,10 @@ static func valid(book):
 				if not s.foes[i].all(func(n):return n is int and n>=0): return false
 			for i in s.tactics:
 				if i not in range(12) or not s.tactics[i] is int: return false
+		if race==1 and not Forge.valid(h):return false
 		for v in h.crowns:
 			if not v is Dictionary or not v.get("name") is String or not v.get("counts") is Array or not v.get("cards") is Array or not v.get("signs") is Array: return false
+			if not Forge.valid_links(v.get("forge_links",{}),false):return false
 			if v.cards.is_empty() and not D.compatible(v.counts,race): return false
 			if not v.cards.is_empty() and not v.counts.is_empty(): return false
 			if not v.cards.is_empty() and (v.get("length") not in [3,5,8] or v.get("lane") not in range(3) or v.get("diff") not in range(3)): return false
@@ -86,7 +92,7 @@ static func valid(book):
 static func level(book,race):
 	var h=read(book,race)
 	var xp=book.heroes.get(race,{}).get("xp",0)
-	return int(xp>=1 or not h.found.is_empty()) + int(xp>=4 or h.mastered.size()>=2) + int(xp>=10)
+	return int(xp>=1 or not h.found.is_empty() or h.has("past")) + int(xp>=4 or Forge.breadth(h)>=2) + int(xp>=10)
 
 static func style(h,id):
 	return h.styles[id] if id is int and id>=0 and id<h.styles.size() else {}
@@ -194,6 +200,11 @@ static func core_draft(v,race):
 			for sign_id in v.signs:
 				if k in F.LINK.get(sign_id,[]): weight[k]+=2
 		weight[k]+=1+2*int(c.mod!=0)
+	if race==1:
+		var preferred=Forge.priority(v.get("forge_links",{}))
+		for n in mini(8,preferred.size()):
+			var k=preferred[n]
+			if k in weight: weight[k]+=1000-100*n
 	var ids=pool.keys()
 	ids.sort_custom(func(a,b):return weight[a]>weight[b] if weight[a]!=weight[b] else a<b)
 	var plan={"pool":{},"picked":[],"lane":v.lane,"style":v.get("style",-1)}
@@ -233,6 +244,7 @@ static func crown(h,r,modern):
 		v.length=r.length
 		v.diff=r.diff
 		v.lane=r.lane
+		if r.has("forge_links"): v.forge_links=r.forge_links.duplicate(true)
 	h.crowns.append(v)
 
 # Earlier styles only have aggregate wins. A linked classic crown identifies
@@ -271,6 +283,7 @@ static func restore_results(profile,race,h):
 # Existing saves only have reliable per-hero evidence in the detailed journals.
 static func migrate(book,profile=null):
 	if book.has("roads"):
+		if 1 in book.roads:Forge.migrate(book.roads[1])
 		if profile!=null:
 			for race in book.roads: restore_results(profile,race,book.roads[race])
 		return
@@ -348,6 +361,8 @@ static func record_style(s,a,tracker,won):
 		if a.rival not in s.foes: s.foes[a.rival]=[0,0]
 		s.foes[a.rival][int(not won)]+=1
 		if not a.modern: record_deck(s,a.cards,a.mode,won)
+		if tracker.forge:
+			Forge.record_style(s,tracker.forge.links,"" if a.modern else deck_key(a.cards),a.mode)
 	s.last=a.cards.duplicate(true)
 	s.modern=a.modern
 	if a.modern: s.last=s.last.filter(func(c):return not c.bench)
@@ -368,6 +383,19 @@ static func commit_result(book,match_info,tracker,won,champion):
 		h.games+=1
 		h.won+=int(won)
 	if not s.is_empty(): record_style(s,a,tracker,won)
+	if tracker.forge and real:
+		tracker.forge.previous_hint=h.get("last_hint",-1)
+		tracker.forge.mastered=h.mastered.duplicate()
+		h.last_hint=tracker.forge.hint()
+		Forge.remember(h,tracker.forge.links)
+		if a.modern and book.get("run",{}).get("race")==1:
+			var run=book.run
+			if not run.has("forge_links"):run.forge_links={}
+			for label in tracker.forge.links:
+				var evidence=tracker.forge.links[label]
+				if label not in run.forge_links or not evidence.only:
+					run.forge_links[label]=evidence.duplicate(true)
+			a.forge_links=run.forge_links
 	for i in tracker.totals:
 		var t=tracker.totals[i]
 		var label=T.BOOK[a.race][i][0]
@@ -382,8 +410,14 @@ static func commit_result(book,match_info,tracker,won,champion):
 		saved.count+=t.count
 		for way in t.ways:
 			if way not in saved.ways:
-				if action=="运用": action="变招"
+				if tracker.forge and saved.ways:
+					note.push_front("变招 · "+way+"   "+label)
+				elif not tracker.forge and action=="运用": action="变招"
 				saved.ways.append(way)
+		if tracker.forge and action=="运用" and real:
+			for way in t.ways:
+				if h.plays.get(way,{}).get("games")==2 and i not in [0,1,3]:
+					note.push_front("复现 · "+way+"   "+label)
 		var line=action+" · "+label+"   "+ " / ".join(t.ways)+" ×%d"%t.count
 		if action=="运用": note.append(line)
 		else: note.push_front(line)

@@ -163,6 +163,13 @@ static func editor(h):
 	var hero = h.edit_race()
 	var bar = h.deck_filter
 	var cards = bar.cards(h.category,hero)
+	var forge=h.testing_deck() and hero==1
+	if forge:
+		cards=cards.duplicate()
+		for k in h.m.tryout.suggestions:
+			if k in cards:
+				cards.erase(k)
+				cards.push_front(k)
 	if h.editor_start >= cards.size():
 		h.editor_start = 0
 	var view = cards.slice(h.editor_start,h.editor_start+PAGE)
@@ -200,6 +207,7 @@ static func editor(h):
 		var cap = D.cap(k)
 		var available = copies < cap and h.draft.size() < D.DECK_SIZE
 		h.full_card(k,r,over or k == h.last_pick,1.,true)
+		if forge and k in h.m.tryout.suggestions: Kit.edge(h,r,Kit.TEAL,12.,2.)
 		# Even at the limit this target explains why adding would fail.
 		h.buttons[add_id] = action
 		if available:
@@ -209,7 +217,7 @@ static func editor(h):
 	Kit.panel(h,Rect2(1103,29,453,838),Kit.LINE)
 	if h.testing_deck():
 		Kit.label(h,h.m.tryout.style(h.m).name,1126,68,277,23,Kit.GOLD)
-		Kit.label(h,"试战改牌",1126,113,380,20,Kit.SUB)
+		Kit.label(h,"长按标记核心" if forge else "试战改牌",1126,113,380,20,Kit.SUB)
 	else:
 		Kit.label(h,"牌组名称",1126,65,196,19,Kit.SUB)
 	Kit.button(h,"undo",Rect2(1412,32,124,48),"撤销",Kit.Role.LINK,false,not h.undo_decks.is_empty(),19)
@@ -239,6 +247,9 @@ static func editor(h):
 			inspected = id
 			if not h.m.touch.is_holding():
 				Kit.badge(h,pic,"移除",Kit.DANGER,20)
+		if forge and h.m.tryout.draft_core==k:
+			Kit.edge(h,r,Kit.GOLD,8.,2.)
+			h.jewel(pic.position+Vector2(13,13),9,Kit.GOLD)
 		if i == h.last_added and h.m.tick < h.expiry:
 			Kit.edge(h,r,Kit.TEAL,15.,3.)
 	var ready = issue(h)

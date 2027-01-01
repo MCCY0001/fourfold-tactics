@@ -877,9 +877,19 @@ func hit(z, dmg, pure = false, source = "", source_card = -1):
 	var v = units[z]
 	if not pure:
 		var old_armor = v.plate + v.armor
+		var observe=research!=null and research.forge!=null and not v.s and old_armor>0
+		var previous_plate=v.plate
+		var incoming=dmg
+		var necessary=false
+		if observe and side==1 and not v.shield:
+			var bare=v.duplicate()
+			bare.plate=0
+			bare.armor=0
+			necessary=damage_after_defence(bare,dmg)>0
 		var flag_ready = terrain == Realm.FLAG and z in realm.cells and v.id not in realm.used
 		dmg = damage_after_defence(v, dmg, true)
 		var lost = old_armor - v.plate - v.armor
+		if observe and lost>0: research.forge.blocked(self,v,incoming,previous_plate,old_armor-previous_plate,dmg,necessary,source)
 		var flag = flag_ready and v.id in realm.used
 		if lost or flag or (source=="地火" and dmg==0):
 			protection.append({"t":"armour","z":z,"id":v.id,"amount":lost,"before":old_armor,"flag":flag,"source":source,"index":events.size(),"hidden":hidden_at(z,0)})
@@ -2001,6 +2011,7 @@ func fight(u, v, plus, choice = -1):
 		u.overloaded = turn
 		if effects.has("armor"):
 			signal_neighbor(u, 51)
+			if research!=null and research.forge and not u.s: research.forge.fired(self,u,effects.armor)
 			u.armor += effects.armor
 	u.blood_bolt = -1
 	if u.w in [19, 39] or u.k == 28 or (u.k==135 and far(u)):
@@ -2016,6 +2027,10 @@ func fight(u, v, plus, choice = -1):
 		if winner >= 0:
 			return
 		if n==z:hits[n]=V.guard(self,u,v,hits[n],true)
+		if n==z and choice!=-1 and u.k==111 and not u.s and research!=null and research.forge:
+			# Compare the same target and defence state before committing damage.
+			var base=damage_after_defence(v,hits[n]-2)
+			research.forge.extra=mini(v.hp,damage_after_defence(v,hits[n]))-mini(v.hp,base)
 		hit(n, hits[n])
 		if report and n==z and marked and v.hp<hp: report.award(self,6,u.s,u.id,v.id)
 		# A lethal hit skips all post-attack effects. Keep the decisive hit for the archive.
@@ -2964,6 +2979,7 @@ func valid_attack_choice(u,choice):
 
 func pay_armor(u,amount):
 	var temporary = mini(amount,u.plate)
+	if research!=null and research.forge and not u.s: research.forge.paid(self,u,amount,temporary)
 	u.plate -= temporary
 	Festival.spend_armor(u,amount-temporary)
 	return temporary

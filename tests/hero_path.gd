@@ -386,6 +386,55 @@ func archive():
 	profile.read_chronicle(config)
 	check(profile.blocked,"unknown version protected")
 
+func forge_progress():
+	var old=P.blank()
+	for i in 8:
+		old.found[i]={"ways":["原始记录"],"count":2}
+		old.mastered[i]=true
+	P.create(old,"旧流派")
+	old.styles[0].tactics={0:3,1:4}
+	var book=R.fresh()
+	book.roads={1:old}
+	book.road_version=1
+	P.migrate(book)
+	var snapshot=book.duplicate(true)
+	P.migrate(book)
+	check(P.valid(book) and book==snapshot and P.honors(old)==2,"keep honour on repeated migration")
+	check(old.styles[0].tactics=={0:4} and old.past.found[0].ways==["原始记录"] and not old.has("plays"),"retire old actions without inventing a method")
+	var h=P.blank()
+	book=R.fresh()
+	book.roads={1:h}
+	book.road_version=1
+	var id=P.create(h,"借甲反冲")
+	var info=data(1,C.DUEL,3)
+	info.style=id
+	var original=info.cards.duplicate()
+	var other=D.preset(D.ROUTES[1][1],1).counts
+	var s=h.styles[id]
+	for j in 3:
+		if j==1:info.cards=other
+		var tr=P.Tracker.new(1,h.found)
+		var method="常驻甲增伤" if not j else "临时甲增伤"
+		for repeat in 3:tr.forge.record(tr,8,method,[48,111])
+		var notes=P.commit_result(book,info,tr,false,false)
+		check(P.valid(book),["forge valid",j])
+		if not j:
+			check(h.found.size()==1 and h.mastered.is_empty() and s.plays[method].games==1,"three activations one game")
+		if j==1:
+			check(h.mastered.size()==1 and notes.any(func(x):return x.begins_with("变招")) and not s.has("signature"),"mastery plus new method")
+		if j==2:
+			check(s.signature==method and s.plays[method].games==2 and h.plays[method].games==2,"verified signature")
+			check(P.Forge.rate(s,P.deck_key(original),C.DUEL,method)=="0/1" and P.Forge.rate(s,P.deck_key(other),C.DUEL,method)=="2/2","one hit per battle")
+	var corrupt=book.duplicate(true)
+	corrupt.roads[1].styles[id].signature="未知"
+	check(not P.valid(corrupt),"invalid signature")
+	var crown={"cards":[],"lane":0,"signs":[],"forge_links":{"临时甲增伤":{"id":8,"cards":[111,48],"only":false}}}
+	for k in [11,4,5,47,49,50,51,52,110,111,48]:
+		crown.cards.append({"k":k,"mod":0})
+	var plan=P.core_draft(crown,1)
+	check(111 in plan.picked and 48 in plan.picked and plan.picked.size()<=8,"protect a working pair")
+	check(not P.Forge.priority({"禁忌":{"id":8,"cards":[111],"only":true}}),"no rite transfer")
+
 func _initialize():
 	call_deferred("run")
 
@@ -393,6 +442,7 @@ func run():
 	OS.set_environment("FOURFOLD_TACTICS_TEST","1")
 	file="user://hero-test-%d.cfg"%Time.get_ticks_usec()
 	rules()
+	forge_progress()
 	coverage()
 	scorecards()
 	extraction()

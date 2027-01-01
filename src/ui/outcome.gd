@@ -206,6 +206,7 @@ static func draw_changes(h,trial):
 	h.buttons.clear()
 	h.draw_rect(Rect2(0,0,1600,900),Color("030919de"))
 	K.panel(h,Rect2(323,130,954,630))
+	if trial.comparison: K.label(h,trial.comparison,382,691,338,20,K.TEAL)
 	K.label(h,"上版    ›    本版",376,204,810,28,K.GOLD)
 	var rows=trial.D.LIST.filter(func(k):return trial.previous[k]!=trial.counts[k])
 	var pages=ceili(rows.size()/12.)
@@ -220,6 +221,9 @@ static func draw_changes(h,trial):
 		K.label(h,"%+d  "%delta+trial.D.CARDS[k].n,x+69,y+35,215,21,K.TEAL if delta>0 else K.DANGER)
 		if delta>0:
 			var used=trial.played.get(k,0)
-			K.label(h,"打出 ×%d"%used if used else "未打出",x+286,y+35,128,19,K.GOLD if used else K.SUB)
-	if pages>1: K.button(h,"try_more",Rect2(380,655,258,64),"翻页   %d / %d"%[trial.detail+1,pages])
+			var state=trial.badge(h.m,k)
+			if not state:state="打出 ×%d"%used if used else "未打出"
+			elif used>0:state="出%d · "%used+("已联动" if state=="联动达成" else state)
+			K.label(h,state,x+277,y+35,149,19,K.TEAL if state.ends_with("已联动") else K.SUB)
+	if pages>1: K.button(h,"try_more",Rect2(728,655,161,64),"翻页   %d / %d"%[trial.detail+1,pages])
 	K.button(h,"try_close",Rect2(904,655,315,64),"返回结算",K.Role.PRIMARY)
