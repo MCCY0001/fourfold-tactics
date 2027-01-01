@@ -16,7 +16,7 @@ const Icons = preload("res://src/ui/festival_icons.gd")
 const RARITY = ["常规","精良","珍稀","传奇","荣耀"]
 const ICONS = {"banner":8,"anchor":9,"scroll":10,"supply":15,"trail":9,"torch":8,"watch":11,"oath":14}
 const RANKS = {"banner":3,"anchor":2,"scroll":4,"supply":0,"trail":1,"torch":1,"watch":1,"oath":3,"edition":4}
-const NODE = {"market":Icons.MARKET,"smith":1,"trial":14,"contract":3,"event":10,"supply":8,"clean":11,"forge":1,"study":9,"clinic":11}
+const NODE = {"supply":8,"event":9,"market":10,"smith":11,"forge":12,"clean":13,"clinic":14,"study":15,"contract":16,"trial":17}
 var preview=preload("res://src/ui/festival_match.gd").new()
 const Exhibition=preload("res://src/ui/festival_showcase.gd")
 var shop_scene=Exhibition.new()
@@ -203,7 +203,9 @@ func show(h,v,r):
 	elif r.phase in ["gift","boon"] or (r.phase=="reward" and r.opened):
 		backdrop(h,r.host if r.visited.is_empty() else r.visited.back())
 		rewards(h,v,r)
-	else:map(h,v,r)
+	else:
+		map(h,v,r)
+		draw_map_name(h)
 	# Preserve modal hit regions when the shared status bar is painted last.
 	var modal=selected>=0 and (v.page=="store" or r.phase=="reward")
 	var controls=h.buttons.duplicate() if modal else null
@@ -227,6 +229,43 @@ var tapped_at=-1.
 var marked=""
 var marked_at=-1.
 var pending_stop=""
+# Revealed landmarks are inspectable even when they are not destinations.
+var map_names={}
+
+func name_box(pos):
+	for box in map_names:
+		if box.has_point(pos):return box
+	return Rect2()
+
+func label_node(h,p,size,label,key=""):
+	var box=Rect2(p-Vector2.ONE*size*.5,Vector2.ONE*size).intersection(map_area)
+	if box.size.y<minf(36.,size*.5):return false
+	map_names[box]=label
+	if key!="":h.buttons[key]=box
+	return box.has_point(h.mouse) or (key!="" and h.keyboard_id==key)
+
+func shown_name_box(h):
+	if pending_stop!="" or h.festival_view.prompt!="":return Rect2()
+	var drag=h.setup_drag
+	if drag.get("lane")=="map":
+		if not drag.moved and Time.get_ticks_msec()>=drag.hold_at and map_names.has(drag.box):
+			return drag.box
+	elif not h.m.handheld and h.m.touch.active<0 and h.button_at(h.mouse)!="cup:locate":
+		return name_box(h.mouse)
+	return Rect2()
+
+func draw_map_name(h):
+	var box=shown_name_box(h)
+	if not box.has_area():return
+	var label=map_names[box]
+	var width=maxf(80.,h.bold.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,21).x+30.)
+	var pos=Vector2(box.get_center().x-width*.5,box.position.y-46.)
+	if box.position.y<map_area.position.y:
+		pos=Vector2(box.position.x-width-12,box.get_center().y-18)
+	elif pos.y<map_area.position.y:
+		pos=Vector2(box.end.x+10,box.get_center().y-18)
+	pos.x=clampf(pos.x,8,map_area.end.x-width-8)
+	K.badge(h,Rect2(pos,Vector2(width,36)),label,K.GOLD,21)
 
 func advance_stop(h):
 	if h.m.tick-marked_at<.32:return
@@ -267,18 +306,25 @@ func map_input(h,e):
 		if drag.moved:map_scroll=clampf(drag.scroll+delta.y,map_min,map_max)
 		if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT and not e.pressed:
 			h.setup_drag={}
-			if not e.canceled and not drag.moved and drag.id!="" and h.button_at(e.position)==drag.id:
+			if Time.get_ticks_msec()>=drag.hold_at:
+				tapped=""
+			elif not e.canceled and not drag.moved and drag.id!="" and h.button_at(e.position)==drag.id:
 				tap_node(h,drag.id)
 		return true
 	if not (e is InputEventMouseButton and e.pressed):return false
-	if not map_area.has_point(e.position) and h.button_at(e.position) not in ["cup:fire","cup:cart"]:return false
+	var box=name_box(e.position)
+	if not map_area.has_point(e.position) and not box.has_area():return false
 	if e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 		tapped=""
 		var amount=STEP*.5*maxf(.1,e.factor)
 		map_scroll=clampf(map_scroll+(amount if e.button_index==MOUSE_BUTTON_WHEEL_UP else -amount),map_min,map_max)
 		return true
 	if e.button_index==MOUSE_BUTTON_LEFT:
-		h.setup_drag={"lane":"map","start":e.position,"scroll":map_scroll,"id":h.button_at(e.position),"moved":false}
+		var id=h.button_at(e.position)
+		var touch=h.m.touch
+		var can_hold=touch.active>=0 and box.has_area() and id!="cup:locate"
+		h.setup_drag={"lane":"map","start":e.position,"scroll":map_scroll,"id":id,"moved":false,
+			"box":box,"hold_at":touch.started_ms+touch.HOLD_MS if can_hold else INF}
 		return true
 	return false
 
@@ -366,35 +412,23 @@ func route_marker(h,r,row,j,node):
 	var active=row.kind=="current"
 	var chosen=active and (row.points.size()==1 or j==r.choice)
 	var passed=row.kind=="past" or (active and r.phase=="reward")
+	if not (active or passed or final):
+		Icons.emblem(h,Icons.UNKNOWN,p,53,false,false,true)
+		return
 	var realm=r.visited[i] if passed else r.host
-	var label=S.PLAN[r.length][i][0]
 	var key=""
 	if active:
 		var target=r.route[j] if row.points.size()>1 else node
 		realm=target.realm
-		label=G.THEMES[realm]+"  ·  "+H.ALL[target.rival].name
-		if r.phase!="reward":
-			var box=Rect2(p-Vector2(130,53),Vector2(260,134)).intersection(map_area)
-			key="route:"+str(j) if r.phase!="battle" and r.branch=="" else "node:"+str(r.choice)
-			if box.size.y>=42 and hit(h,key,box):glow(h,p,101,K.TEAL)
-	elif passed or final:
-		label=G.THEMES[realm]
-	if chosen:glow(h,p,118,K.GOLD)
-	if active or passed or final:
-		Icons.emblem(h,realm,p,101 if chosen else 81,chosen,passed,not (active or passed))
-		if key!="" and marked=="cup:"+key:Chart.arrival(h,p,51,h.m.tick-marked_at)
-	else:
-		h.draw_circle(p,25,Color("86613e"))
-		h.draw_circle(p,29,Chart.FAINT,false,2.,true)
-		center(h,"?",p,45,30,Chart.PAPER)
-		return
+		if not passed:
+			key="cup:route:"+str(j) if r.phase!="battle" and r.branch=="" else "cup:node:"+str(r.choice)
+	var size=101 if chosen else 81
+	var hot=label_node(h,p,106 if active else 86,G.THEMES[realm],key)
+	if chosen or hot:glow(h,p,118,K.TEAL if hot else K.GOLD)
+	Icons.emblem(h,realm,p,size,chosen,passed,not (active or passed))
+	if key!="" and marked==key:Chart.arrival(h,p,51,h.m.tick-marked_at)
 	if final:loot(h,14,p+Vector2(38,-32),51)
 	if chosen and i>0 and not passed:Icons.portrait(h,r.race,p-Vector2(46,30),23.)
-	var caption=p+Vector2(0,61 if active else 51)
-	if active:plate(h,label,caption,257,chosen)
-	else:
-		label="%d  ·  %s"%[i+1,label]
-		K.badge(h,Rect2(caption-Vector2(95,17),Vector2(190,34)),label,K.TEAL if passed else (K.GOLD if final else K.SUB),19)
 
 static func stop_key(id):
 	return "cup:trial" if id=="trial" else "cup:branch:"+id
@@ -405,29 +439,17 @@ func stop_marker(h,r,row,j):
 	var available=row.kind=="branch"
 	var lit=available or row.kind=="trial"
 	var label=S.TRIAL[r.length].get(row.index,"试炼") if id=="trial" else S.NAMES[id]
-	if row.kind=="future":
-		Icons.stop(h,NODE[id],p,false,false,true)
-		Chart.caption(h,p,label)
-		return
-	var hot=false
-	if available:
-		var box=Rect2(p-Vector2(112,47),Vector2(224,119)).intersection(map_area)
-		if box.size.y>=42:
-			var key=stop_key(id)
-			h.buttons[key]=box
-			hot=box.has_point(h.mouse) or h.keyboard_id==key
-	var focus=hot or pending_stop==stop_key(id) or row.kind=="trial"
+	var key=stop_key(id) if available else ""
+	var hot=label_node(h,p,90 if lit else 64,label,key)
+	var focus=hot or (available and pending_stop==key) or row.kind=="trial"
 	if lit and (pending_stop=="" or focus):glow(h,p,95,K.TEAL if not focus else K.GOLD)
-	Icons.stop(h,NODE[id],p,lit,focus)
-	if available and marked==stop_key(id):Chart.arrival(h,p,42,h.m.tick-marked_at)
-	if lit:
-		plate(h,label,p+Vector2(0,58),201,focus)
-		if row.kind=="trial":Icons.portrait(h,r.race,p-Vector2(39,25),21.)
-	else:
-		K.badge(h,Rect2(p+Vector2(-83,28),Vector2(166,32)),label,K.TEAL if row.kind=="taken" else K.SUB,18)
+	Icons.emblem(h,NODE[id],p,84 if lit else 61,focus and lit,row.kind=="taken",row.kind=="future")
+	if available and marked==key:Chart.arrival(h,p,42,h.m.tick-marked_at)
+	if row.kind=="trial":Icons.portrait(h,r.race,p-Vector2(39,25),21.)
 
 func shortcut(h,key,rect,market=false):
 	h.buttons[key]=rect
+	map_names[rect]="商店" if key=="cup:cart" else "营地"
 	var hovered=h.button_at(h.mouse)==key
 	var hot=hovered or h.keyboard_id==key or pending_stop==key
 	var down=h.pressing(key)
@@ -437,9 +459,6 @@ func shortcut(h,key,rect,market=false):
 	if key=="cup:cart":Icons.stall(h,p,72 if hot else 66,market)
 	else:Icons.glyph(h,Icons.IDS.fire,p,79 if hot else 72)
 	if marked==key:Chart.arrival(h,p,39,h.m.tick-marked_at)
-	if hovered and not h.m.handheld and h.m.touch.active<0 and h.setup_drag.is_empty() and pending_stop=="" and h.festival_view.prompt=="":
-		var label="商店" if key=="cup:cart" else "营地"
-		K.badge(h,Rect2(rect.position+Vector2(6,-46),Vector2(80,36)),label,K.GOLD,21)
 
 func direction(h,p):
 	var sign_y=-1 if p.y<map_area.position.y else 1
@@ -456,6 +475,7 @@ func direction(h,p):
 
 func map(h,v,r):
 	showing_map=true
+	map_names.clear()
 	var pending=r.phase=="reward"
 	var waiting=r.phase=="camp" and r.branch==""
 	var live=r.phase=="battle"
@@ -493,7 +513,7 @@ func map(h,v,r):
 	if r.trial:title=S.TRIAL[r.length].get(r.stage,"试炼")
 	v.line(h,title,52,135,342,28,K.GOLD)
 	var selectable=not pending and not live and r.branch=="" and r.get("rules",1)>=3
-	if selectable or challenged:preview.hazard(h,r,selectable)
+	if selectable or challenged:map_names[preview.hazard(h,r,selectable)]="禁制挑战"
 	K.panel(h,Rect2(1118,124,445,651 if waiting else 730))
 	if pending:
 		preview.victory(h,r)

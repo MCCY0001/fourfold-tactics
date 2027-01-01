@@ -26,6 +26,44 @@ func hover_shortcut(pos,label):
 		tips.append(screen.get_region(Rect2i(center-Vector2(30,14),Vector2(60,28))).get_data())
 	return tips
 
+func check_name(pos,label,tag,drag=false):
+	var stage=h.festival_view.stage
+	var before=m.profile.saga.duplicate(true)
+	m.handheld=false
+	m.dragging=true
+	m.drag_position=pos
+	await frame(.03)
+	check(stage.map_names.get(stage.shown_name_box(h))==label,"hover "+label)
+	m.drag_position=Vector2(456,117)
+	await frame(.03)
+	check(not stage.shown_name_box(h).has_area(),"hover ends")
+	m.dragging=false
+	m.handheld=true
+	var down=InputEventScreenTouch.new()
+	down.position=pos
+	down.pressed=true
+	root.push_input(down,true)
+	check(h.setup_drag.get("lane")=="map" and not stage.shown_name_box(h).has_area(),"short press "+label)
+	await create_timer(.5).timeout
+	await shot(tag)
+	check(stage.map_names.get(stage.shown_name_box(h))==label,"hold "+label)
+	var up=InputEventScreenTouch.new()
+	up.position=pos
+	if drag:
+		var move=InputEventScreenDrag.new()
+		move.position=pos+Vector2(15,86)
+		up.position=move.position
+		root.push_input(move,true)
+		await frame(.03)
+		check(not stage.shown_name_box(h).has_area() and stage.map_scroll==86,"hold to drag")
+	root.push_input(up,true)
+	await frame(.38)
+	check(not stage.shown_name_box(h).has_area() and stage.pending_stop=="" and stage.tapped=="","release hides "+label)
+	check(m.profile.saga==before and h.festival_view.prompt=="" and h.festival_view.page=="" and m.screen=="menu","inspect only "+label)
+	if drag:
+		stage.map_scroll=0.
+		await frame()
+
 func pan(origin,delta):
 	var down=InputEventScreenTouch.new()
 	down.position=origin
@@ -56,6 +94,13 @@ func run():
 	await press("cup:open")
 	await receive(0)
 	await shot("start")
+	var realm=h.buttons["cup:route:1"].get_center()
+	check(h.button_at(realm+Vector2(0,64))=="","old realm caption cannot be clicked")
+	await check_name(realm,R.G.THEMES[m.profile.saga.run.route[1].realm],"realm-name")
+	await check_name(h.buttons["cup:hazard:0"].get_center(),"禁制挑战","ban-name")
+	var supply=stage.map_names.find_key("补给站")
+	check(supply!=null and h.button_at(supply.get_center())=="","future supply is preview only")
+	await check_name(supply.get_center(),"补给站","future-name")
 	check(not h.buttons.has("cup:locate") and h.buttons.has("cup:prize:blessing"),"no arrow at current stage")
 	await press("cup:prize:blessing")
 	await shot("tip")
@@ -113,6 +158,10 @@ func run():
 	if m.profile.saga.run.phase=="boon":await receive(0)
 	await shot("branch")
 	check(h.buttons.has("cup:branch:supply") and h.buttons.has("cup:branch:event"),"available stops")
+	var station=h.buttons["cup:branch:supply"].get_center()
+	check(h.button_at(station+Vector2(0,60))=="","old supply caption cannot be clicked")
+	await check_name(station,"补给站","supply-name")
+	await check_name(h.buttons["cup:branch:event"].get_center(),"当地机遇","event-name",true)
 	var camp=h.buttons["cup:branch:camp"]
 	check(camp.end.x<130 and camp.position.y>760,"camp at lower left")
 	var rows=stage.road_rows(m.profile.saga.run,true,false,false)
@@ -137,6 +186,7 @@ func run():
 	check(m.profile.saga.run.branch=="camp","one choice per fork")
 	check(h.buttons["cup:fire"]==camp and not h.buttons.has("cup:branch:camp"),"same camp shortcut after choice")
 	var shop=h.buttons["cup:cart"]
+	await check_name(shop.get_center(),"商店","shop-hold")
 	check(shop.size==camp.size and shop.position.y==camp.position.y and shop.position.x>camp.end.x,"shop beside camp")
 	m.handheld=false
 	var away=Vector2(440,839)

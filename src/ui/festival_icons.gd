@@ -1,7 +1,9 @@
 extends RefCounted
 ## One source for map emblems, actions, balance indicators and price tags.
 const K=preload("res://src/ui/command_theme.gd")
-const MAP=preload("res://assets/festival/realm_art.png")
+const MAP=preload("res://assets/festival/map_emblems.png")
+const HAZARD=18
+const UNKNOWN=19
 const ACTIONS=preload("res://assets/festival/actions_art.png")
 const Sigil=preload("res://src/ui/festival_sigil.gd")
 const PACK=preload("res://data/festival_items.gd")
@@ -44,15 +46,16 @@ static func loot(h,id,p,w,tint=Color.WHITE):
 
 static func emblem(h,id,p,size,active=false,passed=false,future=false):
 	var radius=size*.46
-	var center=Vector2((id%4+.5)/4.,(id/4+.488)/2.)
+	# 5 by 4 atlas. Sample inside the gold rim to exclude the atlas gutters.
+	var center=Vector2(145+278*(id%5),139+280*(id/5))
 	var points=PackedVector2Array()
 	var uv=PackedVector2Array()
 	for i in 64:
 		var d=Vector2.from_angle(i*TAU/64.)
 		points.append(p+d*radius)
-		uv.append(center+d*Vector2(.109,.218))
-	h.draw_circle(p,radius+6,K.NAVY,true,-1,true)
-	var tint=Color("847f90") if future else Color.WHITE
+		uv.append((center+d*126.)/MAP.get_size())
+	h.draw_circle(p,radius+clampf(size*.06,2,6),K.NAVY,true,-1,true)
+	var tint=Color("b7a18a") if future else Color.WHITE
 	h.draw_polygon(points,PackedColorArray([tint]),uv,MAP)
 	h.draw_circle(p,radius,tint.lerp(K.GOLD,.4),false,1.5,true)
 	if active:
@@ -67,7 +70,6 @@ static func emblem(h,id,p,size,active=false,passed=false,future=false):
 		h.draw_circle(mark,18,K.TEAL,false,2,true)
 		K.tick(h,mark,13)
 
-const MARKET=-1
 const STALL=[
 	"....################....",
 	"...#YGGGGGGGGGGGGGGY#...",
@@ -108,18 +110,6 @@ static func stall(h,p,size,market,tint=Color.WHITE):
 				if pixel!=".":bitmap.fill_rect(Rect2i(x*4,y*4,4,4),Color(ink[pixel]))
 		stalls[market]=ImageTexture.create_from_image(bitmap)
 	h.draw_texture_rect(stalls[market],Rect2(p-Vector2.ONE*size*.5,Vector2.ONE*size),false,tint)
-
-static func stop(h,id,p,lit,focus,future=false):
-	var r=39. if lit else 28.
-	h.draw_circle(p,r+5,Color("785538") if future else K.NAVY,true,-1,true)
-	h.draw_circle(p,r+1,K.CREAM if focus else K.GOLD,true,-1,true)
-	h.draw_circle(p,r-2,Color("734022"),true,-1,true)
-	var fill=Color("143b46") if focus else Color("102338")
-	h.draw_circle(p,r-4,Color("705235") if future else fill,true,-1,true)
-	h.draw_arc(p,r-3,PI,TAU,36,Color("ffefae"),2.,true)
-	var tint=Color("d5bd9a") if future else Color.WHITE
-	if id==MARKET:stall(h,p,r*1.39,true,tint)
-	else:loot(h,id,p,r*1.58,tint)
 
 static func tagged(label):
 	return MONEY in label or REST in label
@@ -170,24 +160,6 @@ static func top_button(h,key,title,rect,accent=K.TEAL):
 	var hot=rect.has_point(h.mouse) or h.keyboard_id==key
 	if hot:Metal.cut(h,rect.grow(-6),8,Color(accent,.12))
 	K.label(h,title,rect.position.x+int(key=="prev")*7,rect.get_center().y+7+int(h.pressing(key))*2,rect.size.x,20,accent if hot else K.SUB,true)
-
-# Crossed blades on the same stepped enamel setting as the buttons.
-static func challenge_seal(h,p):
-	var box=Rect2(p-Vector2.ONE*24,Vector2.ONE*48)
-	Metal.cut(h,box,12,K.GOLD)
-	Metal.cut(h,box.grow(-2),11,Color("49172a"))
-	Metal.cut(h,box.grow(-4),10,Color("a32c34"))
-	Metal.cut(h,box.grow(-7),9,Color("681f32"))
-	for side in [-1,1]:
-		h.draw_set_transform(p,side*.785)
-		h.draw_line(Vector2(0,8),Vector2(0,21),Color("481a20"),7)
-		h.draw_line(Vector2(0,8),Vector2(0,21),K.BRASS,4)
-		h.draw_colored_polygon(PackedVector2Array([Vector2(-4,10),Vector2(-4,-14),Vector2(0,-22),Vector2(4,-14),Vector2(4,10)]),K.CREAM)
-		h.draw_colored_polygon(PackedVector2Array([Vector2(0,10),Vector2(0,-22),Vector2(4,-14),Vector2(4,10)]),Color("7fb4d9"))
-		h.draw_line(Vector2(-8,10),Vector2(8,10),Color("512221"),7)
-		h.draw_line(Vector2(-8,10),Vector2(8,10),K.GOLD,4)
-		h.jewel(Vector2(0,20),4,K.GOLD)
-	h.transform_card()
 
 static func stats(h,r,x,y):
 	# The combat heart and shield share a single, proportional life gauge.

@@ -1,10 +1,8 @@
 extends RefCounted
 ## Visual coordinates are derived from the edition, never the battle RNG.
-const INK=Color("493423")
 const FAINT=Color("765842ad")
 const ACTIVE=Color("993715")
 const PASSED=Color("18655a")
-const PAPER=Color("e7c998")
 const AXIS=554.
 
 static func drift(seed,row,salt):
@@ -57,13 +55,6 @@ static func trail(h,a,b,ink):
 		var dir=p.direction_to(a.bezier_interpolate(c,d,b,.42))
 		var wing=dir.orthogonal()*7.
 		h.draw_colored_polygon(PackedVector2Array([p+dir*10,p-dir*6+wing,p-dir*6-wing]),ink)
-
-static func caption(h,p,text):
-	var width=h.bold.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+18
-	var at=p+Vector2(0,47)
-	var rect=Rect2(at-Vector2(width*.5,14),Vector2(width,28))
-	h.ThemeKit.Metal.cut(h,rect,7.,PAPER)
-	h.ThemeKit.label(h,text,rect.position.x,at.y+6,width,18,INK,true,true)
 
 static func paper(h,area,challenge):
 	var left=PackedVector2Array()

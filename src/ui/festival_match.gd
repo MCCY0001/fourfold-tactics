@@ -17,7 +17,6 @@ const TIPS={
 	"legacy":"从传承牌或宝物中选一项", "train":"额外附魔一次",
 	"crown":"赢得本届大典冠军"
 }
-const FIRE=Color("ff8051")
 var picked=""
 var until=0.
 
@@ -30,17 +29,19 @@ static func heading(h,label,p):
 	K.label(h,label,p.x-64,p.y+8,128,24,K.GOLD,true,true)
 
 static func hazard(h,r,enabled):
-	var rect=Rect2(805,92,280,60)
+	var rect=Rect2(912,84,171,78)
 	var id="cup:hazard:"+str(r.choice)
 	if enabled:h.buttons[id]=rect
 	var hot=enabled and (rect.has_point(h.mouse) or h.keyboard_id==id)
 	var down=enabled and h.pressing(id)
-	K.plaque(h,rect,r.challenge or hot,down,FIRE)
 	var p=rect.get_center()+Vector2(0,3 if down else 0)
-	Icons.challenge_seal(h,p-Vector2(101,1))
-	K.label(h,"禁制已开启" if r.challenge else "禁制挑战",p.x-73,p.y+7,116,21,K.CREAM,true,true)
-	Icons.glyph(h,6,p+Vector2(61,0),46)
-	K.label(h,"+"+str(R.CHALLENGE_MERIT),p.x+80,p.y+10,44,29,K.GOLD,true,true)
+	var badge=Rect2(p-Vector2(34,22),Vector2(119,44))
+	K.Metal.cut(h,badge,12,K.GOLD if hot or r.challenge else K.BRASS)
+	K.Metal.cut(h,badge.grow(-2),10,Color("912829") if r.challenge else Color("341d2a"))
+	Icons.emblem(h,Icons.HAZARD,p-Vector2(46,0),71,r.challenge or hot)
+	Icons.glyph(h,6,p+Vector2(13,0),41)
+	K.label(h,"+"+str(R.CHALLENGE_MERIT),p.x+32,p.y+10,44,29,K.GOLD,true,true)
+	return rect
 
 static func stats(h,r,p,space):
 	var rank=R.tier(r)
@@ -52,7 +53,7 @@ static func extra(h,p):
 	K.Metal.cut(h,rect,12,K.GOLD)
 	K.Metal.cut(h,rect.grow(-2),10,Color("822328"))
 	Icons.glyph(h,6,p-Vector2(15,0),42)
-	K.label(h,"禁制",p.x-80,p.y+7,48,20,K.CREAM,true,true)
+	Icons.emblem(h,Icons.HAZARD,p-Vector2(59,0),36)
 	K.label(h,"+"+str(R.CHALLENGE_MERIT),p.x+12,p.y+10,58,29,K.GOLD,true,true)
 
 static func icon(h,id,p,merit):
