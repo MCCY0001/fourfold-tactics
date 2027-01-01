@@ -16,7 +16,7 @@ const Icons = preload("res://src/ui/festival_icons.gd")
 const RARITY = ["常规","精良","珍稀","传奇","荣耀"]
 const ICONS = {"banner":8,"anchor":9,"scroll":10,"supply":15,"trail":9,"torch":8,"watch":11,"oath":14}
 const RANKS = {"banner":3,"anchor":2,"scroll":4,"supply":0,"trail":1,"torch":1,"watch":1,"oath":3,"edition":4}
-const NODE = {"market":15,"smith":1,"trial":14,"contract":3,"event":10,"supply":8,"clean":11,"forge":1,"study":9,"clinic":11}
+const NODE = {"market":Icons.MARKET,"smith":1,"trial":14,"contract":3,"event":10,"supply":8,"clean":11,"forge":1,"study":9,"clinic":11}
 var preview=preload("res://src/ui/festival_match.gd").new()
 const Exhibition=preload("res://src/ui/festival_showcase.gd")
 var shop_scene=Exhibition.new()
@@ -214,6 +214,7 @@ func show(h,v,r):
 
 # The viewport follows the current decision. Scrolling never changes the route.
 var map_area=Rect2(0,168,1106,608)
+const CAMP_BUTTON=Rect2(16,790,92,92)
 const STEP=310.
 const Chart=preload("res://src/ui/festival_chart.gd")
 var map_key=[]
@@ -240,7 +241,7 @@ func tap_node(h,id):
 	if not h.m.profile.reduced_motion:
 		marked=id
 		marked_at=h.m.tick
-		if id.begins_with("cup:branch:") or id=="cup:trial":
+		if id.begins_with("cup:branch:") or id in ["cup:trial","cup:fire","cup:cart"]:
 			pending_stop=id
 			return
 	if id.begins_with("cup:route:") or id.begins_with("cup:node:"):
@@ -269,7 +270,8 @@ func map_input(h,e):
 			if not e.canceled and not drag.moved and drag.id!="" and h.button_at(e.position)==drag.id:
 				tap_node(h,drag.id)
 		return true
-	if not (e is InputEventMouseButton and e.pressed and map_area.has_point(e.position)):return false
+	if not (e is InputEventMouseButton and e.pressed):return false
+	if not map_area.has_point(e.position) and h.button_at(e.position) not in ["cup:fire","cup:cart"]:return false
 	if e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 		tapped=""
 		var amount=STEP*.5*maxf(.1,e.factor)
@@ -302,7 +304,6 @@ func road_rows(r,waiting,pending,live):
 			var kind="future"
 			if i==r.stage and waiting:
 				places=S.places(r)
-				places.insert(1,"camp")
 				kind="branch"
 			elif i==r.stage and r.trial:
 				places=["trial"]
@@ -311,7 +312,7 @@ func road_rows(r,waiting,pending,live):
 				places=S.PLAN[r.length][i-1][2]
 			else:
 				for entry in r.get("trail",[]):
-					if entry[0]==i and entry[1] is String:
+					if entry[0]==i and entry[1] in NODE:
 						places=[entry[1]]
 						kind="taken"
 						break
@@ -403,10 +404,9 @@ func stop_marker(h,r,row,j):
 	var id=row.places[j]
 	var available=row.kind=="branch"
 	var lit=available or row.kind=="trial"
-	var label=S.TRIAL[r.length].get(row.index,"试炼") if id=="trial" else S.NAMES.get(id,"营地")
-	if id=="camp" and not available:label="营地"
+	var label=S.TRIAL[r.length].get(row.index,"试炼") if id=="trial" else S.NAMES[id]
 	if row.kind=="future":
-		Icons.stop(h,false,NODE[id],p,false,false,true)
+		Icons.stop(h,NODE[id],p,false,false,true)
 		Chart.caption(h,p,label)
 		return
 	var hot=false
@@ -418,13 +418,24 @@ func stop_marker(h,r,row,j):
 			hot=box.has_point(h.mouse) or h.keyboard_id==key
 	var focus=hot or pending_stop==stop_key(id) or row.kind=="trial"
 	if lit and (pending_stop=="" or focus):glow(h,p,95,K.TEAL if not focus else K.GOLD)
-	Icons.stop(h,id=="camp",NODE.get(id,-1),p,lit,focus)
+	Icons.stop(h,NODE[id],p,lit,focus)
 	if available and marked==stop_key(id):Chart.arrival(h,p,42,h.m.tick-marked_at)
 	if lit:
 		plate(h,label,p+Vector2(0,58),201,focus)
 		if row.kind=="trial":Icons.portrait(h,r.race,p-Vector2(39,25),21.)
 	else:
 		K.badge(h,Rect2(p+Vector2(-83,28),Vector2(166,32)),label,K.TEAL if row.kind=="taken" else K.SUB,18)
+
+func shortcut(h,key,rect,market=false):
+	h.buttons[key]=rect
+	var hot=h.button_at(h.mouse)==key or h.keyboard_id==key or pending_stop==key
+	var down=h.pressing(key)
+	K.plaque(h,rect,hot,down,K.GOLD)
+	var p=rect.get_center()+Vector2(0,3 if down else 0)
+	glow(h,p,68,Color("cb80ff") if market else Color("ff8832"),.85 if hot else .43)
+	if key=="cup:cart":Icons.stall(h,p,72 if hot else 66,market)
+	else:Icons.glyph(h,Icons.IDS.fire,p,79 if hot else 72)
+	if marked==key:Chart.arrival(h,p,39,h.m.tick-marked_at)
 
 func direction(h,p):
 	var sign_y=-1 if p.y<map_area.position.y else 1
@@ -489,12 +500,12 @@ func map(h,v,r):
 		K.primary(h,Rect2(1150,758,380,56),"开启宝箱",h.buttons["cup:chest"].has_point(h.mouse),h.pressing("cup:chest"),22)
 		return
 	preview.show(h,r,node,challenged)
+	if r.phase=="camp":shortcut(h,"cup:branch:camp" if waiting else "cup:fire",CAMP_BUTTON)
 	if r.phase=="camp" and not waiting:
-		v.button(h,"fire","篝火营地",55,808,236,true)
 		if r.branch in ["event","contract"] and not r.event:
-			v.button(h,"event_tab","查看契约",317,808,236)
+			v.button(h,"event_tab","查看契约",137,808,236)
 		else:
-			v.button(h,"cart","珍宝商会" if r.branch=="market" else "基础行商",317,808,236)
+			shortcut(h,"cup:cart",Rect2(CAMP_BUTTON.position+Vector2(110,0),CAMP_BUTTON.size),r.branch=="market")
 		if r.tried and not r.fights.back().win:v.line(h,"试炼未过，带伤回营",586,844,281,21,K.DANGER)
 	if not waiting:
 		var needs_plan=r.phase=="camp" and r.activity=="prepare" and r.prepared<0
@@ -701,8 +712,8 @@ func shop(h,v,r):
 		var name=F.edition(item) if item is int and not cart and i in [2,5] else name_of(item,r)
 		Icons.price_tag(h,pos+Vector2(0,128),name,R.price(r,start+i),hot,r.coins>=R.price(r,start+i),h.pressing("cup:stock:"+str(i)))
 	v.button(h,"fire","返回营地",1277,798,265,true)
-	if r.branch=="market":v.button(h,"shelf","珍宝商会" if cart else "基础行商",958,798,262)
-	plate(h,"基础行商" if cart else "珍宝商会",Vector2(193,142),224)
+	if r.branch=="market":v.button(h,"shelf","珍宝商会" if cart else "营地商店",958,798,262)
+	plate(h,"营地商店" if cart else "珍宝商会",Vector2(193,142),224)
 	if not cart and r.get("bargain",{}) and selected<0:
 		var o=r.bargain
 		var pos=Vector2(228,685)

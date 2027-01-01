@@ -55,7 +55,7 @@ func run():
 	await frame()
 	check(not m.profile.saga.run.challenge,"challenge can be canceled")
 	for seed_id in 40:
-		for count in [1,2,3,4]:
+		for count in [1,2,3]:
 			var points=stage.Chart.spots(seed_id,4,count,500.)
 			var shifted=stage.Chart.spots(seed_id,4,count,640.)
 			for i in count:
@@ -100,6 +100,13 @@ func run():
 	if m.profile.saga.run.phase=="boon":await receive(0)
 	await shot("branch")
 	check(h.buttons.has("cup:branch:supply") and h.buttons.has("cup:branch:event"),"available stops")
+	var camp=h.buttons["cup:branch:camp"]
+	check(camp.end.x<130 and camp.position.y>760,"camp at lower left")
+	var rows=stage.road_rows(m.profile.saga.run,true,false,false)
+	check(rows.all(func(row):return "camp" not in row.get("places",[])),"camp outside the fork")
+	pan(Vector2(450,260),Vector2(0,360))
+	await frame()
+	check(stage.map_scroll==360 and h.buttons["cup:branch:camp"]==camp and h.button_at(camp.get_center())=="cup:branch:camp","camp stays pinned")
 	await press("prev")
 	await press("game0")
 	await press("game4")
@@ -115,6 +122,23 @@ func run():
 	await press("cup:back")
 	await shot("camp")
 	check(m.profile.saga.run.branch=="camp","one choice per fork")
+	check(h.buttons["cup:fire"]==camp and not h.buttons.has("cup:branch:camp"),"same camp shortcut after choice")
+	var shop=h.buttons["cup:cart"]
+	check(shop.size==camp.size and shop.position.y==camp.position.y and shop.position.x>camp.end.x,"shop beside camp")
+	await press("cup:cart")
+	await shot("shop")
+	check(h.festival_view.basic and h.buttons.has("cup:stock:0"),"open camp shop")
+	await press("cup:fire")
+	await shot("hearth")
+	await press("cup:back")
+	await frame()
+	rows=stage.road_rows(m.profile.saga.run,false,false,false)
+	check(rows.all(func(row):return "camp" not in row.get("places",[])),"no camp marker in history")
+	await press("cup:fire")
+	await frame(.4)
+	check(h.festival_view.page=="fire","reopen camp")
+	await press("cup:back")
+	await frame()
 	check(h.buttons.has("cup:fight:1") and h.buttons.has("cup:node:1") and not h.buttons.has("cup:route:0"),"locked route")
 	win(22)
 	await press("cup:chest")
@@ -130,7 +154,7 @@ func run():
 	check(R.start_fight(r,2),"trial available")
 	await shot("live-trial")
 	check(h.buttons.has("cup:resume") and not h.buttons.has("cup:trial"),"resume trial")
-	# Check each final approach, including all three possible stops.
+	# Check each final approach and the separate camp shortcut.
 	for length in R.LENGTHS:
 		r.phase="camp"
 		r.trial=false
@@ -145,7 +169,8 @@ func run():
 		await shot("final-"+str(length))
 		check(h.buttons.has("cup:prize:crown") and not h.buttons.has("cup:prize:merit"),"final awards only crown")
 		check(r.route.size()==1 and h.buttons.has("cup:route:0"),"one final opponent")
-		for place in R.S.places(r)+["camp"]:
+		check(h.buttons["cup:branch:camp"]==camp,"camp stays pinned for every length")
+		for place in R.S.places(r):
 			var key="cup:trial" if place=="trial" else "cup:branch:"+place
 			check(h.buttons.has(key) and h.button_at(h.buttons[key].get_center())==key,"final stop "+key)
 			check(h.buttons[key].position.y>h.buttons["cup:route:0"].end.y,"branches below next battle")

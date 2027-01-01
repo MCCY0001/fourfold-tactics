@@ -84,5 +84,12 @@ func run():
 	await hold(40)
 	r=m.profile.saga.run
 	require(not r.bargain and r.coins==before-price and not h.buttons.has("cup:discount"),"paid once")
+	await press("prev")
+	await press("cup:cart")
+	await hold(14)
+	require(not h.festival_view.basic and h.buttons.has("cup:shelf"),"map stall opens market")
+	await press("cup:shelf")
+	await hold(14)
+	require(h.festival_view.basic and h.buttons.has("cup:stock:2"),"switch to camp shop")
 	print("FESTIVAL_TRADES_OK ",frames)
 	m.finish()

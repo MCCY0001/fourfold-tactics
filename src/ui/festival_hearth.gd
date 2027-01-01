@@ -11,7 +11,7 @@ const ZONES=[
 	["enchant","附魔",Rect2(78,149,387,305),Vector2(302,437),4],
 	["spring","净化",Rect2(1155,147,387,310),Vector2(1344,428),3],
 	["heal","休息",Rect2(598,327,398,324),Vector2(796,623),0],
-	["cart","行商",Rect2(31,489,448,357),Vector2(264,803),6],
+	["cart","营地商店",Rect2(31,489,448,357),Vector2(264,803),6],
 	["plan","备战",Rect2(1091,500,462,281),Vector2(1311,751),2]]
 var actors={}
 var drag=-1
@@ -119,7 +119,8 @@ func show(h,v,r):
 		if not night or free and hot:stage.glow(h,entry[2].get_center(),138,tint,.16+.26*int(hot))
 		var box=Rect2(pos-Vector2(80,25),Vector2(160,50))
 		K.plaque(h,box,hot and enabled,h.pressing("cup:"+id),tint,not enabled)
-		Icons.glyph(h,entry[4],pos-Vector2(46,0),38)
+		if id=="cart":Icons.stall(h,pos-Vector2(52,0),33,r.branch=="market")
+		else:Icons.glyph(h,entry[4],pos-Vector2(46,0),38)
 		stage.center(h,"重选" if id=="plan" and reselect else ("珍宝商会" if id=="cart" and r.branch=="market" else entry[1]),pos+Vector2(18,0),108,21,tint if enabled else K.QUIET)
 		if hot and (not night or free or reselect):
 			stage.plate(h,texts[j] if not night or id=="cart" else ("重选起手" if reselect and id=="plan" else "查看祝福与诅咒"),pos-Vector2(0,63),290,true)
