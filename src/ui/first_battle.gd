@@ -5,6 +5,10 @@ const Kit = preload("res://src/ui/command_theme.gd")
 const D = preload("res://data/cards.gd")
 const SIDE = Rect2(1245, 151, 334, 222)
 const CLOSED = Vector2(-1,-1)
+enum Bubble { NONE, ALLY, RIVAL, ENERGY, MOVE, ATTACK }
+const HERO_TIME = 1.5
+var bubble = Bubble.NONE
+var bubble_started = 0.
 var running = false
 var course = null
 var notes_open = false
@@ -65,6 +69,8 @@ func reset_lessons(continuing = false):
 	attacker = -1
 	situation.clear()
 	hint_title = ""
+	bubble = Bubble.NONE
+	bubble_started = 0.
 	if not continuing:
 		progress.clear()
 	notice = ""
@@ -604,11 +610,48 @@ func guidance(m, g):
 	return ["可以结束行动","下次轮到你时会补充能量和行动点。",m.hud.NEXT_RECT]
 
 
+# Start the introductions on the first visible hint, after the camera settles.
+# Selecting the card early advances to its cost, even if it is later put back.
+func lesson_bubble(m):
+	match course.current()[0]:
+		"card":
+			if course.step == 0 and m.chosen < 0:
+				if bubble == Bubble.NONE: return Bubble.ALLY
+				if bubble in [Bubble.ALLY, Bubble.RIVAL]:
+					if m.tick - bubble_started < HERO_TIME: return bubble
+					if bubble == Bubble.ALLY: return Bubble.RIVAL
+			return Bubble.ENERGY
+		"walk": return Bubble.MOVE
+		"hit": return Bubble.ATTACK
+	return Bubble.NONE
+
+
+func draw_bubble(h, anchor, title, tint, below):
+	var age = h.m.tick - bubble_started
+	var alpha = 1.
+	if course != null and h.m.animals:
+		alpha = smoothstep(0., .21, age)
+		if bubble in [Bubble.ALLY, Bubble.RIVAL]:
+			alpha *= 1. - smoothstep(HERO_TIME - .17, HERO_TIME, age)
+	var scale = lerpf(.76, 1., alpha)
+	var dir = 1. if below else -1.
+	var width = 142. if below else 164.
+	var area = Rect2(-width*.5, 8. if below else -48., width, 40.)
+	var ink = Color("051323", .94 * alpha)
+	h.draw_set_transform(anchor, 0., Vector2.ONE * scale)
+	h.Metal.cut(h, area, 9., ink)
+	h.draw_colored_polygon(PackedVector2Array([Vector2(-7,8*dir),Vector2.ZERO,Vector2(7,8*dir)]),ink)
+	Kit.label(h,title,area.position.x,area.position.y+27,width,20,Color(tint,alpha),true,true)
+	h.draw_set_transform(Vector2.ZERO)
+
+
 func lineup(h):
 	var m=h.m
 	if not opening or m.focused>=0 or not m.g.grass.is_empty():
 		return
 	for side in 2:
+		if course != null and bubble != (Bubble.ALLY if side==0 else Bubble.RIVAL):
+			continue
 		var hero=h.g.heroes[side]
 		if hero.get("unseen",false) or hero.z not in h.g.units:
 			continue
@@ -617,13 +660,36 @@ func lineup(h):
 		if p.y>502 or hero.z+9 in h.g.units:
 			continue
 		var tint=h.BLUE if side==0 else h.RED
-		var area=Rect2(p.x-71,p.y+51,142,40)
-		h.Metal.cut(h,area,9.,Color("051323ea"))
 		var label = "你的英雄" if side==0 else "对方英雄"
-		if course != null and course.level==0:
+		if course != null:
 			label = "我方 · 莱昂" if side==0 else "敌方 · 格隆"
-		Kit.label(h,label,area.position.x,area.position.y+27,142,20,tint,true,true)
-		h.draw_colored_polygon(PackedVector2Array([p+Vector2(-7,51),p+Vector2(0,43),p+Vector2(7,51)]),Color("051323ea"))
+		draw_bubble(h,p+Vector2(0,43),label,tint,true)
+
+
+func first_lesson(h,content):
+	var next = lesson_bubble(h.m)
+	if next != bubble:
+		bubble = next
+		bubble_started = h.m.tick
+	match bubble:
+		Bubble.ALLY, Bubble.RIVAL:
+			lineup(h)
+			return ["认识双方英雄",content[1],null]
+		Bubble.ENERGY:
+			draw_bubble(h,Vector2(557,656),"能量 · 出牌",h.BLUE,false)
+			if course.step == 0 and h.m.chosen < 0:
+				return [content[0],"花 1 点能量派出扈从，挡住敌方弓手。",content[2]]
+		Bubble.MOVE, Bubble.ATTACK:
+			var label = "行动点 · 移动" if bubble == Bubble.MOVE else "行动点 · 攻击"
+			var actor = course.actor()
+			if actor == h.g.heroes[0].z:
+				draw_bubble(h,Vector2(1043,656),label,Kit.GOLD,false)
+			else:
+				# Before selection the meter still belongs to the hero. Once
+				# selected the soldier's name occupies the space above it.
+				var layout = h.badge_layout(h.g.units[actor],h.m.board_c[actor])
+				draw_bubble(h,layout.dots+Vector2.DOWN*(layout.gem+6.),label,Kit.GOLD,true)
+	return content
 
 
 func draw(h):
@@ -657,10 +723,10 @@ func draw(h):
 	if content.is_empty():
 		return
 	showing = true
-	lineup(h)
-	if course != null and course.level == 0 and m.g.turn == 1:
-		Kit.badge(h,Rect2(447,606,218,43),"能量 · 出牌",h.BLUE,20)
-		Kit.badge(h,Rect2(935,606,218,43),"行动点 · 移动和攻击",Kit.GOLD,20)
+	if course == null:
+		lineup(h)
+	elif course.level == 0:
+		content = first_lesson(h,content)
 	if hint_title != content[0]:
 		hint_title = content[0]
 		hint_started = m.tick

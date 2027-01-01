@@ -23,12 +23,30 @@ func play_guided_lesson():
 	await frame(m.intro.ASSEMBLE)
 	check(not m.intro.active and not m.opening_hand.active and m.guide.showing and course.step==0,"start at the original lesson hint")
 	shot("lesson-ready-"+str(course.level))
+	var cues=m.guide.Bubble
+	if course.level==0:
+		for stage in [cues.ALLY,cues.RIVAL,cues.ENERGY]:
+			if stage!=cues.ALLY:await frame(m.guide.HERO_TIME)
+			await frame(.26)
+			check(m.guide.bubble==stage and course.step==0,"introduce one subject at a time "+str(stage))
+			check(("执盾扈从" in m.guide.hint_title)==(stage==cues.ENERGY),"only ask for the card with the energy hint")
+			shot("bubble-"+str(stage))
+		await frame(4.)
+		check(m.guide.bubble==cues.ENERGY,"wait for the player to deploy")
+	else:
+		check(m.guide.bubble==cues.NONE,"no repeated introductions in the next lesson")
 	for i in 48:
 		for j in 240:
 			if course.cleared_at>=0. or (m.wait<=0 and m.g.side==0 and not course.current().is_empty()):break
 			m._process(.08)
 		await frame(.12)
 		if course.cleared_at>=0.:break
+		if course.level==0:
+			var expected={"card":cues.ENERGY,"walk":cues.MOVE,"hit":cues.ATTACK,"end":cues.NONE}
+			check(m.guide.bubble==expected[course.current()[0]],"bubble follows action "+str(course.step))
+			if course.step in [1,7] and m.focused>=0:
+				await frame(.25)
+				shot("action-"+str(course.step))
 		var cue=m.guide.guidance(m,m.g)
 		check(not cue.is_empty(),"guided touch %d / %d"%[course.level,course.step])
 		var target=cue[2]
@@ -149,6 +167,13 @@ func run():
 	m.begin_run()
 	await frame(.05)
 	check(not m.intro.active and not m.intro.departure and m.guide.showing,"reduced motion goes directly to the exercise")
+	check(m.guide.bubble==m.guide.Bubble.ALLY,"restart resets the first bubble")
+	tap(h.card_rect(0).get_center())
+	await frame(.05)
+	check(m.chosen==0 and m.guide.bubble==m.guide.Bubble.ENERGY,"early selection goes straight to deployment")
+	m.cancel()
+	await frame(.05)
+	check(m.chosen<0 and m.guide.bubble==m.guide.Bubble.ENERGY,"cancelling does not replay the opening")
 	m.lobby()
 	await press("modes")
 	await press("begin")
