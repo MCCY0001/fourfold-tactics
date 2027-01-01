@@ -81,7 +81,9 @@ func play(length,extras,race,number):
 		else:
 			check(R.change(p,"branch","camp"),"skip")
 		check(not R.change(p,"branch","market") and not R.change(p,"fight",2),"one branch")
-		check(R.change(p,"heal") and r.hp==30 and not R.change(p,"prepare",0),"one activity")
+		if r.branch=="camp":
+			check(R.change(p,"heal") and r.hp==30 and not R.change(p,"prepare",0),"one activity")
+		else:check(not R.change(p,"heal"),"trial is not a camp")
 	check(r.phase=="report" and r.stage==length and r.result=="夺冠","champion")
 	check(trials==({3:1,5:2,8:4}[length] if extras else 0),"trial count")
 	check(r.fights.size()==length+trials and p.cups==1 and p.year==17,"once")

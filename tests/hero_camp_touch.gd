@@ -27,9 +27,8 @@ func run():
 	r.stage=2
 	r.visited=[0,1]
 	R.next_camp(r)
-	r.branch="market"
+	r.branch="camp"
 	await frame("route")
-	await press("cup:fire")
 	await frame("camp")
 	check(not h.buttons.has("cup:rest"),"no rest menu")
 	await press("cup:heal")
@@ -41,8 +40,13 @@ func run():
 	check(not h.buttons.has("cup:enchant") and not h.buttons.has("cup:plan"),"only one main choice")
 	await press("cup:deck")
 	await frame("workshop")
-	await press("cup:fire")
-	await press("cup:cart")
+	await press("cup:back")
+	await press("cup:back")
+	await frame()
+	check(not h.buttons.has("cup:fire") and not h.buttons.has("cup:cart"),"no shortcuts")
+	r=m.profile.saga.run
+	R.next_camp(r)
+	await press("cup:branch:market")
 	await frame("shop")
 	await press("cup:stock:0")
 	await frame("price")
@@ -55,10 +59,11 @@ func run():
 	await press("cup:yes")
 	await frame()
 	check(m.profile.saga.run.cart[3]==null,"one recast")
-	await press("cup:fire")
+	await press("cup:back")
 	m.profile.reduced_motion=true
 	r=m.profile.saga.run
-	r.activity=""
+	R.next_camp(r)
+	await press("cup:branch:camp")
 	await frame("reduced")
 	await press("cup:plan")
 	await frame("plan")

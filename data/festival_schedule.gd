@@ -22,7 +22,7 @@ const PLAN = {
 		["冠军决赛","final",[]]],
 }
 const NAMES = {"market":"珍宝商会","trial":"传承试炼","clinic":"疗养地","smith":"附魔工坊","contract":"风险契约",
-	"event":"当地机遇","supply":"补给站","study":"传承修习","clean":"净化泉","forge":"重铸台","camp":"直接回营"}
+	"event":"当地机遇","supply":"补给站","study":"传承修习","clean":"净化泉","forge":"重铸台","camp":"营地"}
 const HINT = {
 	3:["快速赛程共打 3 场，","大约需要 15 到 25 分钟。"],
 	5:["标准赛程共打 5 场，","大约需要 30 到 50 分钟。"],
@@ -36,9 +36,12 @@ static func bonus(r):
 	if r.trial: return "trial"
 	return PLAN[r.length][r.stage-1][1]
 
+static func stops(length,stage):
+	return PLAN[length][stage-1][2]+["camp"]
+
 static func places(r):
 	if r.stage<1 or r.stage>=r.length:return []
-	var list=PLAN[r.length][r.stage-1][2].duplicate()
+	var list=stops(r.length,r.stage)
 	for id in list.duplicate():
 		if (id=="clean" and r.curses.is_empty()) or (id=="smith" and not r.cards.any(func(c):return c.mod==0)):
 			list.erase(id)

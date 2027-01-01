@@ -84,6 +84,7 @@ static func valid(book):
 	if r.get("activity") not in ["","legacy"]+Camp.ACTIONS or r.get("grant") not in [""]+Camp.GIFTS.values():return false
 	if r.potions<0 or (r.prepared!=-1 and not active(r).any(func(card):return card.id==r.prepared)):return false
 	if r.phase=="camp":
+		if not r.get("stop_closed",false) is bool:return false
 		if not r.get("cart") is Array or r.cart.size()!=4 or r.get("visitor") not in range(-1,12):return false
 		if not r.cart.all(func(k):return k==null or k in DB.LIST or k in Camp.GOODS):return false
 		if r.market.size()!=6 or not r.market.all(func(k):return k==null or k in DB.LIST or k in F.SIGNS):return false
@@ -263,6 +264,7 @@ static func next_camp(r):
 		return
 	r.event = false
 	r.branch=""
+	r.erase("stop_closed")
 	r.activity=""
 	r.grant="train" if S.bonus(r) in ["pair","train"] else ""
 	r.tried = false
@@ -409,8 +411,14 @@ static func change(p,action,i=0,arg=0):
 		b.run = {}
 		return true
 	if action=="forbidden" and Path.level(b,r.race)>=2:return Contracts.legacy(r)
+	if action=="bargain" and not Camp.here(r,"market"):return false
 	if action in ["unlock","pledge","refuse","bargain"]:return Contracts.resolve(r,action,i)
-	if action=="challenge" and r.get("rules",1)>=3 and r.phase in ["road","camp"] and r.branch=="" and i==r.choice:
+	if action=="restart_fight" and r.phase=="battle":
+		# Retain the opponent, seed and pre-fight loadout. Only replayed actions reset.
+		r.journal.clear()
+		r.follow.clear()
+		return true
+	if action=="challenge" and r.get("rules",1)>=3 and r.phase in ["road","camp"] and i==r.choice:
 		r.challenge=not r.challenge
 		return true
 	if action=="fight": return start_fight(r,i)
@@ -451,7 +459,7 @@ static func change(p,action,i=0,arg=0):
 		if r.has("challenge") and i!=r.choice:r.challenge=false
 		r.choice=i
 		return true
-	if action=="branch" and r.phase=="camp" and r.grant=="" and r.branch=="" and i in S.places(r)+["camp"] and i!="trial":
+	if action=="branch" and r.phase=="camp" and r.grant=="" and r.branch=="" and i in S.places(r) and i!="trial":
 		r.branch=i
 		if r.has("dark"):r.dark={}
 		if i=="market":Contracts.merchant(r)
@@ -462,7 +470,13 @@ static func change(p,action,i=0,arg=0):
 	if r.phase!="camp":return false
 	if action in Camp.ACTIONS+["forge","study","supply"]:return Camp.service(r,action,i,arg)
 	if not Camp.ready(r):return false
+	if action=="leave_stop":
+		if not (Camp.here(r,"camp") or Camp.here(r,"market")):return false
+		if r.activity=="prepare" and r.prepared<0:return false
+		r.stop_closed=true
+		return true
 	if action=="visit":
+		if not Camp.here(r,"camp"):return false
 		if not Camp.exchange(r,i,arg):return false
 		if r.visitor==1 and r.stage+1<r.length:
 			var next=r.duplicate(true)
@@ -494,7 +508,7 @@ static func change(p,action,i=0,arg=0):
 		else:return false
 		return true
 	if action=="buy" and i in range(10):
-		if i<6 and r.branch!="market":return false
+		if not Camp.here(r,"market"):return false
 		var shelf=r.cart if i>=6 else r.market
 		var index=i-6 if i>=6 else i
 		var stock=shelf[index]

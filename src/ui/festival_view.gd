@@ -83,7 +83,7 @@ func clear_page():
 	separate = false
 	at = 0
 
-func back():
+func back(h):
 	if report.close():return true
 	if not legacy.doc.is_empty():
 		legacy.doc={}
@@ -101,6 +101,8 @@ func back():
 		stage.selected=-1
 		return true
 	if page!="":
+		if page in ["fire","store"]:
+			if not h.m.journey.save_change(h.m,revision,"leave_stop"):return true
 		clear_page()
 		return true
 	if playing:
@@ -149,6 +151,10 @@ func show(h):
 		if page=="": offset=0
 	if race<0: race=p.hero if p.hero in F.ROSTER else 0
 	if fullscreen(r):
+		# Returning from the deck, relics or a save stays in the same visit.
+		if page=="":
+			if R.Camp.here(r,"camp"):page="fire"
+			elif R.Camp.here(r,"market"):page="store"
 		stage.show(h,self,r)
 		overlay(h)
 		return
@@ -424,7 +430,6 @@ func grant(h,r):
 	stage.center(h,title,Vector2(800,235),620,34,K.GOLD)
 	stage.glow(h,Vector2(800,397),148,Icons.INKS[id])
 	Icons.glyph(h,id,Vector2(800,397),200)
-	stage.center(h,"本次赠礼不占用营地活动",Vector2(800,546),610,23,K.SUB)
 	if kind=="supply":
 		button(h,"supply:0","岗楼新兵",503,593,280)
 		button(h,"supply:1",Icons.MONEY+"+2",819,593,280)
@@ -504,7 +509,7 @@ func workshop(h,r):
 		h.draw_rect(Rect2(x,158,105,5),K.LINE)
 		h.draw_rect(Rect2(x,158,105.*curve[i]/cards.size(),5),K.TEAL)
 		line(h,str(curve[i]),x+76,148,43,19,K.GOLD)
-	button(h,"fire" if can else "back","返回营地" if can else "返回",1364,118,199)
+	button(h,"back","返回",1364,118,199)
 	offset=clampi(offset,0,(r.cards.size()-1)/10)
 	for i in range(offset*10,mini(r.cards.size(),offset*10+10)):
 		var a=r.cards[i]
@@ -547,7 +552,7 @@ func workshop(h,r):
 	button(h,"move","加入出战" if c.bench else "转入备牌",314,784,180,false,false,eligible)
 	button(h,"swap","与所选交换" if swap_at>=0 else "选择交换",509,784,160,false,swap_at>=0)
 	button(h,"remove","永久舍弃",683,784,160,false,false,eligible)
-	if not r.activity:button(h,"enchant","前往附魔",1190,784,310,true)
+	if R.Camp.here(r,"camp") and not r.activity:button(h,"enchant","前往附魔",1190,784,310,true)
 
 
 func deeper(h,r):
@@ -615,7 +620,7 @@ func effects(h,r):
 	K.panel(h,Rect2(553,129,995,703))
 	for j in 3:
 		button(h,"bag:"+str(j),titles[j]+"  "+str(lists[j].size()),582+211*j,150,195,false,j==bag)
-	button(h,"back","返回路线",1311,150,195)
+	button(h,"back","返回",1311,150,195)
 	var focused=bag==1
 	if focused:
 		for i in 3:
@@ -658,7 +663,7 @@ func effects(h,r):
 		var id=items[i]
 		var y=264+77*(i%6)
 		var row=Rect2(586,y-34,925,67)
-		var can_clean=bag==2 and F.Hex.unlocked(r,id) and (r.grant=="clean" or (R.Camp.ready(r) and not r.activity))
+		var can_clean=bag==2 and F.Hex.unlocked(r,id) and (r.grant=="clean" or (R.Camp.here(r,"camp") and not r.activity))
 		var hot=stage.hit(h,"effect:"+str(i),Rect2(row.position,Vector2(682 if can_clean else 925,67)))
 		h.draw_rect(row,K.CHOSEN if at==i else (K.HOVER if hot else K.INSET))
 		if at==i:K.edge(h,row,K.TEAL,6,1.)
@@ -743,16 +748,13 @@ func activate(h,cmd):
 			var record=b_record(p)
 			m.Tryout.from_crown(m,record.race,record)
 			return
-		"back": clear_page();return
+		"back":back(h);return
 		"spring":
 			clear_page()
 			page="spring"
 			return
 		"water":shadow.chosen=i;return
-		"hazard":
-			var id=F.Hex.BAN.keys()[r.route[i].realm]
-			ask("取消禁制挑战？" if r.challenge else "开启禁制挑战？",F.Hex.BAN[id]+"。"+("取消后将失去额外的 %d 战勋。" if r.challenge else "仅本场正赛生效，获胜多得 %d 战勋。")%R.CHALLENGE_MERIT,"challenge:"+str(i))
-			return
+		"hazard":op="challenge"
 		"fastshadow":shadow.start=-100.;return
 		"shadow":
 			if not stage.focus_reward(i,revision,m.tick):return
@@ -798,7 +800,7 @@ func activate(h,cmd):
 			var id=cmd.get_slice(":",1)
 			if m.journey.save_change(m,revision,"branch",id):
 				clear_page()
-				page="" if p.saga.run.grant else {"market":"store","event":"event","contract":"event"}.get(id,"fire")
+				if id in ["event","contract"]:page="event"
 				basic=false
 			return
 		"effects","curses","worn":
@@ -812,7 +814,7 @@ func activate(h,cmd):
 			else:
 				bag=2 if not r.curses.is_empty() else (1 if op=="effects" and not r.relics.is_empty() else 0)
 			return
-		"deck","archive","store","event_tab":
+		"deck","archive","event_tab":
 			clear_page()
 			page={"event_tab":"event"}.get(op,op)
 			return
@@ -833,6 +835,8 @@ func activate(h,cmd):
 			report.pages[i]+=1 if op=="report_next" else -1
 			return
 		"resume":
+			if r.phase=="battle" and (r.journal or r.follow):
+				if not m.journey.save_change(m,revision,"restart_fight"):return
 			clear_page()
 			playing=true
 			if r.phase=="battle":m.begin_run()
@@ -852,18 +856,15 @@ func activate(h,cmd):
 			i=at
 			swap_at=-1
 		"trial":
-			ask(R.S.TRIAL[r.length][r.stage]+" · "+H.ALL[r.side_trip.rival].name,"英雄技能被封印。请在 6 次行动内击败敌方英雄。超时或撤退会带伤回营，阵亡则出局。","fight:2")
+			ask(R.S.TRIAL[r.length][r.stage]+" · "+H.ALL[r.side_trip.rival].name,"英雄技能被封印。请在 6 次行动内击败敌方英雄。超时或撤退会带伤返回地图，阵亡则出局。","fight:2")
 			return
 		"leave":
 			ask("退出本届大典？","本届构筑将写入战纪，已获战术和正赛胜场保留。","quit")
 			return
 		"quit":op="leave"
-		"fire","cart","enchant","plan","recast","visitor","exchange":
+		"fire","enchant","plan","recast","visitor","exchange":
 			clear_page()
-			if op=="cart":
-				page="store"
-				basic=r.branch!="market"
-			else:page=op
+			page=op
 			if op=="enchant":
 				at=maxi(0,r.cards.find_custom(func(c):return c.mod==0))
 				offset=at/10
@@ -981,7 +982,6 @@ func activate(h,cmd):
 			if i==9:page="store";basic=true
 		elif op in ["heal","train","prepare","clean","study","forge","supply","visit","pass_grant","event","pact"]:
 			clear_page()
-			if next.branch!="" and not next.grant:page="fire"
 			if op=="visit":h.tip("已完成 · "+R.Camp.VENDORS[r.visitor])
 		elif op in ["again","leave","take"]:
 			clear_page()

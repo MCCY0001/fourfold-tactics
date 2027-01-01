@@ -11,7 +11,6 @@ const ZONES=[
 	["enchant","附魔",Rect2(78,149,387,305),Vector2(302,437),4],
 	["spring","净化",Rect2(1155,147,387,310),Vector2(1344,428),3],
 	["heal","休息",Rect2(598,327,398,324),Vector2(796,623),0],
-	["cart","营地商店",Rect2(31,489,448,357),Vector2(264,803),6],
 	["plan","备战",Rect2(1091,500,462,281),Vector2(1311,751),2]]
 var actors={}
 var drag=-1
@@ -106,11 +105,11 @@ func show(h,v,r):
 	fire(h,stage,t,night)
 	figure(h,r.race,Rect2(464,332,233,233),1.64,"hero",night)
 	var reselect=r.activity=="prepare" and r.prepared<0
-	var texts=["选一张牌，三选一烙印","查看祝福与诅咒" if not r.curses else "移除一项诅咒","生命已满" if r.hp==r.cap else "生命  %d → %d"%[r.hp,r.hp+Camp.rest_amount(r)],"购入道具与重铸","护甲 +5  ·  指定一张起手"]
+	var texts=["选一张牌，三选一烙印","查看祝福与诅咒" if not r.curses else "移除一项诅咒","生命已满" if r.hp==r.cap else "生命  %d → %d"%[r.hp,r.hp+Camp.rest_amount(r)],"护甲 +5  ·  指定一张起手"]
 	for j in ZONES.size():
 		var entry=ZONES[j]
 		var id=entry[0]
-		var free=id=="cart" or id=="spring"
+		var free=id=="spring"
 		var live=free or not night or (id=="plan" and reselect)
 		var enabled=live and (id!="heal" or r.hp<r.cap)
 		var hot=stage.hit(h,id,entry[2]) if live else false
@@ -119,19 +118,18 @@ func show(h,v,r):
 		if not night or free and hot:stage.glow(h,entry[2].get_center(),138,tint,.16+.26*int(hot))
 		var box=Rect2(pos-Vector2(80,25),Vector2(160,50))
 		K.plaque(h,box,hot and enabled,h.pressing("cup:"+id),tint,not enabled)
-		if id=="cart":Icons.stall(h,pos-Vector2(52,0),33,r.branch=="market")
-		else:Icons.glyph(h,entry[4],pos-Vector2(46,0),38)
-		stage.center(h,"重选" if id=="plan" and reselect else ("珍宝商会" if id=="cart" and r.branch=="market" else entry[1]),pos+Vector2(18,0),108,21,tint if enabled else K.QUIET)
+		Icons.glyph(h,entry[4],pos-Vector2(46,0),38)
+		stage.center(h,"重选" if id=="plan" and reselect else entry[1],pos+Vector2(18,0),108,21,tint if enabled else K.QUIET)
 		if hot and (not night or free or reselect):
-			stage.plate(h,texts[j] if not night or id=="cart" else ("重选起手" if reselect and id=="plan" else "查看祝福与诅咒"),pos-Vector2(0,63),290,true)
+			stage.plate(h,texts[j] if not night else ("重选起手" if reselect and id=="plan" else "查看祝福与诅咒"),pos-Vector2(0,63),290,true)
 	if r.visitor>=0 and not r.visited_guest:
 		figure(h,Camp.GUESTS[r.visitor],Rect2(936,341,195,195),-.75,"guest",night)
 		stage.hit(h,"visitor",Rect2(944,329,190,247))
 		stage.plate(h,Camp.VENDORS[r.visitor],Vector2(1041,552),175,true)
 	var node=r.route[r.choice]
 	stage.plate(h,Run.G.THEMES[node.realm]+"    ·    "+h.H.ALL[node.rival].name,Vector2(801,772),340)
-	v.button(h,"back","查看路线",435,808,213)
-	v.button(h,"depart","继续旅程",673,807,256,night and not reselect,false,not reselect)
+	v.button(h,"back","离开营地",435,808,213,false,false,not reselect)
+	v.button(h,"depart","进入战斗",673,807,256,night and not reselect,false,not reselect)
 	if r.stargaze:
 		stage.plate(h,"预见   "+"  →  ".join(r.stargaze.map(func(n):return Run.G.THEMES[n.realm]+" · "+h.H.ALL[n.rival].name)),Vector2(796,146),667)
 

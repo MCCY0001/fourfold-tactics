@@ -39,9 +39,16 @@ static func hazard(h,r,enabled):
 	K.Metal.cut(h,badge,12,K.GOLD if hot or r.challenge else K.BRASS)
 	K.Metal.cut(h,badge.grow(-2),10,Color("912829") if r.challenge else Color("341d2a"))
 	Icons.emblem(h,Icons.HAZARD,p-Vector2(46,0),71,r.challenge or hot)
+	if r.challenge:K.check_seal(h,p-Vector2(70,-22),12.)
 	Icons.glyph(h,6,p+Vector2(13,0),41)
 	K.label(h,"+"+str(R.CHALLENGE_MERIT),p.x+32,p.y+10,44,29,K.GOLD,true,true)
 	return rect
+
+static func hazard_detail(h,r):
+	var text=R.F.Hex.BAN.values()[r.route[r.choice].realm]
+	var tone=K.TEAL if r.challenge else K.GOLD
+	K.label(h,"禁制挑战  ·  "+text.get_slice(" · ",0),326,114,558,21,tone,false,true)
+	K.label(h,"本场"+text.get_slice(" · ",1)+"。",326,147,564,21,K.CREAM)
 
 static func stats(h,r,p,space):
 	var rank=R.tier(r)

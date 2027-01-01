@@ -108,7 +108,12 @@ func run():
 					await press("cup:stock:0")
 					await press("cup:buy:0")
 					await frame(.7,9)
-				await press("cup:fire")
+				if m.profile.saga.run.coins>=3:
+					await press("cup:shelf")
+					await press("cup:stock:2")
+					await press("cup:buy:8")
+					await frame(.68,9)
+				await press("cup:back")
 			elif "event" in places and not args.has("hex"):
 				await press("cup:branch:event")
 				await press("cup:event:1")
@@ -123,29 +128,23 @@ func run():
 				for index in [1,3,6,8]:
 					await press("cup:card:"+str(index))
 					await press("cup:move")
-			await press("cup:fire")
-			r=m.profile.saga.run
-			if r.coins>=3:
-				await press("cup:cart")
-				if r.branch=="market":await press("cup:shelf")
-				await press("cup:stock:2")
-				await press("cup:buy:8")
-				await frame(.68,9)
-				await press("cup:fire")
-			if r.hp<23:
-				await press("cup:heal")
-				await press("cup:yes")
-			elif r.curses and not args.has("hex"):
-				await press("cup:spring")
-				await press("cup:clean:0")
-				await press("cup:yes")
-			elif camp%2==0:await enchant()
-			else:
-				await press("cup:plan")
-				await press("cup:prepare")
-				await press("cup:yes")
-			await frame(1.37,23)
 			await press("cup:back")
+			r=m.profile.saga.run
+			if r.branch=="camp":
+				if r.hp<23:
+					await press("cup:heal")
+					await press("cup:yes")
+				elif r.curses and not args.has("hex"):
+					await press("cup:spring")
+					await press("cup:clean:0")
+					await press("cup:yes")
+				elif camp%2==0:await enchant()
+				else:
+					await press("cup:plan")
+					await press("cup:prepare")
+					await press("cup:yes")
+				await frame(1.37,23)
+				await press("cup:back")
 		print("SIZE ",m.journey.Run.active(m.profile.saga.run).size())
 		await press("cup:fight:0")
 		print("START ",race," ",m.profile.saga.run.seed," ",n," ",m.g.players[0].pile.size())

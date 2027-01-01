@@ -1587,7 +1587,9 @@ func cancel():
 	elif guide.notes_open:
 		guide.close_notes(self)
 	elif battle_settings:
-		if battle_options_open:
+		if hud.modal=="abandon_festival":
+			hud.activate("no")
+		elif battle_options_open:
 			battle_options_open = false
 		else:
 			battle_settings = false
@@ -1891,6 +1893,9 @@ func mix_action(action):
 
 
 func settings_action(action):
+	if hud.modal=="abandon_festival" or action=="abandon_festival":
+		hud.activate(action)
+		return
 	if guide.notes_open:
 		if action == "notes_close":
 			guide.close_notes(self)

@@ -138,7 +138,7 @@ func spring(h,v,r):
 		s.hit(h,"water:"+str(i),Rect2(cell-Vector2.ONE*60,Vector2.ONE*120))
 	if chosen>=0:
 		var id=r.curses[chosen]
-		var allowed=F.Hex.unlocked(r,id) and (r.grant=="clean" or (R.Camp.ready(r) and not r.activity))
+		var allowed=F.Hex.unlocked(r,id) and (r.grant=="clean" or (R.Camp.here(r,"camp") and not r.activity))
 		K.panel(h,Rect2(419,665,762,151),K.TEAL)
 		s.center(h,F.Hex.text(id,r.get("terms",{}),F.CURSES),Vector2(800,702),718,22,LILAC)
 		var cost="上限 %d → %d · 失去断桥契印"%[r.cap,r.cap+4] if id=="scar" else "净化后保留奖励"
@@ -201,7 +201,7 @@ func handle(v,h,e):
 				return true
 	elif dragged>=0:
 		dragged=-1
-		if e.position.distance_to(Vector2(800,548))<140 and F.Hex.unlocked(r,r.curses[chosen]) and (r.grant=="clean" or (R.Camp.ready(r) and not r.activity)):
+		if e.position.distance_to(Vector2(800,548))<140 and F.Hex.unlocked(r,r.curses[chosen]) and (r.grant=="clean" or (R.Camp.here(r,"camp") and not r.activity)):
 			v.activate(h,"clean:"+str(chosen))
 		return true
 	return false

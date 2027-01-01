@@ -162,6 +162,10 @@ func menu():
 		draw_rect(Rect2(0, 0, 1600, 900), Color(.03, .07, .12, .36 * (1. - (m.tick - changed_at) / .22)))
 
 
+func battle_options():
+	if modal=="abandon_festival":confirmation()
+	else:super.battle_options()
+
 func confirmation():
 	if modal == "leave_closet":
 		var who = H.ALL[trials.keys()[0]].name if trials.size() == 1 else "%d 位英雄" % trials.size()
@@ -180,6 +184,11 @@ func confirmation():
 	var secondary = "继续编辑"
 	var save_label = ""
 	match modal:
+		"abandon_festival":
+			heading="放弃本轮大典？"
+			message="本届大典将结束并记为退赛，已获战术和正赛胜场会保留。"
+			accept="确认退赛"
+			secondary="取消"
 		"delete":
 			heading = "删除「"+m.profile.get_deck(m.deck).name+"」？"
 			message = "删除后无法恢复。"
@@ -558,6 +567,8 @@ func settings():
 		for j in 3:
 			ThemeKit.tabs(self,"level_%d_%d" % [i,j],Rect2(1069+130*j,y,123,61),choices[j],value==j,20)
 	setting_toggle("reduce_motion","减弱动效",860,681,m.profile.reduced_motion)
+	if m.profile.saga.run.get("phase","") not in ["","report"]:
+		ThemeKit.button(self,"abandon_festival",Rect2(1040,27,212,62),"放弃本轮大典",ThemeKit.Role.DANGER_ACTION,false,true,22)
 	if m.profile.last_issue != "":
 		ThemeKit.label(self,m.profile.last_issue,103,839,1394,21,ThemeKit.DANGER,true)
 
@@ -686,7 +697,7 @@ func finish_editor():
 
 func back():
 	if section in ["heroes","decks"] and modal=="" and road.back(self): return
-	if section=="setup" and m.journey.modern(m) and festival_view.back():
+	if section=="setup" and m.journey.modern(m) and festival_view.back(self):
 		buttons.clear()
 		return
 	if deck_open:
@@ -912,6 +923,19 @@ func handle(e):
 
 
 func activate(id):
+	if id=="abandon_festival":
+		ask(id)
+		return
+	if modal=="abandon_festival":
+		if id=="no":
+			modal=""
+			buttons.clear()
+		elif id=="yes" and m.journey.save_change(m,m.profile.saga.rev,"leave"):
+			m.lobby()
+			m.strategy=m.Campaign.FESTIVAL
+			festival_view.reset()
+			go("setup")
+		return
 	if id.begins_with("road:"):
 		road.activate(self,id.trim_prefix("road:"))
 		return

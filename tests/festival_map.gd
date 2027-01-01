@@ -13,19 +13,6 @@ func shot(label):
 		await frame()
 		root.get_texture().get_image().save_png("res://build/map-"+label+".png")
 
-func hover_shortcut(pos,label):
-	# Feed the HUD a local pointer without warping the desktop cursor.
-	m.dragging=true
-	m.drag_position=pos
-	await shot(label)
-	m.dragging=false
-	var screen=root.get_texture().get_image()
-	var tips=[]
-	for id in ["cup:fire","cup:cart"]:
-		var center=h.buttons[id].get_center()-Vector2(0,74)
-		tips.append(screen.get_region(Rect2i(center-Vector2(30,14),Vector2(60,28))).get_data())
-	return tips
-
 func check_name(pos,label,tag,drag=false):
 	var stage=h.festival_view.stage
 	var before=m.profile.saga.duplicate(true)
@@ -94,6 +81,7 @@ func run():
 	await press("cup:open")
 	await receive(0)
 	await shot("start")
+	check(not h.buttons.has("cup:fire") and not h.buttons.has("cup:cart"),"no fixed shortcuts")
 	var realm=h.buttons["cup:route:1"].get_center()
 	check(h.button_at(realm+Vector2(0,64))=="","old realm caption cannot be clicked")
 	await check_name(realm,R.G.THEMES[m.profile.saga.run.route[1].realm],"realm-name")
@@ -105,15 +93,14 @@ func run():
 	await press("cup:prize:blessing")
 	await shot("tip")
 	await press("cup:hazard:0")
-	await press("cup:yes")
+	check(h.festival_view.prompt=="" and m.profile.saga.run.challenge,"challenge starts immediately")
 	await shot("challenge")
 	check(m.profile.saga.run.challenge,"challenge active")
 	await press("cup:hazard:0")
-	await press("cup:yes")
 	await frame()
 	check(not m.profile.saga.run.challenge,"challenge can be canceled")
 	for seed_id in 40:
-		for count in [1,2,3]:
+		for count in [1,2,3,4]:
 			var points=stage.Chart.spots(seed_id,4,count,500.)
 			var shifted=stage.Chart.spots(seed_id,4,count,640.)
 			for i in count:
@@ -145,7 +132,7 @@ func run():
 	await shot("chosen")
 	check(m.profile.saga.run.choice==1 and stage.map_scroll==0,"choose opponent")
 	await press("cup:hazard:1")
-	await press("cup:yes")
+	check(m.profile.saga.run.challenge,"challenge selected on second enemy")
 	win(23)
 	await shot("chest")
 	check(m.profile.saga.run.coins==7,"challenge bonus")
@@ -163,12 +150,11 @@ func run():
 	await check_name(station,"补给站","supply-name")
 	await check_name(h.buttons["cup:branch:event"].get_center(),"当地机遇","event-name",true)
 	var camp=h.buttons["cup:branch:camp"]
-	check(camp.end.x<130 and camp.position.y>760,"camp at lower left")
-	var rows=stage.road_rows(m.profile.saga.run,true,false,false)
-	check(rows.all(func(row):return "camp" not in row.get("places",[])),"camp outside the fork")
-	pan(Vector2(450,260),Vector2(0,360))
+	check(stage.map_area.encloses(camp) and camp.position.x>station.x,"camp belongs to the fork")
+	await check_name(camp.get_center(),"营地","camp-name")
+	pan(Vector2(450,260),Vector2(0,80))
 	await frame()
-	check(stage.map_scroll==360 and h.buttons["cup:branch:camp"]==camp and h.button_at(camp.get_center())=="cup:branch:camp","camp stays pinned")
+	check(h.buttons["cup:branch:camp"]==Rect2(camp.position+Vector2(0,80),camp.size),"camp pans with road")
 	await press("prev")
 	await press("game0")
 	await press("game4")
@@ -181,42 +167,30 @@ func run():
 	check(m.profile.saga.run.branch=="" and stage.pending_stop=="cup:branch:camp","mark before entering")
 	if "shots" in OS.get_cmdline_user_args():root.get_texture().get_image().save_png("res://build/map-arrival.png")
 	tap(h.buttons["cup:branch:supply"].get_center())
-	await press("cup:back")
 	await shot("camp")
-	check(m.profile.saga.run.branch=="camp","one choice per fork")
-	check(h.buttons["cup:fire"]==camp and not h.buttons.has("cup:branch:camp"),"same camp shortcut after choice")
-	var shop=h.buttons["cup:cart"]
-	await check_name(shop.get_center(),"商店","shop-hold")
-	check(shop.size==camp.size and shop.position.y==camp.position.y and shop.position.x>camp.end.x,"shop beside camp")
-	m.handheld=false
-	var away=Vector2(440,839)
-	var idle=await hover_shortcut(away,"idle")
-	var fire_tip=await hover_shortcut(camp.get_center(),"hover-camp")
-	var shop_tip=await hover_shortcut(shop.get_center(),"hover-shop")
-	check(fire_tip[0]!=idle[0] and fire_tip[1]==idle[1],"only camp name appears")
-	check(shop_tip[0]==idle[0] and shop_tip[1]!=idle[1],"only shop name appears")
-	check(await hover_shortcut(away,"leave")==idle,"names disappear on mouse exit")
-	m.handheld=true
-	await press("cup:cart")
-	await shot("shop")
-	check(h.festival_view.basic and h.buttons.has("cup:stock:0"),"open camp shop")
-	await press("cup:fire")
-	await shot("hearth")
+	check(m.profile.saga.run.branch=="camp" and h.festival_view.page=="fire","one choice per fork")
+	check(not h.buttons.has("cup:cart") and h.buttons.has("cup:heal"),"camp services only")
+	await press("cup:deck")
 	await press("cup:back")
 	await frame()
-	rows=stage.road_rows(m.profile.saga.run,false,false,false)
-	check(rows.all(func(row):return "camp" not in row.get("places",[])),"no camp marker in history")
-	await press("cup:fire")
-	await frame(.4)
-	check(h.festival_view.page=="fire","reopen camp")
+	check(h.festival_view.page=="fire","still at camp after inspecting deck")
 	await press("cup:back")
-	await frame()
+	await shot("departed")
+	check(m.profile.saga.run.stop_closed and not h.buttons.has("cup:fire") and not h.buttons.has("cup:cart"),"camp closed")
 	check(h.buttons.has("cup:fight:1") and h.buttons.has("cup:node:1") and not h.buttons.has("cup:route:0"),"locked route")
+	await press("prev")
+	await press("cup:resume")
+	await frame()
+	check(h.festival_view.page=="" and not h.buttons.has("cup:branch:camp"),"closed camp stays closed")
+	await press("cup:hazard:1")
+	check(m.profile.saga.run.challenge,"can toggle until battle")
+	await press("cup:hazard:1")
 	win(22)
 	await press("cup:chest")
 	await receive(0)
 	if m.profile.saga.run.phase=="boon":await receive(0)
 	await shot("trial")
+	await check_name(h.buttons["cup:branch:market"].get_center(),"珍宝商会","market-name")
 	await press("cup:trial")
 	await shot("confirm")
 	check(h.festival_view.prompt!="" and not h.buttons.has("cup:locate"),"trial confirmation")
@@ -226,7 +200,7 @@ func run():
 	check(R.start_fight(r,2),"trial available")
 	await shot("live-trial")
 	check(h.buttons.has("cup:resume") and not h.buttons.has("cup:trial"),"resume trial")
-	# Check each final approach and the separate camp shortcut.
+	# Check each final approach.
 	for length in R.LENGTHS:
 		r.phase="camp"
 		r.trial=false
@@ -241,12 +215,12 @@ func run():
 		await shot("final-"+str(length))
 		check(h.buttons.has("cup:prize:crown") and not h.buttons.has("cup:prize:merit"),"final awards only crown")
 		check(r.route.size()==1 and h.buttons.has("cup:route:0"),"one final opponent")
-		check(h.buttons["cup:branch:camp"]==camp,"camp stays pinned for every length")
+		check(not h.buttons.has("cup:cart"),"no fixed shop at final")
 		for place in R.S.places(r):
 			var key="cup:trial" if place=="trial" else "cup:branch:"+place
 			check(h.buttons.has(key) and h.button_at(h.buttons[key].get_center())==key,"final stop "+key)
 			check(h.buttons[key].position.y>h.buttons["cup:route:0"].end.y,"branches below next battle")
-	# The camp choice locks the opponent but its marker remains a shortcut.
+	# The chosen opponent remains the only battle target after leaving camp.
 	await press("cup:branch:camp")
 	await press("cup:back")
 	await frame()

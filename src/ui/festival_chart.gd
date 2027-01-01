@@ -11,12 +11,12 @@ static func drift(seed,row,salt):
 static func spots(seed,row,n,y):
 	var points=[]
 	var spread=318.+drift(seed,row,1)*28. if n==3 else 435.+drift(seed,row,1)*93.
-	var bias=drift(seed,row,2)*[0.,147.,102.,43.][n]
+	if n==4:spread=264.+drift(seed,row,1)*6.
+	var bias=drift(seed,row,2)*[0.,147.,102.,43.,14.][n]
 	for j in n:
 		var x=AXIS+bias+(j-(n-1)*.5)*spread
 		if n==3:x+=drift(seed,row,10+j)*21.
-		# Keep scrolling labels and touch targets clear of the pinned camp.
-		x=maxf(x,226. if row%2 else 244.)
+		if n==4:x+=drift(seed,row,10+j)*6.
 		points.append(Vector2(roundf(x),y+roundf(drift(seed,row,4+j)*9.)))
 	return points
 

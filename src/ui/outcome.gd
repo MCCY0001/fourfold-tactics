@@ -157,7 +157,7 @@ static func draw(h):
 		else:
 			label = "继续远征" if m.strategy==C.STORY else "下一题"
 	elif m.strategy == C.FESTIVAL:
-		label = "查看战纪" if m.profile.saga.run.phase=="report" else ("领取奖励" if win else "返回营地")
+		label = "查看战纪" if m.profile.saga.run.phase=="report" else ("领取奖励" if win else "返回地图")
 	if not g.festival.is_empty() and done>=1.:
 		var r=m.profile.saga.run
 		h.festival_view.Icons.label(h,h.festival_view.Icons.MONEY+str(r.coins),1067,y+48,160,23,h.GOLD)

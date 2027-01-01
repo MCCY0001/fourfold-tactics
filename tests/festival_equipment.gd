@@ -105,6 +105,7 @@ func run():
 	await press("cup:equip:3")
 	await hold(24)
 	await press("cup:back")
+	await press("cup:back")
 	await press("cup:fight:0")
 	for j in 1200:
 		await frame()

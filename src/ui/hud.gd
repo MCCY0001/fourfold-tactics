@@ -1544,10 +1544,14 @@ func battle_options():
 	var duel = m.strategy in [m.Campaign.DUEL,m.Campaign.TUTORIAL]
 	match battle_tab:
 		0:
-			option_row("动画速度",339)
+			var festival=m.journey.modern(m)
+			var row=303 if festival else 339
+			option_row("动画速度",row)
 			for i in 2:
-				ThemeKit.tabs(self,"speed_"+str(i),Rect2(876+118*i,339,114,54),"×"+str(i+1),int(m.haste)==i,22)
-			option_switch("reduce_motion","减弱动效",453,m.profile.reduced_motion)
+				ThemeKit.tabs(self,"speed_"+str(i),Rect2(876+118*i,row,114,54),"×"+str(i+1),int(m.haste)==i,22)
+			option_switch("reduce_motion","减弱动效",396 if festival else 453,m.profile.reduced_motion)
+			if festival:
+				ThemeKit.button(self,"abandon_festival",Rect2(492,495,616,58),"放弃本轮大典",ThemeKit.Role.DANGER_ACTION,false,true,23)
 		1:
 			option_switch("sound","声音",316,not m.quiet)
 			option_row("总音量",402)
@@ -1636,7 +1640,7 @@ func prompt():
 	elif m.strategy == m.Campaign.FESTIVAL:
 		reason = "保留本届赛程，下次从本战开头重来。"
 		if not m.g.festival.is_empty():
-			reason = "下次从已确认的操作继续本战。"
+			reason = "本届进度会保留，下次从这场战斗的开局重打。"
 			if m.profile.saga.run.trial and m.wait<=0 and m.g.side==0:
 				ThemeKit.button(self,"retreat",Rect2(594,630,412,63),"撤退 · 带伤返回并放弃奖励",ThemeKit.Role.DANGER_ACTION)
 	elif m.Campaign.fixed(m.strategy):

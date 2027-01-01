@@ -51,6 +51,9 @@ static func migrate(r):
 static func ready(r):
 	return r.phase=="camp" and r.branch!="" and r.grant==""
 
+static func here(r,place):
+	return ready(r) and r.branch==place and not r.get("stop_closed",false)
+
 static func rest_amount(r):
 	var amount=5 if "sorrow" in r.curses else 8
 	if "warm" in r.signs:amount+=4
@@ -60,7 +63,7 @@ static func rest_amount(r):
 static func service(r,op,i,arg):
 	var gift=op==r.grant and op!=""
 	var reseat=op=="prepare" and r.activity=="prepare" and r.prepared<0
-	if not gift and (not ready(r) or (r.activity!="" and not reseat) or op not in ACTIONS):return false
+	if not gift and not reseat and (not here(r,"camp") or r.activity!="" or op not in ACTIONS):return false
 	var card=r.cards[i] if i in range(r.cards.size()) else {}
 	var bonus=false
 	match op:

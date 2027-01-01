@@ -30,10 +30,10 @@ static func cutouts(tex):
 	clean.generate_mipmaps()
 	return ImageTexture.create_from_image(clean)
 
-static func glyph(h,id,p,w):
+static func glyph(h,id,p,w,tint=Color.WHITE):
 	if symbols==null:symbols=cutouts(ACTIONS)
 	var cell=symbols.get_size()/Vector2(4,2)
-	h.draw_texture_rect_region(symbols,Rect2(p-Vector2.ONE*w*.5,Vector2.ONE*w),Rect2(Vector2(id%4,id/4)*cell+Vector2.ONE*3,cell-Vector2.ONE*6))
+	h.draw_texture_rect_region(symbols,Rect2(p-Vector2.ONE*w*.5,Vector2.ONE*w),Rect2(Vector2(id%4,id/4)*cell+Vector2.ONE*3,cell-Vector2.ONE*6),tint)
 
 static func loot(h,id,p,w,tint=Color.WHITE):
 	if id==15:
@@ -44,10 +44,13 @@ static func loot(h,id,p,w,tint=Color.WHITE):
 	var box=treasure_region(id) if id<8 else Rect2(Vector2(id%4,id/4)*cell+Vector2.ONE*2,cell-Vector2.ONE*4)
 	h.draw_texture_rect_region(relics,Rect2(p-Vector2.ONE*w*.5,Vector2.ONE*w),box,tint)
 
+const CAMP=-1
+
 static func emblem(h,id,p,size,active=false,passed=false,future=false):
 	var radius=size*.46
 	# 5 by 4 atlas. Sample inside the gold rim to exclude the atlas gutters.
-	var center=Vector2(145+278*(id%5),139+280*(id/5))
+	var tile=2 if id==CAMP else id
+	var center=Vector2(145+278*(tile%5),139+280*(tile/5))
 	var points=PackedVector2Array()
 	var uv=PackedVector2Array()
 	for i in 64:
@@ -57,6 +60,10 @@ static func emblem(h,id,p,size,active=false,passed=false,future=false):
 	h.draw_circle(p,radius+clampf(size*.06,2,6),K.NAVY,true,-1,true)
 	var tint=Color("b7a18a") if future else Color.WHITE
 	h.draw_polygon(points,PackedColorArray([tint]),uv,MAP)
+	# Same bezel as the fire realm, but with a wood campfire.
+	if id==CAMP:
+		h.draw_circle(p,radius*.86,Color("411821"),true,-1,true)
+		glyph(h,IDS.fire,p,size*.78,tint)
 	h.draw_circle(p,radius,tint.lerp(K.GOLD,.4),false,1.5,true)
 	if active:
 		var spin=h.m.tick*.56 if h.m.animals else 0.
@@ -69,47 +76,6 @@ static func emblem(h,id,p,size,active=false,passed=false,future=false):
 		h.draw_circle(mark,19,K.NAVY)
 		h.draw_circle(mark,18,K.TEAL,false,2,true)
 		K.tick(h,mark,13)
-
-const STALL=[
-	"....################....",
-	"...#YGGGGGGGGGGGGGGY#...",
-	"...#YRRWWWRRRRWWWRRY#...",
-	"..#YRRRWWWRRRRWWWRRRY#..",
-	"..#RRRWWWWRRRRWWWWRRR#..",
-	".#RRRRWWWWRRRRWWWWRRRR#.",
-	".#RRRRWWWWRRRRWWWWRRRR#.",
-	"#LLLLLWWWWLLLLWWWWLLLLL#",
-	"#RRRRRGGGGRRRRGGGGRRRRR#",
-	"#DDDDDBBBBDDDDBBBBDDDDD#",
-	".#DDD#BBBB#DD#BBBB#DDD#.",
-	"..###.####.##.####.###..",
-	"..#GY#...Y..#..GG.#GY#..",
-	"..#GY#..CC..#..WW.#GY#..",
-	"..#GY#..WC..#.GYYG#GY#..",
-	"..#GY#.WCCF.#.GYGY#GY#..",
-	"..#GY#.CFFF.#.YBBY#GY#..",
-	".#WWGGGGGGGGGGGGGGGGGG#.",
-	".#YBBBBBBBBBBBBBBBBBBY#.",
-	"..#GBYYBBBGGGGBBBYYBG#..",
-	"..#YBYYBBGYWWYGBBYYBY#..",
-	"..#YBYYBBBGGGGBBBYYBY#..",
-	"..#YBBBBBBBBBBBBBBBBY#..",
-	"...##################...",
-]
-static var stalls={}
-
-static func stall(h,p,size,market,tint=Color.WHITE):
-	if not stalls.has(market):
-		var ink={"#":"190f20","W":"fff9dc","G":"ffd769","Y":"d98531","B":"82402b",
-			"C":"52ebf2","F":"1677ab","L":"ff9372","R":"e03a37","D":"932136"}
-		if market:ink.merge({"L":"ecadff","R":"a34bef","D":"57248f"},true)
-		var bitmap=Image.create(96,96,false,Image.FORMAT_RGBA8)
-		for y in STALL.size():
-			for x in STALL[y].length():
-				var pixel=STALL[y][x]
-				if pixel!=".":bitmap.fill_rect(Rect2i(x*4,y*4,4,4),Color(ink[pixel]))
-		stalls[market]=ImageTexture.create_from_image(bitmap)
-	h.draw_texture_rect(stalls[market],Rect2(p-Vector2.ONE*size*.5,Vector2.ONE*size),false,tint)
 
 static func tagged(label):
 	return MONEY in label or REST in label

@@ -29,7 +29,13 @@ func services():
 	check(R.change(p,"heal") and r.hp==23 and r.armor==3 and r.warmth,"rest combinations")
 	check(r.grant=="train" and R.change(p,"train",1,F.Enchant.offers(r,r.cards[1])[1]),"first rest bonus")
 	check(not R.change(p,"heal") and not R.change(p,"prepare",1) and r.coins==100,"no paid extra action")
-	check(not R.change(p,"buy",1),"merchant requires route")
+	check(not R.change(p,"buy",1) and not R.change(p,"buy",8),"all stock requires market")
+	check(R.change(p,"leave_stop") and not R.change(p,"leave_stop"),"leave camp once")
+	check(not R.change(p,"branch","market") and not R.change(p,"visit",0),"cannot revisit")
+	r.stage=2
+	r.visited.append(r.route[0].realm)
+	R.next_camp(r)
+	check(R.change(p,"branch","market") and not R.change(p,"heal"),"new market, no camp services")
 	for index in range(6,10):
 		var cost=R.price(r,index)
 		var before=r.coins
@@ -38,6 +44,8 @@ func services():
 	var restored=bytes_to_var(var_to_bytes(p.saga))
 	R.upgrade(restored)
 	check(restored.run==r and restored.run.cart==[null,null,null,null],"stock round trip")
+	check(R.change(p,"leave_stop") and not R.change(p,"buy",0),"closed market refuses purchases")
+	check(R.valid(p.saga) and not R.Camp.here(bytes_to_var(var_to_bytes(r)),"market"),"closed visit persists")
 	var old=r.duplicate(true)
 	old.erase("activity")
 	old.rest=0
