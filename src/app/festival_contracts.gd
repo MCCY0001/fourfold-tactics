@@ -142,11 +142,6 @@ static func desc(r,offer):
 		"seal_card":return F.EXTRAS[offer.arg[1]]
 		_:return F.SIGNS[offer.id][1]
 
-static func condition(r,offer,tier):
-	var key=offer.cost
-	var duration="至少承担一场正赛" if tier==2 else X.duration(key)
-	return F.CURSES[key].trim_suffix("。")+" · "+duration
-
 static func grant(r,o,tier,source):
 	if not X.allowed(r,o.cost) or o.id in r.relics or o.id in r.signs:return false
 	if o.id in F.RELICS:
@@ -167,7 +162,7 @@ static func grant(r,o,tier,source):
 	if source=="禁忌传承":r.terms.legacy=r.race
 	r.curses.append(o.cost)
 	if tier==2:r.locks[o.cost]=r.stage+1
-	r.contracts.append([r.stage,source,o.label,o.cost,tier])
+	r.contracts.append([r.stage,source,o.label,o.cost,tier,o.id if o.id in F.SIGNS else ""])
 	return true
 
 static func resolve(r,action,i):
@@ -248,8 +243,7 @@ static func variants(r,kind):
 
 static func price_text(kind):
 	var key=COSTS[kind]
-	var price=X.SPECIAL.get(key,F.CURSES[key])
-	return price+"净化后解除。" if X.permanent(key) else price
+	return X.SPECIAL.get(key,F.CURSES[key])
 
 static func sign(r,kind,index):
 	var options=variants(r,kind)
@@ -270,7 +264,7 @@ static func sign(r,kind,index):
 	if key in X.SPECIAL:r.terms[key]=arg[0] if kind==4 else 1
 	r.curses.append(key)
 	r.event=true
-	r.contracts.append([r.stage,TITLES[kind],entry[1],key,1])
+	r.contracts.append([r.stage,TITLES[kind],entry[1],key,1,arg if kind in [0,3,5] else ""])
 	r.trail.append([r.stage,TITLES[kind],r.route[r.choice].realm])
 	return true
 
@@ -285,7 +279,8 @@ static func valid(r):
 			if r.terms[term]!=r.race:return false
 		elif term not in X.SPECIAL or term not in r.curses or not r.terms[term] is int:return false
 	for row in r.contracts:
-		if not row is Array or row.size()!=5 or row[3] not in F.CURSES:return false
+		if not row is Array or row.size() not in [5,6] or row[3] not in F.CURSES:return false
+		if row.size()==6 and (not row[2] is String or (row[5]!="" and row[5] not in F.SIGNS)):return false
 	if r.dark:
 		if r.dark.get("source") not in ["暗层","禁忌传承"] or not r.dark.get("open") is bool:return false
 		if not r.dark.list.all(func(o):return valid_offer(r,o) and X.allowed(r,o.cost)):return false

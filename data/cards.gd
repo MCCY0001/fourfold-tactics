@@ -2111,6 +2111,12 @@ const ACTIONS = {
 	"瞬移": "直接移到已侦察、无陷阱的空格，不花行动点。踏冰停步后，本次行动不能瞬移。",
 	"击退": "沿行或列把目标推到身后 1 格。落点须是已侦察的空格。落在敌方陷阱上会触发陷阱。"
 }
+const FESTIVAL_TERMS = {
+	"长期代价": "净化前一直生效。只影响下一战的代价和禁制不计入数量。",
+	"代价": "宝物或契约附带的不利效果，用红字显示。",
+	"净化": "去掉一项代价，通常保留收益。",
+	"附魔": "给一张牌加上额外效果，保留原来的能力。"
+}
 const TIMINGS = {
 	"入场": "从手牌部署该单位时触发一次。",
 	"被消灭时": "单位因生命归零而离场时触发。临时召唤物到期消散不算。",
@@ -2141,6 +2147,7 @@ const RETURN_CARDS = {71: "本次行动可返回", 72: "下次己方行动可返
 
 static func meaning(word):
 	var key = ALIASES.get(word,word)
+	if key in FESTIVAL_TERMS:return FESTIVAL_TERMS[key]
 	return action_text(KEYWORDS.get(key,TIMINGS.get(key,ACTIONS.get(key,""))))
 
 

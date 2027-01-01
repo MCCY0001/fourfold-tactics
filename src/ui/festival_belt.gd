@@ -2,7 +2,6 @@ extends RefCounted
 ## Item icons are read-only. The separate consumable still needs confirmation.
 const Icons=preload("res://src/ui/festival_icons.gd")
 const K=preload("res://src/ui/command_theme.gd")
-const Gilt=preload("res://src/ui/festival_gilt.gd")
 const F=preload("res://data/festival.gd")
 const FLASK=["小治疗药剂","英雄恢复 4 生命，使用后消耗一瓶。",1,0,0]
 const CENTER=Vector2(800,86)
@@ -11,7 +10,7 @@ var overflow=Rect2()
 var expanded=false
 var expanded_ids=[]
 var answers=preload("res://src/ui/festival_answers.gd").new()
-var curses=[]
+var items={}
 var strip=Rect2()
 var cells={}
 var actives=[]
@@ -54,19 +53,18 @@ func layout(f):
 	cells.clear()
 	actives.clear()
 	if f.potions or "flask" in flashes:actives.append("flask")
-	curses=f.get("v",{}).get("hex",{}).get("all",f.get("curses",[]))
-	var passive=f.signs+f.get("treasures",[])
-	var list=passive+actives+curses
-	var gap=13 if not passive.is_empty() and not actives.is_empty() else 0
-	var extra=13 if curses and (passive or actives) else 0
+	items=F.inventory(f)
+	var passive=items.keys()
+	var list=passive+actives
+	var gap=13 if passive and actives else 0
 	var cramped=list.size()>16
-	var w=minf(54.,((681. if cramped else 735.)-gap-extra)/maxi(1,list.size()))
-	strip=Rect2(CENTER-Vector2((list.size()*w+gap+extra)*.5,21),Vector2(list.size()*w+gap+extra,42))
+	var w=minf(54.,((681. if cramped else 735.)-gap)/maxi(1,list.size()))
+	strip=Rect2(CENTER-Vector2((list.size()*w+gap)*.5,21),Vector2(list.size()*w+gap,42))
 	overflow=Rect2(strip.end.x+8,strip.position.y,44,42) if cramped else Rect2()
 	if not cramped:expanded=false
-	expanded_ids=passive+curses if expanded else []
+	expanded_ids=passive if expanded else []
 	for i in list.size():
-		var x=strip.position.x+i*w+(gap if i>=passive.size() else 0)+(extra if list[i] in curses else 0)
+		var x=strip.position.x+i*w+(gap if i>=passive.size() else 0)
 		cells[list[i]]=Rect2(x,strip.position.y,w,42)
 	for i in expanded_ids.size():
 		cells[expanded_ids[i]]=Rect2(469+55*(i%12),137+56*(i/12),54,54)
@@ -112,7 +110,7 @@ func handle(h,e):
 		reset()
 		expanded=not expanded
 		return true
-	for id in g.festival.signs+g.festival.get("treasures",[])+curses:
+	for id in items:
 		if cells.get(id,Rect2()).has_point(e.position):
 			captured=true
 			var toggle=id!=pinned
@@ -158,16 +156,17 @@ func effect_lines(h,description):
 func tooltip(h,g,id):
 	var f=g.festival
 	var active=id in actives
-	var data=F.Hex.text(id,f.get("v",{}).get("hex",{}).get("terms",{}),F.CURSES).split(" · ") if id in curses else FLASK if id=="flask" else (F.SIGNS[id] if f.has("v") or id in f.get("treasures",[]) else F.LEGACY_SIGNS.get(id,F.OLD.get(id)))
-	if not data:return
-	var effect=h.rules.effect_text(data[1])
-	var lines=h.rules.lines(effect,312,20)
+	var entry=items[id] if not active else {"cost":"","gain":FLASK[1],"loss":"","name":FLASK[0]}
+	var cost=entry.cost
+	var effect=h.rules.effect_text(entry.gain)
+	var lines=h.rules.lines(effect,312,20) if effect else []
+	var loss=h.rules.effect_text(entry.loss)
+	var rows=h.rules.lines(loss,312,20).size() if loss else 0
 	var extra=""
 	var hint=""
-	if id in curses:
-		extra=F.Hex.duration(id)
-		if id not in f.curses:hint="已暂时压制"
-		elif id in f.get("v",{}).get("hex",{}).get("trigger",{}):hint="本战已触发"
+	if cost:
+		if cost not in f.curses:hint="代价已暂时压制"
+		elif cost in f.get("v",{}).get("hex",{}).get("trigger",{}):hint="本战已触发代价"
 	if active:extra="持有 %d 瓶"%f.potions
 	if id=="blood" and f.has("v") and f.v.paid>0:
 		extra="下次普攻　汲取 %d"%f.v.paid
@@ -181,13 +180,14 @@ func tooltip(h,g,id):
 		elif id in f.used_treasures:extra="本战已触发"
 	var details=effect_lines(h,extra)
 	var notes=effect_lines(h,hint)
-	var rect=Rect2(1225,72,352,85+28*(lines.size()+details.size()+notes.size()))
+	var rect=Rect2(1225,72,352,85+28*(lines.size()+rows+details.size()+notes.size()))
 	K.panel(h,rect,K.GOLD if active else K.TEAL)
-	K.label(h,data[0],1245,111,212,24,K.GOLD,false,true)
-	K.label(h,"药剂" if id=="flask" else ("诅咒" if id in curses else "宝物"),1486,109,70,18,K.TEAL,true)
+	K.label(h,entry.name,1245,111,212,24,K.GOLD,false,true)
+	K.label(h,"药剂" if id=="flask" else ("契约" if id==cost else "宝物"),1486,109,70,18,K.TEAL,true)
 	h.draw_line(Vector2(1246,124),Vector2(1556,124),K.LINE,1.)
-	h.rules.draw(h,effect,Rect2(1245,131,312,28*lines.size()),20)
-	var y=151+28*lines.size()
+	if effect:h.rules.draw(h,effect,Rect2(1245,131,312,28*lines.size()),20,false,false,K.SUCCESS)
+	if loss:h.rules.draw(h,loss,Rect2(1245,131+28*lines.size(),312,28*rows),20,false,false,K.DANGER)
+	var y=151+28*(lines.size()+rows)
 	for line in details:
 		K.label(h,line,1245,y+3,312,19,K.ARMOR)
 		y+=28
@@ -202,9 +202,11 @@ func draw_icon(h,id,r,active):
 	var p=r.get_center()
 	var hot=hover_id==id or (drinking and id=="flask")
 	var size=minf(37.,r.size.x-5)
-	var lit=id in flashes and flashes[id]>=0. and flashes[id]<=m.tick
-	var t=1.-(m.tick-flashes[id])/DURATION if lit else 0.
-	var tint=Color("ff57a3") if id in curses else K.GOLD if active else K.TEAL
+	var cost=items[id].cost if not active else ""
+	var source=cost if cost in flashes and flashes[cost]<=m.tick else id
+	var lit=source in flashes and flashes[source]>=0. and flashes[source]<=m.tick
+	var t=1.-(m.tick-flashes[source])/DURATION if lit else 0.
+	var tint=K.DANGER if cost else K.GOLD if active else K.TEAL
 	var lift=sin(t*PI) if lit and not m.profile.reduced_motion else 0.
 	if lit or hot:
 		h.draw_texture_rect(h.shadow_map,Rect2(p-Vector2.ONE*39.,Vector2.ONE*78.),false,Color(tint,.9))
@@ -214,23 +216,9 @@ func draw_icon(h,id,r,active):
 			for j in 6:h.jewel(p+Vector2.from_angle(j*TAU/6+t*.42)*(23+10*(1.-t)),3.7*lift,K.CREAM)
 	size*=1.+.19*lift+(.09 if hot and not m.profile.reduced_motion else 0.)
 	var light=Color(1.+lift*.85,1.+lift*.85,1.+lift*.7)
-	if id in curses:
-		Icons.Sigil.draw(h,id,p,size,light if id in f.curses else Color("777383"))
-		if id not in f.curses:h.draw_line(p+Vector2(-11,9),p+Vector2(11,-9),K.GOLD,3.,true)
-		elif id in F.Hex.TEMP:
-			h.draw_circle(p+Vector2(13,10),8,K.NAVY)
-			K.label(h,"1",p.x+6,p.y+15,14,14,K.CREAM,true)
-		if lit and not m.profile.reduced_motion:
-			if id in ["toll","hunger","thirst","lament","greed","abyss","tracks","dues","offering","erosion","backbeat","spent","dusk"]:
-				var at=Vector2(540,690) if id in ["spent","dusk"] else Vector2(800,673)
-				h.draw_texture_rect(h.shadow_map,Rect2(at-Vector2.ONE*74,Vector2.ONE*148),false,Color("ca39ee",.69*t))
-				for j in 5:
-					var ray=Vector2.from_angle(TAU*j/5)
-					h.draw_polyline(PackedVector2Array([at+ray*42,at+ray*28+ray.orthogonal()*9,at+ray*19,at+ray*8]),Color("fb7dff",t),2.,true)
-		return
 	if not active:
-		if id in Gilt.IDS:Gilt.still(h,id,p,size,light)
-		else:Icons.treasure(h,id,p,size,light)
+		Icons.holding(h,items[id],p,size,light)
+		if cost and cost not in f.curses:h.draw_line(p+Vector2(-11,9),p+Vector2(11,-9),K.GOLD,3.,true)
 		if id in f.get("counters",{}) and (r.size.x>=32 or expanded):
 			K.badge(h,Rect2(p+Vector2(4,1),Vector2(23,21)),str(f.counters[id]),K.GOLD,16)
 		return
@@ -261,9 +249,7 @@ func draw(h):
 	K.Metal.cut(h,edge,11,Color("061625dc"))
 	h.draw_line(edge.position+Vector2(11,1),Vector2(edge.end.x-11,edge.position.y+1),Color("8bddff94"),1.3,true)
 	for x in [edge.position.x,edge.end.x]:h.jewel(Vector2(x,CENTER.y),3.5,K.BRASS)
-	var passive=f.signs or f.get("treasures",[])
-	if actives and passive:h.jewel(Vector2(cells[actives[0]].position.x-6.5,CENTER.y),3.5,K.GOLD)
-	if curses and not expanded and (actives or passive):h.jewel(Vector2(cells[curses.front()].position.x-6.5,CENTER.y),3.5,K.GOLD)
+	if actives and items:h.jewel(Vector2(cells[actives[0]].position.x-6.5,CENTER.y),3.5,K.GOLD)
 	if overflow.size.x:
 		K.panel(h,overflow,K.BRASS)
 		K.label(h,"×" if expanded else "…",overflow.position.x,CENTER.y+7,44,22,K.GOLD,true)

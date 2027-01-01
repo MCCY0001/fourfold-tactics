@@ -105,7 +105,7 @@ func show(h,v,r):
 	fire(h,stage,t,night)
 	figure(h,r.race,Rect2(464,332,233,233),1.64,"hero",night)
 	var reselect=r.activity=="prepare" and r.prepared<0
-	var texts=["选一张牌，三选一烙印","查看宝物与诅咒" if not r.curses else "移除一项诅咒","生命已满" if r.hp==r.cap else "生命  %d → %d"%[r.hp,r.hp+Camp.rest_amount(r)],"护甲 +5  ·  指定一张起手"]
+	var texts=["选一张牌，三选一烙印","查看宝物" if not r.curses else "净化一项代价","生命已满" if r.hp==r.cap else "生命  %d → %d"%[r.hp,r.hp+Camp.rest_amount(r)],"护甲 +5  ·  指定一张起手"]
 	for j in ZONES.size():
 		var entry=ZONES[j]
 		var id=entry[0]
@@ -121,7 +121,7 @@ func show(h,v,r):
 		Icons.glyph(h,entry[4],pos-Vector2(46,0),38)
 		stage.center(h,"重选" if id=="plan" and reselect else entry[1],pos+Vector2(18,0),108,21,tint if enabled else K.QUIET)
 		if hot and (not night or free or reselect):
-			stage.plate(h,texts[j] if not night else ("重选起手" if reselect and id=="plan" else "查看宝物与诅咒"),pos-Vector2(0,63),290,true)
+			stage.plate(h,texts[j] if not night else ("重选起手" if reselect and id=="plan" else "查看宝物"),pos-Vector2(0,63),290,true)
 	if r.visitor>=0 and not r.visited_guest:
 		figure(h,Camp.GUESTS[r.visitor],Rect2(936,341,195,195),-.75,"guest",night)
 		stage.hit(h,"visitor",Rect2(944,329,190,247))
@@ -153,7 +153,7 @@ func draft(h,v,r,c):
 		h.Enchant.face_tag(h,face,r.cards[drag])
 
 func handle(v,h,e):
-	if v.page!="plan" or v.prompt!="":drag=-1;return false
+	if h.section!="setup" or v.stage.peeking or v.page!="plan" or v.prompt!="":drag=-1;return false
 	if drag>=0 and (e is InputEventMouseMotion or e is InputEventScreenDrag):
 		motion=e.position
 		return true

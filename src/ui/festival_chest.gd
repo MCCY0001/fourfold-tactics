@@ -5,6 +5,7 @@ const GOLD=preload("res://assets/festival/reward_chest.png")
 const CURSED=preload("res://assets/festival/cursed_chest.png")
 const D=preload("res://data/cards.gd")
 const RELEASE=.71
+const REBOUND=.21
 const DARK_RELEASE=1.54
 const FLIGHT=.49
 const DARK_GAP=.16
@@ -19,6 +20,15 @@ static func sprite(h,p,w,dark,frame,opacity):
 	var scale=w/(333. if dark else 262.)
 	var rect=Rect2(p+(crop.position-pivot)*scale,crop.size*scale)
 	h.draw_texture_rect_region(CURSED if dark else GOLD,rect,crop,Color(1,1,1,opacity))
+
+# The player has already opened this chest to choose a pack. Bounce that
+# same open pose once, then move it out of the way of the treasure descriptions.
+static func rebound(h,t,tint):
+	var bounce=sin(PI*clampf(t/(REBOUND*2.),0.,1.))
+	var settle=smoothstep(REBOUND,REBOUND+.49,t)
+	var p=Vector2(800,752.-38.*bounce+102.*settle)
+	draw(h,p,160.+22.*bounce-88.*settle,false,100.,tint)
+	if bounce>.01:haze(h,p-Vector2(0,10),Vector2(104,38),tint.lightened(.48),bounce*.78)
 
 static func haze(h,p,extent,color,power):
 	h.draw_texture_rect(h.shadow_map,Rect2(p-extent,extent*2),false,Color(color,clampf(power,0.,1.)))

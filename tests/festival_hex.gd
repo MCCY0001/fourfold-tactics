@@ -31,6 +31,10 @@ func layers():
 					var item=number%3
 					var offer=r.dark.list[item]
 					check(R.change(p,"pledge",item) and offer.cost in r.curses,"paired")
+					var held=F.inventory(bytes_to_var(var_to_bytes(r)))
+					var key=offer.id if offer.id in F.SIGNS else offer.cost
+					check(held[key].cost==offer.cost and held[key].gain and held[key].loss,"one priced item or receipt")
+					check(held.size()==F.treasures(r).size()+int(key==offer.cost),"no extra price icon")
 					check(X.unlocked(r,offer.cost)==(token.tier!=2),"lock")
 					check(not R.change(p,"pledge",item),"no duplicates")
 					check(R.Rules.valid(r.cards),"valid after claim")
@@ -231,7 +235,30 @@ func final_blow():
 	check(copy.act("hit",40,41) and copy.winner==0 and g.last=="上一条指令","lethal preview isolated")
 	check(g.act("hit",40,41) and g.winner==0 and "攻击" in g.last and g.last.ends_with("−1") and g.last==copy.last,"archive killing blow")
 
+func inventory():
+	var r=journey(5,12).saga.run
+	R.acquire(r,"casket")
+	r.contracts=[[1,"暗层","万咒之匣","lament",1]]
+	r.curses=["lament"]
+	var saved=r.duplicate(true)
+	var held=F.inventory(r)
+	check(held.casket.cost=="lament" and not held.has("lament") and r==saved,"old deal binds by name without rewriting")
+	R.Camp.purify(r,0)
+	check(not F.inventory(r).casket.loss,"purification keeps base item")
+	r.curses=["lament"]
+	r.contracts.append([2,"契约","战勋 +4","lament",1,""])
+	held=F.inventory(r)
+	check(not held.casket.cost and "战勋" in held.lament.gain,"repeated cost uses latest receipt")
+	r.contracts.append([2,"暗层","盾兵 · 守印","lament",1,""])
+	check(F.inventory(r).lament.gain=="已为「盾兵」附魔「守印」。","enchantment receipt does not imply receiving a new card")
+	r.signs.append("oath")
+	r.curses.append("scar")
+	check(F.inventory(r).oath.cost=="scar","implicit camp pact")
+	R.Camp.purify(r,1)
+	check("oath" not in F.inventory(r),"special pact removed together")
+
 func _initialize():
+	inventory()
 	final_blow()
 	specialties()
 	event_variants()

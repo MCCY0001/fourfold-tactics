@@ -55,11 +55,20 @@ func run():
 	snapshot("rise")
 	await hold(28)
 	snapshot("offers")
+	require(h.buttons["cup:refuse"].get_center().x==800,"decline in center")
+	m.handheld=false
+	m.dragging=true
+	m.drag_position=Vector2(1392,669)
+	await hold(8)
+	snapshot("keyword")
+	m.dragging=false
+	m.handheld=true
 	var token=m.profile.saga.rev
 	require(token==before+1 and m.profile.saga.run.dark.list==offers and h.buttons.has("cup:shadow:1"),"opening preserves the three saved offers")
 	await press("cup:shadow:1")
 	await press("cup:shadow:1")
 	await hold(22)
+	snapshot("confirm")
 	await press("cup:cancel")
 	require(m.profile.saga.rev==token and not m.profile.saga.run.curses,"no price for inspecting")
 	await press("cup:shadow_confirm:1")
@@ -69,18 +78,26 @@ func run():
 	require(r.curses.size()==1 and r.contracts.size()==1 and m.profile.saga.rev==token+1,"one exchange")
 	await press("cup:branch:camp")
 	await hold(20)
-	await press("cup:curses")
+	var items=R.F.inventory(r)
+	var picked=offers[1]
+	var key=picked.id if picked.id in R.F.SIGNS else picked.cost
+	require(items[key].cost==picked.cost and items[key].gain and items[key].loss,"combined item")
+	var index=items.keys().find(key)
+	await press("cup:effects"+(":"+str(index) if index>0 else ""))
 	await hold(24)
+	snapshot("paired")
 	await check_inline(r.curses[0])
 	await press("cup:back")
 	await frame()
 	require(h.festival_view.page=="fire","curse inspection stays at camp")
 	await press("cup:spring")
 	await hold(30)
+	snapshot("spring")
 	if R.F.Hex.unlocked(r,r.curses[0]):
 		await press("cup:clean:0")
 		await press("cup:yes")
 		await hold(56)
+		if picked.id in R.F.SIGNS:require(not R.F.inventory(m.profile.saga.run)[key].cost,"purifying keeps treasure without cost")
 		require(not m.profile.saga.run.curses and m.profile.saga.run.activity=="clean","cleansed")
 	else:require(not h.buttons.has("cup:clean:0"),"abyss lock")
 	print("DARK_SCENE_OK ",frames)

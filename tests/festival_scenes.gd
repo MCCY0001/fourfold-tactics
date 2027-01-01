@@ -82,7 +82,7 @@ func run():
 	await hold(30)
 	await press("cup:stock:0")
 	await hold(30)
-	assert(not h.buttons.has("cup:deck") and not h.buttons.has("cup:leave"))
+	assert(not h.buttons.has("cup:deck") and not h.buttons.has("cup:settings"))
 	await press("cup:buy:0")
 	await hold(30)
 	assert(m.profile.saga.run.market[0]==null)

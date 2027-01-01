@@ -231,7 +231,7 @@ static func harm(g,u,amount,source):
 		if u.k==12:
 			if source=="血契" and fire(g,"blood"):v.paid=amount
 			if u.hp>0 and u.hp<8 and fire(g,"still",true):v.free_until=g.turn+(2 if g.side==0 else 1)
-			if u.hp>0 and u.hp<=12 and g.side and not source.begins_with("诅咒·") and (v.swap_top or v.reserve) and fire(g,"rescue",true):v.rescue=true
+			if u.hp>0 and u.hp<=12 and g.side and not source.begins_with("代价·") and (v.swap_top or v.reserve) and fire(g,"rescue",true):v.rescue=true
 		if real(u) and u.hp>0 and g.side and v.has("attacker") and has(g,"rage") and not u.has("rival"):
 			u.rival=v.attacker
 			log_event(g,"rage")

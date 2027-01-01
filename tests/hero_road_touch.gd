@@ -86,10 +86,10 @@ func crown_pages():
 	var frozen=v.duplicate(true)
 	await frame("crowns")
 	check("road:test_crown" in h.buttons and "road:extract" not in h.buttons and "road:restore" not in h.buttons,"one action for a pilgrimage champion")
-	check(h.road.index==1 and "road:item:2:10" in h.buttons and not "road:item:2:11" in h.buttons,"merge duplicates, preserve upgrades")
-	for group in 3:
+	check(h.road.index==1 and "road:item:1:10" in h.buttons and not "road:item:1:11" in h.buttons,"merge duplicates, preserve upgrades")
+	for group in 2:
 		var key="road:item:%d:0"%group
-		await press(key,group==2)
+		await press(key,group==1)
 		await frame()
 		check(h.road.trophy.pinned==key and h.road.trophy.popup.has_area(),"pin icon details")
 		await press("prev")

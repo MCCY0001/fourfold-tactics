@@ -91,6 +91,7 @@ func release_studio():
 
 
 func go(next):
+	if next=="home" and festival_view.playing:festival_view.reset()
 	# Return from editing to the exact checklist, crown or deck comparison.
 	var parent="decks" if road.page=="versions" else "heroes"
 	var road_edit = road.full() and ((section==parent and next=="editor") or (section=="editor" and next==parent))
@@ -189,7 +190,7 @@ func confirmation():
 	var save_label = ""
 	match modal:
 		"abandon_festival":
-			heading="放弃本轮大典？"
+			heading="放弃本届大典？"
 			message="本届大典将结束并记为退赛，已获战术和正赛胜场会保留。"
 			accept="确认退赛"
 			secondary="取消"
@@ -572,9 +573,11 @@ func settings():
 			ThemeKit.tabs(self,"level_%d_%d" % [i,j],Rect2(1069+130*j,y,123,61),choices[j],value==j,20)
 	setting_toggle("reduce_motion","减弱动效",860,681,m.profile.reduced_motion)
 	if m.profile.saga.run.get("phase","") not in ["","report"]:
-		ThemeKit.button(self,"abandon_festival",Rect2(1040,27,212,62),"放弃本轮大典",ThemeKit.Role.DANGER_ACTION,false,true,22)
+		ThemeKit.button(self,"abandon_festival",Rect2(1040,27,212,62),"放弃本届大典",ThemeKit.Role.DANGER_ACTION,false,true,22)
+	if festival_view.playing:
+		ThemeKit.button(self,"festival_home",Rect2(657,804,286,61),"返回主菜单",ThemeKit.Role.EXIT,false,true,23)
 	if m.profile.last_issue != "":
-		ThemeKit.label(self,m.profile.last_issue,103,839,1394,21,ThemeKit.DANGER,true)
+		ThemeKit.label(self,m.profile.last_issue,103,883 if festival_view.playing else 839,1394,20,ThemeKit.DANGER,true)
 
 
 func section_is_editor():
@@ -701,6 +704,9 @@ func finish_editor():
 
 func back():
 	if section in ["heroes","decks"] and modal=="" and road.back(self): return
+	if section=="settings" and festival_view.playing and modal=="":
+		go("setup")
+		return
 	if section=="setup" and m.journey.modern(m) and festival_view.back(self):
 		buttons.clear()
 		return
@@ -927,6 +933,9 @@ func handle(e):
 
 
 func activate(id):
+	if id=="festival_home" and section=="settings" and festival_view.playing and modal=="":
+		go("home")
+		return
 	if id=="abandon_festival":
 		ask(id)
 		return

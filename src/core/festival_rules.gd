@@ -29,6 +29,7 @@ static func install(g, cfg):
 	g.festival = {"signs":cfg.signs.duplicate(),"foe":cfg.foe_signs.duplicate(),"curses":cfg.curses.duplicate(),
 		"limit":cfg.limit,"triggers":{},"log":[],"plays":{},"kills":0,"cap":[cfg.cap,cfg.enemy_hp],"difficulty":cfg.difficulty}
 	if cfg.get("rules",1)>=2 and not cfg.get("legacy",false):g.V.install(g,cfg)
+	if cfg.has("deals"):g.festival.deals=cfg.deals.duplicate(true)
 	if cfg.has("treasures"):
 		g.festival.treasures=cfg.treasures.duplicate()
 		g.festival.used_treasures={}

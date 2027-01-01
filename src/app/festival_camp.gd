@@ -151,11 +151,11 @@ static func visitor_text(r):
 		4:return "上限 −4。每段一张手牌可补足 1 点能量差，净化同时失去契印。" if r.get("rules",1)>=2 else "承担沉重行囊，换取传奇宝物「断桥契印」。"
 		5:return "支付 3 战勋，下一战开局获得 3 护甲。"
 		6:return "领取一瓶小治疗药剂，在对战中主动使用。"
-		7:return "牺牲 3 点生命上限解除一项普通诅咒。"
-		8:return "交出选中的宝物，解除一项持续诅咒。"
-		9:return "将持续诅咒更换为另一项。"
-		10:return "将持续诅咒转为仅持续下一战的诅咒。"
-		11:return "封存持续诅咒，为指定普通牌烙印禁忌附魔。"
+		7:return "牺牲 3 点生命上限解除一项代价。"
+		8:return "交出选中的宝物，解除一项长期代价。"
+		9:return "将长期代价更换为另一项。"
+		10:return "将长期代价转为只影响下一战的代价。"
+		11:return "封存长期代价，为指定普通牌烙印禁忌附魔。"
 	return ""
 
 static func tradable(r):
@@ -236,6 +236,7 @@ static func exchange(r,i,arg):
 				if r.boosted==item:r.boosted=""
 				if purify(r,arg):r.grant="train"
 			else:
+				var pair=F.bindings(r).get(old,["",""])
 				r.curses.remove_at(arg)
 				r.locks.erase(old)
 				r.terms.erase(old)
@@ -244,7 +245,7 @@ static func exchange(r,i,arg):
 					r.signs.erase("oath")
 				if guest!=11:
 					r.curses.append(options[i])
-					r.contracts.append([r.stage,VENDORS[guest],old,options[i],1])
+					r.contracts.append([r.stage,VENDORS[guest],pair[1],options[i],1,pair[0]])
 	r.coins-=COSTS[guest]
 	r.visited_guest=true
 	r.activities.append([r.stage,"访客",guest,i,arg])

@@ -1554,7 +1554,7 @@ func battle_options():
 				ThemeKit.tabs(self,"speed_"+str(i),Rect2(876+118*i,row,114,54),"×"+str(i+1),int(m.haste)==i,22)
 			option_switch("reduce_motion","减弱动效",396 if festival else 453,m.profile.reduced_motion)
 			if festival:
-				ThemeKit.button(self,"abandon_festival",Rect2(492,495,616,58),"放弃本轮大典",ThemeKit.Role.DANGER_ACTION,false,true,23)
+				ThemeKit.button(self,"abandon_festival",Rect2(492,495,616,58),"放弃本届大典",ThemeKit.Role.DANGER_ACTION,false,true,23)
 		1:
 			option_switch("sound","声音",316,not m.quiet)
 			option_row("总音量",402)

@@ -69,9 +69,63 @@ static func descriptions():
 
 static func treasures(r):
 	var ids=r.get("signs",[]).duplicate()
-	for id in r.get("relics",r.get("slots",[])):
+	for id in r.get("relics",r.get("treasures",r.get("slots",[]))):
 		if id not in ids:ids.append(id)
 	return ids
+
+# The newest deal owns a price. Old saves recorded the display name or a
+# numbered event. Never infer a random reward from today's market or route.
+static func bindings(r):
+	var pairs={}
+	var history=r.get("contracts",[])
+	for i in range(history.size()-1,-1,-1):
+		var row=history[i]
+		var cost=row[3]
+		if cost not in r.curses or cost in pairs:continue
+		var label=str(row[2])
+		var item=""
+		if row.size()>5:item=row[5]
+		elif row[1]=="契约" and label.is_valid_int():
+			label={"0":"断桥契印","1":"战勋 +4","2":"传承牌","3":"借势牌","4":"险境秘宝"}.get(label,"")
+			if cost=="scar":item="oath"
+		elif label in CURSES:label=""
+		else:
+			for key in treasures(r):
+				if label==SIGNS[key][0]:
+					item=key
+					break
+		pairs[cost]=[item,label]
+	if "scar" in r.curses and "oath" in r.signs:pairs.scar=["oath","断桥契印"]
+	return pairs
+
+# A price shares its treasure's icon. One-off rewards use a receipt instead.
+# Only active prices are projected, so cleansing or expiry reveals the base item.
+static func inventory(r):
+	var battle=r.has("foe")
+	var hex=r.get("v",{}).get("hex",{})
+	var prices=hex.get("all",r.curses)
+	if not battle and r.get("trial",false):prices=prices+["ban"]
+	var pairs=r.get("deals",{}) if battle else bindings(r)
+	var entries={}
+	for id in treasures(r):
+		var data=SIGNS[id]
+		if (not r.has("v") if battle else r.get("rules",1)<2) and id in OLD:data=OLD[id]
+		entries[id]={"id":id,"name":data[0],"gain":data[1],"cost":"","loss":""}
+	for cost in prices:
+		var pair=pairs.get(cost,["",""])
+		var id=pair[0]
+		var text=Hex.text(cost,hex.get("terms",{}),CURSES) if battle else curse_text(r,cost)
+		if id not in entries or entries[id].cost!="":
+			id=cost
+			var gain=""
+			if pair[1] and not pair[0]:
+				var parts=pair[1].split(" · ",true,1)
+				gain="已获得"+pair[1] if parts.size()==1 else "已为「%s」附魔「%s」。"%[parts[0],parts[1]]
+			entries[id]={"id":id,"name":text.get_slice(" · ",0),"gain":gain}
+		elif id=="oath":entries[id].gain="每回合一次，出牌差 1 点能量时自动补足。"
+		entries[id].cost=cost
+		entries[id].loss=text.get_slice(" · ",1)
+	return entries
 
 static func owner(id):
 	for race in EXCLUSIVE.size():

@@ -40,6 +40,17 @@ func run():
 	var before=m.profile.saga.duplicate(true)
 	var seq=stage.schedule(before.run)
 	await capture("pack-pair" if pair else "pack-all")
+	require(h.buttons["cup:progress"].get_center().x==800,"progress panel centered")
+	await press("cup:progress")
+	await capture("pack-map")
+	require(stage.peeking and stage.showing_map and not h.buttons.has("cup:take:0") and not h.buttons.has("cup:chest"),"read-only route")
+	await press("prev")
+	await press("cup:settings")
+	await capture("pack-settings")
+	require(h.section=="settings" and h.buttons.has("abandon_festival") and h.buttons.has("festival_home"),"shared settings")
+	await press("prev")
+	await frame()
+	require(h.buttons.has("cup:take:0") and before==m.profile.saga,"map and settings return to same offers")
 	m.handheld=false
 	m.dragging=true
 	for index in seq.size():
@@ -86,10 +97,14 @@ func run():
 	if pair:
 		require(R.F.HERO[run_after.race][1] in run_after.relics,"paired treasure collected")
 	else:
-		if run_after.phase=="boon":await receive(0)
+		if run_after.phase=="boon":
+			require(stage.schedule(run_after)[0][4]<stage.Chest.RELEASE,"boon launches from the open chest")
+			await hold(24)
+			await capture("pack-boon")
+			await receive(0)
 		await press("cup:branch:event")
 		await capture("pack-contract")
-		require(v.page=="event" and v.fullscreen(m.profile.saga.run) and h.buttons.has("cup:deck") and h.buttons.has("cup:leave"),"contract retains festival header")
+		require(v.page=="event" and v.fullscreen(m.profile.saga.run) and h.buttons.has("cup:deck") and h.buttons.has("cup:settings"),"contract retains festival header")
 		await press("cup:event:0")
 		await capture("pack-sign")
 		await press("cup:cancel")
@@ -103,11 +118,12 @@ func run():
 		await press("cup:yes")
 		await frame()
 		require(m.profile.saga.run.event and "scar" in m.profile.saga.run.curses and v.page=="","confirm and return to map")
-		await press("cup:curses")
+		var idx=R.F.inventory(m.profile.saga.run).keys().find("oath")
+		await press("cup:effects:"+str(idx))
 		await capture("pack-curse")
-		require(v.bag==1 and v.at==0,"opening curses focuses the first curse")
+		require(v.at==idx and not h.buttons.has("cup:curses"),"oath shows as one treasure")
 		var inventory=m.profile.saga.duplicate(true)
-		await press("cup:item:0:0")
+		await press("cup:item:0")
 		await hold(24)
 		await capture("pack-bag")
 		m.handheld=false
@@ -117,7 +133,7 @@ func run():
 		require(not h.buttons.has("lookup_汲取"),"item glossary is read only")
 		m.dragging=false
 		m.handheld=true
-		require(v.bag==0 and v.at==0 and m.profile.saga==inventory,"switching to treasure only changes the preview")
+		require(v.at==0 and m.profile.saga==inventory,"switching to treasure only changes the preview")
 		await check_inline("blood")
 		await press("cup:back")
 		await frame()
@@ -131,9 +147,9 @@ func run():
 		m.handheld=true
 		run.signs=R.F.UNIVERSAL+R.F.CONTRACT
 		await capture("pack-strip-full")
-		require(h.buttons.has("cup:effects:13") and not h.buttons.has("cup:effects:14") and h.buttons.has("cup:curses"),"overflow reserves room for curses")
-		await press("cup:effects:13")
+		require(h.buttons.has("cup:effects:14") and not h.buttons.has("cup:effects:15"),"rail overflow")
+		await press("cup:effects:14")
 		await frame()
-		require(v.bag==0 and v.at==13 and h.buttons.has("cup:item:0:13"),"overflow opens first hidden treasure")
+		require(v.at==14 and h.buttons.has("cup:item:14"),"overflow opens first hidden treasure")
 	print("FESTIVAL_PACKS_OK ",seq.size())
 	m.finish()

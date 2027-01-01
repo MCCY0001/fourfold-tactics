@@ -28,7 +28,7 @@ var since = 0.
 
 func _init():
 	var terms = D.KEYWORDS.keys() + D.ACTIONS.keys() + D.TRIBES.keys()
-	var effects = D.KEYWORDS.keys() + D.ACTIONS.keys() + ["折返"]
+	var effects = D.KEYWORDS.keys() + D.ACTIONS.keys() + D.FESTIVAL_TERMS.keys() + ["折返","入场","被消灭时"]
 	# Match the card convention, e.g. "汲取 2" is one highlighted term.
 	for i in effects.size():
 		if effects[i] in D.NUMBERED: effects[i] += "(?: [0-9]+)?"
@@ -154,9 +154,27 @@ func effect_text(text):
 	return effect_terms.sub(text, "**$0**", true)
 
 
-func draw(h, text, rect, size = 18, interactive = false, centered = false):
+func effect(h,text,rect,size,tone,tip=null,centered=true):
+	return draw(h,effect_text(text),rect,size,tip!=null,centered,tone,tip)
+
+
+# Draw after all offer panels so later columns cannot cover a definition.
+func effect_note(h,tip):
+	if not tip:return
+	var label=tip.label
+	var term=label.get_slice(" ",0)
+	var height=note_height(term,374,18)
+	var x=clampf(tip.hit.get_center().x-187,16,1210)
+	var y=tip.hit.position.y-height-GAP
+	if y<16:y=tip.hit.end.y+GAP
+	draw_note(h,label,term,Rect2(x,y,374,height),18)
+
+
+func draw(h, text, rect, size = 18, interactive = false, centered = false, tone = null, tip = null):
 	var hovered = ""
 	var anchor = Rect2()
+	var ink=h.CREAM if tone==null else tone
+	var accent=h.GOLD if tone==null else tone.lightened(.34)
 	size = fit(text, rect.size, size)
 	var rows = layout(text,rect,size,centered)
 	var pos = rect.position + Vector2(0, size)
@@ -175,7 +193,7 @@ func draw(h, text, rect, size = 18, interactive = false, centered = false):
 		for span in row:
 			var font = emphasis if span[1] else body
 			var at = pos + Vector2(span[2], 0)
-			h.draw_string(font, at, span[0], HORIZONTAL_ALIGNMENT_LEFT, -1, size, h.GOLD if span[1] else h.CREAM)
+			h.draw_string(font, at, span[0], HORIZONTAL_ALIGNMENT_LEFT, -1, size, accent if span[1] else ink)
 			if not interactive or not span[1]:
 				continue
 			var label = span[3]
@@ -192,9 +210,12 @@ func draw(h, text, rect, size = 18, interactive = false, centered = false):
 			if h.keyboard_id == id or (hit.has_point(h.mouse) and (not h.m.handheld or h.m.touch.active >= 0)):
 				hovered = label
 				anchor = hit
-				h.draw_line(at+Vector2(0,3),at+Vector2(width,3),h.GOLD,1.5,true)
+				h.draw_line(at+Vector2(0,3),at+Vector2(width,3),accent,1.5,true)
 		pos.y += size + 5
-	if hovered != "":
+	if hovered != "" and tip!=null:
+		tip.label=hovered
+		tip.hit=anchor
+	elif hovered != "":
 		var term = hovered.get_slice(" ",0)
 		var width = 374
 		var height = note_height(term,width,18)

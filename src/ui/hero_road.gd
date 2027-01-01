@@ -478,15 +478,14 @@ func crowns(h,a):
 func crown_items(h,r):
 	var groups=Report.groups(r)
 	var hover=""
-	var stage=h.festival_view.stage
 	var y=285
-	for group in [2,0,1]:
+	for group in [1,0]:
 		var items=groups[group]
 		if not items: continue
-		var count=r.cards.size() if group==2 else items.size()
+		var count=r.cards.size() if group==1 else items.size()
 		line(h,Report.LABELS[group]+"  "+str(count),487,y+8,92,22,K.SUB)
 		h.draw_line(Vector2(486,y-55),Vector2(1503,y-55),Color(K.LINE,.68))
-		var cap=20 if group==2 else 10
+		var cap=20 if group==1 else 10
 		var start=trophy.pages[group]*cap
 		K.pager(h,Rect2(1352,y-25,156,50),trophy.pages[group],ceili(float(items.size())/cap),"road:prev_items:"+str(group),"road:next_items:"+str(group))
 		for j in mini(items.size()-start,cap):
@@ -496,20 +495,20 @@ func crown_items(h,r):
 			h.buttons[id]=box
 			if (box.has_point(h.mouse) and not h.m.handheld) or h.keyboard_id==id: hover=id
 			var item=items[start+j]
-			if group==2:
+			if group==1:
 				h.source_art(item.card.k,box,1.)
 				K.edge(h,box,K.BRASS,10.,1.)
 				if item.card.mod: h.Enchant.rune(h,item.card.mod,box.position+Vector2(7,7),13)
 				if item.count>1: K.badge(h,Rect2(box.end-Vector2(34,21),Vector2(36,24)),"×"+str(item.count),K.GOLD,18)
-			else: Report.symbol(h,stage,group,item,box)
+			else: Icons.holding(h,item,box.get_center(),66)
 			if id in [hover,trophy.pinned]: K.edge(h,box.grow(3),K.TEAL,13.)
-		y+=189 if group==2 and items.size()>10 else 110
+		y+=189 if group==1 and items.size()>10 else 110
 	var ready=h.rules.ready([] if hover=="" else ["crown",index,hover],h.m.tick)
 	var key=trophy.pinned if trophy.pinned else (hover if ready else "")
 	if key in h.buttons:
 		var group=int(key.get_slice(":",2))
 		var item=groups[group][int(key.get_slice(":",3))]
-		trophy.popup=Report.detail(h,stage,r,group,item,h.buttons[key])
+		trophy.popup=Report.detail(h,r,group,item,h.buttons[key])
 
 func signature(h,option):
 	var p=h.m.profile

@@ -51,10 +51,10 @@ const DATA={
 	"rail":["building","每战打出的第一座建筑获得 4 点护甲。","armor",4],
 	"beat":["melee","每战首次近战普攻打伤敌人时，攻击者获得 1 个行动点。","ap",1],
 	"moon":["skill","每战首次使用英雄技能时，英雄获得 3 点护甲。","guard",3],
-	"chalice":["cursed","开战时若有诅咒，英雄恢复 4 点生命。","hero_heal",4],
-	"casket":["cursed","开战时若有诅咒，获得 1 点能量。","energy",1],
-	"censer":["cursed","开战时若有诅咒，英雄获得圣盾。","hero_shield"],
-	"reverse":["cursed","开战时若有诅咒，英雄获得 4 点护甲。","guard",4]
+	"chalice":["cursed","开战时若有代价或禁制，英雄恢复 4 点生命。","hero_heal",4],
+	"casket":["cursed","开战时若有代价或禁制，获得 1 点能量。","energy",1],
+	"censer":["cursed","开战时若有代价或禁制，英雄获得圣盾。","hero_shield"],
+	"reverse":["cursed","开战时若有代价或禁制，英雄获得 4 点护甲。","guard",4]
 }
 
 static func description(id):

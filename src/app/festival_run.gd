@@ -205,6 +205,7 @@ static func config(r):
 	elif not config_data.legacy:
 		config_data.treasures=r.relics.duplicate()
 		config_data.slots=[]
+	if r.curses:config_data.deals=F.bindings(r)
 	return config_data
 
 static func start_fight(r,which):
@@ -577,7 +578,10 @@ static func change(p,action,i=0,arg=0):
 				r.curses.append(r.penalty)
 				acquire(r,r.trophy)
 			_ : return false
-		if r.get("rules",1)>=3:r.contracts.append([r.stage,"契约",str(i),r.curses.back(),0])
+		if r.get("rules",1)>=3:
+			var item="oath" if i==0 else r.trophy if i==4 else ""
+			var label=F.SIGNS[item][0] if item else "战勋 +4" if i==1 else F.title(r.cards.back())
+			r.contracts.append([r.stage,"契约",label,r.curses.back(),0,item])
 		r.event = true
 		r.trail.append([r.stage,i,r.route[r.choice].realm])
 		return true

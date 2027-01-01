@@ -287,6 +287,8 @@ static func crown(h,r,modern):
 		v.cards=r.cards.filter(func(c):return not c.get("bench",false)).duplicate(true)
 		v.signs=r.signs.duplicate()
 		v.curses=r.get("curses",[]).duplicate()
+		v.contracts=r.get("contracts",[]).duplicate(true)
+		v.terms=r.get("terms",{}).duplicate()
 		v.feats=r.get("feats",[]).duplicate()
 		v.slots=r.get("slots",[]).duplicate()
 		v.relics=r.get("relics",[]).duplicate()

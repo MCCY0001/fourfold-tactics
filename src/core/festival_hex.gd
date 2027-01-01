@@ -71,7 +71,7 @@ static func hurt(g,n,id,once=false):
 			n-=amount
 	if n<=0 or h.hp<=0 or g.winner>=0:return
 	var before=h.hp
-	g.hit(h.z,n,true,"诅咒·"+g.Festival.F.CURSES[id].get_slice(" · ",0))
+	g.hit(h.z,n,true,"代价·"+g.Festival.F.CURSES[id].get_slice(" · ",0))
 	n=before-maxi(0,h.hp)
 	if n<=0 or g.winner>=0:return
 	if g.Festival.Relics.equipped(g.festival,"chalice"):g.festival.charges.chalice=mini(6,g.festival.charges.chalice+n)
@@ -221,7 +221,7 @@ static func cast(g,tag,z):
 			g.hit(h.z,2,true,row[1])
 			draw(g)
 			if g.winner<0:draw(g)
-		4:g.V.offer(g,"rite","suppress",null,range(options(g).size()),"压制诅咒",options(g))
+		4:g.V.offer(g,"rite","suppress",null,range(options(g).size()),"压制代价",options(g))
 		7:
 			var n=mini(5,u.hp)
 			g.hit(z,u.hp,true,"献祭")

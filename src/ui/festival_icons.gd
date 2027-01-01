@@ -38,6 +38,22 @@ static func glyph(h,id,p,w,tint=Color.WHITE):
 static func loot(h,id,p,w,tint=Color.WHITE):
 	Art.draw(h,LOOT[id],p,w,tint)
 
+# The red notch belongs to the item. A receipt represents an instant trade,
+# while a trial or a challenge keeps its own map symbol.
+static func holding(h,entry,p,w,tint=Color.WHITE):
+	var key=entry.id
+	if entry.cost:
+		if key==entry.cost and key!="ban" and key not in Sigil.Hex.BAN:key="_scroll"
+		# The large preview already has a glow and a full red cost description.
+		if w<120:
+			var radius=w*.49
+			h.draw_texture_rect(h.shadow_map,Rect2(p-Vector2.ONE*w*.72,Vector2.ONE*w*1.44),false,Color("d7324596"))
+			h.draw_arc(p,radius,.88,PI-.88,24,Color("601020"),maxf(3.,w*.05),true)
+			h.draw_arc(p,radius,.88,PI-.88,24,K.DANGER,maxf(1.2,w*.02),true)
+			h.jewel(p+Vector2(0,radius),maxf(3.,w*.055),K.DANGER)
+			w*=.9
+	Art.draw(h,key,p,w,tint)
+
 # The rim passes behind the crown's band, including on smaller unrevealed nodes.
 static func crown(h,p,size,future):
 	var width=clampf(size*.87,44.,70.)
@@ -123,25 +139,13 @@ static func top_button(h,key,title,rect,accent=K.TEAL):
 	K.label(h,title,rect.position.x+int(key=="prev")*7,rect.get_center().y+7+int(h.pressing(key))*2,rect.size.x,20,accent if hot else K.SUB,true)
 
 static func stats(h,r,x,y):
-	# The combat heart and shield share a single, proportional life gauge.
-	var start=x+1
-	var w=125.
-	var top=y-8
-	h.badge_sprite(10,Vector2(start+5,top),1.)
-	K.label(h,"%d / %d"%[r.hp,r.cap],start+30,top+7,95,20,K.CREAM,false,true)
-	var gauge=Rect2(start-7,y+13,w,6)
-	Metal.cut(h,gauge.grow(1),3,Color("385169"))
-	Metal.cut(h,gauge,2,Color("102031"))
-	var length=w*float(r.hp)/maxi(1,r.cap)
-	if length>0:
-		var c=Color("53bcea") if r.hp*4>r.cap else K.DANGER
-		Metal.cut(h,Rect2(gauge.position,Vector2(length,6)),2,c.darkened(.24))
-		if length>4:h.draw_line(gauge.position+Vector2(2,1),gauge.position+Vector2(length-2,1),c.lightened(.34),2.)
-	h.medallion("shield",r.armor,Vector2(start+150,y),20.,{},h.BLUE)
-	for pair in [[6,272,r.coins]]:
-		var center=Vector2(x+pair[1],y)
-		glyph(h,pair[0],center,42)
-		K.label(h,str(pair[2]),center.x+27,y+8,59,22,K.CREAM,false,true)
+	var ink=K.DANGER if r.hp*4<=r.cap else K.CREAM
+	h.badge_sprite(10,Vector2(x,y),1.12)
+	K.label(h,"%d / %d"%[r.hp,r.cap],x+26,y+8,97,22,ink,false,true)
+	h.badge_sprite(12,Vector2(x+139,y),1.12)
+	K.label(h,str(r.armor),x+165,y+8,54,22,K.CREAM,false,true)
+	glyph(h,IDS.merit,Vector2(x+231,y),39)
+	K.label(h,str(r.coins),x+257,y+8,61,22,K.CREAM,false,true)
 
 static func camp_button(h,op,title,cost,p,id,enabled=true):
 	var r=Rect2(p-Vector2(153,46),Vector2(306,92))

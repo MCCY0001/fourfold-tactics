@@ -63,8 +63,8 @@ static func paper(h,area,challenge,age):
 	var right=PackedVector2Array()
 	for i in 49:
 		var y=area.position.y+area.size.y*i/48.
-		left.append(Vector2(30+sin(i*.21)*8+drift(5,i,0)*5,y))
-		right.append(Vector2(1075+sin(i*.26)*8+drift(3,i,0)*4,y))
+		left.append(Vector2(area.position.x+30+sin(i*.21)*8+drift(5,i,0)*5,y))
+		right.append(Vector2(area.position.x+1075+sin(i*.26)*8+drift(3,i,0)*4,y))
 	right.reverse()
 	var outline=left+right
 	var colors=PackedColorArray()
@@ -84,7 +84,7 @@ static func paper(h,area,challenge,age):
 			var ridge=PackedVector2Array()
 			for j in 49:
 				var x=461.-i*10.+27.*sin(j*.26+i*.13)+13.*cos(j*.51)*side
-				ridge.append(Vector2(AXIS+side*x,area.position.y+j*area.size.y/48.))
+				ridge.append(Vector2(area.position.x+AXIS+side*x,area.position.y+j*area.size.y/48.))
 			h.draw_polyline(ridge,Color("86572e19"),1.4,true)
 
 # A ribbon on each side follows the paper contour, even when scrolling.

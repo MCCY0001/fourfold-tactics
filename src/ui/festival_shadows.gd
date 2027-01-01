@@ -3,11 +3,10 @@ const R=preload("res://src/app/festival_run.gd")
 const C=R.Contracts
 const F=R.F
 const K=preload("res://src/ui/command_theme.gd")
-const Art=preload("res://src/ui/festival_sigil.gd")
+const Icons=preload("res://src/ui/festival_icons.gd")
 const Chest=preload("res://src/ui/festival_chest.gd")
 const Spring=preload("res://assets/festival/spring.png")
 const LILAC=Color("e9afff")
-const RED=Color("fb738e")
 var start=-100.
 var played=-1
 var fly={}
@@ -23,6 +22,21 @@ static func rune(h,p,r,tint,t):
 		var b=a.orthogonal()
 		h.draw_polyline(PackedVector2Array([p+a*r*.76-b*7,p+a*r*.96,p+a*r*.76+b*7]),Color(tint,.72),2.,true)
 		h.jewel(p+a*r,4,tint)
+
+# One illustration per offer. The lower half is the cost of that reward.
+static func offer(h,v,rect,label,reward,curse,tip):
+	var mid=rect.get_center().x
+	var top=rect.position.y
+	var width=rect.size.x-40
+	var left=mid-width*.5
+	v.stage.center(h,label,Vector2(mid,top+32),width,26,K.SUCCESS)
+	h.rules.effect(h,reward,Rect2(left,top+49,width,72),20,K.SUCCESS,tip)
+	var split=Vector2(mid,top+128)
+	h.draw_line(Vector2(left+8,split.y),Vector2(left+width-8,split.y),Color(K.BRASS,.56),1.,true)
+	h.jewel(split,4,K.BRASS)
+	var pair=curse.split(" · ",true,1)
+	v.stage.center(h,"代价",Vector2(mid,top+158),width,22,K.DANGER)
+	h.rules.effect(h,pair[1],Rect2(left,top+176,width,70),20,K.DANGER,tip)
 
 func chest(h,v,r):
 	var s=v.stage
@@ -62,6 +76,7 @@ func chest(h,v,r):
 		elif item=="seal_card":item=r.cards.filter(func(a):return a.id==entry.arg[0])[0].k
 		seq.append([i,0,item,0,0,{"rite":entry.arg if entry.id=="rite" else -1,"mod":entry.arg[1] if entry.id=="seal_card" else 0}])
 	s.loot_scene.present(h,seq,r)
+	var tip={} if v.prompt=="" else null
 	for i in 3:
 		var x=298+502*i
 		var item=seq[i][2]
@@ -82,21 +97,16 @@ func chest(h,v,r):
 		else:s.emblem(h,item,pos,191*(.4+.6*w))
 		if t<Chest.DARK_READY:continue
 		var rect=Rect2(x-219,458,438,255)
-		K.panel(h,rect,tint if s.selected!=i else K.GOLD)
-		s.center(h,q.label,Vector2(x,489),393,26,K.GOLD)
-		h.rules.draw(h,h.rules.effect_text(C.desc(r,q)),Rect2(x-154,504,346,84),19,false,true)
-		var seal=Vector2(x-159,639)
-		Art.chain(h,Vector2(x-197,453),seal,tint)
-		Art.draw(h,q.cost,seal,73)
-		var warning=h.card_lines(F.CURSES[q.cost],304,18)
-		for j in warning.size():v.line(h,warning[j],x-110,610+j*23,300,18,LILAC)
-		v.line(h,"承担一场正赛后可净化" if tier==2 else F.Hex.duration(q.cost),x-110,688,303,17,RED)
-		s.hit(h,"shadow:"+str(i),Rect2(x-220,201,440,517))
+		var over=s.hit(h,"shadow:"+str(i),Rect2(x-220,201,440,517))
+		K.panel(h,rect,K.GOLD if s.selected==i else (K.BRASS if over else K.LINE))
+		offer(h,v,rect,q.label,C.desc(r,q),F.CURSES[q.cost],tip)
+		if s.selected==i:K.check_seal(h,rect.position+Vector2(26,28),13.)
 	s.loot_scene.render(h)
 	if t<Chest.DARK_READY:v.button(h,"fastshadow","跳过动画",1310,112,201)
 	if t>=Chest.DARK_READY:
-		v.button(h,"refuse","放弃交易",118,766,246)
-		if s.selected>=0:v.button(h,"shadow_confirm:"+str(s.selected),"确认契约",656,766,288,true)
+		v.button(h,"refuse","放弃交易",677,766,246)
+		if s.selected>=0:v.button(h,"shadow_confirm:"+str(s.selected),"确认契约",1158,766,288,true)
+		h.rules.effect_note(h,tip)
 
 func spring(h,v,r):
 	var s=v.stage
@@ -113,30 +123,40 @@ func spring(h,v,r):
 	h.draw_set_transform(Vector2.ZERO,0.,Vector2.ONE)
 	v.Icons.portrait(h,r.race,p+Vector2(0,37),51)
 	if chosen not in range(r.curses.size()):chosen=0 if r.curses else -1
+	var entries=F.inventory(r).values()
 	for i in r.curses.size():
 		var cell=location(r,i)+Vector2(0,5*sin(t*1.85+i))
 		var id=r.curses[i]
 		if dragged==i:cell=h.mouse
 		s.glow(h,cell,113,LILAC,1.)
-		Art.draw(h,id,cell,109 if i==chosen else 86)
+		Icons.holding(h,entries[entries.find_custom(func(a):return a.cost==id)],cell,109 if i==chosen else 86)
 		if i==chosen:rune(h,cell,67,K.GOLD,t*.21)
 		s.hit(h,"water:"+str(i),Rect2(cell-Vector2.ONE*60,Vector2.ONE*120))
 	if chosen>=0:
 		var id=r.curses[chosen]
 		var allowed=F.Hex.unlocked(r,id) and (r.grant=="clean" or (R.Camp.here(r,"camp") and not r.activity))
 		K.panel(h,Rect2(419,665,762,151),K.TEAL)
-		s.center(h,F.curse_text(r,id),Vector2(800,702),718,22,LILAC)
+		h.rules.effect(h,F.curse_text(r,id).get_slice(" · ",1),Rect2(440,675,720,55),21,K.DANGER)
 		var cost="上限 %d → %d · 失去断桥契印"%[r.cap,r.cap+4] if id=="scar" else "净化后保留奖励"
 		if not F.Hex.unlocked(r,id):cost="完成下一场正赛后可解除"
 		elif not allowed:cost="本营地已完成活动"
 		s.center(h,cost,Vector2(667,762),430,21,K.CREAM)
 		v.button(h,"clean:"+str(chosen),"确认净化",910,734,229,true,false,allowed)
-	else:s.plate(h,"泉水清澈 · 身上没有诅咒",Vector2(800,743),453)
+	else:s.plate(h,"暂无可净化的代价",Vector2(800,743),453)
 	v.button(h,"back" if r.grant else "fire","返回",1295,789,228)
 
 static func location(r,i):
 	var x=i-(r.curses.size()-1)*.5
 	return Vector2(800+x*163,299+absf(x)*32)
+
+func receive(m,r,cost):
+	var entries=F.inventory(r).values()
+	var index=entries.find_custom(func(a):return a.cost==cost)
+	if index>=0:fly={"entry":entries[index],"index":index,"clean":false,"time":m.tick}
+
+func cleanse(m,r,cost):
+	receive(m,r,cost)
+	if fly:fly.clean=true
 
 func animate(h,v):
 	if not fly:return
@@ -151,20 +171,16 @@ func animate(h,v):
 		p.y+=smoothstep(0.,.5,t)*108
 		h.draw_texture_rect(Spring,K.SHEET,false,Color(1,1,1,1.-smoothstep(.72,1.,t)))
 	else:
-		var index=h.m.profile.saga.run.get("curses",[]).find(fly.id)
-		var id="cup:curses"+(":"+str(index) if index>0 else "")
+		var index=mini(fly.index,14 if s.showing_map else 20)
+		var id="cup:effects"+(":"+str(index) if index>0 else "")
 		if not h.buttons.has(id):
 			fly={}
 			return
 		p=p.lerp(h.buttons[id].get_center(),smoothstep(.53,1.,t))
 	var size=184*(1.-smoothstep(.46,.7,t) if fly.clean else 1.-.76*smoothstep(.54,1.,t))
 	s.glow(h,p,258,tint,1.-t)
-	if size>0:Art.draw(h,fly.id,p,size)
-	if not fly.clean:
-		for i in 2:
-			var d=Vector2(125,42 if i else -42)*(1.-t)
-			Art.chain(h,p-d,p+d,RED,1.-t)
-	else:
+	if size>0:Icons.holding(h,fly.entry,p,size)
+	if fly.clean:
 		for i in 27:
 			var a=Vector2.from_angle(i*TAU/27)
 			var phase=smoothstep(.37,.98,t)
@@ -173,7 +189,7 @@ func animate(h,v):
 		h.draw_arc(p,maxf(1.,385*t),0,TAU,96,Color(tint,1.-t),4.,true)
 
 func handle(v,h,e):
-	if v.page!="spring" or v.prompt!="":return false
+	if h.section!="setup" or v.stage.peeking or v.page!="spring" or v.prompt!="":return false
 	var r=h.m.profile.saga.run
 	if not r:return false
 	if e is InputEventMouseMotion or e is InputEventScreenDrag:
