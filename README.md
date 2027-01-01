@@ -1,52 +1,62 @@
+<img src="docs/screenshots/council-wide.jpg" width="100%" alt="方境战纪 · Fourfold Tactics">
+
+<p align="center">离线单人卡牌战棋 · 8 位英雄 · 168 张牌</p>
+
 <p align="center">
-  <img src="docs/screenshots/council.jpg" width="100%" alt="方境战纪 · 八族英雄围坐在同一张行军图前">
+  <a href="https://github.com/MCCY0001/fourfold-tactics/releases/latest">下载 v1.3.9</a> · <a href="https://github.com/MCCY0001/fourfold-tactics/releases/download/v1.3.9/FourfoldTactics-Windows-x64-1.3.9.zip"><b>Windows</b></a> · <a href="https://github.com/MCCY0001/fourfold-tactics/releases/download/v1.3.9/FourfoldTactics-macOS-1.3.9.zip"><b>macOS</b></a> · <a href="https://github.com/MCCY0001/fourfold-tactics/releases/download/v1.3.9/FourfoldTactics-Android-1.3.9.apk"><b>Android</b></a>
 </p>
 
-<h1 align="center">方境战纪 · Fourfold Tactics</h1>
+**自由切磋**　只剩 1 点血？把敌将撞上冰面！
 
-<p align="center"><strong>一位英雄，二十张牌。有时候，赢一局只差一格。</strong></p>
-<p align="center">离线单人战棋 · 8 位英雄 · 168 张卡牌</p>
-<p align="center">
-  <a href="https://github.com/MCCY0001/fourfold-tactics/releases/latest">下载 v1.3.9</a>　·　<a href="https://github.com/MCCY0001/fourfold-tactics/releases/download/v1.3.9/FourfoldTactics-Windows-x64-1.3.9.zip"><b>Windows</b></a>　·　<a href="https://github.com/MCCY0001/fourfold-tactics/releases/download/v1.3.9/FourfoldTactics-macOS-1.3.9.zip"><b>macOS</b></a>　·　<a href="https://github.com/MCCY0001/fourfold-tactics/releases/download/v1.3.9/FourfoldTactics-Android-1.3.9.apk"><b>Android</b></a>
-</p>
-
-**自由切磋**　先在盾兵身后放个捕兽夹，再用一阵风把他推进去。
-
-![霜翼打出捕兽夹和龙翼风暴，盾兵被击退一格，生命从 7 降到 2](docs/screenshots/duel-trap.webp)
+<img src="docs/screenshots/duel-comeback.webp" width="100%" alt="霜翼铺冰，一口吐息解围。巨龙撞出 4 点伤害，冰面补上最后 2 点。">
 
 ## 方境大典
 
-带 10 张牌出发，选 3 战、5 战或 8 战。到最后一战，你的牌组会变成什么样？
+10 张牌起步，凑齐三件宝物。一次折返，打出三连击。
 
-**出击**　让镜湖行者上前打伤盾兵，再回到残影留下的地方。
+**选宝物**　「镜海余光」让你退回来再隔空出剑。
 
-![镜湖行者留下残影，打掉盾兵 2 点生命，再折返到安全的位置](docs/screenshots/festival-strike.webp)
+<img src="docs/screenshots/festival-relic.webp" width="100%" alt="选宝物、走岔路。镜湖行者上前再折返，从刚才的位置隔空刺中盾兵。">
 
-**宝物**　有了「镜海余光」，试试先退回来，再从刚才那一格出手。
+**赢牌**　打赢开箱，三组挑一组，三张全拿。
 
-![选中镜海余光，镜湖行者折返后选择攻击起点，隔着一格击中盾兵](docs/screenshots/festival-relic.webp)
+<img src="docs/screenshots/festival-reward.webp" width="100%" alt="领取镜湖行者、回影步和碎镜飞刃，牌组从 10 张增加到 13 张。">
 
-**战利品**　首战告捷，开箱三选一。拿左边这组，镜湖行者和两张法术一起入手。
+**营地附魔**　选「神圣」，登场就能挡下一箭。
 
-![战后开启宝箱，选中左边的三张牌，牌组从 10 张增至 13 张](docs/screenshots/festival-reward.webp)
+<img src="docs/screenshots/festival-enchant.webp" width="100%" alt="篝火旁给镜湖行者附魔。上场后圣盾被射破，行者仍有 3 点生命。">
 
-**营地附魔**　给刚拿到的镜湖行者附上「神圣」。下一战，登场就有圣盾。
+**夺冠**　折返、追击、飞刃。**11 → 9 → 5 → 0**
 
-![在篝火营地选牌附魔，第二战打出同一张镜湖行者，金色圣盾亮起](docs/screenshots/festival-enchant.webp)
+<img src="docs/screenshots/festival-strike.webp" width="100%" alt="镜海余光让行者隔空出剑，两翼齐鸣触发追击，碎镜飞刃消耗双生镜界留下的残影，击败格隆夺冠。">
 
 ## 换个赢法
 
-| 双旗闪击 · 守住两轮，旗印到手 | 战纪远征 · 一人一影，各占一镜 |
-| :---: | :---: |
-| ![铃连续两次守住旗点，蓝旗飞入计分栏](docs/screenshots/flag-capture.webp) | ![月镜水庭中用回影步占住两面镜子，下一次行动要让两者换位](docs/screenshots/campaign-mirrors.webp) |
-| **残局研习 · 一次行动，先破守卫再斩将** | **新人引导 · 两人并肩，打到两格外** |
-| ![隔冰的两刃，铃施放镜中伏击，绕背狐卫击败冰川守卫，接下来轮到霜翼](docs/screenshots/puzzle-guard.webp) | ![按金色箭头部署执盾扈从，让两名扈从并肩结阵，隔一格出剑](docs/screenshots/tutorial-formation.webp) |
+**双旗闪击**　3 比 3，吹走守军抢下最后一旗。
+
+<img src="docs/screenshots/flag-capture.webp" width="100%" alt="霜翼用龙翼风暴清出旗点，守住后蓝旗飞入计分栏，比分变成 4 比 3。">
+
+**战纪远征**　一人一影，各占一镜，再换位。
+
+<img src="docs/screenshots/campaign-mirrors.webp" width="100%" alt="铃连用两次回影步，在月镜水庭解开双镜同明。">
+
+**残局研习**　一次行动，破守卫、闪身、连斩。
+
+<img src="docs/screenshots/puzzle-guard.webp" width="100%" alt="绕背狐卫击破守卫，铃踏影贴身，装备追月短刀，击败还剩 9 点生命的霜翼。">
+
+**新人引导**　并肩结阵，短剑也能打到两格外。
+
+<img src="docs/screenshots/tutorial-formation.webp" width="100%" alt="跟着箭头部署执盾扈从，结阵后隔一格出剑。">
 
 ## 英雄之路
 
-用风暴击退敌人，发现「逆风」。下一局，换枪兵再试一次，这招就算掌握了。
+风暴把敌人推进兽夹，发现「逆风」。下局换枪兵复现，掌握这招。集齐八招，成为宗师。
 
-![霜翼用龙翼风暴发现逆风，另一战用风峡枪兵复现，战术图鉴亮起对勾](docs/screenshots/hero-mastery.webp)
+<img src="docs/screenshots/hero-mastery.webp" width="100%" alt="霜翼用龙翼风暴击退盾兵，再用风峡枪兵复现。图鉴点亮逆风，掌握八招获得冰川宗师。">
+
+<p align="center">
+  <a href="https://github.com/MCCY0001/fourfold-tactics/releases/latest">下载 v1.3.9</a> · <a href="https://github.com/MCCY0001/fourfold-tactics/releases/download/v1.3.9/FourfoldTactics-Windows-x64-1.3.9.zip"><b>Windows</b></a> · <a href="https://github.com/MCCY0001/fourfold-tactics/releases/download/v1.3.9/FourfoldTactics-macOS-1.3.9.zip"><b>macOS</b></a> · <a href="https://github.com/MCCY0001/fourfold-tactics/releases/download/v1.3.9/FourfoldTactics-Android-1.3.9.apk"><b>Android</b></a>
+</p>
 
 [新手手册](docs/试玩说明.md) · [卡牌图鉴](docs/全卡牌一览.md) · [八方盟约](docs/八方盟约.md)
 
