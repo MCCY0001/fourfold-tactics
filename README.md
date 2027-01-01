@@ -11,17 +11,17 @@
 
 ## 方境大典
 
-10 张牌起步，凑齐三件宝物。一次折返，打出三连击。
+10 张牌起步，用三件宝物打出三连击。
 
-**选宝物**　带上「镜海余光」，折返后隔空出剑。
+**选宝物**　借「镜海余光」折返后隔空出剑。
 
 <img src="docs/screenshots/festival-relic.webp" width="100%" alt="选宝物、走岔路。镜湖行者上前再折返，从刚才的位置隔空刺中盾兵。">
 
-**赢牌**　打赢开箱，三组挑一组，三张全拿。
+**赢牌**　开箱三选一，整组三张全拿。
 
 <img src="docs/screenshots/festival-reward.webp" width="100%" alt="领取镜湖行者、回影步和碎镜飞刃，牌组从 10 张增加到 13 张。">
 
-**营地附魔**　选「神圣」，登场就能挡下一箭。
+**营地附魔**　选「神圣」，登场就挡一箭。
 
 <img src="docs/screenshots/festival-enchant.webp" width="100%" alt="篝火旁给镜湖行者附魔。上场后圣盾被射破，行者仍有 3 点生命。">
 
@@ -31,19 +31,19 @@
 
 ## 换个赢法
 
-**双旗闪击**　3 比 3，吹走守军抢下最后一旗。
+**双旗闪击**　3 比 3，吹走守军夺旗。
 
 <img src="docs/screenshots/flag-capture.webp" width="100%" alt="霜翼用龙翼风暴清出旗点，守住后蓝旗飞入计分栏，比分变成 4 比 3。">
 
-**战纪远征**　一人一影，各占一镜，再换位。
+**战纪远征**　一人一影，占双镜再换位。
 
 <img src="docs/screenshots/campaign-mirrors.webp" width="100%" alt="铃连用两次回影步，在月镜水庭解开双镜同明。">
 
-**残局研习**　一次行动，破守卫、闪身、连斩。
+**残局研习**　一次行动，破阵、闪身、连斩。
 
 <img src="docs/screenshots/puzzle-guard.webp" width="100%" alt="绕背狐卫击破守卫，铃踏影贴身，装备追月短刀，击败还剩 9 点生命的霜翼。">
 
-**新人引导**　并肩结阵，短剑也能打到两格外。
+**新人引导**　并肩结阵，短剑能打两格远。
 
 <img src="docs/screenshots/tutorial-formation.webp" width="100%" alt="跟着箭头部署执盾扈从，结阵后隔一格出剑。">
 
