@@ -372,9 +372,13 @@ func diamond(pt, r, c):
 	)
 
 
-func title_bar(s):
+func menu_backdrop():
 	draw_rect(Rect2(16,16,1568,868),Color("08172994"))
 	ThemeKit.button(self,"prev",Rect2(46,28,150,62),"‹  返回",ThemeKit.Role.LINK)
+
+
+func title_bar(s):
+	menu_backdrop()
 	wings(Vector2(800,58),125,90,EDGE)
 	ThemeKit.label(self,s,450,73,700,ThemeKit.TITLE,GOLD,true,true)
 
@@ -1315,6 +1319,18 @@ func hall_seal(r, text, color):
 	ThemeKit.label(self,text,face.position.x,center.y+7,face.size.x,19,color,true,true)
 
 
+func hall_tile(id, r, selected):
+	buttons[id] = r
+	var hot = r.has_point(mouse) or keyboard_id == id
+	var rim = ThemeKit.TEAL if selected else (GOLD if hot else ThemeKit.LINE)
+	var fill = ThemeKit.CHOSEN if selected else (ThemeKit.HOVER if hot else ThemeKit.INSET)
+	var inset = 2.5 if selected or hot else 1.5
+	Metal.cut(self,r,11.,rim)
+	Metal.cut(self,r.grow(-inset),11.-inset,ThemeKit.NAVY if pressing(id) else fill)
+	draw_line(r.position+Vector2(11,1),Vector2(r.end.x-11,r.position.y+1),rim.lightened(.24),1.)
+	return hot
+
+
 func dressing_room():
 	var entries = Wardrobe.items(trying, socket)
 	ThemeKit.label(self,"整套试穿",1025,175,98,22,GOLD,false,true)
@@ -1324,7 +1340,7 @@ func dressing_room():
 		var label = Wardrobe.collection_name(trying, set_id) if set_id == 0 else D.RANKS[rank]
 		var selected = outfit.count(set_id) == Wardrobe.SLOTS.size()
 		var r = Rect2(1128 + 101*i, 140, 95, 56)
-		choice_frame("look"+str(set_id),r,selected)
+		hall_tile("look"+str(set_id),r,selected)
 		jewel(r.position + Vector2(22,28),9.,Color(D.TINT[rank]))
 		ThemeKit.label(self,label,r.position.x+33,175,51,20,ThemeKit.TEAL if selected else CREAM,true,selected)
 	var saved = Wardrobe.expand(m.profile.outfits[trying], trying)
@@ -1332,7 +1348,7 @@ func dressing_room():
 	for j in Wardrobe.SLOTS.size():
 		var item = Wardrobe.items(trying, j)[outfit[j]]
 		var r = Rect2(1023 + 85*j, 214, 78, 89)
-		choice_frame("socket_" + str(j), r, j == socket)
+		hall_tile("socket_" + str(j), r, j == socket)
 		Metal.icon(self,r.get_center()-Vector2(0,13),j,Color(item.cloth),Color(item.trim),item.id,3.8)
 		mid(Wardrobe.SLOTS[j], r.position.x, r.end.y-12, r.size.x, 19, ThemeKit.TEAL if j == socket else CREAM)
 		if outfit[j] != saved[j]:
@@ -1348,7 +1364,7 @@ func dressing_room():
 		var r = Rect2(1023 + (i % 3)*173, 368 + floori(i/3.)*132, 161, 121)
 		var selected = item.id == outfit[socket]
 		var color = Color(D.TINT[item.rank])
-		choice_frame("wear_%d_%d" % [socket,item.id],r,selected)
+		hall_tile("wear_%d_%d" % [socket,item.id],r,selected)
 		jewel(r.position + Vector2(16,17), 7., color)
 		var equipped = item.id == saved[socket]
 		var tile = Rect2(r.get_center() - Vector2(41,59),Vector2(82,82))
@@ -1427,30 +1443,54 @@ func biography_icon():
 	draw_line(p+Vector2.UP*8,p+Vector2.DOWN*10,rim,1.5,true)
 
 
+func hall_tab(id, r, label, icon, selected):
+	buttons[id] = r
+	var hot = r.has_point(mouse) or keyboard_id == id
+	var ink = ThemeKit.TEAL if selected else (GOLD if hot else MUTED)
+	var p = r.get_center() + Vector2.DOWN * (2 if pressing(id) else 0)
+	if selected or hot:
+		wash(r,Color(ink,0),Color(ink,.16 if selected else .09),true)
+		draw_line(Vector2(r.position.x,r.end.y),r.end,ink,2.)
+		if selected:
+			jewel(Vector2(p.x,r.end.y),7,ink)
+	var width = bold.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,26).x
+	road.Icons.Art.draw(self,icon,p-Vector2(width*.5+8,0),52)
+	ThemeKit.label(self,label,r.position.x+58,p.y+9,r.size.x-58,26,ink,true,true)
+
+
+func hall_header():
+	menu_backdrop()
+	draw_line(Vector2(201,44),Vector2(201,75),ThemeKit.LINE,1.5)
+	ThemeKit.label(self,"英雄殿堂",230,70,170,29,GOLD,false,true)
+	wings(Vector2(800,60),254,120,EDGE)
+	hall_tab("road:dress",Rect2(566,27,234,68),"装扮","redguard",road.page=="")
+	hall_tab("road:home",Rect2(800,27,234,68),"英雄之路","_medal",road.page=="home")
+
+
 func hero_room():
 	if road.full():
 		road.show(self)
 		return
-	title_bar("英雄殿堂")
+	hall_header()
 	var spec = H.ALL[trying]
 	var color = Color(spec.hue)
 	for j in H.ALL.size():
 		var x = 53 + (j%2)*180
 		var y = 120 + int(j/2)*188
 		var r = Rect2(x,y,168,174)
-		choice_frame("race"+str(j),r,j == trying)
-		art(200+j,Rect2(x+7,y+7,154,119))
+		var hot = hall_tile("race"+str(j),r,j == trying)
+		art(200+j,Rect2(x+7,y+7,154,119),1. if hot or j == trying else .82)
 		road.marks(self,j,Vector2(x+25,y+107),15)
 		mid(H.ALL[j].race,x,y+157,168,21,ThemeKit.TEAL if j==trying else CREAM,j==trying)
 		if j == m.profile.hero:
-			hall_seal(r,"出战",ThemeKit.GOLD)
+			ThemeKit.badge(self,Rect2(x+100,y+94,61,32),"出战",ThemeKit.GOLD)
 		if j in trials:
 			ThemeKit.badge(self,Rect2(x+9,y+9,68,32),"试穿",ThemeKit.TEAL)
 	ThemeKit.panel(self,Rect2(426,120,558,738),ThemeKit.LINE)
 	var alcove = Rect2(437,132,536,606)
 	draw_texture_rect(m.TEXTURES[[0,2,0,2,2,3,1,3][trying]],alcove,false,Color(.42,.45,.55,.64))
 	draw_texture_rect(gradient,alcove,false)
-	var center = HeroView.RECT.get_center()
+	var center = HeroView.RECT.get_center() + Vector2.DOWN * 10
 	for j in 2:
 		draw_arc(center,236+j*10,0,TAU,96,Color(color,.32 if j==1 else .18),1.6,true)
 	for i in 16:
@@ -1459,8 +1499,8 @@ func hero_room():
 	draw_texture_rect(shadow_map,HeroView.RECT,false,Color(color,.23))
 	road.rings(self,trying,center,225)
 	var title=road.Path.title(road.Path.read(m.profile.saga,trying),trying)
-	var caption=title if title!="" else spec.role
-	ThemeKit.label(self,spec.name+"  ·  "+caption,444,210,522,23,GOLD,true,true)
+	ThemeKit.label(self,title if title!="" else spec.role,444,166,522,19,GOLD,true,true)
+	ThemeKit.label(self,spec.name,444,207,522,34,CREAM,true,true)
 	if viewer.zoom == 1. and viewer.pitch > 0.:
 		draw_set_transform(viewer.floor_point(HeroView.RECT),0,Vector2(1,.21))
 		draw_circle(Vector2.ZERO,165,Color(INK,.94))
@@ -1480,8 +1520,6 @@ func hero_room():
 	var tip = center_arrow + Vector2(-14,-6)
 	draw_colored_polygon(PackedVector2Array([tip,tip+Vector2(1,-13),tip+Vector2(12,-2)]),ink)
 	ThemeKit.panel(self,Rect2(1001,120,552,738))
-	road.button(self,"dress","装扮",508,127,164,road.page=="",true,false,53)
-	road.button(self,"home","英雄之路",684,127,205,road.page=="home",true,false,53)
 	biography_icon()
 	if road.page=="home":
 		road.overview(self)

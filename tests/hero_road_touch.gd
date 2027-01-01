@@ -223,8 +223,16 @@ func run():
 	h.viewer.angle=.77
 	await press("road:home",true)
 	await frame()
+	var dress=h.buttons["road:dress"]
+	var home=h.buttons["road:home"]
+	check(not dress.intersects(home) and dress.size.y>=48 and home.size.y>=48,"separate hall tabs with touch targets")
+	for tab in [dress,home]:
+		check(not tab.intersects(h.viewer.RECT) and not tab.intersects(h.buttons.hero_bio),"tabs clear of the turntable and biography")
 	for key in ["legend","master","atlas","rivals","crowns"]:
-		check(h.buttons.has("road:"+key),key)
+		var id="road:"+key
+		var row=h.buttons.get(id,Rect2())
+		for x in [row.position.x+22,row.get_center().x,row.end.x-26]:
+			check(h.button_at(Vector2(x,row.get_center().y))==id,"whole row clickable "+key)
 	check(h.button_at(Vector2(1278,275))=="road:legend" and h.button_at(Vector2(1278,426))=="road:master","honor hitboxes stay on the cards")
 	check(h.buttons.keys().filter(func(id):return id.begins_with("road:")).size()==7,"two modes, two honors, three home destinations")
 	await press("road:legend",true)

@@ -87,12 +87,24 @@ static func progress(h,x,y,w,n,goal,color):
 	for i in goal:
 		h.draw_rect(Rect2(x+i*step,y,step-5,6),color if i<n else K.LINE)
 
+static func overview_entry(h,id,r,accent=null):
+	h.buttons[id]=r
+	var hot=r.has_point(h.mouse) or h.keyboard_id==id
+	var pressed=h.pressing(id)
+	var ink=accent if accent!=null else K.GOLD
+	if accent!=null or hot or pressed:
+		var fill=K.INSET.lerp(ink,.16 if hot else .04)
+		K.Metal.cut(h,r,6.,ink if hot else K.LINE)
+		K.Metal.cut(h,r.grow(-1.5),5.,K.NAVY if pressed else fill)
+		if accent!=null: K.edge(h,r,accent,20.,2.)
+	h.arrow(Vector2(r.end.x-26,r.get_center().y),ink if hot or accent!=null else K.SUB)
+
 func overview(h):
 	var race=h.trying
 	var book=h.m.profile.saga
 	var a=Path.read(book,race)
 	var rank=Path.honors(a)
-	line(h,"英雄之路",1034,177,225,32,K.GOLD)
+	line(h,"英雄荣誉",1034,177,225,30,K.GOLD)
 	line(h,"传承  %d / 3"%mini(3,Path.level(book,race)+1),1362,173,158,20,K.TEAL)
 	for i in 2:
 		var y=207+151*i
@@ -102,7 +114,7 @@ func overview(h):
 		var n=a.rivals.size() if not i else Path.Forge.breadth(a)
 		var goal=5 if not i else 8
 		n=mini(n,goal)
-		h.choice_frame("road:legend" if not i else "road:master",Rect2(1025,y,505,136),false)
+		overview_entry(h,"road:legend" if not i else "road:master",Rect2(1025,y,505,136),color)
 		seal(h,Vector2(1086,y+67),bit,37,lit)
 		if lit: K.check_seal(h,Vector2(1115,y+93),12)
 		var label="传奇" if not i else "宗师"
@@ -112,14 +124,13 @@ func overview(h):
 		var sub=(cups+"     击败" if not i else "掌握战术")+"  %d / %d"%[n,goal]
 		line(h,sub,1146,y+84,340,21)
 		progress(h,1146,y+105,330,n,goal,color)
-		h.arrow(Vector2(1503,y+64),color)
 	for j in PAGES.size():
 		var key=PAGES.keys()[j]
-		var y=530+j*105
-		h.choice_frame("road:"+key,Rect2(1025,y,505,85),false)
-		Icons.loot(h,[9,10,14][j],Vector2(1090,y+42),65)
-		line(h,PAGES[key],1146,y+51,310,25)
-		h.arrow(Vector2(1503,y+42),K.BRASS)
+		var y=523+j*105
+		if j: h.draw_line(Vector2(1040,y),Vector2(1515,y),Color(K.LINE,.65))
+		overview_entry(h,"road:"+key,Rect2(1025,y+5,505,95))
+		Icons.loot(h,[9,10,14][j],Vector2(1086,y+52),72)
+		line(h,PAGES[key],1146,y+61,310,25)
 
 func reset(h):
 	sign_page=-1
