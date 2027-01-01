@@ -22,7 +22,8 @@ func close():
 static func groups(r):
 	var cards={}
 	for c in R.active(r):
-		var key=[c.k,c.mod,c.get("rite",-1),c.get("echo",false)]
+		c=F.Enchant.with_preparation(c,r.get("prepared",-1))
+		var key=[c.k,c.mod,c.get("rite",-1),c.get("echo",false),c.get("prepared",false)]
 		if not cards.has(key):cards[key]={"card":c,"count":0}
 		cards[key].count+=1
 	return [F.inventory(r).values(),cards.values()]
@@ -70,6 +71,7 @@ static func card_tile(h,item,box):
 	h.source_art(c.k,face,1.)
 	K.edge(h,face,K.BRASS,8.,1.)
 	if c.mod:h.Enchant.rune(h,c.mod,face.position+Vector2(5,6),12)
+	if c.get("prepared",false):h.Enchant.preparation_seal(h,face.position+Vector2(43,6),12)
 	var name=F.title(c) if c.has("rite") or c.mod in [3,4] else F.DB.CARDS[c.k].n
 	K.label(h,name,box.position.x+65,box.position.y+34,128,20,K.CREAM)
 	if item.count>1:

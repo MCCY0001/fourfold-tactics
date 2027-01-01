@@ -181,15 +181,11 @@ static func button(h, id, r, text, role = Role.NORMAL, selected = false, enabled
 		ink = (GOLD if hot else SUB) if enabled else QUIET
 		if hot:
 			Metal.cut(h,r,9.,Color("35546b77"))
-	elif role == Role.EXIT:
-		plaque(h,r,hot,pressed,GOLD,false,true)
-		ink=Color("fff0d5")
-	elif role == Role.DANGER_ACTION:
-		Metal.cut(h,r,10.,DANGER.darkened(.3))
-		Metal.cut(h,r.grow(-1.5),9.,Color("753534") if hot else Color("45282c"))
-		ink = Color("ffe1d3")
 	elif not enabled:
 		plaque(h,r,false,false,TEAL,true)
+	elif role in [Role.EXIT,Role.DANGER_ACTION]:
+		plaque(h,r,hot,pressed,DANGER if role==Role.DANGER_ACTION else GOLD,false,true)
+		ink=Color("fff0d5")
 	else:
 		field(h,r,selected,hot,pressed)
 		if role == Role.TOGGLE:

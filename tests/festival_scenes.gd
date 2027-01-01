@@ -121,6 +121,8 @@ func run():
 	await press("cup:prepare")
 	await press("cup:yes")
 	await hold(44)
+	assert(h.buttons.has("cup:back"))
+	for id in ["heal","plan","enchant","spring","visitor","depart"]:assert(not h.buttons.has("cup:"+id))
 	assert(m.profile.saga.run.armor==5 and m.profile.saga.run.prepared==2)
 	await press("cup:back")
 	m.profile.reduced_motion=true

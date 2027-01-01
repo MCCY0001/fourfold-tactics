@@ -58,7 +58,56 @@ static func trail(h,a,b,ink):
 		var wing=dir.orthogonal()*7.
 		h.draw_colored_polygon(PackedVector2Array([p+dir*10,p-dir*6+wing,p-dir*6-wing]),ink)
 
-static func paper(h,area,challenge,age):
+# Ink wash motifs belong to the parchment, never to the interactive route.
+static func rose(h,p):
+	var ink=Color("66391355")
+	for radius in [29,42,47]:
+		h.draw_arc(p,radius,0.,TAU,56,ink,1.2,true)
+	for j in 32:
+		var axis=Vector2.from_angle(j*TAU/32.)
+		h.draw_line(p+axis*42.,p+axis*47.,ink,1.,true)
+		if j%4:continue
+		var tip=p+axis*(50 if j%8==0 else 38)
+		var wing=axis.orthogonal()*7.
+		var base=p+axis*6.
+		h.draw_colored_polygon(PackedVector2Array([p,tip,base+wing]),ink)
+		h.draw_polyline(PackedVector2Array([base+wing,tip,base-wing,p]),ink,1.,true)
+	h.draw_circle(p,5.,Color("efcf92"))
+
+static func ridge(h,p,side):
+	for j in 3:
+		var x=side*(j*23.-23.)
+		var peak=p+Vector2(x,-[23.,56.,12.][j])
+		var left=peak+Vector2(-side*25.,p.y-peak.y)
+		var right=peak+Vector2(side*28.,p.y-peak.y)
+		var rim=PackedVector2Array([left,left.lerp(peak,.52)+Vector2(side*6,0),peak,peak.lerp(right,.41)+Vector2(-side*4,0),right])
+		h.draw_colored_polygon(rim,Color("76472820"))
+		h.draw_polyline(rim,Color("62371949"),1.6,true)
+		h.draw_colored_polygon(PackedVector2Array([peak,rim[3],right,peak.lerp(right,.78)+Vector2(-side*17,2),peak+Vector2(2,12)]),Color("7042212c"))
+	for j in 5:
+		var foot=p+Vector2(side*(j*15-36),6.+sin(j*8.)*4.)
+		var height=20.+11.*cos(j*3.)
+		for k in 3:
+			var base=foot-Vector2(0,k*height*.26)
+			var w=Vector2((.31-.05*k)*height,0)
+			h.draw_colored_polygon(PackedVector2Array([base-w,base-Vector2(0,height*.54),base+w]),Color("51301854"))
+
+static func margins(h,area,origin):
+	for side in [-1,1]:
+		var x=area.position.x+AXIS+side*451.
+		for i in 4:
+			var y=origin+side*143.+i*305.
+			var p=Vector2(x,y-ceilf((y-area.end.y-80.)/1220.)*1220.)
+			if p.y<area.position.y-70.:continue
+			if i==0:rose(h,p)
+			else:ridge(h,p,side)
+		for j in 68:
+			var v=drift(side,4,j)
+			var p=Vector2(x+v*33.,area.position.y+fposmod(origin+drift(side,j,2)*449.,area.size.y))
+			h.draw_circle(p,1.+absf(v)*2.,Color("63351829"))
+			h.draw_circle(p+Vector2(6.*v,-5.),1.,Color("7c461530"))
+
+static func paper(h,area,challenge,age,origin):
 	var left=PackedVector2Array()
 	var right=PackedVector2Array()
 	for i in 49:
@@ -72,6 +121,7 @@ static func paper(h,area,challenge,age):
 		colors.append(Color("ca9f69f2").lerp(Color("f2d8a9ee"),.47+.38*sin(p.y*.007+p.x*.002)))
 	h.draw_colored_polygon(outline,Color("38241a"))
 	h.draw_polygon(outline,colors)
+	margins(h,area,origin)
 	for side in [-1,1]:
 		var edge=left if side<0 else right
 		h.draw_polyline(edge,Color("69422d"),4.,true)

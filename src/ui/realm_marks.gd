@@ -55,7 +55,7 @@ static func inspect(h, tile_info):
 	Kit.label(h,lines[1],x+193,y+47,218,19,Kit.SUB,true)
 	h.draw_line(Vector2(x+22,y+66),Vector2(x+410,y+66),Kit.LINE,1.)
 	h.rules.draw(h,lines[2],Rect2(x+22,y+84,391,117),20)
-	h.draw_arc(p,h.m.tile.x*.33,0,TAU,36,Kit.GOLD,2.,true)
+	h.target_seal(tile_info.tile,Kit.GOLD)
 
 
 

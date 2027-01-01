@@ -184,6 +184,12 @@ func check_catalogue():
 
 func check_cast_conditions():
 	var hints = preload("res://src/ui/turn_hints.gd")
+	g.reset(0,0,11,1,0,[],false,[3,0])
+	g.players[0].energy=10
+	g.heroes[0].hp=2
+	check(g.H.ALL[3].desc.begins_with("**血契 2**") and "血契 2" in hints.skill_issue(g),"hero payment uses numbered keyword")
+	for k in [59,60,64,121,122]:
+		check(("**血契 %d**"%g.blood_price(k)) in D.CARDS[k].desc,["printed payment",k])
 	for k in [41,64,65]:
 		g.reset(0,0,11,1,0,[],false,[D.CARDS[k].race,0])
 		g.players[0].energy = 10

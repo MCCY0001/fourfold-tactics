@@ -11,6 +11,21 @@ func run():
 	m.profile.mute_unfocused=false
 	m.set_volume()
 	h=m.hud
+	await press("book")
+	await press("tab_book_5")
+	var groups=h.library.treasure_groups
+	var seen={}
+	for group in groups.slice(1):
+		for id in group:
+			assert(not seen.has(id) and id in h.festival_view.stage.Gilt.IDS)
+			seen[id]=true
+	assert(seen.keys()==groups[0] and seen.size()==76)
+	await press("pgnext")
+	assert(h.library.treasure_index==18)
+	await press("treasure_group_6")
+	await press("treasure_pick_4")
+	assert(groups[h.library.treasure_filter][h.library.treasure_index]=="coal")
+	await press("back")
 	await press("modes")
 	await press("game4")
 	await press("cup:hero:5")

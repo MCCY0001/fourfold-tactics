@@ -101,7 +101,7 @@ func run():
 	await press("cup:fight:0")
 	for j in 1200:
 		await frame()
-		if m.intro.active:tap(m.intro.SKIP.get_center())
+		if m.intro.active:require(not h.buttons.has("skip_intro"),"no entrance shortcut")
 		elif m.story_view.panel=="duel":await press("story_next")
 		elif m.opening_hand.active:
 			if m.opening_hand.phase==1 and m.opening_hand.elapsed>.65:tap(m.opening_hand.ACCEPT.get_center())
@@ -186,6 +186,13 @@ func run():
 	require(copy.V.fire(copy,seal) and h.belt.flashes.is_empty(),"simulation cannot flash")
 	m.g.festival.triggers.clear()
 	require(m.g.V.fire(m.g,seal) and seal in h.belt.flashes,"treasure lights on trigger")
+	belt=h.belt
+	belt.flashes[seal]=[m.tick]
+	require(belt.radiance(seal,m.tick)==0. and belt.radiance(seal,m.tick+.25)>.99,"gradual trigger")
+	var tail=belt.radiance(seal,m.tick+.7)
+	belt.flash(seal)
+	require(tail>0. and tail<1. and belt.radiance(seal,m.tick+.7)==tail,"retrigger preserves glow")
+	require(belt.radiance(seal,m.tick+1.2)==0.,"clean fade")
 	require(not m.g.V.fire(m.g,seal),"one trigger per action")
 	await hold(32)
 	require("plume" in m.g.festival.used_treasures and not m.g.act("relic",0,m.g.heroes[0].z),"no repeated draw on reload")

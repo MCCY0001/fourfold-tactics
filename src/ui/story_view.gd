@@ -79,7 +79,7 @@ func objective(m):
 	if m.strategy == C.FLAGS:
 		title = "双旗闪击"
 		goal = "先夺 4 枚旗印，或击败对方英雄"
-		detail = "双方结束各自的行动时，英雄和士兵每占一面金旗就获得 1 枚旗印。建筑和幻魂不能占旗。"
+		detail = "同一名英雄或士兵连续两次在旗上结束己方回合，获得 1 枚旗印。离开旗位就要重来。夺旗后，旗子移到远处的空格。旗上不能建造。"
 	else:
 		var page = chapter(m)
 		title = page.title
@@ -110,11 +110,11 @@ func input(m, e):
 			step = 1
 		elif e.keycode == KEY_LEFT:
 			step = -1
-		elif e.keycode == KEY_ESCAPE:
+		elif e.keycode == KEY_ESCAPE and panel != "duel":
 			close(m)
 			return
 	elif (e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed) or (e is InputEventScreenTouch and e.index == 0 and e.pressed):
-		if panel != "goal" and SKIP.has_point(e.position):
+		if panel == "opening" and SKIP.has_point(e.position):
 			close(m)
 			return
 		step = -1 if cursor>0 and BACK.has_point(e.position) else 1
@@ -189,8 +189,8 @@ func draw(h):
 		portraits(h,elapsed)
 	var total = Book.PROLOGUE.size() if opening else lines.size()
 	var last = cursor == total-1
-	if not last:
-		h.ThemeKit.button(h,"story_skip",SKIP,"跳过序章" if opening else "跳过对话",h.ThemeKit.Role.NORMAL,false,true,22)
+	if opening and not last:
+		h.ThemeKit.button(h,"story_skip",SKIP,"跳过序章",h.ThemeKit.Role.NORMAL,false,true,22)
 	if cursor > 0:
 		h.ThemeKit.button(h,"story_prev",BACK,"上一页" if opening else "上一句",h.ThemeKit.Role.NORMAL,false,true,21)
 	for i in total:

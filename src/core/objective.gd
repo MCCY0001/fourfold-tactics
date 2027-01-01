@@ -9,6 +9,7 @@ signal scored(cell,seat)
 var rule = ""
 var targets = []
 var marks = []
+var guards = {} # cell -> [unit id, absolute turn of first hold]
 var points = [0,0]
 var result = ""
 var limit = 0
@@ -23,6 +24,7 @@ func copy():
 	n.rule = rule
 	n.targets = targets.duplicate()
 	n.marks = marks.duplicate()
+	n.guards = guards.duplicate(true)
 	n.points = points.duplicate()
 	n.result = result
 	n.limit = limit
@@ -232,6 +234,59 @@ func observe(g):
 					conclude(g,0,"末船归岸")
 
 
+# Search outwards from both armies. Don't strand a flag behind rocks or walls.
+func next_post(g):
+	var fighters = []
+	for u in g.units.values():
+		if not u.phantom and u.k not in g.DB.BUILDINGS:
+			fighters.append(u.z)
+	var frontier = fighters.duplicate()
+	var reachable = {}
+	while frontier:
+		for z in g.adj(frontier.pop_back()):
+			if g.free_cell(z) and z not in reachable:
+				reachable[z] = true
+				frontier.append(z)
+	var best = []
+	var cell = -1
+	for z in reachable:
+		if z in marks or z in g.traps or z in g.grass or z in g.realm.cells:
+			continue
+		var nearest = 81
+		for a in fighters:
+			nearest = mini(nearest,g.dist(a,z))
+		# Spread tied sites apart without consuming the deck's random stream.
+		var rank = [nearest, g.dist(z,marks[0]) if marks else 0, hash([g.turn,z])]
+		if rank > best:
+			best = rank
+			cell = z
+	return cell
+
+
+func finish_flags(g):
+	var s = g.side
+	for z in marks.duplicate():
+		if not holds(g,z,s):
+			continue
+		var id = g.units[z].id
+		if guards.get(z) != [id,g.turn-2]:
+			guards[z] = [id,g.turn]
+			continue
+		guards.erase(z)
+		marks.erase(z)
+		points[s] += 1
+		scored.emit(z,s)
+		if points[s] >= QUOTA:
+			conclude(g,s,"夺得四枚旗印")
+			return
+	# Retry after later turns if the entire board was occupied.
+	while marks.size() < POST.size():
+		var z = next_post(g)
+		if z < 0:
+			break
+		marks.append(z)
+
+
 # A round closes only when both players have finished, regardless of initiative.
 func finish(g):
 	if g.winner >= 0:
@@ -240,12 +295,7 @@ func finish(g):
 	var n = g.round_number()
 	match rule:
 		"flags":
-			for z in marks:
-				if holds(g,z,s):
-					points[s] += 1
-					scored.emit(z,s)
-			if points[s] >= QUOTA:
-				conclude(g,s,"夺得四枚旗印")
+			finish_flags(g)
 		"riddle":
 			conclude(g,1,"本次行动已结束")
 		"guard":
@@ -323,7 +373,7 @@ func score(g, cmd):
 		if victim.id in targets and rule != "breach":
 			return 72
 		if rule == "flags" and cmd[2] in marks:
-			return 55
+			return 95 if cmd[2] in guards else 55
 	if rule != "flags":
 		return expedition_score(g,cmd)
 	if kind not in ["walk","card","travel","step"]:
@@ -338,7 +388,7 @@ func score(g, cmd):
 		return 0
 	var a = cmd[1]
 	if a in marks:
-		return -135
+		return -220 if a in guards else -135
 	if z in marks:
 		return 120
 	var gain = 0

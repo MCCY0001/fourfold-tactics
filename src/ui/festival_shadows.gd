@@ -94,7 +94,7 @@ func chest(h,v,r):
 		Chest.arrival(h,pos,126,grade,age)
 		if q.id=="coins":s.loot(h,15,pos,153)
 		elif card:s.loot_scene.rise(h,i,pos,157*(.4+.6*w),0,w,hot)
-		else:s.emblem(h,item,pos,191*(.4+.6*w))
+		else:s.showcase(h,item,pos,191*(.4+.6*w),hot and t>=Chest.DARK_READY,1.-clampf(age/.75,0.,1.))
 		if t<Chest.DARK_READY:continue
 		var rect=Rect2(x-219,458,438,255)
 		var over=s.hit(h,"shadow:"+str(i),Rect2(x-220,201,440,517))

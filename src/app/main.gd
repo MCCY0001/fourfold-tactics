@@ -100,6 +100,8 @@ func aim_time():
 var ground_fx = ShaderMaterial.new()
 var mark_pixels = Image.create(9, 9, false, Image.FORMAT_RGBA8)
 var mark_tex = ImageTexture.create_from_image(mark_pixels)
+var target_pixels = Image.create(9, 9, false, Image.FORMAT_RGBA8)
+var target_tex = ImageTexture.create_from_image(target_pixels)
 var frost_pixels = Image.create(9, 9, false, Image.FORMAT_R8)
 var frost_tex = ImageTexture.create_from_image(frost_pixels)
 var frost_key = -1
@@ -268,6 +270,7 @@ var pan_started = false
 func decorate():
 	ground_fx.shader = preload("res://shaders/clearing.gdshader")
 	ground_fx.set_shader_parameter("mask", mark_tex)
+	ground_fx.set_shader_parameter("targets", target_tex)
 	ground_fx.set_shader_parameter("frost_mask", frost_tex)
 	relief = MeshInstance3D.new()
 	relief.material_override = ground_fx
@@ -1628,7 +1631,7 @@ func system_back():
 		if guide.course.cleared_at >= 0.: journey.select_again(self)
 		return
 	if story_view.panel != "":
-		story_view.close(self)
+		if story_view.panel != "duel":story_view.close(self)
 		return
 	if not touch.unit_drag.is_empty():
 		restore_drag(touch.unit_drag)
@@ -1962,7 +1965,7 @@ func hand_off_mobile_keyboard(previous: LineEdit):
 
 
 func _input(e):
-	if screen=="battle" and intro.covered(self) and not (intro.active and intro.should_skip(e)):
+	if screen=="battle" and (intro.active or intro.covered(self)):
 		get_viewport().set_input_as_handled()
 		return
 	if screen=="menu" and hud.festival_view.shadow.handle(hud.festival_view,hud,e):
@@ -1991,10 +1994,7 @@ func _input(e):
 			story_view.input(self,e)
 		get_viewport().set_input_as_handled()
 		return
-	if intro.active or (opening_hand.active and opening_hand.phase==opening_hand.LOTS):
-		if intro.active and intro.should_skip(e):
-			intro.finish(self)
-		# A skip never selects a card or advances the dialogue behind it.
+	if opening_hand.active and opening_hand.phase==opening_hand.LOTS:
 		get_viewport().set_input_as_handled()
 		return
 	if opening_hand.active:

@@ -3,6 +3,7 @@ render_mode unshaded, cull_disabled;
 #include "res://shaders/grove_light.gdshaderinc"
 #include "res://shaders/region_light.gdshaderinc"
 uniform sampler2D mask : filter_nearest;
+uniform sampler2D targets : filter_nearest, repeat_disable, hint_default_transparent;
 uniform float blue_turn=1.0;
 uniform float alert=0.;
 uniform vec2 impact=vec2(-1.);
@@ -315,6 +316,27 @@ void fragment(){
    col=mix(col,mix(flags.rgb,vec3(1.),.26),rim*.79+corners*.21);
    col+=vec3(.47,.38,.19)*corners;
    col+=flags.rgb*.09*(1.-smoothstep(.02,.15,bar));
+  }
+  // Enamel compass set into the tile. Alpha stores its radius in cell units.
+  vec4 seal=texture(targets,(tile+.5)/9.);
+  if(seal.a>.1){
+   vec2 p=local-.5;
+   float dist=length(p);
+   float band=abs(dist-seal.a);
+   float axis=min(abs(p.x),abs(p.y));
+   float aa=clamp(edge_width,.006,.024);
+   float inset=1.-smoothstep(.025,.025+aa,band);
+   float rim=1.-smoothstep(.009,.012+aa,band);
+   float cut=1.-smoothstep(.005,.005+aa,abs(dist-seal.a+.058));
+   float stud=axis*1.5+abs(max(abs(p.x),abs(p.y))-seal.a);
+   vec3 light=mix(seal.rgb,vec3(1.,.98,.84),.24+.33*pulse);
+   col=mix(col,seal.rgb,.18*(1.-smoothstep(.0,.11,band)));
+   col=mix(col,vec3(.20,.09,.04),.84*inset);
+   col=mix(col,light,.65*cut*smoothstep(.02,.09,axis));
+   col=mix(col,mix(seal.rgb,light,clamp(.46-p.y,0.,1.)),rim);
+   col=mix(col,vec3(.22,.10,.04),1.-smoothstep(.073,.073+aa,stud));
+   col=mix(col,seal.rgb,1.-smoothstep(.054,.054+aa,stud));
+   col=mix(col,vec3(1.,.99,.86),1.-smoothstep(.026,.026+aa,stud));
   }
  }
  if (elevation>-.042 && grid_alpha>=0. && abs(coords.x)<bounds.x+.07 && abs(coords.y)<bounds.y+.07) {

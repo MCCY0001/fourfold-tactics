@@ -198,10 +198,35 @@ static func goal_label(g):
 	return o.label(g) + (" · %d轮" % o.limit if o.limit > 0 else "")
 
 
+static func flag_score(h,o):
+	var box=Rect2(672,76,256,50)
+	h.buttons.objective=box
+	Kit.plaque(h,box,box.has_point(h.mouse),h.pressing("objective"),Kit.GOLD)
+	var center=box.get_center()
+	h.Metal.cut(h,Rect2(center-Vector2(22,21),Vector2(44,42)),12,Kit.GOLD)
+	h.Metal.cut(h,Rect2(center-Vector2(20,19),Vector2(40,38)),11,Color("362315"))
+	Kit.label(h,str(o.QUOTA),center.x-20,110,40,26,Kit.GOLD,true,true)
+	for s in 2:
+		var direction=1-2*s
+		var ink=Color("38baff") if s==0 else Color("ff5260")
+		var p=box.get_center()-Vector2(99*direction,0)
+		h.draw_line(p+Vector2.UP*13,p+Vector2.DOWN*14,Kit.GOLD,2.6,true)
+		h.jewel(p+Vector2.UP*14,3.6,Kit.GOLD)
+		var cloth=PackedVector2Array([p+Vector2(0,-10),p+Vector2(24*direction,-10),
+			p+Vector2(19*direction,-1),p+Vector2(24*direction,8),p+Vector2(0,8)])
+		h.draw_colored_polygon(cloth,ink.darkened(.24))
+		h.draw_polyline(cloth,Kit.GOLD,1.4,true)
+		h.jewel(p+Vector2(10*direction,-1),4.,Kit.CREAM)
+		Kit.label(h,str(o.points[s]),center.x-50*direction-22,110,44,26,ink.lightened(.32),true,true)
+
+
 static func target(h):
 	var m = h.m
 	var g = h.g
 	if g.objective == null or g.winner >= 0:
+		return 21
+	if g.objective.rule=="flags":
+		flag_score(h,g.objective)
 		return 21
 	var label = goal_label(g)
 	var r = Rect2(22,18,334,56)
@@ -225,14 +250,8 @@ static func ground(h):
 	var o = g.objective
 	for z in o.markers(g):
 		var p = m.board_c[z]
-		var radius = m.tile.x*.31
 		var shade = Color("ffda64")
-		var pulse = .9+.1*sin(4.*m.tick) if m.animals else 1.
-		var ring = PackedVector2Array()
-		for i in 33:
-			ring.append(p+Vector2.from_angle(TAU*i/32.)*Vector2(radius,m.tile.y*.30)*pulse)
-		h.draw_polyline(ring,Color("3a2309ad"),6.,true)
-		h.draw_polyline(ring,shade,2.8,true)
+		h.target_seal(z,shade,.31)
 		if z in g.units and not g.hidden_at(z,0): continue
 		if not m.can_inspect() or (z in m.rim.covenant.objectives and m.rim.covenant.objectives[z].visible): continue
 		if o.rule == "return" and z==41:

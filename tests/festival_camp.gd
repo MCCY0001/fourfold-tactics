@@ -90,10 +90,11 @@ func opening():
 			p=camp()
 			r=p.saga.run
 			r.cards=[]
-			for i in n:R.give(r,4,17 if i+1<n else 0)
+			for i in n:R.give(r,4,17 if i+1<n else 1)
 			check(R.change(p,"prepare",n-1) and R.start_fight(r,0),"priority plan")
 			var g=board(r,first)
 			var side=g.players[0]
+			check(side.tags[0].get("prepared",false) and side.tags[0].mod==1 and not r.cards.back().has("prepared"),"temporary seal coexists with a permanent one")
 			check(side.tags[0].id==r.prepared and side.tags.size()==mini(n,3+first),"occupies one normal slot")
 			check(g.confirm_opening([0] if n>4 else []),"mulligan")
 			var ids={}

@@ -105,31 +105,29 @@ func show(h,v,r):
 	fire(h,stage,t,night)
 	figure(h,r.race,Rect2(464,332,233,233),1.64,"hero",night)
 	var reselect=r.activity=="prepare" and r.prepared<0
-	var texts=["选一张牌，三选一烙印","查看宝物" if not r.curses else "净化一项代价","生命已满" if r.hp==r.cap else "生命  %d → %d"%[r.hp,r.hp+Camp.rest_amount(r)],"护甲 +5  ·  指定一张起手"]
+	if night:
+		if reselect:v.button(h,"plan","重选备战牌",653,801,294,true)
+		else:v.button(h,"back","前进",653,801,294,true)
+		return
+	var texts=["选一张牌，三选一烙印","查看宝物" if not r.curses else "净化一项代价","生命已满" if r.hp==r.cap else "生命  %d → %d"%[r.hp,r.hp+Camp.rest_amount(r)],"护甲 +5  ·  备战附魔"]
 	for j in ZONES.size():
 		var entry=ZONES[j]
 		var id=entry[0]
-		var free=id=="spring"
-		var live=free or not night or (id=="plan" and reselect)
-		var enabled=live and (id!="heal" or r.hp<r.cap)
-		var hot=stage.hit(h,id,entry[2]) if live else false
+		var enabled=id!="heal" or r.hp<r.cap
+		var hot=stage.hit(h,id,entry[2])
 		var pos=entry[3]
 		var tint=Icons.INKS[entry[4]]
-		if not night or free and hot:stage.glow(h,entry[2].get_center(),138,tint,.16+.26*int(hot))
+		stage.glow(h,entry[2].get_center(),138,tint,.16+.26*int(hot))
 		var box=Rect2(pos-Vector2(80,25),Vector2(160,50))
 		K.plaque(h,box,hot and enabled,h.pressing("cup:"+id),tint,not enabled)
 		Icons.glyph(h,entry[4],pos-Vector2(46,0),38)
-		stage.center(h,"重选" if id=="plan" and reselect else entry[1],pos+Vector2(18,0),108,21,tint if enabled else K.QUIET)
-		if hot and (not night or free or reselect):
-			stage.plate(h,texts[j] if not night else ("重选起手" if reselect and id=="plan" else "查看宝物"),pos-Vector2(0,63),290,true)
+		stage.center(h,entry[1],pos+Vector2(18,0),108,21,tint if enabled else K.QUIET)
+		if hot:stage.plate(h,texts[j],pos-Vector2(0,63),290,true)
 	if r.visitor>=0 and not r.visited_guest:
 		figure(h,Camp.GUESTS[r.visitor],Rect2(936,341,195,195),-.75,"guest",night)
 		stage.hit(h,"visitor",Rect2(944,329,190,247))
 		stage.plate(h,Camp.VENDORS[r.visitor],Vector2(1041,552),175,true)
-	var node=r.route[r.choice]
-	stage.plate(h,Run.G.THEMES[node.realm]+"    ·    "+h.H.ALL[node.rival].name,Vector2(801,772),340)
-	v.button(h,"back","离开营地",435,808,213,false,false,not reselect)
-	v.button(h,"depart","进入战斗",673,807,256,night and not reselect,false,not reselect)
+	v.button(h,"back","离开营地",672,807,256)
 	if r.stargaze:
 		stage.plate(h,"预见   "+"  →  ".join(r.stargaze.map(func(n):return Run.G.THEMES[n.realm]+" · "+h.H.ALL[n.rival].name)),Vector2(796,146),667)
 
@@ -144,8 +142,9 @@ func draft(h,v,r,c):
 	target.position.y+=25
 	K.edge(h,target.grow(5),K.TEAL,18,3.)
 	h.full_card(c.k,target,true,1.,true)
-	h.Enchant.face_tag(h,target,c)
-	stage.center(h,"指定起手  ·  占用一个名额",Vector2(1305,707),408,20,K.SUB)
+	h.Enchant.face_tag(h,target,Run.F.Enchant.with_preparation(c,c.id))
+	stage.center(h,"附魔-备战",Vector2(1305,688),408,21,K.TEAL)
+	stage.center(h,"下一战起手时抽到这张牌，可换掉。",Vector2(1305,719),421,19,K.CREAM)
 	v.button(h,"prepare","确认备战    +5 护甲" if r.activity=="" else "重新指定起手",1130,772,380,true)
 	if drag>=0 and motion.distance_to(origin)>9:
 		var face=Rect2(motion-Vector2(71,95),Vector2(142,190))

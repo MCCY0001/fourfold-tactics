@@ -48,7 +48,7 @@ func check_name(pos,label,tag,drag=false):
 	check(not stage.shown_name_box(h).has_area() and stage.pending_stop=="" and stage.tapped=="","release hides "+label)
 	check(m.profile.saga==before and h.festival_view.prompt=="" and h.festival_view.page=="" and m.screen=="menu","inspect only "+label)
 	if drag:
-		stage.map_scroll=0.
+		stage.locate()
 		await frame()
 
 func pan(origin,delta):
@@ -118,9 +118,12 @@ func run():
 	wheel.pressed=true
 	wheel.button_index=MOUSE_BUTTON_WHEEL_UP
 	root.push_input(wheel,true)
-	check(stage.map_scroll>0,"wheel toward final")
+	await frame(.03)
+	check(stage.map_scroll>0 and stage.map_scroll<stage.map_goal,"wheel eases toward final")
 	wheel.button_index=MOUSE_BUTTON_WHEEL_DOWN
 	root.push_input(wheel,true)
+	await frame(.55)
+	await frame(.03)
 	check(stage.map_scroll==0,"wheel back to start")
 	pan(right,Vector2(-180,225))
 	await frame()

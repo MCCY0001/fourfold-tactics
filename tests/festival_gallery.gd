@@ -9,8 +9,9 @@ func _initialize():
 func run():
 	var atlas=Art.ART.get_image()
 	var ids=Stage.F.RELICS.keys()+Stage.F.BLESSINGS.keys()+Stage.F.CURSES.keys()
-	if Stage.Gilt.IDS.size()!=Stage.F.BLESSINGS.size() or not Stage.F.BLESSINGS.has_all(Stage.Gilt.IDS):
-		printerr("Blessing artwork and catalog disagree")
+	var treasures=Stage.F.BLESSINGS.merged(Stage.F.RELICS)
+	if Stage.Gilt.IDS.size()!=treasures.size() or not treasures.has_all(Stage.Gilt.IDS):
+		printerr("Treasure artwork and catalog disagree")
 		quit(1)
 		return
 	var seen={}

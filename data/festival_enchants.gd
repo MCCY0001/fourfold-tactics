@@ -39,13 +39,19 @@ static func printed(tag,purged=0):
 static func cost(k,tag):
 	return DB.CARDS[k].c+int(tag.get("echo",false))-int(tag.get("mod",0)==5)
 
+# A camp imprint applies to one physical card for one fight only. Never replace
+# its permanent mod or persist the temporary mark on the deck.
+static func with_preparation(card,prepared):
+	if prepared>=0 and card.id==prepared:return card.merged({"prepared":true})
+	return card
+
 static func arrange(pile,prepared):
 	# Pile is drawn from the back. A selected card goes first even with 4+ priority cards.
 	var first=[]
 	var priority=[]
 	var other=[]
 	for card in pile:
-		if card.id==prepared:first.append(card)
+		if card.id==prepared:first.append(with_preparation(card,prepared))
 		elif card.mod==17:priority.append(card)
 		else:other.append(card)
 	return other+priority+first

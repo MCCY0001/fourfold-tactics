@@ -75,12 +75,14 @@ static func skill_issue(g):
 		return "本局无法使用英雄技能"
 	var hero = g.heroes[0]
 	var p = g.players[0]
-	if hero.ready > p.round:
+	var free=g.V.extra_skill(g)
+	if not free and hero.ready > p.round:
 		return "技能冷却中，%d 轮后可用" % (hero.ready - p.round)
-	if p.energy < g.H.COST:
+	if not free and p.energy < g.H.COST:
 		return "能量还差 %d 点" % (g.H.COST - p.energy)
-	if hero.race == 3 and hero.hp <= 2:
-		return "血契需要至少 3 点生命"
+	if hero.race == 3 and not free:
+		var life=g.V.price(g,2)
+		if hero.hp<=life:return "血契 %d 需要至少 %d 点生命"%[life,life+1]
 	if not g.skill_targets(0).is_empty():
 		return ""
 	match hero.race:

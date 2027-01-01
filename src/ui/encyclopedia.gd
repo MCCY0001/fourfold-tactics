@@ -3,10 +3,15 @@ extends RefCounted
 const D = preload("res://data/cards.gd")
 const Kit = preload("res://src/ui/command_theme.gd")
 const Metal = preload("res://src/ui/ornaments.gd")
-enum { CARDS, TERMS, UNITS, BASICS, WORLD }
+const F = preload("res://data/festival.gd")
+enum { CARDS, TERMS, UNITS, BASICS, WORLD, TREASURES }
 var reader = preload("res://src/ui/chronicle_reader.gd").new()
 var from_battle = false
-const TABS = ["卡牌图鉴", "关键词词典", "单位类别", "新手入门", "八方盟约"]
+const TABS = ["卡牌图鉴", "关键词词典", "单位类别", "新手入门", "八方盟约", "宝物图鉴"]
+const TREASURE_PAGE = 18
+var treasure_groups = []
+var treasure_filter = 0
+var treasure_index = 0
 const PAGE_SIZE = 6
 const EXAMPLES = {
 	"调位": "山道信使先选相邻己方士兵，再选该士兵能免费走到的空格。",
@@ -49,7 +54,7 @@ const EXAMPLES = {
 }
 # Topic, illustration, question, two rules and a worked example.
 const LESSONS = [
-	["如何获胜", 4, "先看这场的目标", "自由切磋里，把红方英雄的生命降到 0 就能赢。闪击也能靠旗印取胜。远征须保全双方英雄并完成本章目标。点左上角的目标查看详情。",
+	["如何获胜", 4, "先看这场的目标", "自由切磋击败红方英雄即胜。双旗闪击中，同一名英雄或士兵连续守旗两回合得 1 印，先得 4 印也能赢。远征须保全双方英雄并完成本章目标。",
 	"英雄和士兵都是角色。友军指己方角色。单位还包括建筑。四邻指上、下、左、右四格。",
 	"把盾兵放在狭窄的路口，挡住敌方地面单位，给英雄留出进攻路线。"],
 	["起手与换牌", 6, "开局能出什么牌？", "先手抽 3 张，后手抽 4 张。点选想换掉的牌，再确认。后手在换牌后还会获得一张幸运水晶。",
@@ -93,6 +98,12 @@ var from_index = {}
 
 
 func setup(h):
+	# Use the live reward pools, not retired save IDs or enemy-only effects.
+	var all = F.UNIVERSAL.duplicate()
+	all.append_array(F.CONTRACT)
+	for race in F.ROSTER:
+		all.append_array(F.EXCLUSIVE[race])
+	treasure_groups = [all, F.UNIVERSAL, F.CONTRACT] + F.EXCLUSIVE
 	h.add_child(search)
 	search.setup(h.bold, true)
 	search.changed.connect(filter_terms)
@@ -178,8 +189,8 @@ func back():
 		group = from_index.group
 		term = from_index.term
 		offset = from_index.offset
+		page = from_index.page
 		from_index.clear()
-		page = CARDS
 		return false
 	page = CARDS
 	return true
@@ -207,8 +218,21 @@ func open_volume(index,topic=""):
 
 
 func select(id):
+	if page == TREASURES:
+		if id.begins_with("treasure_group_"):
+			treasure_filter = int(id.trim_prefix("treasure_group_"))
+			treasure_index = 0
+			return true
+		if id.begins_with("treasure_pick_"):
+			treasure_index = int(id.trim_prefix("treasure_pick_"))
+			return true
+		if id in ["pgprev","pgnext"]:
+			var start = treasure_index / TREASURE_PAGE * TREASURE_PAGE
+			var target = start + (TREASURE_PAGE if id=="pgnext" else -TREASURE_PAGE)
+			if target in range(treasure_groups[treasure_filter].size()):treasure_index = target
+			return true
 	if id.begins_with("lookup_") and id.trim_prefix("lookup_").get_slice("#",0) in word_groups:
-		from_index = {"query":search.text,"group":group,"term":term,"offset":offset}
+		from_index = {"query":search.text,"group":group,"term":term,"offset":offset,"page":page}
 		search.reset()
 		term = id.trim_prefix("lookup_").get_slice("#",0)
 		group = word_groups[term]
@@ -271,14 +295,14 @@ func draw(h):
 	h.draw_rect(Rect2(16,16,1568,868),Color("08172994"))
 	Kit.label(h,"游戏百科",52,75,219,36,h.GOLD,false,true)
 	for i in TABS.size():
-		Kit.tabs(h,"tab_book_"+str(i),Rect2(286+211*i,31,198,60),TABS[i],page==i,23)
+		Kit.tabs(h,"tab_book_"+str(i),Rect2(258+182*i,31,170,60),TABS[i],page==i,23)
 	var label = "返回往事" if reader.return_card>=0 else "返回"
 	if detail >= 0:
 		label = "返回类别" if page == UNITS else "返回词条"
 	elif from_search:
 		label = "返回搜索"
 	elif not from_index.is_empty():
-		label = "返回卡牌"
+		label = "返回宝物" if from_index.page==TREASURES else "返回卡牌"
 	Kit.button(h,"back",Rect2(1363,31,187,60),"‹  "+label,Kit.Role.LINK,false,true,21)
 	match page:
 		CARDS:
@@ -292,6 +316,45 @@ func draw(h):
 			guide(h)
 		WORLD:
 			reader.draw(h)
+		TREASURES:
+			treasures(h)
+
+
+func treasures(h):
+	var stage = h.festival_view.stage
+	var items = treasure_groups[treasure_filter]
+	var selected = items[treasure_index]
+	var grade = stage.rank(selected)
+	var tint = Color(D.TINT[grade])
+	Kit.panel(h,Rect2(43,119,467,740))
+	Kit.panel(h,Rect2(535,119,1020,740))
+	stage.center(h,F.SIGNS[selected][0],Vector2(276,189),410,33,Kit.GOLD)
+	var kind = "契约" if selected in F.CONTRACT else stage.category(selected)
+	stage.center(h,stage.RARITY[grade]+"   ·   "+kind,Vector2(276,244),410,23,tint)
+	stage.showcase(h,selected,Vector2(276,428),253,true)
+	Metal.trim_line(h,599,90,374,Kit.BRASS)
+
+	var labels = ["全部","通用","契约"]
+	for i in labels.size():
+		Kit.tabs(h,"treasure_group_"+str(i),Rect2(559+i*112,148,103,57),labels[i],treasure_filter==i,21)
+	for race in F.ROSTER:
+		var key = "treasure_group_"+str(race+3)
+		var cell = Rect2(905+race*79,146,70,62)
+		h.choice_frame(key,cell,treasure_filter==race+3)
+		stage.Icons.portrait(h,race,cell.get_center(),25)
+	var start = treasure_index / TREASURE_PAGE * TREASURE_PAGE
+	for i in range(start,mini(items.size(),start+TREASURE_PAGE)):
+		var id = items[i]
+		var slot = i-start
+		var cell = Rect2(560+163*(slot%6),236+177*(slot/6),153,165)
+		h.choice_frame("treasure_pick_"+str(i),cell,i==treasure_index)
+		var p = cell.get_center()
+		stage.emblem(h,id,p-Vector2(0,17),105)
+		stage.center(h,F.SIGNS[id][0],p+Vector2(0,55),143,19,Color(D.TINT[stage.rank(id)]))
+	var title = labels[treasure_filter] if treasure_filter<3 else stage.H.ALL[treasure_filter-3].name
+	Kit.label(h,title+"   ·   "+str(items.size()),565,819,500,22,Kit.GOLD)
+	Kit.pager(h,Rect2(1279,782,249,56),start/TREASURE_PAGE,ceili(float(items.size())/TREASURE_PAGE),"pgprev","pgnext")
+	h.rules.draw(h,h.rules.effect_text(stage.description(selected)),Rect2(75,626,403,168),23,true,true)
 
 
 func index_button(h, id, rect, label, selected):

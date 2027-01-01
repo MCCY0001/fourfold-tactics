@@ -161,7 +161,7 @@ func draw(h):
 		if not arrows.is_empty():
 			var stage = mini(m.ai_stage,arrows.size()-1) if cmd[0] == "card" else 0
 			for i in stage:
-				h.draw_circle(m.board_c[arrows[i][1]],28.,h.GOLD,false,3.,true)
+				h.target_seal(arrows[i][1],h.GOLD)
 			arrows = [arrows[stage]]
 	elif m.g.side == 0 and m.wait <= 0. and h.pinned.is_empty() and not m.touch.is_holding():
 		arrows = preview(h)
@@ -184,7 +184,7 @@ func draw(h):
 			h.draw_circle(start,6.,Color(arrow[2]),true,-1.,true)
 			h.draw_circle(start,3.,Color.WHITE,true,-1.,true)
 		if start.distance_to(end) < 12.:
-			h.draw_circle(start,29.,Color(arrow[2],opacity),false,3.,true)
+			if arrow[0] is int:h.target_seal(arrow[0],Color(arrow[2]))
 			continue
 		if not cmd.is_empty() and not card and not m.profile.reduced_motion:
 			var progress = 1. - m.wait / m.aim_time()

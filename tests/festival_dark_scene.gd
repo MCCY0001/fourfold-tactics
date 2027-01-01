@@ -55,6 +55,7 @@ func run():
 	snapshot("rise")
 	await hold(28)
 	snapshot("offers")
+	require(h.festival_view.stage.gilt.active==3,"all three treasures float")
 	require(h.buttons["cup:refuse"].get_center().x==800,"decline in center")
 	m.handheld=false
 	m.dragging=true

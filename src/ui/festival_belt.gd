@@ -5,7 +5,7 @@ const K=preload("res://src/ui/command_theme.gd")
 const F=preload("res://data/festival.gd")
 const FLASK=["小治疗药剂","英雄恢复 4 生命，使用后消耗一瓶。",1,0,0]
 const CENTER=Vector2(800,86)
-const DURATION=.52
+const DURATION=1.12
 var overflow=Rect2()
 var expanded=false
 var expanded_ids=[]
@@ -40,7 +40,17 @@ func clear():
 
 func flash(id):
 	# Start on the first visible frame, even when the opening hand is still up.
-	flashes[id]=-1.
+	if not flashes.has(id):flashes[id]=[]
+	var times=flashes[id]
+	if times.is_empty() or times.back()>=0.:times.append(-1.)
+
+func radiance(id,now):
+	var level=0.
+	for start in flashes.get(id,[]):
+		if start<0.:continue
+		var age=now-start
+		level=maxf(level,smoothstep(0.,.22,age)*(1.-smoothstep(.29,DURATION,age)))
+	return level
 
 func reset():
 	pinned=""
@@ -203,19 +213,21 @@ func draw_icon(h,id,r,active):
 	var hot=hover_id==id or (drinking and id=="flask")
 	var size=minf(37.,r.size.x-5)
 	var cost=items[id].cost if not active else ""
-	var source=cost if cost in flashes and flashes[cost]<=m.tick else id
-	var lit=source in flashes and flashes[source]>=0. and flashes[source]<=m.tick
-	var t=1.-(m.tick-flashes[source])/DURATION if lit else 0.
+	var charge=maxf(radiance(id,m.tick),radiance(cost,m.tick) if cost else 0.)
 	var tint=K.DANGER if cost else K.GOLD if active else K.TEAL
-	var lift=sin(t*PI) if lit and not m.profile.reduced_motion else 0.
-	if lit or hot:
-		h.draw_texture_rect(h.shadow_map,Rect2(p-Vector2.ONE*39.,Vector2.ONE*78.),false,Color(tint,.9))
-		h.draw_circle(p,19,Color(tint,.3))
-		h.draw_arc(p,20.+lift*4,0,TAU,40,Color(K.CREAM,maxf(.35,t)),2.1,true)
-		if lift>.08:
-			for j in 6:h.jewel(p+Vector2.from_angle(j*TAU/6+t*.42)*(23+10*(1.-t)),3.7*lift,K.CREAM)
-	size*=1.+.19*lift+(.09 if hot and not m.profile.reduced_motion else 0.)
-	var light=Color(1.+lift*.85,1.+lift*.85,1.+lift*.7)
+	var lift=0. if m.profile.reduced_motion else charge
+	var intensity=maxf(.62 if hot else 0.,charge)
+	if intensity>0.:
+		var radius=31.+lift*13.
+		h.draw_texture_rect(h.shadow_map,Rect2(p-Vector2.ONE*radius,Vector2.ONE*radius*2.),false,Color(tint,.96*intensity))
+		h.draw_circle(p,19,Color(tint,.28*intensity))
+		h.draw_arc(p,20.+lift*4,0,TAU,40,Color(tint.lerp(K.CREAM,charge),.87*intensity),1.8,true)
+		if lift>0.:
+			for j in 4:
+				var ray=Vector2.from_angle(j*PI*.5+PI*.25+lift*.3)
+				h.jewel(p+ray*(19.+10.*lift),1.5+2.1*lift,Color(K.CREAM,lift))
+	size*=1.+.18*lift+(.09 if hot and not m.profile.reduced_motion else 0.)
+	var light=Color(1.+lift*.65,1.+lift*.65,1.+lift*.48)
 	if not active:
 		Icons.holding(h,items[id],p,size,light)
 		if cost and cost not in f.curses:h.draw_line(p+Vector2(-11,9),p+Vector2(11,-9),K.GOLD,3.,true)
@@ -238,10 +250,12 @@ func draw(h):
 	var f=g.festival
 	var delay=0.
 	for id in flashes.keys():
-		if flashes[id]<0:
-			flashes[id]=m.tick+delay
+		var times=flashes[id]
+		if times.back()<0.:
+			times[-1]=m.tick+delay
 			if not m.profile.reduced_motion:delay=minf(.35,delay+.085)
-		elif m.tick-flashes[id]>=DURATION:flashes.erase(id)
+		while times and m.tick-times.front()>=DURATION:times.pop_front()
+		if times.is_empty():flashes.erase(id)
 	layout(f)
 	if cells.is_empty():return
 	# One slim rail between the health globe and the first rank of units.

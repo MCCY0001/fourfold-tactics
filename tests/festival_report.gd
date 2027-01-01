@@ -12,10 +12,9 @@ func shot(label):
 		root.get_texture().get_image().save_png("res://build/report-"+label+".png")
 
 func reach_opening():
-	for i in 120:
+	for i in 600:
 		await frame()
-		if m.intro.active:tap(m.intro.SKIP.get_center())
-		elif m.story_view.panel=="duel":await press("story_next")
+		if m.story_view.panel=="duel":await press("story_next")
 		elif m.opening_hand.active and m.opening_hand.phase==1 and m.opening_hand.elapsed>.65:return
 	check(false,"opening hand missing")
 

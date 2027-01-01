@@ -9,6 +9,8 @@ const CLOTH=8
 var bases=[]
 var flags=[]
 var posts={}
+var slots=[]
+var locations=[]
 var flashes={}
 
 static func spoke(a,r,height):
@@ -21,6 +23,9 @@ static func plinth(color):
 	b.beam(Vector3.UP*.04,Vector3.UP*.043,.34,.333,IRON,16)
 	b.beam(Vector3.UP*.044,Vector3.UP*.05,.247,.235,GOLD,16)
 	b.beam(Vector3.UP*.05,Vector3.UP*.054,.218,.204,IRON,16)
+	b.beam(Vector3.UP*.054,Vector3.UP*.069,.092,.076,GOLD,12)
+	b.beam(Vector3.UP*.069,Vector3.UP*.085,.076,.056,IRON,12)
+	b.beam(Vector3.UP*.085,Vector3.UP*.102,.056,.046,LIGHT,12)
 	for i in 8:
 		var angle=i*TAU/8.
 		for j in 6:
@@ -71,16 +76,29 @@ func build(m,root):
 	for color in COLORS:
 		bases.append(plinth(color))
 		flags.append(pennant(color))
-	for z in m.g.objective.marks:
+	for i in m.g.objective.POST.size():
 		var base=m.rim.instance(bases[2])
-		base.position=Vector3((z%9-4)*m.spacing.x,.037,(z/9-4)*m.spacing.y)
 		root.add_child(base)
-		root.objectives[z]=base
 		var flag=m.rim.instance(flags[2])
 		base.add_child(flag)
-		posts[z]=flag
+		slots.append([base,flag])
+	relocate(m,root.objectives)
 	# Replay, AI and inspection copies never connect to the live board.
 	m.g.objective.scored.connect(score.bind(m))
+
+func relocate(m,objectives):
+	if locations==m.g.objective.marks:return
+	locations=m.g.objective.marks.duplicate()
+	objectives.clear()
+	posts.clear()
+	for i in slots.size():
+		var base=slots[i][0]
+		base.visible=i<locations.size()
+		if not base.visible:continue
+		var z=locations[i]
+		base.position=Vector3((z%9-4)*m.spacing.x,.037,(z/9-4)*m.spacing.y)
+		objectives[z]=base
+		posts[z]=slots[i][1]
 
 func score(z,seat,m):
 	if not m.g.hidden_at(z,0):
@@ -95,12 +113,19 @@ func update(m,z,occupied):
 	if post.mesh!=flags[side]:
 		post.mesh=flags[side]
 		post.get_parent().mesh=bases[side]
-	# Keep the shortened standard in the far corner, above a unit's shoulder.
-	var corner=m.spacing.x*.32
-	post.position=Vector3(corner,.05,-corner) if occupied else Vector3(-.1,.05,0.)
-	post.scale=Vector3(.45,.78,.7) if occupied else Vector3.ONE
+	# Tilt from the socket, so the pole never slides off the plinth.
+	post.position=Vector3(0.,.086,0.)
+	post.rotation=Vector3(-.45,0.,-.37) if occupied else Vector3.ZERO
+	post.scale=Vector3(.49,.93,.7) if occupied else Vector3.ONE
 
 func draw(h):
+	for z in h.g.objective.guards:
+		if h.g.hidden_at(z,0) or z not in h.g.units:continue
+		var p=h.m.board_c[z]+Vector2(0,absf(h.m.tile.y)*.36)
+		var ink=COLORS[h.g.units[z].s].lightened(.42)
+		h.Metal.cut(h,Rect2(p-Vector2(26,13),Vector2(52,26)),7,ink)
+		h.Metal.cut(h,Rect2(p-Vector2(24,11),Vector2(48,22)),6,Color("091928"))
+		h.mid("1 / 2",p.x-24,p.y+6,48,16,LIGHT,true)
 	for z in flashes.keys():
 		var age=h.m.tick-flashes[z][0]
 		if age>=.58:

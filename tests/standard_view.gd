@@ -50,6 +50,13 @@ func run():
 	await frame(3.,"neutral")
 	var markers=m.rim.covenant.standards
 	check(markers.posts.size()==2,"two standards")
+	check(h.buttons.objective.get_center().x==800,"scoreboard centered")
+	tap(h.buttons.objective.get_center())
+	await frame(.1,"rules")
+	check(m.story_view.panel=="goal","score opens flag rules")
+	m.system_back()
+	for post in markers.posts.values():
+		check(post.position.x==0. and post.position.z==0. and post.rotation==Vector3.ZERO,"pole centered in socket")
 	m.battle_settings=true
 	await frame(.1,"pause")
 	check(h.buttons.has("menu") and h.buttons.has("resume"),"pause controls")
@@ -63,13 +70,21 @@ func run():
 	g.spawn(4,0,49)
 	m.sync()
 	await frame(.35,"held")
+	check(markers.posts[31].position==markers.posts[49].position and markers.posts[31].position.normalized()==Vector3.UP,"occupied pole pivots around center")
 	check(markers.posts[31].mesh==markers.flags[0] and markers.flashes.is_empty(),"occupation alone does not score")
 	var ghost=g.preview_copy()
 	ghost.act("end")
 	check(markers.flashes.is_empty(),"simulation cannot light real flags")
 	m.wait=0.
 	m.command("end")
+	await frame(.07,"guarding")
+	check(g.objective.points==[0,0] and markers.flashes.is_empty(),"first hold shows progress only")
+	m.wait=0.
+	m.command("end")
+	m.wait=0.
+	m.command("end")
 	await frame(.07,"scored")
+	check(markers.posts.keys()==g.objective.marks and 31 not in markers.posts and 49 not in markers.posts,"standards relocated")
 	check(g.objective.points==[2,0] and markers.flashes.size()==2,"both scores visible")
 	await frame(.47,"fading")
 	await frame(.15,"settled")
@@ -78,6 +93,12 @@ func run():
 	m.command("end")
 	await frame(.03,"other")
 	check(markers.flashes.is_empty(),"no flash for non-owner")
+	for z in g.objective.marks:g.spawn(4,0,z)
+	m.sync()
+	m.wait=0.
+	m.command("end")
+	m.wait=0.
+	m.command("end")
 	m.wait=0.
 	m.command("end")
 	await frame(.12,"win")
@@ -99,6 +120,9 @@ func run():
 	check(markers.posts[31].mesh==markers.flags[1] and markers.posts[49].mesh==markers.flags[2],"red and neutral")
 	g.side=1
 	g.objective.finish(g)
+	g.turn+=2
+	g.objective.finish(g)
+	m.sync()
 	m.profile.reduced_motion=true
 	await frame(.14,"still")
 	check(g.objective.points==[0,1] and markers.flashes.keys()==[31],"static signal only on scoring flag")
@@ -106,6 +130,6 @@ func run():
 	m.sync()
 	await frame(.7,"left")
 	g.objective.finish(g)
-	check(markers.posts[31].mesh==markers.flags[2] and markers.flashes.is_empty(),"vacated flag resets")
+	check(31 not in markers.posts and markers.posts[49].mesh==markers.flags[2] and markers.flashes.is_empty(),"vacated flag resets")
 	print("STANDARD_VIEW_OK ",checks," ERRORS ",failures)
 	m.finish(int(failures>0))

@@ -117,6 +117,8 @@ func update(m):
 	for i in fires.size():
 		fires[i].visible = i < o.points[0]
 		fires[i].scale.y = 1.+.14*sin(m.tick*6.+i) if m.animals else 1.
+	if kind=="flags":
+		standards.relocate(m,objectives)
 	for z in objectives:
 		# No prop may reveal an occupant of an unscouted grass tile.
 		var occupied = m.g.units.has(z) and not m.g.hidden_at(z,0)

@@ -9,13 +9,24 @@ const F=preload("res://data/festival.gd")
 const Enchants=F.Enchant
 const STAMPS=["plume","glass","salve","vow","lion","clan","coal","torchpot","dust","sand","stone","rivet","anchor"]
 
-# Rituals have their own rules. Other imprints keep the printed text intact.
+# Temporary preparation can coexist with a ritual or a permanent imprint.
 static func describe(base,tag):
-	if tag.has("rite"):return F.extra(tag)
+	var text=base
 	var mod_id=tag.get("mod",0)
-	if not mod_id and not tag.get("echo",false):return base
-	var prefix="**附魔-"+F.BRANCH[mod_id]+"：**" if mod_id else ""
-	return base+("\n" if base else "")+prefix+F.extra(tag)
+	if tag.has("rite"):text=F.extra(tag)
+	elif mod_id or tag.get("echo",false):
+		var prefix="**附魔-"+F.BRANCH[mod_id]+"：**" if mod_id else ""
+		text+=("\n" if text else "")+prefix+F.extra(tag)
+	if tag.get("prepared",false):
+		text+=("\n" if text else "")+"**附魔-备战：**进入本战起手，可换掉。"
+	return text
+
+static func preparation_seal(h,p,r):
+	h.draw_circle(p,r+2,M.INSET)
+	h.draw_circle(p,r+1,M.BRASS)
+	h.draw_circle(p,r-1,Color("143c5e"))
+	h.draw_arc(p,r*.85,0,TAU,28,Color("76ddff"),1.4,true)
+	Icons.glyph(h,Icons.IDS.armor,p,r*1.54)
 
 static func rune(h,mod_id,p,r):
 	if mod_id not in range(1,INKS.size()) or r<3.:return
@@ -53,6 +64,9 @@ static func stamp(h,face,mod_id,scale=1.):
 
 static func face_tag(h,face,tag,actual=-1):
 	stamp(h,face,tag.get("mod",0))
+	if tag.get("prepared",false):
+		var x=.89 if tag.get("mod",0) else .11
+		preparation_seal(h,face.position+face.size*Vector2(x,.365),clampf(face.size.x*.121,14.,28.))
 	if tag.has("rite"):
 		var name=Icons.Sigil.Hex.CARDS[tag.rite][1]
 		var area=Rect2(face.position+face.size*Vector2(.02,.675),face.size*Vector2(.96,.147))

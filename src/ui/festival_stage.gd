@@ -88,9 +88,14 @@ static func backdrop(h,realm):
 	h.draw_rect(K.SHEET,Color("081b3090"))
 
 static func emblem(h,item,pos,size):
-	if item in F.RELICS:Icons.treasure(h,item,pos,size)
-	elif item in Gilt.IDS:Gilt.still(h,item,pos,size)
+	if item in Gilt.IDS:Gilt.still(h,item,pos,size)
 	else:loot(h,icon(item),pos,size)
+
+# Keep the hit box fixed. Sprite children must not cover confirmation dialogs.
+func showcase(h,item,pos,size,focus=false,arrival=0.):
+	if item in Gilt.IDS and h.festival_view.prompt=="":
+		gilt.draw(h,item,pos,size,focus,arrival)
+	else:emblem(h,item,pos,size)
 
 static func name_of(item,r):
 	if item in R.Camp.GOODS:return R.Camp.SERVICES[R.Camp.GOODS.find(item)]
@@ -276,6 +281,8 @@ const STEP=310.
 const Chart=preload("res://src/ui/festival_chart.gd")
 var map_key=[]
 var map_scroll=0.
+var map_goal=0.
+var map_time=0.
 var map_min=0.
 var map_max=0.
 var showing_map=false
@@ -359,6 +366,20 @@ func tap_node(h,id):
 		if id.begins_with("cup:node:"):return
 	h.activate(id)
 
+func locate():
+	map_goal=0.
+	map_scroll=0.
+
+func glide(h):
+	var now=h.rules.elapsed
+	var dt=maxf(0.,now-map_time)
+	map_time=now
+	map_goal=clampf(map_goal,map_min,map_max)
+	if h.m.profile.reduced_motion or absf(map_goal-map_scroll)<.25:
+		map_scroll=map_goal
+	else:
+		map_scroll=lerpf(map_scroll,map_goal,1.-exp(-dt*13.))
+
 func map_input(h,e):
 	if not showing_map or not h.buttons.has("cup:progress"):return false
 	if pending_stop!="":return true
@@ -369,9 +390,18 @@ func map_input(h,e):
 		if delta.length()>12:
 			drag.moved=true
 			tapped=""
-		if drag.moved:map_scroll=clampf(drag.scroll+delta.y,map_min,map_max)
+		if drag.moved:
+			var dt=h.rules.elapsed-drag.time
+			map_scroll=clampf(drag.scroll+delta.y,map_min,map_max)
+			map_goal=map_scroll
+			if dt>0. and e is InputEventMouseMotion:
+				drag.speed=lerpf(drag.speed,(map_scroll-drag.last)/dt,1.-exp(-dt*24.))
+				drag.last=map_scroll
+				drag.time=h.rules.elapsed
 		if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT and not e.pressed:
 			h.setup_drag={}
+			if drag.moved and not e.canceled and not h.m.profile.reduced_motion and h.rules.elapsed-drag.time<.08:
+				map_goal=clampf(map_scroll+clampf(drag.speed/13.,-172.,172.),map_min,map_max)
 			if Time.get_ticks_msec()>=drag.hold_at:
 				tapped=""
 			elif not e.canceled and not drag.moved and drag.id!="" and h.button_at(e.position)==drag.id:
@@ -383,28 +413,30 @@ func map_input(h,e):
 	if e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 		tapped=""
 		var amount=STEP*.5*maxf(.1,e.factor)
-		map_scroll=clampf(map_scroll+(amount if e.button_index==MOUSE_BUTTON_WHEEL_UP else -amount),map_min,map_max)
+		map_goal=clampf(map_goal+(amount if e.button_index==MOUSE_BUTTON_WHEEL_UP else -amount),map_min,map_max)
 		return true
 	if e.button_index==MOUSE_BUTTON_LEFT:
 		var id=h.button_at(e.position)
 		var touch=h.m.touch
 		var can_hold=touch.active>=0 and box.has_area() and id!="cup:locate"
-		h.setup_drag={"lane":"map","start":e.position,"scroll":map_scroll,"id":id,"moved":false,
+		map_goal=map_scroll
+		h.setup_drag={"lane":"map","time":h.rules.elapsed,"last":map_scroll,"speed":0.,"start":e.position,"scroll":map_scroll,"id":id,"moved":false,
 			"box":box,"hold_at":touch.started_ms+touch.HOLD_MS if can_hold else INF}
 		return true
 	return false
 
 # All rows keep their original columns, including the paths we passed by.
-func road_rows(r):
+func road_rows(h,r):
 	var map=r.atlas
 	var key=[r.seed,r.length,map.path.size(),r.phase]
 	if key!=map_key:
 		map_key=key
-		map_scroll=0.
+		locate()
 	var focus=map.path.size()-int(r.phase in ["battle","reward"])
 	var base=map_area.end.y-222.+(focus-1)*STEP*.5
 	map_min=map_area.end.y-222.-base
 	map_max=STEP*(r.length-1)+map_area.position.y+128.-base
+	glide(h)
 	map_scroll=clampf(map_scroll,map_min,map_max)
 	base+=roundf(map_scroll)
 	var rows=[[Vector2(Chart.AXIS,base+STEP*.5)]]
@@ -499,9 +531,9 @@ func map(h,v,r):
 	map_area.position.x=247 if peeking else 0
 	map_area.size.y=608 if contract and not peeking else 732
 	backdrop(h,r.host if peeking else (r.visited.back() if waiting else node.realm))
-	var rows=road_rows(r)
+	var rows=road_rows(h,r)
 	var challenged=r.get("challenge",false) and not r.trial and not pending and not waiting
-	Chart.paper(h,map_area,challenged,h.m.tick-challenge_at)
+	Chart.paper(h,map_area,challenged,h.m.tick-challenge_at,rows[0][0].y)
 	roads(h,r,rows)
 	var path=r.atlas.path
 	var options=[] if pending or live or r.phase=="gift" else S.Map.next(r.atlas)
@@ -644,8 +676,8 @@ func rewards(h,v,r):
 		Chest.arrival(h,p,size*.69,q,age)
 		if item is int or item=="edition":
 			loot_scene.rise(h,index,p,size,offset,u,focus if cards else not opening and p.distance_to(h.mouse)<gap*.46)
-		elif item in Gilt.IDS and v.prompt=="":
-			gilt.draw(h,item,p,size*(1.12 if gift else 1.05),not opening and p.distance_to(h.mouse)<120,1.-clampf(age/.75,0.,1.))
+		elif item in Gilt.IDS:
+			showcase(h,item,p,size*(1.12 if gift else 1.05),focus if cards else not opening and dest.distance_to(h.mouse)<120,1.-clampf(age/.75,0.,1.))
 		else:emblem(h,item,p,size*.91)
 	if not gift:loot_scene.render(h)
 	if cue>=0:chime(h,seq[cue][3],cue)
@@ -720,6 +752,7 @@ func shop(h,v,r):
 			var art_pos=pos-Vector2(0,14 if hot else 6)
 			var size=195 if hot else 182
 			if item=="forge":Icons.glyph(h,Icons.IDS.forge,art_pos,size)
+			elif selected<0 and item in Gilt.IDS:showcase(h,item,art_pos,182,hot)
 			else:emblem(h,"salve" if item=="flask" else item,art_pos,size)
 		var name=F.edition(item) if item is int and not cart and i in [2,5] else name_of(item,r)
 		Icons.price_tag(h,pos+Vector2(0,128),name,R.price(r,start+i),hot,r.coins>=R.price(r,start+i),h.pressing("cup:stock:"+str(i)))
@@ -732,7 +765,7 @@ func shop(h,v,r):
 		K.panel(h,Rect2(18,621,422,161),Color("bb739d"))
 		if o.id in ["rare","heir"]:
 			h.full_card(o.arg,Rect2(49,635,81,108),false,1.,true)
-		else:emblem(h,o.id,pos-Vector2(150,0),111)
+		else:showcase(h,o.id,pos-Vector2(150,0),111)
 		center(h,o.label,Vector2(279,648),277,21,K.SUCCESS)
 		h.rules.effect(h,F.CURSES[o.cost].get_slice(" · ",1),Rect2(143,666,270,53),17,K.DANGER)
 		Icons.price_tag(h,Vector2(228,746),"禁忌交易",o.price,false,r.coins>=o.price,false)
@@ -757,7 +790,7 @@ func shop(h,v,r):
 			h.full_card(r.forge,Rect2(446,240,303,404),true,1.,true)
 			desc="换成"+D.CARDS[r.forge].n+"。原附魔消失。"
 		else:
-			emblem(h,item,Vector2(582,407),270)
+			showcase(h,item,Vector2(582,407),270)
 	v.line(h,title,789,267,434,32,K.GOLD)
 	if item is int:h.rules.draw(h,desc,Rect2(789,300,423,190),20)
 	elif item in F.SIGNS:h.rules.draw(h,h.rules.effect_text(desc),Rect2(789,304,423,122),20,true)

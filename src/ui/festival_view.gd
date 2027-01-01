@@ -192,11 +192,12 @@ func overlay(h):
 	if prompt!="":
 		h.buttons.clear()
 		h.draw_rect(Rect2(0,0,1600,900),Color("020915ce"))
-		if action.begins_with("dotrain:"):
+		if action.begins_with("dotrain:") or action=="doprepare":
 			var face=Rect2(495,208,336,448)
 			var c=h.m.profile.saga.run.cards[at]
 			h.full_card(c.k,face,true,1.,true)
-			h.Enchant.face_tag(h,face,{"k":c.k,"mod":int(action.get_slice(":",1))})
+			var preview=F.Enchant.with_preparation(c,c.id) if action=="doprepare" else {"k":c.k,"mod":int(action.get_slice(":",1))}
+			h.Enchant.face_tag(h,face,preview)
 			K.panel(h,Rect2(860,258,474,347))
 			line(h,prompt,903,326,397,26,K.GOLD)
 			details(h,confirm_text,903,395,385)
@@ -415,8 +416,7 @@ func catalogue(h,b,who):
 	button(h,"archive","返回历届战绩",795,660,231)
 	var current=items[at]
 	var pos=Vector2(1280,392)
-	if current in stage.Gilt.IDS:stage.gilt.draw(h,current,pos,208,true,0.)
-	else:stage.emblem(h,current,pos,238)
+	stage.showcase(h,current,pos,208,true)
 	stage.center(h,F.effects([current]),Vector2(1280,534),415,28,K.GOLD)
 	var effect=stage.description(current)
 	h.rules.draw(h,h.rules.effect_text(effect),Rect2(1076,552,411,112),20,true,true)
@@ -522,7 +522,7 @@ func workshop(h,r):
 		if i==at or hot or (i==swap_at and page!="exchange"):stage.glow(h,face.get_center(),145,K.TEAL)
 		h.full_card(a.k,face,hot or i==at,1.,true)
 		if i==at or i==swap_at:K.edge(h,face.grow(5),K.TEAL if i!=swap_at else K.GOLD,11,3)
-		h.Enchant.face_tag(h,face,a)
+		h.Enchant.face_tag(h,face,F.Enchant.with_preparation(a,r.prepared))
 	K.panel(h,Rect2(1077,193,475,632 if page=="enchant" else 551))
 	if r.cards.size()>10:
 		button(h,"less","‹",42,784,74,false,false,offset>0)
@@ -530,6 +530,7 @@ func workshop(h,r):
 		button(h,"more","›",211,784,74,false,false,offset+1<(r.cards.size()+9)/10)
 	if page=="plan":stage.hearth.draft(h,self,r,c);return
 	if page=="enchant":choices(h,r,c);return
+	c=F.Enchant.with_preparation(c,r.prepared)
 	h.full_card(c.k,Rect2(1196,213,235,313),true,1.,true)
 	h.Enchant.face_tag(h,Rect2(1196,213,235,313),c)
 	line(h,"%s   ·   %s"%[F.title(c) if c.mod in [3,4] or c.has("rite") else DB.CARDS[c.k].n,DB.PURPOSE[c.k]],1106,562,425,22,K.TEAL)
@@ -569,7 +570,7 @@ func deeper(h,r):
 		h.full_card(k,face,true,1.,true)
 		if pact_kind!=6:h.Enchant.stamp(h,face,3 if pact_kind==1 else offer[0][1])
 	elif pact_kind==2:stage.loot(h,15,p,170)
-	else:stage.emblem(h,offer[0],p,202)
+	else:stage.showcase(h,offer[0],p,202)
 	if rows.size()>1:
 		button(h,"pact_step:-1","‹",535,576,76)
 		button(h,"pact_step:1","›",747,576,76)
@@ -607,7 +608,7 @@ func bargain(h,r):
 			var face=Rect2(mid-69,275,138,184)
 			h.full_card(F.guest(r) if i==2 else F.REGION_CARD[region],face,false,1.,true)
 			h.Enchant.stamp(h,face,3 if i==2 else 2)
-		else:stage.emblem(h,"oath" if i==0 else r.trophy,pos,176)
+		else:stage.showcase(h,"oath" if i==0 else r.trophy,pos,176)
 		h.rules.effect(h,offer.reward,Rect2(x+16,467,258,77),20,K.SUCCESS,tip)
 		h.draw_line(Vector2(x+26,555),Vector2(x+264,555),Color(K.BRASS,.5),1.,true)
 		h.jewel(Vector2(mid,555),4,K.BRASS)
@@ -658,7 +659,8 @@ func effects(h,r):
 	if id in F.SIGNS:stage.center(h,stage.RARITY[grade],Vector2(282,239),390,23,tint)
 	if cost:
 		stage.glow(h,p,179,K.DANGER,.69)
-		Icons.holding(h,current,p,215)
+		if id in stage.Gilt.IDS:stage.showcase(h,id,p,215,true)
+		else:Icons.holding(h,current,p,215)
 		var tip={} if prompt=="" else null
 		if current.gain:
 			h.rules.effect(h,current.gain,Rect2(82,514,400,96),22,K.SUCCESS,tip)
@@ -669,10 +671,7 @@ func effects(h,r):
 			button(h,"clean:"+str(r.curses.find(cost)),"净化",132,735,304,true)
 		h.rules.effect_note(h,tip)
 		return
-	if id in stage.Gilt.IDS and prompt=="":stage.gilt.draw(h,id,p,269,true,0.)
-	else:
-		stage.glow(h,p,208,tint,.76)
-		stage.emblem(h,id,p,255)
+	stage.showcase(h,id,p,269,true)
 	var text=current.gain
 	# Keep clauses together and balance short last lines under the artwork.
 	text=h.rules.effect_text(text)
@@ -754,10 +753,10 @@ func activate(h,cmd):
 		"settings":h.go("settings");return
 		"progress":
 			if stage.peeking:stage.peeking=false
-			elif stage.showing_map:stage.map_scroll=0.
+			elif stage.showing_map:stage.locate()
 			else:stage.peeking=true
 			return
-		"locate":stage.map_scroll=0.;return
+		"locate":stage.locate();return
 		"legacy": legacy.open(h,i);return
 		"champion":
 			var record=b_record(p)
@@ -855,12 +854,6 @@ func activate(h,cmd):
 				at=maxi(0,r.cards.find_custom(func(c):return c.mod==0))
 				offset=at/10
 			return
-		"depart":
-			if not r.activity:
-				ask("直接出发？","本次营地活动将放弃。","fight:"+str(r.choice))
-				return
-			op="fight"
-			i=r.choice
 		"pass":
 			ask("放弃赠礼？","离开后无法再领取这一份赠礼。","pass_grant")
 			return
@@ -902,8 +895,8 @@ func activate(h,cmd):
 			match op:
 				"heal":detail="生命 %d → %d"%[r.hp,r.hp+R.Camp.rest_amount(r)]
 				"prepare":
-					detail=F.title(r.cards[at])+"  ·  占用一个正常起手名额，换牌时可换掉。"
-					title="备战   ·   护甲 +5" if not r.activity else "重选起手"
+					detail="这张牌会出现在下一战的起手里，可换掉。原附魔保留。"
+					title="附魔-备战   ·   护甲 +5" if not r.activity else "重选备战牌"
 				"train":
 					title=F.BRANCH[i]+"    /    "+DB.CARDS[r.cards[at].k].n
 					detail=F.EXTRAS[i]

@@ -1,12 +1,11 @@
 extends RefCounted
 ## Transparent artwork. Three independent materials keep the moving reflections
 ## staggered. These sprites never own input or a reward.
-const Sigil=preload("res://src/ui/festival_sigil.gd")
+const F=preload("res://data/festival.gd")
 const Art=preload("res://src/ui/festival_art.gd")
 const FX=preload("res://src/ui/festival_gilt.gdshader")
-const BaseIDs=["wall","heat","hunt","blood","drum","mirror","frost","soul","torch","watch","trail","oath"]
-const Prayers=preload("res://src/core/festival_prayers.gd")
-static var IDS=BaseIDs+Prayers.EXTRA.keys().filter(func(id):return id not in Prayers.CAMP)+Prayers.CAMP+Sigil.Hex.SIGNS.keys()
+# Include historical items for old saves. The encyclopedia uses only current pools.
+static var IDS=F.BLESSINGS.keys()+F.RELICS.keys()
 
 const COLORS=["78b7fe","ff992f","3feb98","ff3352","ff7534","c093ff","55c8ff","bc6aff","ffb744","48d8e4","66f5cb","e84e66"]
 var sprites=[]
@@ -25,7 +24,8 @@ static func still(h,item,p,w,tint=Color.WHITE):
 func draw(h,item,p,w,focus,arrival):
 	var id=IDS.find(item)
 	var reduced=h.m.profile.reduced_motion
-	var time=h.m.tick if not reduced else 0.
+	# The gameplay clock stops when reading the encyclopedia in battle.
+	var time=h.rules.elapsed if not reduced else 0.
 	var clock=time+id*.59
 	var tint=color(id)
 	var size=w*(1.08 if focus else 1.)

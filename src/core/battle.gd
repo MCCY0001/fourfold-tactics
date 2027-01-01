@@ -587,6 +587,10 @@ func routes(u):
 	return out
 
 
+func flag_at(z):
+	return objective != null and objective.rule == "flags" and z in objective.marks
+
+
 func targets(k, s):
 	if k == DB.CRYSTAL:
 		return [heroes[s].z] if players[s].energy < 10 else []
@@ -615,6 +619,8 @@ func targets(k, s):
 				out.append(v.z)
 		return out
 	for z in 81:
+		if k in DB.BUILDINGS and flag_at(z):
+			continue
 		if landing_cell(z,s) and not traps.has(z) and dist(z, hero) <= 2:
 			out.append(z)
 	if k in DB.ARMY:
@@ -925,6 +931,8 @@ func hit(z, dmg, pure = false, source = "", source_card = -1):
 		events.back().source_card = source_card
 	V.harm(self,v,mini(before,dmg),source)
 	if v.hp <= 0:
+		if objective != null:
+			objective.guards.erase(z)
 		units.erase(z)
 		V.loss(self,v,source)
 		if v.k == 12:
@@ -962,6 +970,8 @@ func skill_targets(s):
 		return []
 	if race == 5 or race == 1:
 		for z in 81:
+			if race == 1 and flag_at(z):
+				continue
 			if landing_cell(z,s) and z not in traps and dist(hero.z, z) <= (3 if race == 5 else 2):
 				result.append(z)
 		return result
@@ -1598,6 +1608,8 @@ func move_to(u, z, route, forced = false, returning = false):
 		u.shadow = a
 		u.shade_end = turn + 2
 		u.returning = RETURN_NEXT if mirror else 0
+	if objective != null:
+		objective.guards.erase(a)
 	units.erase(a)
 	units[z] = u
 	u.z = z

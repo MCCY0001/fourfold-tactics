@@ -714,6 +714,8 @@ func choices():
 		m.attack_target(40)
 		check(m.choice_target==40 and actor.ap==2 and target.hp==7,["wait before attacking",kind])
 		check(m.hud.choice_actions().size()==3,["three actions",kind])
+		var decline={50:"不使用超载",82:"不使用击退",111:"不消耗护甲",151:"不拆陷阱"}
+		check(m.hud.choice_actions()[0][1]==decline[kind],["explicit alternative",kind])
 		key(KEY_ESCAPE)
 		check(m.focused==39 and actor.ap==2 and m.choice_target<0,["abort attack",kind])
 		m.attack_target(40)
@@ -733,6 +735,7 @@ func choices():
 	key(KEY_1)
 	click(m.board_c[38])
 	check(m.choice_target == 38 and commands.is_empty(), "unpaid blood contract")
+	check(m.hud.choice_actions()[0][1]=="不使用血契","distinguish unpaid cast from cancel")
 	key(KEY_ESCAPE)
 	check(
 		m.chosen == 0 and m.choice_target < 0 and 38 in m.aim and hero.hp == hp and p.energy == 5,

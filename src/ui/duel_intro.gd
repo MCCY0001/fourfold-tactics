@@ -11,7 +11,6 @@ const LINES = [
 	"你也听见了吧？"
 ]
 const Arrival = preload("res://src/ui/arrival.gd")
-const SKIP = Rect2(1374,32,174,60)
 const ARRIVAL = 4.42
 const DURATION = 5.27
 const SWEEP = 2.75
@@ -108,18 +107,6 @@ func path(start, end, side, t):
 	return start.lerp(end, t) + bend * sin(PI * t)
 
 
-func should_skip(event):
-	if event is InputEventKey:
-		return event.pressed and not event.echo and event.keycode == KEY_S
-	if event is InputEventMouseButton:
-		return event.button_index == MOUSE_BUTTON_LEFT and event.pressed and SKIP.has_point(event.position)
-	return event is InputEventScreenTouch and event.index == 0 and event.pressed and SKIP.has_point(event.position)
-
-
-func draw(h):
-	presentation(h)
-	h.ThemeKit.button(h,"skip_intro",SKIP,"跳过入场",h.ThemeKit.Role.NORMAL,false,true,21)
-
 # Hold just the last rendered frame while the live board warms up underneath.
 # Tutorial and resumed games skip the hero entrance but share this curtain.
 func launch(m):
@@ -161,7 +148,7 @@ func transition(h):
 	if t<BLACK_AT and (not map_point.is_finite() or not h.festival_view.stage.map_area.has_point(contact)):
 		sparks(h,t)
 
-func presentation(h):
+func draw(h):
 	var m = h.m
 	if m.animals:
 		h.weather(m.tick,m.scenery)

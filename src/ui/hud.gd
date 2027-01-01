@@ -493,9 +493,26 @@ func focus_key(e):
 	return true
 
 
+var ground_targets={}
+var last_targets={}
+
+# Only visible previews contribute. The ground shader handles perspective,
+# clipping and occlusion by units, including when the camera moves.
+func target_seal(z,tint,radius=.35):
+	if z<0 or z>=81:return
+	if not ground_targets.has(z) or radius>=ground_targets[z].a:
+		ground_targets[z]=Color(tint,radius)
+
+
 func _draw():
+	ground_targets.clear()
 	paint_interface()
 	if paint_slot == "":
+		if ground_targets!=last_targets:
+			last_targets=ground_targets.duplicate()
+			m.target_pixels.fill(Color.TRANSPARENT)
+			for z in ground_targets:m.target_pixels.set_pixel(z%9,z/9,ground_targets[z])
+			m.target_tex.update(m.target_pixels)
 		if m.intro.departure:
 			m.intro.transition(self)
 		pointer.draw(self)
@@ -863,7 +880,7 @@ func hero_card(u,panel,tint):
 	var cost = icon+Vector2(25,-24)
 	cost_badge(H.COST,cost,13.)
 	txt(spec.skill,bar.position.x+96,bar.position.y+29,22,GOLD)
-	rules.draw(self,spec.desc,Rect2(bar.position+Vector2(96,35),Vector2(253,64)),19)
+	rules.draw(self,skill_text(u),Rect2(bar.position+Vector2(96,35),Vector2(253,64)),19)
 	var at = Vector2(face.position.x+37,bottom-33)
 	medallion("heart",visible_life(u),at,23.,{},tint,life_color(u))
 	txt("/ %d"%g.maxhp(u),at.x+28,at.y+8,21,CREAM)
@@ -1095,24 +1112,17 @@ func grid():
 				draw_dashed_line(m.board_c[a], m.board_c[dst], Color.WHITE, 4, 8)
 				a = dst
 		for n in m.marks:
-			var center = m.board_c[n]
-			draw_circle(center, 22, Color("551b21"), false, 5.,true)
-			draw_circle(center, 22, Color("ffdfda"), false, 2.5,true)
-			for dir in [Vector2.UP,Vector2.DOWN,Vector2.LEFT,Vector2.RIGHT]:
-				draw_line(center+dir*18,center+dir*28,Color("ffdfda"),3.,true)
+			target_seal(n,Color("ff5140"))
 		if m.chosen >= 0 or m.casting != "":
 			for n in m.aim:
 				if n in g.units:
-					draw_arc(m.board_c[n],m.tile.y*.35,0.,TAU,32,ThemeKit.GOLD,3.,true)
+					target_seal(n,ThemeKit.GOLD)
 				elif n not in g.units and not m.dragging:
 					if m.anchor >= 0:
 						# During a second pick the model below may cover the
 						# ground. Keep a small, high-contrast aim point above it.
-						var radius = clampf(m.tile.y*.18,9.,14.)
-						var spot = m.board_c[n]
-						draw_circle(spot,radius,Color("091829d9"),true,-1.,true)
-						draw_circle(spot,radius,ThemeKit.GOLD,false,2.,true)
-						jewel(spot,radius*.68,ThemeKit.GOLD)
+						target_seal(n,ThemeKit.GOLD,.23)
+						jewel(m.board_c[n],8.,ThemeKit.GOLD)
 					else:
 						jewel(m.board_c[n],5.,Color("ffdb85de"))
 		if z >= 0 and z not in g.units:
@@ -1178,7 +1188,7 @@ func grid():
 					origin_cell = step
 				if z in m.marks and dst == m.attack_origin(z,plus):
 					draw_dashed_line(m.board_c[dst], m.board_c[z], RED, 3, 6)
-			draw_circle(m.board_c[dst], 18, GOLD, false, 3)
+			target_seal(dst,GOLD,.25)
 			if dst in g.ice:
 				m.status_fx.flake(self, m.board_c[dst] + Vector2(0, 25), 10., CREAM)
 		if ev.get("source","") == "血契" and choosing:
@@ -1384,7 +1394,7 @@ func battle():
 		if m.anchor >= 0 and m.chosen >= 0:
 			var k = g.players[0].hand[m.chosen]
 			for n in [m.anchor]+m.card_picks:
-				draw_circle(m.board_c[n],29.,GOLD,false,3.,true)
+				target_seal(n,GOLD,.37)
 			prompt_text = m.guide.prompt(g,k,m.anchor,m.card_picks)
 			actions.append(["back_pick", "上一步", ThemeKit.Role.NORMAL])
 			if k not in [71,75] and g.required_picks(k,m.anchor) == 0:
@@ -1397,7 +1407,7 @@ func battle():
 				var label = "月镜传送" if g.terrain==g.Realm.MIRROR else "矿轨滑行"
 				actions.append(travel_action("realm_travel",label,actor,exit_tile))
 				draw_dashed_line(m.board_c[actor.z],m.board_c[exit_tile],GOLD,3.,7.)
-				draw_circle(m.board_c[exit_tile],26.,GOLD,false,3.,true)
+				target_seal(exit_tile,GOLD)
 		if m.enhanced:
 			actions.append(["enhance",m.enhancement(),ThemeKit.Role.PRIMARY])
 		if g.steps.is_empty() and m.focused in g.units and g.units[m.focused].s == 0 and g.can_return(actor):
@@ -1409,7 +1419,7 @@ func battle():
 			prompt_text = g.steps.values()[0][1]
 			for source in sources:
 				if picking or source == m.bonus_actor or sources.size() == 1:
-					draw_circle(m.board_c[source],31.,GOLD,false,3.,true)
+					target_seal(source,GOLD,.37)
 			for n in m.bonus_targets():
 				var pos = m.board_c[n]
 				if g.steps[n].size() > 2 and g.steps[n][2] is Dictionary:
@@ -1492,7 +1502,7 @@ func travel_action(id, label, actor, dst):
 
 func choice_widths(count):
 	if count == 3:
-		return [148,166,128]
+		return [166,166,128]
 	var widths = []
 	widths.resize(count)
 	widths.fill(126)
@@ -1500,7 +1510,12 @@ func choice_widths(count):
 
 
 func choice_actions():
-	var actions = [["normal","普通",ThemeKit.Role.NORMAL]]
+	var decline = "不使用血契"
+	if not m.choice_payments.is_empty():
+		decline = "不消耗护甲" if g.units[m.focused].k == 111 else "不拆陷阱"
+	elif m.chosen < 0:
+		decline = "不使用"+m.enhancement()
+	var actions = [["normal",decline,ThemeKit.Role.NORMAL]]
 	if m.choice_payments.is_empty():
 		var role = ThemeKit.Role.DANGER_ACTION if m.chosen >= 0 else ThemeKit.Role.PRIMARY
 		actions.append(["pay",m.enhancement(),role])
@@ -1518,7 +1533,7 @@ func choice_actions():
 
 func action_choice():
 	buttons.clear()
-	draw_circle(m.board_c[m.choice_target],31.,GOLD,false,2.5,true)
+	target_seal(m.choice_target,GOLD,.38)
 	action_row(choice_actions(),"",true)
 
 
@@ -2518,6 +2533,13 @@ func skill_face(race, selected, hovered, ready, enabled, cooldown, handheld):
 		mid("Q",key.x-14,key.y+6,28,17,CREAM)
 
 
+func skill_text(hero):
+	var text=H.ALL[hero.race].desc
+	if hero.race!=3 or hero.s!=0:return text
+	if g.V.extra_skill(g):return text.trim_prefix("**血契 2**，")
+	return text.replace("血契 2","血契 %d"%g.V.price(g,2))
+
+
 func skill_description(bottom):
 	var hero = g.heroes[0]
 	var spec = H.ALL[hero.race]
@@ -2527,7 +2549,7 @@ func skill_description(bottom):
 	txt(spec.skill,42,top+36,24,GOLD)
 	mid("本题不可用" if not g.skill_access[0] else ("冷却中 · %d" % cooldown if cooldown else "间隔 1 次我方行动"),184,top+34,158,16,BLUE)
 	Metal.trim_line(self,top+51,41,296,EDGE)
-	paragraph(spec.desc,42,top+81,294,19,CREAM,3)
+	rules.draw(self,skill_text(hero),Rect2(42,top+61,294,82),19)
 
 
 # A recessed enamel badge, drawn at card size to keep the numerals crisp.
