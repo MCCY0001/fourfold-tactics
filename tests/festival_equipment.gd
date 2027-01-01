@@ -61,7 +61,7 @@ func run():
 	await press("cup:starter:0")
 	await hold(16)
 	await press("cup:unpeek")
-	await press("cup:path")
+	await press("cup:archive")
 	await press("cup:catalogue")
 	await inspect_object("heat")
 	await press("cup:more")

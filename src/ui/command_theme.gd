@@ -103,9 +103,25 @@ static func plaque(h,rect,hot=false,pressed=false,tint=TEAL,muted=false):
 			var p=pos+down*r.size.y
 			h.draw_polyline(PackedVector2Array([p-down*(bevel+7)+along*4,p-down*bevel+along*4,p-down*4+along*bevel,p-down*4+along*(bevel+11)]),rim,2.)
 	if hot:
-		var phase=.5 if h.m.profile.reduced_motion else .5+.44*sin(h.m.tick*2.1)
-		var x=r.position.x+bevel+(r.size.x-2*bevel)*phase
-		h.jewel(Vector2(x,r.position.y),4,bright)
+		var rim_rect=Rect2(r.position,r.size-Vector2(0,3))
+		var phase=0. if h.m.profile.reduced_motion else fposmod(h.m.tick/3.6,1.)
+		h.jewel(rim_point(rim_rect,bevel,phase),4,bright)
+
+
+# Walk the enamel rim clockwise at uniform speed, including its four bevels.
+static func rim_point(r,bevel,phase):
+	var points=Metal.outline(r,bevel)
+	var top=points[0].distance_to(points[1])
+	var corner=points[1].distance_to(points[2])
+	var side=points[2].distance_to(points[3])
+	var perimeter=2.*(top+side+2.*corner)
+	var remaining=fposmod(top*.5+phase*perimeter,perimeter)
+	for i in points.size():
+		var next=points[(i+1)%points.size()]
+		var span=points[i].distance_to(next)
+		if remaining<=span:return points[i].move_toward(next,remaining)
+		remaining-=span
+	return points[0]
 
 
 static func field(h,r,selected,hot,pressed=false):

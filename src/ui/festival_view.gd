@@ -12,16 +12,26 @@ var page = ""
 var race = -1
 var length = 5
 var lane = 0
-var style_id = -1
 var basic=false
 var diff = 0
 var revision = -1
 var at = 0
 var bag=0
 var starting=-1
+var first_card=0
+const ROWS=5
+const ROW_HEIGHT=59
+const LIST=Rect2(768,422,444,ROWS*ROW_HEIGHT)
+const TRACK=Rect2(1195,422,6,ROWS*ROW_HEIGHT-8)
+const SUMMARY=Rect2(454,623,274,96)
+const PREVIEW=Rect2(340,156,920,588)
+const RULES=Rect2(778,358,426,206)
+const BACKGROUNDS=[Color("104344"),Color("3a285a"),Color("602337")]
+const ACCENTS=[K.TEAL,Color("cfb0ff"),Color("ffab87")]
 var offset = 0
 var old = -1
 var legacy = preload("res://src/ui/classic_view.gd").new()
+var report=preload("res://src/ui/festival_report.gd").new()
 var editions = []
 var prompt = ""
 var confirm_text = ""
@@ -38,16 +48,18 @@ func fullscreen(r):
 	return not r.is_empty() and r.phase!="report" and page in ["","spring","fire","store","deck","effects","enchant","plan","recast","exchange","visitor"]
 
 func reset():
+	report.reset()
 	shadow.dragged=-1
 	shadow.chosen=-1
 	exhibit.close()
 	stage.shop_scene.release()
 	stage.loot_scene.release()
 	starting=-1
+	first_card=0
 	stage.hearth.clear()
 	stage.selected=-1
+	stage.map_key=[]
 	stage.skip()
-	style_id=-1
 	page = ""
 	prompt = ""
 	old = -1
@@ -61,6 +73,7 @@ func reset():
 	at = 0
 
 func back():
+	if report.close():return true
 	if not legacy.doc.is_empty():
 		legacy.doc={}
 		return true
@@ -129,24 +142,31 @@ func show(h):
 	var who = race if empty else r.race
 	var status = "%s    ·    方境 %d 年" % [H.ALL[who].name,r.get("year",p.year)]
 	if page=="archive":
-		status="历届战纪    ·    累计夺冠 %d 次"%p.cups
+		status="历届战绩    ·    累计夺冠 %d 次"%p.cups
+		button(h,"catalogue","大典图鉴",1190,100,196)
+	elif tab=="report":
+		status="本届战绩"
+		Icons.stats(h,r,904,135)
 	elif not empty:
 		status+="    正赛 %d / %d"%[r.stage,r.length]
 		Icons.stats(h,r,904,135)
-	else: status+="     巡礼大典    ·    历届夺冠 %d 次"%p.cups
+	else: status="方境 %d 年    ·    累计夺冠 %d 次"%[p.year,p.cups]
 	line(h,status,444,144,920,23,K.GOLD)
 	if page!="": button(h,"back","收起",1405,100,132)
-	K.panel(h,Rect2(430,174,1107,563))
+	var panel=Rect2(430,174,1107,563)
+	K.panel(h,panel,ACCENTS[diff] if tab=="join" else K.BRASS)
+	if tab=="join":
+		var right=BACKGROUNDS[diff]
+		var left=right.lerp(K.NAVY,.76)
+		h.draw_polygon(K.Metal.outline(panel.grow(-3),14.),PackedColorArray([left,right,right,right,right,left,left,left]))
 	match tab:
 		"join": enrollment(h,b)
 		"event": bargain(h,r)
 		"report","archive": archive(h,b)
-		"path": milestones(h,b,who)
 		"catalogue":catalogue(h,b,who)
 	if page=="" and starting<0:
 		K.button(h,"road_setup",Rect2(445,784,157,56),"英雄之路",K.Role.NORMAL,false,true,21)
-		button(h,"archive","历届战纪",615,784,157)
-		button(h,"path","巡礼进度",1350,100,184)
+		button(h,"archive","历届战绩",615,784,157)
 	overlay(h)
 
 func overlay(h):
@@ -175,69 +195,158 @@ func overlay(h):
 	fx.draw(h)
 
 func enrollment(h,b):
-	var lv = R.Path.level(b,race)
-	var path=R.Path.read(b,race)
+	var lv=R.Path.level(b,race)
 	lane=mini(lane,lv)
-	var road = F.path(race,lane)
 	for i in F.ROSTER.size():
-		var id = F.ROSTER[i]
+		var id=F.ROSTER[i]
 		var tile=Rect2(453+132*i,194,123,59)
 		K.button(h,"cup:hero:"+str(id),tile,"",K.Role.NORMAL,id==race)
 		Icons.portrait(h,id,tile.position+Vector2(30,30),22.)
 		K.label(h,H.ALL[id].name,tile.position.x+55,231,58,20,K.TEAL if id==race else K.CREAM,true,true)
+	for x in [748,1226]:
+		h.draw_line(Vector2(x,277),Vector2(x,710),Color(ACCENTS[diff],.38),1.5)
+		h.jewel(Vector2(x,277),4.,ACCENTS[diff])
+		h.jewel(Vector2(x,710),4.,ACCENTS[diff])
+	line(h,"初始牌组",768,298,148,25,K.GOLD)
+	var hint=["发现一项战术解锁第二组","掌握两项战术解锁第三组","全部解锁"][mini(lv,2)]
+	K.label(h,hint,923,297,285,18,K.SUB,true)
+	for j in 3:
+		var x=768+j*151
+		K.button(h,"cup:lane:"+str(j),Rect2(x,314,139,53),F.TRACKS[race][j],K.Role.NORMAL,lane==j,lv>=j,22)
+		if lv<j:
+			var p=Vector2(x+28,340)
+			h.draw_arc(p,6,PI,TAU,12,K.QUIET,2.,true)
+			K.Metal.cut(h,Rect2(p-Vector2(8,1),Vector2(16,12)),2.,K.QUIET)
+			h.draw_circle(p+Vector2(0,4),2.,K.NAVY)
+	line(h,F.path(race,lane).tag,770,403,316,21,K.CREAM)
 	var cards=F.start(race,lane)
-	h.hero_portrait({"race":race},Rect2(455,271,277,354))
-	K.edge(h,Rect2(455,271,277,354),K.BRASS)
-	line(h,H.ALL[race].name+"   ·   "+H.ALL[race].skill,455,663,280,25,K.GOLD)
-	line(h,"传承   /   "+road.tag,758,304,378,24,K.GOLD)
-	line(h,["发现战术开放第二传承","掌握两项开放第三传承","传承已全部开放"][mini(lv,2)],1141,304,365,20,K.TEAL)
-	h.road.marks(h,race,Vector2(486,592),23)
-	line(h,R.Path.title(path,race),455,706,283,19,K.TEAL)
-	for j in 3:
-		button(h,"lane:"+str(j),F.TRACKS[race][j]+("  ·  未解锁" if lv<j else ""),758+251*j,330,239,false,lane==j,lv>=j)
-	for i in 10:
-		var face=Rect2(759+151*(i%5),399+103*(i/5),140,93)
-		var hot=stage.hit(h,"starter:"+str(i),face)
-		var k=cards[i]
-		h.source_art(k,Rect2(face.position,Vector2(140,66)),1.)
-		h.draw_rect(Rect2(face.position+Vector2(0,65),Vector2(140,28)),K.CHOSEN if hot else K.NAVY)
-		var pos=face.position+Vector2(17,17)
-		h.draw_circle(pos,15,K.INSET)
-		h.draw_circle(pos,15,K.TEAL,false,2.)
-		stage.center(h,str(DB.CARDS[k].c),pos,28,19,K.CREAM)
-		stage.center(h,DB.CARDS[k].n,face.position+Vector2(70,79),133,17,K.TEAL if DB.CARDS[k].race>=0 else K.CREAM)
-		K.edge(h,face,K.TEAL if hot else K.BRASS,7.,1.)
-	line(h,R.S.HINT[length]+"（目标）",758,624,747,19,K.SUB)
-	for j in 3:
-		var n=R.LENGTHS[j]
-		button(h,"len:"+str(n),"%d 战"%n,756+115*j,656,105,false,n==length)
-		button(h,"diff:"+str(j),F.DIFFICULTY[j],1120+130*j,656,117,false,j==diff)
-	button(h,"style","流派  /  "+R.Path.style(path,style_id).get("name","独立出战")+"  ›",803,784,435)
-	button(h,"open","报名  ·  选祝福",1262,784,273,true)
+	var hovered=starter_list(h,cards)
+	if hovered>=0:
+		card_summary(h,cards[hovered])
+	else:
+		hero_summary(h,b)
+	settings(h)
+	button(h,"open","报名  ·  选祝福",1245,779,288,true)
 	if starting>=0:
-		h.buttons.clear()
-		h.draw_rect(K.SHEET,Color("041021ce"))
-		K.panel(h,Rect2(392,144,856,593))
-		var k=cards[starting]
-		h.full_card(k,Rect2(432,194,354,472),true,1.,true)
-		line(h,DB.CARDS[k].n,822,255,372,32,K.GOLD)
-		line(h,"初始牌   ·   "+DB.PURPOSE[k],822,298,373,21,K.TEAL)
-		details(h,DB.mechanic(k).replace("**",""),822,351,368)
-		button(h,"unpeek","返回报名",822,585,368,true)
+		preview(h,cards[starting])
 
-func milestones(h,b,who):
-	var stats=R.hero(b,who)
-	line(h,H.ALL[who].name+"   /   巡礼进度",465,236,950,32,K.GOLD)
-	var path=R.Path.read(b,who)
-	line(h,"已掌握 %d / 12   ·   大典夺冠 %d 次   ·   击败 %d 位对手   ·   巡礼最高难度 %s"%[path.mastered.size(),path.cups,path.rivals.size(),"尚未夺冠" if stats.best<0 else F.DIFFICULTY[stats.best]],465,287,1025,22)
-	for j in 3:
-		var road=F.path(who,j)
-		line(h,F.TRACKS[who][j]+"   ·   "+road.tag+("   ✓ 冠军" if j in stats.lanes else ""),465,348+j*89,900,24,K.TEAL)
-		line(h,road.goal,465,380+j*89,1008,19,K.SUB)
-	line(h,"首次发现开放第二传承   ·   掌握两项开放第三传承"+("   ·   名号「"+H.ALL[who].role+"」" if stats.xp>=10 else ""),465,610,1010,21,K.GOLD)
-	line(h,"已发现  %d 项祝福  /  %d 件宝物"%[stats.found.filter(func(id):return id in F.BLESSINGS).size(),stats.found.filter(func(id):return id in F.RELICS).size()],465,650,750,20,K.TEAL)
-	button(h,"catalogue","巡礼图鉴",1240,596,253,true)
-	line(h,"挑战   "+"    ".join(stats.records)+"    ·    试炼取胜 / 以不超过 10 张牌夺冠",465,691,1016,19)
+func hero_summary(h,b):
+	var hero=H.ALL[race]
+	var portrait=Rect2(454,276,274,307)
+	var source=h.hero_region(race)
+	source.size.y=source.size.x*portrait.size.y/portrait.size.x
+	h.draw_texture_rect_region(h.HERO_ART,portrait,source)
+	h.wash(Rect2(454,490,274,93),Color(K.NAVY,0.),K.NAVY,true)
+	h.road.marks(h,race,Vector2(485,308),22)
+	var title=R.Path.title(R.Path.read(b,race),race)
+	line(h,hero.name,469,566,86,28,K.GOLD)
+	line(h,hero.role if title=="" else title,555,565,166,19,K.CREAM)
+	K.edge(h,portrait,K.BRASS)
+	line(h,hero.skill,455,622,272,24,ACCENTS[diff])
+	h.rules.draw(h,hero.desc,Rect2(455,637,273,79),19)
+
+func starter_list(h,cards):
+	var hovered=-1
+	K.label(h,"%d–%d / %d"%[first_card+1,first_card+ROWS,cards.size()],1100,403,110,18,K.SUB,true)
+	for j in ROWS:
+		var i=first_card+j
+		var key="cup:starter:"+str(i)
+		var rect=Rect2(LIST.position+Vector2(0,j*ROW_HEIGHT),Vector2(411,51))
+		var hot=rect.has_point(h.mouse) or h.keyboard_id==key
+		if hot and starting<0 and h.setup_drag.is_empty() and (not h.m.handheld or h.keyboard_id==key):
+			hovered=i
+		h.choice_frame(key,rect,hot)
+		var art=Rect2(rect.position+Vector2(8,6),Vector2(165,39))
+		var crop=h.source_crop(cards[i],art)
+		var points=PackedVector2Array()
+		var uv=PackedVector2Array()
+		for p in [Vector2.ZERO,Vector2(.45,0),Vector2.RIGHT,Vector2.ONE,Vector2(.45,1),Vector2.DOWN]:
+			points.append(art.position+p*art.size)
+			uv.append((crop[1].position+p*crop[1].size)/crop[0].get_size())
+		var ink=Color.WHITE
+		var clear=Color(ink,0.)
+		h.draw_polygon(points,PackedColorArray([ink,ink,clear,clear,ink,ink]),uv,crop[0])
+		K.label(h,DB.CARDS[cards[i]].n,art.end.x,rect.position.y+33,219,22,K.TEAL if hot else K.CREAM,true,hot)
+	h.draw_rect(TRACK,K.NAVY)
+	var thumb=TRACK.size.y/cards.size()
+	h.draw_rect(Rect2(TRACK.position+Vector2(0,thumb*first_card),Vector2(TRACK.size.x,thumb*ROWS)),ACCENTS[diff])
+	return hovered if h.rules.ready([] if hovered<0 else ["signup",race,lane,hovered],h.m.tick) else -1
+
+func card_summary(h,k):
+	h.full_card(k,Rect2(480,276,222,296),true,1.,true)
+	stage.center(h,DB.type_line(k)+"   ·   "+DB.PURPOSE[k],Vector2(591,600),272,19,ACCENTS[diff])
+	h.rules.draw(h,DB.mechanic(k),SUMMARY,19)
+
+func settings(h):
+	var hint=R.S.HINT[length]
+	line(h,"正赛场次",1246,298,145,25,K.GOLD)
+	for j in R.LENGTHS.size():
+		var n=R.LENGTHS[j]
+		K.button(h,"cup:len:"+str(n),Rect2(1246+92*j,314,82,53),"%d 战"%n,K.Role.NORMAL,length==n,true,21)
+	line(h,hint.pace+"   ·   "+hint.duration,1246,405,270,21,K.CREAM)
+	line(h,"试炼 0–%d   ·   %s"%[R.S.TRIAL[length].size(),hint.reward],1246,438,270,19,K.SUB)
+	K.Metal.trim_line(h,462,1246,266,ACCENTS[diff])
+	line(h,"挑战难度",1246,504,270,25,K.GOLD)
+	for j in F.DIFFICULTY.size():
+		var key="cup:diff:"+str(j)
+		var box=Rect2(1246,522+66*j,266,55)
+		var hot=diff==j or box.has_point(h.mouse) or h.keyboard_id==key
+		h.buttons[key]=box
+		K.plaque(h,box,hot,h.pressing(key),ACCENTS[j])
+		var p=box.get_center()
+		for dot in j+1:h.jewel(p+Vector2(-87+14*dot-7*j,0),6.,ACCENTS[j])
+		stage.center(h,F.DIFFICULTY[j],p,115,23,ACCENTS[j] if hot else K.CREAM)
+		if diff==j:K.tick(h,p+Vector2(91,0),12.,ACCENTS[j])
+
+func preview(h,k):
+	K.shade(h,PREVIEW)
+	h.full_card(k,Rect2(384,210,360,480),true,1.,true)
+	line(h,DB.CARDS[k].n,778,270,426,34,K.GOLD)
+	line(h,DB.type_line(k)+"   ·   "+DB.PURPOSE[k],778,315,426,22,K.TEAL)
+	h.draw_line(Vector2(778,335),Vector2(1204,335),K.LINE)
+	h.rules.draw(h,DB.mechanic(k),RULES,24)
+	button(h,"unpeek","返回报名",778,620,426,true)
+
+func signup_input(h,e):
+	if race<0 or page!="" or not h.m.profile.saga.run.is_empty():return false
+	if starting>=0:
+		h.setup_drag.clear()
+		if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
+			if not PREVIEW.has_point(e.position):h.back()
+			elif h.button_at(e.position)=="cup:unpeek":h.activate("cup:unpeek")
+			return true
+		if e is InputEventKey:return e.keycode in [KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT,KEY_ENTER,KEY_KP_ENTER]
+		return not (e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_RIGHT)
+	if not (e is InputEventMouseMotion or e is InputEventMouseButton):return false
+	if h.setup_drag.get("lane")=="starter":
+		var drag=h.setup_drag
+		var dy=e.position.y-drag.start.y
+		if drag.bar:
+			first_card=clampi(roundi(drag.first+dy/drag.step),0,drag.limit)
+		elif e.position.distance_to(drag.start)>12 or drag.moved:
+			drag.moved=true
+			first_card=clampi(drag.first-roundi(dy/ROW_HEIGHT),0,drag.limit)
+		if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT and not e.pressed:
+			h.setup_drag={}
+			if not e.canceled and not drag.moved and not drag.bar and drag.id!="" and h.button_at(e.position)==drag.id:
+				h.activate(drag.id)
+		return true
+	if not (e is InputEventMouseButton and e.pressed and LIST.has_point(e.position)):return false
+	var limit=F.start(race,lane).size()-ROWS
+	if e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+		first_card=clampi(first_card+(1 if e.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1),0,limit)
+		return true
+	if e.button_index==MOUSE_BUTTON_LEFT:
+		var bar=TRACK.grow(12).has_point(e.position)
+		var step=TRACK.size.y/(limit+ROWS)
+		if bar:
+			var row=(e.position.y-TRACK.position.y)/step
+			if row<first_card or row>=first_card+ROWS:
+				first_card=clampi(roundi(row-ROWS*.5),0,limit)
+		h.setup_drag={"lane":"starter","id":h.button_at(e.position),"start":e.position,
+			"first":first_card,"limit":limit,"moved":false,"bar":bar,"step":step}
+		return true
+	return false
 
 func catalogue(h,b,who):
 	var discovered=R.hero(b,who).found
@@ -267,7 +376,7 @@ func catalogue(h,b,who):
 		stage.center(h,F.effects([id]),p+Vector2(0,49),127,17,K.GOLD if id in discovered else K.SUB)
 	button(h,"less","上一页",460,660,160,false,false,offset>0)
 	button(h,"more","下一页",628,660,160,false,false,offset+1<(items.size()+11)/12)
-	button(h,"path","返回巡礼进度",795,660,231)
+	button(h,"archive","返回历届战绩",795,660,231)
 	var current=items[at]
 	var pos=Vector2(1280,392)
 	if bag==2:
@@ -549,7 +658,7 @@ func archive(h,b):
 		if editions.is_empty():
 			editions=legacy.catalog(h.m.profile)
 		if editions.is_empty():
-			line(h,"首届大典结束后，战纪将保存在这里。",520,429,950,25,K.SUB)
+			line(h,"首届大典结束后，战绩将保存在这里。",520,429,950,25,K.SUB)
 			return
 		if old<0: old=editions.size()-1
 		var entry=editions[old]
@@ -560,35 +669,11 @@ func archive(h,b):
 			if not legacy.doc.is_empty(): legacy.draw_report(h)
 			return
 		r=entry.data
-	line(h,"方境 %d 年   ·   %s   /   %s    %d 战   ·   %s"%[r.year,H.ALL[r.race].name,F.TRACKS[r.race][r.lane],r.length,r.result],462,229,785,26,K.GOLD)
-	h.road.marks(h,r.race,Vector2(1230,220),18)
-	line(h,"种子 "+str(r.seed),1301,229,213,19,K.SUB)
-	line(h,r.get("style_name","独立出战"),836,672,288,20,K.TEAL)
-	line(h,"初始   "+F.name_list(r.initial),467,275,1033,20)
-	var names=R.active(r).map(func(c):return F.title(c))
-	line(h,"终局   "+"  ".join(names.slice(offset*10,offset*10+10)),467,311,1033,20,K.TEAL)
-	line(h,F.effects(r.signs+r.curses+r.get("slots",[])),467,345,1026,20,K.GOLD)
-	line(h,"    ".join(r.get("feats",[])+[r.unlocked]),467,376,1026,18,K.TEAL)
-	if r.fights.size():
-		at=clampi(at,0,r.fights.size()-1)
-		var f=r.fights[at]
-		line(h,"交手 %d / %d    ·    %s   %s    %s    %d 轮    生命 %d → %d"%[at+1,r.fights.size(),G.THEMES[f.realm],H.ALL[f.rival].name,"胜" if f.win else ("试炼未过" if f.trial else "负"),f.round,f.start,f.hp],467,421,1034,24)
-		var used=[]
-		for a in f.cards:
-			if a.id in f.plays:used.append(F.title(a))
-		line(h,"出牌   "+"  ".join(used),467,471,1030,20)
-		line(h,"触发   "+"   /   ".join(f.log.slice(-3)),467,521,1030,19,K.SUB)
-		var actives=[]
-		for id in f.get("slots",[]):actives.append(F.RELICS[id][0]+"×"+str(f.get("initial_uses",{}).get(id,F.RELICS[id][2])-f.uses[id]))
-		for i in f.get("slots",[]).size():stage.emblem(h,f.slots[i],Vector2(915+86*i,662),67)
-		line(h,"收场   "+f.reason+"    "+"   ".join(actives),467,568,1030,20)
-		var path=[]
-		for fight in r.fights:
-			path.append(("试炼" if fight.trial else G.THEMES[fight.realm])+"·"+str(fight.rank))
-		line(h,"路线   "+"  ›  ".join(path),467,603,1030,18,K.TEAL)
-		button(h,"prevfight","上一战",464,634,166,false,false,at>0)
-		button(h,"nextfight","下一战",648,634,166,false,false,at+1<r.fights.size())
-	button(h,"deckpage","终局牌表 · 翻页",1150,634,325,false,false,names.size()>10)
+	Icons.portrait(h,r.race,Vector2(491,217),28)
+	line(h,H.ALL[r.race].name+"   ·   "+F.TRACKS[r.race][r.lane],537,226,310,26,K.CREAM)
+	line(h,"方境 %d 年   ·   %s   ·   正赛 %d / %d"%[r.year,F.DIFFICULTY[r.diff],r.stage,r.length],864,225,484,21,K.SUB)
+	stage.center(h,r.result,Vector2(1436,216),137,26,K.GOLD if r.result=="夺冠" else K.SUB)
+	report.show(h,stage,r)
 	if r.result=="夺冠": button(h,"champion","试用冠军打法",925,785,275,page=="archive")
 	if page!="archive": button(h,"again","开启新一届",1250,785,274,r.result!="夺冠")
 
@@ -616,6 +701,7 @@ func activate(h,cmd):
 		legacy.activate(op,i)
 		return
 	match op:
+		"locate":stage.map_scroll=0.;return
 		"legacy": legacy.open(h,i);return
 		"champion":
 			var record=b_record(p)
@@ -646,7 +732,7 @@ func activate(h,cmd):
 			ask(opt.label+" · %d 战勋"%opt.price,R.Contracts.condition(r,opt,1)+"。"+R.Contracts.desc(r,opt),"bargain")
 			return
 		"inspect":exhibit.open(h,cmd.get_slice(":",1));return
-		"catalogue":page="catalogue";bag=0;offset=0;at=0;return
+		"catalogue":report.reset();page="catalogue";bag=0;offset=0;at=0;return
 		"starter":starting=i;return
 		"unpeek":starting=-1;return
 		"bag":bag=i;offset=0;at=0;return
@@ -690,29 +776,29 @@ func activate(h,cmd):
 			else:
 				bag=2 if not r.curses.is_empty() else (1 if op=="effects" and not r.relics.is_empty() else 0)
 			return
-		"deck","archive","store","event_tab","path":
+		"deck","archive","store","event_tab":
 			reset()
 			page={"event_tab":"event"}.get(op,op)
 			return
-		"hero":race=i;lane=0;style_id=-1;return
-		"style":
-			var styles=R.Path.read(p.saga,race).styles
-			style_id=style_id+1 if style_id+1<styles.size() else -1
-			if styles.is_empty(): h.tip("在英雄之路中创建个人流派后，可在此关联")
-			return
-		"lane":lane=i;return
+		"hero":race=i;lane=0;first_card=0;return
+		"lane":lane=i;first_card=0;return
 		"len":length=i;return
 		"diff":diff=i;return
 		"bench":separate=not separate;return
 		"card","effect":at=i;return
 		"less":offset-=1;return
 		"more":offset+=1;return
-		"older","newer":old+=1 if op=="newer" else -1;offset=0;at=0;return
-		"prevfight","nextfight":at+=1 if op=="nextfight" else -1;return
-		"deckpage":offset=(offset+1)%((R.active(b_record(p)).size()+9)/10);return
+		"older","newer":old+=1 if op=="newer" else -1;report.reset();return
+		"summary":
+			report.pinned="" if report.pinned=="cup:"+cmd else "cup:"+cmd
+			return
+		"report_prev","report_next":
+			report.close()
+			report.pages[i]+=1 if op=="report_next" else -1
+			return
 		"resume":m.begin_run();return
 		"open":
-			if m.journey.save_change(m,revision,"open",style_id,1,[race,lane,length,diff,p.year,randi()]):
+			if m.journey.save_change(m,revision,"open",-1,0,[race,lane,length,diff,p.year,randi()]):
 				reset()
 				stage.start(h)
 			return

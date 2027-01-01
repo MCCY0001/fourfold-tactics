@@ -1,0 +1,121 @@
+extends "res://tests/festival_scenes.gd"
+
+func check(ok,message):
+	if ok:return
+	printerr("FAIL ",message)
+	quit(1)
+	assert(ok,message)
+
+func shot(label):
+	await frame(.52)
+	if "shots" in OS.get_cmdline_user_args():
+		root.get_texture().get_image().save_png("res://build/map-"+label+".png")
+
+func pan(origin,delta):
+	var down=InputEventScreenTouch.new()
+	down.position=origin
+	down.pressed=true
+	root.push_input(down,true)
+	var move=InputEventScreenDrag.new()
+	move.position=origin+delta
+	root.push_input(move,true)
+	var up=InputEventScreenTouch.new()
+	up.position=move.position
+	root.push_input(up,true)
+
+func run():
+	OS.set_environment("FOURFOLD_TACTICS_TEST","1")
+	m=load("res://main.tscn").instantiate()
+	root.add_child(m)
+	m.set_process(false)
+	m.profile.volatile_mode=true
+	m.quiet=true
+	m.handheld=true
+	h=m.hud
+	var stage=h.festival_view.stage
+	await press("modes")
+	await press("game4")
+	await press("cup:hero:5")
+	await press("cup:len:8")
+	seed(3592)
+	await press("cup:open")
+	await receive(0)
+	await shot("start")
+	for seed_id in 40:
+		for count in [1,2,3]:
+			var points=stage.Chart.spots(seed_id,4,count,500.)
+			var shifted=stage.Chart.spots(seed_id,4,count,640.)
+			for i in count:
+				check(shifted[i]==points[i]+Vector2(0,140),"vertical pan leaves layout intact")
+				check(points[i].x>130 and points[i].x<976,"inside map")
+				if i>0:check(points[i].x-points[i-1].x>226,"separate choices")
+	var before=m.profile.saga.duplicate(true)
+	var right=h.buttons["cup:route:1"].get_center()
+	pan(right,Vector2(-300,0))
+	await frame()
+	check(stage.map_scroll==0 and m.profile.saga==before,"horizontal gesture ignored")
+	var wheel=InputEventMouseButton.new()
+	wheel.position=right
+	wheel.pressed=true
+	wheel.button_index=MOUSE_BUTTON_WHEEL_UP
+	root.push_input(wheel,true)
+	check(stage.map_scroll>0,"wheel toward final")
+	wheel.button_index=MOUSE_BUTTON_WHEEL_DOWN
+	root.push_input(wheel,true)
+	check(stage.map_scroll==0,"wheel back to start")
+	pan(right,Vector2(-180,225))
+	await frame()
+	check(stage.map_scroll==225 and m.profile.saga==before,"vertical only, no tap")
+	for j in 6:pan(Vector2(310,200),Vector2(0,490))
+	await shot("top")
+	check(stage.map_scroll==stage.map_max and not h.buttons.has("cup:route:0"),"no hidden hits")
+	await press("cup:locate")
+	await press("cup:route:1")
+	await shot("chosen")
+	check(m.profile.saga.run.choice==1 and stage.map_scroll==0,"choose opponent")
+	win(23)
+	await shot("chest")
+	await press("cup:chest")
+	await receive(0)
+	if m.profile.saga.run.phase=="boon":await receive(0)
+	await shot("branch")
+	check(h.buttons.has("cup:branch:supply") and h.buttons.has("cup:branch:event"),"available stops")
+	await press("cup:route:1")
+	await press("cup:branch:camp")
+	await press("cup:back")
+	await shot("camp")
+	check(h.buttons.has("cup:fight:1") and not h.buttons.has("cup:route:0"),"locked route")
+	win(22)
+	await press("cup:chest")
+	await receive(0)
+	if m.profile.saga.run.phase=="boon":await receive(0)
+	await shot("trial")
+	await press("cup:trial")
+	await frame()
+	check(h.festival_view.prompt!="" and not h.buttons.has("cup:locate"),"trial confirmation")
+	await press("cup:cancel")
+	await frame()
+	var r=m.profile.saga.run
+	check(R.start_fight(r,2),"trial available")
+	await shot("live-trial")
+	check(h.buttons.has("cup:resume") and not h.buttons.has("cup:trial"),"resume trial")
+	# Check each final approach, including all three possible stops.
+	for length in R.LENGTHS:
+		r.phase="camp"
+		r.trial=false
+		r.branch=""
+		r.stage=length-1
+		r.length=length
+		r.visited=range(8)
+		r.visited.erase(r.host)
+		r.visited.resize(r.stage)
+		r.trail.clear()
+		R.routes(r)
+		await shot("final-"+str(length))
+		check(r.route.size()==1 and h.buttons.has("cup:route:0"),"one final opponent")
+		for place in R.S.places(r):
+			var key="cup:trial" if place=="trial" else "cup:branch:"+place
+			check(h.buttons.has(key) and h.button_at(h.buttons[key].get_center())==key,"final stop "+key)
+			check(h.buttons[key].position.y>h.buttons["cup:route:0"].end.y,"branches below next battle")
+	print("FESTIVAL_MAP_OK vertical route")
+	m.finish()

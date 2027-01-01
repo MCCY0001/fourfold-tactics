@@ -756,7 +756,16 @@ func step_hero(step):
 # Touch events arrive here as mouse events too. Defer a row click until release
 # so dragging the list never changes the deck that will be taken into battle.
 func setup_input(e):
+	if festival_view.report.pinned!="" and e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
+		var id=button_at(e.position)
+		if festival_view.report.popup.has_point(e.position) or not id.begins_with("cup:summary:"):
+			festival_view.report.close()
+			return true
+	if m.journey.modern(m) and festival_view.signup_input(self,e):
+		return true
 	if m.journey.modern(m) and festival_view.fullscreen(m.profile.saga.run):
+		if festival_view.stage.map_input(self,e):
+			return true
 		setup_drag.clear()
 		return false
 	if e is InputEventKey and e.pressed and not e.echo:

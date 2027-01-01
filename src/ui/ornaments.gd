@@ -8,27 +8,22 @@ const INSET = Color("0d101c")
 const TEAL = Color("6ce9de")
 
 
-static func cut(h, r, n, c):
+static func outline(r, n):
 	var x = r.position.x
 	var y = r.position.y
 	var a = r.end.x
 	var b = r.end.y
 	var d = minf(n, minf(r.size.x, r.size.y) * .42)
-	h.draw_colored_polygon(
-		PackedVector2Array(
-			[
-				Vector2(x + d, y),
-				Vector2(a - d, y),
-				Vector2(a, y + d),
-				Vector2(a, b - d),
-				Vector2(a - d, b),
-				Vector2(x + d, b),
-				Vector2(x, b - d),
-				Vector2(x, y + d)
-			]
-		),
-		c
-	)
+	return PackedVector2Array([
+		Vector2(x + d, y), Vector2(a - d, y),
+		Vector2(a, y + d), Vector2(a, b - d),
+		Vector2(a - d, b), Vector2(x + d, b),
+		Vector2(x, b - d), Vector2(x, y + d)
+	])
+
+
+static func cut(h, r, n, c):
+	h.draw_colored_polygon(outline(r, n), c)
 
 
 static func stud(h, p, radius, tint):
