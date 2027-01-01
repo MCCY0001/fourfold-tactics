@@ -26,6 +26,7 @@ var sounded = -1
 var burned = -1
 const PLAYER_BANNER = 1.54
 const OPPONENT_BANNER = 1.37
+const BANNER_SCALE = .66
 const ENTER = .32
 const LEAVE = .36
 var started = -10.
@@ -328,7 +329,9 @@ func draw_deal(h):
 func draw_burn(h, k, own, age):
 	var f = smoothstep(0., .58, age)
 	var flip = smoothstep(.17, .50, age)
-	var pos = (DECK if own else FOE).lerp(h.size * .5, f)
+	# Keep the full card below the turn ribbon during an overflow draw.
+	var target = h.m.board_c[40] + Vector2.DOWN * (58. * BANNER_SCALE + h.cinder.FACE.size.y * .5 + 16.)
+	var pos = (DECK if own else FOE).lerp(target, f)
 	var zoom = lerpf(.18, 1., f)
 	var scale = Vector2(maxf(.025, absf(2. * flip - 1.)), 1.) * zoom
 	h.draw_rect(Rect2(Vector2.ZERO, h.size), Color(.012, .016, .046, .39 * f * (1. - smoothstep(2.24, BURN, age))))
@@ -376,18 +379,10 @@ func draw_banner(h):
 	var enter = smoothstep(0., ENTER, age)
 	var leave = smoothstep(duration - LEAVE, duration, age)
 	var alpha = enter * (1. - leave)
-	var y = 169. if not overflow.is_empty() else 235.
-	var center = Vector2(800, y + 24 * (1. - enter) - 52 * leave)
 	var size = .82 + .18 * enter + .031 * sin(PI * enter) - .11 * leave
 	if m.profile.reduced_motion:
-		center = Vector2(800,y)
 		size = 1.
-	var scale = .87 if not realm_cue.is_empty() else .8
-	# Anchor the ribbon to the center tile between the initial standards.
-	if m.g.objective!=null and m.g.objective.rule=="flags":
-		center=m.board_c[40]
-		scale=.60
-	h.draw_set_transform(center,0,Vector2.ONE*size*scale)
+	h.draw_set_transform(m.board_c[40], 0, Vector2.ONE * size * BANNER_SCALE)
 	h.draw_texture_rect(
 		h.shadow_map, Rect2(-485,-157,970,314),false,Color(Color("061129"),.83*alpha)
 	)
