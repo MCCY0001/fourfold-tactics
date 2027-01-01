@@ -132,14 +132,9 @@ func land(m, z, k, rate, play_cast=true):
 func draw(h):
 	var m = h.m
 	if cell >= 0:
-		var p = m.board_c[cell]
 		var ok = m.anchor == cell or m.g.side == 1 or cell in m.aim or m.crystal_selected()
 		var ink = Color("85ffd5") if ok else Color("ff695f")
-		var r = m.tile.x * .4
 		h.target_seal(cell,ink,.40)
-		if ok and m.dragging:
-			h.ThemeKit.tick(h,p+Vector2(r*.78,-r*.7),12.,ink)
-		# ActionIndicator marks an invalid drop above the finger. Keep just the landing ring here.
 	SpellFX.draw(h,ghost,cell)
 	if not m.animals:
 		pulses.clear()
