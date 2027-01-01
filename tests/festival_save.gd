@@ -114,10 +114,15 @@ func run():
 	change("branch","event")
 	change("event",1)
 	check(not m.journey.save_change(m,m.profile.saga.rev,"train",0,1),"no camp activity at event")
-	change("swap",0,10)
+	check(not m.journey.save_change(m,m.profile.saga.rev,"swap",0,10),"no reserve swaps")
 	change("remove",1)
 	r=reopen()
-	check(r.cards[0].bench and r.curses==["weight"],"event and instances")
+	check(R.active(r)==r.cards and r.curses==["weight"],"all rewards enter the deck")
+	var old_book=m.profile.saga.duplicate(true)
+	old_book.run.cards.back().bench=true
+	var ids=r.cards.map(func(c):return c.id)
+	R.upgrade(old_book)
+	check(R.valid(old_book) and R.active(old_book.run).map(func(c):return c.id)==ids,"restore old reserve without changing ids")
 	var rev=m.profile.saga.rev
 	check(not m.journey.save_change(m,rev,"buy",0),"no resale")
 	m.profile.blocked=true

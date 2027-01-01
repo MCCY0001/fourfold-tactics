@@ -29,7 +29,11 @@ static func install(g, cfg):
 	g.festival = {"signs":cfg.signs.duplicate(),"foe":cfg.foe_signs.duplicate(),"curses":cfg.curses.duplicate(),
 		"limit":cfg.limit,"triggers":{},"log":[],"plays":{},"kills":0,"cap":[cfg.cap,cfg.enemy_hp],"difficulty":cfg.difficulty}
 	if cfg.get("rules",1)>=2 and not cfg.get("legacy",false):g.V.install(g,cfg)
-	Relics.install(g.festival,cfg.get("slots",[]))
+	if cfg.has("treasures"):
+		g.festival.treasures=cfg.treasures.duplicate()
+		g.festival.used_treasures={}
+		g.festival.counters={}
+	Relics.install(g.festival,[] if cfg.has("treasures") else cfg.get("slots",[]))
 	g.festival.potions=cfg.get("potions",0)
 	var boosted=cfg.get("boosted","")
 	if boosted in g.festival.uses:g.festival.uses[boosted]+=1
@@ -82,6 +86,7 @@ static func begin(g,s):
 		if p.round==1 and "dusk" in g.festival.curses:p.energy=maxi(0,p.energy-1)
 		if g.festival.erase("winter"):g.heroes[0].ap+=2
 		Prayers.pulse(g,"begin")
+		F.Auto.begin(g)
 	if s==0 and g.festival.erase("wake"): p.energy = mini(10,p.energy+1)
 	if s == 0 and p.round == 1 and "weight" in g.festival.curses:
 		g.heroes[0].ap = maxi(0,g.heroes[0].ap-1)
@@ -98,6 +103,12 @@ static func deployed(g, s, card, z, plus):
 	var h = g.heroes[s]
 	if s==0:
 		Prayers.pulse(g,"play",null,card.k)
+		F.Auto.apply(g,"play")
+		if card.k in DB.SPELLS:
+			F.Auto.apply(g,"spell")
+			if f.get("v",{}).get("skill",false):F.Auto.apply(g,"combo")
+		if card.k in [13,14]:F.Auto.apply(g,"trap")
+		if card.k in DB.WEAPONS:F.Auto.apply(g,"weapon")
 		f.plays[card.id] = f.plays.get(card.id,0)+1
 		if "burden" in f.curses and not f.has("burden"):
 			f.burden = true
@@ -128,6 +139,7 @@ static func deployed(g, s, card, z, plus):
 	if plus and (s!=0 or not f.has("v")) and "blood" in (f.signs if s==0 else f.foe):
 		h.armor += 2
 		note(g,s,F.SIGNS.blood[0],"blood")
+	if s==0 and u and u.s==0 and u.hp>0 and card.k in DB.ARMY:F.Auto.deploy(g,u)
 	if card.k not in DB.ARMY or not u or u.hp<=0 or u.s!=s: return
 	if s==0:
 		Prayers.pulse(g,"deploy",u)

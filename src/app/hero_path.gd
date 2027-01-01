@@ -414,7 +414,7 @@ static func record_style(s,a,tracker,won):
 			Forge.record_style(s,tracker.forge.links,"" if a.modern else deck_key(a.cards),a.mode)
 	s.last=a.cards.duplicate(true)
 	s.modern=a.modern
-	if a.modern: s.last=s.last.filter(func(c):return not c.bench)
+	if a.modern: s.last=s.last.filter(func(c):return not c.get("bench",false))
 	for i in tracker.totals:
 		s.tactics[i]=s.tactics.get(i,0)+tracker.totals[i].count
 

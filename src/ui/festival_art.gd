@@ -30,13 +30,3 @@ static func build_regions():
 
 static func draw(h,id,p,w,tint=Color.WHITE):
 	h.draw_texture_rect_region(ART,Rect2(p-Vector2.ONE*w*.5,Vector2.ONE*w),regions[id],tint)
-
-# Read back the atlas once when the first relief is built. Reliefs only use
-# the full-resolution layer.
-static var pixels:Image
-static func picture(id):
-	if not pixels:
-		pixels=ART.get_image()
-		if pixels.is_compressed():pixels.decompress()
-		pixels.clear_mipmaps()
-	return pixels.get_region(Rect2i(regions[id]))

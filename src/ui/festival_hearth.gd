@@ -105,7 +105,7 @@ func show(h,v,r):
 	fire(h,stage,t,night)
 	figure(h,r.race,Rect2(464,332,233,233),1.64,"hero",night)
 	var reselect=r.activity=="prepare" and r.prepared<0
-	var texts=["选一张牌，三选一烙印","查看祝福与诅咒" if not r.curses else "移除一项诅咒","生命已满" if r.hp==r.cap else "生命  %d → %d"%[r.hp,r.hp+Camp.rest_amount(r)],"护甲 +5  ·  指定一张起手"]
+	var texts=["选一张牌，三选一烙印","查看宝物与诅咒" if not r.curses else "移除一项诅咒","生命已满" if r.hp==r.cap else "生命  %d → %d"%[r.hp,r.hp+Camp.rest_amount(r)],"护甲 +5  ·  指定一张起手"]
 	for j in ZONES.size():
 		var entry=ZONES[j]
 		var id=entry[0]
@@ -121,7 +121,7 @@ func show(h,v,r):
 		Icons.glyph(h,entry[4],pos-Vector2(46,0),38)
 		stage.center(h,"重选" if id=="plan" and reselect else entry[1],pos+Vector2(18,0),108,21,tint if enabled else K.QUIET)
 		if hot and (not night or free or reselect):
-			stage.plate(h,texts[j] if not night else ("重选起手" if reselect and id=="plan" else "查看祝福与诅咒"),pos-Vector2(0,63),290,true)
+			stage.plate(h,texts[j] if not night else ("重选起手" if reselect and id=="plan" else "查看宝物与诅咒"),pos-Vector2(0,63),290,true)
 	if r.visitor>=0 and not r.visited_guest:
 		figure(h,Camp.GUESTS[r.visitor],Rect2(936,341,195,195),-.75,"guest",night)
 		stage.hit(h,"visitor",Rect2(944,329,190,247))
@@ -143,19 +143,17 @@ func draft(h,v,r,c):
 	var target=SLOT
 	target.position.y+=25
 	K.edge(h,target.grow(5),K.TEAL,18,3.)
-	if not c.bench:
-		h.full_card(c.k,target,true,1.,true)
-		h.Enchant.face_tag(h,target,c)
-	else:stage.center(h,"仅可选择出战牌",target.get_center(),218,21,K.SUB)
+	h.full_card(c.k,target,true,1.,true)
+	h.Enchant.face_tag(h,target,c)
 	stage.center(h,"指定起手  ·  占用一个名额",Vector2(1305,707),408,20,K.SUB)
-	v.button(h,"prepare","确认备战    +5 护甲" if r.activity=="" else "重新指定起手",1130,772,380,true,false,not c.bench)
+	v.button(h,"prepare","确认备战    +5 护甲" if r.activity=="" else "重新指定起手",1130,772,380,true)
 	if drag>=0 and motion.distance_to(origin)>9:
 		var face=Rect2(motion-Vector2(71,95),Vector2(142,190))
 		h.full_card(r.cards[drag].k,face,true,1.,true)
 		h.Enchant.face_tag(h,face,r.cards[drag])
 
 func handle(v,h,e):
-	if v.page!="plan" or v.prompt!="" or v.exhibit.item!="":drag=-1;return false
+	if v.page!="plan" or v.prompt!="":drag=-1;return false
 	if drag>=0 and (e is InputEventMouseMotion or e is InputEventScreenDrag):
 		motion=e.position
 		return true

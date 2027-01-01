@@ -64,7 +64,7 @@ func visits():
 		check(R.change(p,"visit",0,0) and not R.change(p,"visit",0,0),"one guest")
 		check("toll" not in r.curses and not r.activity,"exchange")
 		match j:
-			8:check(not r.relics and not r.slots and r.purged==1,"collector")
+			8:check(arr[0] not in F.treasures(r) and F.treasures(r).size()==arr.size()-1 and not r.slots and r.purged==1,"collector")
 			9:check(r.curses==[arr[0]] and X.count(r.curses)==1,"astrologer")
 			10:check(r.curses==[arr[0]] and arr[0] in X.TEMP,"priest")
 			11:check(r.cards[0].mod>=18 and not r.purged,"smith")
@@ -130,6 +130,8 @@ func replay_curse():
 	r.curses=["forget","thirst","toll","abyss"]
 	r.signs.append("redsong")
 	R.acquire(r,"censer")
+	r.slots=["censer"]
+	r.cards[0].bench=false
 	check(R.change(p,"challenge",0) and R.change(p,"fight",0),"challenge")
 	var g=board(r,0)
 	check(g.players[0].hand.size()==2,"forget")

@@ -49,7 +49,7 @@ const SIGNS={
 const RELICS={
 	"chalice":["猩红圣杯","消耗本战因诅咒损失的生命，对三格内敌人造成等量伤害，最多 6",2,2,0],
 	"casket":["万咒之匣","对三格内敌人造成持续诅咒数量的伤害，最多 5。至少 3 项时额外迟缓 1",1,1,0],
-	"censer":["净魂提灯","压制一项持续诅咒的战斗效果至下段末。绑定祝福同时暂停",1,1,0],
+	"censer":["净魂提灯","压制一项持续诅咒的战斗效果至下段末。绑定宝物同时暂停",1,1,0],
 	"reverse":["逆命铜镜","本段下次诅咒失血转给三格内可见敌兵，最多 3",2,2,0]
 }
 # Local card identity and visual carrier. Not registered with ordinary decks.

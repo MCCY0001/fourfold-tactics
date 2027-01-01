@@ -5,8 +5,17 @@ const M=preload("res://src/ui/ornaments.gd")
 const INKS=[Color.WHITE,Color("53caff"),Color("fcb43d"),Color("bf85ff"),Color("76ead3"),Color("44ecb6"),Color("bd91ff"),Color("73e38b"),Color("f58551"),Color("ffe785"),Color("71ebed"),Color("ff5979"),Color("ff7834"),Color("dd9cff"),Color("78a7ff"),Color("85b1e0"),Color("ffd97a"),Color("ecd589"),Color("ff4177"),Color("b963e9"),Color("a480f7"),Color("d15791"),Color("fdc97e"),Color("d688ff")]
 
 const Icons=preload("res://src/ui/festival_icons.gd")
-const Enchants=preload("res://data/festival_enchants.gd")
+const F=preload("res://data/festival.gd")
+const Enchants=F.Enchant
 const STAMPS=["plume","glass","salve","vow","lion","clan","coal","torchpot","dust","sand","stone","rivet","anchor"]
+
+# Rituals have their own rules. Other imprints keep the printed text intact.
+static func describe(base,tag):
+	if tag.has("rite"):return F.extra(tag)
+	var mod_id=tag.get("mod",0)
+	if not mod_id and not tag.get("echo",false):return base
+	var prefix="**附魔-"+F.BRANCH[mod_id]+"：**" if mod_id else ""
+	return base+("\n" if base else "")+prefix+F.extra(tag)
 
 static func rune(h,mod_id,p,r):
 	if mod_id not in range(1,INKS.size()) or r<3.:return

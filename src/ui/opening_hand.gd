@@ -282,9 +282,8 @@ func draw(h):
 				var item=h.g.players[0].tags[i]
 				if item.get("mod",0)>=3:label=h.g.Festival.F.title(item)
 			h.mid(label,face.position.x,582,CARD.x,19,h.GOLD)
-			var text = h.D.mechanic(k)
-			if tag.get("mod",0)>0:text=h.g.Festival.F.extra(tag)+"。"+text
-			var caption = h.rules.caption_rect(text,face,58.,125.,19)
+			var text = h.Enchant.describe(h.D.mechanic(k),tag)
+			var caption = h.rules.caption_rect(text,face,58.,135.,19)
 			h.rules.draw(h,text,caption,19,false,true)
 	if h.m.guide.course != null and not leaving and elapsed>=.49:
 		var focus = Rect2(center(h.m.guide.course.SWAP)-CARD*.5,CARD) if marked.is_empty() else ACCEPT

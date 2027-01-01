@@ -45,6 +45,7 @@ festival_schedule
 festival_routes
 festival_save
 festival_items
+festival_passives
 festival_vows
 festival_hex
 festival_camp

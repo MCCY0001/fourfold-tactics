@@ -955,6 +955,7 @@ func activate(id):
 		if festival_view.prompt!="" and id not in ["cup:yes","cup:cancel","prev"]: return
 		if id.begins_with("cup:"):
 			if not buttons.has(id): return
+			if id.begins_with("cup:pack_card:"):return
 			if not festival_view.stage.showing_map or id.get_slice(":",1) not in ["branch","trial","route","node","yes","cancel","hazard"]:
 				festival_view.fx.tap(self,id,buttons[id])
 			buttons.clear()

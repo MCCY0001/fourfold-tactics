@@ -75,7 +75,7 @@ func run():
 			e.double_click=click==1 and down
 			root.push_input(e,true)
 		await hold(5)
-	assert(m.profile.saga.rev==token+1 and offer in m.profile.saga.run.slots)
+	assert(m.profile.saga.rev==token+1 and offer in m.profile.saga.run.relics)
 	if m.profile.saga.run.get("dark",{}):await press("cup:refuse")
 	await hold(30)
 	await press("cup:branch:market")

@@ -94,7 +94,8 @@ func chest(h,v,r):
 		s.glow(h,pos,165,tint,.97)
 		s.aura(h,pos,126,grade,w)
 		if q.id=="coins":s.loot(h,15,pos,153)
-		else:s.loot_scene.rise(h,i,pos,(157 if card else 191)*(.4+.6*w),0,w,card,hot)
+		elif card:s.loot_scene.rise(h,i,pos,157*(.4+.6*w),0,w,hot)
+		else:s.emblem(h,item,pos,191*(.4+.6*w))
 		if t<1.91:continue
 		var rect=Rect2(x-219,458,438,255)
 		K.panel(h,rect,tint if s.selected!=i else K.GOLD)
@@ -182,7 +183,7 @@ func animate(h,v):
 		h.draw_arc(p,maxf(1.,385*t),0,TAU,96,Color(tint,1.-t),4.,true)
 
 func handle(v,h,e):
-	if v.page!="spring" or v.prompt!="" or v.exhibit.item!="":return false
+	if v.page!="spring" or v.prompt!="":return false
 	var r=h.m.profile.saga.run
 	if not r:return false
 	if e is InputEventMouseMotion or e is InputEventScreenDrag:

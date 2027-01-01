@@ -9,7 +9,7 @@ const GIFTS={"supply":"supply","smith":"train","clean":"clean","study":"study","
 const ACTIONS=["heal","train","clean","prepare"]
 const GOODS=["flask","forge"]
 const SERVICES=["小治疗药剂","重铸"]
-const INFO=["战斗中主动饮用，英雄恢复 4 生命。一次性消耗，不占宝物槽。","用一张牌换取展示的牌，移除原有附魔。每营一次。"]
+const INFO=["战斗中主动饮用，英雄恢复 4 生命。一次性消耗。","用一张牌换取展示的牌，移除原有附魔。每营一次。"]
 
 static func defaults(r):
 	r.merge({"activity":"","prepared":-1,"grant":"","boosted":"","potions":0,"guests":[],"visitor":-1,"visited_guest":false,
@@ -29,7 +29,7 @@ static func stock(r):
 	if rng.randf()<.30:
 		var more=r.get("rules",1)>=3 and F.Hex.count(r.curses)>0
 		var visitors=range(12 if more else 8).filter(func(j):return j not in r.guests)
-		if not r.relics:visitors.erase(8)
+		if not tradable(r):visitors.erase(8)
 		if not r.curses.any(func(id):return F.Hex.unlocked(r,id) and id not in ["scar","ban"]):visitors.erase(7)
 		for j in range(8,12):
 			if not r.curses.any(func(id):return F.Hex.permanent(id) and F.Hex.unlocked(r,id)):visitors.erase(j)
@@ -79,7 +79,7 @@ static func service(r,op,i,arg):
 			if not card or arg not in F.Enchant.offers(r,card):return false
 			card.mod=arg
 		"prepare":
-			if not card or card.bench:return false
+			if not card:return false
 			if not reseat:r.armor+=5
 			r.prepared=card.id
 		"clean":
@@ -95,7 +95,6 @@ static func service(r,op,i,arg):
 				add(r,F.HERO[r.race][3],3)
 			else:
 				r.relics.append(id)
-				if r.slots.size()<3:r.slots.append(id)
 		"supply":
 			if i==0:add(r,89)
 			elif i==1:r.coins+=2
@@ -108,14 +107,14 @@ static func service(r,op,i,arg):
 
 static func add(r,k,mod_id=0):
 	r.next+=1
-	r.cards.append({"k":k,"id":r.next,"mod":mod_id,"bench":false})
+	r.cards.append({"k":k,"id":r.next,"mod":mod_id})
 
 static func purge_selection(r):
-	if r.prepared>=0 and not r.cards.any(func(c):return not c.bench and c.id==r.prepared):r.prepared=-1
+	if r.prepared>=0 and not r.cards.any(func(c):return c.id==r.prepared):r.prepared=-1
 
 static func recast(r,i,k):
 	r.next+=1
-	r.cards[i]={"id":r.next,"k":k,"bench":r.cards[i].bench,"mod":0}
+	r.cards[i]={"id":r.next,"k":k,"mod":0}
 	purge_selection(r)
 
 static func purify(r,i):
@@ -149,8 +148,8 @@ static func visitor_text(r):
 		1:return "预见接下来两场正赛的方境和对手。"
 		2:return "以一张牌交换 "+D.CARDS[F.guest(r)].n+"，原附魔消失。"
 		3:return "交出两张普通牌，换取传承牌「守誓扈从」。"
-		4:return "上限 −4。每段一张手牌可补足 1 点能量差，净化同时失去契印。" if r.get("rules",1)>=2 else "承担沉重行囊，换取传奇祝福「断桥契印」。"
-		5:return "支付 3 战勋，令一件宝物下一战耐久增加 1。"
+		4:return "上限 −4。每段一张手牌可补足 1 点能量差，净化同时失去契印。" if r.get("rules",1)>=2 else "承担沉重行囊，换取传奇宝物「断桥契印」。"
+		5:return "支付 3 战勋，下一战开局获得 3 护甲。"
 		6:return "领取一瓶小治疗药剂，在对战中主动使用。"
 		7:return "牺牲 3 点生命上限解除一项普通诅咒。"
 		8:return "交出选中的宝物，解除一项持续诅咒。"
@@ -159,6 +158,9 @@ static func visitor_text(r):
 		11:return "封存持续诅咒，为指定普通牌烙印禁忌附魔。"
 	return ""
 
+static func tradable(r):
+	return F.treasures(r).filter(func(id):return id!="oath")
+
 static func trade_options(r,index):
 	if index not in range(r.curses.size()):return []
 	var key=r.curses[index]
@@ -166,7 +168,7 @@ static func trade_options(r,index):
 	var rng=RandomNumberGenerator.new()
 	rng.seed=hash([r.seed,r.stage,key,r.visitor])
 	match r.visitor:
-		8:return r.relics.duplicate()
+		8:return tradable(r)
 		9,10:
 			var pool=(F.Hex.TEMP if r.visitor==10 else F.Hex.EXTRA.keys()).filter(func(id):return id not in r.curses and F.Hex.permanent(id)==(r.visitor==9))
 			if r.visitor==10:
@@ -211,9 +213,7 @@ static func exchange(r,i,arg):
 				r.hp=mini(r.hp,r.cap)
 			r.curses.append(cost)
 			r.signs.append("oath")
-		5:
-			if i not in range(r.slots.size()):return false
-			r.boosted=r.slots[i]
+		5:r.armor+=3
 		6:r.potions+=1
 		7:
 			if i not in range(r.curses.size()) or r.curses[i] in ["ban","scar"] or r.cap<=6 or not F.Hex.unlocked(r,r.curses[i]):return false
@@ -231,7 +231,7 @@ static func exchange(r,i,arg):
 			var old=r.curses[arg]
 			if guest==8:
 				var item=options[i]
-				r.slots.erase(item)
+				r.signs.erase(item)
 				r.relics.erase(item)
 				if r.boosted==item:r.boosted=""
 				if purify(r,arg):r.grant="train"

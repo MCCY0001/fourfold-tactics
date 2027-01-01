@@ -565,12 +565,12 @@ func paint_interface():
 			action_choice()
 			return
 		if m.can_inspect():
-			if belt.slot<0:m.guide.draw(self)
+			if not belt.drinking:m.guide.draw(self)
 			m.feedback.draw_banner(self)
 			m.feedback.draw_deal(self)
 			if m.pending_ai.is_empty():
 				indicator.draw(self)
-				if belt.slot<0:draw_preview()
+				if not belt.drinking:draw_preview()
 				if showing.is_empty() and not m.dragging:
 					m.feedback.draw_notice(self)
 		if not m.pending_ai.is_empty() and not (m.confirm or m.battle_settings or m.scenic):
@@ -614,7 +614,7 @@ func durability(a):
 
 
 func over_panel(pos):
-	if belt.visible_in(self) and (belt.strip.has_point(pos) or (belt.slot>=0 and belt.INFO.has_point(pos))):return true
+	if belt.visible_in(self) and (belt.strip.has_point(pos) or (belt.drinking and belt.INFO.has_point(pos))):return true
 	if action_strip.has_point(pos):
 		return true
 	if m.feedback.ResourceArt.contains(pos) or m.history.panel.has_point(pos):
@@ -892,12 +892,8 @@ func draw_preview():
 	var caption = "" if hero else D.type_line(k)
 	if target.has("i") and not g.festival.is_empty() and target.i<g.players[0].tags.size():
 		var item = g.players[0].tags[target.i]
-		if item.has("rite"):
-			caption=g.Festival.F.title(item)
-			description=g.Festival.F.extra(item)
-		elif item.get("mod",0)>0 or item.get("echo",false):
-			if item.mod in [3,4]:caption = g.Festival.F.title(item)
-			description = g.Festival.F.extra(item)+"。"+description
+		if item.has("rite") or item.get("mod",0) in [3,4]:caption=g.Festival.F.title(item)
+		description=Enchant.describe(description,item)
 	if u and u.has("rite"):
 		caption=g.Festival.F.title(u)
 		description=g.Festival.F.extra(u)
@@ -920,7 +916,7 @@ func draw_preview():
 	var zoom = 1. if m.touch.active >= 0 or not pinned.is_empty() or m.profile.reduced_motion else lerpf(.91,1.,smoothstep(0.,.105,m.tick-preview_since))
 	var text_size = 21
 	var face = Rect2(-138,rules.FRAME_PAD,276,368)
-	var body = rules.caption_rect(description,face,49.,130.,text_size)
+	var body = rules.caption_rect(description,face,49.,154. if "\n" in description else 130.,text_size)
 	var height = 454. if description.is_empty() else body.end.y+25.
 	var width = face.size.x+2.*rules.FRAME_PAD
 	if hero:
@@ -1288,9 +1284,15 @@ const SELECTION_TEXT_WIDTH = 268.
 const SELECTION_WIDTH = SELECTION_TEXT_WIDTH + 2.*InterfaceRules.FRAME_PAD
 
 
+func selection_text(k):
+	var base=D.mechanic(k)
+	if g.festival.is_empty() or m.chosen not in range(g.players[0].tags.size()):return base
+	return Enchant.describe(base,g.players[0].tags[m.chosen])
+
+
 func selection_panel(k):
 	if k == D.CRYSTAL: return Rect2()
-	var lines = 0 if m.dragging else rules.lines(D.mechanic(k),SELECTION_TEXT_WIDTH,18).size()
+	var lines = 0 if m.dragging else rules.lines(selection_text(k),SELECTION_TEXT_WIDTH,18).size()
 	var height = (66. if m.anchor >= 0 else 104.) + lines*23.
 	if m.guide.card_lesson(m,k) != "":
 		height += 61.
@@ -1321,8 +1323,9 @@ func details():
 			if lesson != "":
 				rules.draw(self,lesson,Rect2(x,y,SELECTION_TEXT_WIDTH,54),20,false,true)
 				y += 61
-			if not D.mechanic(k).is_empty():
-				rules.draw(self,D.mechanic(k),Rect2(x,y,SELECTION_TEXT_WIDTH,rect.end.y-y-10),18,m.can_inspect(),true)
+			var text=selection_text(k)
+			if not text.is_empty():
+				rules.draw(self,text,Rect2(x,y,SELECTION_TEXT_WIDTH,rect.end.y-y-10),18,m.can_inspect(),true)
 		return
 	if pos in g.traps and not g.units.has(pos):
 		var trap = g.traps[pos]
@@ -1368,7 +1371,7 @@ func battle():
 		var tag = "幻魂" if actor.phantom else C[actor.k].n
 		Metal.cut(self,Rect2(937,610,225,42),9,Color("0b192cf7"))
 		ThemeKit.label(self,tag,947,638,205,20,GOLD,true,true)
-	if m.pending_ai.is_empty() and m.choice_target < 0 and belt.slot<0:
+	if m.pending_ai.is_empty() and m.choice_target < 0 and not belt.drinking:
 		details()
 	var skill_step = m.guide.course == null or m.guide.course.teaching("skill")
 	var show_skill = skill_step and abilities() and m.casting != "skill"

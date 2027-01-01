@@ -12,8 +12,8 @@ const EXTRA={
 }
 const TIPS={
 	"cards":"从三组卡牌中选一组", "foreign":"可选其他英雄的卡牌",
-	"pair":"牌包附带宝物或祝福", "blessing":"选择一项祝福",
-	"treasure":"选择一件宝物", "choice":"从祝福或宝物中选一项",
+	"pair":"牌包附带宝物", "blessing":"选择一件宝物",
+	"treasure":"选择一件宝物", "choice":"选择一件宝物",
 	"legacy":"从传承牌或宝物中选一项", "train":"额外附魔一次",
 	"crown":"赢得本届大典冠军"
 }
@@ -73,9 +73,9 @@ static func icon(h,id,p,merit):
 				h.draw_set_transform(p+Vector2(i*14,abs(i)*4),i*.25,Vector2.ONE*.42)
 				h.m.feedback.card_back(h,h.BLUE if id=="cards" else Color("d688ff"))
 			h.transform_card()
-		"blessing":Icons.glyph(h,5,p,80)
+		"blessing","choice":Icons.loot(h,12,p,73)
 		"train":Icons.glyph(h,4,p,77)
-		"choice","pair":
+		"pair":
 			Icons.glyph(h,5,p-Vector2(12,10),62)
 			Icons.loot(h,12,p+Vector2(13,12),52)
 		"legacy":Icons.loot(h,10,p,75)

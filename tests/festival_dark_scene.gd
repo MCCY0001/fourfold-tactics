@@ -47,7 +47,7 @@ func run():
 	await hold(20)
 	await press("cup:curses")
 	await hold(24)
-	await inspect_object(r.curses[0])
+	await check_inline(r.curses[0])
 	await press("cup:back")
 	await frame()
 	require(h.festival_view.page=="fire","curse inspection stays at camp")

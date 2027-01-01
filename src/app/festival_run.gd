@@ -12,7 +12,6 @@ const Path = preload("res://src/app/hero_path.gd")
 const LENGTHS = [3,5,8]
 const Camp=preload("res://src/app/festival_camp.gd")
 const PHASES = ["gift","road","battle","reward","boon","camp","report"]
-const LANES = ["延续","转型","补强"]
 const REGIONS = ["林中哨所","冰巢巡礼","火口盟书","渡口魂舟","王都演武","铸城旧轨","峡谷战阵","月镜双门"]
 
 static func fresh():
@@ -25,12 +24,17 @@ static func level(stats):
 	return int(stats.xp>=1)+int(stats.xp>=4)+int(stats.xp>=10)
 
 static func active(r):
-	return r.cards.filter(func(c):return not c.bench)
+	# Archived results and an old battle journal retain the cards actually played.
+	return r.cards.filter(func(c):return not c.get("bench",false))
+
+static func merge_old_deck(r):
+	if r.get("slots") is Array:r.slots=[]
+	for card in r.cards:
+		if card is Dictionary:card.erase("bench")
 
 static func acquire(r,id):
 	if id not in F.RELICS or id in r.relics:return false
 	r.relics.append(id)
-	if r.slots.size()<3:r.slots.append(id)
 	return true
 
 static func upgrade(book):
@@ -38,6 +42,8 @@ static func upgrade(book):
 	var r=book.get("run")
 	if not r is Dictionary or r.is_empty() or not r.get("signs") is Array:return
 	if not r.get("cards") is Array or not r.get("stage") is int or not r.get("seed") is int or r.get("race") not in F.ROSTER:return
+	if r.get("phase")!="report" and not (r.get("phase")=="battle" and (r.get("journal",[]) or r.get("follow",[]))):
+		merge_old_deck(r)
 	Camp.migrate(r)
 	S.Map.migrate(r,S.PLAN,S.NAMES)
 	if r.get("rules",1)==3 and not r.has("terms"):r.terms={}
@@ -60,7 +66,7 @@ static func valid(book):
 	var r = book.run
 	if r.is_empty(): return true
 	if r.get("phase") not in PHASES or r.get("race") not in F.HERO or r.get("length") not in LENGTHS: return false
-	if not Rules.valid(r.get("cards")) or r.cards.any(func(c):return not c.get("bench") is bool) or active(r).is_empty(): return false
+	if not Rules.valid(r.get("cards")) or r.cards.any(func(c):return not c.get("bench",false) is bool) or active(r).is_empty(): return false
 	if not r.get("slots") is Array or not r.get("relics") is Array or r.slots.size()>3:return false
 	for id in r.slots:
 		if id not in r.relics or r.slots.count(id)!=1:return false
@@ -109,9 +115,9 @@ static func rng_for(r,stream):
 static func pick(rng,items):
 	return items[rng.randi_range(0,items.size()-1)]
 
-static func give(r,k,mod=0,bench=false):
+static func give(r,k,mod=0):
 	r.next += 1
-	r.cards.append({"k":k,"id":r.next,"mod":mod,"bench":bench})
+	r.cards.append({"k":k,"id":r.next,"mod":mod})
 
 static func open(book,race,lane,length,diff,year,number):
 	if not book.run.is_empty() or race not in F.HERO or length not in LENGTHS or diff not in range(3): return false
@@ -190,9 +196,16 @@ static func config(r):
 	if r.has("legacy_signs"):
 		signs=signs.map(func(a):return {"counterguard":"anchor","vanguard":"banner"}.get(a,a))
 	var challenge=[F.Hex.BAN.keys()[foe.realm]] if r.get("challenge",false) and not r.trial else []
-	return {"terms":r.get("terms",{}).duplicate(),"purged":r.get("purged",0),"rules":r.get("rules",1),"reserve":r.cards.filter(func(c):return c.bench),"cards":active(r),"enemy":enemy,"prepared":r.prepared,"potions":r.potions,"boosted":r.boosted,"slots":[] if r.has("legacy_signs") else r.slots,"legacy":r.has("legacy_signs"),"signs":r.get("legacy_signs",r.signs),"foe_signs":signs,"final":final,"tower":tower,
+	var config_data={"terms":r.get("terms",{}).duplicate(),"purged":r.get("purged",0),"rules":r.get("rules",1),"cards":active(r),"enemy":enemy,"prepared":r.prepared,"potions":r.potions,"boosted":r.boosted,"slots":[] if r.has("legacy_signs") else r.slots,"legacy":r.has("legacy_signs"),"signs":r.get("legacy_signs",r.signs),"foe_signs":signs,"final":final,"tower":tower,
 		"curses":r.curses+challenge+(["ban"] if r.trial else []),"limit":6 if r.trial else 0,
 		"hp":r.hp,"armor":r.armor,"cap":r.cap,"enemy_hp":Rules.enemy_hp(rank),"difficulty":rank}
+	# Only an unfinished replay can still refer to the former reserve.
+	if r.cards.any(func(c):return c.has("bench")):
+		config_data.reserve=r.cards.filter(func(c):return c.get("bench",false))
+	elif not config_data.legacy:
+		config_data.treasures=r.relics.duplicate()
+		config_data.slots=[]
+	return config_data
 
 static func start_fight(r,which):
 	var trial = which==2
@@ -225,7 +238,7 @@ static func sample(r,rng,candidates,avoid):
 		if k in avoid: continue
 		var owned = r.cards.filter(func(c):return c.k==k).size()
 		var synergy=0
-		for tag in r.signs+r.slots:
+		for tag in F.treasures(r):
 			if k in F.LINK.get(tag,[]): synergy+=4
 		var weight = maxi(1,9+synergy+mini(3,r.stage)-DB.CARDS[k].rank*2-2*owned)
 		for j in weight: pool.append(k)
@@ -238,7 +251,7 @@ static func offers(r):
 	var shift = F.path(r.race,(lane+rng.randi_range(1,2))%3)
 	var previous = r.get("seen",[])
 	var links=[]
-	for tag in r.signs+r.slots: links.append_array(F.LINK.get(tag,[]).filter(func(k):return DB.allowed(k,r.race)))
+	for tag in F.treasures(r): links.append_array(F.LINK.get(tag,[]).filter(func(k):return DB.allowed(k,r.race)))
 	var carry = sample(r,rng,own.payoff+own.support+own.pics+links,previous)
 	var pivot = sample(r,rng,shift.opening+shift.pics,[carry])
 	var useful = [4,89,90,13,14] if active(r).filter(func(c):return DB.CARDS[c.k].c<=2).size()<4 else [15,16,22,24,5,23,100]
@@ -276,28 +289,29 @@ static func next_camp(r):
 	routes(r)
 	var rng = rng_for(r,"market")
 	var road = F.path(r.race,rng.randi_range(0,2))
-	var extra=available(r,Items.SPECIAL[r.race]+Items.GENERAL+[Items.LOCAL[r.visited.back()]])
-	var treasure=pick(rng,extra) if extra else "supply"
-	extra.erase(treasure)
-	var blessing=pick(rng,available(r,Prayers.COMMON+Prayers.CAMP+Prayers.HERO[r.race]))
-	r.market=[pick(rng,road.opening),pick(rng,road.payoff),treasure,pick(rng,extra) if extra else 23,blessing,F.HERO[r.race][3]]
+	var stock=draw_items(r,rng,3,[],true)
+	r.market=[pick(rng,road.opening),pick(rng,road.payoff),stock[0],stock[1],stock[2],F.HERO[r.race][3]]
 	r.penalty=pick(rng,Items.PRICES.keys().filter(func(id):return id not in r.curses))
+	var extra=available(r,F.pool(r.race)).filter(func(id):return id in F.RELICS)
 	r.trophy=pick(rng,extra) if extra else "scroll"
 	var rare=DB.LIST.filter(func(k):return DB.allowed(k,r.race) and DB.CARDS[k].rank>=2)
+	for i in [2,3,4]:
+		if r.market[i]=="supply":r.market[i]=null
 	r.market[0]=pick(rng,rare)
 	r.market[1]=pick(rng,F.path(r.foreign,r.lane).payoff)
 	r.forge = pick(rng,road.support+road.payoff)
 	Camp.stock(r)
 	if r.has("bargain"):r.bargain={}
 
-static func available(r,pool):
+static func available(r,pool,market=false):
 	var result=[]
 	for id in pool:
-		if id=="accord" and r.get("rules",1)>=2:
-			var enabled=false
-			for race in 8:
-				if race!=r.race and Items.SPECIAL[race].any(func(a):return a in r.relics) and r.cards.any(func(c):return DB.CARDS[c.k].race==race):enabled=true
-			if not enabled:continue
+		if id not in F.EXCLUSIVE[r.race] and id not in F.UNIVERSAL:continue
+		if id in ["warm","afterglow"] and r.has("atlas"):
+			var places=["camp","clinic"] if id=="warm" else ["camp"]
+			if not S.Map.reachable(r.atlas,places,r.stage-1 if market else -1):continue
+		if id=="craft" and not r.cards.any(func(c):return c.k in DB.WEAPONS):continue
+		if id in ["dust","lens"] and not r.cards.any(func(c):return c.k in DB.SPELLS):continue
 		if id not in r.relics and id not in r.signs and id not in result:result.append(id)
 	return result
 
@@ -308,24 +322,37 @@ static func add_sign(r,id):
 	if id in F.RELICS:acquire(r,id)
 	elif id in F.BLESSINGS and id not in r.signs:r.signs.append(id)
 
+# Mix a class-specific option with shared options. The seed and already
+# owned items determine every pick, including the preview of a paired pack.
+static func draw_items(r,rng,count,priority=[],market=false):
+	var own=available(r,F.EXCLUSIVE[r.race])
+	var shared=available(r,F.UNIVERSAL,market)
+	var result=[]
+	for id in priority:
+		if id in own or id in shared or id=="edition":
+			result.append(id)
+			own.erase(id)
+			shared.erase(id)
+	for source in [own,shared]:
+		if result.size()<count and source:
+			result.append(source.pop_at(rng.randi_range(0,source.size()-1)))
+	var rest=own+shared
+	while result.size()<count and rest:
+		result.append(rest.pop_at(rng.randi_range(0,rest.size()-1)))
+	# Only possible with an exceptionally full collection.
+	while result.size()<count:result.append("supply")
+	return result
+
 static func bonuses(r,kind):
-	var rng=rng_for(r,"boon")
-	var region=r.fights.back().realm
-	var core=Items.SPECIAL[r.race][0]
-	var other=pick(rng,Items.SPECIAL[r.race].slice(1))
-	var local=Items.LOCAL[region]
-	var relic=pick(rng,Items.GENERAL)
-	var owned=pick(rng,Prayers.HERO[r.race])
-	var shared=pick(rng,Prayers.COMMON+Prayers.CAMP+["trail","torch","watch"])
-	var prayer=Prayers.REGION[region]
-	var pool=[owned,shared,prayer]+Prayers.HERO[r.race]+Prayers.COMMON
+	var preferred=[]
 	match kind:
-		"pair":pool=[core,"banner","anchor"]
-		"treasure":pool=[core,other,relic,local]+Items.SPECIAL[r.race]+Items.GENERAL
-		"advanced","legend":pool=[owned,local,shared,other,prayer]+pool
-		"fusion":pool=[Items.SPECIAL[r.foreign][0],other,local]+Items.SPECIAL[r.foreign]+Items.GENERAL
-		"trial":pool=["edition",local,other,core,relic]+Items.GENERAL
-	return available(r,pool+["edition","supply","scroll"]).slice(0,3)
+		"pair":preferred=[F.HERO[r.race][1],"banner","anchor"]
+		"treasure":preferred=[F.HERO[r.race][1]]
+		"trial":preferred=["edition"]
+		"advanced","legend","fusion":
+			var own=available(r,F.EXCLUSIVE[r.race])
+			if own:preferred=[pick(rng_for(r,"focus"),own)]
+	return draw_items(r,rng_for(r,"boon"),3,preferred)
 
 static func close(p,result):
 	var b = p.saga
@@ -386,6 +413,7 @@ static func settle(p,g,retreat=false):
 	r.hp = f.hp
 	r.armor = 0
 	r.erase("legacy_signs")
+	merge_old_deck(r)
 	for id in F.Hex.TEMP:
 		r.curses.erase(id)
 		if r.has("terms"):r.terms.erase(id)
@@ -421,6 +449,8 @@ static func change(p,action,i=0,arg=0):
 		# Retain the opponent, seed and pre-fight loadout. Only replayed actions reset.
 		r.journal.clear()
 		r.follow.clear()
+		r.erase("legacy_signs")
+		merge_old_deck(r)
 		return true
 	if action=="challenge" and r.get("rules",1)>=3 and (r.phase=="road" or (r.phase=="camp" and r.branch!="")) and i==r.choice:
 		r.challenge=not r.challenge
@@ -443,11 +473,11 @@ static func change(p,action,i=0,arg=0):
 		var kind=S.bonus(r)
 		if i==3: r.coins += 2
 		else:
-			for k in r.offers[i]: give(r,k,0,arg==1)
-		var core=F.HERO[r.race][1]
+			for k in r.offers[i]: give(r,k)
 		if kind=="pair" and i<3:
-			var pair=[core,"banner","anchor"][i]
-			add_sign(r,pair)
+			var pair=bonuses(r,"pair")[i]
+			if pair=="supply":r.coins+=3
+			else:add_sign(r,pair)
 			next_camp(r)
 		elif kind in ["train","foreign"]:
 			next_camp(r)
@@ -495,26 +525,10 @@ static func change(p,action,i=0,arg=0):
 			routes(next)
 			r.stargaze.append(next.route[0])
 		return true
-	var card = r.cards[i] if i in range(r.cards.size()) else {}
-	if action in ["move","remove","swap"]:
-		if card.is_empty(): return false
-		if action=="swap":
-			if arg not in range(r.cards.size()) or r.cards[arg].bench==card.bench: return false
-			r.cards[arg].bench = card.bench
-			card.bench = not card.bench
-			Camp.purge_selection(r)
-			return true
-		if not card.bench and active(r).size()==1: return false
-		if action=="move": card.bench = not card.bench
-		else: r.cards.remove_at(i)
+	if action=="remove":
+		if i not in range(r.cards.size()) or r.cards.size()==1:return false
+		r.cards.remove_at(i)
 		Camp.purge_selection(r)
-		return true
-	if action=="equip" and i in range(r.relics.size()):
-		var id=r.relics[i]
-		if id in r.slots:r.slots.erase(id)
-		elif r.slots.size()<3:r.slots.append(id)
-		elif arg in range(3):r.slots[arg]=id
-		else:return false
 		return true
 	if action=="buy" and i in range(10):
 		if not Camp.here(r,"market"):return false

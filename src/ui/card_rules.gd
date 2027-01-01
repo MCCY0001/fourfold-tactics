@@ -48,6 +48,13 @@ func lines(text, width, size):
 	var key = [text, width, size]
 	if cache.has(key):
 		return cache[key]
+	# An enchantment begins a new paragraph even if the first rule is short.
+	if "\n" in text:
+		var paragraphs = []
+		for paragraph in text.split("\n",false):
+			paragraphs.append_array(lines(paragraph,width,size))
+		cache[key] = paragraphs
+		return paragraphs
 	# Keep emphasized phrases, numbers and trailing punctuation together.
 	var words = []
 	var parts = text.split("**")
@@ -109,7 +116,7 @@ func caption_rect(text, face: Rect2, gap, max_height, size):
 func layout(text, rect, size, centered = true):
 	var rows = lines(text, rect.size.x, size)
 	# Prefer complete sentences in the preview when they fit the same line budget.
-	if centered and rows.size() > 1 and "。" in text:
+	if centered and rows.size() > 1 and "。" in text and "\n" not in text:
 		var phrases = []
 		var parts = text.split("。")
 		for i in parts.size():

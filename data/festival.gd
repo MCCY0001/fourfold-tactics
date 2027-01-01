@@ -45,7 +45,42 @@ const LEGACY_SIGNS = {
 static var OLD=blessings()
 static var BLESSINGS=OLD.merged(preload("res://data/festival_vows.gd").DATA,true).merged(Hex.SIGNS)
 const ENEMY={"counterguard":["反攻卫队","首次击杀后英雄加 2 护甲"],"vanguard":["先遣营","首个部署士兵获得圣盾并可立即行动"]}
-static var SIGNS=BLESSINGS.merged(RELICS).merged(ENEMY)
+const Auto=preload("res://src/core/festival_passives.gd")
+# Stable historical IDs remain readable. Only these pools issue new treasures.
+const EXCLUSIVE=[
+	["wall","join","white","light","lion","vow"],
+	["heat","cast","boiler","gear","kiln","rivet"],
+	["hunt","pathfinder","quiver","beast","fang","lure"],
+	["blood","drain","pyre","still","coal","ember"],
+	["drum","surge","rage","march","clan","howl"],
+	["mirror","shimmer","double","pinch","glass","veil"],
+	["frost","rime","hatch","blizzard","wake","scale"],
+	["soul","wick","harbor","whisper","ghost","chime"]
+]
+const UNIVERSAL=["torch","watch","trail","valor","attune","craft","settle","warm","afterglow","banner","anchor","scroll","salve","stone","lens","dust"]
+# These universal items only appear alongside their contract or curse.
+const CONTRACT=["oath","redsong","convert","favor","wisdom","water","reborn","hexmark","transfer","chalice","casket","censer"]
+static var SIGNS=descriptions()
+
+static func descriptions():
+	var result=BLESSINGS.merged(ENEMY)
+	for id in RELICS:result[id]=[RELICS[id][0],Auto.description(id)]
+	return result
+
+static func treasures(r):
+	var ids=r.get("signs",[]).duplicate()
+	for id in r.get("relics",r.get("slots",[])):
+		if id not in ids:ids.append(id)
+	return ids
+
+static func owner(id):
+	for race in EXCLUSIVE.size():
+		if id in EXCLUSIVE[race]:return race
+	return -1
+
+static func pool(race):
+	return EXCLUSIVE[race]+UNIVERSAL
+
 static func blessings():
 	var out=LEGACY_SIGNS.duplicate()
 	for id in Items.OLD:out.erase(id)
@@ -172,7 +207,7 @@ static func lane_for(r):
 		var road = path(r.race,i)
 		var score = 2 if i == r.lane else 0
 		for c in r.cards:
-			if not c.bench and c.k in road.opening+road.payoff+road.support:
+			if not c.get("bench",false) and c.k in road.opening+road.payoff+road.support:
 				score += 1 + int(c.mod != 0)
 		if score > best:
 			best = score

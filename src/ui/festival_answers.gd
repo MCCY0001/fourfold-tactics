@@ -66,7 +66,7 @@ func label(g,q,z):
 	match q.kind:
 		"suppress":return F.CURSES[q.data[z]].get_slice(" · ",0)
 		"order":return " · ".join(q.data[z].map(func(i):return g.C[p.pile[-1-i]].n))
-		"swapcard":return "换入 "+F.title(g.festival.v.reserve[z])
+		"swapcard":return "换入 "+F.title(p.stock.back() if g.festival.v.swap_top else g.festival.v.reserve[z])
 		"draw":return "替代正常抽牌"
 	if card(q):return F.title(p.tags[z])+"  #"+str(z+1)
 	return g.C[g.units[z].k].n if z in g.units else "落点  %d 行 %d 列"%[z/9+1,z%9+1]

@@ -1,6 +1,7 @@
 extends RefCounted
 ## A sealed layer stores the entire offer. Opening it reveals information only.
 const F=preload("res://data/festival.gd")
+const Map=preload("res://src/app/festival_map.gd")
 const X=F.Hex
 const D=F.DB
 const NAMES=["幽影宝箱","噬魂宝箱","深渊宝箱"]
@@ -19,10 +20,6 @@ static func pick(rng,pool):
 
 static func risks(r,temporary,rich=false):
 	var ids=F.CURSES.keys().filter(func(key):return X.allowed(r,key) and key!="scar" and (key in X.TEMP)==temporary)
-	if r.slots.size()<3:ids.erase("seal")
-	if not r.slots:
-		ids.erase("silence")
-		ids.erase("toll")
 	if not r.armor:ids.erase("rust")
 	if r.stage>=r.length-1:
 		ids.erase("debt")
@@ -38,23 +35,20 @@ static func deal(r,quality,rng,index,exclude):
 	var id=""
 	var arg=0
 	var label=""
-	var signs=X.SIGNS.keys().filter(func(k):return k not in r.signs and k not in exclude)
+	var signs=F.CONTRACT.filter(func(k):return k in X.SIGNS and k not in r.signs and k not in exclude)
 	var held=X.count(r.curses)+int(quality>0)
-	if not held:signs=signs.filter(func(key):return key not in ["favor","wisdom","walker","crown","malice","breakpin","reborn","water","clearheart"])
-	if held+maxi(0,r.length-1-r.stage)<4:signs.erase("crown")
-	if held+maxi(0,r.length-1-r.stage)<3:signs.erase("walker")
-	if r.stage>=r.length-1:
-		if held==0:signs.erase("wash")
-		if held+r.purged<2:signs.erase("clearheart")
-		if r.purged>0:signs.erase("reborn")
-	var relics=(X.RELICS.keys()+F.Items.SPECIAL[r.race]).filter(func(k):return k not in r.relics and k not in exclude)
+	if not held:signs.erase("favor")
+	if held<2:signs.erase("wisdom")
+	if r.purged>0:signs.erase("reborn")
+	if not held or not Map.reachable(r.atlas,["camp","clean"]):
+		signs.erase("water")
+		signs.erase("reborn")
+	var relics=(F.CONTRACT+F.EXCLUSIVE[r.race]).filter(func(k):return k in F.RELICS and k not in r.relics and k not in exclude)
 	if quality==2:
-		var legends=[F.HERO[r.race][1]]+X.RELICS.keys()+[F.Items.LOCAL[r.visited.back()]]
-		legends=legends.filter(func(k):return k not in r.relics and k not in exclude)
+		var legends=relics.filter(func(k):return k==F.HERO[r.race][1] or k in X.RELICS)
 		if legends:relics=legends
-		var focus=["redsong","convert","walker","crown","reborn","clearheart","breakpin","transfer"].filter(func(k):return k in signs)
+		var focus=["redsong","convert","reborn","transfer"].filter(func(k):return k in signs)
 		if focus:signs=focus
-	if quality and "censer" in relics and cost in ["debt","levy","sorrow"] and not r.curses.any(func(k):return X.permanent(k) and k not in ["debt","levy","sorrow"]):relics.erase("censer")
 	if quality and index==0 and relics:
 		id=pick(rng,relics)
 	elif (index==1 or (quality>0 and index==2)) and signs:
@@ -157,14 +151,13 @@ static func grant(r,o,tier,source):
 	if not X.allowed(r,o.cost) or o.id in r.relics or o.id in r.signs:return false
 	if o.id in F.RELICS:
 		r.relics.append(o.id)
-		if r.slots.size()<3:r.slots.append(o.id)
 	elif o.id in F.BLESSINGS:r.signs.append(o.id)
 	elif o.id in ["heir","rare"]:
 		r.next+=1
-		r.cards.append({"id":r.next,"k":o.arg,"mod":3 if o.id=="heir" else 0,"bench":false})
+		r.cards.append({"id":r.next,"k":o.arg,"mod":3 if o.id=="heir" else 0})
 	elif o.id=="rite":
 		r.next+=1
-		r.cards.append({"id":r.next,"k":X.CARDS[o.arg][0],"rite":o.arg,"mod":0,"bench":false})
+		r.cards.append({"id":r.next,"k":X.CARDS[o.arg][0],"rite":o.arg,"mod":0})
 	elif o.id=="coins":r.coins+=o.arg
 	elif o.id=="seal_card":
 		var cards=r.cards.filter(func(a):return a.id==o.arg[0] and a.mod==0 and not a.has("rite"))
@@ -227,7 +220,7 @@ static func variants(r,kind):
 	var candidates=[]
 	match kind:
 		0,5:
-			candidates=(F.Items.GENERAL if not kind else F.Items.SPECIAL[r.race]).filter(func(id):return id not in r.relics)
+			candidates=(F.UNIVERSAL if not kind else F.EXCLUSIVE[r.race]).filter(func(id):return id in F.RELICS).filter(func(id):return id not in r.relics)
 			if candidates:
 				var id=pick(rng,candidates)
 				opts.append([id,F.SIGNS[id][0],F.SIGNS[id][1]])
@@ -237,7 +230,7 @@ static func variants(r,kind):
 		2:
 			if r.stage<r.length-1:opts.append([8,"战勋 +8","立即获得 8 战勋"])
 		3:
-			candidates=["double","boiler","shimmer","surge","wick","white","rime","still","torch","stones","rescue","vigil"].filter(func(id):return id not in r.signs)
+			candidates=F.pool(r.race).filter(func(id):return id in F.BLESSINGS and id not in r.signs and id not in ["warm","afterglow","craft"])
 			while candidates and opts.size()<3:
 				var id=candidates.pop_at(rng.randi_range(0,candidates.size()-1))
 				opts.append([id,F.SIGNS[id][0],F.SIGNS[id][1]])
@@ -245,17 +238,18 @@ static func variants(r,kind):
 			for c in r.cards:
 				if c.mod!=0 or c.has("rite"):continue
 				if kind==6:
-					if not c.bench and r.cards.filter(func(a):return not a.bench).size()==1:continue
-					opts.append([c.id,F.title(c)+"  #"+str(c.id),"获得一张未附魔的新副本"])
+					if r.cards.size()==1:continue
+					opts.append([c.id,F.title(c),"获得一张未附魔的新副本"])
 				else:
 					var rare=F.Enchant.offers(r,c,true)
 					if not rare:continue
-					opts.append([[c.id,rare[0]],F.title(c)+"  #"+str(c.id)+" · "+F.BRANCH[rare[0]],F.EXTRAS[rare[0]]])
+					opts.append([[c.id,rare[0]],F.title(c)+" · "+F.BRANCH[rare[0]],F.EXTRAS[rare[0]]])
 	return opts
 
 static func price_text(kind):
 	var key=COSTS[kind]
-	return X.SPECIAL.get(key,F.CURSES[key])+" · "+X.duration(key)
+	var price=X.SPECIAL.get(key,F.CURSES[key])
+	return price.trim_suffix("，至净化")+"，直至净化" if X.permanent(key) else price
 
 static func sign(r,kind,index):
 	var options=variants(r,kind)
@@ -266,11 +260,10 @@ static func sign(r,kind,index):
 	match kind:
 		0,5:
 			r.relics.append(arg)
-			if r.slots.size()<3:r.slots.append(arg)
 		1,6:
 			var k=arg if kind==1 else r.cards.filter(func(c):return c.id==arg)[0].k
 			r.next+=1
-			r.cards.append({"k":k,"mod":3 if kind==1 else 0,"id":r.next,"bench":false})
+			r.cards.append({"k":k,"mod":3 if kind==1 else 0,"id":r.next})
 		2:r.coins+=8
 		3:r.signs.append(arg)
 		4:r.cards.filter(func(c):return c.id==arg[0])[0].mod=arg[1]

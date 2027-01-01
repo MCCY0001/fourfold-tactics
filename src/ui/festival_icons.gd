@@ -38,6 +38,13 @@ static func glyph(h,id,p,w,tint=Color.WHITE):
 static func loot(h,id,p,w,tint=Color.WHITE):
 	Art.draw(h,LOOT[id],p,w,tint)
 
+# The rim passes behind the crown's band, including on smaller unrevealed nodes.
+static func crown(h,p,size,future):
+	var width=clampf(size*.87,44.,70.)
+	var center=p-Vector2(0,size*.36+width*.34)
+	loot(h,14,center+Vector2(0,2),width+3,K.NAVY)
+	loot(h,14,center,width,Color("d9bc91") if future else Color.WHITE)
+
 const CAMP=-1
 
 static func emblem(h,id,p,size,active=false,passed=false,future=false):

@@ -7,7 +7,10 @@ func position(id,modern=false):
 	var r=p.saga.run
 	if not modern:r.erase("rules")
 	R.change(p,"take",0)
+	# Exercise the deterministic replay path of a previously equipped save.
 	R.acquire(r,id)
+	r.slots=[id]
+	r.cards[0].bench=false
 	R.start_fight(r,0)
 	var g=board(r,0)
 	g.confirm_opening([])
@@ -60,11 +63,6 @@ func check_item(id):
 	var state=snapshot(g)
 	check(not g.act("relic",1,pair[0],false,pair[1]) and not g.act("relic",0,-45),"reject "+id)
 	check(snapshot(g)==state,"reject is free "+id)
-	var belt=preload("res://src/ui/festival_belt.gd").new()
-	belt.slot=0
-	belt.show_result(g,pair)
-	check(belt.pick==pair and not belt.preview.is_empty(),"HUD preview "+id)
-	if id=="wing":check("敌血" not in belt.preview,"pushed unit is alive")
 	var copy=g.preview_copy()
 	check(copy.act("relic",0,pair[0],false,pair[1]),"simulate "+id)
 	check(snapshot(g)==state,"isolate "+id)
@@ -93,7 +91,7 @@ func check_old():
 	for key in ["slots","relics","penalty","trophy"]:r.erase(key)
 	R.upgrade(p.saga)
 	R.upgrade(p.saga)
-	check(R.valid(p.saga) and r.slots.size()==3 and r.relics.size()==4 and r.signs==["wall"],"upgrade once")
+	check(R.valid(p.saga) and r.slots.is_empty() and r.relics.size()==4 and r.signs==["wall"],"upgrade once")
 	check(R.config(r).slots.is_empty() and R.config(r).legacy and r.cards.back().mod==4,"old battle and scroll")
 	var g=board(r)
 	g.winner=0
@@ -174,11 +172,12 @@ func pool_coverage():
 			for it in r.market:offered[it]=true
 			curses[r.penalty]=true
 			r.branch="event"
-			check(R.change(p,"event",4) and r.trophy in r.slots and r.penalty in r.curses,"accept reward with cost")
+			check(R.change(p,"event",4) and r.trophy in r.relics and r.penalty in r.curses,"accept reward with cost")
 			check(not R.change(p,"event",4) and not R.change(p,"clean",0),"no repeat or camp service at event")
 			r.branch="camp"
 			check(R.change(p,"clean",0) and r.curses.is_empty(),"purify at camp")
-	for id in F.OLD.keys()+F.Items.RELICS.keys():check(id in offered,"missing reward "+id)
+	for race in 8:
+		for id in F.pool(race):check(id in offered,"missing reward "+id)
 	for id in F.BASE_CURSES.keys()+F.Items.PRICES.keys():check(id in curses,"missing curse "+id)
 
 func _initialize():

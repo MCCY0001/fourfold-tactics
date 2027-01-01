@@ -39,7 +39,7 @@ func press(id):
 
 func receive(i,leave_sealed=true):
 	for j in 42:await frame(.05)
-	await press("cup:peek:%d:0"%i)
+	if m.profile.saga.run.phase!="reward":await press("cup:peek:%d:0"%i)
 	await press("cup:take:"+str(i))
 	if not leave_sealed or not m.profile.saga.run.get("dark",{}):return
 	if not OS.get_cmdline_user_args().has("hex"):
@@ -133,15 +133,11 @@ func run():
 				if m.profile.saga.run.grant:
 					await press("cup:pass")
 					await press("cup:yes")
-				elif stop in ["event","contract"]:await press("cup:back")
+				elif stop in ["event","contract"]:await press("prev")
 			await press("cup:deck")
 			await press("cup:card:1")
-			await press("cup:move")
-			await press("cup:move")
-			if args.has("slim") and camp==1:
-				for index in [1,3,6,8]:
-					await press("cup:card:"+str(index))
-					await press("cup:move")
+			await frame()
+			assert(not h.buttons.has("cup:move") and not h.buttons.has("cup:swap"))
 			await press("cup:back")
 			r=m.profile.saga.run
 			if r.branch=="camp":

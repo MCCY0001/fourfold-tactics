@@ -10,7 +10,7 @@ const AIMED=[16,21,23,24,41,43,48,52,53,57,59,64,65,70,71,75,85,88,156]
 static func install(g,cfg):
 	var f=g.festival
 	f.v={"uses":{},"chain":{},"responses":[],"queue":[],"seq":0,"paid":0,"discount":0,
-		"issued":0,"field":{},"grass":[],"seeded":[],"sides":[],"reserve":cfg.get("reserve",[]).duplicate(true),
+		"issued":0,"field":{},"grass":[],"seeded":[],"sides":[],"reserve":cfg.get("reserve",[]).duplicate(true),"swap_top":not cfg.has("reserve"),
 		"empty":cfg.get("slots",[]).size()<3-int("seal" in f.curses),"extra":false,"played":false,"skill":false,"valor":0}
 	# A sealed third slot can never satisfy the voluntary empty-slot rule.
 	if "seal" in f.curses:f.v.empty=cfg.get("slots",[]).size()<2
@@ -147,6 +147,7 @@ static func skill(g,r,z,source,old_shadow):
 	if g.side or not g.festival.has("v"):return
 	var v=g.festival.v
 	v.skill=true
+	g.Festival.F.Auto.apply(g,"skill")
 	var h=g.heroes[0]
 	match r:
 		0:
@@ -197,7 +198,9 @@ static func beast_range(g,z):
 	return near(g,z).any(func(a):return a.s==0 and D.unit_type(a.k)=="野兽")
 
 static func soul(g,u):
-	if not g.festival.has("v") or u.s!=0 or not fire(g,"soul",true):return
+	if not g.festival.has("v") or u.s!=0:return
+	g.Festival.F.Auto.apply(g,"soul")
+	if not fire(g,"soul",true):return
 	if not ghost(g,u.z):g.festival.v.retry=[u.id,u.z]
 
 static func ghost(g,center):
@@ -217,13 +220,18 @@ static func summon(g,z,k):
 
 static func harm(g,u,amount,source):
 	if not g.festival.has("v") or amount<=0:return
+	if u.s==0 and u.hp>0:
+		if u.k==12:
+			if source=="血契":g.Festival.F.Auto.apply(g,"blood",null,amount)
+			g.Festival.F.Auto.apply(g,"hurt")
+		elif machine(g,u):g.Festival.F.Auto.apply(g,"repair",u)
 	if source=="血契" and u.s==0:g.festival.v.discount=0
 	var v=g.festival.v
 	if u.s==0:
 		if u.k==12:
 			if source=="血契" and fire(g,"blood"):v.paid=amount
 			if u.hp>0 and u.hp<8 and fire(g,"still",true):v.free_until=g.turn+(2 if g.side==0 else 1)
-			if u.hp>0 and u.hp<=12 and g.side and not source.begins_with("诅咒·") and v.reserve and fire(g,"rescue",true):v.rescue=true
+			if u.hp>0 and u.hp<=12 and g.side and not source.begins_with("诅咒·") and (v.swap_top or v.reserve) and fire(g,"rescue",true):v.rescue=true
 		if real(u) and u.hp>0 and g.side and v.has("attacker") and has(g,"rage") and not u.has("rival"):
 			u.rival=v.attacker
 			log_event(g,"rage")
@@ -245,6 +253,7 @@ static func loss(g,u,source):
 	if u.get("detonate",-1)>=g.turn:
 		for a in near(g,u.z):
 			if a.s and a.k not in D.BUILDINGS:g.hit(a.z,3,false,"伏火陶罐")
+	if real(u):g.Festival.F.Auto.apply(g,"loss" if u.s==0 else "kill")
 	if real(u) and fire(g,"ash",true):field(g,"ash",u.z,999999)
 	if u.s==0:
 		if real(u) and g.Hex.active(g):
@@ -413,6 +422,7 @@ static func enter(g,u,card,shield):
 	if shield:u.shield=true
 	if card.get("plan",false):u.rebuilt=true
 	banner(g,u)
+	if u.k in D.BUILDINGS:g.Festival.F.Auto.deploy(g,u)
 	if not real(u):return
 	u.printed=card.duplicate(true)
 	if card.has("recalled"):
@@ -456,6 +466,7 @@ static func second(g,u):
 static func returned(g,u,z):
 	if not g.festival.has("v") or u.s or u.hp<=0:return
 	second(g,u)
+	g.Festival.F.Auto.apply(g,"return",u)
 	g.Hex.lineage(g,"return",z)
 	if g.Hex.count(g) and fire(g,"malice"):
 		for a in near(g,z):
@@ -480,6 +491,7 @@ static func combat(g,u,w,actual,armed,start,target,formed,shout,weapon,other_wea
 	if not g.festival.has("v") or g.winner>=0:return
 	var v=g.festival.v
 	v.erase("attacker")
+	if actual>0:g.Festival.F.Auto.attack(g,u,w,g.dist(start,target),armed)
 	if u.k==12 and w.k==12 and actual>0 and g.dist(start,target)==1 and g.heroes[0].hp>0:
 		var blade=weapon if u.s else other_weapon
 		var bare=other_weapon if u.s else weapon
@@ -549,6 +561,9 @@ static func guard(g,u,w,amount,spend):
 static func terrain(g,u,from,path):
 	if not g.festival.has("v") or u.hp<=0:return
 	var v=g.festival.v
+	if g.side==0 and friend(u) and path:
+		if g.far(u):g.Festival.F.Auto.apply(g,"far",u)
+		if u.z in g.ice and g.ice[u.z].s==0:g.Festival.F.Auto.apply(g,"ice",u)
 	if at(g,"fort")>=0 and v.field.fort[2]==u.id:v.field.fort[0]=u.z
 	if at(g,"lantern")==u.z and u.hp<g.maxhp(u):
 		var n=v.get("last_heal",1)
@@ -661,6 +676,7 @@ static func finish(g):
 		if not a.s and a.hp<hp:v.ashes=true
 	if g.side or g.winner>=0:return
 	spread(g)
+	g.Festival.F.Auto.finish(g)
 	v.paid=0
 	if v.skill and not v.played and v.valor<2 and fire(g,"valor"):
 		v.valor+=1
@@ -748,9 +764,11 @@ static func rescue(g):
 	var v=g.festival.v
 	var p=g.players[0]
 	if v.erase("rescue"):
+		if v.swap_top and not p.stock:return
+		var choices=[0] if v.swap_top else range(v.reserve.size())
 		for i in p.tags.size():
 			if p.tags[i].get("id",0)>0:
-				offer(g,"rescue","swapcard",null,range(v.reserve.size()),"换出 "+g.C[p.hand[i]].n,i)
+				offer(g,"rescue","swapcard",null,choices,"换出 "+g.C[p.hand[i]].n,i)
 
 static func attack_origin(g,u,z):
 	if u.has("muzzle"):return u.muzzle

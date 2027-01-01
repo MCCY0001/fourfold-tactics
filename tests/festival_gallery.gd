@@ -1,61 +1,60 @@
 extends SceneTree
-## GPU inspection sheet. Exercise each atlas rectangle, relief and material.
-const Show=preload("res://src/ui/festival_showcase.gd")
+## Render every item through the same 2D drawing paths as the bag.
+const Stage=preload("res://src/ui/festival_stage.gd")
+const Art=Stage.Icons.Art
 
 func _initialize():
 	call_deferred("run")
 
 func run():
-	var gallery=Show.new()
-	var ids=Show.F.RELICS.keys()+Show.F.BLESSINGS.keys()+Show.F.CURSES.keys()
-	if Show.Gilt.IDS.size()!=Show.F.BLESSINGS.size() or not Show.F.BLESSINGS.has_all(Show.Gilt.IDS):
+	var atlas=Art.ART.get_image()
+	var ids=Stage.F.RELICS.keys()+Stage.F.BLESSINGS.keys()+Stage.F.CURSES.keys()
+	if Stage.Gilt.IDS.size()!=Stage.F.BLESSINGS.size() or not Stage.F.BLESSINGS.has_all(Stage.Gilt.IDS):
 		printerr("Blessing artwork and catalog disagree")
 		quit(1)
 		return
 	var seen={}
 	for id in ids+["_medal","_book","_champion","_chest","_empty","_scroll","_compass"]:
-		var rect=Show.Icons.Art.regions.get(id,Rect2())
-		if seen.has(rect) or not rect.has_area() or not Rect2(Vector2.ZERO,Show.Icons.Art.ART.get_size()).encloses(rect):
+		var rect=Art.regions.get(id,Rect2())
+		if seen.has(rect) or not rect.has_area() or not Rect2(Vector2.ZERO,Art.ART.get_size()).encloses(rect):
 			printerr("Duplicate or missing sprite ",id)
 			quit(1)
 			return
 		seen[rect]=id
-		if Show.Icons.Art.picture(id).get_used_rect().get_area()<1100:
+		if atlas.get_region(Rect2i(rect)).get_used_rect().get_area()<1100:
 			printerr("Empty sprite ",id)
 			quit(1)
 			return
 	var height=110*ceili(ids.size()/15.)
+	var view=SubViewport.new()
+	view.transparent_bg=true
+	view.disable_3d=true
+	view.size=Vector2i(1650,height)
+	view.render_target_update_mode=SubViewport.UPDATE_ONCE
+	root.add_child(view)
 	var panel=Control.new()
-	root.add_child(panel)
-	gallery.prepare(panel,Vector2i(1650,height))
-	for i in ids.size():
-		var id=ids[i]
-		var mesh=gallery.model(id)
-		var size=mesh.get_aabb().size
-		if mesh.get_surface_count()!=1 or size.z<.1 or mesh.surface_get_array_index_len(0)<1200:
-			printerr("Invalid relief ",id)
-			quit(1)
-			return
-		var x=110*(i%15)-770
-		var y=height/2-55-110*(i/15)
-		var obj=gallery.place(gallery.holder,mesh,Vector3(x,y,0))
-		obj.rotation=Vector3(-.11,.33,0)
-		obj.scale=Vector3.ONE*50
-		if i%15==14:await process_frame
-	gallery.view.render_target_update_mode=SubViewport.UPDATE_ONCE
+	panel.size=view.size
+	view.add_child(panel)
+	panel.draw.connect(func():
+		for i in ids.size():
+			var id=ids[i]
+			var p=Vector2(110*(i%15)+55,110*(i/15)+55)
+			if id in Stage.F.CURSES:Stage.Icons.Sigil.draw(panel,id,p,100)
+			else:Stage.emblem(panel,id,p,100)
+	)
 	await process_frame
 	await RenderingServer.frame_post_draw
-	var sheet=gallery.view.get_texture().get_image()
-	if sheet==null or sheet.is_empty() or gallery.models.size()>9:
+	var sheet=view.get_texture().get_image()
+	if sheet==null or sheet.is_empty():
 		quit(1)
 		return
 	for i in ids.size():
 		var region=sheet.get_region(Rect2i(110*(i%15),110*(i/15),110,110))
 		if region.get_used_rect().get_area()<1100:
-			printerr("Empty exhibit ",ids[i])
+			printerr("Empty icon ",ids[i])
 			quit(1)
 			return
 	if "--shots" in OS.get_cmdline_user_args():sheet.save_png("res://build/festival_gallery.png")
-	panel.free()
+	view.free()
 	print("FESTIVAL_GALLERY_OK ",ids.size())
 	quit()

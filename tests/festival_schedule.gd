@@ -66,7 +66,7 @@ func play(length,extras,race,number):
 		settle(p,true)
 		if n==length:break
 		loot(p)
-		if n==(1 if length==3 else 2):check(R.F.HERO[race][1] in r.slots,"core relic")
+		if n==(1 if length==3 else 2):check(R.F.HERO[race][1] in r.relics,"core relic")
 		var available="trial" in R.S.places(r)
 		check(("trial" in r.atlas.stops[n-1])==(n in R.S.TRIAL[length]),"windows")
 		if extras and available:

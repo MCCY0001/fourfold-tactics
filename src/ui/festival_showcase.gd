@@ -1,36 +1,16 @@
 extends RefCounted
-## Real geometry for the illuminated cabinet and the rotating exhibit.
-## Atlas silhouettes become closed, two-sided embossed solids with a cast rim.
+## Only the shelves and printed cards use geometry. Items keep their original 2D artwork.
 const Icons=preload("res://src/ui/festival_icons.gd")
-const Gilt=preload("res://src/ui/festival_gilt.gd")
 const K=Icons.K
 const F=preload("res://data/festival.gd")
 const Finish=preload("res://src/ui/festival_metal.gdshader")
-const EDGE=76
-const SIZE=EDGE+2
-const SIDE=SIZE+1
-var models={}
 var view
 var holder
 var objects=[]
 var card_views=[]
 var source=[]
-var item=""
-var dragging=false
-var previous=Vector2.ZERO
-var angle=Vector2.ZERO
-var zoom=1.
-var spin=false
 var stamp=0.
-var accent=K.GOLD
 var anim=[]
-
-static func art_for(id):
-	if id!="forge":return Icons.Art.picture(id)
-	var image=Icons.ACTIONS.get_image()
-	if image.is_compressed():image.decompress()
-	var cell=image.get_size()/Vector2i(4,2)
-	return image.get_region(Rect2i(Vector2i(cell.x*3,cell.y),cell))
 
 static func coating(tint,polish=.25):
 	var material=ShaderMaterial.new()
@@ -38,77 +18,6 @@ static func coating(tint,polish=.25):
 	material.set_shader_parameter("base",tint)
 	material.set_shader_parameter("polish",polish)
 	return material
-
-static func solid(id):
-	var pic=art_for(id)
-	var thumb=pic.duplicate()
-	thumb.resize(EDGE,EDGE,Image.INTERPOLATE_BILINEAR)
-	var depth=PackedFloat32Array()
-	depth.resize(SIZE*SIZE)
-	for y in EDGE:
-		for x in EDGE:
-			var c=thumb.get_pixel(x,y)
-			if c.a>.52:depth[(y+1)*SIZE+x+1]=SIZE
-	# Distance to a boundary defines the convex cross section.
-	for direction in [1,-1]:
-		for j in depth.size():
-			var i=j if direction==1 else depth.size()-j-1
-			if depth[i]>0.:
-				depth[i]=minf(depth[i],minf(depth[i-direction],depth[i-direction*SIZE])+1.)
-	var vertices=PackedVector3Array()
-	var uv=PackedVector2Array()
-	var colors=PackedColorArray()
-	var indices=PackedInt32Array()
-	for y in SIDE:
-		for x in SIDE:
-			var coord=Vector2(x-1,y-1)/EDGE
-			var i=clampi(y,1,SIZE-1)*SIZE+clampi(x,1,SIZE-1)
-			var d=(depth[i]+depth[i-1]+depth[i-SIZE]+depth[i-SIZE-1])*.25
-			var c=thumb.get_pixel(clampi(x-1,0,EDGE-1),clampi(y-1,0,EDGE-1))
-			var thick=.07+.205*sqrt(minf(d/14.,1.))+.018*minf(2,d)
-			var height=thick+c.get_luminance()*.04
-			for side in [1,-1]:
-				vertices.append(Vector3(coord.x*2.-1.,1.-coord.y*2.,height*side))
-				uv.append(coord)
-				colors.append(Color.WHITE)
-	for y in range(1,SIZE-1):
-		for x in range(1,SIZE-1):
-			var i=y*SIZE+x
-			if depth[i]==0.:continue
-			var a=(y*SIDE+x)*2
-			var b=a+2
-			var c=b+SIDE*2
-			var d=c-2
-			indices.append_array(PackedInt32Array([a,b,c,a,c,d,a+1,c+1,b+1,a+1,d+1,c+1]))
-			for edge in [[-SIZE,a,b],[1,b,c],[SIZE,c,d],[-1,d,a]]:
-				if depth[i+edge[0]]>0.:continue
-				var start=vertices.size()
-				for v in [edge[1],edge[2],edge[2]+1,edge[1]+1]:
-					vertices.append(vertices[v])
-					uv.append(Vector2(0.,float(v%2)))
-					colors.append(Color.BLACK)
-				indices.append_array(PackedInt32Array([start,start+1,start+2,start,start+2,start+3]))
-	var arrays=[]
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX]=vertices
-	arrays[Mesh.ARRAY_COLOR]=colors
-	arrays[Mesh.ARRAY_TEX_UV]=uv
-	arrays[Mesh.ARRAY_INDEX]=indices
-	var mesh=ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
-	pic.fix_alpha_edges()
-	pic.generate_mipmaps()
-	var mat=coating(Color.WHITE,.78)
-	mat.set_shader_parameter("relief",true)
-	mat.set_shader_parameter("art",ImageTexture.create_from_image(pic))
-	mesh.surface_set_material(0,mat)
-	return mesh
-
-func model(id):
-	if id not in models:
-		if models.size()>=9:models.erase(models.keys()[0])
-		models[id]=solid(id)
-	return models[id]
 
 func prepare(h,dimensions):
 	if not is_instance_valid(view):
@@ -136,7 +45,6 @@ func prepare(h,dimensions):
 func release():
 	if is_instance_valid(view):
 		view.queue_free()
-		Icons.Art.pixels=null
 	view=null
 	holder=null
 	source=[]
@@ -293,12 +201,12 @@ func shelf(h,r,hot):
 					var foot=place(stand,base_mesh,Vector3(0,layer[0],0),coating(Color(layer[3])))
 					foot.rotation.x=.12
 					foot.scale.z=.63
+				continue
 			var node=Node3D.new()
 			holder.add_child(node)
 			node.position=base
 			objects[i]=node
-			if it is int:print_card(h,node,it,4 if i==3 else (3 if i in [2,5] else 0))
-			else:place(node,model("salve" if it=="flask" else it),Vector3.ZERO).scale=Vector3.ONE*91.
+			print_card(h,node,it,4 if i==3 else (3 if i in [2,5] else 0))
 	var time=h.m.tick
 	for i in objects.size():
 		var obj=objects[i]
@@ -310,8 +218,7 @@ func shelf(h,r,hot):
 		var p=position(i,cols)
 		var tilt=clampf((990.-p.x)/1500.,-.27,.27)
 		var shift=anim[i]
-		var card=r.market[i] is int
-		obj.rotation=Vector3(-.245 if card else -.11,tilt+(.13*sin(time*.9+i) if not card and moving else .035)-.39*shift,tilt*.14)
+		obj.rotation=Vector3(-.245,tilt+.035-.39*shift,tilt*.14)
 		obj.position=Vector3(p.x-990,428-p.y+12*shift,12+54*shift)
 		obj.scale=Vector3.ONE*(1.+.055*shift)
 	if built:stamp=time
@@ -324,107 +231,37 @@ func shelf(h,r,hot):
 func present(h,seq,r):
 	var key=[r.race,seq]
 	if key==source:return
+	if not seq.any(func(entry):return entry[2] is int or entry[2]=="edition"):
+		if view:release()
+		return
 	source=key
 	prepare(h,Vector2i(1600,900))
 	for entry in seq:
 		var id=entry[2]
+		if not (id is int or id=="edition"):
+			objects.append(null)
+			continue
 		var obj=Node3D.new()
 		holder.add_child(obj)
 		objects.append(obj)
 		obj.visible=false
-		if id is int or id=="edition":
-			print_card(h,obj,id if id is int else F.HERO[r.race][3],entry[5].mod if entry.size()>5 else (0 if id is int else 3),entry[5].rite if entry.size()>5 else -1)
-		elif id in F.RELICS or id in F.BLESSINGS:
-			place(obj,model(id),Vector3.ZERO)
+		print_card(h,obj,id if id is int else F.HERO[r.race][3],entry[5].mod if entry.size()>5 else (0 if id is int else 3),entry[5].rite if entry.size()>5 else -1)
 
-func rise(h,index,p,w,offset,t,card,hover):
+func rise(h,index,p,w,offset,t,hover):
 	var obj=objects[index]
 	obj.visible=true
 	var moving=not h.m.profile.reduced_motion
 	var amount=(1.-t) if moving else 0.
 	var roll=sin(t*PI)
 	var idle=sin(h.m.tick*1.7+index*1.8)*.052 if moving else 0.
-	var tilt=offset*.105 if card else idle*2.
+	var tilt=offset*.105
 	var yaw=tilt+amount*1.77+(-.27 if hover and moving else 0.)
 	obj.position=Vector3(p.x-800,450-p.y,index*45+roll*84+int(hover)*110)
 	obj.rotation=Vector3(-.64*amount-.065+idle,yaw,-offset*.085+amount*.38)
-	obj.scale=Vector3.ONE*w*(1.+.16*roll)*(1./156 if card else .5)
+	obj.scale=Vector3.ONE*w*(1.+.16*roll)/156.
 
 func render(h):
+	if not view:return
 	view.render_target_update_mode=SubViewport.UPDATE_ONCE
 	h.draw_texture_rect(view.get_texture(),K.SHEET,false)
 	filigree(h,Vector2(800,450))
-
-func open(h,id):
-	if id not in F.RELICS and id not in F.BLESSINGS and id not in F.CURSES:return
-	item=id
-	prepare(h,Vector2i(680,680))
-	place(holder,model(id),Vector3.ZERO)
-	angle=Vector2(-.08,.27)
-	zoom=1.
-	spin=not h.m.profile.reduced_motion
-	dragging=false
-	stamp=h.m.tick
-	accent=Color("da86fb") if id in F.CURSES else K.GOLD if id in F.RELICS else Gilt.color(Gilt.IDS.find(id))
-
-func close():
-	item=""
-	dragging=false
-	release()
-
-func handle(e):
-	if item=="":return false
-	if e is InputEventKey and e.pressed:
-		match e.keycode:
-			KEY_ESCAPE,KEY_BACKSPACE:close()
-			KEY_LEFT:angle.y-=.3;spin=false
-			KEY_RIGHT:angle.y+=.3;spin=false
-			KEY_SPACE:spin=not spin
-		return true
-	if e is InputEventMouseButton or e is InputEventScreenTouch:
-		if e is InputEventScreenTouch and e.index!=0:return true
-		if not e.pressed:dragging=false;return true
-		if e is InputEventMouseButton:
-			if e.button_index==MOUSE_BUTTON_RIGHT:close();return true
-			if e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
-				zoom=clampf(zoom+(.08 if e.button_index==MOUSE_BUTTON_WHEEL_UP else -.08),.65,1.2)
-				return true
-		var p=e.position
-		if Rect2(957,628,383,63).has_point(p):close()
-		elif Rect2(957,542,183,60).has_point(p):spin=not spin
-		elif Rect2(1154,542,186,60).has_point(p):angle=Vector2.ZERO;zoom=1.;spin=false
-		elif p.x<930:dragging=true;previous=p;spin=false
-	elif dragging and (e is InputEventScreenDrag or e is InputEventMouseMotion):
-		var change=e.position-previous
-		angle.y+=change.x*.012
-		angle.x=clampf(angle.x+change.y*.011,-1.42,1.42)
-		previous=e.position
-	return true
-
-func exhibit(h):
-	h.buttons.clear()
-	h.draw_rect(K.SHEET,Color("030b18f4"))
-	K.panel(h,Rect2(144,89,1312,722))
-	var dt=clampf(h.m.tick-stamp,0.,.08)
-	stamp=h.m.tick
-	if spin:angle.y+=dt*.57
-	var pos=Vector2(536,445)
-	h.draw_texture_rect(h.shadow_map,Rect2(pos-Vector2.ONE*360,Vector2.ONE*720),false,Color(accent,.28))
-	for i in 2:h.draw_arc(pos,293+i*12,0,TAU,112,Color(accent,.19),1.4,true)
-	for j in 12:h.jewel(pos+Vector2.from_angle(j*PI/6.)*299,4.,accent)
-	holder.rotation=Vector3(angle.x,angle.y,0.)
-	holder.scale=Vector3.ONE*270*zoom
-	view.render_target_update_mode=SubViewport.UPDATE_ONCE
-	h.draw_texture_rect(view.get_texture(),Rect2(pos-Vector2.ONE*340,Vector2.ONE*680),false)
-	K.label(h,"左右拖动旋转   ·   上下拖动倾斜",250,787,570,20,K.SUB,true)
-	K.label(h,F.Hex.duration(item) if item in F.CURSES else "主动宝物" if item in F.RELICS else "祝福纹章",958,244,390,23,K.TEAL)
-	K.label(h,F.effects([item]),958,310,399,40,K.GOLD,false,true)
-	var text=F.Hex.text(item,h.m.profile.saga.run.get("terms",{}),F.CURSES).get_slice(" · ",1) if item in F.CURSES else F.SIGNS[item][1]
-	if item in F.RELICS:
-		var data=F.RELICS[item]
-		text+="。每战 %d 次，消耗 %d 能量"%[data[2],data[4]]
-		if data[3]:text+="，冷却 %d 轮"%data[3]
-	for j in 5:K.label(h,text.substr(j*16,16),958,375+32*j,391,23,K.CREAM)
-	K.button(h,"inspect_spin",Rect2(957,542,183,60),"暂停" if spin else "旋转")
-	K.button(h,"inspect_front",Rect2(1154,542,186,60),"正面")
-	K.button(h,"inspect_close",Rect2(957,628,383,63),"返回",K.Role.PRIMARY)

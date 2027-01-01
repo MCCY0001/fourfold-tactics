@@ -101,6 +101,26 @@ static func visible(map,row,column):
 	if row==0 or row%2==0:return true
 	return map.links[row-1].any(func(edge):return column in edge)
 
+# Follow the remaining edges from the current node. A market's stock is
+# generated before its branch is selected, so start at that market instead.
+static func reachable(map,wanted,market_row=-1):
+	var row=map.path.size()-1
+	var columns=[map.path.back()]
+	if market_row in range(map.stops.size()) and "market" in map.stops[market_row]:
+		row=2*market_row+2
+		columns=[map.stops[market_row].find("market")]
+	while row<map.links.size():
+		var options=[]
+		for column in columns:
+			for j in map.links[row][column]:
+				if j not in options:options.append(j)
+		if row%2:
+			for j in options:
+				if map.stops[row/2][j] in wanted:return true
+		columns=options
+		row+=1
+	return false
+
 static func places(r):
 	if r.phase!="camp" or r.branch!="" or r.atlas.path.size()!=2*r.stage:return []
 	var stops=r.atlas.stops[r.stage-1]

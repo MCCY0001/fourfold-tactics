@@ -86,10 +86,10 @@ func crown_pages():
 	var frozen=v.duplicate(true)
 	await frame("crowns")
 	check("road:test_crown" in h.buttons and "road:extract" not in h.buttons and "road:restore" not in h.buttons,"one action for a pilgrimage champion")
-	check(h.road.index==1 and "road:item:3:10" in h.buttons and not "road:item:3:11" in h.buttons,"merge duplicates, preserve upgrades")
-	for group in 4:
+	check(h.road.index==1 and "road:item:2:10" in h.buttons and not "road:item:2:11" in h.buttons,"merge duplicates, preserve upgrades")
+	for group in 3:
 		var key="road:item:%d:0"%group
-		await press(key,group==3)
+		await press(key,group==2)
 		await frame()
 		check(h.road.trophy.pinned==key and h.road.trophy.popup.has_area(),"pin icon details")
 		await press("prev")
@@ -113,9 +113,9 @@ func crown_pages():
 	await press("road:record:1")
 	a.crowns.resize(2)
 	v.signs=Path.F.SIGNS.keys().slice(0,13)
-	await press("road:next_items:1")
-	check(h.road.trophy.pages[1]==1,"page long blessing list")
-	await press("road:prev_items:1")
+	await press("road:next_items:0")
+	check(h.road.trophy.pages[0]==1,"page long treasure list")
+	await press("road:prev_items:0")
 	v.signs=v.signs.slice(0,5)
 	check(m.profile.decks==decks and v==frozen,"browsing keeps deck library and original intact")
 	await press("prev")

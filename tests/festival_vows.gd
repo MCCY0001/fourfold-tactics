@@ -115,7 +115,31 @@ func chains():
 	g.units.erase(48)
 	check(put(g,4,43) and g.steps.size()>0,"third ring deployment")
 
+func rescue():
+	var g=state("gear",["rescue"])
+	g.festival.v.swap_top=true
+	var p=g.players[0]
+	var top={"k":4,"id":77,"mod":1}
+	var hand={"k":5,"id":41,"mod":2}
+	p.tags=[hand]
+	p.hand=[5]
+	p.stock=[top]
+	p.pile=[4]
+	g.side=1
+	g.heroes[0].hp=12
+	g.V.harm(g,g.heroes[0],1,"普攻")
+	g.side=0
+	g.V.rescue(g)
+	check(g.festival.v.responses.size()==1 and g.V.Answers.resolve(g,0,0),"rescue choice")
+	check(p.tags==[top] and p.hand==[4] and p.stock==[hand] and p.pile==[5],"swap top preserves enchantments")
+	g.festival.v.rescue=true
+	p.stock=[]
+	p.pile=[]
+	g.V.rescue(g)
+	check(not g.festival.v.responses,"no swap with empty draw pile")
+
 func _initialize():
+	rescue()
 	items()
 	chains()
 	print("VOWS_OK " if not failed else "FAIL ",checks," failed ",failed)

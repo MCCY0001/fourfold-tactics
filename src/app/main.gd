@@ -1971,9 +1971,6 @@ func _input(e):
 	if screen=="menu" and hud.festival_view.stage.hearth.handle(hud.festival_view,hud,e):
 		get_viewport().set_input_as_handled()
 		return
-	if screen=="menu" and hud.festival_view.exhibit.handle(e):
-		get_viewport().set_input_as_handled()
-		return
 	hud.pointer.input(e,profile.reduced_motion)
 	if e is InputEventMouseButton or e is InputEventMouseMotion or e is InputEventScreenTouch:
 		hud.keyboard_id = ""

@@ -65,6 +65,7 @@ func services():
 	for visitor in 8:
 		q=camp()
 		var a=q.saga.run
+		var armor=a.armor
 		a.visitor=visitor
 		a.cards[0].k=4
 		a.cards[1].k=4
@@ -73,15 +74,16 @@ func services():
 		check(R.change(q,"visit",0,1) and a.visited_guest and not a.activity,"guest "+str(visitor))
 		check(not R.change(q,"visit",0,1) and R.valid(q.saga),"one guest "+str(visitor))
 		if visitor==1:check(a.stargaze.size()==2,"two future matches")
-		if visitor==5:check(a.boosted=="lion","repair selected")
+		if visitor==5:check(a.armor==armor+3,"repair grants armor")
 		if visitor==6:check(a.potions==1,"one potion")
 
 func opening():
 	var p=camp()
 	var r=p.saga.run
 	check(R.change(p,"prepare",0) and r.armor==5,"prepare")
-	check(R.change(p,"move",0) and r.prepared==-1 and not R.start_fight(r,0),"bench requires replacement")
-	check(not R.change(p,"prepare",0) and R.change(p,"prepare",1) and r.armor==5,"replace without refresh")
+	check(not R.change(p,"move",0) and not R.change(p,"swap",0,1) and r.prepared==r.cards[0].id,"single deck")
+	check(R.change(p,"remove",0) and r.prepared==-1 and not R.start_fight(r,0),"discard requires replacement")
+	check(R.change(p,"prepare",1) and r.armor==5,"replace without refresh")
 	check(R.change(p,"remove",1) and r.prepared==-1 and not R.change(p,"heal"),"discard prepared")
 	for n in [1,2,5,22]:
 		for first in [0,1]:

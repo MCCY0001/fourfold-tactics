@@ -28,6 +28,7 @@ static func resolve(g,index,z):
 	if index not in range(v.responses.size()):return false
 	var q=v.responses[index]
 	if z not in q.targets or (v.has("drawing") and q.kind!="draw"):return false
+	if q.kind=="swapcard" and (q.data not in range(p.tags.size()) or (v.swap_top and not p.stock)):return false
 	var u=g.V.find(g,q.unit)
 	if q.unit>=0 and not u:return false
 	var from=u.z if u else -1
@@ -46,10 +47,13 @@ static func resolve(g,index,z):
 				p.stock[-1-i]=top[-1-q.data[z][i]]
 				p.pile[-1-i]=p.stock[-1-i].k
 		"swapcard":
+			var source=p.stock if v.swap_top else v.reserve
+			var pick=-1 if v.swap_top else z
 			var tag=p.tags[q.data]
-			p.tags[q.data]=v.reserve[z]
-			p.hand[q.data]=v.reserve[z].k
-			v.reserve[z]=tag
+			p.tags[q.data]=source[pick]
+			p.hand[q.data]=source[pick].k
+			source[pick]=tag
+			if v.swap_top:p.pile[-1]=tag.k
 		"old":
 			u.shadow=q.data[0]
 			u.shade_end=q.data[1]
