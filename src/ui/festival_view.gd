@@ -812,9 +812,11 @@ func activate(h,cmd):
 				basic=false
 			return
 		"effects","curses":
-			clear_page()
+			if page!="effects":clear_page()
 			page="effects"
 			bag=1 if op=="curses" else 0
+			at=i
+			bag_pages[bag]=i/PER_ROW
 			return
 		"deck","archive","event_tab":
 			clear_page()

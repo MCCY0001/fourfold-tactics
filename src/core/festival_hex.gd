@@ -76,7 +76,10 @@ static func hurt(g,n,id,once=false):
 	if n<=0 or g.winner>=0:return
 	if g.Festival.Relics.equipped(g.festival,"chalice"):g.festival.charges.chalice=mini(6,g.festival.charges.chalice+n)
 	lineage(g,"lost")
-	if g.V.fire(g,"redsong"):v.blood=2
+	if g.V.fire(g,"redsong"):
+		# Rage is included in attack power. Track only the increase for the curse feat.
+		v.blood=maxi(v.blood,2-h.rage)
+		h.rage=maxi(h.rage,2)
 	if g.V.fire(g,"redguard"):h.armor+=mini(3,n)
 	if g.V.fire(g,"convert"):g.players[0].energy=mini(10,g.players[0].energy+1)
 	if g.V.fire(g,"revive"):v.revive=true
@@ -177,8 +180,10 @@ static func strike(g,u,w,spent):
 				trigger(g,"solitary")
 			return 1
 		return 0
-	var n=v.blood if u.k==12 else 0
-	if spent and u.k==12:v.blood=0
+	if spent and u.k==12:
+		v.damage+=v.blood
+		v.blood=0
+	var n=0
 	if g.dist(u.z,w.z)==1 and g.V.friend(g.units.get(2*w.z-u.z)) and count(g) and g.V.ready(g,"breakpin"):
 		if spent:g.V.fire(g,"breakpin")
 		n+=mini(count(g),3)

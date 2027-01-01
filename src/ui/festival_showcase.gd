@@ -89,6 +89,7 @@ func print_card(h,parent,k,mod_id,rite=-1):
 	var mat=coating(Color.WHITE,.31)
 	mat.set_shader_parameter("art",vp.get_texture())
 	mat.set_shader_parameter("is_card",true)
+	parent.set_meta("face",mat)
 	var cut=[1.8,4.,5.5,4.,7.][rank]
 	var edge=K.GOLD if rank>=3 else tint.lightened(.28)
 	var loops=[]
@@ -140,7 +141,7 @@ func filigree(h,center):
 			var age=fposmod(clock*(.26+.03*(j%4))+j*.618,1.)
 			var side=1 if j%2 else -1
 			var point=node.transform*Vector3(side*(81.+sin(j+clock*3.)*5.),94.-188*age,6.)
-			var p=center+Vector2(point.x,-point.y)
+			var p=project(node,center,point)
 			var strength=sin(age*PI)*(.55+.44*sin(j*13+clock*4))
 			if strength<.08:continue
 			var size=(1.+rank*.32)*strength
@@ -153,10 +154,15 @@ func filigree(h,center):
 				h.draw_line(p-ray,p+ray,Color(K.CREAM,strength),1.15,true)
 		if rank>=2:
 			var point=node.transform*Vector3(0,98,9)
-			var p=center+Vector2(point.x,-point.y)
+			var p=project(node,center,point)
 			var glint=pow(.5+.5*sin(clock*2.6),5.)
 			h.draw_texture_rect(h.shadow_map,Rect2(p-Vector2.ONE*28,Vector2.ONE*56),false,Color(tint,glint))
 			if glint>.22:h.jewel(p,3.+4.*glint,Color(K.CREAM,glint))
+
+static func project(node,center,point):
+	var d=point-node.position
+	var q=node.position+d/(1.-d.z*node.get_meta("projection",0.))
+	return center+Vector2(q.x,-q.y)
 
 static func position(i,columns):
 	return Vector2(446+1090.*((i%columns)+.5)/columns,254+(i/columns)*301)
@@ -237,6 +243,7 @@ func present(h,seq,r):
 	source=key
 	prepare(h,Vector2i(1600,900))
 	for entry in seq:
+		anim.append(Vector3.ZERO)
 		var id=entry[2]
 		if not (id is int or id=="edition"):
 			objects.append(null)
@@ -254,11 +261,30 @@ func rise(h,index,p,w,offset,t,hover):
 	var amount=(1.-t) if moving else 0.
 	var roll=sin(t*PI)
 	var idle=sin(h.m.tick*1.7+index*1.8)*.052 if moving else 0.
-	var tilt=offset*.105
-	var yaw=tilt+amount*1.77+(-.27 if hover and moving else 0.)
-	obj.position=Vector3(p.x-800,450-p.y,index*45+roll*84+int(hover)*110)
-	obj.rotation=Vector3(-.64*amount-.065+idle,yaw,-offset*.085+amount*.38)
-	obj.scale=Vector3.ONE*w*(1.+.16*roll)/156.
+	# Cursor position is measured against the resting face, independent of the
+	# animated transform. Raise the edge under the pointer towards the camera.
+	var goal=Vector3.ZERO
+	if hover and moving and t>=1.:
+		var aim=((h.mouse-p)/Vector2(w*.5,w*.667)).clamp(-Vector2.ONE,Vector2.ONE)
+		if h.keyboard_id!="":aim=Vector2.ZERO
+		goal=Vector3(aim.x,aim.y,1.)
+	var pose=anim[index].lerp(goal,1.-exp(-21.*h.get_process_delta_time())) if moving else Vector3.ZERO
+	if pose.distance_squared_to(goal)<.00001:pose=goal
+	var changed=pose!=anim[index]
+	anim[index]=pose
+	var lift=pose.z
+	var rest=1.-lift
+	obj.position=Vector3(p.x-800,450-p.y+lift*14,index*45+roll*84+lift*128)
+	obj.rotation=Vector3(-.64*amount+(-.065+idle)*rest-.26*pose.y,
+		offset*.105*rest+amount*1.77-.32*pose.x,-offset*.085*rest+amount*.38)
+	obj.scale=Vector3.ONE*w*(1.+.16*roll+.075*lift)/156.
+	if changed:
+		obj.get_meta("face").set_shader_parameter("inspection",pose)
+		var projection=lift*.00145
+		obj.set_meta("projection",projection)
+		var pivot=Vector4(obj.position.x,obj.position.y,obj.position.z,projection)
+		for mesh in obj.get_children():
+			mesh.material_override.set_shader_parameter("pivot",pivot)
 
 func render(h):
 	if not view:return

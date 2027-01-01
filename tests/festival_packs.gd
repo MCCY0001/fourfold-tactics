@@ -26,7 +26,15 @@ func run():
 	await receive(0)
 	win(17)
 	await press("cup:chest")
-	await hold(54)
+	await hold(10)
+	require(h.buttons.has("cup:skip") and not h.buttons.has("cup:take:0"),"sealed during reveal")
+	if "shots" in OS.get_cmdline_user_args():
+		root.get_texture().get_image().save_png("res://build/pack-opening.png")
+	if "skip" in OS.get_cmdline_user_args():await press("cup:skip")
+	await hold(24)
+	if "shots" in OS.get_cmdline_user_args():
+		root.get_texture().get_image().save_png("res://build/pack-flight.png")
+	await hold(30)
 	var v=h.festival_view
 	var stage=v.stage
 	var before=m.profile.saga.duplicate(true)
@@ -39,10 +47,23 @@ func run():
 		m.drag_position=h.buttons["cup:pack_card:%d:%d"%[entry[0],entry[1]]].get_center()
 		await frame()
 		require(stage.pack_hover==index,"individual hover "+str(index))
-		if index==3:await capture("pack-treasure" if pair else "pack-hover")
+		if index==3:
+			await capture("pack-treasure" if pair else "pack-hover")
+			if not pair:
+				var card=stage.loot_scene.objects[index]
+				var rest=m.drag_position
+				for corner in [-1,1]:
+					m.drag_position=rest+Vector2(81,104)*corner
+					await capture("pack-left" if corner<0 else "pack-right")
+					require(stage.pack_hover==index and card.rotation.x*corner<-.08 and card.rotation.y*corner<-.12,"nearest corner tilts forward")
+				m.profile.reduced_motion=true
+				await frame()
+				require(stage.loot_scene.anim[index]==Vector3.ZERO,"no tilt with reduced motion")
+				m.profile.reduced_motion=false
 	m.drag_position=Vector2(1580,844)
-	await frame()
+	await hold(22)
 	require(stage.pack_hover==-1,"hide on pointer exit")
+	require(stage.loot_scene.anim.all(func(p):return p.z<.05),"hover settles after exit")
 	m.dragging=false
 	m.handheld=true
 	var e=InputEventScreenTouch.new()
@@ -91,12 +112,28 @@ func run():
 		await capture("pack-bag")
 		m.handheld=false
 		m.dragging=true
-		m.drag_position=Vector2(282,631)
+		m.drag_position=Vector2(188,674)
 		await capture("pack-keyword")
-		require(not h.buttons.has("lookup_血契"),"item glossary is read only")
+		require(not h.buttons.has("lookup_汲取"),"item glossary is read only")
 		m.dragging=false
 		m.handheld=true
 		require(v.bag==0 and v.at==0 and m.profile.saga==inventory,"switching to treasure only changes the preview")
 		await check_inline("blood")
+		await press("cup:back")
+		await frame()
+		var run=m.profile.saga.run
+		m.handheld=false
+		m.dragging=true
+		m.drag_position=h.buttons["cup:effects"].get_center()
+		await capture("pack-strip-hover")
+		require(v.page=="" and m.profile.saga==inventory,"hover leaves map and inventory intact")
+		m.dragging=false
+		m.handheld=true
+		run.signs=R.F.UNIVERSAL+R.F.CONTRACT
+		await capture("pack-strip-full")
+		require(h.buttons.has("cup:effects:13") and not h.buttons.has("cup:effects:14") and h.buttons.has("cup:curses"),"overflow reserves room for curses")
+		await press("cup:effects:13")
+		await frame()
+		require(v.bag==0 and v.at==13 and h.buttons.has("cup:item:0:13"),"overflow opens first hidden treasure")
 	print("FESTIVAL_PACKS_OK ",seq.size())
 	m.finish()

@@ -82,7 +82,7 @@ static func card_tile(h,item,box):
 	if item.count>1:
 		K.badge(h,Rect2(face.end-Vector2(30,17),Vector2(36,23)),"×"+str(item.count),K.GOLD,17)
 
-static func detail(h,stage,r,group,item,box):
+static func detail(h,stage,r,group,item,box,min_x=435):
 	var title=""
 	var body=""
 	if group==2:
@@ -99,7 +99,7 @@ static func detail(h,stage,r,group,item,box):
 		body=stage.description(item,r)
 	if group!=2:body=h.rules.effect_text(body)
 	var height=82+h.rules.lines(body,406,20).size()*25
-	var x=clampf(box.get_center().x-225,435,1080)
+	var x=clampf(box.get_center().x-225,min_x,1080)
 	var y=box.end.y+9 if box.get_center().y<460 else box.position.y-height-9
 	K.panel(h,Rect2(x,y,450,height),K.TEAL)
 	K.label(h,title,x+22,y+38,406,23,K.GOLD,false,true)

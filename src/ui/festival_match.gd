@@ -29,7 +29,7 @@ static func heading(h,label,p):
 	K.label(h,label,p.x-64,p.y+8,128,24,K.GOLD,true,true)
 
 static func hazard(h,r,enabled):
-	var rect=Rect2(912,84,171,78)
+	var rect=Rect2(912,78,171,78)
 	var id="cup:hazard:"+str(r.choice)
 	if enabled:h.buttons[id]=rect
 	var hot=enabled and (rect.has_point(h.mouse) or h.keyboard_id==id)
@@ -47,8 +47,9 @@ static func hazard(h,r,enabled):
 static func hazard_detail(h,r):
 	var text=R.F.Hex.BAN.values()[r.route[r.choice].realm]
 	var tone=K.TEAL if r.challenge else K.GOLD
-	K.label(h,"禁制挑战  ·  "+text.get_slice(" · ",0),326,114,558,21,tone,false,true)
-	K.label(h,text.get_slice(" · ",1),326,147,564,21,K.CREAM)
+	K.panel(h,Rect2(480,172,604,91),tone)
+	K.label(h,"禁制挑战  ·  "+text.get_slice(" · ",0),500,207,564,21,tone,false,true)
+	K.label(h,text.get_slice(" · ",1),500,241,564,21,K.CREAM)
 
 static func stats(h,r,p,space):
 	var rank=R.tier(r)

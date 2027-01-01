@@ -504,16 +504,12 @@ static func combat(g,u,w,actual,armed,start,target,formed,shout,weapon,other_wea
 			h.erase("held")
 	if u.s!=0:return
 	if g.Hex.active(g):
-		if actual>0 and v.hex.erase("slow"):w.slow+=1
+		if actual>0 and v.hex.erase("slow"):w.slow=maxi(w.slow,1)
 		if real(w) and w.hp<=0 and u.get("enchant",0)==21 and u.get("feast",-1)!=g.turn:
 			u.feast=g.turn
 			g.heal(g.heroes[0],1)
 	u.last_target=w.id
 	u.erase("mirror")
-	if actual>0 and v.paid:
-		var clear=mini(v.paid,actual)
-		v.paid=0
-		g.heal(g.heroes[0],clear)
 	if u.hp<=0:return
 	if v.has("arrow") and v.arrow[0]==g.turn and v.arrow[1]==w.id and g.weapon(u).r>1 and actual>0:
 		var next=find(g,v.arrow[2])

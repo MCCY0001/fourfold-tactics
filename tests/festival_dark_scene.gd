@@ -1,5 +1,9 @@
 extends "res://tests/festival_equipment.gd"
 ## A fixed victory opens the real chest. Only the clock and battle result are staged.
+func snapshot(label):
+	if "shots" in OS.get_cmdline_user_args():
+		root.get_texture().get_image().save_png("res://build/dark-"+label+".png")
+
 func run():
 	OS.set_environment("FOURFOLD_TACTICS_TEST","1")
 	movie=true
@@ -30,9 +34,29 @@ func run():
 	require(r.dark and not r.dark.open,"first hidden layer")
 	print("SEALED ",r.dark)
 	await hold(26)
-	await press("cup:unlock")
-	await hold(66)
+	snapshot("sealed")
+	var offers=r.dark.list.duplicate(true)
+	var before=m.profile.saga.rev
+	m.profile.reduced_motion="reduced" in args
+	await press("cup:unlock:0" if "direct" in args else "cup:unlock")
+	await hold(13)
+	snapshot("charge")
+	require(not h.buttons.has("cup:unlock"),"only one unlock")
+	if m.profile.reduced_motion:
+		require(h.buttons.has("cup:shadow:1") and not h.buttons.has("cup:fastshadow"),"reduced motion reveals instantly")
+	else:
+		require(h.buttons.has("cup:fastshadow") and not h.buttons.has("cup:shadow:1"),"only skip during opening")
+		if "skip" in args:await press("cup:fastshadow")
+	await hold(6)
+	snapshot("crack")
+	await hold(7)
+	snapshot("open")
+	await hold(12)
+	snapshot("rise")
+	await hold(28)
+	snapshot("offers")
 	var token=m.profile.saga.rev
+	require(token==before+1 and m.profile.saga.run.dark.list==offers and h.buttons.has("cup:shadow:1"),"opening preserves the three saved offers")
 	await press("cup:shadow:1")
 	await press("cup:shadow:1")
 	await hold(22)

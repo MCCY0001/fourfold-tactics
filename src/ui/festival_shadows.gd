@@ -4,6 +4,7 @@ const C=R.Contracts
 const F=R.F
 const K=preload("res://src/ui/command_theme.gd")
 const Art=preload("res://src/ui/festival_sigil.gd")
+const Chest=preload("res://src/ui/festival_chest.gd")
 const Spring=preload("res://assets/festival/spring.png")
 const LILAC=Color("e9afff")
 const RED=Color("fb738e")
@@ -32,40 +33,23 @@ func chest(h,v,r):
 	var tint=[Color("af76fd"),Color("dc60a7"),Color("f75176")][tier]
 	s.backdrop(h,r.host)
 	h.draw_rect(K.SHEET,Color("14081fd4"))
-	var point=Vector2(800,478)
+	var point=Vector2(800,450)
 	s.glow(h,point,547,tint,.6)
 	var title=C.NAMES[tier] if o.source=="暗层" else o.source
 	s.center(h,title,Vector2(800,152),645,39,K.GOLD)
 	if o.source=="禁忌传承":s.center(h,F.Hex.LINEAGE[r.race],Vector2(800,198),1130,21,LILAC)
-	var u=clampf(t/1.3,0.,1.) if o.open else .0
-	if not o.open or t<1.7:
-		if tier==2 or u>.5:rune(h,point,258,tint,.0 if reduced else h.m.tick*.14)
-		var lid=clampf((u-.77)*5.,0.,1.)
-		var shake=0. if reduced else sin(t*71.)*(1.-lid)*u*13
-		var at=point+Vector2(shake,-lid*34)
-		s.glow(h,at,310+84*u,tint)
-		s.loot(h,12 if lid<.75 else 13,at,424-lid*18)
-		h.draw_circle(at,160,Color(tint,.13))
-		for j in [-1,1]:
-			var offset=Vector2(0,255*lid*j)
-			Art.chain(h,at+Vector2(-160,-98*j)+offset,at+Vector2(154,91*j)+offset,tint,1.-lid)
-		for j in 16:
-			var ray=Vector2.from_angle(j*TAU/16+.33)
-			var dist=46+minf(1.,3.*u)*47
-			h.draw_polyline(PackedVector2Array([at+ray*23,at+ray*dist*.62+ray.orthogonal()*6,at+ray*dist]),Color(tint,.54+.39*u),2,true)
-		if lid<.95:Art.draw(h,["abyss","toll","scar"][tier],at,121+u*38,Color(1,1,1,1.-lid))
-		if lid:
-			for j in 36:
-				var a=Vector2.from_angle(-PI+j*PI/36.)
-				h.draw_line(at+a*50,at+a*655*lid,Color(tint,.48*(1.-lid*.66)),4.,true)
+	if not o.open or t<Chest.DARK_RELEASE+.36:
+		var elapsed=t if o.open else -1.
+		var fade=smoothstep(Chest.DARK_RELEASE,Chest.DARK_RELEASE+.36,elapsed)
+		Chest.draw(h,point+Vector2(0,fade*78),416.,true,elapsed,tint,1.-fade)
 		if not o.open:
-			s.hit(h,"unlock",Rect2(565,266,470,415))
+			s.hit(h,"unlock:0",Rect2(584,225,432,405))
 			s.center(h,"普通奖励已收下",Vector2(800,695),610,23,LILAC)
 			v.button(h,"refuse","离开",537,757,211)
 			v.button(h,"unlock","解开封印",776,757,282,true)
 			return
-	if t<1.3:
-		if t>.69 and played==-1:
+	if t<Chest.DARK_RELEASE:
+		if t>.78 and played==-1:
 			h.m.sound.fx("clasp",-2.,.72)
 			played=0
 		v.button(h,"fastshadow","跳过动画",1310,112,201)
@@ -83,20 +67,20 @@ func chest(h,v,r):
 		var item=seq[i][2]
 		var q=o.list[i]
 		var card=item is int
-		var w=clampf((t-1.3-.13*i)/.44,.0,1.)
+		var age=t-Chest.DARK_RELEASE-Chest.DARK_GAP*i
+		var w=clampf(age/Chest.FLIGHT,.0,1.)
 		if not w:continue
-		var pos=Vector2(800,655).lerp(Vector2(x,323),1.-pow(1.-w,3.))-Vector2(0,sin(w*PI)*98)
+		var pos=point.lerp(Vector2(x,323),1.-pow(1.-w,3.))-Vector2(0,sin(w*PI)*74)
 		var hot=h.mouse.distance_to(pos)<125
-		var grade=maxi(s.rank(item),tier+1)
-		if played<i+1 and not reduced:
+		var grade=0 if q.id=="coins" else s.rank(item)
+		if played<i+1 and not reduced and t<Chest.DARK_READY:
 			s.chime(h,grade,i)
 			played=i+1
-		s.glow(h,pos,165,tint,.97)
-		s.aura(h,pos,126,grade,w)
+		Chest.arrival(h,pos,126,grade,age)
 		if q.id=="coins":s.loot(h,15,pos,153)
 		elif card:s.loot_scene.rise(h,i,pos,157*(.4+.6*w),0,w,hot)
 		else:s.emblem(h,item,pos,191*(.4+.6*w))
-		if t<1.91:continue
+		if t<Chest.DARK_READY:continue
 		var rect=Rect2(x-219,458,438,255)
 		K.panel(h,rect,tint if s.selected!=i else K.GOLD)
 		s.center(h,q.label,Vector2(x,489),393,26,K.GOLD)
@@ -109,7 +93,8 @@ func chest(h,v,r):
 		v.line(h,"承担一场正赛后可净化" if tier==2 else F.Hex.duration(q.cost),x-110,688,303,17,RED)
 		s.hit(h,"shadow:"+str(i),Rect2(x-220,201,440,517))
 	s.loot_scene.render(h)
-	if t>=1.91:
+	if t<Chest.DARK_READY:v.button(h,"fastshadow","跳过动画",1310,112,201)
+	if t>=Chest.DARK_READY:
 		v.button(h,"refuse","放弃交易",118,766,246)
 		if s.selected>=0:v.button(h,"shadow_confirm:"+str(s.selected),"确认契约",656,766,288,true)
 
@@ -165,7 +150,13 @@ func animate(h,v):
 	if fly.clean:
 		p.y+=smoothstep(0.,.5,t)*108
 		h.draw_texture_rect(Spring,K.SHEET,false,Color(1,1,1,1.-smoothstep(.72,1.,t)))
-	else:p=p.lerp(Vector2(1360,43),smoothstep(.53,1.,t))
+	else:
+		var index=h.m.profile.saga.run.get("curses",[]).find(fly.id)
+		var id="cup:curses"+(":"+str(index) if index>0 else "")
+		if not h.buttons.has(id):
+			fly={}
+			return
+		p=p.lerp(h.buttons[id].get_center(),smoothstep(.53,1.,t))
 	var size=184*(1.-smoothstep(.46,.7,t) if fly.clean else 1.-.76*smoothstep(.54,1.,t))
 	s.glow(h,p,258,tint,1.-t)
 	if size>0:Art.draw(h,fly.id,p,size)

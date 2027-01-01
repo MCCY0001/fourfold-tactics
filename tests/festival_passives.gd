@@ -117,6 +117,74 @@ func effects():
 		g.hit(z,99,true,"测试")
 	check(g.units.values().any(func(a):return a.phantom),"two losses summon one phantom")
 
+func keyword_battle(race=3,ids=["blood","drain"]):
+	var g=start(race,ids)
+	g.grass.clear()
+	g.realm.cells.clear()
+	g.heroes[0].hp=g.maxhp(g.heroes[0])
+	g.spawn(5,0,31).ap=2
+	g.spawn(4,1,32)
+	return g
+
+func blood_echo():
+	var g=keyword_battle()
+	var h=g.heroes[0]
+	g.hit(h.z,2,true,"血契")
+	g.hit(h.z,3,true,"血契")
+	var before=h.hp
+	var sim=g.preview_copy()
+	check(sim.act("hit",31,32) and sim.drained and sim.heroes[0].hp==before+2,"first payment grants drain")
+	check(g.festival.v.paid==2 and not g.drained and h.hp==before,"preview preserves pending drain")
+	g.units[31].steal=3
+	g.units[31].bonus=3
+	check(g.act("hit",31,32) and h.hp==before+3 and g.drained and not g.festival.v.paid,"use highest drain, do not heal twice")
+	g=keyword_battle()
+	h=g.heroes[0]
+	g.hit(h.z,2,true,"血契")
+	g.heal(h,1)
+	g.units[31].steal=1
+	check(g.act("hit",31,32) and g.drained and h.hp==g.maxhp(h),"echo beats smaller drain")
+	check(g.festival.v.discount==1 and g.V.price(g,3)==2 and g.V.price(g,1)==1,"excess drain discounts next blood pact")
+	g=keyword_battle()
+	h=g.heroes[0]
+	g.hit(h.z,2,true,"血契")
+	before=h.hp
+	g.units[32].hp=1
+	check(g.act("hit",31,32) and h.hp==before+1 and g.festival.v.discount==0,"no drain from overkill")
+	g=keyword_battle()
+	h=g.heroes[0]
+	g.hit(h.z,2,true,"血契")
+	before=h.hp
+	g.units[32].shield=true
+	check(g.act("hit",31,32) and h.hp==before and not g.drained and not g.festival.v.paid,"a blocked attack spends the echo")
+
+func shared_keywords():
+	var g=keyword_battle(2,["hunt"])
+	var a=g.units[31]
+	g.units[32].mark=g.turn
+	check(g.act("hit",31,32) and g.steps[30][1]=="游射","hunt grants card movement")
+	check(g.act("step",31,30) and a.skate and a.ap==1,"free skirmish spends the unit's use")
+	g.offer_skate(a)
+	check(g.steps.is_empty(),"cannot skirmish twice")
+	g=keyword_battle(2,["hunt"])
+	g.units[31].skate=1
+	g.units[32].mark=g.turn
+	check(g.act("hit",31,32) and g.steps.is_empty(),"hunt respects prior skirmish")
+	for prior in [0,1,2,3]:
+		g=keyword_battle(0,["redsong","transfer"])
+		g.festival.curses=["abyss"]
+		var h=g.heroes[0]
+		var target=g.units[32]
+		h.rage=prior
+		target.slow=prior
+		g.Hex.hurt(g,1,"abyss")
+		check(h.rage==maxi(2,prior),"rage cap "+str(prior))
+		check(g.act("hit",31,32) and target.slow==maxi(1,prior),"slow cap "+str(prior))
+		var enemy=g.spawn(4,1,g.V.spaces(g,h.z).front())
+		var preview=g.damage_preview(h,enemy.z)[enemy.z]
+		check(preview==g.weapon(h).atk+maxi(2,prior) and not g.festival.v.hex.damage,"rage counted once in preview")
+		check(g.act("hit",h.z,enemy.z) and h.rage==0 and g.festival.v.hex.damage==maxi(0,2-prior),"only new rage counts toward curse feat")
+
 func full_battles():
 	for race in F.ROSTER:
 		var profile=P.new()
@@ -145,6 +213,8 @@ func _initialize():
 	sources()
 	routes()
 	effects()
+	blood_echo()
+	shared_keywords()
 	full_battles()
 	print("PASS ",checks," treasure checks, failures ",failed)
 	quit(int(failed>0))

@@ -79,11 +79,20 @@ func run():
 	await press("cup:effects")
 	await frame()
 	require(not h.buttons.has("cup:bag:1") and h.buttons.has("cup:item:1:1"),"unified rows")
+	var first=h.buttons["cup:effects"]
+	require(first.position.y>=h.buttons["cup:deck"].end.y and not first.intersects(h.buttons["cup:effects:1"]),"independent targets under status bar")
 	await press("cup:item:1:1")
 	await check_inline("abyss")
 	await press("cup:items_next:0")
 	await press("cup:item:0:7")
 	await check_inline(R.F.treasures(r)[7])
+	await press("cup:curses:1")
+	await frame()
+	require(h.festival_view.bag==1 and h.festival_view.at==1,"direct curse selection")
+	await press("cup:effects")
+	await press("cup:effects:7")
+	await frame()
+	require(h.festival_view.bag==0 and h.festival_view.bag_pages[0]==1 and h.festival_view.at==7,"direct treasure selection across pages")
 	await press("cup:back")
 	await press("cup:back")
 	await press("cup:fight:0")
@@ -100,7 +109,7 @@ func run():
 	for entry in belt.F.SIGNS.values():descriptions.append(entry[1])
 	for entry in belt.F.CURSES.values():descriptions.append(entry.get_slice(" · ",1))
 	for entry in belt.F.Hex.SPECIAL.values():descriptions.append(entry.get_slice(" · ",1))
-	require(h.rules.effect_text("血契与折返。")=="**血契**与**折返**。","card terms in treasure descriptions")
+	require(h.rules.effect_text("血契、汲取 2 与折返。")=="**血契**、**汲取 2** 与**折返**。","card terms and values in treasure descriptions")
 	for description in descriptions:
 		var lines=h.rules.lines(h.rules.effect_text(description),312,20)
 		var full=""
@@ -108,7 +117,7 @@ func run():
 			for span in row:
 				full+=span[0]
 				var font=h.rules.emphasis if span[1] else h.rules.body
-				if span[1]:require(not belt.F.DB.meaning(span[3]).is_empty(),"unknown keyword "+span[3])
+				if span[1]:require(not belt.F.DB.meaning(span[3].get_slice(" ",0)).is_empty(),"unknown keyword "+span[3])
 				require(span[2]+font.get_string_size(span[0],HORIZONTAL_ALIGNMENT_LEFT,-1,20).x<=312,"tooltip width: "+description)
 		require(full==description and lines.size()>0,"full tooltip text: "+description)
 	for j in 14:m.history.add(g,m.history.unit_label(g.heroes[0]),"移动",{"name":"1 格"})

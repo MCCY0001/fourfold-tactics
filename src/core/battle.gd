@@ -1965,6 +1965,10 @@ func fight(u, v, plus, choice = -1):
 	var skater = u.w==147 or u.k in [55,58,148] or neighbors(u, 56)
 	var pincer = flank(u, v)
 	var steal = u.steal
+	# Red Echo grants drain to this attack, even when a shield absorbs the hit.
+	if not u.s and festival.has("v") and festival.v.paid:
+		steal = maxi(steal, festival.v.paid)
+		festival.v.paid = 0
 	if u.has("cup") and u.cup[0]==turn:
 		steal=maxi(steal,u.cup[1])
 		u.erase("cup")
@@ -2151,7 +2155,7 @@ func fight(u, v, plus, choice = -1):
 				break
 	u.shatter = 0
 	V.combat(self,u,v,actual,armed,start,z,line,shout,blade,opposing)
-	if marked and actual>0 and not side and V.fire(self,"hunt"):offer_walk(u)
+	if marked and actual>0 and not side and V.fire(self,"hunt"):skater=true
 	if marked and actual>0 and Festival.fire(self,side,"hunt"): offer_walk(u)
 	if armed and Festival.fire(self,side,"gear"): u.shield=true
 	if skater:

@@ -19,6 +19,7 @@ const RANKS = {"banner":3,"anchor":2,"scroll":4,"supply":0,"trail":1,"torch":1,"
 const NODE = {"camp":Icons.CAMP,"supply":8,"event":9,"market":10,"smith":11,"forge":12,"clean":13,"clinic":14,"study":15,"contract":16,"trial":17}
 var preview=preload("res://src/ui/festival_match.gd").new()
 const Exhibition=preload("res://src/ui/festival_showcase.gd")
+const Chest=preload("res://src/ui/festival_chest.gd")
 var shop_scene=Exhibition.new()
 var loot_scene=Exhibition.new()
 var selected=-1
@@ -124,60 +125,99 @@ func skip():
 func pickup(h,item,pos):
 	if not h.m.profile.reduced_motion:flight={"time":h.m.tick,"item":item,"from":pos}
 
-func header(h,v,r):
-	# Visual groups share a baseline. Their touch targets are deliberately larger.
-	h.draw_rect(Rect2(0,0,1600,78),Color("071423f5"))
-	h.draw_line(Vector2(0,77),Vector2(1600,77),Color("ba986479"),1.5)
-	for x in [149,519,970,1392]:
-		h.draw_line(Vector2(x,21),Vector2(x,56),Color("8ba8b63d"),1.5)
-	Icons.top_button(h,"prev","返回",Rect2(16,7,120,64))
-	h.draw_polyline(PackedVector2Array([Vector2(43,31),Vector2(35,39),Vector2(43,47)]),K.SUB,2.2,true)
-	Icons.portrait(h,r.race,Vector2(204,39),26)
-	v.line(h,H.ALL[r.race].name,245,47,71,23,K.CREAM)
-	h.road.marks(h,r.race,Vector2(188,57),10)
-	Icons.stats(h,r,319,39)
-	center(h,"正赛   %d / %d"%[r.stage,r.length],Vector2(816,30),205,20,K.CREAM)
+const TOP=66
+const SLOT=55
+const DECK_POS=Vector2(1282,33)
+var map_title=""
+
+func header(h,v,r,modal):
+	h.draw_rect(Rect2(0,0,1600,TOP),Color("071423fa"))
+	h.draw_line(Vector2(0,TOP-1),Vector2(1600,TOP-1),Color("ba986479"),1.5)
+	for x in [149,519,697,1209,1392]:
+		h.draw_line(Vector2(x,16),Vector2(x,50),Color("8ba8b63d"),1.5)
+	Icons.top_button(h,"prev","返回",Rect2(16,1,120,64))
+	h.draw_polyline(PackedVector2Array([Vector2(43,25),Vector2(35,33),Vector2(43,41)]),K.SUB,2.2,true)
+	Icons.portrait(h,r.race,Vector2(204,33),25)
+	v.line(h,H.ALL[r.race].name,245,41,71,23,K.CREAM)
+	h.road.marks(h,r.race,Vector2(188,50),10)
+	Icons.stats(h,r,319,33)
+	var progress=831 if showing_map else 953
+	center(h,"正赛   %d / %d"%[r.stage,r.length],Vector2(progress,25),205,20,K.CREAM)
 	var stride=mini(22,142/r.length)
 	for i in r.length:
-		var x=816+(i-(r.length-1)*.5)*stride
-		h.draw_rect(Rect2(x-stride*.4,53,stride*.8,3),K.GOLD if i<r.stage else K.LINE)
-	var over=hit(h,"deck",Rect2(1007,5,123,68))
-	var deck=Vector2(1051,39)
-	if over:glow(h,deck,52,K.TEAL)
+		var x=progress+(i-(r.length-1)*.5)*stride
+		h.draw_rect(Rect2(x-stride*.4,48,stride*.8,3),K.GOLD if i<r.stage else K.LINE)
+	if showing_map:
+		h.jewel(Vector2(956,33),4,K.BRASS)
+		center(h,map_title,Vector2(1081,33),222,22,K.GOLD)
+	var over=hit(h,"deck",Rect2(1221,1,160,64))
+	if over:glow(h,DECK_POS,52,K.TEAL)
 	for i in range(2,-1,-1):
-		h.draw_set_transform(deck+Vector2(-4,1)*i,-.07-i*.12,Vector2.ONE*.295)
+		h.draw_set_transform(DECK_POS+Vector2(-4,1)*i,-.07-i*.12,Vector2.ONE*.295)
 		h.m.feedback.card_back(h,h.BLUE if i==0 else h.BLUE.darkened(.35))
 	h.transform_card()
-	K.label(h,str(R.active(r).size()),1078,47,51,23,K.TEAL if over else K.CREAM,false,true)
-	var owned=F.treasures(r)
-	var area=Rect2(1132,5,165 if r.curses else 244,68)
-	var hot=hit(h,"effects",area)
-	var count=mini(3 if r.curses else 4,owned.size())
-	var origin=area.get_center()-Vector2(21,0)
-	if hot:glow(h,origin,65,K.TEAL)
-	if count==0:Icons.loot(h,12,origin,47)
-	for j in count:
-		emblem(h,owned[j],origin+Vector2((j-(count-1)*.5)*38,0),50)
-	center(h,str(owned.size()),origin+Vector2(maxi(1,count)*19+20,0),45,23,K.TEAL if hot else K.CREAM)
-	if r.curses:
-		var mark=Vector2(1350,39)
-		if r.curses.size()<=3:
-			for j in r.curses.size():
-				Icons.Sigil.draw(h,r.curses[j],mark+Vector2((j-(r.curses.size()-1)*.5)*31,0),54 if r.curses.size()==1 else 39)
-		else:
-			Icons.Sigil.draw(h,r.curses.front(),mark,54)
-			h.draw_circle(mark+Vector2(19,15),13,K.NAVY)
-			center(h,str(r.curses.size()),mark+Vector2(19,15),27,17,K.GOLD)
-		hit(h,"curses",Rect2(1300,5,92,68))
-	Icons.top_button(h,"cup:leave","退出本届",Rect2(1416,7,159,64),K.DANGER)
+	K.label(h,str(R.active(r).size()),1310,41,65,23,K.TEAL if over else K.CREAM,false,true)
+	Icons.top_button(h,"cup:leave","退出本届",Rect2(1416,1,159,64),K.DANGER)
+	var target=item_strip(h,v,r,modal)
 	if not flight.is_empty():
 		var t=clampf((h.m.tick-flight.time)/.55,0.,1.)
-		var pos=flight.from.lerp(Vector2(1049 if flight.item is int else 1258,46),t)
+		var pos=flight.from.lerp(DECK_POS if flight.item is int else target,t)
 		pos.y-=sin(PI*t)*140
 		var w=110.-70*t
 		if flight.item is int:h.full_card(flight.item,Rect2(pos-Vector2(w/2,w*.667),Vector2(w,w*1.333)),true,1.,true)
 		else:emblem(h,flight.item,pos,w)
 		if t>=1.:flight={}
+
+# Keep the two groups in inventory order. A spillover button opens the
+# first item that didn't fit. On the map the challenge occupies the right end.
+func item_strip(h,v,r,modal):
+	var items=F.treasures(r)
+	var curses=r.curses+(["ban"] if r.trial else [])
+	var limit=15 if showing_map else 21
+	var curse_slots=mini(curses.size(),limit-1)
+	var slots=mini(items.size(),limit-curse_slots)
+	if not items and not curses:slots=1
+	var gap=24 if slots and curse_slots else 0
+	var end=22+(slots+curse_slots)*SLOT+gap
+	var y=116 if showing_map else TOP+26
+	var target=Vector2(591,33)
+	var flying_id=str(flight.get("item",""))
+	if not showing_map:
+		h.draw_rect(Rect2(0,TOP,end,52),Color("081929ed"))
+		h.wash(Rect2(end,TOP,46,52),Color("081929ed"),Color("08192900"),false)
+		h.draw_line(Vector2(0,TOP+52),Vector2(end,TOP+52),Color(K.BRASS,.58),1.)
+		h.jewel(Vector2(end,TOP+52),3,K.GOLD)
+	var hover=[]
+	var size=50 if showing_map else 43
+	for group in 2:
+		var row=items if group==0 else curses
+		var x=22 if group==0 else 22+slots*SLOT+gap
+		if group==1 and gap:
+			h.draw_line(Vector2(x-12,y-17),Vector2(x-12,y+17),K.BRASS,1.)
+			h.jewel(Vector2(x-12,y),4,K.DANGER)
+		var visible=slots if group==0 else curse_slots
+		for i in visible:
+			var box=Rect2(x+i*SLOT,y-26,SLOT,52)
+			var key="effects" if group==0 else "curses"
+			if i:key+=":"+str(i)
+			var over=hit(h,key,box)
+			var hot=not modal and v.prompt=="" and (h.keyboard_id=="cup:"+key or (over and not h.m.handheld))
+			var p=box.get_center()
+			if hot:glow(h,p,38,K.TEAL if group==0 else K.DANGER)
+			if not row:
+				Icons.loot(h,12,p,40)
+				continue
+			if i==visible-1 and row.size()>visible:
+				center(h,"+"+str(row.size()-i),p,SLOT,22,K.TEAL if hot else K.GOLD)
+				if row.find(flying_id)>=i:target=p
+				continue
+			var id=row[i]
+			if hot and not (v.page=="effects" and v.bag==group and v.at==i):hover=[group,id,box]
+			if id==flying_id:target=p
+			if group==0:emblem(h,id,p,size+4*int(hot))
+			else:Icons.Sigil.draw(h,id,p,size+4*int(hot))
+	if hover:v.report.detail(h,self,r,hover[0],hover[1],hover[2],16)
+	return target
 
 func show(h,v,r):
 	pack_hover=-1
@@ -210,10 +250,10 @@ func show(h,v,r):
 	# Preserve modal hit regions when the shared status bar is painted last.
 	var modal=selected>=0 and v.page=="store"
 	var controls=h.buttons.duplicate() if modal else null
-	header(h,v,r)
+	header(h,v,r,modal)
 	if modal:
 		h.buttons.assign(controls)
-		h.draw_rect(Rect2(0,0,1600,78),Color("02091573"))
+		h.draw_rect(Rect2(0,0,1600,TOP+52),Color("02091573"))
 
 # The viewport follows the current decision. Scrolling never changes the route.
 var map_area=Rect2(0,168,1106,608)
@@ -458,7 +498,7 @@ func map(h,v,r):
 	Icons.portrait(h,r.race,rows[0][0],31)
 	if path.size()>1:Icons.portrait(h,r.race,here-Vector2(41,29),22.)
 	var edge=Color("0b1b2d")
-	h.draw_rect(Rect2(0,78,1107,90),edge)
+	h.draw_rect(Rect2(0,TOP,1107,168-TOP),edge)
 	if map_area.end.y<900:h.draw_rect(Rect2(0,776,1107,124),edge)
 	h.wash(Rect2(0,168,1107,16),Color(edge,.42),Color(edge,0.),true)
 	h.wash(Rect2(0,map_area.end.y-16,1107,16),Color(edge,0.),Color(edge,.42),true)
@@ -472,7 +512,7 @@ func map(h,v,r):
 	var title="第 %d 战   ·   %s"%[current+1,S.PLAN[r.length][current][0]]
 	if waiting:title="下一站"
 	elif r.trial:title=S.TRIAL[r.length].get(r.stage,"试炼")
-	v.line(h,title,52,135,342,28,K.GOLD)
+	map_title=title
 	var selectable=not waiting and not pending and not live and r.get("rules",1)>=3
 	if selectable or challenged:map_names[preview.hazard(h,r,selectable)]="禁制挑战"
 	if waiting:
@@ -488,7 +528,7 @@ func map(h,v,r):
 		preview.victory(h,r)
 		var chest=Vector2(1340,652)
 		glow(h,chest,150,K.GOLD,1.3)
-		loot(h,12,chest,200)
+		Chest.draw(h,chest,170,false,-1.,K.GOLD)
 		hit(h,"chest",Rect2(1150,552,380,262))
 		K.primary(h,Rect2(1150,758,380,56),"开启宝箱",h.buttons["cup:chest"].has_point(h.mouse),h.pressing("cup:chest"),22)
 		return
@@ -507,15 +547,15 @@ static func group(r,i):
 
 static func schedule(r):
 	var seq=[]
-	var clock=.15
+	var clock=.15 if r.phase=="gift" else Chest.RELEASE
 	for i in 3:
 		var items=group(r,i)
 		for j in items.size():
 			var item=items[j]
 			var quality=rank(item)
-			if quality>=3:clock+=.055
+			if quality>=3:clock+=.045
 			seq.append([i,j,item,quality,clock])
-			clock+=[.068,.076,.092,.135,.17][quality]
+			clock+=[.074,.083,.10,.126,.15][quality]
 	return seq
 
 func chime(h,quality,index):
@@ -526,21 +566,10 @@ func chime(h,quality,index):
 		h.m.sound.fx("reveal",[-9.,-9.,-6.,-2.,1.][quality],[1.,1.,1.35,1.08,.88][quality])
 		if quality==4:h.m.sound.fx("magic",-7.,1.16)
 
-static func aura(h,p,r,q,t):
-	var tint=Color(D.TINT[q])
-	glow(h,p,r*(1.+q*.15),tint,.5+.24*q)
-	if t>=1.:return
-	if q>=1:glow(h,p,r*.76,K.GOLD,.52*(1.-t))
-	if q>=2:h.draw_arc(p,r*(.44+t*.84),-PI,PI,64,Color(tint,.6*pow(1.-t,2.)),1.5,true)
-	if q>=3:
-		for j in 22:
-			var dir=Vector2.from_angle(TAU*j/22+t*.37)
-			var point=p+dir*r*(.51+.72*t+sin(25*j)*.19)
-			var c=Color(tint.lightened(.38),1.-t)
-			h.draw_circle(point,1.+1.8*sin(t*PI),c,true,-1,true)
-			if q==4:
-				h.draw_line(point-dir*19*(1.-t),point,c,1.,true)
-				h.draw_line(point-Vector2.UP*5,point+Vector2.UP*5,c,1.,true)
+static func chest_tint(seq):
+	var best=0
+	for entry in seq:best=maxi(best,entry[3])
+	return Color(D.TINT[best]) if best>0 else K.GOLD
 
 func rewards(h,v,r):
 	var gift=r.phase=="gift"
@@ -549,21 +578,14 @@ func rewards(h,v,r):
 	var seq=schedule(r)
 	var reduced=h.m.profile.reduced_motion
 	if reduced:t=100.
-	var opening=t<seq.back()[4]+.36
+	var opening=t<seq.back()[4]+Chest.FLIGHT
 	var origin=Vector2(800,732)
-	var title="起始宝物" if gift else ("选择牌包" if cards else S.BONUS[S.bonus(r)])
-	if cards and S.bonus(r)=="pair":title="牌包与宝物"
-	center(h,title+"     /     三选一",Vector2(800,145),930,32,K.GOLD)
+	var title="起始宝物" if gift else ("选择你的奖励" if cards else S.BONUS[S.bonus(r)])
+	center(h,title,Vector2(800,145),930,32,K.GOLD)
 	if not gift and (opening or not cards):
-		var lid=clampf(t/.19,0.,1.)
-		var settle=smoothstep(.35,.89,t)*(.38 if cards else 1.)
-		var chest=origin+Vector2(0,(25 if cards else 113)*settle)
-		glow(h,chest,161+30*lid-93*settle,K.GOLD,1.2-settle)
-		loot(h,12 if lid<.42 else 13,chest-Vector2(0,sin(lid*PI)*17),245+30*sin(lid*PI)-160*settle)
-		if t<.45:
-			for j in 19:
-				var a=Vector2.from_angle(PI*(1.12+j*.042))
-				h.draw_line(origin,origin+a*420*lid,Color(K.GOLD,.62*(1.-t/.45)),6,true)
+		var settle=smoothstep(Chest.RELEASE,Chest.RELEASE+.52,t)
+		var chest=origin+Vector2(0,(20 if cards else 122)*settle)
+		Chest.draw(h,chest,lerpf(234.,160. if cards else 72.,settle),false,t,chest_tint(seq))
 	if not gift:loot_scene.present(h,seq,r)
 	var cue=-1
 	for index in seq.size():
@@ -592,14 +614,14 @@ func rewards(h,v,r):
 				focus=h.keyboard_id=="cup:"+id if h.keyboard_id!="" else hot and (not h.m.handheld or h.m.touch.active>=0)
 				if focus:
 					pack_hover=index
-					if not reduced:dest.y-=14
+					if not reduced and not item is int:dest.y-=14
 					glow(h,dest,w*.85,K.GOLD,1.25)
 		if not cards and selected==i:glow(h,dest,175,Color(D.TINT[q]),1.2)
-		var u=clampf(age/.34,0.,1.)
+		var u=clampf(age/Chest.FLIGHT,0.,1.)
 		var p=origin.lerp(dest,1.-pow(1.-u,3))-Vector2(0,sin(PI*u)*81)
 		var size=w*(.56+.44*u+.12*sin(u*PI))
 		var tint=Color(D.TINT[q])
-		if item not in Gilt.IDS:aura(h,p,size*.69,q,clampf(age/.61,0.,1.))
+		Chest.arrival(h,p,size*.69,q,age)
 		if item is int or item=="edition":
 			loot_scene.rise(h,index,p,size,offset,u,focus if cards else not opening and p.distance_to(h.mouse)<gap*.46)
 		elif item in Gilt.IDS and v.prompt=="":
@@ -636,12 +658,10 @@ func rewards(h,v,r):
 
 func packs(h,v,r,seq):
 	for i in 3:
-		v.button(h,"take:"+str(i),"领取整包",166+508*i,555,252,false,pack_hover>=0 and seq[pack_hover][0]==i)
+		v.button(h,"take:"+str(i),"领取",166+508*i,555,252,false,pack_hover>=0 and seq[pack_hover][0]==i)
 	v.button(h,"take:3","跳过    "+Icons.MONEY+"+2",1286,710,247)
 	if pack_hover<0:
-		var chest=Vector2(800,742)
-		glow(h,chest,156,K.GOLD,.82)
-		loot(h,13,chest,184)
+		Chest.draw(h,Vector2(800,752),160.,false,100.,chest_tint(seq))
 		return
 	var item=seq[pack_hover][2]
 	K.panel(h,Rect2(350,643,900,194))

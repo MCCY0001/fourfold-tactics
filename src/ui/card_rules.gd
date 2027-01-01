@@ -28,7 +28,11 @@ var since = 0.
 
 func _init():
 	var terms = D.KEYWORDS.keys() + D.ACTIONS.keys() + D.TRIBES.keys()
-	effect_terms.compile("|".join(D.KEYWORDS.keys() + D.ACTIONS.keys() + ["折返"]))
+	var effects = D.KEYWORDS.keys() + D.ACTIONS.keys() + ["折返"]
+	# Match the card convention, e.g. "汲取 2" is one highlighted term.
+	for i in effects.size():
+		if effects[i] in D.NUMBERED: effects[i] += "(?: [0-9]+)?"
+	effect_terms.compile("|".join(effects))
 	token.compile("[+−-]?[0-9]+(?:[–~][0-9]+)?(?: ?[次点格张名个层轮份座])?|" + PHRASES + "|" + "|".join(terms) + "|(?s:.)")
 	body.base_font = FONT
 	body.variation_opentype = {2003265652: 450}
