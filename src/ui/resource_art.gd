@@ -99,58 +99,77 @@ static func crystal(h,p,r,light,forecast):
 		outline(h,p,r,Color(Color.WHITE,.85+.15*sin(h.m.tick*7.)),2.)
 
 
-# The baked chevrons occupy 42×36 pixels around (-3, 0). Normalise
-# that ink box to the crystal's 36×36 in both static and filling frames.
-const ARROW_SCALE = Vector2(36./42.,1.)
+const ACTION_SPAN = Vector2(30.,36.)
 
 
 static func meter_radius(energy_cap,action_cap):
 	return minf(12.8,96./maxi(1,maxi(energy_cap,action_cap)))
 
 
-static func feather(h, p, light, scale0=Vector2.ONE):
-	var gold = Color("586176").lerp(Color("ffb922"), light)
-	var pale = Color("737887").lerp(Color("fff8b0"), light)
-	var red = Color("212d44").lerp(Color("b83b0b"), light)
-	for i in 2:
-		var q = p + Vector2(i * 13 - 8, 0)*scale0
-		var a = q + Vector2(-14, -16)*scale0
-		var b = q + Vector2(11, 0)*scale0
-		var c = q + Vector2(-14, 16)*scale0
-		var d = q - Vector2(6, 0)*scale0
-		h.draw_polyline(PackedVector2Array([a, b, c, d, a]), Metal.INSET, 4.*scale0.y, true)
-		facet(h, [a, b, d], [pale, gold, gold])
-		facet(h, [d, b, c], [red, gold, red])
-		h.draw_line(a, b, pale, 1.6, true)
-		h.draw_line(c, b, gold, 1., true)
-		h.draw_line(d, b, pale, 1., true)
+static func action_diamond(h,p,light,scale0=Vector2.ONE):
+	var dx = Vector2.RIGHT*ACTION_SPAN.x*.5*scale0
+	var dy = Vector2.DOWN*ACTION_SPAN.y*.5*scale0
+	var gold = Color("485e73").lerp(Color("ffb629"),light)
+	var pale = Color("728496").lerp(Color("fff8be"),light)
+	var red = Color("1a293b").lerp(Color("c0560a"),light)
+	var rim = PackedVector2Array([p-dy,p+dx,p+dy,p-dx])
+	h.draw_colored_polygon(rim,red)
+	dx *= .86
+	dy *= .88
+	var center = p-Vector2(.10*dx.x,.11*dy.y)
+	facet(h,[p-dy,p+dx,center],[pale,gold,gold])
+	facet(h,[p+dx,p+dy,center],[gold,red,red])
+	facet(h,[p+dy,p-dx,center],[gold,red,gold])
+	facet(h,[p-dx,p-dy,center],[gold,pale,pale])
+	h.draw_polyline(PackedVector2Array([p-dx,p-dy,p+dx]),pale,1.7*scale0.y,true)
+	if light>0.:
+		preload("res://src/ui/wordmark.gd").star(h,center,dy.y*.62,Color("fffde0",light))
+
+
+static func meter_point(energy,i,capacity):
+	var pitch = minf(212. / capacity, 32.)
+	return Vector2((523. if energy else 1077.)+(i-(capacity-1)*.5)*pitch,METER.y)
+
+
+static func glint(tick,id,i):
+	return smoothstep(.76,1.,cos((tick/2.8-id*.382-i*.13)*TAU))
+
+
+# Draw above the cached meter so only the small glints animate.
+static func action_glints(h,actor):
+	var m=h.m
+	if m.profile.reduced_motion or m.profile.flash<=0:return
+	var cap=m.g.action_cap(actor)
+	var radius=meter_radius(m.g.players[0].cap,cap)*SCALE
+	for i in mini(cap,actor.ap):
+		var shine=glint(m.tick,actor.id,i)*m.feedback.brightness(actor.id,i,actor.ap,m.tick)
+		if shine<=0.:continue
+		var p=METER.lerp(meter_point(false,i,cap),SCALE)
+		preload("res://src/ui/wordmark.gd").star(h,p+Vector2(-.38,-.52)*radius,radius*.88*shine,Color("fffde5",shine))
 
 
 static func meter(h, id, value, capacity, radius, forecast = 0):
 	var energy = id == 0
-	var x = 523. if energy else 1077.
 	var color = h.BLUE if energy else h.GOLD
 	var text = "%d / %d" % [value, capacity] if capacity else "—"
 	h.mid(text,653 if energy else 866,METER.y+8.,81,22,h.CREAM)
 	if capacity <= 0:
 		return
-	var pitch = minf(212. / capacity, 32.)
 	for i in capacity:
 		var light = h.m.feedback.brightness(id, i, value, h.m.tick)
-		var p = Vector2(x + (i - (capacity - 1) * .5) * pitch, METER.y)
+		var p = meter_point(energy,i,capacity)
 		var glow = sin(PI * light)
 		h.draw_texture_rect(h.shadow_map, Rect2(p - Vector2(25, 25), Vector2(50, 50)), false, Color(color, .28 * light + .62 * glow))
 		if not h.m.profile.reduced_motion:
 			p.y -= 3. * glow
 		var planned=i<value and i>=value-forecast
-		var scale0 = (Vector2.ONE if energy else ARROW_SCALE)*(radius/16.)
-		if not energy: p.x += 3.*scale0.x
+		var scale0 = Vector2.ONE*(radius/16.)
 		if (light==0. or light==1.) and not planned:
 			h.badge_sprite((18 if energy else 20)+int(light),p,scale0)
 		elif energy:
 			crystal(h,p,radius,light,planned)
 		else:
-			feather(h,p,light,scale0)
+			action_diamond(h,p,light,scale0)
 		# Keep a nondegenerate facet while fading out at subpixel sizes.
 		if glow > .05:
 			h.jewel(p, maxf(2., 5. * glow), Color(Color.WHITE, glow))

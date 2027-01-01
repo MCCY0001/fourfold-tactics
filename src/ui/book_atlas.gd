@@ -179,7 +179,7 @@ func draw(h,b):
 	var pitch = Vector2(251,311) if cards else Vector2(215,210)
 	limit = maxf(0.,ceilf(float(items.size())/cols)*pitch.y-VIEW.size.y)
 	var y = clampf(scrolls.get(b.page,0.),0.,limit)
-	var over = -1
+	var over = null
 	var anchor = Rect2()
 	var start = floori(y/pitch.y)*cols
 	for i in range(start,mini(items.size(),start+cols*4)):
@@ -199,8 +199,10 @@ func draw(h,b):
 		else:
 			Metal.cut(h,r,13,Color("0d2239"))
 			var p = r.get_center()
+			var tint=stage.rarity_color(k)
+			stage.glow(h,p-Vector2(0,19),69,tint,.64)
 			stage.emblem(h,k,p-Vector2(0,19),122)
-			stage.center(h,F.SIGNS[k][0],p+Vector2(0,65),175,21,Color(D.TINT[stage.rank(k)]))
+			stage.center(h,F.SIGNS[k][0],p+Vector2(0,65),175,21,tint)
 			if i==b.treasure_index or hot: Kit.edge(h,r,Kit.TEAL if i==b.treasure_index else Kit.GOLD)
 	# Mask the partially visible rows and keep their hit targets inside the viewport.
 	h.draw_rect(Rect2(32,0,1536,VIEW.position.y),INK)
@@ -225,7 +227,7 @@ func draw(h,b):
 	if target!=hovering:
 		hovering=target
 		preview_at=h.rules.elapsed+.25
-	if over != -1 and (h.m.touch.is_holding() or h.rules.elapsed>=preview_at):
+	if over != null and (h.m.touch.is_holding() or h.rules.elapsed>=preview_at):
 		preview(h,over,anchor,cards)
 
 

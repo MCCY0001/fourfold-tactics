@@ -2,6 +2,8 @@ extends RefCounted
 ## Each row is one ordinary battle command. Cards use database IDs, not
 ## shifting hand indices. "end" changes sides in both the script and Battle.
 # Blue rows include a hint and optionally a second hint for target selection.
+# A final dictionary attaches a single callout to this step. Put feedback
+# on the next row so it appears only after the previous action resolves.
 const DB = preload("res://data/cards.gd")
 const A4 = 37
 const B4 = 38
@@ -49,15 +51,15 @@ const LESSONS = [
 		"round":2,"heroes":[A4,G4],"hand":[137],"draw":[4],
 		"units":[[137,0,C4,3],[5,0,B5,3],[5,1,E4,3],[5,1,E3,3]],
 		"steps":[
-			["card",137,B4,"扈从只能打 1 格。在他身后增援，试试结阵。"],
-			["hit",C4,E4,"结阵了！扈从现在能打 2 格。"],
-			["walk",B5,C5,"弓手射程 3 格。前进一步就够了。"],
+			["card",137,B4,"在扈从身后增援。两人紧挨着，就能结阵。",{"at":C4,"text":"当前射程 1 格"}],
+			["hit",C4,E4,"扈从现在能打到 2 格外的弓手了。",{"at":C4,"text":"结阵 · 射程 +1"}],
+			["walk",B5,C5,"弓手再往前走一格，就能射到敌人。",{"at":B5,"text":"弓手 · 射程 3 格"}],
 			["hit",C5,E4,"敌人剩 2 点生命，补一箭。"],
 			["end",-1,-1,"留意另一名弓手瞄准谁。"],
 			["hit",E3,C4],END,
 			["walk",C4,D4,"让前排往前走，看看离开队友后射程怎么变。"],
-			["walk",B4,C4,"斜着站不算结阵，射程变回 1 格。后排跟上。"],
-			["hit",D4,E3,"重新结阵，隔 2 格也能打到射手。"],
+			["walk",B4,C4,"斜着站不算结阵。让后排跟上。",{"at":D4,"text":"脱离结阵 · 射程 1 格"}],
+			["hit",D4,E3,"两人又站到了一起。攻击远处的射手。",{"at":D4,"text":"重新结阵 · 射程 2 格"}],
 			["walk",C5,D5,"弓手跟上，把距离缩到 3 格。"],
 			["hit",D5,E3,"补一箭，击败第二名射手。"]
 		]
@@ -69,9 +71,9 @@ const LESSONS = [
 		"round":4,"heroes":[B4,G4],"hand":[16],"draw":[137],
 		"units":[[5,0,C4,3],[4,0,D4,2],[4,1,E4,6],[5,1,F4,3]],
 		"steps":[
-			["skill",-1,D4,"盾兵仅剩 2 点生命。花 2 点能量，恢复 4 点生命。"],
-			["card",16,E4,"技能和手牌共用能量。寒霜弹让敌人少 2 点行动点。"],
-			["hit",D4,E4,"能量用完了，盾兵还能攻击。"],
+			["skill",-1,D4,"盾兵只剩 2 点生命。花 2 点能量救他。",{"at":"skill","text":"英雄技能","aim":"治疗 · 生命 +4"}],
+			["card",16,E4,"技能和手牌共用能量。用剩下的 2 点施放寒霜弹。",{"at":"energy","text":"法术 · 消耗能量"}],
+			["hit",D4,E4,"敌方盾兵下轮动不了。让刚救下的盾兵反击。",{"at":E4,"text":"迟缓 · 行动点 −2"}],
 			["hit",C4,F4,"越过前排，射击敌方弓手。"],
 			["end",-1,-1,"迟缓耗尽敌方盾兵的行动点。这轮他无法攻击。"],
 			["hit",F4,D4],END,
@@ -91,12 +93,12 @@ const LESSONS = [
 			["card",5,C4,"再派一名弓手，下轮一起攻破防线。"],
 			["end",-1,-1,"下轮有 4 点能量，够派骑士了。"],
 			["hit",G4,D4],END,
-			["hit",C4,F4,"后排先射击，留 1 点行动点让路。"],
-			["walk",C4,B4,"射完还能走。后退一格，给骑士腾地方。"],
-			["walk",D4,D3,"前排向上让路，仍能射到盾兵。"],
+			["hit",C4,F4,"后排先射击，留 1 点行动点让路。",{"at":C4,"text":"先射击，后移动"}],
+			["walk",C4,B4,"后退一格，给骑士腾出位置。",{"at":C4,"text":"还可以走 1 格"}],
+			["walk",D4,D3,"前排向上走，仍能射到盾兵。",{"at":D4,"text":"让出中路"}],
 			["hit",D3,F4,"再射一箭，清掉盾兵。"],
 			["card",6,C4,"骑士有冲锋，登场就能行动。"],
-			["walk",C4,F4,"冲过 3 格，留 1 点行动点攻击。"],
+			["walk",C4,F4,"冲过 3 格，留 1 点行动点攻击。",{"at":C4,"text":"冲锋 · 立即行动"}],
 			["hit",F4,G4,"一击打出 3 点伤害，拿下后排！"]
 		]
 	},
@@ -109,14 +111,14 @@ const LESSONS = [
 			["card",137,C4,"双方满血。先派扈从占住中路。"],
 			["walk",A4,B4,"莱昂靠近扈从，结阵后射程变为 2 格。"],
 			["end",-1,-1,"格隆后手，能用幸运水晶多得 1 点能量。"],
-			["walk",G4,F4],["card",DB.CRYSTAL,F4],["card",5,E4],END,
+			["walk",G4,F4],["card",DB.CRYSTAL,F4,{"at":F4,"text":"幸运水晶 · 能量 +1"}],["card",5,E4],END,
 			["card",5,C3,"派弓手到侧翼，下轮支援。"],
 			["hit",C4,E4,"利用结阵，打击 2 格外的弓手。"],
 			["end",-1,-1,"留意红方弓手和格隆的站位。"],
 			["hit",E4,C4],["card",5,F3],END,
 			# Turn 3
 			["card",15,E4,"爆裂弹击败弓手，还能溅射格隆。"],
-			["walk",C3,D3,"前进一步，让格隆进入射程。"],
+			["walk",C3,D3,"前进一步，让格隆进入射程。",{"at":F4,"text":"溅射 · 生命 −1"}],
 			["hit",D3,F4,"瞄准格隆。他的生命归零就赢。"],
 			["walk",C4,D4,"扈从跟上，站到弓手下方。"],
 			["hit",D4,F4,"和弓手结阵，隔一格攻击格隆。"],
@@ -135,7 +137,7 @@ const LESSONS = [
 			["hit",D3,E4,"让人类弓手先出手，帮重骑获得圣盾。"],
 			["card",143,D5,"派逐日重骑上阵，立即冲锋。"],
 			["walk",D5,E5,"移到格隆下方，触发圣盾。"],
-			["hit",E5,E4,"侧击格隆。圣盾能挡一次伤害。"],
+			["hit",E5,E4,"从下方攻击格隆。",{"at":E5,"text":"圣盾 · 抵挡一次伤害"}],
 			["hit",D4,E4,"莱昂补一击，格隆就剩半血。"],
 			["end",-1,-1,"看看圣盾如何挡下盾兵的反击。"],
 			["hit",F3,D3],["hit",F5,E5],["hit",E4,D4],["card",15,D4],["card",4,E3],END,
@@ -149,10 +151,10 @@ const LESSONS = [
 			["hit",E4,F4],["skill",-1,F3],["hit",F3,D4],["card",16,D4],
 			["walk",E3,D3],["hit",D3,D4],["hit",F5,E5],END,
 			# Turn 7
-			["hit",B4,E4,"我方剩 7 点生命，格隆剩 8 点。先射掉 2 点。"],
+			["hit",B4,E4,"格隆还剩 8 点生命。先射掉 2 点。",{"at":"foe","text":"这轮能打出 8 点"}],
 			["hit",E5,E4,"重骑再打 3 点，格隆还剩 3 点。"],
 			["card",6,F4,"在格隆身旁再派一名冲锋骑士。"],
-			["hit",F4,E4,"最后一击！打出 3 点伤害，击败格隆。"]
+			["hit",F4,E4,"骑士的伤害刚好够击败格隆。",{"at":"foe","text":"最后一击 · 3 点"}]
 		]
 	}
 ]
@@ -250,6 +252,12 @@ func actor():
 	return action[1] if not action.is_empty() and action[0] in ["walk","hit"] else -1
 
 
+func callout():
+	if step >= page().steps.size(): return {}
+	var item = page().steps[step].back()
+	return item if item is Dictionary else {}
+
+
 func allows(kind, source, target):
 	var action = current()
 	return not action.is_empty() and action[0] == kind and action[1] == source and action[2] == target
@@ -268,7 +276,7 @@ func cue(m):
 	if action.is_empty() or battle.side != 0: return []
 	var row = page().steps[step]
 	var selected = m.chosen >= 0 or (m.focused >= 0 and m.focused == actor())
-	var tip = row[4] if row.size()>4 and selected else row[3]
+	var tip = row[4] if selected and row.size()>4 and row[4] is String else row[3]
 	var target = m.board_c[action[2]] if action[2]>=0 else Vector2.ZERO
 	match action[0]:
 		"card":

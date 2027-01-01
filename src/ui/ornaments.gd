@@ -8,6 +8,54 @@ const INSET = Color("0d101c")
 const TEAL = Color("6ce9de")
 
 
+# Use the same progression for treasures and cards. On small cards the
+# trail stays off to keep neighbouring text and touch targets clear.
+const MOTES = [0,6,13,20,28]
+const STAR = preload("res://src/ui/wordmark.gd")
+
+
+static func rarity_light(h,rect,rank,tint,clock,orbital,focus):
+	if rank<=0 or h.m.profile.reduced_motion or h.m.profile.flash<=0:return
+	var center=rect.get_center()
+	var large=rect.size.x>=184.
+	var zoom=clampf(rect.size.x/330.,.42,1.18)
+	var amount=MOTES[rank] if large else rank+1
+	var gain=(1. if focus else .78)*(.64 if h.m.profile.flash==1 else 1.)
+	var pale=tint.lightened(.68)
+	for i in amount:
+		var phase=fposmod(clock*(.12+i%3*.033)+i*.618,1.)
+		var side=1. if i%2 else -1.
+		var offset=Vector2(side*(rect.size.x*.5+zoom*(6.+11.*sin(clock*1.4+i+phase*4.))),rect.size.y*(.5-phase))
+		if orbital:
+			var angle=side*lerpf(.45,PI-.45,phase)
+			offset=Vector2(sin(angle),cos(angle))*rect.size.x*(.49+.09*sin(i*8.+clock*.88))
+		var p=center+offset
+		var a=gain*sin(phase*PI)*(.63+.37*sin(clock*2.7+i*5.))
+		if a<.06:continue
+		var radius=zoom*(1.4+rank*.32)*(.62+.55*a)
+		var halo=Vector2.ONE*radius*5.
+		h.draw_texture_rect(h.shadow_map,Rect2(p-halo,halo*2.),false,Color(tint,a*.83))
+		if rank>=2 and i%3==0:
+			STAR.star(h,p,radius*(1.8+1.7*a),Color(pale,a))
+		else:
+			h.draw_circle(p,radius*.79,Color(pale,a),true,-1,true)
+	if not large or rank<3:return
+	for layer in rank-2:
+		var speed=.82 if layer==0 else -1.06
+		var tip=Vector2.ZERO
+		for j in 30:
+			var angle=(clock*speed-j*signf(speed)*.023)+layer*PI
+			var d=Vector2.from_angle(angle)
+			var v=d if orbital else d/maxf(absf(d.x),absf(d.y))
+			var p=center+v*(rect.size*.5+Vector2.ONE*zoom*(12.+layer*8.))
+			var power=1.-j/30.
+			if j==0:
+				STAR.star(h,p,9.*zoom,Color(pale,gain))
+			else:
+				h.draw_line(tip,p,Color(tint.lightened(.57*power),power*gain),zoom*(1.+2.*power),true)
+			tip=p
+
+
 static func outline(r, n):
 	var x = r.position.x
 	var y = r.position.y

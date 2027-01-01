@@ -8,6 +8,7 @@ const QUOTA = 4
 signal scored(cell,seat)
 var rule = ""
 var targets = []
+var riddle_cards = {} # original target id -> portrait, kept after removal
 var marks = []
 var guards = {} # cell -> [unit id, absolute turn of first hold]
 var points = [0,0]
@@ -23,6 +24,7 @@ func copy():
 	var n = get_script().new()
 	n.rule = rule
 	n.targets = targets.duplicate()
+	n.riddle_cards = riddle_cards.duplicate()
 	n.marks = marks.duplicate()
 	n.guards = guards.duplicate(true)
 	n.points = points.duplicate()
@@ -107,6 +109,7 @@ func fragment(g, page):
 			u.merge(item[4],true)
 		if u.z in page.get("priority",[]):
 			targets.append(u.id)
+			riddle_cards[u.id] = u.k
 	for z in page.get("frost",[]):
 		g.freeze_ground(z,1)
 

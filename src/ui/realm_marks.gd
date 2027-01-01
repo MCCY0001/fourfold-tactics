@@ -72,7 +72,8 @@ static func draw(h):
 		for sign0 in [-1,1]:
 			for y in [-1,1]:
 				var corner = p+Vector2(.32*r*sign0,.33*m.tile.y*y)
-				h.draw_polyline(PackedVector2Array([corner-Vector2(r*.12*sign0,0),corner,corner-Vector2(0,r*.1*y)]),ink,2.,true)
+				h.indicator.stroke(m,corner-Vector2(r*.12*sign0,0),corner,ink,2.)
+				h.indicator.stroke(m,corner,corner-Vector2(0,r*.1*y),ink,2.)
 	for z in g.realm.cells:
 		if z not in props.tiles:
 			continue

@@ -1539,6 +1539,11 @@ func set_planted(planted):
 		part.visible = not planted
 
 
+func hovering():
+	# Keep the display tilt and whole-body drift only on airborne rigs.
+	return rig_id in [7,61,82,87,88] or (rig_id==12 and race==7)
+
+
 func wears_boots():
 	return (rig_id == 12 and race != 7) or (rig_id in TROOP_STANCE and variant not in [98,125])
 

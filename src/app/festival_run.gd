@@ -41,6 +41,10 @@ static func upgrade(book):
 	if not book is Dictionary or book.get("version")!=1:return
 	var r=book.get("run")
 	if not r is Dictionary or r.is_empty() or not r.get("signs") is Array:return
+	# Old saves could be sitting on the duplicate withdrawal report.
+	if r.get("phase")=="report" and r.get("result")=="退赛" and book.get("history") is Array and not book.history.is_empty() and book.history.back()==r:
+		book.run={}
+		return
 	if not r.get("cards") is Array or not r.get("stage") is int or not r.get("seed") is int or r.get("race") not in F.ROSTER:return
 	if r.get("phase")!="report" and not (r.get("phase")=="battle" and (r.get("journal",[]) or r.get("follow",[]))):
 		merge_old_deck(r)
@@ -439,7 +443,11 @@ static func change(p,action,i=0,arg=0):
 	var b = p.saga
 	var r = b.run
 	if r.is_empty(): return false
-	if action=="leave" and r.phase!="report": return close(p,"退赛")
+	if action=="leave":
+		if not close(p,"退赛"):return false
+		# The archived copy and the next signup belong to the same save.
+		b.run = {}
+		return true
 	if action=="again" and r.phase=="report":
 		b.run = {}
 		return true

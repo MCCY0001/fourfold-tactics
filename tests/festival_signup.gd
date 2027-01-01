@@ -38,6 +38,7 @@ func check_layout(v):
 	var edges=[Vector2(230,404),Vector2(404,458.5),Vector2(230,513),Vector2(56,458.5),Vector2(230,404)]
 	for i in edges.size():
 		check(v.K.rim_point(box,14.,i*.25).is_equal_approx(edges[i]),"rim quarter "+str(i))
+	check(v.K.rim_phase(.01)>.016 and v.K.rim_phase(.26)-.25<.004,"fast glint at centre and slow edge")
 	for length in v.R.LENGTHS:
 		for row in v.R.S.HINT[length]:
 			check(h.reading.get_string_size(row,HORIZONTAL_ALIGNMENT_LEFT,-1,21).x<=270,"duration fits "+str(length))

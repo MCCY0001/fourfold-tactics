@@ -6,6 +6,7 @@ const Book = preload("res://data/chronicle.gd")
 const Story = preload("res://src/ui/story_view.gd")
 const ICONS = [33,45,4,79,38,6]
 const ORDER = [C.TUTORIAL,C.DUEL,C.FLAGS,C.STORY,C.PUZZLE,C.FESTIVAL]
+const MODE_BADGE = Rect2(1245,20,334,50)
 const MODES_RECT = Rect2(56,166,347,588)
 const HERO_RECT = Rect2(510,224,410,410)
 const DECKS_RECT = Rect2(1025,169,520,489)
@@ -241,9 +242,130 @@ static func flag_score(h,o):
 		standards.draw_flights(h,s,p,ink)
 
 
+static func hourglass(h,p):
+	for side in [-1,1]:
+		var end = p+Vector2(0,side*12)
+		h.draw_line(end-Vector2(11,0),end+Vector2(11,0),Kit.BRASS,5.)
+		h.draw_line(end-Vector2(10,1),end+Vector2(10,-1),Kit.CREAM,1.)
+		h.draw_polyline(PackedVector2Array([end-Vector2(8,0),p,end+Vector2(8,0)]),Kit.ARMOR,2.,true)
+		h.draw_colored_polygon(PackedVector2Array([end-Vector2(6,side*3),end+Vector2(6,-side*3),p+Vector2(0,side*3)]),Kit.GOLD)
+	h.draw_line(p-Vector2(0,5),p+Vector2(0,5),Kit.GOLD,1.5)
+
+
+static func goal_arrow(h,p):
+	h.draw_polyline(PackedVector2Array([p+Vector2(-5,-9),p+Vector2(3,0),p+Vector2(-5,9)]),Kit.BRASS,3.,true)
+
+
+static func goal_portrait(h,k,p,done=false):
+	var face=Rect2(p-Vector2(16,16),Vector2(32,32))
+	h.draw_rect(face.grow(2),Kit.NAVY)
+	h.art(k,face,.46 if done else 1.)
+	Kit.edge(h,face.grow(1),Kit.TEAL if done else Kit.GOLD,9.,2.)
+	if done:Kit.check_seal(h,p,11.)
+
+
+# Use the same contact timing as the numbers on the board. A unit can
+# already be absent from the rules while the killing shot is in flight.
+static func riddle_progress(h):
+	var g=h.g
+	var o=g.objective
+	var guards=[]
+	var cleared=0
+	for id in o.riddle_cards:
+		var unit=o.present(g,id)
+		var hp=h.visible_life(unit if unit!=null else {"id":id,"hp":0})
+		var done=id not in o.targets and hp<=0
+		guards.append({"k":o.riddle_cards[id],"hp":hp,"done":done})
+		if done:cleared+=1
+	var seal=not o.marks.is_empty()
+	return {"guards":guards,"cleared":cleared,"seal":seal,"covered":seal and o.holds(g,o.marks[0],0)}
+
+
+static func riddle_score(h):
+	var state=riddle_progress(h)
+	var guards=state.guards
+	var count=guards.size()
+	var verb="清除"
+	if count==1:
+		verb="一击斩杀" if guards[0].k==132 else ("摧毁" if guards[0].k in h.D.BUILDINGS else "先破")
+	var name_width=verb.length()*20+6
+	var guard_width=name_width+count*39+(48 if count>1 else 39)+28 if count else 0
+	var width=342+guard_width+(122 if state.seal else 0)
+	var box=Rect2(SCORE_BOX.get_center().x-width*.5,SCORE_BOX.position.y,width,54)
+	h.buttons.objective=box
+	var hot=box.has_point(h.mouse)
+	var pressed=h.pressing("objective")
+	Kit.plaque(h,box,hot,pressed,Kit.GOLD)
+	var y=box.get_center().y+(3 if pressed else 0)
+	var x=box.position.x
+	hourglass(h,Vector2(x+29,y))
+	Kit.label(h,"本次行动内",x+47,y+7,98,19,Kit.CREAM,true,true)
+	h.draw_line(Vector2(x+151,y-14),Vector2(x+151,y+14),Kit.LINE,2.)
+	x+=163
+	var ready=state.cleared==count
+	if count:
+		Kit.label(h,verb,x,y+7,name_width,20,Kit.TEAL if ready else Kit.GOLD,true,true)
+		var start=x+name_width
+		for i in count:
+			var guard=guards[i]
+			goal_portrait(h,guard.k,Vector2(start+21+i*39,y),guard.done and count>1)
+		var tail=start+39*count
+		if count>1:
+			Kit.label(h,"%d/%d"%[state.cleared,count],tail,y+7,48,20,Kit.TEAL if ready else Kit.CREAM,true,true)
+		elif not ready:
+			h.medallion("heart",guards[0].hp,Vector2(tail+21,y),16.,{},h.RED)
+		else:
+			Kit.check_seal(h,Vector2(tail+20,y),12.)
+		x+=guard_width
+		goal_arrow(h,Vector2(x-14,y))
+	if state.seal:
+		var p=Vector2(x+15,y)
+		if state.covered:
+			Kit.check_seal(h,p,13.)
+		else:
+			for s in [-1,1]:
+				h.draw_colored_polygon(PackedVector2Array([p,p+Vector2(s*14,-16),p+Vector2(s*9,4)]),Kit.ARMOR)
+			h.draw_circle(p,12,Color("142646"))
+			for s in [-1,1]:h.jewel(p+Vector2(5*s,0),3.,Kit.ARMOR)
+		Kit.label(h,"封残影",x+32,y+7,64,20,Kit.TEAL if state.covered else Kit.GOLD,true,true)
+		x+=122
+		goal_arrow(h,Vector2(x-14,y))
+		ready=ready and state.covered
+	var foe=h.g.heroes[1]
+	Kit.label(h,"击败",x,y+7,46,20,Kit.GOLD if ready else Kit.SUB,true,true)
+	goal_portrait(h,200+foe.race,Vector2(x+68,y))
+	h.medallion("heart",h.visible_life(foe),Vector2(x+108,y),16.,{},h.RED)
+	var help=Vector2(box.end.x-31,y)
+	h.Metal.seal(h,help,14.,Kit.CHOSEN if hot else Kit.NAVY)
+	Kit.label(h,"?",help.x-12,y+7,24,20,Kit.GOLD,true,true)
+	if ready and not foe.get("unseen",false):
+		h.target_seal(foe.z,Kit.GOLD,.32)
+
+
+static func battle_label(m):
+	var label = C.MODES[m.strategy]
+	match m.strategy:
+		C.STORY: return label+"  第 %d 章"%(m.stage+1)
+		C.PUZZLE: return label+"  第 %d 题"%(m.stage+1)
+		C.FESTIVAL:
+			# m.stage is only a difficulty tier. The run counts formal matches.
+			var run = m.profile.saga.run
+			if run.get("trial",false): return label+"  传承试炼"
+			if run.has("stage"): return label+"  第 %d 战"%(run.stage+1)
+		C.TUTORIAL:
+			var course = m.guide.course
+			if course != null:
+				return label+"  第 %d/%d 关  %s"%[course.level+1,course.LESSONS.size(),course.page().name]
+		C.DUEL:
+			if m.tryout != null: return label+"  试战"
+	return label
+
+
 static func target(h):
 	var m = h.m
 	var g = h.g
+	if g.winner < 0 and (m.guide.course == null or not m.guide.course.current().is_empty()):
+		Kit.badge(h,MODE_BADGE,battle_label(m),h.GOLD,22)
 	if g.objective == null:
 		return 21
 	if g.objective.rule=="flags":
@@ -251,6 +373,9 @@ static func target(h):
 			flag_score(h,g.objective)
 		return 21
 	if g.winner >= 0:return 21
+	if g.objective.rule=="riddle":
+		riddle_score(h)
+		return 21
 	var label = goal_label(g)
 	var r = Rect2(22,18,334,56)
 	h.Metal.cut(h,r,11,h.GOLD if r.has_point(h.mouse) else h.EDGE)

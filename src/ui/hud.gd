@@ -541,8 +541,10 @@ func target_seal(z,tint,radius=.35):
 
 func _draw():
 	ground_targets.clear()
+	if indicator.lines:indicator.lines.clear_surfaces()
 	if hover_layer: hover_layer.paint_key=[]
 	paint_interface()
+	indicator.end_lines()
 	if hover_layer: hover_layer.visible=not hover_layer.paint_key.is_empty()
 	if paint_slot == "":
 		if ground_targets!=last_targets:
@@ -568,6 +570,18 @@ func showing_tactic():
 		mix_open or controls_open or belt.expanded or belt.drinking or m.journey.review>=0)
 
 
+func tactic_center():
+	if m.g.winner>=0 or not m.feedback.overflow.is_empty():
+		return Vector2(1364,CampaignView.MODE_BADGE.end.y+59)
+	# Use this frame's actual bars. Reserve space for the entrance slide,
+	# the rim and the goal's shadow, even on the first visible frame.
+	var bottom=belt.strip.end.y if belt.visible_in(self) else 0.
+	var goal=buttons.get("objective",Rect2())
+	if goal.position.x<800 and goal.end.x>800:
+		bottom=maxf(bottom,goal.end.y)
+	return Vector2(800,maxf(116.,bottom+62.))
+
+
 func draw_tactic():
 	var tr=m.g.research
 	var i=tr.notice_id()
@@ -576,9 +590,7 @@ func draw_tactic():
 	var name=tr.T.BOOK[tr.race][i][0]
 	var ink=Color(ThemeKit.GOLD,alpha)
 	var mint=Color(ThemeKit.TEAL,alpha)
-	# Leave the top strip, flag score and end-of-battle crest unobstructed.
-	var side=belt.visible_in(self) or m.strategy==m.Campaign.FLAGS or m.g.winner>=0 or not m.feedback.overflow.is_empty()
-	var center=Vector2(1364,94) if side else Vector2(800,116)
+	var center=tactic_center()
 	var animated=m.animals and not m.profile.reduced_motion
 	if animated: center.y-=9.*(1.-smoothstep(0.,.27,tr.age))
 	var panel=Rect2(center-Vector2(205,37),Vector2(410,74))
@@ -1006,7 +1018,7 @@ func draw_preview():
 func paint_preview(target,u,hovering_unit):
 	var k=target.k
 	var hero = u != null and k == 12
-	var tint = (BLUE if u.s == 0 else RED) if u else frame_color(k)
+	var tint = (BLUE if u.s == 0 else RED) if hero else frame_color(k)
 	var description = "" if hero else D.mechanic(k)
 	var caption = "" if hero else D.type_line(k)
 	if target.has("i") and not g.festival.is_empty() and target.i<g.players[0].tags.size():
@@ -1142,7 +1154,8 @@ func hover_cell(z):
 				Vector3((z % 9 - 4 + d.x * .46) * m.spacing.x, 0, (int(z / 9) - 4 + d.y * .46) * m.spacing.y)
 			)
 		)
-	draw_polyline(corners, Color("fffbe6cc"), 2.0, true)
+	for i in 4:
+		indicator.stroke(m,corners[i],corners[i+1],Color("fffbe6cc"),2.)
 
 
 func ambience():
@@ -1222,7 +1235,7 @@ func grid():
 		if z in m.focus_path:
 			var a = m.focused
 			for dst in m.focus_path[z]:
-				draw_dashed_line(m.board_c[a], m.board_c[dst], Color.WHITE, 4, 8)
+				indicator.stroke(m,m.board_c[a], m.board_c[dst], Color.WHITE, 4, 8)
 				a = dst
 		for n in m.marks:
 			target_seal(n,Color("ff5140"))
@@ -1297,10 +1310,10 @@ func grid():
 					origin_cell = actor.z
 			if dst != origin_cell:
 				for step in ev.path:
-					draw_dashed_line(m.board_c[origin_cell], m.board_c[step], GOLD, 3, 6)
+					indicator.stroke(m,m.board_c[origin_cell], m.board_c[step], GOLD, 3, 6)
 					origin_cell = step
 				if z in m.marks and dst == m.attack_origin(z,plus):
-					draw_dashed_line(m.board_c[dst], m.board_c[z], RED, 3, 6)
+					indicator.stroke(m,m.board_c[dst], m.board_c[z], RED, 3, 6)
 			target_seal(dst,GOLD,.25)
 			if dst in g.ice:
 				m.status_fx.flake(self, m.board_c[dst] + Vector2(0, 25), 10., CREAM)
@@ -1310,13 +1323,7 @@ func grid():
 			totals[ev.id] = totals.get(ev.id, 0) + (ev.dmg if ev.t == "heal" else -m.Game.displayed_amount(ev))
 			origin[ev.id] = ev.z
 	for id in totals:
-		# Leave the center of the target clear for the tip of the arrow.
-		var pt = m.board_c[origin[id]] - Vector2(0, 30)
-		var delta = totals[id]
-		var msg = ("+" if delta >= 0 else "") + str(delta)
-		var color = RED if delta < 0 else ThemeKit.SUCCESS
-		box(Rect2(pt.x - 27, pt.y - 38, 54, 33), INK, color)
-		mid(msg, pt.x - 27, pt.y - 14, 54, 18, color)
+		m.feedback.forecast_badge(self,origin[id],totals[id])
 	draw_floats()
 
 
@@ -1490,6 +1497,7 @@ func battle():
 	var u = g.units.get(m.focused, g.heroes[0])
 	var actor = u if u.s == 0 else g.heroes[0]
 	panel_meter(actor)
+	Energy.action_glints(self,actor)
 	if m.focused >= 0 and actor.k != 12 and g.side == 0:
 		var tag = "幻魂" if actor.phantom else C[actor.k].n
 		Metal.cut(self,Rect2(937,610,225,42),9,Color("0b192cf7"))
@@ -1519,7 +1527,7 @@ func battle():
 			if exit_tile >= 0:
 				var label = "月镜传送" if g.terrain==g.Realm.MIRROR else "矿轨滑行"
 				actions.append(travel_action("realm_travel",label,actor,exit_tile))
-				draw_dashed_line(m.board_c[actor.z],m.board_c[exit_tile],GOLD,3.,7.)
+				indicator.stroke(m,m.board_c[actor.z],m.board_c[exit_tile],GOLD,3.,7.)
 				target_seal(exit_tile,GOLD)
 		if m.enhanced:
 			actions.append(["enhance",m.enhancement(),ThemeKit.Role.PRIMARY])
@@ -1536,7 +1544,7 @@ func battle():
 			for n in m.bonus_targets():
 				var pos = m.board_c[n]
 				if g.steps[n].size() > 2 and g.steps[n][2] is Dictionary:
-					draw_dashed_line(m.board_c[m.bonus_origin(n)], pos, GOLD, 2., 5.)
+					indicator.stroke(m,m.board_c[m.bonus_origin(n)], pos, GOLD, 2., 5.)
 				m.status_fx.step_marker(self, pos, m.bonus_origin(n), g.steps[n][1])
 				if g.steps[n][1] in ["维修","转甲"]:
 					mid("耗 1 甲修 2 血" if g.steps[n][1]=="维修" else "转移 2 甲",pos.x-92,pos.y+48,184,18,GOLD,true)
@@ -2099,44 +2107,14 @@ func full_card(k, r, focus = false, fade = 1.0, stats = false, unit = null, in_h
 		draw_circle(pos, sz + 2, GOLD if rank >= 3 else tint)
 		draw_circle(pos, sz, INK)
 		jewel(pos, sz * .85, tint)
-	if paint_slot!="festival_card" and m.animals and (rank >= 2 or focus):
-		var age = m.tick + k * 1.7
-		if large and focus:
-			var wave = fposmod(age, 6.) / 2.6
+	if paint_slot!="festival_card" and m.animals and rank>0 and (rank>=2 or focus):
+		var age = (m.hud.rules.elapsed if m.book else m.tick) + k * 1.7
+		Metal.rarity_light(self,r,rank,tint,age,false,focus)
+		if large and focus and rank>=3 and m.profile.flash>0:
+			var wave = fposmod(age, 6.) / (1.35 if rank==4 else 2.6)
 			if wave < 1.:
 				var band = Rect2(x + 3, y + 4 + wave * h * .52, w - 6, h * .27)
 				draw_texture_rect(gleam, band, false, Color(tint.lightened(.6), .19 * sin(PI * wave)))
-		var amount = (4 + rank * 6) if large else (2 + rank)
-		for j in amount:
-			var f = fposmod(age * (.105 + j % 3 * .035) + j * .618, 1.)
-			var sign0 = -1 if j % 2 == 0 else 1
-			var pt = Vector2(
-				center.x + sign0 * (w * .5 + sin(f * 7 + age * .41 + j) * (16 if large else 3)), end.y - h * f
-			)
-			var a = sin(f * PI) * (.57 + .43 * sin(age * 2 + j))
-			var size = (3 + rank * 1.7 if large else 3) * a
-			draw_texture_rect(
-				shadow_map,
-				Rect2(pt - Vector2.ONE * size * 1.6, Vector2.ONE * size * 3.2),
-				false,
-				Color(tint, a * .64)
-			)
-			if j % 4 == 0 and large:
-				draw_line(pt - Vector2.UP * size, pt + Vector2.UP * size, Color(CREAM, a), 1.4, true)
-				draw_line(
-					pt - Vector2.LEFT * size * .65, pt + Vector2.LEFT * size * .65, Color(CREAM, a), 1.4, true
-				)
-			draw_circle(pt, maxf(0.3, size * .27), Color(Color.WHITE, a))
-		if large and rank >= 3:
-			for j in rank - 2:
-				for n in 26:
-					var f = fposmod(age * .145 + .5 * j - .0026 * n, 1.) * 2.
-					var pt = Vector2(
-						center.x + (w * .5 + 17) * sin(PI * f), center.y + (h * .5 + 14) * cos(PI * f)
-					)
-					if absf(pt.x - center.x) < w * .5 - 6 and absf(pt.y - center.y) < h * .5 - 6:
-						continue
-					draw_circle(pt, 2.8 - n * .09, Color(tint.lightened(.5), .9 - .034 * n))
 	badges(k, r, fade, unit)
 	if unit and unit.has("rite"):Enchant.face_tag(self,r,unit)
 	if focus:
@@ -2417,8 +2395,7 @@ func action_gems(u,layout):
 		var glint = 0.
 		if animated and light>0.:
 			# Stagger the glints along a row and between nearby pieces.
-			var phase = m.tick/2.8-u.id*.382-i*.13
-			glint = smoothstep(.76,1.,cos(phase*TAU))*light
+			glint = Energy.glint(m.tick,u.id,i)*light
 			var halo = Vector2.ONE*radius*(1.9+glint)
 			draw_texture_rect(shadow_map,Rect2(at-halo,halo*2.),false,Color(GOLD,.38*light+.35*glint))
 		var dx = Vector2.RIGHT*radius*.8
@@ -2465,7 +2442,7 @@ func unit_badges(u,final_hit=false, batch=false):
 	)
 	if not batch:
 		flush_badge_numbers()
-	var show_life = final_hit or not m.status_fx.badge_hidden(u.id,right)
+	var show_life = final_hit or not m.status_fx.badge_hidden(u.id,right,m.status_fx.Badge.HEALTH)
 	if hp and show_life:
 		draw_chips(hp,Rect2(right-Vector2.ONE*heart,Vector2.ONE*heart*2.),false,g.maxhp(u))
 	if life<=0 and (not hp or m.tick-hp.born>.40*hp.speed):
@@ -2473,9 +2450,9 @@ func unit_badges(u,final_hit=false, batch=false):
 	var show_shield = armor>0 or (not shield_pose.is_empty() and m.tick-shell.born<.13*shell.speed)
 	if life>0:
 		gear.reserve(u,layout,show_shield,u.s==0 and m.visible_cover(u))
-		if not m.status_fx.badge_hidden(u.id,left):
+		if not m.status_fx.badge_hidden(u.id,left,m.status_fx.Badge.ATTACK):
 			medallion("atk",visible_attack(u),left,radius,{},Color.TRANSPARENT,FULL_HEALTH,batch)
-	if m.status_fx.badge_hidden(u.id,middle):
+	if m.status_fx.badge_hidden(u.id,middle,m.status_fx.Badge.ARMOR):
 		show_shield=false
 		shield_pose={}
 	if not shield_pose.is_empty():
@@ -2496,13 +2473,13 @@ func unit_badges(u,final_hit=false, batch=false):
 			var extent = CROWN_ART.size * (heart/128.)
 			draw_texture_rect_region(BADGE_ART,Rect2(center_top-extent,2.*extent),CROWN_ART)
 	var mark = gear.cover_rect(left,radius)
-	if not final_hit and u.s==0 and m.visible_cover(u) and not m.status_fx.badge_hidden(u.id,mark.get_center()):
+	if not final_hit and u.s==0 and m.visible_cover(u) and not m.status_fx.badge_hidden(u.id,mark.get_center(),m.status_fx.Badge.COVER):
 		var badge = mark.get_center()
 		var r = mark.size.x*.5
 		draw_circle(badge,r,INK)
 		draw_circle(badge,r-1.,Color("256647"))
 		mid("隐",badge.x-12,badge.y+r*.41,24,roundi(r*1.29),Color("ceff9c"),true)
-	if u.s==g.side and life>0 and not m.status_fx.badge_hidden(u.id,layout.dots):
+	if u.s==g.side and life>0 and not m.status_fx.badge_hidden(u.id,layout.dots,m.status_fx.Badge.ACTIONS):
 		action_gems(u,layout)
 	if not final_hit and life>0 and g.objective!=null and g.objective.rule=="flags" and u.z in g.objective.guards:
 		m.rim.covenant.standards.draw_guard(self,u,layout)
@@ -2722,6 +2699,40 @@ func badge_sprite(index,p,scale0,opacity=1.):
 	draw_texture_rect_region(BADGE_ART,Rect2(p-extent,2.*extent),source,Color(Color.WHITE,opacity))
 
 
+# Local coordinates for the shared board, card and preview attack badge.
+# Bake with tests/render_badges.gd so a crowded board still uses one sprite.
+func crossed_blades():
+	var outline=Color("241322")
+	for side in [-1.,1.]:
+		var along=Vector2(side,-1).normalized()
+		var across=Vector2(side,1).normalized()
+		var tip=along*28.
+		var ridge=along*16.
+		var heel=along*5.
+		var left=ridge-across*4.9
+		var right=ridge+across*4.9
+		var edge=PackedVector2Array([tip,left,heel-across*4.,heel+across*4.,right])
+		# A mitred stroke on this acute tip would bleed into the next atlas cell.
+		draw_colored_polygon(PackedVector2Array([along*30.6,left-across*1.5,
+			heel-across*5.6,heel+across*5.6,right+across*1.5]),outline)
+		draw_colored_polygon(edge,Color("f5fcff"))
+		draw_colored_polygon(PackedVector2Array([tip,heel,heel+across*4.,right]),Color("659bd9"))
+		draw_colored_polygon(PackedVector2Array([tip,ridge+across*3.1,heel+across*2.,heel]),Color("b2defd"))
+		draw_colored_polygon(PackedVector2Array([tip,heel-across*.7,heel+across*.7]),Color.WHITE)
+		var guard=-along*13.5
+		var grip=-along*21.
+		draw_line(guard,grip,outline,7.,true)
+		draw_line(guard,grip,Color("a54920"),3.8,true)
+		draw_line(guard-across,grip-across,Color("ffb33d"),1.6,true)
+		var bar=PackedVector2Array([guard-across*7.2-along*1.6,guard+along,guard+across*7.2-along*1.6])
+		draw_polyline(bar,outline,5.6,true)
+		draw_polyline(bar,Color("ffbe49"),3.2,true)
+		draw_polyline(bar,Color("fff09b"),1.2,true)
+		draw_circle(grip,3.35,outline)
+		jewel(grip,3.2,Color("ffc151"))
+	emblem(Vector2.ZERO,11.2,Color("662534"))
+
+
 func medallion(kind, value, p, r, pose = {}, rim = Color.TRANSPARENT, ink = FULL_HEALTH, batch = false):
 	if kind == "":
 		return
@@ -2852,15 +2863,7 @@ func paint_medallion(kind,value,p,r,pose,rim,ink):
 			indices.append_array([3 * j, 3 * j + 1, 3 * j + 2])
 		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), indices, vertices, colors)
 	elif kind == "atk":
-		for f in [-1, 1]:
-			var tip = Vector2(f * 15, -16)
-			var base = Vector2(-f * 13, 14)
-			draw_line(base, tip, Color("271624"), 7, true)
-			draw_line(base, tip, Color("eef3ff"), 4.5, true)
-			draw_line(base, base.lerp(tip, .21), Color("ec9e37"), 4.5, true)
-			var cross = base.lerp(tip, .19)
-			draw_line(cross - Vector2(5 * f, 4), cross + Vector2(5 * f, 4), GOLD, 3, true)
-		emblem(Vector2.ZERO, 10.9, Color("703423"))
+		crossed_blades()
 	elif kind == "range":
 		var longer = str(value).length() > 1
 		var dx = 6 if longer else 0

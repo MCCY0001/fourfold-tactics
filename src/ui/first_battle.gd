@@ -5,10 +5,11 @@ const Kit = preload("res://src/ui/command_theme.gd")
 const D = preload("res://data/cards.gd")
 const SIDE = Rect2(1245, 151, 334, 222)
 const CLOSED = Vector2(-1,-1)
-enum Bubble { NONE, ALLY, RIVAL, ENERGY, MOVE, ATTACK }
+enum Bubble { NONE, ALLY, RIVAL, ENERGY, MOVE, ATTACK, TOPIC }
 const HERO_TIME = 1.5
 var bubble = Bubble.NONE
 var bubble_started = 0.
+var bubble_text = ""
 var running = false
 var course = null
 var notes_open = false
@@ -71,6 +72,7 @@ func reset_lessons(continuing = false):
 	hint_title = ""
 	bubble = Bubble.NONE
 	bubble_started = 0.
+	bubble_text = ""
 	if not continuing:
 		progress.clear()
 	notice = ""
@@ -136,6 +138,8 @@ func observe(m, kind, local):
 	if course != null:
 		if local:
 			progress[kind] = true
+		bubble = Bubble.NONE
+		bubble_text = ""
 		course.step += 1
 		if course.current().is_empty(): course.complete(m)
 		return
@@ -626,7 +630,7 @@ func lesson_bubble(m):
 	return Bubble.NONE
 
 
-func draw_bubble(h, anchor, title, tint, below):
+func draw_bubble(h, anchor, title, tint, below, shift = 0):
 	var age = h.m.tick - bubble_started
 	var alpha = 1.
 	if course != null and h.m.animals:
@@ -635,14 +639,67 @@ func draw_bubble(h, anchor, title, tint, below):
 			alpha *= 1. - smoothstep(HERO_TIME - .17, HERO_TIME, age)
 	var scale = lerpf(.76, 1., alpha)
 	var dir = 1. if below else -1.
-	var width = 142. if below else 164.
-	var area = Rect2(-width*.5, 8. if below else -48., width, 40.)
+	var text_width = h.bold.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x
+	var width = maxf(142. if below else 164.,ceilf(text_width)+28.)
+	# Keep the tail on the unit even when a neighbour needs the space.
+	var offset = shift * maxf(0.,width*.5-h.m.tile.x*.38)
+	var area = Rect2(offset-width*.5, 8. if below else -48., width, 40.)
 	var ink = Color("051323", .94 * alpha)
 	h.draw_set_transform(anchor, 0., Vector2.ONE * scale)
 	h.Metal.cut(h, area, 9., ink)
 	h.draw_colored_polygon(PackedVector2Array([Vector2(-7,8*dir),Vector2.ZERO,Vector2(7,8*dir)]),ink)
 	Kit.label(h,title,area.position.x,area.position.y+27,width,20,Color(tint,alpha),true,true)
 	h.draw_set_transform(Vector2.ZERO)
+
+
+func piece_bubble(h, at, text):
+	if not h.g.units.has(at): return
+	var unit = h.g.units[at]
+	var layout = h.badge_layout(unit,h.m.board_c[at])
+	var shift = int(h.g.units.has(at+8))-int(h.g.units.has(at+10))
+	var anchor = layout.dots+Vector2.DOWN*(layout.gem+6.)
+	draw_bubble(h,anchor,text,Kit.GOLD if unit.s==0 else h.RED,true,shift)
+
+
+func set_topic(h, text):
+	if bubble_text != text:
+		bubble = Bubble.TOPIC if text != "" else Bubble.NONE
+		bubble_text = text
+		bubble_started = h.m.tick
+
+
+func redraw_hint(h, focus, picking):
+	set_topic(h,"首轮 1 点能量，换掉高费牌" if picking else "")
+	if picking:
+		draw_bubble(h,Vector2(focus.get_center().x,focus.position.y-16),bubble_text,Kit.GOLD,false)
+	draw_pointer(h,focus)
+
+
+func topic_hint(h):
+	var m = h.m
+	var hint = course.callout()
+	if hint.is_empty():
+		set_topic(h,"")
+		return
+	var at = hint.at
+	var text = hint.text
+	if m.casting == "skill" and hint.has("aim"):
+		at = course.current()[2]
+		text = hint.aim
+	set_topic(h,text)
+	match at:
+		"skill":
+			var skill = m.feedback.ResourceArt.SKILL_RECT
+			draw_bubble(h,Vector2(skill.get_center().x,skill.position.y-12),text,h.BLUE,false)
+		"energy":
+			draw_bubble(h,Vector2(557,656),text,h.BLUE,false)
+		"foe":
+			# The last attacks surround the enemy. Point to the health total
+			# instead of covering a unit or the guided attack arrow.
+			var y = 165. if h.showing_tactic() else 75.
+			draw_bubble(h,Vector2(m.feedback.FOE.x,y),text,h.RED,true)
+		_:
+			piece_bubble(h,at,text)
 
 
 func lineup(h):
@@ -687,8 +744,7 @@ func first_lesson(h,content):
 			else:
 				# Before selection the meter still belongs to the hero. Once
 				# selected the soldier's name occupies the space above it.
-				var layout = h.badge_layout(h.g.units[actor],h.m.board_c[actor])
-				draw_bubble(h,layout.dots+Vector2.DOWN*(layout.gem+6.),label,Kit.GOLD,true)
+				piece_bubble(h,actor,label)
 	return content
 
 
@@ -697,8 +753,9 @@ func draw(h):
 	var m = h.m
 	if course != null:
 		if course.current().is_empty(): return
-		var caption = "第 %d / %d 关    %s" % [course.level+1,course.LESSONS.size(),course.page().name]
-		Kit.badge(h,Rect2(611,89,378,50),caption,h.GOLD,22)
+		# The opponent's crystal is public only during the card reveal.
+		if m.g.side == 1 and not m.pending_ai.is_empty() and m.pending_ai[0] == "card":
+			topic_hint(h)
 	if m.tick < until and notice != "" and m.can_inspect() and m.g.side == 0 and not m.dragging:
 		var r = Rect2(1238,591,342,91)
 		Kit.panel(h,r,notice_color)
@@ -727,6 +784,8 @@ func draw(h):
 		lineup(h)
 	elif course.level == 0:
 		content = first_lesson(h,content)
+	else:
+		topic_hint(h)
 	if hint_title != content[0]:
 		hint_title = content[0]
 		hint_started = m.tick
@@ -759,6 +818,9 @@ func draw_pointer(h,target):
 			# Point from outside the hand, leaving the cost and instruction free.
 			p = Vector2(target.end.x+10,target.get_center().y)
 			angle = PI*.5
+		elif bubble == Bubble.TOPIC and target == m.feedback.ResourceArt.SKILL_RECT:
+			p = Vector2(target.position.x-10,target.get_center().y)
+			angle = -PI*.5
 		elif target == m.feedback.DECK_RECT:
 			p.y -= 14.
 		elif not m.opening_hand.active and course != null and course.current()[0] == "card":

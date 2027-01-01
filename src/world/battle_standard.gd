@@ -227,7 +227,7 @@ static func guard_rect(layout):
 func draw_guard(h,u,layout):
 	if h.g.hidden_at(u.z,0):return
 	var rect=guard_rect(layout)
-	if h.m.status_fx.badge_hidden(u.id,rect.get_center()):return
+	if h.m.status_fx.badge_hidden(u.id,rect.get_center(),h.m.status_fx.Badge.FLAG):return
 	h.gear.occupied.append(rect)
 	h.Metal.cut(h,rect,5,COLORS[u.s].lightened(.42))
 	h.Metal.cut(h,rect.grow(-1.),4,Color("091928"))

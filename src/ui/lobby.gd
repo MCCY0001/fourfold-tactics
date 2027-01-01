@@ -578,7 +578,7 @@ func draw_loadout():
 		art(k,Rect2(p+Vector2(0,(pitch-size)*.5),Vector2(size,size)))
 		cost_badge(C[k].c,p+Vector2(93,mid_y),17.)
 		ThemeKit.label(self,C[k].n,p.x+133,p.y+mid_y+8,226,23,CREAM,false,true)
-		ThemeKit.label(self,D.type_line(k),p.x+365,p.y+mid_y+7,207,19,MUTED)
+		ThemeKit.label(self,D.type_line(k),p.x+365,p.y+mid_y+7,207,19,frame_color(k))
 		ThemeKit.label(self,"× %d"%deck.counts[k],p.x+581,p.y+mid_y+8,72,22,GOLD)
 	if text!="":
 		ThemeKit.label(self,text,120,top+height-35,1359,22,ThemeKit.TEAL,true)
@@ -1028,9 +1028,8 @@ func activate(id):
 	if id.begins_with("road:"):
 		road.activate(self,id.trim_prefix("road:"))
 		return
-	if id=="road_setup":
+	if id=="road_setup" and not m.journey.modern(m):
 		var selected_race=m.profile.hero
-		if m.journey.modern(m): selected_race=m.profile.saga.run.get("race",festival_view.race)
 		activate("heroes")
 		activate("race"+str(selected_race))
 		road.page="home"

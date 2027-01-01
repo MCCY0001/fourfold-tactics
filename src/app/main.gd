@@ -417,6 +417,7 @@ func update_ground(delta):
 	faction_light = move_toward(faction_light, 1.0 - g.side, delta * 2.5)
 	ground_fx.set_shader_parameter("wind", tick if animals else 0.0)
 	ground_fx.set_shader_parameter("animated", animals)
+	ground_fx.set_shader_parameter("seal_glint", animals and profile.flash>0)
 	ground_fx.set_shader_parameter("blue_turn", faction_light)
 	ground_fx.set_shader_parameter("alert", exp(-2.2 * (tick - change_time)))
 	ground_fx.set_shader_parameter("age", tick - impact_time)
@@ -729,6 +730,8 @@ func start(number = 0, theme_id = -1, opening = false, starter = -1, course = nu
 	hud.prior_units.clear()
 	hud.gear.reset()
 	status_fx.occluders.clear()
+	status_fx.last_corners.clear()
+	status_fx.settle_at=0.
 	hud.hand_cards.clear()
 	hud.bursts.clear()
 	world.show()
@@ -1102,6 +1105,7 @@ func board_scale():
 
 
 func sync(keep = -1):
+	status_fx.badge_states.clear()
 	if sun_shadow:
 		sun_shadow.invalidate()
 	hud.turn_hints.dirty = true
@@ -1133,7 +1137,7 @@ func sync(keep = -1):
 			pivot.add_child(model.actor(u,true))
 			pivot.scale = Vector3.ONE * board_scale()
 			if u.k not in DB.BUILDINGS and Model.ExpansionArt.body(u.k) != 32:
-				if not pivot.get_child(0).get_meta("sculpt").study:
+				if pivot.get_child(0).get_meta("sculpt").hovering():
 					pivot.rotation.x = -0.205
 			var shadow = MeshInstance3D.new()
 			shadow.mesh = contact
@@ -1592,9 +1596,9 @@ func advance_game(delta):
 				if actor.motion_state != &"Spawn" and actor.reaction.y<=0.:
 					actor.idle(phase, animals)
 			var flying = u.k in Game.FLY
-			mesh.position.y = (.084 if flying else .012) * (1 + sin(phase)) if animals else 0.
-			if mesh.has_meta("sculpt") and mesh.get_meta("sculpt").study:
-				mesh.position.y = 0.
+			# Breathe through the torso and hands, never translate planted soles.
+			var hover = animals and mesh.get_meta("sculpt").hovering()
+			mesh.position.y = (.084 if flying else .012) * (1 + sin(phase)) if hover else 0.
 			if mesh.has_meta("parts"):
 				if flying and not mesh.get_meta("sculpt").hitting:
 					Gait.wings(model, mesh, phase * (3.73 if Model.ExpansionArt.body(u.k) == 61 else 2.3), .31 if animals else 0.)

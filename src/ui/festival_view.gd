@@ -235,8 +235,7 @@ func show(h):
 		"report","archive": archive(h,b)
 		"catalogue":catalogue(h,b,who)
 	if page=="" and starting<0:
-		K.button(h,"road_setup",Rect2(445,784,157,56),"英雄之路",K.Role.NORMAL,false,true,21)
-		button(h,"archive","历届战绩",615,784,157)
+		button(h,"archive","历届战绩",445,784,157)
 	overlay(h)
 
 func overlay(h):
@@ -361,7 +360,7 @@ func starter_list(h,cards):
 
 func card_summary(h,k):
 	h.full_card(k,Rect2(480,276,222,296),true,1.,true)
-	stage.center(h,DB.type_line(k)+"   ·   "+DB.PURPOSE[k],Vector2(591,600),272,19,ACCENTS[diff])
+	stage.center(h,DB.type_line(k)+"   ·   "+DB.PURPOSE[k],Vector2(591,600),272,19,h.frame_color(k))
 	h.rules.draw(h,DB.mechanic(k),SUMMARY,19)
 
 func settings(h):
@@ -389,7 +388,7 @@ func preview(h,k):
 	K.shade(h,PREVIEW)
 	h.full_card(k,Rect2(384,210,360,480),true,1.,true)
 	line(h,DB.CARDS[k].n,778,270,426,34,K.GOLD)
-	line(h,DB.type_line(k)+"   ·   "+DB.PURPOSE[k],778,315,426,22,K.TEAL)
+	line(h,DB.type_line(k)+"   ·   "+DB.PURPOSE[k],778,315,426,22,h.frame_color(k))
 	h.draw_line(Vector2(778,335),Vector2(1204,335),K.LINE)
 	h.rules.draw(h,DB.mechanic(k),RULES,24)
 	button(h,"unpeek","返回报名",778,620,426,true)
@@ -462,6 +461,7 @@ func catalogue(h,b,who):
 		item_frame(h,"effect:"+str(i),cell,i==at)
 		var p=cell.get_center()-Vector2(0,12)
 		if id in discovered:h.jewel(cell.position+Vector2(17,17),6,K.GOLD)
+		stage.glow(h,p,45,stage.rarity_color(id),.68)
 		stage.emblem(h,id,p,79)
 		stage.center(h,F.effects([id]),p+Vector2(0,49),127,17,K.GOLD if id in discovered else K.SUB)
 	button(h,"less","上一页",460,660,160,false,false,offset>0)
@@ -475,7 +475,7 @@ func catalogue(h,b,who):
 	h.rules.draw(h,h.rules.effect_text(effect),Rect2(1076,552,411,112),20,true,true)
 	var status="此英雄已发现" if current in discovered else "此英雄尚未发现"
 	var marker=stage.RARITY[stage.rank(current)]+"   ·   "+stage.category(current)+"   ·   "+status
-	stage.center(h,marker,Vector2(1282,693),427,20,K.TEAL)
+	stage.center(h,marker,Vector2(1282,693),427,20,stage.rarity_color(current))
 
 func grant(h,r):
 	stage.backdrop(h,r.visited.back() if r.branch=="" else r.route[r.choice].realm)
@@ -696,10 +696,10 @@ func effects(h,r):
 	for i in range(first,mini(first+ITEM_PAGE,items.size())):
 		var entry=items[i]
 		var rect=Rect2(599+(i-first)%7*130,262+229*((i-first)/7),122,191)
-		var color=Color(DB.TINT[stage.rank(entry.id)]) if entry.id in F.SIGNS else K.DANGER
+		var color=stage.rarity_color(entry.id) if entry.id in F.SIGNS else K.DANGER
 		item_frame(h,"item:"+str(i),rect,at==i)
 		var pos=rect.get_center()-Vector2(0,18)
-		if at==i:stage.glow(h,pos,58,color,.65)
+		stage.glow(h,pos,58,color,.8 if at==i else .39)
 		Icons.holding(h,entry,pos,97)
 		stage.center(h,entry.name,pos+Vector2(0,75),rect.size.x-12,19,color)
 	var current=items[at]
@@ -711,7 +711,7 @@ func effects(h,r):
 	var tint=Color(DB.TINT[grade])
 	if id in F.SIGNS:stage.center(h,stage.RARITY[grade],Vector2(282,239),390,23,tint)
 	if cost:
-		stage.glow(h,p,179,K.DANGER,.69)
+		stage.glow(h,p,179,tint if id in stage.Gilt.IDS else K.DANGER,.69)
 		if id in stage.Gilt.IDS:stage.showcase(h,id,p,215,true)
 		else:Icons.holding(h,current,p,215)
 		var tip={} if prompt=="" else null

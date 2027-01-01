@@ -46,7 +46,7 @@ func pin(m, k, z, side):
 	ghost = Node3D.new()
 	ghost.add_child(miniature(m, k, side))
 	m.world.add_child(ghost)
-	ghost.position = m.point(z) + Vector3.UP * .06
+	ghost.position = m.point(z)
 	ghost.scale = Vector3.ONE * m.board_scale()
 
 
@@ -81,11 +81,15 @@ func update(m, pos, dt = 1.):
 	var spell = (k in D.SPELLS or k == D.CRYSTAL) and k not in [13, 14]
 	var bob = .045 * sin(m.tick * 5.) if m.animals else 0.
 	var lift = .39 if m.handheld else .22
-	if spell or k in D.WEAPONS or cell in visible_units or cell in m.g.obstacles:
+	var blocked = cell in visible_units or cell in m.g.obstacles
+	if spell or k in D.WEAPONS or blocked:
 		lift += .94
+	elif k in D.BUILDINGS or (k in D.ARMY and k not in m.Game.FLY):
+		lift = 0.
+		bob = 0.
 	ghost.position = m.point(cell) + Vector3.UP * (lift + bob)
 	ghost.scale = Vector3.ONE * (m.board_scale() if k in D.ARMY or k in D.BUILDINGS else m.spacing.x * .81)
-	if k in D.ARMY and k != 32:
+	if k in m.Game.FLY:
 		ghost.rotation.x = -.205
 	if spell:
 		var sway = .29 * sin(m.tick * 2.14) if m.animals else .12
@@ -131,14 +135,8 @@ func draw(h):
 		var p = m.board_c[cell]
 		var ok = m.anchor == cell or m.g.side == 1 or cell in m.aim or m.crystal_selected()
 		var ink = Color("85ffd5") if ok else Color("ff695f")
-		h.draw_set_transform(p, 0., Vector2(1., m.tile.y / m.tile.x))
 		var r = m.tile.x * .4
-		h.draw_circle(Vector2.ZERO, r, Color(ink, .13))
-		h.draw_circle(Vector2.ZERO, r, ink, false, 3., true)
-		for i in 4:
-			var a = i * PI * .5 + (m.tick if m.animals else 0.)
-			h.draw_arc(Vector2.ZERO, r + 5, a, a + .68, 12, ink, 3., true)
-		h.draw_set_transform(Vector2.ZERO)
+		h.target_seal(cell,ink,.40)
 		if ok and m.dragging:
 			h.ThemeKit.tick(h,p+Vector2(r*.78,-r*.7),12.,ink)
 		# ActionIndicator marks an invalid drop above the finger. Keep just the landing ring here.
@@ -159,10 +157,9 @@ func draw(h):
 		var p = m.board_c[fx.z]
 		var r = m.tile.x * (.14 + .54 * (1. - pow(1. - t, 3.)))
 		var ink = Color(fx.color, 1. - t)
-		h.draw_set_transform(p, 0., Vector2(1., m.tile.y / m.tile.x))
-		h.draw_circle(Vector2.ZERO, r, ink, false, 5. - t * 4., true)
-		h.draw_circle(Vector2.ZERO, r * .77, Color(ink, ink.a * .6), false, 2., true)
-		h.draw_set_transform(Vector2.ZERO)
+		if fx.z not in h.ground_targets:
+			# The second half of the radius channel encodes a fading impact.
+			h.ground_targets[fx.z]=Color(fx.color,.5+.5*t)
 		for j in 12:
 			var a = j * TAU / 12.
 			var q = p + Vector2(cos(a), sin(a) * .6) * r * .87

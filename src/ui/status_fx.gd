@@ -15,6 +15,14 @@ const SIGNS = [-1, 1]
 var veil: ShaderMaterial
 var foreground: ShaderMaterial
 var occluders = {}
+# Projected badge positions still follow the board during camera movement.
+# Only the occlusion decision is held, independently per unit and badge.
+enum Badge { HEALTH, ATTACK, ARMOR, COVER, ACTIONS, FLAG, WEAPON }
+var badge_states = {}
+var last_corners = []
+var settle_at = 0.
+var hold_badges = false
+var inspected_id = -1
 var shell: SphereMesh
 var material: ShaderMaterial
 
@@ -98,19 +106,41 @@ func silhouette(m,body):
 	return shapes
 
 
-func badge_hidden(id,at):
-	if id not in occluders:return false
-	for shape in occluders[id]:
-		var q=(at-shape.get_center())/(shape.size*.5)
-		if q.length_squared()<1.:return true
-	return false
+func track_view(m):
+	# Observe actual projection, including inertia after release and pinch zoom.
+	var moved=last_corners.size()==2 and (last_corners[0].distance_squared_to(m.board_c[0])>.36 or last_corners[1].distance_squared_to(m.board_c[80])>.36)
+	if moved or last_corners.is_empty():
+		last_corners=[m.board_c[0],m.board_c[80]]
+	if moved or m.dragging_view or m.touch.pinching:
+		settle_at=m.tick+.14
+	hold_badges=m.tick<settle_at
+
+
+func badge_hidden(id,at,slot):
+	if id==inspected_id:return false
+	var key=Vector2i(id,slot)
+	if hold_badges and badge_states.has(key):return badge_states[key]
+	var hidden=false
+	if id in occluders:
+		# A small dead band keeps idle breathing from flickering at a contour.
+		var margin=0. if not badge_states.has(key) else (1.5 if badge_states[key] else -1.5)
+		for shape in occluders[id]:
+			var radii=(shape.size*.5+Vector2.ONE*margin).max(Vector2.ONE)
+			if ((at-shape.get_center())/radii).length_squared()<1.:
+				hidden=true
+				break
+	badge_states[key]=hidden
+	return hidden
 
 
 func depth_order(m):
 	occluders.clear()
+	inspected_id=-1
 	var fading={}
 	if m.intro.active or m.opening_hand.active or m.scenic or m.g.winner>=0:return fading
+	track_view(m)
 	var inspecting=inspection_cell(m)
+	if inspecting>=0:inspected_id=m.g.units[inspecting].id
 	var poses={}
 	for rear in m.g.units.values():
 		var back=m.bodies.get(rear.id)

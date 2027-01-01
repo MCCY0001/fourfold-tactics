@@ -7,7 +7,6 @@ const FX=preload("res://src/ui/festival_gilt.gdshader")
 # Include historical items for old saves. The encyclopedia uses only current pools.
 static var IDS=F.BLESSINGS.keys()+F.RELICS.keys()
 
-const COLORS=["78b7fe","ff992f","3feb98","ff3352","ff7534","c093ff","55c8ff","bc6aff","ffb744","48d8e4","66f5cb","e84e66"]
 var sprites=[]
 var active=0
 
@@ -15,34 +14,21 @@ func clear():
 	for node in sprites:node.visible=false
 	active=0
 
-static func color(i):
-	return Color(COLORS[i%COLORS.size()])
-
 static func still(h,item,p,w,tint=Color.WHITE):
 	Art.draw(h,item,p,w,tint)
 
-func draw(h,item,p,w,focus,arrival):
+func draw(h,item,p,w,focus,arrival,rank):
+	var tint=Color(F.DB.TINT[rank])
 	var id=IDS.find(item)
 	var reduced=h.m.profile.reduced_motion
 	# The gameplay clock stops when reading the encyclopedia in battle.
 	var time=h.rules.elapsed if not reduced else 0.
 	var clock=time+id*.59
-	var tint=color(id)
 	var size=w*(1.08 if focus else 1.)
 	if not reduced:p.y+=sin(clock*1.8)*4.
 	# Soft falloff from the existing radial brush. No concentric bands.
 	h.draw_texture_rect(h.shadow_map,Rect2(p-Vector2.ONE*size,Vector2.ONE*size*2.),false,Color(tint,.36 if focus else .19))
-	if not reduced:
-		for j in 18:
-			var phase=fposmod(j*.618+time*(.21+.03*(j%4)),1.)
-			var x=sin(float(id*7+j*13)+time*.33)
-			var pt=p+size*Vector2(.57*x,.59-1.27*phase)
-			var light=pow(sin(phase*PI),3.)*(.59+.38*sin(clock*3.+j))
-			var r=(.72+float(j%4)*.32)*(1.+arrival)
-			h.draw_circle(pt,r,Color(tint.lightened(.46),light),true,-1,true)
-			if j%4==0:
-				h.draw_line(pt-Vector2(0,6),pt+Vector2(0,6),Color(tint.lightened(.6),light*.76),1.,true)
-				h.draw_line(pt-Vector2(4,0),pt+Vector2(4,0),Color(tint.lightened(.6),light*.76),1.,true)
+	h.Metal.rarity_light(h,Rect2(p-Vector2.ONE*size*.5,Vector2.ONE*size),rank,tint,clock,true,focus)
 	if active>=sprites.size():
 		var node=Sprite2D.new()
 		node.texture=Art.ART
@@ -62,7 +48,8 @@ func draw(h,item,p,w,focus,arrival):
 	var mat=sprite.material
 	mat.set_shader_parameter("frame_uv",Vector4(uv.x,uv.y,dims.x,dims.y))
 	mat.set_shader_parameter("light_color",tint)
+	mat.set_shader_parameter("grade",float(rank))
 	mat.set_shader_parameter("emphasis",float(focus))
 	mat.set_shader_parameter("clock",clock)
-	mat.set_shader_parameter("motion",float(not reduced))
+	mat.set_shader_parameter("motion",float(not reduced and h.m.profile.flash>0))
 	mat.set_shader_parameter("reveal",arrival if not reduced else 0.)

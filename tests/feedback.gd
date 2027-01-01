@@ -374,8 +374,8 @@ func check_handover():
 	var fx=m.feedback
 	for energy in range(1,11):
 		var radius=fx.ResourceArt.meter_radius(energy,3)
-		var arrow=Vector2(42,36)*fx.ResourceArt.ARROW_SCALE*radius/16.
-		check(arrow.is_equal_approx(Vector2.ONE*36.*radius/16.),"equal AP and crystal bounds")
+		var gem=fx.ResourceArt.ACTION_SPAN*radius/16.
+		check(gem.x<gem.y and is_equal_approx(gem.y,36.*radius/16.),"AP diamond matches crystal height")
 	for theme in 8:
 		for case_id in 4:
 			var first=case_id%2

@@ -110,6 +110,56 @@ func brightness(id, i, value, now):
 	return amount if filling else 1. - amount
 
 
+# Keep the forecast over the unit, clear of the face and the incoming arrow.
+static func forecast_badge(h,z,delta):
+	var m=h.m
+	var u=h.g.units.get(z)
+	var high=u and u.k==12
+	var text=("+" if delta>0 else "")+str(delta)
+	var width=maxf(66.,ceilf(h.bold.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x)+42.)
+	var feet=m.board_c[z]
+	var center=feet-Vector2(0.,m.tile.y*(1.22 if high else 1.)+23.)
+	var top=26.
+	if absf(center.x-800.)<340.+width*.5:
+		top=89.
+		if h.g.objective and h.g.objective.rule in ["flags","riddle"]:top=157.
+		if h.belt.visible_in(h):top=maxf(top,h.belt.strip.end.y+26.)
+	if center.y<top:
+		# Use a shoulder rather than cover the score or the top row's faces.
+		center.x+=(1. if feet.x<800. else -1.)*m.tile.x*.52
+		center.y=maxf(top,feet.y-m.tile.y*.54)
+	center=center.clamp(Vector2(width*.5+10,26),Vector2(1590-width*.5,865)).round()
+	var box=Rect2(center-Vector2(width*.5,17),Vector2(width,34))
+	var base=Color("611b2b") if delta<0 else Color("0b4949")
+	var gem=Color("c33436") if delta<0 else Color("0d977b")
+	if delta==0:
+		base=Color("15314b")
+		gem=Color("36779e")
+	var rim=Color("ffcf76")
+	Metal.cut(h,box.grow(2.),11.,Color("100d20e8"))
+	Metal.cut(h,box,9.,Metal.BRASS)
+	Metal.cut(h,box.grow(-2.),8.,base.darkened(.40))
+	Metal.cut(h,box.grow(-4.),6.,base)
+	h.draw_line(box.position+Vector2(11,1),Vector2(box.end.x-10,box.position.y+1),Metal.LIGHT,1.6,true)
+	var tip=center+Vector2.DOWN*16
+	h.draw_colored_polygon(PackedVector2Array([tip-Vector2(6,0),tip+Vector2.DOWN*6,tip+Vector2(6,0)]),rim)
+	var p=Vector2(box.position.x+12,center.y)
+	h.emblem(p,17.,gem)
+	if delta<0:
+		var guard=p+Vector2(-4,4)
+		var point=p+Vector2(10,-10)
+		h.draw_line(guard,p+Vector2(-9,9),rim,3.6,true)
+		h.draw_colored_polygon(PackedVector2Array([guard-Vector2(3,3),p+Vector2(4,-9),point,guard]),Color.WHITE)
+		h.draw_colored_polygon(PackedVector2Array([guard,point,p+Vector2(9,-4),guard+Vector2(3,3)]),Color("a2d7ff"))
+		h.draw_line(guard-Vector2(5,5),guard+Vector2(5,5),Metal.LIGHT,3.,true)
+	elif delta>0:
+		for d in [Vector2.RIGHT,Vector2.UP]:
+			h.draw_line(p-d*9.,p+d*9.,Color("defff3"),5.,true)
+	else:
+		h.draw_colored_polygon(PackedVector2Array([p+Vector2(-8,-7),p+Vector2(8,-7),p+Vector2(6,4),p+Vector2(0,10),p+Vector2(-6,4)]),Color("d6f1ff"))
+	h.mid(text,box.position.x+29,center.y+8,width-34,23,Color("fff4dd"),true)
+
+
 func resources(h, u):
 	var m = h.m
 	var p = m.g.players[0]
@@ -303,7 +353,9 @@ func draw_deal(h):
 		var arc = sin(PI * t)
 		var f = smoothstep(0., 1., t)
 		if not own:
-			var end = Vector2(1335 - (i - first) * 95, -86)
+			# Keep the draw arc to the left of the mode badge.
+			var landing_x = h.CampaignView.MODE_BADGE.position.x-48.
+			var end = Vector2(landing_x - (i - first) * 95, -86)
 			var pos = Vector2(1160, 36).lerp(end, f) + Vector2.DOWN * arc * 116
 			h.draw_set_transform(pos, -.26 * arc, Vector2.ONE * (.28 + arc * .36))
 			card_back(h, h.RED)
@@ -369,7 +421,8 @@ func banner_title(m):
 
 # This is a screen overlay. The camera can put the centre tile off screen.
 static func banner_center(h):
-	return h.get_viewport_rect().get_center()
+	var view = h.get_viewport_rect()
+	return view.position + view.size * Vector2(.5,.36)
 
 
 func draw_banner(h):

@@ -44,16 +44,25 @@ func depth_and_banner():
 		m.pan_offset=Vector3(-.66,0.,.12)
 		await frame(.02,"crowd-"+str(level))
 		var layout=m.hud.badge_layout(rear,m.board_c[40])
-		check(fx.badge_hidden(rear.id,layout.center) and fx.badge_hidden(rear.id,layout.dots),"rear armour and AP behind the head")
-		check(not fx.badge_hidden(rear.id,layout.right),"unobstructed health remains visible")
+		check(fx.badge_hidden(rear.id,layout.center,fx.Badge.ARMOR) and fx.badge_hidden(rear.id,layout.dots,fx.Badge.ACTIONS),"rear armour and AP behind the head")
+		check(not fx.badge_hidden(rear.id,layout.right,fx.Badge.HEALTH),"unobstructed health remains visible")
 		m.select_unit(40)
 		await frame(.02,"inspect-"+str(level))
 		check(pivot.get_meta("blocking_view",false) and post.material_override==fx.foreground,"foreground figure and flag fade together")
 		check(not m.bodies[neighbour.id].get_child(0).get_meta("blocking_view",false),"side neighbour remains solid")
-		check(not fx.badge_hidden(rear.id,layout.center) and not fx.badge_hidden(rear.id,layout.dots),"selection restores rear badges")
+		check(not fx.badge_hidden(rear.id,layout.center,fx.Badge.ARMOR) and not fx.badge_hidden(rear.id,layout.dots,fx.Badge.ACTIONS),"selection restores rear badges")
 		m.clear_focus()
 		await frame(.02,"unfocus-"+str(level))
-		check(not pivot.get_meta("blocking_view",false) and post.material_override==original and fx.badge_hidden(rear.id,layout.dots),"cancel restores the original depth order")
+		check(not pivot.get_meta("blocking_view",false) and post.material_override==original and fx.badge_hidden(rear.id,layout.dots,fx.Badge.ACTIONS),"cancel restores the original depth order")
+	# Sample a point clear of the silhouette while reversing camera direction.
+	var at=m.board_c[40]+Vector2.RIGHT*300
+	var slot=fx.Badge.ARMOR
+	for i in 6:
+		m.pan_offset.x=.28 if i%2 else -.28
+		await frame(.04,"orbit-"+str(i))
+		check(fx.hold_badges and fx.badge_hidden(rear.id,at,slot),"hold visibility through pan")
+	await frame(.18,"settled")
+	check(not fx.hold_badges and not fx.badge_hidden(rear.id,at,slot),"resample after camera settles")
 	m.hud.pin_preview({"z":40,"id":rear.id,"k":rear.k})
 	await frame(.02,"pinned-rear")
 	check(pivot.get_meta("blocking_view",false),"pinned rear inspection")
@@ -62,8 +71,85 @@ func depth_and_banner():
 	m.feedback.start_turn(m,g.players[0].hand.size())
 	await frame(.6,"panned-ribbon")
 	var center=m.feedback.banner_center(m.hud)
-	check(center.distance_to(m.board_c[40])>40. and center==m.hud.size*.5,"ribbon remains centred in the viewport when panned and zoomed")
+	check(center.is_equal_approx(m.hud.size*Vector2(.5,.36)),"ribbon remains upper centre when panned and zoomed")
 	check(not pivot.get_meta("blocking_view",false),"unpin restores material")
+
+
+func board_paths():
+	var h=m.hud
+	m.profile.hero=5
+	m.deck=m.DB.ROUTES[5][0]
+	reset(1)
+	m.handheld=true
+	var hero=g.heroes[0]
+	g.players[0].round=3
+	hero.ap=3
+	g.spawn(4,1,40)
+	m.sync()
+	m.select_unit(hero.z)
+	for z in [38,40]:
+		m.touch.position=m.board_c[z]
+		await frame(.21,"path-"+str(z))
+		check(h.indicator.lines and h.indicator.lines.get_surface_count()==1,"depth-tested paths")
+		var landing=38 if z==38 else 39
+		check(landing in h.ground_targets and h.ground_targets[landing].r>.95,"movement seal "+str(z))
+		if z==40:check(40 in h.ground_targets,"approach and target")
+	m.clear_focus()
+	m.touch.position=Vector2.ZERO
+	await frame(.26,"path-clear")
+	check(h.indicator.lines.get_surface_count()==0 and not 38 in h.ground_targets,"no stale path")
+	g.spawn(5,0,46)
+	g.players[0].hand=[4]
+	g.players[0].cap=5
+	g.players[0].energy=5
+	m.sync()
+	m.zoom=1.34
+	m.zoom_goal=m.zoom
+	await frame(.26,"path-setup")
+	check(m.pick_card(0),"preview deployment")
+	m.dragging=true
+	m.drag_position=m.board_c[38]
+	await frame(.34,"path-drop")
+	check(m.deployment.cell==38 and h.ground_targets.get(38,Color.BLACK).g>.96,"drop ring belongs to ground")
+	check(m.deployment.ghost.position.is_equal_approx(m.point(38)),"preview stands on tile")
+	m.dragging=false
+	m.deployment.clear()
+	m.clear_focus()
+	await frame(.25,"path-end")
+	m.handheld=true
+
+
+func riddle_bars():
+	var h=m.hud
+	m.strategy=m.Campaign.PUZZLE
+	var plays=preload("res://tests/chronicle_rules.gd").PLAYS
+	for i in plays.size():
+		m.stage=i
+		m.start(1,-1,false,0)
+		await frame(.72,"riddle-"+str(i))
+		var goal=h.buttons.objective
+		check(goal.get_center().x==800 and goal.position.y==h.CampaignView.SCORE_BOX.position.y,"centred riddle "+str(i))
+		check(h.button_at(goal.get_center())=="objective" and h.tactic_center().y-50>goal.end.y,"hint button clear of notices")
+		var state=h.CampaignView.riddle_progress(h)
+		var total=m.Campaign.RIDDLES[i].get("priority",[]).size()
+		check(state.guards.size()==total and state.cleared==0 and not state.covered,"initial guard portraits")
+		check(g.preview_copy().objective.riddle_cards==g.objective.riddle_cards,"guard identities survive preview")
+		if not total:continue
+		# Follow the legal solution until just before the last blow.
+		for j in plays[i].size()-1:
+			m.command.callv(plays[i][j])
+			for step in 140:
+				m._process(.05)
+				if m.wait<=0. and g.pending_magic.is_empty():break
+			await frame(.15,"riddle-%d-move-%d"%[i,j])
+			state=h.CampaignView.riddle_progress(h)
+			check(state.cleared+g.objective.targets.size()==total,"live targets after contact")
+		check(state.cleared==total and (not state.seal or state.covered),"all prerequisites before lethal "+str(i))
+		if state.seal:
+			var z=g.objective.marks[0]
+			g.units[z].phantom=true
+			check(not h.CampaignView.riddle_progress(h).covered,"a phantom cannot seal a shadow")
+			g.units[z].phantom=false
 
 
 func run():
@@ -110,6 +196,7 @@ func run():
 	var markers=m.rim.covenant.standards
 	check(markers.posts.size()==2,"two standards")
 	check(h.buttons.objective.get_center().x==800,"scoreboard centered")
+	check(h.tactic_center().x==800 and h.tactic_center().y-50>h.buttons.objective.end.y,"notice below both flag totals")
 	m.feedback.start_turn(m,0)
 	await frame(.36,"own-turn")
 	check(h.button_at(h.buttons.objective.get_center())=="objective","score remains interactive")
@@ -239,5 +326,7 @@ func run():
 	check(markers.flights[49].land==m.tick and markers.displayed_points(g.objective,1,m.tick)==1,"reduced motion has no travel delay")
 	m.profile.reduced_motion=false
 	await depth_and_banner()
+	await board_paths()
+	await riddle_bars()
 	print("STANDARD_VIEW_OK ",checks," ERRORS ",failures)
 	m.finish(int(failures>0))

@@ -10,17 +10,49 @@ func shot(label):
 	if "shots" in OS.get_cmdline_user_args():
 		root.get_texture().get_image().save_png("res://build/launch-"+label+".png")
 
+
+func play_redraw():
+	var hand=m.opening_hand
+	await frame(m.intro.DURATION-m.intro.age+.01)
+	check(hand.active and m.guide.bubble_text.is_empty(),"no hints over initiative")
+	await frame(hand.LOT_TIME+.01)
+	await frame(.71)
+	await frame(.28)
+	check("换掉" in m.guide.bubble_text,"redraw only after cards arrive")
+	shot("redraw-card")
+	tap(hand.center(0))
+	await frame(.1)
+	check(hand.marked.is_empty() and "换掉" in m.guide.bubble_text,"keep hint on wrong card")
+	tap(hand.center(m.guide.course.SWAP))
+	await frame(.28)
+	check(hand.marked.size()==1 and m.guide.bubble_text.is_empty(),"pass focus to confirm")
+	shot("redraw-confirm")
+	tap(hand.center(m.guide.course.SWAP))
+	await frame(.1)
+	check(hand.marked.is_empty() and "换掉" in m.guide.bubble_text,"unmark restores the card hint")
+	tap(hand.center(m.guide.course.SWAP))
+	await frame(.1)
+	tap(hand.ACCEPT.get_center())
+	await frame(3.)
+	await frame(m.wait+.12)
+
+
 func play_guided_lesson():
 	var course=m.guide.course
+	var badge=h.CampaignView.battle_label(m)
+	check(badge.begins_with("新人引导") and course.page().name in badge and "%d/5"%(course.level+1) in badge,"lesson name and progress")
 	check(m.intro.active and m.intro.age<0. and not m.guide.showing,"lesson opens on the empty venue")
 	await frame(.65)
 	check(m.bodies.values().all(func(body):return not body.visible) and not h.buttons.has("guide_skip"),"no pieces or guide over title")
 	shot("lesson-title-"+str(course.level))
 	tap(h.card_rect(0).get_center())
 	check(m.chosen<0 and course.step==0,"title does not pass input through to the hand")
-	await frame(-m.intro.age-m.intro.ASSEMBLE*.5)
-	check(m.bodies.values().all(func(body):return body.visible and body.scale.x>0. and body.scale.x<1.),"formation rises as camera settles")
-	await frame(m.intro.ASSEMBLE)
+	if course.level==course.FINAL:
+		await play_redraw()
+	else:
+		await frame(-m.intro.age-m.intro.ASSEMBLE*.5)
+		check(m.bodies.values().all(func(body):return body.visible and body.scale.x>0. and body.scale.x<1.),"formation rises as camera settles")
+		await frame(m.intro.ASSEMBLE)
 	check(not m.intro.active and not m.opening_hand.active and m.guide.showing and course.step==0,"start at the original lesson hint")
 	shot("lesson-ready-"+str(course.level))
 	var cues=m.guide.Bubble
@@ -33,12 +65,17 @@ func play_guided_lesson():
 			shot("bubble-"+str(stage))
 		await frame(4.)
 		check(m.guide.bubble==cues.ENERGY,"wait for the player to deploy")
-	else:
-		check(m.guide.bubble==cues.NONE,"no repeated introductions in the next lesson")
-	for i in 48:
+	var seen={}
+	for i in course.page().steps.size()*3:
 		for j in 240:
 			if course.cleared_at>=0. or (m.wait<=0 and m.g.side==0 and not course.current().is_empty()):break
 			m._process(.08)
+			if m.revealed_card==m.DB.CRYSTAL and not seen.has("crystal"):
+				await frame(.12)
+				await frame(.36)
+				check("幸运水晶" in m.guide.bubble_text and not m.guide.showing,"only public enemy crystal gets a hint")
+				seen.crystal=true
+				shot("crystal")
 		await frame(.12)
 		if course.cleared_at>=0.:break
 		if course.level==0:
@@ -47,13 +84,71 @@ func play_guided_lesson():
 			if course.step in [1,7] and m.focused>=0:
 				await frame(.25)
 				shot("action-"+str(course.step))
+		else:
+			var hint=course.callout()
+			if hint.is_empty():
+				check(m.guide.bubble==cues.NONE,"no stale hints on familiar actions")
+			else:
+				var text=hint.aim if m.casting=="skill" else hint.text
+				check(m.guide.bubble==cues.TOPIC and m.guide.bubble_text==text,"contextual hint "+text)
+				await frame(.28)
+				var aimed=m.focused>=0 or m.chosen>=0 or m.casting=="skill"
+				shot("topic-%d-%d-%d"%[course.level+1,course.step,int(aimed)])
+				seen[text]=true
 		var cue=m.guide.guidance(m,m.g)
 		check(not cue.is_empty(),"guided touch %d / %d"%[course.level,course.step])
 		var target=cue[2]
 		tap(target.get_center() if target is Rect2 else target)
+		if course.level==3 and m.g.side==1:
+			await frame(.6)
+			shot("lesson-turn")
 	check(course.cleared_at>=0. and not h.buttons.has("learn_more"),"finish before buttons")
+	check(seen.size()==[0,5,4,4,5][course.level] and m.guide.bubble_text.is_empty(),"all lesson topics shown and cleared "+str(seen))
 	await frame(3.)
 	check(m.guide.course==course and h.buttons.has("learn_more") and h.buttons.has("learn_list"),"wait for choice")
+
+
+func check_mode_badge(mode):
+	await frame(m.intro.DURATION-m.intro.age+.01)
+	if m.story_view.panel=="duel":m.story_view.close(m)
+	if m.opening_hand.active:
+		await frame(m.opening_hand.LOT_TIME+.01)
+		await frame(.8)
+		tap(m.opening_hand.ACCEPT.get_center())
+		await frame(3.)
+	await frame(.66)
+	check(not m.intro.active and not m.opening_hand.active and m.story_view.panel=="","reached board "+str(mode))
+	var label=h.CampaignView.battle_label(m)
+	check(label.begins_with(m.Campaign.MODES[mode]),"mode name "+label)
+	var rect=h.CampaignView.MODE_BADGE
+	var image=root.get_texture().get_image()
+	var pixel=Vector2(image.get_size())*(rect.position+Vector2(15,12))/h.size
+	check(image.get_pixelv(pixel).get_luminance()<.19,"dark mode badge at upper right "+label)
+	shot("mode-"+str(mode))
+	var tracker=m.g.research
+	m.g.research=preload("res://src/core/tactic_tracker.gd").new(m.g.heroes[0].race)
+	m.g.research.learned.append(0)
+	await frame(.32)
+	var toast=h.tactic_center()
+	check(h.showing_tactic() and toast.x==800,"visible and centred achievement "+label)
+	if mode in [m.Campaign.FLAGS,m.Campaign.PUZZLE]:
+		check(toast.y-50>h.buttons.objective.end.y,"clear of objective "+label)
+	if h.belt.visible_in(h):
+		check(toast.y-50>h.belt.strip.end.y,"clear of relics")
+	if mode==m.Campaign.DUEL:
+		check(toast.y==116,"default height when free")
+	shot("notice-mode-"+str(mode))
+	m.g.research=tracker
+	if mode==m.Campaign.FESTIVAL:
+		check("第 1 战" in label,"first tournament match")
+		var run=m.profile.saga.run
+		var stage=run.stage
+		run.stage=4
+		check("第 5 战" in h.CampaignView.battle_label(m),"actual match number beyond difficulty tiers")
+		run.trial=true
+		check("传承试炼" in h.CampaignView.battle_label(m),"trials do not count as a numbered match")
+		run.stage=stage
+		run.trial=false
 
 
 func check_pages():
@@ -153,6 +248,7 @@ func run():
 			await frame(1.35)
 			check(m.intro.age<=-m.intro.TITLE_OUT,"location remains fully visible after reveal")
 			shot("title-held")
+		if mode!=m.Campaign.TUTORIAL:await check_mode_badge(mode)
 	await play_guided_lesson()
 	await press("learn_more")
 	check(m.guide.course.level==1 and m.intro.covered(m),"continue to next lesson")
@@ -160,6 +256,12 @@ func run():
 	await play_guided_lesson()
 	await press("learn_list")
 	check(m.screen=="menu" and m.strategy==5 and m.journey.lesson==2 and m.profile.lesson_mask==3,"return to recommended lesson")
+	for level in [2,3,4]:
+		await press("learn_2" if level==2 else "learn_more")
+		check(m.guide.course.level==level,"enter lesson "+str(level))
+		await frame(m.intro.FADE_END)
+		await play_guided_lesson()
+	check(m.guide.course.graduated and m.g.winner==0,"finish all five lessons using touch input")
 	m.lobby()
 	m.profile.reduced_motion=true
 	m.strategy=m.Campaign.TUTORIAL

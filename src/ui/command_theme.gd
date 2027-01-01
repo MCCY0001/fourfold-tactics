@@ -107,8 +107,34 @@ static func plaque(h,rect,hot=false,pressed=false,tint=TEAL,muted=false,wine=fal
 			h.draw_polyline(PackedVector2Array([p-down*(bevel+7)+along*4,p-down*bevel+along*4,p-down*4+along*bevel,p-down*4+along*(bevel+11)]),rim,2.)
 	if hot:
 		var rim_rect=Rect2(r.position,r.size-Vector2(0,3))
-		var phase=0. if h.m.profile.reduced_motion else fposmod(h.m.tick/3.6,1.)
-		h.jewel(rim_point(rim_rect,bevel,phase),4,bright)
+		rim_light(h,rim_rect,bevel,bright)
+
+
+static func rim_phase(t):
+	# Peak speed at the two long-edge midpoints, ease into both ends.
+	return t+.72*sin(2.*TAU*t)/(2.*TAU)
+
+
+static func rim_light(h,r,bevel,bright):
+	if h.m.profile.reduced_motion or not h.m.profile.flash:
+		return
+	var phase=rim_phase(fposmod(h.m.tick/3.6,1.))
+	var p=rim_point(r,bevel,phase)
+	var half=r.size.x*.5-bevel
+	var across=absf(p.x-r.get_center().x)/maxf(1.,half)
+	var strength=1.-smoothstep(.18,.99,across)
+	if strength<=0.:return
+	var peak=1.-smoothstep(.0,.40,across)
+	var alpha=strength*(.45+.55*peak)*(.66 if h.m.profile.flash==1 else 1.)
+	var frost=Color("c1f6ff").lerp(Color.WHITE,peak)
+	var length=minf((1.-across)*half,10.+34.*peak)
+	var span=Vector2(length,4.+peak*4.)
+	h.draw_texture_rect(h.shadow_map,Rect2(p-span,span*2.),false,Color("66dbff",alpha*.72))
+	for side in [-1,1]:
+		var tail=p+Vector2.RIGHT*side*length
+		h.draw_polygon(PackedVector2Array([p+Vector2.UP*1.6,tail,p+Vector2.DOWN*1.6]),
+			PackedColorArray([Color(frost,alpha),Color(bright,0.),Color(frost,alpha)]))
+	preload("res://src/ui/wordmark.gd").star(h,p,3.+peak*4.5,Color(frost,alpha))
 
 
 # Walk the enamel rim clockwise at uniform speed, including its four bevels.

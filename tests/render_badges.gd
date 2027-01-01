@@ -26,7 +26,7 @@ class Sheet extends "res://src/ui/hud.gd":
 			elif index<20:
 				Resources.crystal(self,Vector2.ZERO,16.,float(index%2),false)
 			elif index<22:
-				Resources.feather(self,Vector2.ZERO,float(index%2))
+				Resources.action_diamond(self,Vector2.ZERO,float(index%2))
 			else:
 				draw_circle(Vector2.ZERO,4.,INK)
 				draw_circle(Vector2.ZERO,3.,GOLD if index%2 else INK2)
@@ -55,6 +55,14 @@ func bake():
 	vp.add_child(Sheet.new())
 	await RenderingServer.frame_post_draw
 	var texture=vp.get_texture().get_image()
+	# Updating combat glyphs should not rebake every other sprite with
+	# the current GPU's antialiasing and colour rounding.
+	if "combat-only" in OS.get_cmdline_user_args():
+		var sheet=Image.load_from_file(ProjectSettings.globalize_path("res://assets/board_badges.png"))
+		for slot in [Sheet.GLYPHS.atk,20,21]:
+			var origin=Vector2i(slot%6,int(slot/6))*192
+			sheet.blit_rect(texture,Rect2i(origin,Vector2i(192,192)),origin)
+		texture=sheet
 	var err=texture.save_png("res://assets/board_badges.png")
 	print("REALM_GRAPHICS_OK bake ",err)
 	quit(err)

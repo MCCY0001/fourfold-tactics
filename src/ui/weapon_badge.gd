@@ -196,7 +196,7 @@ func draw(h):
 		if current.w<0 and not fx: continue
 		if hero.s==1 and m.visible_cover(hero): continue
 		var rect=placement(hero.id,m.tile.x)
-		if m.status_fx.badge_hidden(hero.id,rect.get_center()):continue
+		if m.status_fx.badge_hidden(hero.id,rect.get_center(),m.status_fx.Badge.WEAPON):continue
 		occupied.append(rect)
 		var pulse=0.
 		var opacity=1.

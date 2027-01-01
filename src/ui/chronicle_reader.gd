@@ -176,7 +176,7 @@ func draw_card(h):
 	h.draw_rect(r.grow(2),h.frame_color(card),false,3.)
 	h.wash(Rect2(120,588,495,213),Color("06152700"),Color("061527f3"),true)
 	h.txt(d.n,157,728,45,h.CREAM,-1,false,true)
-	h.txt(h.D.type_line(card),161,774,22,h.GOLD)
+	h.txt(h.D.type_line(card),161,774,22,h.frame_color(card))
 	h.txt(land+"    ·    "+lore.craft,705,162,25,h.GOLD)
 	h.Metal.trim_line(h,192,702,756,h.EDGE)
 	var voiced = card in Voices.LINES

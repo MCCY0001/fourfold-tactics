@@ -20,6 +20,29 @@ func run():
 			assert(not seen.has(id) and id in h.festival_view.stage.Gilt.IDS)
 			seen[id]=true
 	assert(seen.keys()==groups[0] and seen.size()==76)
+	# Exercise every detail through the real reused sprite, including switches
+	# between two items of the same grade and reduced-motion rendering.
+	var shelf=h.festival_view.stage
+	var reduce=m.profile.reduced_motion
+	var counts=[0,0,0,0,0]
+	for i in groups[0].size():
+		var item=groups[0][i]
+		var rank=shelf.rank(item)
+		counts[rank]+=1
+		h.library.detail=i
+		m.profile.reduced_motion=i%2==0
+		await frame(.03)
+		var expected=Color(h.D.TINT[rank])
+		assert(shelf.gilt.active==1)
+		var shader=shelf.gilt.sprites[0].material
+		assert(shader.get_shader_parameter("grade")==float(rank))
+		assert(shader.get_shader_parameter("motion")==float(not m.profile.reduced_motion and m.profile.flash>0))
+		assert(shader.get_shader_parameter("light_color").is_equal_approx(expected),"treasure glow must match the displayed rarity")
+		if "shots" in OS.get_cmdline_user_args() and item in ["still","pyre","scroll","torch","banner"]:
+			root.get_texture().get_image().save_png("res://build/treasure-"+item+".png")
+	print("TREASURE_COLORS ",counts)
+	m.profile.reduced_motion=reduce
+	h.library.detail=-1
 	await frame(.6)
 	h.library.atlas.scroll(h,630)
 	await frame()

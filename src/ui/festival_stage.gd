@@ -13,7 +13,7 @@ const CAMP=Hearth.SCENE
 var hearth=Hearth.new()
 const SHOP = preload("res://assets/festival/shop_art.png")
 const Icons = preload("res://src/ui/festival_icons.gd")
-const RARITY = ["常规","精良","珍稀","传奇","荣耀"]
+const RARITY = D.RANKS
 const ICONS = {"banner":8,"anchor":9,"scroll":10,"supply":15,"trail":9,"torch":8,"watch":11,"oath":14}
 const RANKS = {"banner":3,"anchor":2,"scroll":4,"supply":0,"trail":1,"torch":1,"watch":1,"oath":3,"edition":4}
 const NODE = {"camp":Icons.CAMP,"supply":8,"event":9,"market":10,"smith":11,"forge":12,"clean":13,"clinic":14,"study":15,"contract":16,"trial":17}
@@ -51,6 +51,9 @@ static func rank(item):
 		if item in pool:return 3
 	if item in ["plume","sand","salve","stone","rope","oil"]:return 1
 	return 2
+
+static func rarity_color(item):
+	return Color(D.TINT[rank(item)])
 
 static func icon(item):
 	for race in F.HERO:
@@ -94,7 +97,7 @@ static func emblem(h,item,pos,size):
 # Keep the hit box fixed. Sprite children must not cover confirmation dialogs.
 func showcase(h,item,pos,size,focus=false,arrival=0.):
 	if item in Gilt.IDS and h.festival_view.prompt=="":
-		gilt.draw(h,item,pos,size,focus,arrival)
+		gilt.draw(h,item,pos,size,focus,arrival,rank(item))
 	else:emblem(h,item,pos,size)
 
 static func name_of(item,r):
@@ -673,7 +676,7 @@ func rewards(h,v,r):
 				if focus:
 					pack_hover=index
 					if not reduced and not item is int:dest.y-=14
-					glow(h,dest,w*.85,K.GOLD,1.25)
+					glow(h,dest,w*.85,Color(D.TINT[q]),1.25)
 		if not cards and selected==i:glow(h,dest,175,Color(D.TINT[q]),1.2)
 		var u=clampf(age/Chest.FLIGHT,0.,1.)
 		var p=origin.lerp(dest,1.-pow(1.-u,3))-Vector2(0,sin(PI*u)*81)
@@ -742,7 +745,7 @@ func shop(h,v,r):
 		var rect=Rect2(p-Vector2(138,116),Vector2(276,276))
 		if hit(h,"stock:"+str(i),rect) and selected<0:
 			hover=i
-			glow(h,p,153,K.GOLD)
+			glow(h,p,153,rarity_color(stock[i]) if stock[i] is int or stock[i] in Gilt.IDS else K.GOLD)
 		h.draw_texture_rect(h.shadow_map,Rect2(p-Vector2(133,38),Vector2(265,166)),false,Color("0c0305df"))
 	shop_scene.shelf(h,{"length":3 if cart else 5,"market":stock},hover)
 	for i in columns*2:

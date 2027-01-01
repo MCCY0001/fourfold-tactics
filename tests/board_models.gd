@@ -414,6 +414,30 @@ func first_pose():
 		check(part.material_override!=m.status_fx.veil,"original finish restored")
 
 
+func planted_idle():
+	fresh()
+	m._process(3.)
+	var soldiers=[]
+	for k in [4,5,8,30,31,42,46,47,55,58,60,66,67,73,76,78,84]:
+		var n=soldiers.size()
+		soldiers.append(g.spawn(k,n%2,19+int(n/7)*9+n%7+(1 if n>=14 else 0)))
+	var flyer=g.spawn(7,1,50)
+	m.sync()
+	var torso=actor(soldiers[1]).get_meta("sculpt").joints.torso
+	var before=torso.transform
+	var lift=0.
+	for i in 24:
+		m._process(.1)
+		lift=maxf(lift,actor(flyer).position.y)
+		for u in soldiers:
+			var f=actor(u).get_meta("sculpt")
+			for side in [-1,1]:
+				var boot=f.joints["leg"+str(side)]
+				var sole=boot.to_global(Vector3(-side*f.ankle_socket(),0.,0.))
+				check(absf(sole.y-m.point(u.z).y)<.0001,"planted sole "+str(u.k))
+	check(not torso.transform.is_equal_approx(before) and lift>.10,"breathing and flight remain active")
+
+
 func run():
 	m = load("res://main.tscn").instantiate()
 	root.add_child(m)
@@ -425,6 +449,7 @@ func run():
 	m.layout = 1
 	m.animals = true
 	first_pose()
+	planted_idle()
 	for fast in [false, true]:
 		m.haste = fast
 		for side in 2:

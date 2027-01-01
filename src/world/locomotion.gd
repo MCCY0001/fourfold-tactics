@@ -270,7 +270,7 @@ static func sample(artist, film, u):
 			# Pelvis is lowest at the widest split and highest at passing.
 			lift = weight * (.009 - .071 * beat)
 		var lean = style[3] * weight * .69 + .012 * weight * cos(phase * 2.)
-		pivot.rotation.x = 0. if film.has("contacts") else -.205 * (1. - weight)
+		pivot.rotation.x = 0.
 		pivot.rotation.z = lean * mesh.get_meta("side_sign")
 		pivot.rotation.y += style[4] * .58 * weight * cos(phase)
 		shift = (pivot.basis * mesh.basis.z if film.has("contacts") else mesh.global_basis.z).normalized() * (-.023 * sway)

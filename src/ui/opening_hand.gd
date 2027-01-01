@@ -192,7 +192,6 @@ func draw(h):
 		var label = "全部保留" if marked.is_empty() else "确认换 %d 张"%marked.size()
 		if course != null:
 			label = "确认换牌"
-			h.mid("首轮只有 1 点能量。点选 6 费的「王都总动员」。" if marked.is_empty() else "点「确认换牌」，换掉高费牌。",100,191,1400,24,h.GOLD)
 		h.ThemeKit.button(h,"opening_confirm",ACCEPT,label,h.ThemeKit.Role.PRIMARY,false,elapsed>=.49 and (course==null or not marked.is_empty()),30)
 	for i in original.size():
 		var p = center(i)
@@ -246,13 +245,13 @@ func draw(h):
 			if not h.g.festival.is_empty():
 				var item=h.g.players[0].tags[i]
 				if item.get("mod",0)>=3:label=h.g.Festival.F.title(item)
-			h.mid(label,face.position.x,582,CARD.x,19,h.GOLD)
+			h.mid(label,face.position.x,582,CARD.x,19,h.frame_color(k))
 			var text = h.Enchant.describe(h.D.mechanic(k),tag)
 			var caption = h.rules.caption_rect(text,face,58.,135.,19)
 			h.rules.draw(h,text,caption,19,false,true)
 	if h.m.guide.course != null and not leaving and elapsed>=.49:
 		var focus = Rect2(center(h.m.guide.course.SWAP)-CARD*.5,CARD) if marked.is_empty() else ACCEPT
-		h.m.guide.draw_pointer(h,focus)
+		h.m.guide.redraw_hint(h,focus,marked.is_empty())
 	var hovered = card_at(h.mouse) if h.inspecting_slot() else -1
 	if h.rules.ready(["opening", hovered] if hovered >= 0 else [], h.m.tick):
 		var row = Rect2(center(0) - Vector2(138, 156), Vector2(276 + 288 * (original.size() - 1), 493))

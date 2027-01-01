@@ -4,6 +4,7 @@ render_mode unshaded, cull_disabled;
 #include "res://shaders/region_light.gdshaderinc"
 uniform sampler2D mask : filter_nearest;
 uniform sampler2D targets : filter_nearest, repeat_disable, hint_default_transparent;
+uniform bool seal_glint = true;
 uniform float blue_turn=1.0;
 uniform float alert=0.;
 uniform vec2 impact=vec2(-1.);
@@ -317,26 +318,29 @@ void fragment(){
    col+=vec3(.47,.38,.19)*corners;
    col+=flags.rgb*.09*(1.-smoothstep(.02,.15,bar));
   }
-  // Enamel compass set into the tile. Alpha stores its radius in cell units.
+  // Render the full seal on the ground so figures occlude the far rim.
+  // Alpha below .5 encodes radius. The upper half is landing pulse time.
   vec4 seal=texture(targets,(tile+.5)/9.);
   if(seal.a>.1){
    vec2 p=local-.5;
    float dist=length(p);
-   float band=abs(dist-seal.a);
-   float axis=min(abs(p.x),abs(p.y));
    float aa=clamp(edge_width,.006,.024);
-   float inset=1.-smoothstep(.025,.025+aa,band);
+   float landing=max(0.,seal.a*2.-1.);
+   float radius=seal.a>.49 ? .44-.30*pow(1.-landing,3.) : seal.a;
+   float band=abs(dist-radius);
+   float axis=min(abs(p.x),abs(p.y));
+   float phase=seal_glint ? t*1.85 : .65;
+   float sweep=smoothstep(.80,1.,abs(dot(p/max(.001,dist),vec2(cos(phase),sin(phase)))));
    float rim=1.-smoothstep(.009,.012+aa,band);
-   float cut=1.-smoothstep(.005,.005+aa,abs(dist-seal.a+.058));
-   float stud=axis*1.5+abs(max(abs(p.x),abs(p.y))-seal.a);
-   vec3 light=mix(seal.rgb,vec3(1.,.98,.84),.24+.33*pulse);
-   col=mix(col,seal.rgb,.18*(1.-smoothstep(.0,.11,band)));
-   col=mix(col,vec3(.20,.09,.04),.84*inset);
-   col=mix(col,light,.65*cut*smoothstep(.02,.09,axis));
-   col=mix(col,mix(seal.rgb,light,clamp(.46-p.y,0.,1.)),rim);
-   col=mix(col,vec3(.22,.10,.04),1.-smoothstep(.073,.073+aa,stud));
-   col=mix(col,seal.rgb,1.-smoothstep(.054,.054+aa,stud));
-   col=mix(col,vec3(1.,.99,.86),1.-smoothstep(.026,.026+aa,stud));
+   float inner=1.-smoothstep(.002,.003+aa,abs(dist-radius+.052));
+   float stud=axis*1.55+abs(max(abs(p.x),abs(p.y))-radius);
+   vec3 light=vec3(1.,.99,.88);
+   vec3 glow=mix(col,seal.rgb,(.35+.23*sweep)*(1.-smoothstep(.0,.084,band)));
+   glow=mix(glow,seal.rgb,inner*.78*smoothstep(.01,.11,axis));
+   glow=mix(glow,mix(seal.rgb,light,.10+.88*sweep),rim);
+   glow=mix(glow,seal.rgb,1.-smoothstep(.053,.053+aa,stud));
+   glow=mix(glow,light,1.-smoothstep(.023+.016*sweep,.024+.016*sweep+aa,stud));
+   col=mix(col,glow,1.-smoothstep(.2,1.,landing));
   }
  }
  if (elevation>-.042 && grid_alpha>=0. && abs(coords.x)<bounds.x+.07 && abs(coords.y)<bounds.y+.07) {
