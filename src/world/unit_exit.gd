@@ -3,6 +3,7 @@ extends RefCounted
 ## instance only, even if another unit immediately takes the same cell.
 const Devices = preload("res://src/world/board_devices.gd")
 const Finale = preload("res://src/world/hero_finale.gd")
+const Ground = preload("res://src/world/fall_contacts.gd")
 const FALL = .78
 const COLLAPSE = 1.18
 
@@ -21,6 +22,11 @@ static func begin(m, f, task, rate):
 	f.len = (COLLAPSE if f.building else FALL) * rate
 	if f.quiet: f.len = .26 * rate
 	# Resolve the side of contact once, before any stagger can turn the model.
+	if not f.building:
+		# Give only this actor a ground plane, including the hit-stop frames.
+		f.paint = Finale.farewell_materials(mesh.get_meta("sculpt"))
+		for mat in f.paint:
+			mat.set_shader_parameter("landing_y", f.body.global_position.y)
 	if not f.building and not f.quiet and not f.spirit:
 		var figure = mesh.get_meta("sculpt")
 		var stance = f.body.get_child(0).basis
@@ -65,13 +71,17 @@ static func sample(m, f, u):
 		return
 
 	var figure = mesh.get_meta("sculpt")
-	if not f.has("paint"):
-		f.paint = Finale.farewell_materials(figure)
+	if not f.has("stance"):
 		f.stance = pivot.basis
+		f.hover = mesh.position.y
+		f.resting = {}
+		for label in ["cape", "skirt", "skiff", "loop"]:
+			if label in figure.joints:
+				f.resting[label] = figure.joints[label].transform
 		figure.motion_state = &"Death"
 		figure.wincing = true
 	# Ground contact varies by stance. Let the silhouette settle before dissolving.
-	var fade = smoothstep(.08 if f.spirit or f.quiet else .76, 1., u)
+	var fade = smoothstep(.08 if f.spirit or f.quiet else .80, 1., u)
 	var tint = Color("87dbff") if f.spirit else Color("ffbb64")
 	for mat in f.paint:
 		mat.set_shader_parameter("farewell", Vector4(tint.r, tint.g, tint.b, fade))
@@ -81,8 +91,16 @@ static func sample(m, f, u):
 	if f.spirit:
 		pivot.position.y = .21 * fade
 		return
+	# Release the initial recoil tilt and glide height before touching down.
+	if f.has("kick"):
+		root.rotation *= 1. - smoothstep(.0, .32, u)
+	for label in f.resting:
+		figure.joints[label].transform = f.resting[label]
+	mesh.position.y = f.hover * (1. - smoothstep(.1, .66, u))
 	if figure.rig_id == 32:
 		figure.collapse(u)
+		for joint in figure.joints.values():
+			joint.global_position.y += Ground.clearance(joint, root.global_position.y)
 		return
 
 	if f.style == &"beast":
@@ -93,16 +111,25 @@ static func sample(m, f, u):
 		# Mechanical, spectral and floating figures have no boot sockets.
 		var drop = smoothstep(.17, .75, u)
 		var pitch = Basis(Vector3.UP.cross(f.direction), .13 + .96 * drop)
-		var hinge = Vector3.UP * .29 * f.stance.y.length()
+		var center = Vector3.UP * .29 * f.stance.y.length()
 		pivot.basis = pitch * f.stance
-		pivot.position = f.get("kick", Vector3.ZERO) + hinge - pitch * hinge
+		pivot.position = f.get("kick", Vector3.ZERO) + center - pitch * center
 		pivot.position += (.15 * f.direction + Vector3.DOWN * .115) * drop * f.stance.y.length()
 		if figure.race >= 0:
-			figure.defeat_pose(1. - drop, smoothstep(.02, .5, u), drop, f.flank * drop)
+			var buckle = smoothstep(.02, .5, u)
+			figure.defeat_pose(1. - drop, buckle, drop, f.flank * drop)
+			var grip = Ground.brace(figure, figure.joints.grip.transform, "grip", f)
+			var other = figure.joints["palm-1"].transform
+			other.basis.x = -other.basis.x
+			figure.set_hands(grip, other)
 		else:
 			for s in [-1, 1]:
 				figure.turn("piston"+str(s), Vector3.BACK, s * .55 * drop, Vector3.ONE)
-				figure.turn("hand"+str(s), Vector3.BACK, -s * .61 * drop, Vector3.ONE)
+				var hand = figure.joints["hand"+str(s)]
+				var hub = Vector3(-s * 97., 178., 6.)
+				hand.transform = hinge(hub, Basis(Vector3.RIGHT, s * .61 * drop))
+				Ground.fold(hand, hub, root.global_position.y)
+	Ground.settle(f, figure, pivot, u)
 	shadow.position = Vector3(0., .005, -.14) + f.direction * (.17 * smoothstep(.06, .72, u))
 
 
@@ -114,7 +141,7 @@ static func soldier(f, fig, pivot, u):
 	var shock = 1. - smoothstep(.04, .27, u)
 	var bend = smoothstep(.04, .39 if sit else .31, u)
 	var start = .46 if sit else (.10 if dive else .23)
-	var contact = .73 if sit else (.61 if dive else .67)
+	var contact = .68 if sit else (.61 if dive else .645)
 	var fall = clampf((u - start) / (contact - start), 0., 1.)
 	var drop = fall * fall
 	var bounce = sin(PI * smoothstep(contact, contact + .105, u))
@@ -123,11 +150,11 @@ static func soldier(f, fig, pivot, u):
 	var turn = f.front if dive else (-f.front if sit else f.right * f.flank)
 	var yaw = turn.signed_angle_to(f.direction, Vector3.UP)
 	var stance = Basis(Vector3.UP, yaw * .81 * smoothstep(.01, contact, u)) * f.stance
-	var angle = .113 * shock + (.12 if sit else .34) * reach + 1.46 * drop - .083 * bounce
+	var angle = .113 * shock + (.12 if sit else .34) * reach + (1.51 if sit else (1.46 if dive else 1.36)) * drop - .048 * bounce
 	var tilt = Basis(Vector3.UP.cross(f.direction), angle)
 	var hip = 86. + fig.HIP_LIFT[fig.race]
 	var sit_depth = 58. if sit else (16. if dive else 38.)
-	var floor_height = 51. if sit else (72. if dive else 64.) + .56 * (fig.ankle_socket() - 37.)
+	var floor_height = 62. if sit else (72. if dive else 75.) + .56 * (fig.ankle_socket() - 37.)
 	var sink = sit_depth * reach + (hip - floor_height) * drop - 8. * bounce
 	var slide = (42. if sit else 20.) * bend + (17. if sit else 39.) * drop
 	pivot.basis = tilt * stance
@@ -138,8 +165,8 @@ static func soldier(f, fig, pivot, u):
 	var roll = -.28 * f.flank * reach if not sit and not dive else .045 * f.flank * brace
 	fig.emote(bend, 0., 0., shock)
 	fig.Character.torso(fig, Vector3.ZERO, .13 * f.flank * brace, roll, lean)
-	fig.head_pose(.37 * reach - .19 * shock + .13 * bounce, .43 * f.flank * drop, .18 * roll)
-	fig.turn("tail", Vector3.UP, .58 * f.flank * smoothstep(.17, .8, u), Vector3.ONE)
+	fig.head_pose(.37 * reach - .19 * shock + .13 * bounce + (.35 * drop if sit else 0.), .43 * f.flank * drop, .18 * roll)
+	fig.turn("tail", Vector3.UP, (1.56 if sit else .58) * f.flank * smoothstep(.09, .66, u), Vector3.ONE)
 	var body_axes = (stance * pivot.get_child(0).basis * fig.basis).orthonormalized()
 	var undo = body_axes.transposed() * tilt.inverse() * body_axes
 	var pelvis = Vector3.UP * hip
@@ -180,9 +207,16 @@ static func soldier(f, fig, pivot, u):
 			at = Vector3(s * (123. if s == f.flank else 65.), 101., 48.)
 		h.origin = h.origin.lerp(at, bend)
 		h.origin = h.origin.lerp(Vector3(s * 93., 116. + s * 15., 54. if dive else 9.), drop)
-		h.basis = Basis(Vector3.BACK, -s * (1.15 * drop + .36 * brace)) * h.basis
-		hands[i] = h
+		h.basis = Basis(Vector3.BACK, -s * (.36 * drop + .22 * brace)) * h.basis
+		var slot = "grip"
+		if i == 1:
+			slot = "shield" if fig.joints.has("shield") else ("second" if fig.joints.has("second") else "tool")
+		hands[i] = Ground.brace(fig, h, slot, f)
 	fig.set_hands(hands[0], hands[1])
+	if fig.joints.has("carry"):
+		Ground.fold(fig.joints.carry, Vector3(0, 145, -39), f.body.global_position.y)
+	if fig.joints.has("tail"):
+		Ground.fold(fig.joints.tail, Vector3(0, 96, -33), f.body.global_position.y)
 
 
 static func hinge(center, rotation):
@@ -243,6 +277,7 @@ static func beast(f, fig, pivot, u):
 			var rotation = Basis(Vector3.RIGHT, pair * curl * fold)
 			rotation *= Basis(Vector3.BACK, -signf(root.x) * .32 * fold)
 			fig.joints[name].transform = hinge(root, rotation)
+			Ground.fold(fig.joints[name], root, f.body.global_position.y)
 	if dragon:
 		var neck = Vector3(0, fig.dragon_profile()[0], 32)
 		# Shorter necks need less downward pitch for the chin to reach the board.
@@ -267,11 +302,17 @@ static func beast(f, fig, pivot, u):
 			rotation = Basis(Vector3.BACK, side * bank) * Basis(Vector3.UP, side * .17 * sweep)
 			rotation *= Basis(Vector3.RIGHT, -.115 * drop)
 		fig.joints.tail.transform = hinge(joint, rotation)
+		Ground.fold(fig.joints.tail, joint, f.body.global_position.y)
+	if fig.joints.has("loop"):
+		Ground.fold(fig.joints.loop, Vector3(-69, 261, 56), f.body.global_position.y)
 	for s in [-1, 1]:
 		if fig.rig_id == 61:
 			for j in range(1, 4):
 				var fold = smoothstep(.08 * j, .43 + .09 * j, u)
 				fig.turn("wing" + str(j*s), Vector3.RIGHT, s * (1.13 * fold - .48 * recoil), Vector3.ONE)
+				var socket = [Vector3(0, 194, 14), Vector3(-79, 100, 6), Vector3(76, 109, -10)][j - 1]
+				socket.x -= s * 19
+				Ground.fold(fig.joints["wing" + str(j*s)], socket, f.body.global_position.y)
 		elif fig.joints.has("wing" + str(s)):
 			# A last asymmetric wingbeat. The lower wing folds against the
 			# ribs first and the outer wing follows through after landing.
@@ -286,4 +327,6 @@ static func beast(f, fig, pivot, u):
 			if young: sweep += .47
 			wing *= Basis(Vector3.RIGHT, .23 * flap + sweep * fold + .11 * rebound)
 			wing *= Basis(Vector3.BACK, s * (.48 * flap - .21 * fold))
-			fig.joints["wing" + str(s)].transform = hinge(root, wing)
+			var joint = fig.joints["wing" + str(s)]
+			joint.transform = hinge(root, wing)
+			Ground.fold(joint, root, f.body.global_position.y)

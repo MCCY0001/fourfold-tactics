@@ -283,6 +283,38 @@ func facings():
 		left.free()
 
 
+# Independent of the pose solver: project actual vertices, not box corners.
+# The latter can be well below the wing membrane even on a correct landing.
+var floor_points = {}
+
+
+func check_ground(fig, body, tag, landed = false):
+	var lowest = INF
+	var part_name = ""
+	for label in fig.joints:
+		var joint = fig.joints[label]
+		if not joint.visible: continue
+		for part in joint.get_children():
+			if not part.visible or not part is MeshInstance3D: continue
+			var xf: Transform3D = part.global_transform
+			if (xf * part.get_aabb()).position.y > lowest: continue
+			if not floor_points.has(part.mesh):
+				var vertices = PackedVector3Array()
+				for i in part.mesh.get_surface_count():
+					vertices.append_array(part.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX])
+				floor_points[part.mesh] = vertices
+			var points: PackedVector3Array = floor_points[part.mesh]
+			for v: Vector3 in points:
+				var y = (xf * v).y
+				if y < lowest:
+					lowest = y
+					part_name = label
+	var gap = lowest - body.global_position.y
+	check(is_finite(gap) and gap >= -.00001, ["below board", tag, part_name, gap])
+	if landed:
+		check(gap < .015, ["floating after contact", tag, gap])
+
+
 func exits():
 	# Exercise the real public damage path, including every expansion rig,
 	# the catapult's hidden motion channels and the spectral shield bearer.
@@ -313,7 +345,10 @@ func exits():
 						lower += 1
 				check(lower > mm.instance_count * .25, "masonry falls " + str(k))
 		else:
-			check(mesh.get_meta("sculpt").motion_state == &"Death", "death pose " + str(k))
+			var figure = mesh.get_meta("sculpt")
+			check(figure.motion_state == &"Death", "death pose " + str(k))
+			if k != 88:
+				check_ground(figure, root_node, str(k))
 		advance(death.len * .44 + .02)
 		check(root_node.is_queued_for_deletion() and m.retired.is_empty(), "retired actor released " + str(k))
 		advance(1.)
@@ -325,7 +360,7 @@ func fall_directions():
 	# Fire at the same square from three directions, then mirror the armies.
 	for team in 2:
 		for k in [4, 6, 7, 151, 152, 82, 97, 161, 165, 167, 168, 205]:
-			for z in [38, 42, 22]:
+			for z in [38, 42, 22, 58]:
 				fresh()
 				g.side = team
 				g.grass = []
@@ -345,9 +380,11 @@ func fall_directions():
 				var f = hits[0]
 				var direction = m.point(z).direction_to(m.point(40))
 				check(f.direction.is_equal_approx(direction), "shot direction " + tag)
+				advance(f.at + f.len * .32 - m.tick)
+				check_ground(fig, f.body, tag + " folding")
 				if k == 4:
 					var front = z == (38 if team == 0 else 42)
-					var pose = &"side" if z == 22 else (&"sit" if front else &"dive")
+					var pose = &"side" if z in [22, 58] else (&"sit" if front else &"dive")
 					check(f.style == pose, "fall relative to facing " + tag)
 					advance(f.at + f.len * .45 - m.tick)
 					var lean = pivot.basis.y.normalized().dot(direction)
@@ -362,6 +399,9 @@ func fall_directions():
 					check(not fig.joints.hoof1_1.transform.is_equal_approx(Transform3D.IDENTITY), "fold legs " + tag)
 					if fig.joints.has("jaw"):
 						check(fig.joints.jaw.transform.is_finite() and not fig.joints.wing1.transform.is_equal_approx(Transform3D.IDENTITY), "dragon wing and jaw " + tag)
+				check_ground(fig, f.body, tag + " falling")
+				advance(f.at + f.len * .82 - m.tick)
+				check_ground(fig, f.body, tag + " down", true)
 				advance(.6)
 				check(m.retired.is_empty(), "fall cleanup " + tag)
 				await process_frame

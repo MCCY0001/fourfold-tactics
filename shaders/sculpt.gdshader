@@ -15,6 +15,7 @@ uniform vec3 venue_axis = vec3(0.);
 uniform sampler2D venue_depth : filter_nearest, repeat_disable;
 // Set only on the defeated actor's private material instances.
 uniform vec4 farewell = vec4(0.);
+uniform float landing_y = -1000.;
 uniform float crystallize = 0.;
 // Private weapon material copies expose complementary slices of the fitted mesh.
 uniform vec4 fracture = vec4(0.);
@@ -61,6 +62,13 @@ void vertex(){
     local_point = VERTEX;
     material_id = floor(UV2.y * .5);
     surface_point = (MODEL_MATRIX * vec4(VERTEX,1.)).xyz;
+    // The rig already rests on the board. Cloth sway and blend shapes are
+    // evaluated after its contact pass, so guard their final displacement.
+    if (surface_point.y < landing_y) {
+        vec3 up = vec3(MODEL_MATRIX[0].y, MODEL_MATRIX[1].y, MODEL_MATRIX[2].y);
+        VERTEX += up * ((landing_y - surface_point.y) / max(dot(up, up), 1e-12));
+        surface_point = (MODEL_MATRIX * vec4(VERTEX,1.)).xyz;
+    }
 }
 
 void fragment(){
