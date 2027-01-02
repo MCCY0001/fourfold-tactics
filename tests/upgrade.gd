@@ -24,6 +24,34 @@ func verify():
 	var renamed = path + ".new-name"
 	check(Store.CURRENT.ends_with("fourfold-tactics-v4.cfg"), "renamed profile")
 	check(Store.profile_source(renamed,[path]) == renamed, "fresh install")
+	var history=Store.Run.fresh()
+	var road=Store.Path.write(history,0)
+	var sid=Store.Path.create(road,"方阵")
+	var previous=D.DECKS[0].counts.slice(0,169)
+	var style=road.styles[sid]
+	style.modern=false
+	style.last=previous.duplicate()
+	style.versions.append(Store.Path.version("旧牌",previous))
+	road.crowns.append(Store.Path.version("冠军",previous))
+	var config=ConfigFile.new()
+	config.set_value("storage","slots",169)
+	config.set_value("storage","version",4)
+	config.set_value("chronicle","pilgrimage",history)
+	var updated=Store.new()
+	updated.path=path
+	updated.read_chronicle(config)
+	check(not updated.blocked and Store.Path.valid(updated.saga),"collection expanded before validation")
+	check(updated.saga.roads.has(0) and updated.saga.roads[0].styles[sid].last==D.DECKS[0].counts,"retain previous hero deck")
+	check(updated.save(m),"write current collection")
+	var again=Store.new()
+	again.path=path
+	again.read_data(m)
+	check(not again.blocked and again.saga==updated.saga,"reload current collection")
+	var truncated_history=history.duplicate(true)
+	truncated_history.roads[0].styles[sid].last.resize(168)
+	config.set_value("chronicle","pilgrimage",truncated_history)
+	again.read_chronicle(config)
+	check(again.blocked,"invalid history still guarded")
 	for dim in [33, 41]:
 		var old = ConfigFile.new()
 		var saved = []

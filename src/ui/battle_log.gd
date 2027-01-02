@@ -31,7 +31,7 @@ func clear():
 
 func unit_label(u):
 	if u.k == 12:
-		return {"name": H.ALL[u.race].name, "side": u.s, "art": 200 + u.race}
+		return {"name": H.ALL[u.race].name, "side": u.s, "art": H.PORTRAIT_BASE + u.race}
 	return {"name": "幻魂" if u.phantom else D.CARDS[u.k].n, "side": u.s, "art": u.k}
 
 

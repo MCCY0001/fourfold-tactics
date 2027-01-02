@@ -7,8 +7,9 @@ const F = preload("res://data/festival.gd")
 enum { CARDS, TERMS, UNITS, BASICS, WORLD, TREASURES, HOME }
 var reader = preload("res://src/ui/chronicle_reader.gd").new()
 var from_battle = false
-const TABS = ["卡牌图鉴", "关键词词典", "单位类别", "新手入门", "八方盟约", "宝物图鉴"]
+const TABS = ["卡牌图鉴", "关键词词典", "单位类别", "新手入门", "八方盟约", "方境大典图鉴"]
 var atlas = preload("res://src/ui/book_atlas.gd").new()
+var festival=preload("res://src/ui/festival_atlas.gd").new()
 var treasure_groups = []
 var treasure_filter = 0
 var treasure_index = 0
@@ -136,6 +137,7 @@ func setup(h):
 	for race in F.ROSTER:
 		all.append_array(F.EXCLUSIVE[race])
 	treasure_groups = [all, F.UNIVERSAL, F.CONTRACT] + F.EXCLUSIVE
+	festival.setup()
 	h.add_child(search)
 	search.setup(h.bold, true)
 	search.changed.connect(filter_terms)
@@ -219,6 +221,7 @@ func remember():
 
 
 func close():
+	if festival.related:festival.return_to_list(self)
 	page = HOME
 	history.clear()
 	detail = -1
@@ -241,6 +244,8 @@ func back():
 		reader.card = -1
 	elif detail >= 0:
 		detail = -1
+	elif page==TREASURES and festival.related:
+		festival.return_to_list(self)
 	elif not history.is_empty():
 		var state = history.pop_back()
 		search.text = state.query
@@ -277,6 +282,7 @@ func open_volume(index,topic=""):
 
 func select(id):
 	if page == TREASURES:
+		if festival.pick(self,id):return true
 		if id.begins_with("treasure_group_"):
 			treasure_filter = int(id.trim_prefix("treasure_group_"))
 			treasure_index = 0
@@ -364,10 +370,13 @@ func header(h, title):
 	if reader.return_card >= 0: label = "牌中往事"
 	elif reader.card >= 0: label = source if from_battle else "卡牌详情"
 	elif page == HOME or direct_volume: label = source
+	elif page==TREASURES and festival.related:label="适用卡牌" if detail>=0 else "附魔图鉴"
 	elif detail >= 0: label = TABS[page]
 	elif not history.is_empty():
 		var last = history.back()
-		label = "搜索结果" if from_search else ("宝物详情" if last.page==TREASURES else "卡牌详情")
+		label = "搜索结果" if from_search else "卡牌详情"
+		if last.page==TREASURES and not festival.related:
+			label="宝物详情" if last.detail>=0 else TABS[TREASURES]
 	Kit.navigation(h,"back",Rect2(48,30,238,65),label,Kit.Nav.BACK,25)
 	var quick = "暂停" if h.m.battle_options_open else source
 	if label != quick:
@@ -389,14 +398,18 @@ func draw(h):
 	h.draw_rect(Rect2(16,16,1568,868),Color("08172994"))
 	var title = "游戏百科" if page == HOME else TABS[page]
 	if detail >= 0 and reader.return_card<0:
-		if page == TREASURES:
+		if page == TREASURES and not festival.related:
 			title = "宝物详情"
 			atlas.treasure_detail(h,treasure_groups[treasure_filter][detail])
 		else:
 			title = "卡牌详情"
 			card_detail(h)
 	elif grid():
-		atlas.draw(h,self)
+		if page==TREASURES and festival.related:
+			title=festival.rows[festival.selected].name+" · 适用卡牌"
+		if page==TREASURES and festival.chapter!=festival.LOOT and not festival.related:
+			festival.draw(h,self)
+		else:atlas.draw(h,self)
 	elif page == HOME: atlas.home(h,self)
 	elif page == TERMS: dictionary(h)
 	elif page == UNITS: units(h)

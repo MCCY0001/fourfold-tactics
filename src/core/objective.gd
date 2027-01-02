@@ -444,8 +444,27 @@ func expedition_score(g, cmd):
 		var cost = g.H.COST if kind=="skill" else g.C[card].c
 		if energy>=2 and energy-cost<2 and card != g.DB.CRYSTAL:
 			return -260
-	if rule=="muster" and kind=="hit" and z in marks:
-		return 180
+	if rule=="muster":
+		# Use damage boosts before the only available strike on a drum.
+		if kind=="hit" and z in marks:return 180
+		if (kind=="skill" or card==65) and victim and marks.any(func(n):return n in g.strikes(victim)):
+			return 290
+		if mover and mover.k==12 and marks.all(func(n):return g.dist(z,n)>=3):
+			var gain=0
+			for n in marks:
+				if g.dist(mover.z,n)<3:gain+=125
+				elif not runner(g,n):gain+=20*(g.dist(mover.z,n)-g.dist(z,n))
+			return gain
+		if mover and mover.k in g.DB.TRIBES["兽人"] and mover.z not in marks:
+			if z in marks:return 300
+			for n in marks:
+				if n in g.units and g.units[n].s==1 and g.dist(z,n)<=g.weapon(mover).r and g.dist(mover.z,n)>g.weapon(mover).r:
+					return 125 if g.dist(mover.z,z)<mover.ap else 50
+		if card in g.DB.TRIBES["兽人"] and z not in marks:
+			var distance=9
+			for n in marks:
+				if not runner(g,n):distance=mini(distance,g.dist(n,z))
+			return maxi(0,5-distance)*15
 	if rule=="gale" and mover:
 		if mover.k==32 and targets.any(func(id):
 			var tower=present(g,id)

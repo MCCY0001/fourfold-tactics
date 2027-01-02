@@ -32,6 +32,29 @@ static func title(h,race):
 	var rank=honors(h)
 	return "" if rank==0 else ["传奇","宗师","传奇 · 宗师"][rank-1]+"  "+T.TITLES[race][rank-1]
 
+# Expand only stored count vectors. Tournament card instances and the
+# sorted card IDs used by deck_results have different representations.
+static func expand_collections(book, width):
+	if width!=169 or not book is Dictionary or not book.get("roads") is Dictionary:return
+	for road in book.roads.values():
+		if not road is Dictionary:continue
+		if road.get("styles") is Array:
+			for style in road.styles:
+				if not style is Dictionary:continue
+				if style.get("modern")==false:expand_counts(style.get("last"),width)
+				if style.get("versions") is Array:
+					for v in style.versions:
+						if v is Dictionary:expand_counts(v.get("counts"),width)
+		if road.get("crowns") is Array:
+			for v in road.crowns:
+				if v is Dictionary and v.get("cards")==[]:expand_counts(v.get("counts"),width)
+
+
+static func expand_counts(counts,width):
+	if counts is Array and counts.size()==width:
+		while counts.size()<D.CARDS.size():counts.append(0)
+
+
 static func valid(book):
 	if not book.has("roads"): return not book.has("road_version")
 	if book.get("road_version")!=1 or not book.roads is Dictionary: return false

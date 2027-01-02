@@ -1118,7 +1118,7 @@ func activate(id):
 			m.deck = old_deck
 			if section == "setup":
 				sync_setup()
-			tip("更换失败，已保留原英雄和牌组")
+			tip(m.profile.last_issue if m.profile.last_issue else "更换失败，已保留原英雄和牌组")
 		elif section == "decks":
 			go("decks")
 			tip("已选用"+H.ALL[race].name)
@@ -1147,7 +1147,7 @@ func activate(id):
 		m.deck = int(id.substr(4))
 		if not m.save_options():
 			m.deck = previous
-			tip("更换失败，已保留原牌组")
+			tip(m.profile.last_issue if m.profile.last_issue else "更换失败，已保留原牌组")
 	elif id.begins_with("group"):
 		editor_start = 0
 		expiry = 0
@@ -1545,7 +1545,7 @@ func hero_room():
 		var y = 120 + int(j/2)*188
 		var r = Rect2(x,y,168,174)
 		var hot = hall_tile("race"+str(j),r,j == trying)
-		art(200+j,Rect2(x+7,y+7,154,119),1. if hot or j == trying else .82)
+		art(H.PORTRAIT_BASE + j,Rect2(x+7,y+7,154,119),1. if hot or j == trying else .82)
 		road.marks(self,j,Vector2(x+25,y+25),15)
 		mid(H.ALL[j].race,x,y+157,168,21,ThemeKit.TEAL if j==trying else CREAM,j==trying)
 		if j == m.profile.hero:

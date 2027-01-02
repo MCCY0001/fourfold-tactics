@@ -69,6 +69,9 @@ const ARMS = [
 	{"n": "星蚀权杖", "c": 4, "atk": 2, "r": 3, "dur": 4, "desc": "攻击时，目标四邻的敌人各受到 1 点伤害。"}
 ]
 const LOOKS = ["本色", "日耀礼装", "星夜礼装"]
+# HUD art keys share one integer channel with cards, the energy crystal and
+# campaign icons. Keep hero portraits outside the card index range.
+const PORTRAIT_BASE = 1 << 20
 const BASE = 33
 const COST = 2
 const STORIES = [

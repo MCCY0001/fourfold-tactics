@@ -4,6 +4,7 @@ const Kit = preload("res://src/ui/command_theme.gd")
 const C = preload("res://data/campaign.gd")
 const Book = preload("res://data/chronicle.gd")
 const Story = preload("res://src/ui/story_view.gd")
+const Heroes = preload("res://data/heroes.gd")
 const ICONS = [33,45,4,79,38,6]
 const ORDER = [C.TUTORIAL,C.DUEL,C.FLAGS,C.STORY,C.PUZZLE,C.FESTIVAL]
 const MODE_BADGE = Rect2(1245,20,334,50)
@@ -184,7 +185,7 @@ static func chapters(h):
 	for seat in 2:
 		var race = page.cast[seat]
 		var x = 914+290*seat
-		h.art(200+race,Rect2(x,444,58,58))
+		h.art(Heroes.PORTRAIT_BASE + race,Rect2(x,444,58,58))
 		h.draw_rect(Rect2(x,444,58,58),h.BLUE if seat==0 else h.RED,false,2.)
 		Kit.label(h,("我方  " if seat==0 else "对方  ")+h.H.ALL[race].name,x+74,481,202,21,h.BLUE if seat==0 else h.RED)
 	h.paragraph(page.brief,913,546,592,21,h.CREAM,3)
@@ -298,7 +299,7 @@ static func chapter_parts(g):
 			parts.append([SEAL,"消印 %d/2"%o.points[0],o.points[0]>=2])
 		"breach":
 			var paid=g.side==0 and g.paid
-			parts.append([200+g.heroes[0].race,"已付血契" if paid else "先付血契",paid])
+			parts.append([Heroes.PORTRAIT_BASE + g.heroes[0].race,"已付血契" if paid else "先付血契",paid])
 			parts.append([126,"破门 %d/2"%(2-o.targets.size())])
 		"gale":
 			var repeat=o.points[0]==1 and o.wind_row==int(g.heroes[0].z/9)
@@ -312,12 +313,12 @@ static func chapter_parts(g):
 			var text="一人一影占双镜"
 			if o.first_mirror>=0:
 				text="下次行动换镜" if g.turn==o.mirror_turn else ("实身到下镜" if o.first_mirror==0 else "实身到上镜")
-			parts.append([200+g.heroes[0].race,text])
+			parts.append([Heroes.PORTRAIT_BASE + g.heroes[0].race,text])
 		"return":
 			var mark=o.marks[0]
 			var need=1 if mark==41 else 2
 			var n=o.phantoms(g,mark)
-			parts.append([200+g.heroes[0].race,"站麦壳" if mark==41 else "回渡口",g.heroes[0].z==mark])
+			parts.append([Heroes.PORTRAIT_BASE + g.heroes[0].race,"站麦壳" if mark==41 else "回渡口",g.heroes[0].z==mark])
 			parts.append([SOUL,"四邻幻魂 %d/%d"%[n,need],n>=need])
 	return parts
 
@@ -341,7 +342,7 @@ static func lesson_parts(h):
 			if course.step>=3 and course.step<8:return [[5,"击败敌方弓手"]]
 			return [[4,"盾兵反击"]]
 		3:return [[4,"清空中路"]] if course.step<10 else [[6,"冲锋破后排"]]
-	return [[STRIKE,"击败"],[200+g.heroes[1].race,h.H.ALL[g.heroes[1].race].name]]
+	return [[STRIKE,"击败"],[Heroes.PORTRAIT_BASE + g.heroes[1].race,h.H.ALL[g.heroes[1].race].name]]
 
 
 static func riddle_parts(h):
@@ -362,7 +363,7 @@ static func riddle_parts(h):
 	else:
 		if state.seal:parts.append([SEAL,"守住残影",true])
 		var foe=h.g.heroes[1]
-		parts.append([200+foe.race,"击败 "+h.H.ALL[foe.race].name])
+		parts.append([Heroes.PORTRAIT_BASE + foe.race,"击败 "+h.H.ALL[foe.race].name])
 		if not foe.get("unseen",false):h.target_seal(foe.z,Kit.GOLD,.32)
 	return parts
 
@@ -374,7 +375,7 @@ static func goal_parts(h):
 		if g.objective.rule=="riddle":return riddle_parts(h)
 		return chapter_parts(g)
 	var foe=g.heroes[1]
-	var parts=[[STRIKE,"击败"],[200+foe.race,h.H.ALL[foe.race].name]]
+	var parts=[[STRIKE,"击败"],[Heroes.PORTRAIT_BASE + foe.race,h.H.ALL[foe.race].name]]
 	if g.festival.get("limit",0)>0:
 		parts[0]=[TIME,"行动 %d/%d  禁技能"%[g.players[0].round,g.festival.limit]]
 		parts[1][1]="击败 "+parts[1][1]

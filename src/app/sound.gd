@@ -175,7 +175,12 @@ func configure():
 	suspend_if_needed()
 
 
-func suspend_if_needed():
+func resume_ambience():
+	if is_inside_tree() and not muted() and ambience.active and not ambience.air and speech:
+		ambience.start(self)
+
+
+func suspend_if_needed(from_notification=false):
 	if released or not is_inside_tree():
 		return
 	var game = get_parent()
@@ -188,7 +193,10 @@ func suspend_if_needed():
 	if stop and not ambience.active:
 		ambience.clear()
 	elif not stop and ambience.active and not ambience.air and speech:
-		ambience.start(self)
+		# Godot locks child lists while propagating window focus notifications.
+		# Unpause now and create missing players once the tree is unlocked.
+		if from_notification:resume_ambience.call_deferred()
+		else:resume_ambience()
 	if stop:
 		milestone=""
 		stop_voice()
@@ -206,7 +214,7 @@ func _notification(what):
 		focused = true
 	else:
 		return
-	suspend_if_needed()
+	suspend_if_needed(true)
 
 
 func music(key):

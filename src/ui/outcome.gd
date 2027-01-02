@@ -70,7 +70,7 @@ static func result_reason(m):
 	# hit wins a battle. Never consult enemy hands or concealed unit positions.
 	for i in range(m.history.entries.size()-1,-1,-1):
 		var row = m.history.entries[i]
-		if row.verb == "击败" and row.target.get("side",-1)==fallen.s and row.target.get("art",-1)==200+fallen.race:
+		if row.verb == "击败" and row.target.get("side",-1)==fallen.s and row.target.get("art",-1)==g.H.PORTRAIT_BASE + fallen.race:
 			var source = row.actor.name
 			if row.actor.has("skill"):
 				source = g.H.ALL[row.actor.skill].skill

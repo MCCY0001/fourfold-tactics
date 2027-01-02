@@ -57,9 +57,7 @@ static func deal(r,quality,rng,index,exclude):
 		var targets=r.cards.filter(func(a):return a.mod==0 and not a.has("rite"))
 		if targets:
 			var card=pick(rng,targets)
-			var mods=[18,19,20,22]
-			if card.k in D.ARMY:mods.append(21)
-			if card.k in D.SPELLS:mods.append(23)
+			var mods=F.Enchant.forbidden(card.k)
 			arg=[card.id,pick(rng,mods)]
 			id="seal_card"
 			label=D.CARDS[card.k].n+" · "+F.BRANCH[arg[1]]

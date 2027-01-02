@@ -442,9 +442,9 @@ func art(k, r, fade = 1.0):
 		return
 	var sheet = ATLAS
 	var n = 4
-	if k >= 200:
+	if k >= H.PORTRAIT_BASE:
 		sheet = PORTRAITS
-		k -= 200
+		k -= H.PORTRAIT_BASE
 	elif k >= 100:
 		k -= 100
 	elif k >= 33:
@@ -1160,7 +1160,7 @@ func battle_header():
 	var active = BLUE if g.side == 0 else RED
 	Metal.plaque(self,header,false,false,true,false,true)
 	var face = Rect2(588,14,44,44)
-	art(200+a.race,face)
+	art(H.PORTRAIT_BASE + a.race,face)
 	draw_rect(face,EDGE,false,2.)
 	mid(H.ALL[a.race].name,640,44,117,22,RED)
 	var turn = g.action_label()

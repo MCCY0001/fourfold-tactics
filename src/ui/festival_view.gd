@@ -453,7 +453,7 @@ func catalogue(h,b,who):
 		if id not in discovered:items.append(id)
 	offset=clampi(offset,0,(items.size()-1)/12)
 	at=clampi(at,offset*12,mini(items.size()-1,offset*12+11))
-	line(h,"宝物图鉴",462,241,366,27,K.GOLD)
+	line(h,"宝物收藏",462,241,366,27,K.GOLD)
 	line(h,H.ALL[who].name+"   ·   已发现 %d / %d"%[count,items.size()],1090,244,395,22,K.GOLD)
 	for i in range(offset*12,mini(items.size(),offset*12+12)):
 		var id=items[i]

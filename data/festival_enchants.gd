@@ -21,6 +21,12 @@ static func pool(k):
 	if k in DB.WEAPONS:items.append(16)
 	return items
 
+static func forbidden(k):
+	var mods=[18,19,20,22]
+	if k in DB.ARMY:mods.append(21)
+	if k in DB.SPELLS:mods.append(23)
+	return mods
+
 static func offers(r,card,rare=false):
 	if card.mod!=0 or card.has("rite"):return []
 	var rng=RandomNumberGenerator.new()

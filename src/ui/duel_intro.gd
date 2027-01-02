@@ -232,7 +232,7 @@ func draw(h):
 			var opacity = 1. if m.profile.reduced_motion else smoothstep(delay + .35, delay + .61, age)
 			h.mid("「" + LINES[hero.race] + "」", text_x, 78, 510, 26, Color(h.GOLD if side == speaker else Color.WHITE, opacity))
 			h.box(Rect2(-144, -144, 288, 288), h.INK, h.GOLD)
-			h.art(200 + hero.race, Rect2(-133, -133, 266, 266))
+			h.art(h.H.PORTRAIT_BASE + hero.race, Rect2(-133, -133, 266, 266))
 			if not enemy:
 				h.road.marks(h,hero.race,Vector2(-112,111),25)
 				var honor=h.road.Path.title(h.road.Path.read(m.profile.saga,hero.race),hero.race)

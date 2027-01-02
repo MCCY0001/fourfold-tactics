@@ -113,6 +113,18 @@ func _init():
 
 
 func routes():
+	context="shield transfer"
+	reset(0,[186],2)
+	var source=put(4,39)
+	source.shield=true
+	put(4,30)
+	var bearer=put(140,40,1)
+	put(4,41,0,true)
+	check(play()[0]=="card" and bearer.shield and not source.shield,"arm the attacker")
+	context="phantom placement"
+	reset(7,[208],2)
+	relocate(them,39)
+	check(play()[2]==at(37) and g.units[at(37)].phantom,"summon in reach")
 	demon_orc()
 	dwarf_elf()
 	dragon_spirit()
@@ -277,6 +289,15 @@ func dragon_spirit():
 
 
 func dwarf_elf():
+	context="tower coverage"
+	reset(1,[10],4)
+	relocate(them,41)
+	var tower=play()
+	check(tower[0]=="card" and g.dist(tower[2],them.z)<=3,"place tower in firing range")
+	reset(1,[188],2)
+	var gun=put(10,38)
+	gun.hp-=2
+	check(play()[0]=="card" and gun.hp==6,"restore damaged tower")
 	context="DA"
 	reset(1,[105],1)
 	var a=put(106,38)

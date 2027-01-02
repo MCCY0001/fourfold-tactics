@@ -172,8 +172,9 @@ func overlay(h,b):
 
 
 func draw(h,b):
-	var cards = b.page == b.CARDS
-	var items = h.gallery_filter.cards(h.m.group) if cards else b.treasure_groups[b.treasure_filter]
+	var related=b.page==b.TREASURES and b.festival.related
+	var cards = b.page == b.CARDS or related
+	var items = b.festival.rows[b.festival.selected].cards if related else h.gallery_filter.cards(h.m.group) if cards else b.treasure_groups[b.treasure_filter]
 	var stage = h.festival_view.stage
 	var cols = 6 if cards else 7
 	var pitch = Vector2(251,311) if cards else Vector2(215,210)
@@ -181,9 +182,10 @@ func draw(h,b):
 	var y = clampf(scrolls.get(b.page,0.),0.,limit)
 	var over = null
 	var anchor = Rect2()
+	var inset=(cols-items.size())*pitch.x*.5 if related and items.size()<cols else 0.
 	var start = floori(y/pitch.y)*cols
 	for i in range(start,mini(items.size(),start+cols*4)):
-		var r = Rect2(Vector2(61,251-y)+Vector2(i%cols,i/cols)*pitch,pitch-Vector2(26,24))
+		var r = Rect2(Vector2(61+inset,251-y)+Vector2(i%cols,i/cols)*pitch,pitch-Vector2(26,24))
 		if r.position.y>=VIEW.end.y: break
 		var k = items[i]
 		var id = "item"+str(k) if cards else "treasure_pick_"+str(i)
@@ -213,16 +215,21 @@ func draw(h,b):
 		var thumb = maxf(48.,VIEW.size.y*VIEW.size.y/(limit+VIEW.size.y))
 		h.draw_rect(Rect2(1552,VIEW.position.y,4,VIEW.size.y),Kit.LINE)
 		h.draw_rect(Rect2(1550,VIEW.position.y+(VIEW.size.y-thumb)*y/limit,8,thumb),Kit.BRASS)
-	if cards:
+	if related:
+		Kit.label(h,b.festival.rows[b.festival.selected].text,80,148,1440,26,h.GOLD,true)
+		Kit.label(h,"共 %d 张   ·   选择卡牌查看详情"%items.size(),80,197,1440,21,Kit.SUB,true)
+		Metal.trim_line(h,221,60,1480,Kit.LINE)
+	elif cards:
 		filters(h,items.size())
 		if items.is_empty(): h.gallery_filter.empty_state(h,VIEW)
 	else:
+		b.festival.tabs(h,b)
 		for i in b.treasure_groups.size():
 			var name = ["全部","通用","契约"][i] if i<3 else h.H.ALL[i-3].race
-			var r = Rect2(54+i*136,120,130,79)
+			var r = Rect2(54+i*136,176,130,52)
 			b.index_button(h,"treasure_group_"+str(i),r,name,i==b.treasure_filter,45 if i>=3 else 0)
-			if i>=3: h.profession_crest(i-3,r.position+Vector2(10,16),43)
-		Metal.trim_line(h,221,60,1480,Kit.LINE)
+			if i>=3: h.profession_crest(i-3,r.position+Vector2(10,5),41)
+		Metal.trim_line(h,237,60,1480,Kit.LINE)
 	var target = str(over)
 	if target!=hovering:
 		hovering=target
@@ -252,4 +259,15 @@ func treasure_detail(h,k):
 	var kind = "契约" if k in F.CONTRACT else stage.category(k)
 	Kit.label(h,stage.RARITY[grade]+"    ·    "+kind,766,399,667,26,Color(D.TINT[grade]))
 	Metal.trim_line(h,440,766,657,h.EDGE)
-	h.rules.draw(h,h.rules.effect_text(stage.description(k)),Rect2(766,490,657,270),29,true)
+	# The animated treasure is a child sprite drawn above the HUD. Keep
+	# definitions in the text column, off both the sprite and the rule.
+	var tip={}
+	var body=Rect2(766,490,657,270)
+	var bottom=h.rules.draw(h,h.rules.effect_text(stage.description(k)),body,29,true,false,null,tip)
+	if tip:
+		var label=tip.label
+		var term=h.rules.glossary_term(label)
+		var height=h.rules.note_height(label,420,18)
+		var x=clampf(tip.hit.get_center().x-210,body.position.x,body.end.x-420)
+		var y=bottom+24 if bottom+24+height<=874 else body.position.y-24-height
+		h.rules.draw_note(h,label,term,Rect2(x,y,420,height),18)
