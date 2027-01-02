@@ -147,6 +147,26 @@ vec3 ground_symbol(vec3 base, vec2 p, vec3 ink, int symbol, float aa, float t){
  return mix(col,mix(ink,vec3(1.,.995,.83),.18*pulse),1.-smoothstep(-aa*.45,aa*.62,dist));
 }
 
+// Continuous perimeter coordinate, including each turn around a square corner.
+vec3 ready_frame(vec3 col,vec2 local,vec2 tile,float inset,float aa,float t){
+ vec2 p=local-.5;
+ p/=max(.001,max(abs(p.x),abs(p.y)));
+ float edge=abs(p.x)>abs(p.y) ? (p.x>0. ? 3.+p.y : 7.-p.y) : (p.y>0. ? 5.-p.x : 1.+p.x);
+ float phase=6.2831853*(edge*.125+dot(tile,vec2(.17,.31)))-2.16*t;
+ float flow=seal_glint ? .5+.5*cos(phase) : .48;
+ float crest=seal_glint ? smoothstep(.72,1.,cos(phase*2.+.42*sin(phase))) : .0;
+ float ripple=seal_glint ? .004*sin(phase*3.+t*1.2) : .0;
+ float band=abs(inset-.054-ripple);
+ float core=1.-smoothstep(.009,.016+aa,band);
+ float halo=1.-smoothstep(.01,.127,band);
+ vec3 mint=mix(vec3(.08,.85,.45),vec3(.42,1.,.59),flow);
+ col=mix(col,vec3(.018,.22,.14),.66*(1.-smoothstep(.022,.052,band)));
+ col=mix(col,mint,halo*(.30+.18*flow+.14*crest));
+ col=mix(col,mix(mint,vec3(.91,1.,.81),crest*.92),core);
+ float seam=abs(inset-.068-ripple);
+ return mix(col,vec3(.87,1.,.81),(.21+.64*crest)*(1.-smoothstep(.002,.006+aa,seam)));
+}
+
 void fragment(){
  float t=wind;
  vec2 edges=abs(coords)-bounds;
@@ -348,11 +368,7 @@ void fragment(){
   }
   vec4 flags=texture(mask,(tile+.5)/9.);
   if(flags.a>.99) {
-   float inset=abs(bar-.051);
-   float edge0=1.-smoothstep(.018,.031+edge_width*.43,inset);
-   float glow=1.-smoothstep(.010,.023+edge_width*.20,inset);
-   col=mix(col,vec3(.025,.21,.11),edge0*.89);
-   col=mix(col,vec3(.26,1.,.52),glow*(.86+.14*pulse));
+   if(bar<.19) col=ready_frame(col,local,tile,bar,clamp(edge_width,.006,.025),t);
    if(flags.r>.95) col=mix(col,flags.rgb,1.-smoothstep(.007,.023,bar));
   } else if(show_walk && flags.a>.005 && flags.b>.95 && flags.r<.15) {
    // Only legal movement destinations get the blue fill.

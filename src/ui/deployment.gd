@@ -8,6 +8,7 @@ var ghost: Node3D
 var cell = -1
 var pulses = []
 var arrival = 0.
+var dust_quad: QuadMesh
 
 
 func clear():
@@ -110,6 +111,78 @@ func update(m, pos, dt = 1.):
 	ghost.scale *= maxf(.001, rise)
 
 
+# One depth-tested particle batch per impact, sampled on the deployment clock.
+func raise_dust(m,z,rate,building):
+	if not dust_quad:
+		var soft = GradientTexture2D.new()
+		soft.gradient = Gradient.new()
+		soft.gradient.offsets = PackedFloat32Array([0.,.5,.82,1.])
+		soft.gradient.colors = PackedColorArray([Color.WHITE,Color("ffffffdf"),Color("ffffff57"),Color("ffffff00")])
+		soft.fill = GradientTexture2D.FILL_RADIAL
+		soft.fill_from = Vector2(.5,.5)
+		soft.fill_to = Vector2(1.,.5)
+		soft.width = 32
+		soft.height = 32
+		var mat = StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.vertex_color_use_as_albedo = true
+		mat.albedo_texture = soft
+		dust_quad = QuadMesh.new()
+		dust_quad.material = mat
+	var cloud = MultiMeshInstance3D.new()
+	cloud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mm = MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = dust_quad
+	mm.instance_count = 42 if building else 34
+	cloud.multimesh = mm
+	m.world.add_child(cloud)
+	cloud.position = m.point(z)
+	var film = m.enqueue("dust",cloud,0.,(.62 if building else .84)*rate,{"cell":z,"building":building})
+	dust_frame(m,film,0.)
+
+
+func dust_frame(m,f,u):
+	if u>=1. or not m.animals:
+		f.body.queue_free()
+		return
+	var mm=f.body.multimesh
+	var camera=m.cam.global_basis.orthonormalized()
+	var scale_factor=m.board_scale()
+	for i in mm.instance_count:
+		var angle=2.39996*i+f.cell*.73
+		var seed=fposmod(i*.38197+f.cell*.17,1.)
+		var offset=Vector3(cos(angle),0.,sin(angle))
+		var size:float
+		var aspect:float
+		var color:Color
+		if f.building:
+			# Thick tufts under a shorter ballistic spray of grit.
+			var grit=i>=26
+			var t=clampf((u-.08*seed)*(1.55 if grit else 1.1),0.,1.)
+			var spread=1.-pow(1.-t,3.)
+			offset*=.25+(.32+.30*seed)*spread
+			offset.y=.035+((.6+1.26*seed)*t*(1.-t) if grit else (.12+.33*seed)*t)
+			size=.044+.051*seed if grit else (.18+.39*spread)*(.68+.54*seed)
+			aspect=1. if grit else .72
+			color=Color("88542d").lerp(Color("fff1c9"),seed)
+			color.a=(1. if grit else .82)*smoothstep(0.,.075,t)*(1.-smoothstep(.12,1.,t))
+		else:
+			# A low, almost continuous dust ring slows and thins out at the edge.
+			var spread=1.-pow(1.-u,2.)
+			offset*=.16+(.48+.055*sin(angle*5.)+.035*seed)*spread
+			offset.y=.026+.058*seed*sin(u*PI)
+			size=(.11+.18*spread)*(.8+.38*seed)
+			aspect=.52
+			color=Color("c9a57b").lerp(Color("fff0d3"),seed)
+			color.a=(.44+.28*seed)*smoothstep(0.,.09,u)*(1.-smoothstep(.21,1.,u))
+		var scale0=Vector3(size,size*aspect,size)*scale_factor
+		mm.set_instance_transform(i,Transform3D(camera.scaled_local(scale0),offset*scale_factor))
+		mm.set_instance_color(i,color)
+
+
 func land(m, z, k, rate, play_cast=true):
 	if k in D.SPELLS:
 		# A mirror gate borrows the transit pulse but has its own arrival sound.
@@ -141,7 +214,7 @@ func draw(h):
 		return
 	for i in range(pulses.size() - 1, -1, -1):
 		var fx = pulses[i]
-		var length = .68 if fx.k in D.SPELLS else .42
+		var length = .68 if fx.k in D.SPELLS else (.54 if fx.k in D.ARMY else .42)
 		var t = (m.tick - fx.time) / (length * fx.speed)
 		if t >= 1.:
 			pulses.remove_at(i)
@@ -155,6 +228,7 @@ func draw(h):
 		if fx.z not in h.ground_targets:
 			# The second half of the radius channel encodes a fading impact.
 			h.ground_targets[fx.z]=Color(fx.color,.5+.5*t)
+		if fx.k in D.ARMY or fx.k in D.BUILDINGS:continue
 		for j in 12:
 			var a = j * TAU / 12.
 			var q = p + Vector2(cos(a), sin(a) * .6) * r * .87

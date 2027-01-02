@@ -208,6 +208,48 @@ func check_player():
 	check(guide.released.is_empty(), "no arrows in lobby")
 
 
+func check_forecasts():
+	m.profile.hero=2
+	m.deck=m.DB.ROUTES[2][0]
+	m.start(67,0)
+	m._process(2.)
+	g.obstacles=[]
+	g.grass=[]
+	var player=g.players[0]
+	player.hand=[57]
+	player.energy=4
+	var target=g.spawn(4,1,40)
+	target.hp=2
+	var row=m.feedback.forecasts(g.simulate("card",0,40))[target.id]
+	check(row.lethal and row.delta==-2,"exact lethal spell")
+	target.armor=1
+	row=m.feedback.forecasts(g.simulate("card",0,40))[target.id]
+	check(not row.lethal and row.delta==-1,"armor prevents lethal")
+	g.give_mark(target,2)
+	row=m.feedback.forecasts(g.simulate("card",0,40))[target.id]
+	check(row.lethal and row.delta==-3,"mark enables lethal")
+	target.shield=true
+	check(not m.feedback.forecasts(g.simulate("card",0,40)).has(target.id),"ward prevents lethal")
+	check(target.hp==2 and target.armor==1 and target.shield and g.mark_bonus(target)==2,"no live status consumed")
+	var guard=g.spawn(169,1,39)
+	guard.hp=2
+	g.units.erase(40)
+	row=m.feedback.forecasts(g.simulate("card",0,39))[guard.id]
+	check(not row.lethal and row.delta==-1,"lone guard reduction")
+	var blade=g.spawn(4,0,38)
+	blade.ap=1
+	guard.hp=1
+	guard.guard=true
+	row=m.feedback.forecasts(g.simulate("hit",38,39))[guard.id]
+	check(row.lethal,"direct attack")
+	var probe=g.preview_copy()
+	probe.hit(38,1)
+	probe.hit(39,1)
+	probe.hit(38,1)
+	var rows=m.feedback.forecasts(probe.events)
+	check(rows[guard.id].lethal and not rows[blade.id].lethal and rows[blade.id].delta==-2,"separate targets and multiple hits")
+
+
 func check_aim():
 	m.profile.hero = 5
 	m.deck = 14
@@ -331,6 +373,7 @@ func run():
 		await check_cards(fast)
 		check_units(fast)
 	check_player()
+	check_forecasts()
 	check_aim()
 	check_shift()
 	check_stages()

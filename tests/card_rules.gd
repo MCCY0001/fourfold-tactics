@@ -303,7 +303,17 @@ func _init():
 	for k in D.LIST:
 		var d=D.CARDS[k]
 		check(rules.lines(d.story+"\n"+d.lore.text,655,24).size()*29<=230,["inline story fits",k])
-	check("下次行动不能攻击" in D.meaning("超载"), "overload cost stays visible")
+	var short_terms={
+		"永久":"攻击不消耗耐久。",
+		"击退":"沿行或列将目标推后 1 格。",
+		"余能":"己方行动结束时至少剩 X 点能量。",
+		"超载":"攻击时可发动额外效果，下次行动不能攻击。",
+		"游射":"攻击后可免费移动 1 格。"
+	}
+	for word in short_terms:
+		check(D.meaning(word)==short_terms[word],"short definition "+word)
+	for n in [2,3]:
+		check(D.meaning("余能","余能 "+str(n))=="己方行动结束时至少剩 %d 点能量。"%n,"numeric reserve")
 	for word in ["结阵", "夹击", "汲取"]:
 		check(word in D.TERM_GROUPS["基础能力"], word)
 	for k in [85, 86, 87, 88]:

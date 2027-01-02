@@ -257,6 +257,66 @@ func command_ranges():
 	m.clear_focus()
 
 
+func end_choices():
+	m.profile.hero=6
+	m.deck=m.DB.ROUTES[6][0]
+	reset(1)
+	g.obstacles=[]
+	g.players[0].energy=3
+	g.spawn(205,0,38)
+	g.spawn(205,0,40)
+	g.spawn(165,0,39)
+	m.sync()
+	m.select_unit(g.heroes[0].z)
+	m.request_end()
+	check(m.focused==-1 and not m.focus_path,"end choices replace prior selection")
+	var answers=m.hud.belt.answers
+	await frame(.18,"guard-first")
+	check(answers.queue.size()==2 and answers.end_source()==38 and outline_is(38,2),"first guardian has own range")
+	check(m.hud.ground_targets.has(38) and m.hud.ground_targets.has(39),"source and recipients on the ground")
+	answers.commit(m,answers.active(m),false)
+	await frame(.18,"guard-second")
+	check(answers.end_source()==40 and outline_is(40,2),"skip leaves next guardian available")
+	answers.reset()
+	await frame(.18,"guard-cancel")
+	check(not m.ground_fx.get_shader_parameter("show_walk"),"cancel clears guardian outline")
+
+
+func landings():
+	m.profile.hero=2
+	m.deck=m.DB.ROUTES[2][0]
+	for k in [5,54]:
+		reset(1)
+		var p=g.players[0]
+		p.hand=[k]
+		p.cap=5
+		p.energy=5
+		m.sync()
+		check(m.pick_card(0) and 39 in m.aim,"legal placement")
+		await frame(.15,"before-"+str(k))
+		check(not m.films.any(func(f):return f.kind=="dust"),"no dust while previewing")
+		m.play_card(39)
+		await frame(.1,"drop-"+str(k))
+		check(not m.films.any(func(f):return f.kind=="dust"),"no dust before contact")
+		await frame(.13,"contact-"+str(k))
+		var effects=m.films.filter(func(f):return f.kind=="dust")
+		check(effects.size()==1 and effects[0].building==(k==54) and effects[0].body.position==m.point(39),"one grounded plume")
+		check(m.deployment.pulses.any(func(f):return f.z==39 and f.k==k),"keep landing ripple")
+		await frame(.21,"dust-"+str(k))
+		await frame(1.,"settled-"+str(k))
+		check(not m.films.any(func(f):return f.kind=="dust"),"finished batch retires")
+	reset(1)
+	m.profile.reduced_motion=true
+	await frame(.15,"reduced")
+	check(not m.ground_fx.get_shader_parameter("seal_glint"),"static action frames")
+	g.players[0].hand=[5]
+	g.players[0].energy=5
+	m.command("card",0,39)
+	await frame(.25,"quiet-drop")
+	check(39 in g.units and not m.films.any(func(f):return f.kind=="dust"),"quiet landing still deploys")
+	m.profile.reduced_motion=false
+
+
 func mobile_bars():
 	var h=m.hud
 	m.handheld=true
@@ -508,6 +568,8 @@ func run():
 	await depth_and_banner()
 	await board_paths()
 	await command_ranges()
+	await end_choices()
+	await landings()
 	await riddle_bars()
 	await mobile_bars()
 	print("STANDARD_VIEW_OK ",checks," ERRORS ",failures)

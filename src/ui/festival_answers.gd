@@ -21,15 +21,19 @@ func reset():
 	choices=[]
 	finishing=false
 
+func end_source():
+	return queue.front().get("source",-1) if finishing and queue else -1
+
 func ask_end(m):
 	var g=m.g
 	if g.festival.has("v") and g.festival.v.has("drawing"):return false
 	reset()
 	var extra=g.Frontier.end_options(g)
 	for id in extra:
-		var k=205 if id=="nest" else 179
+		var k=205 if id.begins_with("nest") else 179
+		var source=int(id.trim_prefix("nest" if k==205 else "repair"))
 		var desc="选择获得护甲的龙裔" if k==205 else "选择要恢复生命值的建筑"
-		queue.append({"id":id,"kind":"end","title":g.C[k].n,"text":desc,"targets":extra[id]})
+		queue.append({"id":id,"kind":"end","source":source,"title":g.C[k].n,"text":desc,"targets":extra[id]})
 	var options=g.V.Answers.end_options(g) if g.festival.has("v") else {}
 	for id in options:
 		queue.append({"id":id,"text":{"watch":"选择警戒者","truce":"选择受护士兵","reserve":"预付 3 能量冬藏","sundown":"沉入牌底"}[id],"kind":"end","targets":options[id]})
@@ -139,8 +143,6 @@ func draw(h):
 	K.label(h,"跳过" if finishing or current.size()==1 else "全部跳过",1250,391,149,20,K.SUB,true)
 	K.primary(h,choose,"确认",false,false,23)
 	if not card(q):
+		if q.has("source"):h.target_seal(q.source,K.CREAM,.42)
 		for z in q.targets:
-			var p=m.cam.unproject_position(m.point(z))
-			var tint=K.GOLD if selected==z else K.TEAL
-			h.draw_circle(p,29,Color(tint,.22))
-			h.draw_arc(p,29,0,TAU,40,tint,3.,true)
+			h.target_seal(z,K.GOLD if selected==z else K.TEAL,.39 if selected==z else .31)

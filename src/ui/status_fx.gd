@@ -350,7 +350,29 @@ static func curse(h, center, r, t):
 		h.draw_circle(p, r * .044, Color("271132"), true, -1., true)
 
 
-static func draw(h):
+# Four inward arrowheads frame a clear sight. Keep the centre open over the model.
+static func hunters_mark(h,p,r,t):
+	var pulse=.5+.5*sin(t*3.4)
+	var leaf=Color("beff52")
+	var dark=Color("143428")
+	Magic.halo(h,p,r*1.85,Color("68ff78"),.31+.1*pulse)
+	h.draw_circle(p,r*.91,Color("0b321c99"),true,-1.,true)
+	for j in 4:
+		var a=PI*.5*j
+		var axis=Vector2.from_angle(a)
+		var start=a+.20
+		var end=a+PI*.5-.20
+		h.draw_arc(p,r,start,end,14,dark,r*.28,true)
+		h.draw_arc(p,r,start,end,14,leaf,r*.145,true)
+		h.draw_arc(p,r*.80,start+.14,end-.14,10,Color("fff4a8"),1.,true)
+		var tip=p+axis*r*(1.+.08*pulse)
+		crystal(h,tip,-axis,r*.57,GOLD,1.)
+		var angle=a+PI*.25
+		Spark.mote(h,p+Vector2.from_angle(angle)*r*1.19,leaf,r*.074,.88)
+	preload("res://src/ui/wordmark.gd").star(h,p,r*.31,Color("fcffca"))
+
+
+static func draw(h,forecasts):
 	var m = h.m
 	var g = h.g
 	var now = m.tick if m.animals else .46
@@ -375,14 +397,9 @@ static func draw(h):
 				var p = foot + Vector2((j - 3) * .103, -.046 * abs(j - 3)) * r
 				crystal(h, p, Vector2.UP.rotated((j - 3) * .21), r * (.142 + .034 * sin(t * 3. + j)), BLUE, .91)
 			flake(h, center + Vector2(.36, .07) * r, .103 * r, ICE)
-		if u.mark >= g.turn:
-			var p = center + Vector2.UP * r * .327
-			for j in 4:
-				var a = PI * j * .5
-				var v = Vector2.from_angle(a)
-				var w = r * (.156 + .012 * sin(t * 4.))
-				h.draw_arc(p, w, a + .21, a + 1.36, 12, Color("caff42"), 2.6, true)
-				h.draw_line(p + v * w * .7, p + v * w * 1.33, Color("f1ffa5"), 2., true)
+		if u.mark >= g.turn and not forecasts.has(u.id):
+			var phase=t if m.profile.flash>0 and m.animals else 0.
+			hunters_mark(h,foot+Vector2.UP*r*.95,clampf(r*.155,10.,19.),phase)
 		if u.curse >= g.turn:
 			curse(h, center, r, t)
 		if m.enhanced and m.chosen >= 0 and u.id == g.heroes[0].id:

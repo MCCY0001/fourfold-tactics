@@ -136,16 +136,25 @@ static func glint(tick,id,i):
 
 
 # Draw above the cached meter so only the small glints animate.
-static func action_glints(h,actor):
+static func meter_glints(h,actor):
 	var m=h.m
 	if m.profile.reduced_motion or m.profile.flash<=0:return
 	var cap=m.g.action_cap(actor)
-	var radius=meter_radius(m.g.players[0].cap,cap)*SCALE
-	for i in mini(cap,actor.ap):
-		var shine=glint(m.tick,actor.id,i)*m.feedback.brightness(actor.id,i,actor.ap,m.tick)
+	var player=m.g.players[0]
+	var radius=meter_radius(player.cap,cap)*SCALE
+	row_glints(h,0,player.energy,player.cap,radius)
+	row_glints(h,actor.id,actor.ap,cap,radius)
+
+
+static func row_glints(h,id,value,capacity,radius):
+	var m=h.m
+	var energy=id==0
+	var tint=Color("e5ffff") if energy else Color("fffde5")
+	for i in mini(capacity,value):
+		var shine=glint(m.tick,id,i)*m.feedback.brightness(id,i,value,m.tick)
 		if shine<=0.:continue
-		var p=METER.lerp(meter_point(false,i,cap),SCALE)
-		preload("res://src/ui/wordmark.gd").star(h,p+Vector2(-.38,-.52)*radius,radius*.88*shine,Color("fffde5",shine))
+		var p=METER.lerp(meter_point(energy,i,capacity),SCALE)
+		preload("res://src/ui/wordmark.gd").star(h,p+Vector2(-.38,-.52)*radius,radius*.88*shine,Color(tint,shine))
 
 
 static func meter(h, id, value, capacity, radius, forecast = 0):

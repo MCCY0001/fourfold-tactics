@@ -1450,7 +1450,9 @@ func nearest(z, s, r, kind, exclude = -1):
 			continue
 		if kind == "lamp" and (v.k != 83 or not v.soul):
 			continue
-		if kind in ["mark", "curse"] and concealed(v):
+		if kind == "lightning" and v.k not in DB.ARMY:
+			continue
+		if kind in ["mark", "curse", "lightning"] and concealed(v):
 			continue
 		if kind == "mark" and v.mark >= turn:
 			continue
@@ -1883,11 +1885,10 @@ func offer_walk(u, why = "移动", dest = -1):
 
 
 func offer_skate(u, exclude = -1):
-	if not u.skate:
-		offer_walk(u, "游射")
-		for n in steps:
-			if steps[n][0] == u.z:
-				steps[n].append(exclude)
+	offer_walk(u, "游射")
+	for n in steps:
+		if steps[n][0] == u.z:
+			steps[n].append(exclude)
 
 
 func bonus_step(a, z):
@@ -1940,7 +1941,7 @@ func bonus_step(a, z):
 		if report and info[1]=="游射": report.award(self,7,u.s,u.id)
 		if report and info[1]=="移动" and [u.id,report.command] in report.advance_ids: report.award(self,12,u.s,u.id)
 		if info[1] == "游射":
-			u.skate = 1
+			u.skate += 1
 			if u.k==192 and u.hp>0 and not u.proc:
 				u.proc=true
 				for n in Frontier.allies(self,side,a,true):
@@ -3216,34 +3217,31 @@ func hunt_damage(z):
 	return 3
 
 
-# Gather all eligible targets before applying the once-per-name bonuses.
+# Each copy resolves in board order. Re-evaluate targets after each strike.
 func dragon_effects():
+	var sources = units.values().filter(func(u):return u.s==side and u.hp>0 and u.k in [165,166,167])
+	sources.sort_custom(func(a,b):return [a.k,a.z]<[b.k,b.z])
 	var baby = null
-	var ward = null
-	var nest = null
-	var target = null
-	var nearest_range = 3
-	for u in units.values():
-		if u.s!=side: continue
-		if u.k==165 and (not baby or [u.hp,u.z]<[baby.hp,baby.z]):
-			baby = u
-		if u.k==166:
-			for n in adj(u.z):
-				var ally = units.get(n)
-				if not ally or ally.s!=side or DB.unit_type(ally.k)!="龙裔": continue
-				if not ward or [-C[ally.k].c,ally.hp,n]<[-C[ward.k].c,ward.hp,ward.z]:
-					ward = ally
-					nest = u
-		if u.k==167:
-			for v in units.values():
-				var d = dist(u.z,v.z)
-				if v.s==side or v.k not in DB.ARMY or d>2 or concealed(v): continue
-				if d<nearest_range or (d==nearest_range and [v.hp,v.z]<[target.hp,target.z]):
-					target = v
-					nearest_range = d
-	if baby: baby.armor += 1
-	if ward:
-		if report and baby and not ward.shield: report.award(self,20,side,baby.id,ward.id)
-		ward.shield = true
-		active_structures[nest.id] = true
-	if target: hit(target.z,2,false,"鸣雷翼龙",167)
+	for u in sources:
+		if u.k!=165:break
+		if not baby or [u.hp,u.z]<[baby.hp,baby.z]:baby = u
+	for u in sources:
+		if winner>=0:return
+		if u.hp<=0:continue
+		match u.k:
+			165:
+				baby.armor += 1
+			166:
+				var ward = null
+				for n in adj(u.z):
+					var ally = units.get(n)
+					if not ally or ally.s!=side or DB.unit_type(ally.k)!="龙裔":continue
+					if not ward or [-C[ally.k].c,ally.hp,n]<[-C[ward.k].c,ward.hp,ward.z]:
+						ward = ally
+				if ward:
+					if report and baby and not ward.shield: report.award(self,20,side,baby.id,ward.id)
+					ward.shield = true
+					active_structures[u.id] = true
+			167:
+				var target = nearest(u.z,1-side,2,"lightning")
+				if target:hit(target.z,2,false,"鸣雷翼龙",167)

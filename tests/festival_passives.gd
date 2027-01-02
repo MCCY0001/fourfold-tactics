@@ -190,13 +190,12 @@ func shared_keywords():
 	var a=g.units[31]
 	g.units[32].mark=g.turn
 	check(g.act("hit",31,32) and g.steps[30][1]=="游射","hunt grants card movement")
-	check(g.act("step",31,30) and a.skate and a.ap==1,"free skirmish spends the unit's use")
-	g.offer_skate(a)
-	check(g.steps.is_empty(),"cannot skirmish twice")
+	check(g.act("step",31,30) and a.skate and a.ap==1,"free skirmish preserves action points")
+	check(g.steps.is_empty(),"a step does not chain itself")
 	g=keyword_battle(2,["hunt"])
 	g.units[31].skate=1
 	g.units[32].mark=g.turn
-	check(g.act("hit",31,32) and g.steps.is_empty(),"hunt respects prior skirmish")
+	check(g.act("hit",31,32) and g.steps.has(30),"prior movement does not block hunt")
 	for prior in [0,1,2,3]:
 		g=keyword_battle(0,["redsong","transfer"])
 		g.festival.curses=["abyss"]

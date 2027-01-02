@@ -410,16 +410,17 @@ func update_ground(delta):
 	var hints = hud.turn_hints
 	if available:
 		hints.update(g)
-	var borders = hints.actors if available and chosen<0 and casting.is_empty() and g.steps.is_empty() else []
+	var end_source = hud.belt.answers.end_source()
+	var borders = hints.actors if available and end_source<0 and chosen<0 and casting.is_empty() and g.steps.is_empty() else []
 	if guide.course != null:
 		borders = borders.filter(func(z): return z == guide.course.actor())
-	var state = [active,available,focused,chosen,casting,anchor,hash(card_picks),bonus_actor,
+	var state = [active,available,end_source,focused,chosen,casting,anchor,hash(card_picks),bonus_actor,
 		hash(aim),g.serial,g.side,g.players[0].round,hash(borders),hash(g.steps)]
 	if state != mark_key:
 		mark_key = state
 		update_walk_mask(available)
 		mark_pixels.fill(Color.TRANSPARENT)
-		if active:
+		if active and end_source<0:
 			for z in focus_path:
 				mark_pixels.set_pixel(z % 9, int(z / 9), Color("16baf966"))
 			for z in aim:
@@ -1094,7 +1095,9 @@ func request_end():
 		hud.buttons.clear()
 		touch.reset()
 		return
-	if hud.belt.answers.ask_end(self):return
+	if hud.belt.answers.ask_end(self):
+		clear_focus()
+		return
 	command("end")
 
 
@@ -2589,7 +2592,7 @@ var shot_speed = 1.
 func clock_reset():
 	impact.reset()
 	for f in films:
-		if f.kind in ["shot", "blessing", "spell", "fragments"] and is_instance_valid(f.body):
+		if f.kind in ["shot", "blessing", "spell", "fragments", "dust"] and is_instance_valid(f.body):
 			f.body.queue_free()
 	films.clear()
 	cues.clear()
@@ -2876,6 +2879,9 @@ func cue(task):
 				sound.unit(11,"deploy",-4.,z)
 			elif e.landing in DB.WEAPONS:
 				sound.weapon(e.landing, "equip", shot_speed,z)
+			var building=e.landing in DB.BUILDINGS or e.get("wall",false)
+			if animals and (building or e.landing in DB.ARMY):
+				deployment.raise_dust(self,z,shot_speed,building)
 			deployment.land(self, z, e.landing, shot_speed,not e.get("realm_travel",false))
 		impact_time = tick
 		ground_fx.set_shader_parameter("element", e.get("landing", -1))
@@ -3281,6 +3287,8 @@ func advance_visuals():
 				Devices.flow(o, tick * 3. if animals else 0., wave)
 				if u >= 1.:
 					o.remove_meta("pouring")
+			"dust":
+				deployment.dust_frame(self,f,u)
 			"fragments":
 				SpellFX.shatter(f, u)
 			"spell":

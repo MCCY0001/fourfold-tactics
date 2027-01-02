@@ -272,10 +272,11 @@ static func end_options(g):
 			var targets=g.repairs(u.z)
 			if targets:options["repair"+str(u.z)]=targets
 		if u.k==205 and not u.used and g.players[g.side].energy>=3:
+			var targets=[]
 			for a in g.units.values():
 				if a.s==u.s and a.id!=u.id and D.unit_type(a.k)=="龙裔" and g.dist(a.z,u.z)<=2:
-					if not options.has("nest"):options.nest=[]
-					if a.z not in options.nest:options.nest.append(a.z)
+					targets.append(a.z)
+			if targets:options["nest"+str(u.z)]=targets
 	return options
 
 static func finish(g,choices):
@@ -299,7 +300,7 @@ static func finish(g,choices):
 			selected[key]=cells[0]
 	for key in selected:
 		var a=g.units[selected[key]]
-		if key=="nest":
+		if key.begins_with("nest"):
 			if g.players[g.side].energy>=3:a.plate+=2
 		else:g.heal(a,2,g.units[int(key.substr(6))].id)
 	return true

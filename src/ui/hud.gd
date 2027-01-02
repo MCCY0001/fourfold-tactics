@@ -1312,7 +1312,27 @@ func grid():
 					ground_symbol(n,ThemeKit.GOLD,Glyph.POINT)
 		if z >= 0 and (z not in g.units or g.hidden_at(z,0)):
 			hover_cell(z)
-	m.status_fx.draw(self)
+	var events = []
+	if g.side == 0 and m.wait <= 0 and g.winner < 0 and (not choosing or option not in ["","cancel_choice"]):
+		if m.casting == "skill" and z in m.aim:
+			events = g.simulate("skill", -1, z)
+		elif m.chosen >= 0 and z in m.aim:
+			var key = g.players[0].hand[m.chosen]
+			if key in [96,141] and not m.card_picks.is_empty():
+				# The unit choice and step destination belong to different commands.
+				var test = g.preview_copy()
+				if test.act("card",m.chosen,m.anchor,false,m.card_picks) and test.act("step",m.card_picks[0],z):
+					events = test.events
+			else:
+				var picks = -1 if m.anchor < 0 else (z if key in [71,75] else m.card_picks+[z])
+				events = g.simulate("card",m.chosen,m.anchor if m.anchor >= 0 else z,plus,picks)
+		elif z in m.marks and m.focused in g.units:
+			var origin = m.attack_origin(z,plus)
+			events = g.simulate("hit", m.focused, z, plus, payment, -1 if origin == m.focused else origin)
+		elif z in g.steps and z in m.bonus_targets():
+			events = g.simulate("step", m.bonus_origin(z), z)
+	var forecasts = m.feedback.forecasts(events,choosing)
+	m.status_fx.draw(self,forecasts)
 	for trap in g.traps:
 		var tr = g.traps[trap]
 		var pt = m.board_c[trap]
@@ -1339,27 +1359,6 @@ func grid():
 			unit_badges(v.unit)
 	gear.draw(self)
 	RealmMarks.charges(self)
-	var events = []
-	if g.side == 0 and m.wait <= 0 and g.winner < 0 and (not choosing or option not in ["","cancel_choice"]):
-		if m.casting == "skill" and z in m.aim:
-			events = g.simulate("skill", -1, z)
-		elif m.chosen >= 0 and z in m.aim:
-			var key = g.players[0].hand[m.chosen]
-			if key in [96,141] and not m.card_picks.is_empty():
-				# The unit choice and step destination belong to different commands.
-				var test = g.preview_copy()
-				if test.act("card",m.chosen,m.anchor,false,m.card_picks) and test.act("step",m.card_picks[0],z):
-					events = test.events
-			else:
-				var picks = -1 if m.anchor < 0 else (z if key in [71,75] else m.card_picks+[z])
-				events = g.simulate("card",m.chosen,m.anchor if m.anchor >= 0 else z,plus,picks)
-		elif z in m.marks and m.focused in g.units:
-			var origin = m.attack_origin(z,plus)
-			events = g.simulate("hit", m.focused, z, plus, payment, -1 if origin == m.focused else origin)
-		elif z in g.steps and z in m.bonus_targets():
-			events = g.simulate("step", m.bonus_origin(z), z)
-	var totals = {}
-	var origin = {}
 	for ev in events:
 		if ev.t == "walk":
 			var dst = ev.path.back()
@@ -1376,13 +1375,8 @@ func grid():
 			target_seal(dst,GOLD,.25)
 			if dst in g.ice:
 				m.status_fx.flake(self, m.board_c[dst] + Vector2(0, 25), 10., CREAM)
-		if ev.get("source","") == "血契" and choosing:
-			continue
-		if ev.t == "hit" or ev.t == "heal":
-			totals[ev.id] = totals.get(ev.id, 0) + (ev.dmg if ev.t == "heal" else -m.Game.displayed_amount(ev))
-			origin[ev.id] = ev.z
-	for id in totals:
-		m.feedback.forecast_badge(self,origin[id],totals[id])
+	for item in forecasts.values():
+		m.feedback.forecast_badge(self,item.z,item.delta,item.lethal)
 	draw_floats()
 
 
@@ -1556,7 +1550,7 @@ func battle():
 	var u = g.units.get(m.focused, g.heroes[0])
 	var actor = u if u.s == 0 else g.heroes[0]
 	panel_meter(actor)
-	Energy.action_glints(self,actor)
+	Energy.meter_glints(self,actor)
 	if m.focused >= 0 and actor.k != 12 and g.side == 0:
 		var tag = "幻魂" if actor.phantom else C[actor.k].n
 		Metal.cut(self,Rect2(937,610,225,42),9,Color("0b192cf7"))
@@ -2468,13 +2462,9 @@ func action_gems(u,layout):
 			glint = Energy.glint(m.tick,u.id,i)*light
 			var halo = Vector2.ONE*radius*(1.9+glint)
 			draw_texture_rect(shadow_map,Rect2(at-halo,halo*2.),false,Color(GOLD,.38*light+.35*glint))
-		var dx = Vector2.RIGHT*radius*.8
-		var dy = Vector2.DOWN*radius
-		draw_colored_polygon(PackedVector2Array([at-dy,at+dx,at+dy,at-dx]),INK)
-		jewel(at,radius-1.2,Color("3c5268").lerp(Color("ffbe27"),light).lerp(CREAM,.64*glint))
-		if light>.02:
-			var shine = Color("fffde2",light*(.75+.25*glint))
-			preload("res://src/ui/wordmark.gd").star(self,at,radius*(.54+.71*glint),shine)
+		Energy.action_diamond(self,at,light,Vector2.ONE*(2.*radius/Energy.ACTION_SPAN.y))
+		if glint>0.:
+			preload("res://src/ui/wordmark.gd").star(self,at,radius*1.25*glint,Color("fffde2",glint))
 
 
 static func heart_fill(side,wounded):

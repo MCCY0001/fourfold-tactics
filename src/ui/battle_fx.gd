@@ -110,8 +110,33 @@ func brightness(id, i, value, now):
 	return amount if filling else 1. - amount
 
 
+# Use the observed simulation's death flag, never raw attack vs. HP.
+static func forecasts(events,choosing=false):
+	var totals = {}
+	for ev in events:
+		if ev.t not in ["hit","heal"] or (choosing and ev.get("source","")=="血契"):continue
+		if not totals.has(ev.id):totals[ev.id] = {"delta":0,"lethal":false}
+		var row = totals[ev.id]
+		row.z = ev.z
+		row.delta += ev.dmg if ev.t=="heal" else -preload("res://src/core/battle.gd").displayed_amount(ev)
+		if ev.t=="hit" and ev.dead:row.lethal = true
+	return totals
+
+
+static func skull(h,p):
+	var bone = Color("fff6d7")
+	var recess = Color("4a0c20")
+	h.draw_circle(p+Vector2.UP*2.,10.5,bone,true,-1.,true)
+	h.draw_rect(Rect2(p+Vector2(-6,4),Vector2(12,7)),bone)
+	for sign0 in [-1,1]:
+		h.draw_circle(p+Vector2(4.6*sign0,.1),3.2,recess,true,-1.,true)
+		var tooth = p+Vector2(sign0*2.,7.)
+		h.draw_line(tooth,tooth+Vector2.DOWN*4.,recess,1.45,true)
+	h.draw_colored_polygon(PackedVector2Array([p+Vector2(0,2),p+Vector2(2,6),p+Vector2(-2,6)]),recess)
+
+
 # Keep the forecast over the unit, clear of the face and the incoming arrow.
-static func forecast_badge(h,z,delta):
+static func forecast_badge(h,z,delta,lethal):
 	var m=h.m
 	var u=h.g.units.get(z)
 	var high=u and u.k==12
@@ -144,8 +169,10 @@ static func forecast_badge(h,z,delta):
 	var tip=center+Vector2.DOWN*16
 	h.draw_colored_polygon(PackedVector2Array([tip-Vector2(6,0),tip+Vector2.DOWN*6,tip+Vector2(6,0)]),rim)
 	var p=Vector2(box.position.x+12,center.y)
-	h.emblem(p,17.,gem)
-	if delta<0:
+	h.emblem(p,17.,Color("b61136") if lethal else gem)
+	if lethal:
+		skull(h,p)
+	elif delta<0:
 		var guard=p+Vector2(-4,4)
 		var point=p+Vector2(10,-10)
 		h.draw_line(guard,p+Vector2(-9,9),rim,3.6,true)

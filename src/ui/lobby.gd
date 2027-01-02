@@ -18,6 +18,7 @@ func visible_decks():
 
 
 var trying = 0
+const Aura = preload("res://src/ui/hero_aura.gd")
 var road = preload("res://src/ui/hero_road.gd").new()
 var festival_view = preload("res://src/ui/festival_view.gd").new()
 var board_model
@@ -488,19 +489,12 @@ func setup_hero():
 	CampaignView.heading(self,"英雄",438,554)
 	draw_texture_rect(shadow_map,area.grow(90),false,Color(tint,.44))
 	var center = area.get_center()
-	for radius in [179,187]:
-		draw_arc(center,radius,0,TAU,96,Color(tint,.42),1.5,true)
-	for j in 12:
-		jewel(center+Vector2.from_angle(j*TAU/12.)*183.,5 if j%3==0 else 3,tint)
+	Aura.halo(self,race,center,183.)
 	road.rings(self,race,center,173)
 	var title=road.Path.title(road.Path.read(m.profile.saga,race),race)
 	ThemeKit.label(self,title if title!="" else spec.role,470,185,490,19,GOLD,true,true)
 	ThemeKit.label(self,spec.name,470,223,490,32,CREAM,true,true)
-	draw_set_transform(viewer.floor_point(area),0,Vector2(1,.19))
-	draw_circle(Vector2.ZERO,140,Color(INK,.9))
-	for radius in [135,143]:
-		draw_arc(Vector2.ZERO,radius,0,TAU,96,tint,2.)
-	draw_set_transform(Vector2.ZERO)
+	Aura.floor_seal(self,race,viewer.floor_point(area),143.,.19)
 	draw_model(area)
 	for step in [-1,1]:
 		var id = "hero_"+str(posmod(race+step,H.ALL.size()))
@@ -1474,10 +1468,7 @@ func deck_hero():
 	var hot = buttons.heroes.has_point(mouse) and not m.handheld
 	var ink = Color(spec.hue)
 	draw_texture_rect(shadow_map,area.grow(35),false,Color(ink,.56 if hot else .27))
-	draw_set_transform(viewer.floor_point(area),0,Vector2(1,.19))
-	draw_circle(Vector2.ZERO,123,Color(INK,.83))
-	draw_circle(Vector2.ZERO,119,Color(ink,.8),false,3.)
-	draw_set_transform(Vector2.ZERO)
+	Aura.floor_seal(self,m.profile.hero,viewer.floor_point(area),119.,.19)
 	draw_model(area)
 	ThemeKit.label(self,spec.name,area.position.x,156,area.size.x,28,ThemeKit.TEAL if hot else GOLD,true,true)
 
@@ -1557,22 +1548,14 @@ func hero_room():
 	draw_texture_rect(m.TEXTURES[[0,2,0,2,2,3,1,3][trying]],alcove,false,Color(.42,.45,.55,.64))
 	draw_texture_rect(gradient,alcove,false)
 	var center = HeroView.RECT.get_center() + Vector2.DOWN * 10
-	for j in 2:
-		draw_arc(center,236+j*10,0,TAU,96,Color(color,.32 if j==1 else .18),1.6,true)
-	for i in 16:
-		var a = i*TAU/16. + (m.tick*.045 if m.animals else 0.)
-		jewel(center + Vector2.from_angle(a)*241.,5 if i%4 else 8,Color(color,.68))
+	Aura.halo(self,trying,center,241.)
 	draw_texture_rect(shadow_map,HeroView.RECT,false,Color(color,.23))
 	road.rings(self,trying,center,225)
 	var title=road.Path.title(road.Path.read(m.profile.saga,trying),trying)
 	ThemeKit.label(self,title if title!="" else spec.role,444,166,522,19,GOLD,true,true)
 	ThemeKit.label(self,spec.name,444,207,522,34,CREAM,true,true)
 	if viewer.zoom == 1. and viewer.pitch > 0.:
-		draw_set_transform(viewer.floor_point(HeroView.RECT),0,Vector2(1,.21))
-		draw_circle(Vector2.ZERO,165,Color(INK,.94))
-		for j in 3:
-			draw_circle(Vector2.ZERO,147+j*8,Color(color,.56),false,2.)
-		draw_set_transform(Vector2.ZERO)
+		Aura.floor_seal(self,trying,viewer.floor_point(HeroView.RECT),164.,.21)
 	draw_model(HeroView.RECT)
 	hall_skill()
 	var reset = Rect2(881,757,72,72)

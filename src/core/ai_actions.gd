@@ -56,8 +56,11 @@ func setup(board, extra):
 			var v = probe.units.get(u.z)
 			keep_energy+=88 if not v else (u.hp-v.hp)*20
 	if energy>=3 and 205 in allies:
-		var nest=g.Frontier.end_options(g).get("nest",[])
-		if nest.any(func(n):return danger(n)>0):nest_value=29.
+		var options=g.Frontier.end_options(g)
+		for key in options:
+			if key.begins_with("nest") and options[key].any(func(n):return danger(n)>0):
+				nest_value=29.
+				break
 	if 118 in allies:
 		var posts = {}
 		var due = friends.filter(func(a):return g.due(a) and a.acted_turn!=g.turn)

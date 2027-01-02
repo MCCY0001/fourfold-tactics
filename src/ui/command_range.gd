@@ -103,6 +103,10 @@ static func follow_up(m,cells):
 static func selection(m):
 	var g = m.g
 	var cells = {}
+	var source = m.hud.belt.answers.end_source()
+	if source in g.units:
+		area(g,cells,source,2 if g.units[source].k==205 else 1)
+		return cells
 	if m.chosen>=0 and m.chosen<g.players[0].hand.size():
 		if m.crystal_selected():return cells
 		if m.anchor>=0:follow_up(m,cells)

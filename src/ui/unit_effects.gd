@@ -144,8 +144,8 @@ static func passives(g,u,good):
 		good.append([g.C[26].n,"攻击 +1，不叠加",WHILE_NEAR])
 	if unit and g.nearest(u.z,u.s,1,"lamp"):
 		good.append([g.C[83].n,"耗 1 余魂减伤 3","离开范围失效"])
-	if unit and g.neighbors(u,56) and not u.skate:
-		good.append(["游射","攻击后免费移动 1 格",WHILE_NEAR])
+	if unit and g.neighbors(u,56):
+		good.append(["游射","攻击后可免费移动 1 格",WHILE_NEAR])
 	if unit and g.neighbors(u,74):
 		good.append(["夹击支援","夹击至少 +1，友军回 1",WHILE_NEAR])
 	if u.k in g.DB.ARMY and g.neighbors(u,68):

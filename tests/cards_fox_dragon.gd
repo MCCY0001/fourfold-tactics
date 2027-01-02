@@ -56,6 +56,14 @@ func cases():
 		g.spawn(167,0,32)
 		var target=g.spawn(4,1,42)
 		g.finish_turn()
-		expect(a.armor==0 and b.armor==int(energy>=2),"lowest only")
-		expect(g.units[32].shield==(energy>=2) and not b.shield,"one highest")
-		expect(target.hp==(5 if energy>=2 else 7) and g.players[0].energy==energy,"one lightning, no charge")
+		expect(a.armor==0 and b.armor==2*int(energy>=2),"both cubs protect lowest")
+		expect(g.units[32].shield==(energy>=2) and a.shield==(energy>=2) and not b.shield,"each nest picks its local highest")
+		expect(target.hp==(3 if energy>=2 else 7) and g.players[0].energy==energy,"two lightning strikes, no charge")
+	fresh(6)
+	g.players[0].energy=2
+	g.spawn(167,0,41)
+	g.spawn(167,0,39)
+	g.spawn(4,1,40).hp=2
+	var second=g.spawn(4,1,42)
+	g.finish_turn()
+	expect(40 not in g.units and second.hp==5,"resolve by cell and retarget after first kill")
