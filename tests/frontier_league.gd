@@ -12,6 +12,7 @@ func _init():
 	# reproducible, including its pair order and seed for each map.
 	var sets=int(args[3]) if args.size()>3 else 1
 	var seed_base=int(args[4]) if args.size()>4 else 872611
+	var patterns=args.size()>5 and args[5]=="patterns"
 	var pair=0
 	var games=0
 	for board in boards*sets:
@@ -30,21 +31,26 @@ func _init():
 						return
 					var commands=0
 					var played={}
+					var observer=preload("res://tests/route_signatures.gd").new() if patterns else null
 					while g.winner<0 and commands<650:
 						var action=g.choose(0)
 						if action[0]=="card":
 							var k=g.players[g.side].hand[action[1]]
 							played[k]=played.get(k,0)+1
+						if observer:observer.before(g,action)
 						if not g.act.callv(action):
 							printerr("FAIL ",[a,b,board,start,g.turn,action,g.players[g.side].hand])
 							quit(1)
 							return
+						if observer:observer.after(g,action)
 						commands+=1
 					if g.winner<0:
 						printerr("FAIL timeout ",[a,b,board,start])
 						quit(1)
 						return
 					games+=1
-					print("MATCH ",JSON.stringify([a,b,board,start,g.winner,g.turn,commands,played]))
+					var result=[a,b,board,start,g.winner,g.turn,commands,played]
+					if observer:result.append(observer.seen)
+					print("MATCH ",JSON.stringify(result))
 	print("LEAGUE_OK ",games)
 	quit()
