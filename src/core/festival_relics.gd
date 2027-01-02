@@ -166,7 +166,7 @@ static func activate(g,slot,z,dest):
 		"lion","marshal","howl","charge","chime":
 			if id=="chime":u.soul=false
 			for v in g.units.values():
-				if id=="chime" and v.s==1 and v.k in DB.ARMY and not g.hidden_at(v.z,0):v.slow=maxi(1,v.slow)
+				if id=="chime" and v.s==1 and v.k in DB.ARMY and not g.hidden_at(v.z,0):v.slow+=1
 				if v.s!=0:continue
 				if id=="lion" and g.dist(v.z,h.z)==1:v.shield=true
 				if id=="marshal" and v.k in DB.ARMY and g.formed(v):g.heal(v,1)

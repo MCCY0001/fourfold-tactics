@@ -220,7 +220,7 @@ func check_cast_conditions():
 	g.heroes[0].ap = 2
 	g.ice[38] = {"s":1,"until":g.turn+2}
 	check(g.act("skill",-1,38) and g.heroes[0].ap==1,"landing on frost still costs AP")
-	for pair in [[0,"治疗：4"],[3,"血契 2"],[5,"瞬移"],[6,"溅射 2"],[7,"迟缓 2"]]:
+	for pair in [[0,"治疗 4"],[3,"血契 2"],[5,"瞬移"],[6,"溅射 2"],[7,"迟缓 2"]]:
 		check(("**"+pair[1]+"**") in g.H.ALL[pair[0]].desc and D.meaning(D.term_key(pair[1]),pair[1])!="",["hero keyword",pair])
 	check("免费" in D.meaning("瞬移") and "无陷阱" in D.meaning("瞬移"),"blink cost and landing")
 

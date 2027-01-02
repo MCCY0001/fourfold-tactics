@@ -118,7 +118,7 @@ func resolved(g):
 			if race==5:
 				f.blink=true
 				blink_hits=0
-			if race==7 and target.hp>0 and target.slow==2:
+			if race==7 and target.hp>0 and target.slow>=2:
 				f.seal=true
 				seals[target.id]=true
 		if p.k==154 and not g.selected_cells(p.choice).is_empty():

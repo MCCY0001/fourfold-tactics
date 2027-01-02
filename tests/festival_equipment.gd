@@ -119,7 +119,7 @@ func run():
 	for entry in belt.F.Hex.SPECIAL.values():descriptions.append(entry.get_slice(" · ",1))
 	require(h.rules.effect_text("血契、汲取 2 与折返。")=="**血契**、**汲取 2** 与**折返**。","card terms and values in treasure descriptions")
 	require(h.rules.effect_text("远袭、余能 2 与回影。")=="**远袭**、**余能 2** 与**回影**。","current terms in treasure descriptions")
-	require(h.rules.effect_text("治疗：2，标记 2。")=="**治疗：2**，**标记 2**。","numeric healing and marking in festival rules")
+	require(h.rules.effect_text("治疗 2，标记 2。")=="**治疗 2**，**标记 2**。","numeric healing and marking in festival rules")
 	for description in descriptions:
 		var lines=h.rules.lines(h.rules.effect_text(description),312,20)
 		var full=""

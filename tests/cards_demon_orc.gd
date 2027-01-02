@@ -33,7 +33,7 @@ func cases():
 	var guard=g.spawn(132,0,38)
 	guard.armor=1
 	expect(play(131,38) and guard.rage==0 and guard.hp==8,"actual wound")
-	expect(play(131,38) and guard.rage==2 and guard.hp==7,"rage")
+	expect(play(131,38) and guard.rage==4 and guard.hp==7,"wound and spell each grant rage")
 	fresh(4)
 	var orc = g.spawn(132,0,39)
 	orc.ap = 2

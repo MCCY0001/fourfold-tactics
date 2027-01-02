@@ -14,7 +14,7 @@ const HINTS = {
 
 static func hint(k,picks):
 	if picks:
-		if k==188:return "点目标选治疗：1，点量规师选治疗：2"
+		if k==188:return "点目标选治疗 1，点量规师选治疗 2"
 		if k==193:return "选择陷阱的新位置"
 		return "选择调位后的落点"
 	return HINTS[k]
@@ -181,7 +181,7 @@ static func spell(g,k,z,p):
 			g.events[index].blink=true
 		204:g.push(v,n)
 		207:
-			if v.curse>=g.turn:v.slow=maxi(1,v.slow)
+			if v.curse>=g.turn:v.slow+=1
 			else:g.apply_curse(v,1)
 		208:
 			if v:v.shield=true

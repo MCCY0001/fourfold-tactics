@@ -355,7 +355,7 @@ static func reach(g,k,s,z):
 		if a>=0 and g.dist(a,z)<=g.C[k].r:return true
 	return false
 
-static func targets(g,k,out):
+static func targets(g,k,out,theoretical=false):
 	var h=g.heroes[0]
 	var v=g.festival.v
 	var army=k in D.ARMY
@@ -368,7 +368,8 @@ static func targets(g,k,out):
 			if u.phantom and u.s==0 and (g.dist(h.z,u.z)<=2 or near(g,u.z).any(func(a):return a.k==9 and a.s==0)):out.append(u.z)
 	if not army and not trap and k not in D.BUILDINGS:return out
 	for z in 81:
-		if z in out or not g.landing_cell(z,0) or z in g.traps:continue
+		if z in out or not g.inside(z):continue
+		if not theoretical and (not g.landing_cell(z,0) or z in g.traps):continue
 		if army and z==at(g,"cinder"):out.append(z)
 		elif k in D.BUILDINGS and v.has("site") and v.site[0]==g.turn and g.dist(v.site[1],z)<=1:out.append(z)
 		elif not trap and v.has("bearer") and v.bearer[0]>=g.turn and find(g,v.bearer[1]) and g.dist(find(g,v.bearer[1]).z,z)<=2:out.append(z)
@@ -504,7 +505,7 @@ static func combat(g,u,w,actual,armed,start,target,formed,shout,weapon,other_wea
 			h.erase("held")
 	if u.s!=0:return
 	if g.Hex.active(g):
-		if actual>0 and v.hex.erase("slow"):w.slow=maxi(w.slow,1)
+		if actual>0 and v.hex.erase("slow"):w.slow+=1
 		if real(w) and w.hp<=0 and u.get("enchant",0)==21 and u.get("feast",-1)!=g.turn:
 			u.feast=g.turn
 			g.heal(g.heroes[0],1)

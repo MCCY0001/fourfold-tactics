@@ -597,6 +597,9 @@ func flag_at(z):
 	return objective != null and objective.rule == "flags" and z in objective.marks
 
 
+const DEPLOY_RANGE = 2
+
+
 func targets(k, s):
 	if k == DB.CRYSTAL:
 		return [heroes[s].z] if players[s].energy < 10 else []
@@ -628,7 +631,7 @@ func targets(k, s):
 	for z in 81:
 		if k in DB.BUILDINGS and flag_at(z):
 			continue
-		if landing_cell(z,s) and not traps.has(z) and dist(z, hero) <= 2:
+		if landing_cell(z,s) and not traps.has(z) and dist(z, hero) <= DEPLOY_RANGE:
 			out.append(z)
 	if k in DB.ARMY:
 		for u in units.values():
@@ -847,7 +850,7 @@ func take_mark(u, spend = false):
 
 
 func apply_curse(u, amount, duration = 1):
-	u.curse_damage = maxi(u.curse_damage if u.curse >= turn else 0, amount)
+	u.curse_damage = (u.curse_damage if u.curse >= turn else 0) + amount
 	u.curse = maxi(u.curse, turn + duration)
 
 
@@ -935,11 +938,14 @@ func hit(z, dmg, pure = false, source = "", source_card = -1):
 		if dmg == 0:
 			return
 	if v.k in [67,132]:
-		v.rage = 2
+		v.rage += 2
 		if report and v.k==67: v.rage_from_damage = true
-	if v.k in DB.ARMY and neighbors(v, 68):
-		signal_neighbor(v, 68)
-		v.rage = maxi(1, v.rage)
+	if v.k in DB.ARMY:
+		for n in adj(v.z):
+			var totem = units.get(n)
+			if totem and totem.s == v.s and totem.k == 68:
+				active_structures[totem.id] = true
+				v.rage += 1
 	var before = v.hp
 	v.hp = maxi(0,before-dmg) if v.k in DB.BUILDINGS else before-dmg
 	if report: report.damage(self,v,mini(before,dmg),source,source_card)
@@ -1005,11 +1011,11 @@ func skill_targets(s):
 		for z in 81:
 			if race == 1 and flag_at(z):
 				continue
-			if landing_cell(z,s) and z not in traps and dist(hero.z, z) <= (3 if race == 5 else 2):
+			if landing_cell(z,s) and z not in traps and dist(hero.z, z) <= H.RANGE[race]:
 				result.append(z)
 		return result
 	for u in units.values():
-		if dist(hero.z, u.z) > [3, 2, 4, 3, 2, 3, 2, 3][race] and not (s==0 and race==0 and V.link(self,u.z)):
+		if dist(hero.z, u.z) > H.RANGE[race] and not (s==0 and race==0 and V.link(self,u.z)):
 			continue
 		if race == 0 and u.s == s and u.k not in DB.BUILDINGS and u.hp < maxhp(u):
 			result.append(u.z)
@@ -1094,7 +1100,7 @@ func resolve_skill(z):
 				hero.shade_end = maxi(hero.shade_end,turn)
 		_:
 			if r == 7:
-				units[z].slow = maxi(units[z].slow, 2)
+				units[z].slow += 2
 			var area = skill_preview(side, z)
 			var victim = units[z]
 			var before_skill = victim.hp
@@ -1156,8 +1162,8 @@ func resolve_spell(k, z, plus, choice,seal=0):
 	elif k in [15, 16, 24]:
 		var damage_map = bomb_preview(k, z,int(seal==13))
 		if k == 16:
-			units[z].slow = maxi(units[z].slow, 2)
-			if seal==14:units[z].next_slow=2
+			units[z].slow += 2
+			if seal==14:units[z].next_slow=units[z].get("next_slow",0)+2
 		for n in damage_map:
 			hit(n, damage_map[n])
 	else:
@@ -1618,7 +1624,7 @@ func push(u, origin):
 		report.award(self,19,side,-1,u.id)
 	if not festival.is_empty() and side==0 and u.s!=side:Festival.Prayers.pulse(self,"push",u)
 	if u.hp>0 and u.s!=side and z in ice and ice[z].s==side and Festival.fire(self,side,"frost"):
-		u.slow=maxi(2,u.slow)
+		u.slow += 2
 	if u.hp <= 0 or winner >= 0 or z not in ice or ice[z].s == u.s:
 		return
 	for n in adj(z):
@@ -1663,10 +1669,10 @@ func move_to(u, z, route, forced = false, returning = false):
 		var hp=u.hp
 		hit(z, C[k].atk, false, "", k)
 		V.trap(self,u,z,hp-u.hp)
-		if k==175 and u.hp>0:u.slow=maxi(2,u.slow)
+		if k==175 and u.hp>0:u.slow += 2
 	if u.hp > 0 and z in ice and ice[z].s != u.s and u.k not in FLY:
 		if forced:
-			u.slow = maxi(u.slow, 1)
+			u.slow += 1
 		else:
 			if u.ap>0 and research!=null: research.ice_loss=u.id
 			u.ap = maxi(u.ap - 1, 0)
@@ -1818,7 +1824,7 @@ func class_magic(k, z, plus, choice, seal = 0):
 			u.boost = maxi(u.boost, 1)
 		70:
 			hit(z, 1)
-			u.rage = 2
+			u.rage += 2
 			u.charge = 1
 			offer_walk(u)
 		71, 75:
@@ -1944,7 +1950,7 @@ func bonus_step(a, z):
 				if x:
 					give_mark(x)
 		if info[1] == "鼓舞" and u.hp < maxhp(u):
-			u.rage = 2
+			u.rage += 2
 	last = info[1] + " · " + ("幻魂入场" if a < 0 else C[units[z].k].n if z in units else "阵亡")
 	return true
 
@@ -2103,9 +2109,9 @@ func fight(u, v, plus, choice = -1):
 			u.armor += effects.armor
 	u.blood_bolt = -1
 	if v.k in DB.ARMY and (u.w==19 or (u.k==28 and dist(u.z,z)==1)):
-		v.slow=maxi(v.slow,2)
+		v.slow += 2
 	elif u.w in [19,39] or u.k==28 or (u.k==135 and far(u)) or (v.k in DB.ARMY and ((u.w==181 and dist(u.z,z)==2) or (u.k==174 and v.hp<maxhp(v)))):
-		v.slow = maxi(v.slow, 1)
+		v.slow += 1
 	var hp = v.hp
 	u.rage = 0
 	if report: u.erase("rage_from_damage")
@@ -2169,8 +2175,8 @@ func fight(u, v, plus, choice = -1):
 	if pincer and u.k==155:
 		var ally = units.get(2*z-u.z)
 		if ally and ally.s==side and ally.k in DB.ARMY:
-			if report and ally.rage<2: report.award(self,16,u.s,u.id,ally.id)
-			ally.rage = maxi(ally.rage,2)
+			if report: report.award(self,16,u.s,u.id,ally.id)
+			ally.rage += 2
 	if pincer and neighbors(u, 74):
 		signal_neighbor(u, 74)
 		var a = units.get(2 * z - u.z)
@@ -2766,7 +2772,7 @@ func expansion_spell(k, z, choice):
 			var a = units[z]
 			var hp = a.hp
 			hit(z,1)
-			if a.hp < hp: a.rage = maxi(a.rage,2)
+			if a.hp < hp: a.rage += 2
 		119:
 			for n in [z]+selected_cells(choice):
 				summon_phantom(n)
@@ -2982,10 +2988,10 @@ func expansion_entry(u, choice):
 		136:
 			var allies = outpost_orcs(u.id)
 			for a in allies: heal(a,2)
-			if allies.size()==1:allies[0].rage=maxi(1,allies[0].rage)
+			if allies.size()==1:allies[0].rage += 1
 			if allies.size()>=2:
 				var leader = units[n] if n>=0 else allies[0]
-				leader.rage = maxi(leader.rage,2)
+				leader.rage += 2
 		105:
 			if n>=0: heal(units[n],2,u.id)
 		109:
@@ -3024,7 +3030,7 @@ func on_destroyed(v):
 		if v.k == 91 and a.k in MACHINES:
 			a.armor += 1
 		if a.k == 92 and v.k in DB.BUILDINGS:
-			a.rage = maxi(a.rage,2)
+			a.rage += 2
 
 
 func expansion_score(k,z):

@@ -52,7 +52,7 @@ func protection():
 	victim.shield = true
 	g.apply_curse(victim, 4)
 	g.apply_curse(victim, 1)
-	check(victim.curse_damage == 4, "stronger curse wins")
+	check(victim.curse_damage == 5, "curse damage stacks")
 	g.act("end")
 	check(g.act("hit", 39, 38) and not victim.shield and victim.curse < 0, "shield absorbs curse")
 	reset(7)

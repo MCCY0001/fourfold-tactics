@@ -3,7 +3,7 @@ extends RefCounted
 const Icons=preload("res://src/ui/festival_icons.gd")
 const K=preload("res://src/ui/command_theme.gd")
 const F=preload("res://data/festival.gd")
-const FLASK=["小治疗药剂","英雄治疗：4，使用后消耗一瓶。",1,0,0]
+const FLASK=["小治疗药剂","英雄治疗 4，使用后消耗一瓶。",1,0,0]
 const DURATION=1.12
 var grid=Rect2()
 var overflow=Rect2()

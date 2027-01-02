@@ -121,6 +121,7 @@ func board_paths():
 	m.dragging=true
 	m.drag_position=m.board_c[38]
 	await frame(.34,"path-drop")
+	check(outline_is(hero.z,2),"range follows drag")
 	check(m.deployment.cell==38 and h.ground_targets.get(38,Color.BLACK).g>.96,"drop ring belongs to ground")
 	check(m.deployment.ghost.position.is_equal_approx(m.point(38)),"preview stands on tile")
 	m.dragging=false
@@ -128,6 +129,132 @@ func board_paths():
 	m.clear_focus()
 	await frame(.25,"path-end")
 	m.handheld=true
+
+
+func outline_is(center,radius,diagonal=false):
+	for n in 81:
+		var lit = m.walk_pixels.get_pixel(n%9+1,int(n/9)+1).r>.5
+		var d = maxi(absi(n%9-center%9),absi(int(n/9)-int(center/9))) if diagonal else g.dist(n,center)
+		if lit != (g.inside(n) and d<=radius):return false
+	return m.ground_fx.get_shader_parameter("show_walk")
+
+
+# Check the card's printed distance independently of which targets are
+# available in this position. Actual selections are exercised below.
+func printed_ranges():
+	var hero = g.heroes[0]
+	var p = g.players[0]
+	var hand = p.hand
+	var race = hero.race
+	m.clear_focus()
+	m.chosen = 0
+	for k in m.DB.SPELLS + m.DB.ARMY + m.DB.BUILDINGS:
+		p.hand = [k]
+		m.update_walk_mask(true)
+		var radius = g.C[k].r if k in m.DB.SPELLS else 2
+		check(outline_is(hero.z,radius),["first pick distance",k,radius])
+	p.hand = [158]
+	m.anchor = hero.z+2
+	m.update_walk_mask(true)
+	check(m.walk_pixels.get_pixel((hero.z+3)%9+1,int(hero.z/9)+1).r>.5,"guide uses hero blink distance, not weapon range")
+	m.anchor = -1
+	p.hand = [208]
+	m.aim = [hero.z+1]
+	m.update_walk_mask(true)
+	check(outline_is(hero.z,1),"paper umbrella uses adjacent summoning range")
+	p.hand = hand
+	m.clear_focus()
+	m.casting = "skill"
+	for i in 8:
+		hero.race = i
+		m.update_walk_mask(true)
+		check(outline_is(hero.z,[3,2,4,3,2,3,2,3][i]),["hero skill distance",i])
+	hero.race = race
+	m.clear_focus()
+
+
+func command_ranges():
+	m.profile.hero=2
+	m.deck=m.DB.ROUTES[2][0]
+	reset(1)
+	printed_ranges()
+	var hero=g.heroes[0]
+	var p=g.players[0]
+	var h=m.hud
+	m.touch.position=Vector2.ZERO
+	g.obstacles=[46]
+	p.hand=[54,57,5,22]
+	p.round=4
+	p.cap=6
+	p.energy=6
+	hero.ap=3
+	g.spawn(4,1,40)
+	var trooper=g.spawn(6,0,47)
+	trooper.ap=0
+	m.sync()
+	m.select_unit(47)
+	await frame(.2,"recruit")
+	check(outline_is(47,g.action_cap(trooper),true) and m.focus_path.is_empty(),"new diagonal soldier can be inspected only")
+	check(m.pick_card(0),"choose moon watch")
+	await frame(.2,"build")
+	check(outline_is(hero.z,2) and 46 not in m.aim and 47 not in m.aim,"construction ignores blockers only in outline")
+	check(h.ground_targets.has(38) and h.ground_targets[38].a<.1,"legal empty cell has a ground point")
+	m.clear_focus()
+	check(m.pick_card(1),"aim spell")
+	await frame(.15,"spell")
+	check(outline_is(hero.z,4) and 40 in m.aim,"spell range")
+	m.clear_focus()
+	g.talents=true
+	m.prepare_skill()
+	await frame(.15,"skill")
+	check(m.casting=="skill" and outline_is(hero.z,4),"skill range")
+	m.clear_focus()
+	var base=g.spawn(9,0,41)
+	g.spawn(54,0,56)
+	g.spawn(10,0,57)
+	m.sync()
+	for n in [56,57]:
+		m.select_unit(n)
+		await frame(.1,"structure-"+str(n))
+		check(outline_is(n,3),"passive or armed tower")
+	check(m.pick_card(2),"choose reinforcement")
+	await frame(.15,"barracks")
+	check(42 in m.aim and m.walk_pixels.get_pixel(7,5).r>.5 and m.walk_pixels.get_pixel(6,5).r>.5,"barracks expands soldier deployment")
+	m.clear_focus()
+	check(m.pick_card(3),"aim blink")
+	await frame(.1,"blink")
+	check(outline_is(hero.z,2) and base.z not in m.aim,"barracks never extends blink")
+	m.clear_focus()
+	g.offer_walk(hero,"游射")
+	await frame(.2,"skate")
+	check(outline_is(hero.z,1),"skirmish range")
+	check(46 not in m.bonus_targets() and 38 in m.bonus_targets(),"step destinations stay legal")
+	check(roundi(m.target_pixels.get_pixel(2,4).a*255)==h.Glyph.RIGHT,"direction encoded on board")
+	m.zoom=1.27
+	m.zoom_goal=m.zoom
+	m.current_pan=Vector2(.26,.04)
+	await frame(.01,"skate-pan")
+	check(roundi(m.target_pixels.get_pixel(2,4).a*255)==h.Glyph.RIGHT,"same cell during camera motion")
+	g.steps.clear()
+	m.clear_focus()
+	await frame(.2,"skate-end")
+	check(not m.ground_fx.get_shader_parameter("show_walk") and not h.ground_targets.has(38),"no stale step")
+	m.profile.hero=5
+	m.deck=m.DB.ROUTES[5][0]
+	reset(1)
+	g.obstacles=[]
+	g.players[0].hand=[71]
+	g.players[0].energy=7
+	var scout=g.spawn(73,0,39)
+	m.sync()
+	check(m.pick_card(0) and scout.z in m.aim,"choose teleport subject")
+	m.play_card(scout.z)
+	await frame(.2,"second-pick")
+	check(m.anchor==39 and outline_is(39,2),"switch to selected soldier for teleport")
+	m.back_pick()
+	await frame(.2,"back-pick")
+	check(m.anchor<0 and outline_is(g.heroes[0].z,g.C[71].r),"return to first pick")
+	m.clear_focus()
 
 
 func mobile_bars():
@@ -380,6 +507,7 @@ func run():
 	m.profile.reduced_motion=false
 	await depth_and_banner()
 	await board_paths()
+	await command_ranges()
 	await riddle_bars()
 	await mobile_bars()
 	print("STANDARD_VIEW_OK ",checks," ERRORS ",failures)

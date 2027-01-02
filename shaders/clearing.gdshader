@@ -118,6 +118,35 @@ float rock(vec2 v){
  f=f*f*(3.-2.*f);
  return mix(mix(rand2(p),rand2(p+vec2(1.,0.)),f.x),mix(rand2(p+vec2(0.,1.)),rand2(p+1.),f.x),f.y);
 }
+// Low target alpha bytes are HUD.Glyph values, measured in tile units.
+// The board projection, lighting and depth buffer apply to the whole symbol.
+vec3 ground_symbol(vec3 base, vec2 p, vec3 ink, int symbol, float aa, float t){
+ vec2 a=abs(p);
+ float pulse=seal_glint ? .5+.5*sin(4.*t) : .5;
+ float dist=a.x+a.y-.063;
+ if(symbol==2){
+  dist=min(a.x+.39*a.y,.39*a.x+a.y)-.091;
+ }else if(symbol>=3 && symbol<=6){
+  vec2 dir=symbol==3 ? vec2(1.,0.) : (symbol==4 ? vec2(0.,1.) : (symbol==5 ? vec2(-1.,0.) : vec2(0.,-1.)));
+  float along=dot(dir,p)-.032*pulse-(symbol==6 ? .18 : .045);
+  float side=abs(dot(dir.yx,p));
+  // The source model covers the middle of the tile behind it. Leave
+  // the centre free and put the upward chevrons on its two shoulders.
+  if(symbol==6) side=abs(side-.317)*1.84;
+  float chevron=along+.78*side-.06;
+  dist=max(side-.182,abs(abs(chevron)-.088)-.041);
+ }else if(symbol==7){
+  dist=max(max(a.x,a.y)-.14,abs(a.x-a.y)-.043);
+ }else if(symbol==8){
+  dist=max(.11-p.y,abs(length(p)-.27)-.021);
+ }
+ float halo=1.-smoothstep(.018,.125,dist);
+ vec3 col=mix(base,ink,(.25+.12*pulse)*halo);
+ if(symbol>=3 && symbol<=6) col=mix(col,ink,.20*(1.-smoothstep(.33,.48,max(a.x,a.y))));
+ col=mix(col,vec3(.012,.039,.058),.86*(1.-smoothstep(.012,.023+aa,dist)));
+ return mix(col,mix(ink,vec3(1.,.995,.83),.18*pulse),1.-smoothstep(-aa*.45,aa*.62,dist));
+}
+
 void fragment(){
  float t=wind;
  vec2 edges=abs(coords)-bounds;
@@ -328,6 +357,9 @@ void fragment(){
   } else if(show_walk && flags.a>.005 && flags.b>.95 && flags.r<.15) {
    // Only legal movement destinations get the blue fill.
    col=mix(col,flags.rgb,.19);
+  } else if(show_walk && flags.a>.005 && flags.r>.95 && flags.g>.56 && flags.g<.76) {
+   // A single outline surrounds the range. Tint only playable cells.
+   col=mix(col,flags.rgb,.32+.045*pulse);
   } else if(flags.a>.005) {
    float rim=1.-smoothstep(.009,.029,bar);
    float corners=(1.-smoothstep(.095,.205,max(d.x,d.y)))*rim;
@@ -357,7 +389,9 @@ void fragment(){
   // Render the full seal on the ground so figures occlude the far rim.
   // Alpha below .5 encodes radius. The upper half is landing pulse time.
   vec4 seal=texture(targets,(tile+.5)/9.);
-  if(seal.a>.1){
+  if(seal.a>.001 && seal.a<.1){
+   col=ground_symbol(col,local-.5,seal.rgb,int(round(seal.a*255.)),clamp(edge_width,.008,.028),t);
+  }else if(seal.a>.1){
    vec2 p=local-.5;
    float dist=length(p);
    float aa=clamp(edge_width,.006,.024);

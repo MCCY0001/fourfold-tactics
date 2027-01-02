@@ -74,7 +74,7 @@ static func collect(g,u,armor):
 		elif not g.in_shadow(u.shadow,u.s): text="原格暂不可用"
 		good.append(["残影",text,"最迟"+until(g,u.shade_end)+"消失"])
 	if u.soul:
-		var effect = {83:"替四邻友军减伤 3",84:"攻击 +2，攻击后治疗：1",87:"攻击伤害 +2",113:owner+"行动结束时英雄治疗：2",114:"攻击 +2，溅射 1"}
+		var effect = {83:"替四邻友军减伤 3",84:"攻击 +2，攻击后治疗 1",87:"攻击伤害 +2",113:owner+"行动结束时英雄治疗 2",114:"攻击 +2，溅射 1"}
 		good.append(["余魂 ×1",effect.get(u.k,"已收集 1 份余魂"),"用后消耗"])
 	if u.phantom:
 		var expires = u.get("expires",u.birth+2)

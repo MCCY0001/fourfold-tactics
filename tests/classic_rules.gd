@@ -94,8 +94,10 @@ func example(id,yes):
 			if yes: g.fight(u,g.spawn(4,1,41),false)
 			check(g.act("return",40),"return to shadow")
 		16:
-			g.spawn(4,0,42).rage = 0 if yes else 2
+			u = g.spawn(4,0,42 if yes else 51)
+			u.rage = 2
 			g.fight(g.spawn(155,0,40),g.spawn(4,1,41),false)
+			check(u.rage == (4 if yes else 2),"flank grants additional rage only across the target")
 		17:
 			u = g.heroes[0]
 			u.w = 38

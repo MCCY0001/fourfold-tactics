@@ -78,8 +78,8 @@ static func hurt(g,n,id,once=false):
 	lineage(g,"lost")
 	if g.V.fire(g,"redsong"):
 		# Rage is included in attack power. Track only the increase for the curse feat.
-		v.blood=maxi(v.blood,2-h.rage)
-		h.rage=maxi(h.rage,2)
+		v.blood+=2
+		h.rage+=2
 	if g.V.fire(g,"redguard"):h.armor+=mini(3,n)
 	if g.V.fire(g,"convert"):g.players[0].energy=mini(10,g.players[0].energy+1)
 	if g.V.fire(g,"revive"):v.revive=true
@@ -255,7 +255,7 @@ static func lineage(g,kind,u=null):
 			elif race==3:v.leech=true
 			else:
 				for a in g.units.values():
-					if g.V.friend(a) and a.hp<g.maxhp(a):a.rage=2
+					if g.V.friend(a) and a.hp<g.maxhp(a):a.rage+=2
 		"curse":
 			if race not in [2,6,7]:return
 			v.oath_turn=g.turn

@@ -215,10 +215,10 @@ func statuses():
 	var start = effects.collect(g,hero,h.visible_armor(hero))
 	expect(start[0].size()==4 and start[1].size()==3,"grouped on current state")
 	expect(start[0][1][1].contains("3 点") and start[0][2][1].contains("2 点"),"temporary and permanent separated")
-	expect(start[1][2][1]=="下次攻击后自损 3" and start[1][2][2].contains("下次对方行动结束"),"stronger curse retained")
+	expect(start[1][2][1]=="下次攻击后自损 4" and start[1][2][2].contains("下次对方行动结束"),"combined curse shown")
 	expect(start[1][1][2].contains("下次我方行动结束"),"mark includes current turn")
 	expect(start[1][1][0]=="标记 2" and effects.phrase(start[1][1])=="受攻击或英雄技直击 +2，消耗或下次我方行动结束解除","short mark")
-	expect(effects.phrase(start[1][2])=="下次攻击后自损 3，持续到下次对方行动结束","short curse")
+	expect(effects.phrase(start[1][2])=="下次攻击后自损 4，持续到下次对方行动结束","short curse")
 	var test=g.preview_copy()
 	test.players[0].hand=[16]
 	test.players[0].energy=10
@@ -239,7 +239,7 @@ func statuses():
 	g.act("end")
 	var third=effects.collect(g,hero,h.visible_armor(hero))
 	expect(hero.plate==0 and hero.slow==0 and third[0].size()==2,"temporary mitigation and slow expire")
-	expect(third[1].size()==2 and third[1][1][1]=="下次攻击后自损 4","curse duration refreshed")
+	expect(third[1].size()==2 and third[1][1][1]=="下次攻击后自损 8","curse duration refreshed")
 	g.act("end")
 	expect(effects.collect(g,hero,hero.armor)[1].is_empty(),"expired effects omitted")
 	var victim=g.spawn(4,0,42)

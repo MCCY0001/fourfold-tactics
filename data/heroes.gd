@@ -1,11 +1,12 @@
 extends RefCounted
+const RANGE = [3, 2, 4, 3, 2, 3, 2, 3]
 const ALL = [
 	{
 		"name": "莱昂",
 		"race": "人族",
 		"role": "骑士统领",
 		"skill": "王旗赐福",
-		"desc": "为 3 格内一名受伤友军**治疗：4**。",
+		"desc": "为 3 格内一名受伤友军**治疗 4**。",
 		"hue": "479aff"
 	},
 	{

@@ -419,24 +419,3 @@ static func draw(h):
 			for i in 4:
 				var p = center + Vector2(.31, .24 - fposmod(t * .33 + i * .25, 1.) * .81) * r
 				h.draw_circle(p, (i + 1) * 1.23, Color("463e55a4"), true, -1., true)
-
-
-static func step_marker(h, pos, origin, kind):
-	var time = h.m.tick if h.m.animals else .25
-	var wave = .5 + .5 * sin(time * 5.)
-	Magic.halo(h, pos, 43., GOLD, .39 + .32 * wave)
-	h.draw_circle(pos, 19., Color("12223aeb"), true, -1., true)
-	h.draw_circle(pos, 19., GOLD, false, 2., true)
-	for i in 3:
-		var a = time + i * TAU / 3.
-		h.draw_arc(pos, 22. + wave, a, a + .69, 9, Color("fff3b2"), 1.7, true)
-	if origin < 0:
-		crystal(h, pos, Vector2.UP, 13., VIOLET, 1.)
-		Magic.star(h, pos, 7., Color.WHITE, .86)
-		return
-	var d = h.m.board_c[origin].direction_to(pos)
-	var c = {"游射": JADE, "鼓舞": RED, "突破": Color("ffac34")}.get(kind, GOLD)
-	for i in 2:
-		var tip = pos + d * (10. * i + 2. * wave)
-		for s in SIGNS:
-			h.draw_line(tip, tip - d * 7. + d.orthogonal() * 8. * s, c, 3.6, true)

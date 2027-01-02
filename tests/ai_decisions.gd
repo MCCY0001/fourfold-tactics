@@ -417,7 +417,7 @@ func demon_orc():
 		a.shield=protected_unit
 		var v=put(4,40,0,true)
 		if protected_unit: check(play()[0]=="hit" and v.hp==4 and a.shield,"do not waste shield")
-		else: check(play()[0]=="card" and a.hp==4 and g.power(a,v)==6,"rage threshold")
+		else: check(play()[0]=="card" and a.hp==4 and a.rage==4 and g.power(a,v)==8,"rage stacks with threshold bonus")
 	context="OC"
 	reset(4)
 	var horn=put(134,38,1)

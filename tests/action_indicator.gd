@@ -226,11 +226,17 @@ func check_aim():
 	check(guide.preview(hud)==[[37,hud.mouse,guide.TARGET]],"legal blink")
 	hud.mouse = m.board_c[40]
 	var hidden = guide.preview(hud)
+	guide.draw_rejection(hud,hud.mouse)
+	var covered = hud.ground_targets[40]
+	hud.ground_targets.clear()
 	check(g.hidden_at(foe.z,0) and hidden==[[37,hud.mouse,null]],"unscouted clearing")
 	g.units.erase(foe.z)
 	m.sync()
 	m.prepare_skill()
 	check(guide.preview(hud)==hidden,"same marker whether occupied or not")
+	guide.draw_rejection(hud,hud.mouse)
+	check(hud.ground_targets[40]==covered,"ground symbol cannot reveal a hidden soldier")
+	hud.ground_targets.clear()
 	m.cancel()
 	g.steps = {38:[37,"移动"], 30:[29,"移动"]}
 	g.spawn(4,0,29)

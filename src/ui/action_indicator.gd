@@ -85,7 +85,7 @@ func release(arrows, now):
 
 # Each stage uses the unit responsible for that part of the play.
 func secondary(k, hero, anchor, picks):
-	if k in [96,141] and not picks.is_empty():
+	if k in [9,96,141,185,194] and not picks.is_empty():
 		return [picks[0],MOVE]
 	if k in [158,160]:
 		return [hero,MOVE]
@@ -266,6 +266,11 @@ func draw(h):
 
 
 func draw_rejection(h, pos):
+	var z=h.m.action_cell(pos)
+	if z>=0:
+		if z in h.m.g.units and not h.m.g.hidden_at(z,0):h.target_seal(z,h.ThemeKit.DANGER)
+		else:h.ground_symbol(z,h.ThemeKit.DANGER,h.Glyph.INVALID)
+		return
 	var offset = Vector2(0,-64) if h.m.touch.active >= 0 else Vector2(21,-20)
 	var at = (pos+offset).clamp(Vector2(18,18),Vector2(1582,882))
 	var ink = h.ThemeKit.DANGER

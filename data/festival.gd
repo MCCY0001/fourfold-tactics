@@ -30,7 +30,7 @@ const LEGACY_SIGNS = {
 	"anchor":["重铸军旗","每次己方行动首次普通击杀后，英雄获 2 护甲"],
 	"lion":["银狮号角","每次己方行动首次实际治疗后，受疗友军获圣盾"],
 	"glass":["两面星盘","每次己方行动首次夹击后，英雄获得 1 能量"],
-	"coal":["余烬之杯","每次己方行动首次普通击杀后，英雄治疗：3"],
+	"coal":["余烬之杯","每次己方行动首次普通击杀后，英雄治疗 3"],
 }
 static var OLD=blessings()
 static var BLESSINGS=OLD.merged(preload("res://data/festival_vows.gd").DATA,true).merged(Hex.SIGNS)
@@ -170,9 +170,9 @@ const EXTRAS=Enchant.TEXT
 # cost, stats and art, while the edition adds one explicit deployment effect.
 const EDITIONS = {
 	137:"若已结阵，四邻友军各获得护甲 1。",
-	47:"四邻己方机械和建筑各治疗：1。",
+	47:"四邻己方机械和建筑各治疗 1。",
 	149:"若己方有陷阱，额外获得 1 点行动点。",
-	121:"若支付了血契，己方英雄额外治疗：1。",
+	121:"若支付了血契，己方英雄额外治疗 1。",
 	129:"若己方英雄已受伤，额外获得 1 点行动点。",
 	153:"可免费移动至四邻空格一次。",
 	161:"脚下变为霜地。",

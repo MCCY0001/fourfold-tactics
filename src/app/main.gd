@@ -4,6 +4,7 @@ const Structures = preload("res://src/world/structures.gd")
 const Devices = preload("res://src/world/board_devices.gd")
 const WeaponBreak = preload("res://src/world/weapon_break.gd")
 const Motion = preload("res://src/world/weapon_motion.gd")
+const CommandRange = preload("res://src/ui/command_range.gd")
 const Game = preload("res://src/core/battle.gd")
 const Model = preload("res://src/world/models.gd")
 const HUD = preload("res://src/ui/lobby.gd")
@@ -384,29 +385,13 @@ func position_view():
 	tile = Vector2(board_c[41].x - board_c[40].x, board_c[49].y - board_c[40].y)
 
 
-# This outline only shows distance. Obstacles, units and terrain still
-# constrain the actual routes in focus_path, including on the far side.
-func update_walk_mask(show_range):
-	var radius = 0
-	var diagonal = false
-	if show_range:
-		var u = g.units[focused]
-		if u.k not in DB.BUILDINGS:
-			diagonal = g.can_step_diagonally(u)
-			radius = u.ap
-			if u.s != 0:
-				var cap = mini(g.players[u.s].round + 1, DB.CARDS[12].ap) if u.k == 12 else g.action_cap(u)
-				radius = cap - u.slow
-	ground_fx.set_shader_parameter("show_walk", radius > 0)
-	if radius <= 0:return
+func update_walk_mask(available):
+	var cells = CommandRange.selection(self) if available else {}
+	ground_fx.set_shader_parameter("show_walk",not cells.is_empty())
 	walk_pixels.fill(Color.BLACK)
-	for z in 81:
-		if not g.inside(z):continue
-		var dx = absi(z % 9 - focused % 9)
-		var dy = absi(int(z / 9) - int(focused / 9))
-		if (maxi(dx, dy) if diagonal else dx + dy) <= radius:
-			walk_pixels.set_pixel(z % 9 + 1, int(z / 9) + 1, Color.WHITE)
-	walk_tex.update(walk_pixels)
+	for z in cells:
+		walk_pixels.set_pixel(z%9+1,int(z/9)+1,Color.WHITE)
+	if cells:walk_tex.update(walk_pixels)
 
 
 func update_ground(delta):
@@ -428,11 +413,11 @@ func update_ground(delta):
 	var borders = hints.actors if available and chosen<0 and casting.is_empty() and g.steps.is_empty() else []
 	if guide.course != null:
 		borders = borders.filter(func(z): return z == guide.course.actor())
-	var show_range = available and focused in g.units and chosen < 0 and casting.is_empty() and g.steps.is_empty()
-	var state = [active, focused, chosen, casting, g.serial, g.side, g.players[0].round,hash(borders),hash(g.steps),show_range]
+	var state = [active,available,focused,chosen,casting,anchor,hash(card_picks),bonus_actor,
+		hash(aim),g.serial,g.side,g.players[0].round,hash(borders),hash(g.steps)]
 	if state != mark_key:
 		mark_key = state
-		update_walk_mask(show_range)
+		update_walk_mask(available)
 		mark_pixels.fill(Color.TRANSPARENT)
 		if active:
 			for z in focus_path:
@@ -867,6 +852,14 @@ func bonus_origin(z):
 	if info.size() > 2 and info[2] is Dictionary and info[2].has(focused):
 		return focused
 	return info[0]
+
+
+func bonus_kind(z):
+	var info = g.steps[z]
+	var origin = bonus_origin(z)
+	if info.size()>2 and info[2] is Dictionary and origin!=info[0]:
+		return info[2].get(origin,info[1])
+	return info[1]
 
 
 func bonus_sources():

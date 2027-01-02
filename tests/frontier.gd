@@ -158,7 +158,43 @@ func combinations():
 	g.resolve_spell(85,39,false,-1,14)
 	var expiry=v.curse
 	g.apply_curse(v,1)
-	check(expiry==g.turn+3 and v.curse==expiry and v.curse_damage==D.CARDS[85].curse,"curse keeps extended duration")
+	check(expiry==g.turn+3 and v.curse==expiry and v.curse_damage==D.CARDS[85].curse+1,"curse keeps extended duration")
+
+func stacking():
+	reset(4)
+	var orc=unit(67,39)
+	var target=unit(4,40,1)
+	var left=unit(68,30)
+	var right=unit(68,48)
+	orc.armor=1
+	g.hit(39,1)
+	check(orc.rage==0,"absorbed hit grants no rage")
+	g.hit(39,1)
+	g.hit(39,1)
+	check(orc.rage==8 and left.id in g.active_structures and right.id in g.active_structures,"both totems and both wounds")
+	g.heal(orc,1)
+	var power=D.CARDS[67].atk+8
+	check(g.damage_preview(orc,40)[40]==power and orc.rage==8,"healing and preview preserve rage")
+	target.shield=true
+	check(g.act("hit",39,40) and orc.rage==0 and not target.shield,"spend all rage on attack even into shield")
+	reset(1)
+	target=unit(4,39,1)
+	card(16,39)
+	card(16,39)
+	check(target.slow==4,"slow sums before turn start")
+	g.act("end")
+	check(target.ap==0 and target.slow==0,"floor action at zero and clear slow")
+	reset(7)
+	target=unit(4,38,1)
+	g.apply_curse(target,1)
+	g.apply_curse(target,2)
+	g.act("end")
+	check(g.act("hit",38,37) and target.hp==D.CARDS[4].hp-3 and target.curse_damage==0,"one combined recoil")
+	target.curse=g.turn-1
+	target.curse_damage=7
+	g.apply_curse(target,2)
+	check(target.curse_damage==2,"expired damage never reactivates")
+
 
 func cases():
 	reset()
@@ -399,6 +435,7 @@ func rewards():
 	check(not R.Rewards.eligible([73,155],"mirror") and R.Rewards.eligible([73,155,71],"mirror"),"removed sources")
 
 func _init():
+	stacking()
 	cases()
 	attack_matrix()
 	combinations()

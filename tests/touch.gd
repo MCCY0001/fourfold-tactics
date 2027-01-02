@@ -115,13 +115,13 @@ func inspect_library(hud):
 			expect(title == hud.D.note_label(cards[0],library.term), "numbered dictionary title: "+label)
 			expect(hud.D.meaning(library.term,title) == hud.rules.note_text(library.term,title), "numbered lookup matches hover: "+label)
 	for word in hud.D.NUMBERED:
-		var title="治疗：X" if word=="治疗" else word+" X"
+		var title=word+" X"
 		for query in [word,word+"X",title]:
 			library.search.text=query
 			library.filter_terms()
 			expect(library.term==word and library.term_label()==title and hud.D.term_title(word)==title,"generic title "+query)
 			expect("X" in library.meaning(word) and library.examples()==library.related[word],"generic examples "+query)
-	var printed={"攻城 5":37, "汲取 2":64, "汲取 3":64, "余能 3":205, "治疗：3":198, "标记 2":57}
+	var printed={"攻城 5":37, "汲取 2":64, "汲取 3":64, "余能 3":205, "治疗 3":198, "标记 2":57}
 	for label in printed:
 		var previous = library.search.text
 		expect(library.select("lookup_"+label+"#8") and library.term_label()==label, "open exact printed keyword: "+label)

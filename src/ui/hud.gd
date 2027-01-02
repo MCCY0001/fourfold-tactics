@@ -557,10 +557,35 @@ func focus_key(e):
 var ground_targets={}
 var last_targets={}
 
+# Alpha bytes 1..8 in the targets texture are tile-space symbols. Larger
+# values encode the ordinary target ring or its landing animation.
+enum Glyph { POINT=1, SUMMON, RIGHT, DOWN, LEFT, UP, INVALID, TRAP }
+
+
+func ground_symbol(z, tint, symbol):
+	ground_targets[z]=Color(tint,symbol/255.)
+
+
+func step_marker(z,origin,kind):
+	if origin<0:
+		ground_symbol(z,m.status_fx.VIOLET,Glyph.SUMMON)
+	elif z in g.units or kind in ["维修","转甲","封灯"]:
+		target_seal(z,GOLD)
+	else:
+		var arrow = {1:Glyph.RIGHT,9:Glyph.DOWN,-1:Glyph.LEFT,-9:Glyph.UP}.get(z-origin,Glyph.POINT)
+		var tint = {"游射":m.status_fx.JADE,"鼓舞":m.status_fx.RED,"突破":Color("ffac34")}.get(kind,GOLD)
+		ground_symbol(z,tint,arrow)
+
+
 # Only visible previews contribute. The ground shader handles perspective,
 # clipping and occlusion by units, including when the camera moves.
 func target_seal(z,tint,radius=.35):
 	if z<0 or z>=81:return
+	# Preserve the step direction when the pointer or a preview also
+	# requests a ring on the same empty square.
+	if z in ground_targets:
+		var symbol = roundi(ground_targets[z].a*255.)
+		if symbol>=Glyph.SUMMON and symbol<=Glyph.INVALID:return
 	if not ground_targets.has(z) or radius>=ground_targets[z].a:
 		ground_targets[z]=Color(tint,radius)
 
@@ -1281,17 +1306,11 @@ func grid():
 			target_seal(n,Color("ff5140"))
 		if m.chosen >= 0 or m.casting != "":
 			for n in m.aim:
-				if n in g.units:
+				if n in g.units and not g.hidden_at(n,0):
 					target_seal(n,ThemeKit.GOLD)
-				elif n not in g.units and not m.dragging:
-					if m.anchor >= 0:
-						# During a second pick the model below may cover the
-						# ground. Keep a small, high-contrast aim point above it.
-						target_seal(n,ThemeKit.GOLD,.23)
-						jewel(m.board_c[n],8.,ThemeKit.GOLD)
-					else:
-						jewel(m.board_c[n],5.,Color("ffdb85de"))
-		if z >= 0 and z not in g.units:
+				elif not m.dragging:
+					ground_symbol(n,ThemeKit.GOLD,Glyph.POINT)
+		if z >= 0 and (z not in g.units or g.hidden_at(z,0)):
 			hover_cell(z)
 	m.status_fx.draw(self)
 	for trap in g.traps:
@@ -1302,8 +1321,8 @@ func grid():
 			var side = -1 if g.units[trap].s == 0 else 1
 			badge = Rect2(pt + Vector2(side * (33 if m.layout == 0 else 42) - 10, -23), Vector2(20, 20))
 		var tint = BLUE if tr.s == 0 else RED
-		if trap not in g.units:
-			draw_arc(pt + Vector2(0, 6), 17, 0.45, 2.7, 16, tint, 2.7, true)
+		if trap not in g.units and trap not in ground_targets:
+			ground_symbol(trap,tint,Glyph.TRAP)
 		if trap in g.units:
 			art(tr.k, badge)
 			draw_rect(badge, tint, false, 2)
@@ -1577,17 +1596,19 @@ func battle():
 			actions.append(["skip","跳过额外行动",ThemeKit.Role.NORMAL])
 			var sources = m.bonus_sources()
 			var picking = sources.size() > 1 and m.bonus_actor < 0
-			prompt_text = g.steps.values()[0][1]
+			var targets = m.bonus_targets()
+			prompt_text = m.bonus_kind(targets[0]) if targets else g.steps.values()[0][1]
 			for source in sources:
 				if picking or source == m.bonus_actor or sources.size() == 1:
 					target_seal(source,GOLD,.37)
-			for n in m.bonus_targets():
+			for n in targets:
 				var pos = m.board_c[n]
 				if g.steps[n].size() > 2 and g.steps[n][2] is Dictionary:
 					indicator.stroke(m,m.board_c[m.bonus_origin(n)], pos, GOLD, 2., 5.)
-				m.status_fx.step_marker(self, pos, m.bonus_origin(n), g.steps[n][1])
-				if g.steps[n][1] in ["维修","转甲"]:
-					mid("耗 1 甲修 2 血" if g.steps[n][1]=="维修" else "转移 2 甲",pos.x-92,pos.y+48,184,18,GOLD,true)
+				var kind = m.bonus_kind(n)
+				step_marker(n,m.bonus_origin(n),kind)
+				if kind in ["维修","转甲"]:
+					prompt_text = "耗 1 护甲，治疗 2" if kind=="维修" else "转移 2 护甲"
 		if m.choice_target < 0:
 			action_row(actions,prompt_text)
 	if m.guide.course == null or m.guide.course.allows("end",-1,-1) or g.side != 0:

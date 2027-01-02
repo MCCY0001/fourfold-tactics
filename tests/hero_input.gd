@@ -154,7 +154,7 @@ func play():
 				key(KEY_1)
 				select_at(39)
 				m._process(m.wait)
-				expect(orc.rage == 2, "furious")
+				expect(orc.rage == 4, "wound and order both grant rage")
 			5:
 				p.hand = [71]
 				key(KEY_1)

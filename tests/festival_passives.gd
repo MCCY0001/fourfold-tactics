@@ -205,12 +205,12 @@ func shared_keywords():
 		h.rage=prior
 		target.slow=prior
 		g.Hex.hurt(g,1,"abyss")
-		check(h.rage==maxi(2,prior),"rage cap "+str(prior))
-		check(g.act("hit",31,32) and target.slow==maxi(1,prior),"slow cap "+str(prior))
+		check(h.rage==prior+2,"rage stacks "+str(prior))
+		check(g.act("hit",31,32) and target.slow==prior+1,"slow stacks "+str(prior))
 		var enemy=g.spawn(4,1,g.V.spaces(g,h.z).front())
 		var preview=g.damage_preview(h,enemy.z)[enemy.z]
-		check(preview==g.weapon(h).atk+maxi(2,prior) and not g.festival.v.hex.damage,"rage counted once in preview")
-		check(g.act("hit",h.z,enemy.z) and h.rage==0 and g.festival.v.hex.damage==maxi(0,2-prior),"only new rage counts toward curse feat")
+		check(preview==g.weapon(h).atk+prior+2 and not g.festival.v.hex.damage,"rage counted once in preview")
+		check(g.act("hit",h.z,enemy.z) and h.rage==0 and g.festival.v.hex.damage==2,"only new rage counts toward curse feat")
 
 func full_battles():
 	for race in F.ROSTER:
