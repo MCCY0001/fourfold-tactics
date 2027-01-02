@@ -22,9 +22,9 @@ void fragment() {
  float weight=clamp(min(ext.x,min(ext.y,ext.z))*6.,.13,1.);
  float lift=clamp(.5+local.y-.23*local.x,0.,1.);
  float seam=edge*weight;
- ALBEDO=tint*(.94-.21*seam*(1.-lift));
+ ALBEDO=tint*(.94-.075*seam*(1.-lift));
  METALLIC=.16;
  ROUGHNESS=mix(TIMBER.y,STEEL.y,seam);
  AO=.78+.22*smoothstep(.0,.42,altitude);
- EMISSION=vec3(1.,.916,.735)*seam*lift*.14;
+ EMISSION=edge_light(NORMAL,VIEW)*.19 + vec3(1.,.916,.735)*seam*lift*.14;
 }

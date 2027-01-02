@@ -132,7 +132,7 @@ var stage = 0
 var scenery = 0
 var star_bits = 0
 var cycle = []
-var sun
+var lighting
 var poster = preload("res://src/ui/living_poster.gd").new()
 const TEXTURES = [
 	preload("res://assets/terrace.png"),
@@ -248,14 +248,13 @@ func set_layout():
 		obstacles.queue_free()
 	obstacles = model.ground(stones, spacing, scenery)
 	world.add_child(obstacles)
-	sun.light_color = Color(["fff0cd", "d0eeff", "ffb489", "d9c5ff", "fff2ce", "ffca8a", "ffddaa", "ffe0e9"][scenery])
 	var key = Diorama.SUN_AXES[scenery]
 	if obstacles.material_override:
 		obstacles.material_override.set_shader_parameter("sun_axis", key)
 		if scenery in [1, 6]:
 			obstacles.material_override.set_shader_parameter("heraldry", Diorama.HERALDRY)
 			obstacles.material_override.set_shader_parameter("home_race", Diorama.HOME_RACE[scenery])
-	sun.basis = Basis.looking_at(-key, Vector3.UP)
+	lighting.illuminate(scenery, key, ground_fx)
 	contact_mat.set_shader_parameter("shade", Color(["251d18", "202544", "49241a", "100c26", "2c3340", "301e19", "381815", "361f42"][scenery]))
 	position_view()
 	var extent = Vector2(sz) * spacing * .5
@@ -506,8 +505,7 @@ func _ready():
 	cam.fov = rad_to_deg(2.0 * atan(450.0 / 2710.0))
 	board_c.resize(81)
 	position_view()
-	sun = preload("res://src/world/lighting.gd").setup(world, true)
-	sun.light_energy = 1.04
+	lighting = preload("res://src/world/lighting.gd").new(world, true)
 	decorate()
 	set_layout()
 	var args = OS.get_cmdline_user_args()

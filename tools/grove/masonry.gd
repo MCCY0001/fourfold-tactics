@@ -336,7 +336,7 @@ func front():
 		slab(p, 1.548, .308, .268, tint(ASH, 1. + vary(.089)), .023)
 		for s in [-1, 1]:
 			var q = p + X * s * .841
-			var raise = .037 if i == 0 else .203
+			var raise = .006 if i == 0 else .203
 			slab(q + UP * (raise - .052), .27, .673, .23, GRAY, .031)
 			slab(q + UP * raise, .299, .102, .235, CHALK, .018)
 			if i in [2, 9]:

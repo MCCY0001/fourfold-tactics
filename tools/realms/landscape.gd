@@ -133,6 +133,20 @@ func landing(p, w, count = 8, step_h = .146, pitch = .223, dye = Color.WHITE, ki
 			column(q + UP * .09, .178, .091, accent, METAL, 8, .91)
 
 
+# The last tread meets a level, pile-supported berth above the waterline.
+func berth(start, width, plank):
+	for i in 6:
+		var p = start + Z * ((i + .5) * .227)
+		timber(p - X * width * .5, p + X * width * .5, .224, .142, tint(plank, 1. + vary(.072)))
+	for side in [-1, 1]:
+		var p = start + X * side * (width * .5 - .165)
+		timber(p - UP * .148, p - UP * .148 + Z * 1.36, .16, .19, BEAM)
+		for offset in [.158, 1.207]:
+			var foot = p + Z * offset
+			column(foot - UP * 1.14, .105, 1.46, BEAM, WOOD, 8)
+			column(foot + UP * .212, .12, .064, accent, HIDE, 8)
+
+
 # Rivers, lava and meltwater all occupy the same world-space datum.
 func basin():
 	var r = 33.

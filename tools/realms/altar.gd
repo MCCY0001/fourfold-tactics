@@ -492,10 +492,16 @@ func forecourt():
 		hoop(stop + UP * .262, Z, .182, .058, CHAIN)
 		chain(q, stop + UP * .186, .447, .187)
 		chain(stop, stop - X * s * .591 + Z * .441 - UP * .756, .126, .148, true)
+	# A supported processional stair ending at the lower offering flame.
+	slab(Vector3(0, -.08, 4.966), 2.45, 1.76, .20, ORE, .025, 0., LAVA)
 	for j in 7:
 		var p = Vector3(0, -.097 * j - .176, 5.221 + .366 * j)
-		slab(p, 2.429 - .146 * j, .243, .367, ORE, .037, 0., LAVA)
+		slab(p, 2.429 - .146 * j, 1.91 + p.y, .372, ORE, .037, 0., LAVA)
 		slab(p + UP * .009, .911, .021, .298, DUSK, .007, 0., TILE)
+	var base = Vector3(0, -.845, 8.392)
+	turn(base, [[1.28, -1.48], [1.18, -.23], [1.24, -.14], [1.19, 0.]], GLASS, LAVA, 10)
+	hoop(base - UP * .144, UP, 1.196, .054, BAND, COPPER, 10)
+	brazier(base + Z * .33, .409)
 
 
 func gallery():

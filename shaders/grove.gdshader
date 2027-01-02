@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 #include "res://shaders/surface.gdshaderinc"
 #include "res://shaders/grove_light.gdshaderinc"
+#include "res://shaders/realm_light.gdshaderinc"
 
 uniform float wind = 0.;
 uniform bool animated = true;
@@ -150,10 +151,11 @@ void fragment() {
 	float quay = smoothstep(5.92,6.84,p.z)*(1.-smoothstep(8.6,10.,p.z))*smoothstep(-6.45,-5.27,p.x);
 	lit += vec3(.099,.082,.051)*quay*max(0.,n.y)*smoothstep(-1.36,-.82,p.y);
 	float doorway = smoothstep(4.92,6.036,p.x)*(1.-smoothstep(6.82,7.81,p.x))*smoothstep(1.76,4.15,-p.z);
-	lit += vec3(.32,.284,.161)*doorway*max(.0,n.y);
-	float threshold = smoothstep(-4.61,-3.54,p.z)*smoothstep(4.96,5.76,p.x)*(1.-smoothstep(7.32,7.98,p.x))*(1.-smoothstep(-.52,.84,p.z));
-	lit+=vec3(.117,.093,.061)*threshold*(1.-.59*leaf)*smoothstep(.23,1.22,p.y);
-	lit+=vec3(.219,.168,.086)*threshold*(1.-smoothstep(-2.9,-1.2,p.z))*smoothstep(.32,.81,n.y);
+	// The arch shades the near landing. Sunlight returns behind the arch.
+	float threshold = smoothstep(-4.35,-2.65,p.z)*(1.-smoothstep(-1.25,.32,p.z))
+		*smoothstep(4.96,5.76,p.x)*(1.-smoothstep(7.32,7.98,p.x));
+	lit *= mix(vec3(1.),vec3(.65,.78,.90),threshold*(1.-smoothstep(.12,1.68,p.y)));
+	lit += vec3(.27,.204,.106)*doorway*max(.0,n.y);
 	if (finish==8.) lit = mix(lit,col,.58);
 	float bank = 1.-smoothstep(-1.59,-.32,p.y);
 	lit = mix(lit,lit*vec3(.48,.66,.79)+vec3(.0,.042,.036),bank);
@@ -179,11 +181,26 @@ void fragment() {
 	vec2 finish_data = terrain_surface(finish);
 	bool luminous = finish==7. || finish==11. || finish==12. || finish==17.;
 	float painted = luminous ? 1. : mix(.21, .92, haze);
+	// Luminous windows, sky and distant haze retain their painted values.
+	// Project through the canopy along the sun ray, so the same moving
+	// leaf pattern runs across the upright piers, vines and the path below.
+	vec2 canopy_uv = p.xz + vec2(.6667,-.2381)*p.y;
+	float sprigs = canopy(canopy_uv*1.76+vec2(.42,.79),wind*1.21);
+	float dapple = smoothstep(.18,.78,.63*patterned+.37*sprigs);
+	float opening = (1.-dapple) * (.54+.46*shade);
+	vec3 light_pool = mix(vec3(.63,.77,.90),vec3(1.41,1.22,.98),opening);
+	float grazed = smoothstep(-.29,.85,lambert);
+	light_pool += vec3(.25,.19,.084)*opening*grazed;
+	lit *= mix(vec3(1.), light_pool * realm_light(0, canopy_uv, wind), 1.-painted);
+	lit += vec3(.12,.095,.047)*opening*(.37+.63*grazed)*(1.-painted);
+	// The sliver of sky between the crowns picks out the doorway carving.
+	float ray = canopy_uv.x - 7.42 + .31*canopy_uv.y + .59*sin(.62*wind);
+	lit += vec3(.31,.234,.112)*exp(-2.15*ray*ray)*(.89-.49*sprigs)*(1.-painted);
 	ALBEDO = lit * (1.-painted);
 	METALLIC = finish_data.x;
 	ROUGHNESS = finish_data.y;
 	SPECULAR = luminous ? 0. : .27;
-	AO = ao * (.54+.46*sun);
-	AO_LIGHT_AFFECT = .85;
-	EMISSION = lit * (painted + .29*finish_data.x);
+	AO = ao * (.64+.36*sun);
+	AO_LIGHT_AFFECT = .68;
+	EMISSION = lit * (painted + .29*finish_data.x) + edge_light(NORMAL,VIEW)*.14*(1.-painted);
 }

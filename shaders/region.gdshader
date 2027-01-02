@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 #include "res://shaders/surface.gdshaderinc"
 #include "res://shaders/grove_light.gdshaderinc"
+#include "res://shaders/realm_light.gdshaderinc"
 #include "res://shaders/region_light.gdshaderinc"
 
 uniform sampler2D seasons : source_color, filter_linear_mipmap, repeat_disable;
@@ -391,11 +392,35 @@ void fragment() {
 	vec2 finish_data = terrain_surface(kind);
 	bool luminous = kind==7. || kind==11. || kind==25. || kind==30. || kind==33. || kind==34.;
 	float painted = luminous ? 1. : mix(.21, .92, distance_fog);
+	// Luminous windows, sky and distant haze retain their painted values.
+	// Project moving light onto wall faces as well as roofs. Recesses
+	// receive coloured bounce while exposed planes catch the moving key.
+	vec2 plane = p.xz - p.y*sun_axis.xz/sun_axis.y;
+	vec3 local_light = realm_light(biome, plane, wind);
+	float facing = smoothstep(-.32,.68,lambert);
+	float direct = sun*(.32+.68*facing);
+	vec3 return_light = mix(fill_light.rgb,vec3(1.),.37);
+	vec3 side_light = mix(return_light, vec3(1.19,1.14,1.08),direct);
+	if (biome==1 || biome==2 || biome==6) {
+		// Wind-driven ice haze, firelight and dust wash over vertical surfaces.
+		float sweep = plane.x*.91 + plane.y*.72 - wind*(biome==2 ? 1.27 : .53);
+		float wash = sin(sweep+.56*sin(plane.y*1.6+wind*.67));
+		side_light *= mix(vec3(.72,.79,.89),vec3(1.14,1.1,1.03),smoothstep(-.85,.82,wash));
+	}
+	if (biome==3 || biome==7 || biome==4) {
+		float leaf_shadow = canopy(plane*.83,wind*(biome==4 ? .81 : .56));
+		side_light *= mix(vec3(1.17,1.11,1.04), vec3(.71,.81,.95), leaf_shadow);
+	}
+	if (biome==2 || biome==5 || biome==3 || biome==7) {
+		float glow = flame(p,west)*(1.+.19*sin(wind*1.47)) + flame(p,east)*(1.+.15*sin(wind*1.79));
+		lit += lamp_color.rgb * glow * .32 * (1.-painted);
+	}
+	lit *= mix(vec3(1.),local_light*side_light,1.-painted);
 	ALBEDO = lit * (1.-painted);
 	METALLIC = finish_data.x;
 	ROUGHNESS = finish_data.y;
 	SPECULAR = luminous ? 0. : .27;
-	AO = ao * (.54+.46*sun);
-	AO_LIGHT_AFFECT = .85;
-	EMISSION = lit * (painted + .29*finish_data.x);
+	AO = ao * (.64+.36*sun);
+	AO_LIGHT_AFFECT = .68;
+	EMISSION = lit * (painted + .29*finish_data.x) + edge_light(NORMAL,VIEW)*.14*(1.-painted);
 }

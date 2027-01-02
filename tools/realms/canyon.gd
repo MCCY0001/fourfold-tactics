@@ -490,6 +490,7 @@ func forecourt():
 		brushland(p + UP * 1.429 - Z * .384 - X * s * .62, .94)
 		timber(p + UP * .62, p + UP * .317 - X * s * 1.611, .209, .194, BEAM)
 	landing(Vector3(0, -.016, 5.121), 1.634, 8, .157, .199, HONEY, WOOD)
+	berth(Vector3(0, -1.242, 6.713), 2.46, HONEY)
 
 
 func gallery():

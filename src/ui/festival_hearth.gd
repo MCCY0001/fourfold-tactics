@@ -30,6 +30,7 @@ func figure(h,race,area,yaw,kind,night=false):
 		world.size=Vector2i(360,360)
 		world.own_world_3d=true
 		world.transparent_bg=true
+		world.msaa_3d=Viewport.MSAA_2X
 		h.add_child(world)
 		var camera=Camera3D.new()
 		camera.projection=Camera3D.PROJECTION_ORTHOGONAL

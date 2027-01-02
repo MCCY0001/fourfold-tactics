@@ -507,6 +507,15 @@ func forecourt():
 			if j == 0:
 				column(q + UP * h, .069, .468, NAVY, METAL)
 				lamp(q + UP * (h + .431), 1.314)
+	# Bridge the lip under the icicles, then step onto a snow-covered ice shelf.
+	slab(Vector3(0, -.063, 4.967), 1.39, .38, .196, SNOWPACK, .024, 0., SNOW)
+	var foot = Vector3(0, -1.195, 7.426)
+	turn(foot, [[1.45, -1.06], [1.42, -.19], [1.27, -.048]], ICE, GLACIER, 9)
+	turn(foot, [[1.27, -.061], [1.21, 0.]], SNOWPACK, SNOW, 9)
+	for side in [-1, 1]:
+		column(foot + X * side * .95, .093, .265, NAVY, METAL, 8)
+		column(foot + X * side * .95 + UP * .237, .122, .044, accent, METAL, 8)
+		lamp(foot + X * side * .95 + UP * .281, .936)
 
 
 func gallery():

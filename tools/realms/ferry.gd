@@ -547,7 +547,7 @@ func forecourt():
 	foundation_wall(false, WOOD)
 	for j in range(-4, 5):
 		var p = Vector3(j * 1.094, -.127, 5.061)
-		post(p, .144, .157)
+		post(p - UP * (.24 if j == 0 else 0.), .144, .157)
 		if j < 4:
 			timber(p - UP * 1.231, p + X * 1.092 - UP * .033, .122, .171, TIMBER)
 			rope(p - UP * .099, p + X * 1.091 - UP * .099, .386, .037, CORD)
@@ -557,9 +557,10 @@ func forecourt():
 	for s in [-1, 1]:
 		for k in range(3):
 			var q = Vector3(s * (1.431 + 1.597 * k), -.321, 5.937)
-			post(q, .121, .573, k != 1)
+			# Low lights beside the stairs stay below the nearest playable row.
+			post(q, .121, .267 if k == 0 else .573, k != 1)
 			if k < 2:
-				rope(q + UP * .416, q + X * s * 1.597 + UP * .416, .277, .033, CORD)
+				rope(q + UP * (.127 if k == 0 else .416), q + X * s * 1.597 + UP * .416, .277, .033, CORD)
 		var p = Vector3(4.831 * s, -.876, 6.698)
 		island(p, 1.052, 1.132)
 		thicket(p, .967, true)
@@ -567,10 +568,13 @@ func forecourt():
 			var r = p - X * s * (.273 + i * .231) + Z * vary(.31)
 			thicket(r, .651 + vary(.169), i == 3)
 	landing(Vector3(0, -.266, 5.834), 1.977, 6, .151, .246, HONEY, WOOD)
-	for i in range(7):
-		var p = Vector3(-2.732 + .633 * i, -1.373, 7.131 + vary(.56))
-		column(p - UP * .286, .183, .298, FIR, WOOD, 8)
-		torch(p + UP * .014, .491 + vary(.146))
+	berth(Vector3(0, -1.191, 7.31), 2.84, PLANK)
+	# Keep the centre clear for disembarking, with lanterns on both sides.
+	for side in [-1, 1]:
+		for i in 4:
+			var p = Vector3(side * (1.83 + .573 * i), -1.373, 7.131 + vary(.46))
+			column(p - UP * .286, .183, .298, FIR, WOOD, 8)
+			torch(p + UP * .014, .491 + vary(.146))
 
 
 func gallery():

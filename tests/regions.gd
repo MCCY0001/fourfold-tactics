@@ -86,9 +86,28 @@ func inspect_models(venue):
 				pushed += 1
 		check(count > 0 and not pushed, "free space " + str(part.name) + " " + str(pushed))
 		examined += count
+	if theme in [1, 2, 3, 6]:
+		check_landing(venue)
 	if theme in [5, 6]:
 		check_crossing(venue)
 	visited[fixture] = venue.name
+
+
+# Sample across the approach, just beyond the last tread, in forecourt space.
+# A beam below the water or a lantern in the path must not pass for a landing.
+func check_landing(venue):
+	var end = {1: Vector2(7.11,-1.195), 2: Vector2(7.76,-.845),
+		3: Vector2(7.66,-1.12), 6: Vector2(7.055,-1.171)}[theme]
+	var faces = venue.get_node("Forecourt").mesh.get_faces()
+	for x in [-.37, 0., .37]:
+		var p = Vector3(x, end.y, end.x)
+		var top = -10.
+		for i in range(0, faces.size(), 3):
+			var hit = Geometry3D.segment_intersects_triangle(
+				p + Vector3.UP * 1.5, p - Vector3.UP * .25, faces[i], faces[i+1], faces[i+2])
+			if hit != null:
+				top = maxf(top, hit.y)
+		check(absf(top - p.y) < .025, "clear landing " + str([theme, g.mode, p, top]))
 
 
 func check_crossing(venue):

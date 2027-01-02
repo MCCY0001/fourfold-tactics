@@ -113,5 +113,5 @@ void fragment() {
         }
         glow += mix(sqrt(ink),vec3(1.),.19) * max(0.,shine) * (.51+.49*bevel);
     }
-    EMISSION = glow;
+    EMISSION = glow + edge_light(NORMAL, VIEW) * (.18 + .19 * gloss);
 }

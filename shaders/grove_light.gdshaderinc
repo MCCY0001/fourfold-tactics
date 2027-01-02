@@ -32,7 +32,7 @@ float sunlight(vec3 p) {
 // Soft moving light projected through leaves, in world coordinates.
 float canopy(vec2 p, float time) {
 	vec2 a = p*vec2(.194,.233);
-	a += vec2(.019*sin(time*.56+p.y),.014*cos(time*.68+p.x));
+	a += vec2(.043*sin(time*.61+p.y*.79),.031*cos(time*.48+p.x*.84));
 	vec2 q = vec2(.015,.012)+abs(fract(a*.5+vec2(.16,.38))*2.-1.)*vec2(.469,.411);
 	vec4 sample0 = textureLod(grove_leaves,q,4.25);
 	return smoothstep(.27,.78,sample0.a*(1.-sample0.r*.71));

@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 #include "res://shaders/surface.gdshaderinc"
 #include "res://shaders/grove_light.gdshaderinc"
+#include "res://shaders/realm_light.gdshaderinc"
 #include "res://shaders/region_light.gdshaderinc"
 uniform sampler2D mask : filter_nearest;
 uniform sampler2D targets : filter_nearest, repeat_disable, hint_default_transparent;
@@ -20,6 +21,7 @@ uniform float focus=0.;
 uniform float grid_alpha=0.32;
 uniform vec2 bounds=vec2(4.5);
 uniform sampler2D rocks : filter_nearest;
+uniform vec4 shadow_tint : source_color = vec4(.62,.68,.79,1.);
 uniform bool cast_enabled=false;
 uniform sampler2D cast_image : filter_linear, repeat_disable;
 uniform vec3 cast_x;
@@ -37,14 +39,22 @@ float walk_edge(vec2 uv, vec2 cell_pos, vec2 edge_dist){
  return min(near_x ? 1. : edge_dist.x, near_y ? 1. : edge_dist.y);
 }
 
+varying vec2 penumbra_offset;
+
+// Keep the core fixed under the feet. Drift and diffuse the outer shadow
+// without rendering the light camera every frame while the army is idle.
 float cast_at(vec3 p){
  vec2 uv=vec2(.5)+vec2(dot(p,cast_x),dot(p,cast_y));
- vec2 step0=vec2(.018,.018);
- float inner=texture(cast_image,uv).a;
- float outer=texture(cast_image,uv+step0*.145).a+texture(cast_image,uv-step0*.145).a;
- outer+=texture(cast_image,uv+vec2(step0.x,-step0.y)*.145).a;
- outer+=texture(cast_image,uv+vec2(-step0.x,step0.y)*.145).a;
- return .42*inner+.145*outer;
+ vec2 mid=uv+penumbra_offset*.48;
+ vec2 far_uv=uv+penumbra_offset;
+ vec2 d=vec2(.0021);
+ vec2 r=vec2(.0049,0.);
+ float core=texture(cast_image,uv).a;
+ float near_ring=texture(cast_image,mid+d).a+texture(cast_image,mid-d).a
+                +texture(cast_image,mid+vec2(d.x,-d.y)).a+texture(cast_image,mid-vec2(d.x,-d.y)).a;
+ float halo=texture(cast_image,far_uv+r).a+texture(cast_image,far_uv-r).a
+           +texture(cast_image,far_uv+r.yx).a+texture(cast_image,far_uv-r.yx).a;
+ return .24*core+.12*near_ring+.07*halo;
 }
 uniform sampler2D heraldry : filter_linear, repeat_disable;
 uniform int home_race=0;
@@ -64,6 +74,11 @@ void vertex(){
  vec3 world_pos=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
  coords=world_pos.xz;
  elevation=world_pos.y;
+ float pace=biome==2 ? 1.14 : (biome==5 ? .82 : (biome==4 ? .28 : .52));
+ float t=wind*pace;
+ vec2 sway=vec2(sin(t)+.29*sin(1.71*t),.52*sin(.73*t));
+ if(biome==3 || biome==7) sway=sway.yx;
+ penumbra_offset=sway*(biome==0 ? .0046 : .0034);
 }
 float rand2(vec2 p){
  return fract(sin(dot(p,vec2(47.31,139.215)))*37783.5);
@@ -240,6 +255,7 @@ void fragment(){
   col=tile_color*(.657+.38*limestone.g+.075*light+.033*(mineral-.5));
   col=mix(col,lichens*vec3(1.13,1.17,1.02),moss*.69);
   float leaf_shade=canopy(coords,t);
+  leaf_shade=mix(leaf_shade,canopy(coords*1.76+vec2(.42,.79),t*1.21),.21);
   float sun=sunlight(vec3(coords.x,elevation,coords.y));
   float vignette=smoothstep(1.28,5.4,length(coords*vec2(1.12,.86)));
   float shade=clamp(.32*(1.-sun)+leaf_shade*(.146+.69*vignette)+.07*edge,0.,1.);
@@ -356,10 +372,11 @@ void fragment(){
   col=mix(col,fill,mark*cut*.85);
   col*=1.+cut*(left-right)*.187;
  }
+ col*=realm_light(biome,coords,t);
  col*=1.-(biome==0?.027:.062)*edge*edge;
  if (cast_enabled){
   float cover=cast_at(vec3(coords.x,elevation,coords.y));
-  col*=mix(vec3(1.),vec3(.618,.684,.788),cover);
+  col*=mix(vec3(1.),shadow_tint.rgb,cover);
  }
  vec2 q=coords/step_size+4.5;
  vec2 tile=floor(q);
@@ -389,17 +406,12 @@ void fragment(){
   col+=vec3(.31,.28,.19)*bevel*facing*a*.44;
   bool blocked=texture(rocks,(tile+.5)/9.).r>.5;
   if (blocked){
-   if (biome==0){
-    vec2 delta=local-vec2(.57,.59);
-    col*=1.-.56*(1.-smoothstep(.23,.52,length(delta)));
-   }else{
-    vec2 foot=local-vec2(.5,step_size.x<1.1?.666:.645);
-    vec2 shadow=foot+sun_axis.xz*.103;
-    float spread=(biome==3 || biome==7)?.329:.412;
-    float base=1.-smoothstep(spread*.38,spread,length(foot*vec2(.92,1.16)));
-    float cast=1.-smoothstep(.066,spread,length(shadow*vec2(1.,1.32)));
-    col*=1.-.351*base-.197*cast;
-   }
+   // Match the cell-relative centre of the upright obstacle. Let the
+   // projected silhouette carry the long shadow instead of a second oval.
+   vec2 foot=local-vec2(.5,.635);
+   float spread=(biome==3 || biome==7)?.283:.335;
+   float contact=1.-smoothstep(.074,spread,length(foot*vec2(.95,1.13)));
+   col*=mix(vec3(1.),shadow_tint.rgb*.87,contact);
   }
   col*=1.-(0.028+0.028*focus)*mod(tile.x+tile.y,2.);
   col=mix(col,biome==3?vec3(.83,.81,1.):vec3(.095,.112,.085),line*a*(1.-.46*edge_fade));

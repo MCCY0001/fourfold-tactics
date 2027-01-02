@@ -68,8 +68,9 @@ void fragment(){
     float finish = material_id;
     float occlusion = clamp(UV2.y - 2. * finish, 0., 1.);
     vec3 n = NORMAL;
-    vec3 dye = pow(COLOR.rgb, vec3(1. / 2.2));
-    float fresnel = pow(1. - abs(n.z), 3.);
+    vec3 dye = pow(clamp(COLOR.rgb, vec3(0.), vec3(1.)), vec3(1. / 2.2));
+    vec3 rim_light = edge_light(n, VIEW);
+    float face = smoothstep(-.58,.88,dot(n,normalize(vec3(-.34,.53,.93))));
     float fine = 1. - smoothstep(.65, 2.2, length(fwidth(local_point)));
     vec3 p = local_point;
     float grain = sin(p.y*2.7 + sin(p.x*.5)) * sin(p.z + p.x*.82) * fine;
@@ -86,16 +87,16 @@ void fragment(){
         material.y += .009 * grain + .12 * occlusion - .07 * border;
         dye = mix(dye, gold ? vec3(1.,.72,.26) : vec3(.70,.82,1.), .22 + .14 * border);
         shine = .5;
-        accent = dye * (.118 + .12 * fresnel + .105 * border);
-        NORMAL = normalize(n + vec3(-slope / max(length(slope), .001),0.) * border * .24);
+        accent = dye * (.18 + .065 * border);
+        NORMAL = normalize(n + vec3(-slope / max(length(slope), .001),0.) * border * .13);
     } else if (finish == 7.) {
         material = LEATHER;
         material.y += .06 * grain;
         shine = .36;
     } else if (finish == 8.) {
         material = CLOTH;
-        dye *= .86 + .012 * grain;
-        accent = dye * .22 * fresnel;
+        dye *= .94 + .012 * grain;
+        accent = dye * (.05 + .15 * face);
     } else if (finish == 9.) {
         material = TIMBER;
         dye *= 1. + .06 * sin(.76*p.y+.31*p.x+.18*sin(.25*p.z)+.65*sin(.14*p.x)) * fine;
@@ -103,39 +104,47 @@ void fragment(){
         material.y = .52;
     } else if (finish == 11.) {
         material.y = .64;
-        dye *= vec3(.80,.85,.94);
+        dye *= vec3(.92,.93,.98);
         float curl = pow(max(0., 1. - abs(n.y - .24 * n.x - .49)), 6.);
-        accent = vec3(.18,.078,.046) * fresnel + vec3(.09,.051,.029) * curl;
+        accent = dye * vec3(.18,.14,.14) + vec3(.15,.094,.072) * curl;
     } else if (finish == 14.) {
-        accent = dye * vec3(.74,.57,.54) + vec3(.09,.025,.01) * fresnel;
-        dye *= vec3(.33,.38,.39);
+        // Hair and the brow are already baked into the portrait. Keep a soft
+        // rose half-tone under the cheek, with a small live diffuse response.
+        occlusion *= .14;
+        vec3 skin = dye * mix(vec3(.91,.71,.71), vec3(1.,.98,.97), face);
+        accent = skin * .94 + vec3(.05,.031,.023) * face * face;
+        dye = skin * .15;
         material.y = .72;
-        shine = .18;
+        shine = .12;
     } else if (finish == 3.) {
         material = CRYSTAL;
         shine = .56;
         accent = dye * .28;
     } else if (finish >= 4. && finish <= 6.) {
         // Preserve the painted eyes, eyebrows and luminous inlays.
-        accent = dye;
+        accent = finish == 5. ? dye * mix(vec3(.96,.82,.84),vec3(1.),face) : dye;
         occlusion = 0.;
         dye = vec3(0.);
         shine = 0.;
     }
-    if (venue_axis.y > .1 && (finish < 4. || finish >= 7.)) {
+    bool solid = finish < 4. || (finish >= 7. && finish < 14.);
+    if (solid) {
+        accent += rim_light * (.55 + .26 * material.x);
+    }
+    if (venue_axis.y > .1 && solid) {
         vec3 point = surface_point + vec3(0.,.048,0.);
         vec2 uv = (point.xz - point.y * venue_axis.xz / venue_axis.y + vec2(13.,18.)) / 26.;
         float shade = smoothstep(.062,.196, texture(venue_depth,uv).r - point.y);
         // Small figures need a little diffuse bounce when facing away from the sun.
         float value = dot(dye, vec3(.25,.6,.15));
-        accent += dye * (.09 + .40*smoothstep(.30,.83,value) - .08*shade);
+        accent += dye * (.06 + .19*smoothstep(.30,.83,value) - .04*shade);
         accent += vec3(.17,.116,.058) * border * material.x;
         dye *= 1. - .18 * shade;
-        accent += mix(vec3(.03,.24,.65),vec3(.89,.097,.042),max(0.,team)) * abs(team) * fresnel;
+        accent += mix(vec3(.03,.24,.65),vec3(.89,.097,.042),max(0.,team)) * abs(team) * pow(1.-abs(n.z),3.);
     }
     // Finish follows the garment in sculpt space, including cloth folds.
     // No screen-space halos, extra draw passes or light on faces and skin.
-    if(garment_rank>0. && (finish<5. || (finish>=7. && finish<14.)) && farewell.a<=0. && crystallize<=0.){
+    if(garment_rank>0. && (solid || finish==4.) && farewell.a<=0. && crystallize<=0.){
         float jewel = (finish==2. || finish==3. || finish==4. || finish==13.) ? 1. : 0.;
         float glint = clamp(n.y*.72-n.x*.48+.22,0.,1.);
         float spec = max(0.,dot(n,normalize(vec3(-.39,.75,1.73))));
@@ -188,7 +197,7 @@ void fragment(){
     METALLIC = material.x;
     ROUGHNESS = material.y;
     SPECULAR = shine;
-    AO = 1. - occlusion * .58;
-    AO_LIGHT_AFFECT = .46;
-    EMISSION = accent * (1. - .45 * occlusion);
+    AO = 1. - occlusion * .43;
+    AO_LIGHT_AFFECT = .35;
+    EMISSION = accent * (1. - .26 * occlusion);
 }

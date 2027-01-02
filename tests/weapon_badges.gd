@@ -185,15 +185,30 @@ func obstacle_clearance():
 			for z in g.obstacles:
 				var obstacle=outcrop.new().build([z],m.spacing,theme)
 				var vertices=obstacle.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+				var at = Vector3((z % 9 - 4) * m.spacing.x, 0., (int(z / 9) - 4) * m.spacing.y)
+				var footprint = obstacle.mesh.get_aabb()
+				var size = m.spacing.x * .48
+				check(
+					absf(footprint.position.x-at.x)<size and absf(footprint.end.x-at.x)<size
+					and absf(footprint.position.z-at.z)<size and absf(footprint.end.z-at.z)<size,
+					["obstacle footprint",theme,mode,z]
+				)
 				if theme != 0:
-					var at = Vector3((z % 9 - 4) * m.spacing.x, 0., (int(z / 9) - 4) * m.spacing.y)
-					var footprint = obstacle.mesh.get_aabb()
-					var size = m.spacing.x * .48
-					check(
-						absf(footprint.position.x-at.x)<size and absf(footprint.end.x-at.x)<size
-						and absf(footprint.position.z-at.z)<size and absf(footprint.end.z-at.z)<size,
-						["obstacle footprint",theme,mode,z]
-					)
+					var source = outcrop.MESHES[theme]
+					var variant = outcrop.variant_at(theme,z)
+					if variant:
+						source = source.get_meta("variants")[variant-1]
+					var original = source.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+					# Rotation and translation preserve every distance at one uniform scale.
+					var ratio = footprint.size.y / source.get_aabb().size.y
+					var upright = vertices.size() == original.size()
+					for j in mini(vertices.size(),original.size()):
+						var delta = vertices[j] - vertices[0]
+						var expected = (original[j] - original[0]) * ratio
+						if absf(delta.y-expected.y) > .0001 or absf(delta.length()-expected.length()) > .0001:
+							upright = false
+							break
+					check(upright,["upright obstacle",theme,mode,z])
 				obstacle.free()
 				if not g.inside(z-9): continue
 				for zoom in [.76,1.,1.84]:

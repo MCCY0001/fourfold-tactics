@@ -77,7 +77,7 @@ void fragment() {
 	ALBEDO = base * .82;
 	METALLIC = finish_data.x;
 	ROUGHNESS = finish_data.y;
-	AO = ao * (.55+.45*exposure);
+	AO = ao * (.65+.35*exposure);
 	AO_LIGHT_AFFECT = .8;
-	EMISSION = base * (finish_id==7. ? .7 : .19 + .26*finish_data.x);
+	EMISSION = edge_light(NORMAL,VIEW)*.14 + base * (finish_id==7. ? .7 : .19 + .26*finish_data.x);
 }

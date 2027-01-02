@@ -135,5 +135,5 @@ void fragment(){
     METALLIC = finish_data.x;
     ROUGHNESS = finish_data.y;
     SPECULAR = .24;
-    EMISSION = col * glow;
+    EMISSION = col * glow + edge_light(NORMAL, VIEW)*.14;
 }

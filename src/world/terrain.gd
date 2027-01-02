@@ -19,11 +19,13 @@ static func make(biome, extent, spacing):
 		for x in size.x:
 			var center = Vector3((x - size.x / 2) * spacing.x, 0., (y - size.y / 2) * spacing.y)
 			var tint = base * (1. + b.noise(.034) - .022 * ((x + y) % 2))
+			# A shallow rear bevel keeps the coping behind the last row at low camera angles.
+			var notch = [.041, .038, .036, .035, .044, .039, .037, .038][biome] + b.noise(.018 if biome else .022)
 			b.slab(
 				center,
 				Vector3(spacing.x - joint, .18, spacing.y - joint),
 				tint,
-				bevel,
-				[.041, .038, .036, .035, .044, .039, .037, .038][biome] + b.noise(.018 if biome else .022)
+				minf(.014, bevel) if y == 0 else bevel,
+				minf(.026, notch) if y == 0 else notch
 			)
 	return b.finish()

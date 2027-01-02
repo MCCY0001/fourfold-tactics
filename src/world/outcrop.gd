@@ -15,7 +15,7 @@ const MESHES = [
 var tool = SurfaceTool.new()
 var rng = RandomNumberGenerator.new()
 var center
-var profile: Basis
+var scale_factor: float
 
 
 func build(cells, spacing, theme):
@@ -23,30 +23,18 @@ func build(cells, spacing, theme):
 	if cells.is_empty():
 		return node
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var size = minf(1.13, spacing.x)
-	if not theme:
-		profile = (
-			Basis(Vector3(.98, 0, 0), Vector3(0, .72, .44 if spacing.x == 1. else .28), Vector3(0, 0, .82))
-			* size
-		)
+	# The camera already foreshortens the board. Keep the full sculpt upright
+	# and leave room for the status badges of the preceding rank.
+	scale_factor = spacing.x * (.65 if theme == 0 else .8)
 	for z in cells:
 		rng.seed = 8249 + 139 * z + theme * 569
 		center = Vector3((z % 9 - 4) * spacing.x, 0., (int(z / 9) - 4) * spacing.y)
+		center.z += .135 * spacing.y
 		if theme == 0:
-			center.z += .075 * size
 			cluster()
 		else:
-			# Keep regular pieces upright. Bias the footprint toward the near
-			# edge so the preceding rank's health and armour stay unobscured.
-			var close_ranks = spacing.x == 1.
-			center.z += (.169 if close_ranks else .167) * size
 			var turn = rng.randf_range(-1., 1.) * [0., .294, .271, .369, .242, .411, .321, .021][theme]
-			var shape = Vector3(.975, .866, .863) if close_ranks else Vector3(1.02, 1.041, .935)
-			var basis = Basis(Vector3.UP, turn).scaled(shape * size)
-			# A slight fore-slope on the elevated detail, just as on the original
-			# moss crests. Keep the bases squarely on their tiles.
-			if theme != 1:
-				basis.y.z += (.178 if close_ranks else .124) * size
+			var basis = Basis(Vector3.UP, turn) * scale_factor
 			var sample = MESHES[theme]
 			var variation = variant_at(theme, z)
 			if variation:
@@ -74,14 +62,14 @@ static func variant_at(theme, z):
 
 
 func face(a, b, c, color, material = 0):
-	var normal = (profile * (b - a)).cross(profile * (c - a))
+	var normal = (b - a).cross(c - a)
 	if normal.length_squared() < 1e-12:
 		return
 	tool.set_normal(normal.normalized())
 	tool.set_color(Color(color))
 	for p in [a, b, c]:
 		tool.set_uv(Vector2(material, p.y * 1.3))
-		tool.add_vertex(center + profile * p)
+		tool.add_vertex(center + scale_factor * p)
 
 
 func polar(a):

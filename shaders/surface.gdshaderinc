@@ -13,6 +13,15 @@ vec3 visible_normal(vec3 n, vec3 eye) {
 	return normalize(dot(n, eye) < 0. ? -n : n);
 }
 
+// A warm shoulder light and a cool return follow the visible silhouette.
+// The broad falloff keeps low-poly edges quiet as the camera turns.
+vec3 edge_light(vec3 n, vec3 eye) {
+	float rim = 1. - clamp(abs(dot(n, eye)), 0., 1.);
+	float warm = max(0., dot(n, vec3(-.72,.69,.06)));
+	float cool = max(0., dot(n, vec3(.87,.43,.09)));
+	return rim * rim * (vec3(.105,.104,.138) + vec3(.49,.29,.10)*warm + vec3(.15,.26,.44)*cool);
+}
+
 // The terrain atlas has its own material IDs, independent of model pigments.
 vec2 terrain_surface(float id) {
 	if (id == 5. || id == 20. || id == 23. || id == 26.) return vec2(.65, .39);

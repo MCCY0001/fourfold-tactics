@@ -1308,6 +1308,7 @@ func build_model(race, look, area):
 	if studio == null:
 		studio = SubViewport.new()
 		studio.own_world_3d = true
+		studio.msaa_3d = Viewport.MSAA_2X if m.handheld else Viewport.MSAA_4X
 		studio.transparent_bg = true
 		studio.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		add_child(studio)
@@ -1346,6 +1347,7 @@ func refresh_tiles():
 	tiles = SubViewport.new()
 	tiles.size = Vector2i(96 * SHELF_SIZE, 96)
 	tiles.own_world_3d = true
+	tiles.msaa_3d = Viewport.MSAA_2X
 	tiles.transparent_bg = true
 	tiles.render_target_update_mode = SubViewport.UPDATE_ONCE
 	add_child(tiles)
