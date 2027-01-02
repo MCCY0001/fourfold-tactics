@@ -114,20 +114,8 @@ func update(m, pos, dt = 1.):
 # One depth-tested particle batch per impact, sampled on the deployment clock.
 func raise_dust(m,z,rate,building):
 	if not dust_quad:
-		var soft = GradientTexture2D.new()
-		soft.gradient = Gradient.new()
-		soft.gradient.offsets = PackedFloat32Array([0.,.5,.82,1.])
-		soft.gradient.colors = PackedColorArray([Color.WHITE,Color("ffffffdf"),Color("ffffff57"),Color("ffffff00")])
-		soft.fill = GradientTexture2D.FILL_RADIAL
-		soft.fill_from = Vector2(.5,.5)
-		soft.fill_to = Vector2(1.,.5)
-		soft.width = 32
-		soft.height = 32
-		var mat = StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.vertex_color_use_as_albedo = true
-		mat.albedo_texture = soft
+		var mat = ShaderMaterial.new()
+		mat.shader = preload("res://shaders/landing_dust.gdshader")
 		dust_quad = QuadMesh.new()
 		dust_quad.material = mat
 	var cloud = MultiMeshInstance3D.new()
@@ -135,12 +123,13 @@ func raise_dust(m,z,rate,building):
 	var mm = MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
+	mm.use_custom_data = true
 	mm.mesh = dust_quad
-	mm.instance_count = 42 if building else 34
+	mm.instance_count = 72 if building else 52
 	cloud.multimesh = mm
 	m.world.add_child(cloud)
 	cloud.position = m.point(z)
-	var film = m.enqueue("dust",cloud,0.,(.62 if building else .84)*rate,{"cell":z,"building":building})
+	var film = m.enqueue("dust",cloud,0.,(1.18 if building else 1.06)*rate,{"cell":z,"building":building})
 	dust_frame(m,film,0.)
 
 
@@ -153,34 +142,53 @@ func dust_frame(m,f,u):
 	var scale_factor=m.board_scale()
 	for i in mm.instance_count:
 		var angle=2.39996*i+f.cell*.73
-		var seed=fposmod(i*.38197+f.cell*.17,1.)
+		var seed=fposmod(i*.75488+f.cell*.17,1.)
+		var phase=fposmod(i*.56984+f.cell*.31,1.)
 		var offset=Vector3(cos(angle),0.,sin(angle))
+		var tangent=Vector3(-offset.z,0.,offset.x)
 		var size:float
 		var aspect:float
 		var color:Color
+		var grit=f.building and i>=48
 		if f.building:
-			# Thick tufts under a shorter ballistic spray of grit.
-			var grit=i>=26
-			var t=clampf((u-.08*seed)*(1.55 if grit else 1.1),0.,1.)
-			var spread=1.-pow(1.-t,3.)
-			offset*=.25+(.32+.30*seed)*spread
-			offset.y=.035+((.6+1.26*seed)*t*(1.-t) if grit else (.12+.33*seed)*t)
-			size=.044+.051*seed if grit else (.18+.39*spread)*(.68+.54*seed)
-			aspect=1. if grit else .72
-			color=Color("88542d").lerp(Color("fff1c9"),seed)
-			color.a=(1. if grit else .82)*smoothstep(0.,.075,t)*(1.-smoothstep(.12,1.,t))
+			# Grit lands quickly. A second layer rolls up from the base,
+			# shearing sideways as the low pressure front loses speed.
+			var rising=i>=30 and not grit
+			var lag=.09+.11*phase if rising else .034*phase
+			var t=clampf((u-lag)/(1.-lag),0.,1.)
+			var base=.24/maxf(absf(offset.x),absf(offset.z))
+			if grit:
+				t=minf(1.,t*(2.2+seed))
+				offset*=base+(.31+.44*phase)*t
+				offset.y=.036+(1.+1.06*seed)*t*(1.-t)
+				size=.043+.052*phase
+				aspect=.8
+				color=Color("83543a").lerp(Color("ffe1a4"),seed)
+				color.a=smoothstep(0.,.06,t)*(1.-smoothstep(.64,1.,t))
+			else:
+				var spread=1.-pow(1.-t,4.1 if not rising else 2.15)
+				offset*=base+(.32+.25*phase)*spread
+				offset+=tangent*(sin(angle*3.+t*4.)*.14*t)
+				offset.y=.034+((.36+.42*seed) if rising else (.08+.20*phase))*t
+				size=(.15+.46*spread)*(.66+.58*seed)
+				aspect=.96 if rising else .56+.18*t
+				color=Color("ad805a").lerp(Color("ffebbd"),seed)
+				color.a=(.46 if rising else .68)*smoothstep(0.,.11 if rising else .045,t)*(1.-smoothstep(.15,1.,t))
 		else:
-			# A low, almost continuous dust ring slows and thins out at the edge.
-			var spread=1.-pow(1.-u,2.)
-			offset*=.16+(.48+.055*sin(angle*5.)+.035*seed)*spread
-			offset.y=.026+.058*seed*sin(u*PI)
-			size=(.11+.18*spread)*(.8+.38*seed)
-			aspect=.52
-			color=Color("c9a57b").lerp(Color("fff0d3"),seed)
-			color.a=(.44+.28*seed)*smoothstep(0.,.09,u)*(1.-smoothstep(.21,1.,u))
+			# A footfall leaves a thin rolling ring with gaps as it disperses.
+			var t=clampf((u-.046*phase)/(1.-.046*phase),0.,1.)
+			var spread=1.-pow(1.-t,2.75)
+			offset*=.14+(.50+.06*sin(angle*5.)+.13*phase)*spread
+			offset+=tangent*(.17*seed*t)
+			offset.y=.048+.105*seed*sin(t*PI)+.11*t*t*phase
+			size=(.131+.25*spread)*(.77+.51*seed)
+			aspect=.48+.22*t
+			color=Color("c59c72").lerp(Color("fff3d8"),seed)
+			color.a=(.44+.31*seed)*smoothstep(0.,.07,t)*(1.-smoothstep(.27,.86+.14*phase,t))
 		var scale0=Vector3(size,size*aspect,size)*scale_factor
 		mm.set_instance_transform(i,Transform3D(camera.scaled_local(scale0),offset*scale_factor))
 		mm.set_instance_color(i,color)
+		mm.set_instance_custom_data(i,Color(u,phase,float(grit),0.))
 
 
 func land(m, z, k, rate, play_cast=true):
@@ -221,13 +229,15 @@ func draw(h):
 		if fx.k in D.SPELLS:
 			SpellFX.pulse(h, fx, t)
 			continue
+		# Troops and structures have a depth-tested wave on the board. Don't
+		# superimpose the targeting reticle on the landing.
+		if fx.k in D.ARMY or fx.k in D.BUILDINGS:continue
 		var p = m.board_c[fx.z]
 		var r = m.tile.x * (.14 + .54 * (1. - pow(1. - t, 3.)))
 		var ink = Color(fx.color, 1. - t)
 		if fx.z not in h.ground_targets:
 			# The second half of the radius channel encodes a fading impact.
 			h.ground_targets[fx.z]=Color(fx.color,.5+.5*t)
-		if fx.k in D.ARMY or fx.k in D.BUILDINGS:continue
 		for j in 12:
 			var a = j * TAU / 12.
 			var q = p + Vector2(cos(a), sin(a) * .6) * r * .87

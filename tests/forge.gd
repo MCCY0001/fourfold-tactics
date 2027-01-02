@@ -254,7 +254,8 @@ func directional_hits():
 	var fx = m.impact
 	var sparks = fx.WeaponFX
 	for level in range(1,7):
-		for i in (10 + 2 * level):
+		check(sparks.spark_count(level)>sparks.spark_count(level-1),"denser spray with damage")
+		for i in sparks.spark_count(level):
 			var start = sparks.fragment(i, 0., level)
 			var tip = sparks.fragment(i, .5, level)
 			check(start.x < 0. and tip.x > absf(tip.y), ["forward spray",level,i])
@@ -265,8 +266,10 @@ func directional_hits():
 		var unit = g.spawn(5 if z==29 else 4,0,z)
 		unit.ap = 2
 		unit.rage = 9 if z==41 else 0
-		g.spawn(4,1,40)
+		var victim = g.spawn(4,1,40)
 		m.sync()
+		# The lethal case leaves the live-body table at contact.
+		var rig = m.bodies[victim.id].get_child(0)
 		m.command("hit",z,40)
 		var contact = m.films[0].contact
 		m._process(contact - .01)
@@ -278,6 +281,7 @@ func directional_hits():
 			var aim = m.board_c[z].direction_to(m.board_c[40])
 			check(sparks.axis(m.cam,flash).dot(aim)>.99, ["camera projected spray",z])
 			check(flash.level==(6 if z==41 else 2), ["damage tier",z])
+			check(rig.position.normalized().dot(flash.dir)>.99,["recoil follows spray",z])
 		m._process(.6)
 		check(fx.contacts.is_empty(),"sparks retired")
 	for guard in [false,true]:
@@ -302,6 +306,78 @@ func directional_hits():
 		m.command("hit",37,38)
 		m._process(.6)
 		check(fx.contacts.is_empty() if reduced else fx.contacts.size()==1 and fx.contacts[0].level==0, "armour deflection and reduced motion")
+	m.profile.reduced_motion = false
+
+
+func recoil_and_ward():
+	for fast in [false,true]:
+		m.haste = fast
+		restart()
+		var hero = g.heroes[0]
+		var victim = g.spawn(4,1,38)
+		victim.extra_hp = 60
+		victim.hp = g.maxhp(victim)
+		m.sync()
+		var body = m.bodies[victim.id]
+		var rig = body.get_child(0)
+		var prior = 0.
+		for amount in [1,2,3,4,5,6,10]:
+			hero.ap = 2
+			hero.used = 0
+			hero.spent = 0
+			hero.rage = amount - 1
+			var hp = victim.hp
+			m.command("hit",hero.z,38)
+			var hit = m.cues.filter(func(c):return c.event.t=="hit")[0]
+			m._process(hit.time - m.tick + hit.hold)
+			var peak = rig.position.x / m.spacing.x
+			check(peak>prior if amount<=6 else is_equal_approx(peak,prior),["recoil grows to six",amount,peak])
+			check(peak<=.201 and body.position==m.point(38) and g.units[38]==victim and victim.z==38, "slide is visual only")
+			check(victim.hp==hp-amount,"one damage event")
+			prior = peak
+			m._process(.115 * m.shot_speed)
+			check(rig.position.x < 0. and rig.position.x > -.04*m.spacing.x, "small rebound")
+			m._process(.5)
+			check(rig.position.is_zero_approx() and body.rotation.is_zero_approx(),"no accumulated drift")
+		restart()
+		hero = g.heroes[0]
+		hero.ap = 2
+		hero.w = 164
+		hero.dur = 3
+		victim = g.spawn(4,1,38)
+		m.sync()
+		m.command("hit",hero.z,38,true)
+		m._process(m.films[0].contact+.005)
+		check(victim.z==39 and not m.films.any(func(f):return f.has("kick")), "real push owns movement")
+		m._process(.8)
+		check(m.bodies[victim.id].position.is_equal_approx(m.point(39)),"push ends on new tile")
+	m.haste = false
+	for reduced in [false,true]:
+		restart()
+		m.profile.reduced_motion = reduced
+		var victim = g.spawn(4,1,38)
+		victim.shield = true
+		m.sync()
+		m._process(.01)
+		var body = m.bodies[victim.id]
+		var bubble = body.get_node("Ward")
+		g.heroes[0].ap = 2
+		m.command("hit",37,38)
+		m._process(m.films[0].contact-.005)
+		check(bubble.get_parent()==body and bubble.visible,"ward survives windup")
+		m._process(.01)
+		check(not victim.shield and victim.hp==g.maxhp(victim) and body.get_child(0).position.is_zero_approx(),"ward absorbs at contact")
+		if reduced:
+			check(bubble.is_queued_for_deletion() and not m.films.any(func(f):return f.kind=="ward_pop"), "reduced motion skips burst")
+			continue
+		check(bubble.get_parent()==m.world and bubble.visible and bubble.material_override!=m.status_fx.material,"independent pop")
+		check(bubble.material_override.get_shader_parameter("puncture").x<0.,"tear starts on struck side")
+		victim.shield = true
+		m._process(.12)
+		var new_ward = body.get_node("Ward")
+		check(bubble.material_override.get_shader_parameter("rupture")>0. and new_ward!=bubble,"new shield independent")
+		m._process(.5)
+		check(bubble.is_queued_for_deletion() and new_ward.visible and body.has_node("Ward"),"only spent shield retired")
 	m.profile.reduced_motion = false
 
 
@@ -606,6 +682,7 @@ func run():
 	camera_kick()
 	heavy()
 	directional_hits()
+	recoil_and_ward()
 	await weapons()
 	combat_audio()
 	await heavy_arc()

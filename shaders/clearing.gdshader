@@ -11,6 +11,8 @@ uniform bool seal_glint = true;
 uniform float blue_turn=1.0;
 uniform float alert=0.;
 uniform vec2 impact=vec2(-1.);
+// Direction, weight, playback rate. A vertical landing has no horizontal axis.
+uniform vec4 shock=vec4(0.);
 uniform sampler2D frost_mask : filter_nearest, repeat_disable;
 uniform int element=-1;
 uniform float age=5.;
@@ -166,6 +168,45 @@ vec3 ready_frame(vec3 col,vec2 local,vec2 tile,float inset,float aa,float t){
  col=mix(col,mix(mint,vec3(.91,1.,.81),crest*.92),core);
  float seam=abs(inset-.068-ripple);
  return mix(col,vec3(.87,1.,.81),(.21+.64*crest)*(1.-smoothstep(.002,.006+aa,seam)));
+}
+
+vec3 impact_wave(vec2 p, vec3 hue, float grain, float aa){
+ bool landing=dot(shock.xy,shock.xy)<.5;
+ float strength=shock.z;
+ float u=age*shock.w/(landing ? .65+.11*strength : .42+.16*strength);
+ float travel=1.-pow(max(0.,1.-u),landing ? 2.1+1.44*strength : 2.65);
+ float radius=(landing ? .78+.33*strength : .73+.38*strength)*travel;
+ p-=shock.xy*(.10+.095*strength)*travel;
+ float r=length(p);
+ vec2 n=p/max(.001,r);
+ float forward=dot(n,shock.xy);
+ float streak=.5+.5*sin(dot(n,vec2(9.7,6.4))+2.9*sin(n.y*6.-1.5*u)+u);
+ float offset=(grain-.5)*.036+(streak-.5)*.038*travel;
+ if(landing){
+  // The low footfall rolls out in one wave. Foundation edges push a
+  // broader, slightly squared front, followed by a broken inner wave.
+  float heavy=strength;
+  float span=mix(r,max(abs(p.x),abs(p.y)),.42*heavy);
+  float gap=span-radius+offset;
+  float line=1.-smoothstep(.004,.015+aa+.012*heavy,abs(gap));
+  float after=gap+.22*travel+.03*streak;
+  float echo=(1.-smoothstep(.006,.018+aa,abs(after)))*smoothstep(.09,.28,u);
+  float light=smoothstep(.0,.7,streak+grain*.35-u*.36);
+  float fade=(1.-smoothstep(.14,1.,u))*(.66+.34*heavy);
+  vec3 dust=mix(vec3(1.,.83,.53),vec3(1.,.56,.18),heavy);
+  return fade*(dust*(exp(-13.*abs(gap))*.27+heavy*echo*(1.-light)*.77)
+               +vec3(1.,.88,.63)*line*(.17+.69*light));
+ }
+ float band=r-radius+offset;
+ float crest=1.-smoothstep(.004,.016+aa,abs(band));
+ float bloom=exp(-16.*abs(band));
+ float wake=band+.145*travel+.035*streak;
+ float echo=(1.-smoothstep(.002,.011+aa,abs(wake)))*smoothstep(.07,.33,u);
+ float power=(.55+.45*strength)*(1.-smoothstep(.12,1.,u));
+ float light=smoothstep(.06,.68,streak+.34*forward-.31*u);
+ vec3 rim=mix(hue,vec3(1.,.98,.82),.53);
+ return power*(hue*(bloom*(.16+.27*light)+.35*echo*(1.-streak))
+             +rim*crest*(.13+.73*light)*(.81+.28*forward));
 }
 
 void fragment(){
@@ -435,9 +476,17 @@ void fragment(){
   float penumbra=exp(-4.4*abs(max(abs(coords.x)-bounds.x,abs(coords.y)-bounds.y)));
   col*=1.-0.11*penumbra;
  }
- float r=distance(impact,coords);
  vec3 hue=(element==16 || element==77 || element==22)?vec3(.18,.8,1.):vec3(1.,.67,.28);
- if(elevation>-.042) col+=hue*exp(-18.*abs(r-age*3.15))*flash*.78;
+ if(elevation>-.042){
+  if(shock.w>0.){
+   vec2 dp=(coords-impact)/step_size;
+   if(animated && age*shock.w<.76 && dot(dp,dp)<2.25){
+    col+=impact_wave(dp,hue,mineral,edge_width);
+   }
+  }else{
+   col+=hue*exp(-18.*abs(distance(impact,coords)-age*3.15))*flash*.78;
+  }
+ }
  // Keep tactical paint readable even when the arena sun changes colour.
  ALBEDO=col*.52;
  METALLIC=STONE.x;

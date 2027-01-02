@@ -99,6 +99,10 @@ static func axis(cam, flash):
 	return cam.unproject_position(flash.point).direction_to(cam.unproject_position(flash.point + flash.dir))
 
 
+static func spark_count(level):
+	return 17 + 4 * level if level else 10
+
+
 # A short hot streak leads the slower chips. The initial contact sits on the
 # near face. Fully absorbed blows glance off that face instead of crossing it.
 static func fragment(i, t, level):
@@ -133,16 +137,23 @@ static func contact(h, flash, age):
 		h.draw_line(tail, core, Color(ink, flare * .53), 7. * flare, true)
 		h.draw_line(tail, core, Color(Color.WHITE, flare), 2. * flare, true)
 		h.draw_line(core - side * glint, core + side * glint, Color(Color.WHITE, flare), 2., true)
-	for i in (10 + 2 * level):
+	for i in spark_count(level):
+		var ember = i >= 10 + 2 * level
 		var chip = i % 3 == 2
-		var u = clampf((t - .016 * (i % 5)) * (1. if chip else 1.22), 0., 1.)
+		var delay = .08 + .021 * (i % 7) if ember else .016 * (i % 5)
+		var u = clampf((t - delay) * (1.19 if ember else (1. if chip else 1.22)), 0., 1.)
 		if u <= 0. or u >= 1.: continue
 		var p = fragment(i, u, level)
 		var fall = Vector2.DOWN * (.34 * u * u - .16 * u) * scale
 		var tip = center + (dir * p.x + side * p.y) * scale + fall
 		var fade = 1. - smoothstep(.22, 1., u)
 		var color = ink if i % 4 or not level else Color("ffbc4e")
-		if chip:
+		if ember:
+			# A delayed trail of finer, cooling flecks keeps the first flash clear.
+			tip += (dir * .15 + side * sin(3.73 * i) * .38) * scale * u
+			tip.y += scale * u * (.24 * u - .06 * (i % 5))
+			mote(h, tip, color, 1.04 + .35 * (i % 4), fade * (.78 + .21 * sin(i + 16.*u)))
+		elif chip:
 			var size = Vector2.ONE * (2. + i % 4) * fade
 			h.draw_rect(Rect2(tip - size * .5, size), Color(color, fade))
 			h.draw_rect(Rect2(tip - size * .5, size * .62), Color(Color.WHITE, fade))

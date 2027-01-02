@@ -13,6 +13,8 @@ const HEAVY_STOP = [.083, .106, .133, .174, .225, .275, .300]
 const KICK = [0., .26, .40, .56, .75, .98, 1.24]
 const LEVEL = [0., .41, 1.]
 const SHAKE_TIME = .25
+# Peak slide in tile widths, independent of the model's size or camera zoom.
+const RECOIL = [0., .060, .084, .110, .138, .168, .200]
 var shake_at = -1.
 var shake_gain = 0.
 var damage_shake = false
@@ -142,9 +144,41 @@ func bind_spray(task, incoming):
 	var z = task.event.z
 	if z == incoming.z:
 		incoming.level = tier(task.event)
-		task.primary = true
+		task.origin = incoming.origin
 	elif z != incoming.origin:
+		task.origin = incoming.z
 		task.splash = {"origin": incoming.z, "level": tier(task.event), "tint": incoming.tint}
+
+
+func recoil(m, task, body):
+	var e = task.event
+	# Leave actual moves and knockback in charge of their transforms. Only
+	# the rig slides, never its tile or the root's position.
+	if m.profile.reduced_motion or not task.has("origin") or e.unit.z != e.z:
+		return Vector3.ZERO
+	for f in m.films:
+		if f.body == body and f.kind in ["move", "blink", "swing", "deploy"]:
+			return Vector3.ZERO
+	var size = RECOIL[tier(e)] * m.spacing.x
+	if e.unit.k in D.BUILDINGS:
+		size *= .30
+	return m.point(task.origin).direction_to(m.point(e.z)) * size
+
+
+# A quick compression into hit stop, followed by one small overshoot.
+func recoil_pose(f, now):
+	var u = clampf((now - f.at) / f.len, 0., 1.)
+	var press = clampf((now - f.at + f.hold) / minf(f.hold, f.len * .34), 0., 1.)
+	var force = 1. - .78 * pow(1. - press, 3.)
+	if not f.dead:
+		force -= 1.11 * smoothstep(0., .69, u)
+		force += .11 * smoothstep(.69, 1., u)
+	var offset = f.kick * (0. if u >= 1. else force)
+	var pivot = f.body.get_child(0)
+	pivot.position.x = offset.x
+	pivot.position.z = offset.z
+	f.body.rotation.z = -offset.x * .54
+	f.body.rotation.x = offset.z * .54
 
 
 func spray(m, z, source):
@@ -201,7 +235,7 @@ func contact(m, task):
 	if task.has("splash"):
 		spray(m, e.z, task.splash)
 		return
-	if task.has("primary") or not m.animals:
+	if task.has("origin") or not m.animals:
 		return
 	var gain = strength(e)
 	var hard = tier(e) == THRESHOLD

@@ -302,8 +302,16 @@ func landings():
 		var effects=m.films.filter(func(f):return f.kind=="dust")
 		check(effects.size()==1 and effects[0].building==(k==54) and effects[0].body.position==m.point(39),"one grounded plume")
 		check(m.deployment.pulses.any(func(f):return f.z==39 and f.k==k),"keep landing ripple")
+		var wave = m.ground_fx.get_shader_parameter("shock")
+		check(wave.w>0. and wave.x==0. and wave.y==0. and wave.z==float(k==54),"landing weight and vertical impact")
+		var batch = effects[0].body.multimesh
+		check(batch.get_instance_custom_data(batch.instance_count-1).b==float(k==54),"only buildings throw grit")
 		await frame(.21,"dust-"+str(k))
-		await frame(1.,"settled-"+str(k))
+		var centre = batch.get_instance_transform(16).origin
+		await frame(.50,"drift-"+str(k))
+		check(effects[0] in m.films and m.wait==0. and effects[0].len>1.,"lingering smoke never delays play")
+		check(batch.get_instance_transform(16).origin.distance_to(centre)>.035,"dust keeps drifting")
+		await frame(.50,"settled-"+str(k))
 		check(not m.films.any(func(f):return f.kind=="dust"),"finished batch retires")
 	reset(1)
 	m.profile.reduced_motion=true

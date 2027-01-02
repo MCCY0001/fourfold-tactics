@@ -2584,7 +2584,7 @@ var shot_speed = 1.
 func clock_reset():
 	impact.reset()
 	for f in films:
-		if f.kind in ["shot", "blessing", "spell", "fragments", "dust"] and is_instance_valid(f.body):
+		if f.kind in ["shot", "blessing", "spell", "fragments", "dust", "ward_pop"] and is_instance_valid(f.body):
 			f.body.queue_free()
 	films.clear()
 	cues.clear()
@@ -2851,17 +2851,23 @@ func cue(task):
 			WeaponBreak.begin(self, task)
 		return
 	if e.t == "impact":
+		var structure = e.get("landing",-1) in DB.BUILDINGS or e.get("wall",false)
+		var deployment_hit = structure or e.get("landing",-1) in DB.ARMY
 		if e.has("strike"):
 			if e.has("attacker_id") and e.attacker_id in held and held[e.attacker_id].dur!=1:
 				held.erase(e.attacker_id)
 			if e.get("drum",false): realm_effect("drum",e.origin,z)
 			impact.strike(self, task)
 			if e.get("blocked_by",-1)>=0:
-				status_fx.break_ward(self,bodies.get(e.blocked_by))
+				status_fx.break_ward(self,bodies.get(e.blocked_by),point(e.origin) - p)
 				show_reaction(e.blocked_by,task)
 		if e.has("landing"):
 			if e.landing in DB.SPELLS and not g.pending_magic.is_empty():
+				var guarded = g.units.get(z) if e.has("origin") else null
+				var had_ward = guarded and guarded.shield
 				finish_spell(e if e.has("origin") else {})
+				if had_ward and not guarded.shield:
+					status_fx.break_ward(self,bodies.get(guarded.id),point(e.origin) - p)
 			if e.landing in DB.ARMY or e.landing in DB.BUILDINGS:
 				if z in g.grass and e.landing in DB.ARMY: realm_effect("grass",z)
 				sound.unit(e.landing,"deploy",-4.,z)
@@ -2871,16 +2877,21 @@ func cue(task):
 				sound.unit(11,"deploy",-4.,z)
 			elif e.landing in DB.WEAPONS:
 				sound.weapon(e.landing, "equip", shot_speed,z)
-			var building=e.landing in DB.BUILDINGS or e.get("wall",false)
-			if animals and (building or e.landing in DB.ARMY):
-				deployment.raise_dust(self,z,shot_speed,building)
+			if animals and deployment_hit:
+				deployment.raise_dust(self,z,shot_speed,structure)
 			deployment.land(self, z, e.landing, shot_speed,not e.get("realm_travel",false))
 		impact_time = tick
 		ground_fx.set_shader_parameter("element", e.get("landing", -1))
 		ground_fx.set_shader_parameter("impact", Vector2(p.x, p.z - .19))
 		if e.has("origin"):
+			var axis = point(e.origin).direction_to(p)
+			var strength = float(e.get("level",0)) / impact.THRESHOLD
+			ground_fx.set_shader_parameter("shock", Vector4(axis.x,axis.z,strength,1./shot_speed))
 			impact.spray(self, z, e)
+		elif deployment_hit:
+			ground_fx.set_shader_parameter("shock", Vector4(0.,0.,float(structure),1./shot_speed))
 		else:
+			ground_fx.set_shader_parameter("shock", Vector4.ZERO)
 			burst(p + Vector3.UP * .44, e.get("tint", "ffd47c"), 8)
 		return
 	if e.t == "trigger":
@@ -2936,13 +2947,17 @@ func cue(task):
 			enqueue("fall", target, task.time + task.hold - tick, impact.FALL,
 				{"side": e.unit.s, "race": e.unit.race, "landed": false})
 			return
-	enqueue(
+	var wound = enqueue(
 		"wound",
 		target,
 		minf(0., task.time - tick) + task.get("hold", 0.),
 		(.291 if e.dead else .166) * shot_speed,
 		{"dead": e.dead, "building": building, "heavy": impact.strength(e), "recipient": e.id}
 	)
+	var kick = impact.recoil(self,task,target)
+	if not kick.is_zero_approx():
+		wound.kick = kick
+		wound.hold = task.hold
 	if e.dead or building:
 		burst(p + Vector3.UP * .32, "dfa868" if building else "ffad6e", 14 if e.dead else 5)
 
@@ -3260,11 +3275,13 @@ func advance_visuals():
 		cue(task)
 	for i in range(films.size() - 1, -1, -1):
 		var f = films[i]
-		if tick < f.at:
-			continue
 		var o = f.body
 		if not is_instance_valid(o) or o.is_queued_for_deletion():
 			films.remove_at(i)
+			continue
+		if f.has("kick"):
+			impact.recoil_pose(f, tick)
+		if tick < f.at:
 			continue
 		var elapsed = impact.sample(f, tick)
 		# Subtraction at the exact end tick can round below the duration.
@@ -3294,6 +3311,9 @@ func advance_visuals():
 					o.remove_meta("pouring")
 			"dust":
 				deployment.dust_frame(self,f,u)
+			"ward_pop":
+				o.material_override.set_shader_parameter("rupture",u)
+				if u >= 1.: o.queue_free()
 			"fragments":
 				SpellFX.shatter(f, u)
 			"spell":
@@ -3422,7 +3442,8 @@ func advance_visuals():
 					if struck.has_meta("sculpt"):
 						struck.get_meta("sculpt").hurt(u, f.heavy, false, f.dead)
 				var device = f.building or Model.ExpansionArt.body(o.get_meta("card")) == 32
-				o.rotation.z = wave * (.027 if device else (.062 if f.building else .175 + .134 * f.heavy))
+				if not f.has("kick"):
+					o.rotation.z = wave * (.027 if device else .175 + .134 * f.heavy)
 				if device and f.dead:
 					Devices.collapse(o.get_child(0).get_child(0), u)
 					if u >= 1.:

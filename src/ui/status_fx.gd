@@ -218,13 +218,45 @@ func show_ward(m, body):
 	cover.scale = Vector3(1.18, 1.44, 1.18) * m.board_scale() * (1.08 if body.get_meta("card")==12 else .88)
 
 
-func break_ward(m, body):
+func break_ward(m, body, from = Vector3.ZERO):
 	if not body: return
 	var cover = body.get_node_or_null("Ward")
 	if not cover or cover.is_queued_for_deletion(): return
-	cover.hide()
-	cover.queue_free()
-	if body.visible: m.burst(cover.global_position, "ffdf81", 13)
+	if not body.visible or not cover.visible or m.profile.reduced_motion:
+		cover.hide()
+		cover.queue_free()
+		return
+	# Leave the spent membrane at the contact point. Neither a push nor a
+	# newly granted shield on this unit should carry the tear with it.
+	cover.name = "WardPop"
+	cover.reparent(m.world)
+	var tear = material.duplicate()
+	cover.material_override = tear
+	var toward = from.normalized() if not from.is_zero_approx() else Vector3.UP
+	var pole = (cover.global_basis.inverse() * (toward + m.cam.global_basis.z * .59)).normalized()
+	tear.set_shader_parameter("puncture",pole)
+	tear.set_shader_parameter("rupture",0.)
+	m.enqueue("ward_pop",cover,0.,.44*m.shot_speed,{"pole":pole})
+
+
+static func droplets(h, f):
+	var t = (h.m.tick - f.at) / f.len
+	for j in 18:
+		var y = (j + .5) / 9. - 1.
+		var xy = Vector2.from_angle(j * 2.39996) * sqrt(1. - y*y)
+		var n = Vector3(xy.x, y, xy.y)
+		# Release beads as the receding film reaches their patch of shell.
+		var u = (t - .11 - .22 * n.distance_to(f.pole)) / .44
+		if u <= 0. or u >= 1.: continue
+		var local = n * (.51 + (.22 + .075 * (j % 4)) * u)
+		local.y += .17 * u - .31 * u * u
+		var p = h.m.cam.unproject_position(f.body.to_global(local))
+		var fade = 1. - smoothstep(.23,1.,u)
+		var r = clampf(h.m.tile.x * .029,2.,4.) * (.71 + .23 * (j % 4)) * fade
+		Spark.mote(h,p,GOLD,r*.74,fade*.76)
+		if r > 1.:
+			h.draw_arc(p,r,1.,5.7,12,Color(GOLD,fade),1.2,true)
+			h.draw_circle(p - Vector2(.32,.49)*r,1.,Color(Color.WHITE,fade))
 
 
 # A weapon hit can spend a shield before its contact animation. Keep the
@@ -418,6 +450,9 @@ static func draw(h,forecasts):
 	var m = h.m
 	var g = h.g
 	var now = m.tick if m.animals else .46
+	if not m.profile.reduced_motion:
+		for film in m.films:
+			if film.kind == "ward_pop": droplets(h,film)
 	snow(h, now)
 	for u in g.units.values():
 		if not u.id in m.bodies:
@@ -430,7 +465,7 @@ static func draw(h,forecasts):
 		var foot = m.cam.unproject_position(body.position - Vector3(0, .02, .19))
 		var center = foot + Vector2.UP * r * .45
 		if body.get_child(0).get_meta("blocking_view",false):continue
-		if u.shield:
+		if u.shield or body.has_node("Ward"):
 			guard(h, foot, r, t, false)
 		if u.id in h.armour_hits and h.visible_armor(u)>0 and m.tile.x>=84. and not m.visible_cover(u):
 			guard(h, foot, r * .74, -t, true)
