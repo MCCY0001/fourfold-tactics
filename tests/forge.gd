@@ -83,6 +83,45 @@ func closet():
 	check(W.compact(W.expand([5, 5, 5, 5, 5, 5])) is Array, "singles are not a suit")
 
 
+func camera_kick():
+	restart()
+	var fx = m.impact
+	var prefs = [m.profile.shake,m.profile.reduced_motion]
+	var victim = g.spawn(4,1,40)
+	m.sync()
+	g.events = []
+	g.hit(40,1)
+	m.play_events("effect",{},1.)
+	var hit = g.events.back()
+	var base = 0.
+	for zoom in [.76,1.,1.84]:
+		m.zoom = zoom
+		m.profile.shake = 0
+		m.position_view()
+		var center = m.board_c[40]
+		m.profile.shake = 2
+		m.profile.reduced_motion = false
+		m.position_view()
+		var pixels = center.distance_to(m.board_c[40])
+		check(pixels>=4. and pixels<=7.,["visible one-point camera shake",zoom,pixels])
+		if base>0.: check(absf(base-pixels)<.1,"zoom-independent shake")
+		base = pixels
+		m.profile.reduced_motion = true
+		m.position_view()
+		check(m.board_c[40].is_equal_approx(center),"reduced motion disables camera shake")
+	m.zoom = 1.
+	m.profile.shake = prefs[0]
+	m.profile.reduced_motion = prefs[1]
+	var gain = fx.shake_gain
+	fx.spell_impact(m.tick,1.)
+	check(fx.shake_gain==gain,"spell landing cannot replace damage on the same frame")
+	m.tick += .35
+	fx.contact(m,{"event":hit,"time":m.tick-.021,"shake":gain,"hold":.05})
+	check(fx.shake_at==m.tick and fx.offset(m.tick,2).x>4.,"late cue still shows the first impulse")
+	check(fx.offset(m.tick+.04,2).x < -2. and fx.offset(m.tick+.26,2)==Vector2.ZERO,"recoil and settle")
+	check(victim.hp==g.maxhp(victim)-1,"camera does not repeat damage")
+
+
 func heavy():
 	restart()
 	var fx = m.impact
@@ -509,6 +548,7 @@ func run():
 	m.set_process(false)
 	m.quiet = true
 	await closet()
+	camera_kick()
 	heavy()
 	await weapons()
 	combat_audio()

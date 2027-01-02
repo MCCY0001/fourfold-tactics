@@ -23,6 +23,8 @@ var last_corners = []
 var settle_at = 0.
 var hold_badges = false
 var inspected_id = -1
+# Read-only selection during playback follows the model, never a command cell.
+var watched_id = -1
 var shell: SphereMesh
 var material: ShaderMaterial
 
@@ -77,16 +79,58 @@ func set_veil(actor, hidden, blocking_view=false):
 			part.remove_meta("before_veil")
 
 
-func inspection_cell(m):
-	if not m.can_inspect() or m.dragging or m.touch.pinching or m.wait>0. or not m.pending_ai.is_empty():
-		return -1
-	var subject=m.hud.pinned if m.hud.pinned else m.hud.showing
-	var z=subject.z if subject.has("id") else m.focused
-	var u=m.g.units.get(z)
-	if not u or subject.get("id",u.id)!=u.id or (u.s==1 and m.visible_cover(u)):
-		return -1
-	var body=m.bodies.get(u.id)
-	return z if body and body.visible else -1
+func visible_actors(m):
+	var actors = {}
+	for u in m.g.units.values():
+		var body = m.bodies.get(u.id)
+		if body and body.visible and not (u.s==1 and m.visible_cover(u)):
+			actors[u.id] = body
+	# Lethal damage removes the target from the rules before the weapon lands.
+	# Only public cues have a visible recipient.
+	for cue in m.cues:
+		var e = cue.event
+		if e.t=="hit" and e.dead:
+			var body = m.bodies.get(e.id)
+			if body and body.visible: actors[e.id] = body
+	# Keep the line of sight open through hit stop and the fall, even after
+	# the mesh leaves m.bodies. A replacement on this square has its own id.
+	for f in m.films:
+		if f.kind=="wound" and f.dead and f.body.visible:
+			actors[f.recipient] = f.body
+	return actors
+
+
+func actor_at(m, actors, pos):
+	if m.board_blocked(pos): return -1
+	# Use the rendered feet, including units in transit. A rear tile takes
+	# priority over the head or weapon sticking up from the row in front.
+	var best = -1
+	var distance = INF
+	for id in actors:
+		var body = actors[id]
+		var delta = (pos - m.cam.unproject_position(body.position-Vector3(0,.02,.19))) / m.tile
+		var score = delta.length_squared()
+		if absf(delta.x)>.5 or absf(delta.y)>.5:
+			var k = body.get_meta("card")
+			var height = 1.02 if k==12 or k in D.BUILDINGS else .82
+			if absf(delta.x)>.31 or delta.y>0 or delta.y < -height: continue
+			score += 1.
+		if score < distance:
+			distance = score
+			best = id
+	return best
+
+
+func inspection_target(m, actors):
+	var playback = m.g.side==1 or m.wait>0.
+	if not playback or watched_id not in actors: watched_id = -1
+	if not m.can_inspect() or m.dragging or m.touch.pinching: return -1
+	if m.hud.pinned.has("id"): return m.hud.pinned.id if m.hud.pinned.id in actors else -1
+	if watched_id>=0: return watched_id
+	if not playback and m.focused in m.g.units: return m.g.units[m.focused].id
+	if m.chosen>=0 or m.casting!="" or m.hud.pinned: return -1
+	if m.handheld or m.touch.active>=0: return m.hud.showing.get("id",-1)
+	return actor_at(m,actors,m.hud.get_local_mouse_position())
 
 
 func silhouette(m,body):
@@ -139,32 +183,30 @@ func depth_order(m):
 	var fading={}
 	if m.intro.active or m.opening_hand.active or m.scenic or m.g.winner>=0:return fading
 	track_view(m)
-	var inspecting=inspection_cell(m)
-	if inspecting>=0:inspected_id=m.g.units[inspecting].id
+	var actors = visible_actors(m)
+	inspected_id = inspection_target(m,actors)
 	var poses={}
-	for rear in m.g.units.values():
-		var back=m.bodies.get(rear.id)
-		if not back or not back.visible or (rear.s==1 and m.visible_cover(rear)):continue
+	for id in actors:
+		var back=actors[id]
 		var foot=m.cam.unproject_position(back.position-Vector3(0,.02,.19))
 		var area=Rect2(foot-m.tile*Vector2(.44,.88),m.tile*Vector2(.88,1.43))
-		# The camera only orbits a few degrees. Check up to two ranks ahead,
-		# including diagonal neighbours, then test the actual projected pose.
-		for step in [8,9,10,17,18,19]:
-			var front=m.g.units.get(rear.z+step)
-			if not front or (front.s==1 and m.visible_cover(front)):continue
-			var body=m.bodies.get(front.id)
-			if not body or not body.visible:continue
+		# Limit the detailed silhouette test to nearby rows, using the current
+		# pose rather than the destination of a walk or knockback.
+		for front in actors:
+			var body=actors[front]
+			var gap=body.position-back.position
+			if gap.z<m.spacing.y*.3 or gap.z>m.spacing.y*2.5 or absf(gap.x)>m.spacing.x*1.5:continue
 			var delta=m.cam.unproject_position(body.position)-foot
 			if absf(delta.x)>m.tile.x*1.08 or delta.y<m.tile.y*.35:continue
 			if m.cam.global_basis.z.dot(body.position-back.position)<=0.:continue
-			if front.id not in poses:poses[front.id]=silhouette(m,body)
-			for shape in poses[front.id]:
+			if front not in poses:poses[front]=silhouette(m,body)
+			for shape in poses[front]:
 				if not area.intersects(shape):continue
-				if rear.z==inspecting:
-					fading[front.id]=true
+				if id==inspected_id:
+					fading[front]=true
 					break
-				if rear.id not in occluders:occluders[rear.id]=[]
-				occluders[rear.id].append(shape)
+				if id not in occluders:occluders[id]=[]
+				occluders[id].append(shape)
 	return fading
 
 

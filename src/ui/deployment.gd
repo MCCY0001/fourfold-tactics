@@ -190,8 +190,7 @@ func land(m, z, k, rate, play_cast=true):
 			m.sound.fx("cast" + str(k), -1.,1.,z)
 		var force = SpellFX.QUAKE.get(k, 0.)
 		if force > 0. and not m.profile.reduced_motion:
-			m.impact.shake_at = m.tick
-			m.impact.shake_gain = force
+			m.impact.spell_impact(m.tick, force)
 	if not m.animals:
 		return
 	if k in [15, 16, 24]:

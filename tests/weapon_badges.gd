@@ -277,6 +277,91 @@ func hover_sequence(view):
 	check(effects.is_visible_in_tree() and effects.scale==Vector2.ONE and card.scale==Vector2.ONE,"reduced motion skips both animations")
 
 
+func point_at(view,z,button=0):
+	var motion=InputEventMouseMotion.new()
+	motion.position=m.board_c[z] if z>=0 else Vector2.ZERO
+	view.push_input(motion,true)
+	if button:
+		for down in [true,false]:
+			var click=InputEventMouseButton.new()
+			click.position=motion.position
+			click.button_index=button
+			click.pressed=down
+			view.push_input(click,true)
+	m.status_fx.update(m)
+
+
+func inspect_during_play(view):
+	m.start(412,1)
+	m.handheld=false
+	m.profile.reduced_motion=false
+	m.feedback.settle()
+	m.wait=0.
+	var front=g.heroes[0]
+	g.units.erase(front.z)
+	front.z=49
+	g.units[49]=front
+	var rear=g.spawn(4,0,40)
+	var enemy=g.spawn(4,1,41)
+	g.obstacles=[]
+	m.sync()
+	m.bodies[front.id].position=m.point(49)
+	var pivot=m.bodies[front.id].get_child(0)
+	var fx=m.status_fx
+	m._process(.9)
+	await hover_frame(0.)
+	point_at(view,40,MOUSE_BUTTON_LEFT)
+	point_at(view,-1)
+	check(m.focused==40 and pivot.get_meta("blocking_view",false),"our selection clears foreground")
+	m.clear_focus()
+	g.side=1
+	enemy.ap=2
+	m.pending_ai=["hit",41,40]
+	m.wait=.3
+	point_at(view,40)
+	check(pivot.get_meta("blocking_view",false),"hover while opponent aims")
+	point_at(view,40,MOUSE_BUTTON_RIGHT)
+	await hover_frame(.01)
+	check(h.pinned.get("id")==rear.id and h.showing==h.pinned,"explicit unit details during enemy aim")
+	point_at(view,40,MOUSE_BUTTON_RIGHT)
+	point_at(view,-1)
+	check(not pivot.get_meta("blocking_view",false),"leaving clears hover")
+	point_at(view,40,MOUSE_BUTTON_LEFT)
+	point_at(view,-1)
+	check(m.focused<0 and m.marks.is_empty() and m.focus_path.is_empty() and fx.inspected_id==rear.id,"read-only focus after click")
+	check(m.pending_ai==["hit",41,40] and m.wait==.3 and pivot.get_meta("blocking_view",false),"inspection preserves enemy aim")
+	var hp=rear.hp
+	m._process(.31)
+	check(rear.hp<hp and h.visible_life(rear)==hp,"attack begins without revealing damage early")
+	for i in 36:
+		m._process(.016)
+		if m.impact.shake_at>=0.:break
+	check(h.visible_life(rear)==rear.hp and pivot.get_meta("blocking_view",false),"clicked target remains visible through impact")
+	point_at(view,41,MOUSE_BUTTON_LEFT)
+	check(fx.inspected_id==enemy.id and not pivot.get_meta("blocking_view",false),"switch to attacker during recovery")
+	point_at(view,40,MOUSE_BUTTON_LEFT)
+	point_at(view,31,MOUSE_BUTTON_LEFT)
+	check(fx.watched_id<0 and not pivot.get_meta("blocking_view",false),"empty square clears inspection")
+	point_at(view,41,MOUSE_BUTTON_LEFT)
+	g.units.erase(41)
+	enemy.z=33
+	g.units[33]=enemy
+	g.grass=[33]
+	enemy.revealed=false
+	m.bodies[enemy.id].position=m.point(33)
+	point_at(view,-1)
+	check(fx.inspected_id<0 and fx.watched_id<0,"concealment cancels inspection")
+	point_at(view,40,MOUSE_BUTTON_LEFT)
+	point_at(view,-1)
+	g.events=[]
+	g.hit(40,10)
+	m.play_events("effect",{},1.)
+	advance(.04)
+	check(fx.inspected_id==rear.id and pivot.get_meta("blocking_view",false),"visible through lethal contact")
+	advance(.72)
+	check(fx.watched_id<0 and not pivot.get_meta("blocking_view",false),"release after collapse")
+
+
 func run():
 	m=load("res://main.tscn").instantiate()
 	# Inject a local pointer without moving the system cursor.
@@ -299,5 +384,6 @@ func run():
 	await obstacle_clearance()
 	if DisplayServer.get_name()!="headless":
 		await hover_sequence(view)
+		await inspect_during_play(view)
 	print("WEAPONS_OK ",checks," loadouts ",loadouts," ERRORS ",failures)
 	m.finish()

@@ -749,6 +749,8 @@ func paint_interface():
 				if not item_open:draw_preview()
 				if showing.is_empty() and not m.dragging:
 					m.feedback.draw_notice(self)
+			elif pinned.has("id") and not item_open:
+				draw_preview()
 		if not m.pending_ai.is_empty() and not (m.confirm or m.battle_settings or m.scenic):
 			indicator.draw(self)
 		elif g.winner >= 0 and m.wait > 0:
@@ -889,6 +891,9 @@ func preview_at(pos):
 	if not m.feedback.banner_title(m).is_empty() and m.wait > 0:
 		return {}
 	var target = inspect_at(pos)
+	# Foreground models can fade immediately. Keep the combat itself clear
+	# of automatic popups while an animation plays. Explicit pins still work.
+	if target.has("id") and m.wait>0.: return {}
 	if target == dismissed and not dismissed.is_empty():
 		return {}
 	dismissed = {}

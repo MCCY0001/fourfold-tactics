@@ -376,7 +376,9 @@ func position_view():
 	cam.position = center + offset.rotated(Vector3.UP, yaw)
 	cam.look_at(center)
 	var shake = impact.offset(tick,0 if profile.reduced_motion else profile.shake)
-	cam.translate_object_local(Vector3(shake.x, shake.y, 0))
+	if shake != Vector2.ZERO:
+		var units_per_pixel = offset.length() * tan(deg_to_rad(cam.fov * .5)) / 450.
+		cam.translate_object_local(Vector3(shake.x, shake.y, 0) * units_per_pixel)
 	for z in 81:
 		board_c[z] = cam.unproject_position(Vector3((z % 9 - 4) * spacing.x, 0, (int(z / 9) - 4) * spacing.y))
 	tile = Vector2(board_c[41].x - board_c[40].x, board_c[49].y - board_c[40].y)
@@ -731,6 +733,7 @@ func start(number = 0, theme_id = -1, opening = false, starter = -1, course = nu
 	hud.prior_units.clear()
 	hud.gear.reset()
 	status_fx.occluders.clear()
+	status_fx.watched_id = -1
 	status_fx.last_corners.clear()
 	status_fx.settle_at=0.
 	hud.hand_cards.clear()
@@ -1355,6 +1358,7 @@ func command(t, a = -1, z = -1, plus = false, choice = -1, follow = []):
 		wait=maxf(wait,score_time)
 		return
 	if t == "end":
+		status_fx.watched_id = -1
 		if not touch.pinching:
 			touch.reset()
 		guide.last_pointer = hud.mouse
@@ -1687,6 +1691,8 @@ func cancel():
 			if journey.record(self,["skip"]): g.steps.clear()
 	elif focused >= 0:
 		clear_focus()
+	elif status_fx.watched_id >= 0:
+		status_fx.watched_id = -1
 	elif screen == "battle":
 		battle_settings = true
 		battle_options_open = false
@@ -2341,7 +2347,7 @@ func _input(e):
 			hud.pin_preview(subject)
 		elif not hud.pinned.is_empty():
 			hud.dismiss_preview()
-		elif g.winner>=0 or focused >= 0 or chosen >= 0 or casting != "" or not g.steps.is_empty() or confirm or battle_settings or hud.controls_open:
+		elif g.winner>=0 or focused >= 0 or status_fx.watched_id>=0 or chosen >= 0 or casting != "" or not g.steps.is_empty() or confirm or battle_settings or hud.controls_open:
 			cancel()
 		return
 	if e.button_index != MOUSE_BUTTON_LEFT:
@@ -2456,7 +2462,13 @@ func _input(e):
 		"start":
 			journey.proceed(self)
 			return
-	if wait > 0 or g.side != 0 or g.winner >= 0 or (action == "" and hud.over_panel(pos)):
+	if wait > 0 or g.side != 0:
+		# Inspect without entering command mode or clearing an AI deployment.
+		if can_inspect() and not board_blocked(pos):
+			status_fx.watched_id = status_fx.actor_at(self,status_fx.visible_actors(self),pos)
+			guide.last_pointer = pos
+		return
+	if g.winner >= 0 or (action == "" and hud.over_panel(pos)):
 		return
 	if (
 		action == ""
@@ -2927,7 +2939,7 @@ func cue(task):
 		target,
 		minf(0., task.time - tick) + task.get("hold", 0.),
 		(.291 if e.dead else .166) * shot_speed,
-		{"dead": e.dead, "building": building, "heavy": impact.strength(e)}
+		{"dead": e.dead, "building": building, "heavy": impact.strength(e), "recipient": e.id}
 	)
 	if e.dead or building:
 		burst(p + Vector3.UP * .32, "dfa868" if building else "ffad6e", 14 if e.dead else 5)

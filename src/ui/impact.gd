@@ -12,8 +12,10 @@ const STRIKE_STOP = [.054, .077, .100, .136, .176, .220, .255]
 const HEAVY_STOP = [.083, .106, .133, .174, .225, .275, .300]
 const KICK = [0., .26, .40, .56, .75, .98, 1.24]
 const LEVEL = [0., .41, 1.]
+const SHAKE_TIME = .25
 var shake_at = -1.
 var shake_gain = 0.
+var damage_shake = false
 var flash_at = -1.
 var flash_gain = 0.
 var warning = 0.
@@ -36,6 +38,7 @@ func reset():
 	shake_at = -1.
 	flash_at = -1.
 	shake_gain = 0.
+	damage_shake = false
 	flash_gain = 0.
 	warning = 0.
 	stop_until = -1.
@@ -162,8 +165,11 @@ func contact(m, task):
 	if e.dead and e.unit.k == 12:
 		stop_until = now + task.hold
 	if task.has("shake"):
-		shake_at = now
+		# The cue can fall between frames. Start at full amplitude on the
+		# frame that actually displays the hit, keeping the original hit stop.
+		shake_at = m.tick
 		shake_gain = task.shake
+		damage_shake = true
 		stop_until = now + task.hold
 	if tier(e) == 0 or e.get("source","") == "疲劳":
 		return
@@ -217,12 +223,25 @@ func update(m, delta):
 		rings.pop_front()
 
 
+func spell_impact(now, gain):
+	if damage_shake and shake_at == now: return
+	shake_at = now
+	shake_gain = gain
+	damage_shake = false
+
+
+# Displacement in the 1600 x 900 game viewport, independent of camera zoom.
 func offset(now, level):
 	var age = now - shake_at
-	if age < 0 or age >= .186 or not level:
+	if age < 0 or age >= SHAKE_TIME or not level or shake_gain <= 0.:
 		return Vector2.ZERO
-	var force = .061 * shake_gain * LEVEL[level] * pow(1. - age / .186, 2.)
-	return Vector2(cos(age * 132.), .66 * sin(age * 103. + .81)) * force
+	if not damage_shake:
+		# Keep the lighter landing impulse for spells without damage.
+		var landing = 4.75 * shake_gain * LEVEL[level] * pow(maxf(0.,1. - age / .186), 2.)
+		return Vector2(cos(age * 132.), .66 * sin(age * 103. + .81)) * landing
+	var peak = (2. + 12.5 * shake_gain) * LEVEL[level]
+	var decay = pow(1. - age / SHAKE_TIME, 1.65)
+	return Vector2(cos(age * 76.), .56 * cos(age * 97. + .65)) * peak * decay
 
 
 func trails(h):
