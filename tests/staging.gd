@@ -125,8 +125,18 @@ func spells():
 				advance(span * .46 + .01)
 				check(blink[0].body.visible and blink[0].body.position == blink[0].end, "reappear " + tag)
 			else:
+				if k == 100:
+					var sling = spell[0].body
+					advance(span * .17)
+					check(sling.multimesh.visible_instance_count == -1, "cord and stone wind up together")
+					span *= .83
 				advance(span - .008)
 				check(hits().is_empty(), "no early damage " + tag)
+				if k == 100:
+					var flight = spell[0]
+					var rock = flight.body.to_global(m.SpellFX.Models.STONE)
+					check(flight.body.multimesh.visible_instance_count == m.SpellFX.Models.ROCK_COUNT, "only the rock flies")
+					check(rock.distance_to(flight.end) < .17, "sling stone reaches its target")
 				if k in m.SpellFX.FLYING:
 					check(g.units.has(39) and not g.pending_magic.is_empty(), "in flight " + tag)
 				advance(.016)
@@ -138,6 +148,9 @@ func spells():
 				check(m.films.any(func(f): return f.kind == "fragments"), "3D shatter " + tag)
 				check(m.impact.shake_at > 0. and m.impact.offset(m.tick, 0) == Vector2.ZERO, "shake option")
 			advance(1.26)
+			if k == 24 and not fast:
+				check(m.films.size()==1 and m.films[0].has("ruin") and m.wait==0. and m.retired.is_empty(), "only dust remains after demolition")
+				advance(.41)
 			check(m.films.is_empty() and m.cues.is_empty() and g.pending_magic.is_empty(), "cleanup " + tag)
 			await process_frame
 		if gpu:
@@ -149,6 +162,22 @@ func spells():
 	advance(1.)
 	check(m.films.is_empty() and g.pending_magic.is_empty() and hits().is_empty(), "cancel cast on restart")
 	check(m.SpellFX.duration(16, 3) > m.SpellFX.duration(16, 1), "distance changes flight time")
+
+
+func draw_impacts():
+	# Playback tests advance the clock without necessarily painting the last
+	# frames. Exercise subpixel fades through the actual CanvasItem renderer.
+	reset()
+	m.animals = true
+	for age in [0., .02, .42, .83, .96, .995, .99999]:
+		for k in D.SPELLS:
+			m.deployment.pulses.append({
+				"k": k, "z": 39, "cells": [39], "side": 0,
+				"color": m.deployment.tint(k), "time": m.tick - age * .68, "speed": 1.
+			})
+		m.hud.queue_redraw()
+		await RenderingServer.frame_post_draw
+		m.deployment.pulses.clear()
 
 
 func run():
@@ -298,5 +327,7 @@ func run():
 		)
 		await process_frame
 	await spells()
+	if DisplayServer.get_name() != "headless":
+		await draw_impacts()
 	print("STAGING ", total, " ERRORS ", failed)
 	quit(int(failed > 0))

@@ -20,7 +20,7 @@ static func firing_axis(k):
 static func deployment_yaw(k, side):
 	var sign_x = 1. if side == 0 else -1.
 	# Keep the facade readable from above, without pointing it at the camera.
-	var reveal = deg_to_rad(16. if firing_axis(k) else 31.)
+	var reveal = deg_to_rad(19. if firing_axis(k) else 41.)
 	if k in [45, 68, 69, 72, 74]:
 		reveal = deg_to_rad(39.)
 	return sign_x * (-reveal if firing_axis(k) else PI * .5 - reveal)
@@ -28,10 +28,29 @@ static func deployment_yaw(k, side):
 
 func build(k):
 	var original = k
+	match original:
+		105,173:
+			fieldwork(original)
+			return
+		190:
+			switchyard()
+			return
+		200:
+			ferry_lantern()
+			return
+		54,180:
+			spire(original)
+			approach(.33)
+			return
 	k = preload("res://src/world/expansion_art.gd").body(k)
 	match k:
 		9:
+			var tent = mark()
 			barracks()
+			fittings(9)
+			# The tent's doorway, rope eyes and shields all face local +X.
+			panel(tent, Vector3.ZERO, -PI * .5)
+			return
 		11:
 			wall()
 		26:
@@ -46,8 +65,6 @@ func build(k):
 			standard(k == 74)
 		49, 51:
 			workshop(k == 49, original)
-		54:
-			lookout()
 		56:
 			grove()
 		62, 63:
@@ -72,32 +89,8 @@ func build(k):
 			soul_lamp()
 		86:
 			belfry()
+	fittings(original)
 	match original:
-		173:
-			for row in 3:
-				for i in 3:
-					block((i-1)*.31,.24+.145*row,.25-.05*row,.297,.14,.22,["96744e","c29966","d5aa76"][(i+row)%3],.05*i)
-		180:
-			for j in 3:
-				block(0,1.02+.128*j,0,.36-.09*j,.2,.32-.07*j,["b33e1e","ff9223","ffe384"][j],.33*j)
-		190:
-			for s in SIDES:
-				bar(Vector3(0,.2,.16),Vector3(.38*s,.21,.56),.06,.08,STEEL)
-			bar(Vector3(0,.22,.22),Vector3(.27,.88,.28),.055,.075,BRASS)
-			block(.27,.89,.28,.16,.155,.155,RUBY)
-		200:
-			for s in SIDES:
-				post(.32*s,0,.12,.83)
-				block(.19*s,.95,0,.49,.09,.57,"554083",-.37*s)
-				block(.32*s,.68,.11,.13,.22,.14,"69cfff")
-		105:
-			for side in SIDES:
-				for i in 4:
-					metal((i-1.5)*.229,.426,side*.21,.17,.43,.051,IRON)
-					for h in [.28,.55]:
-						metal((i-1.5)*.229,h,side*.24,.051,.051,.04,BRASS,.785)
-				for h in [.21,.62]:
-					metal(0,h,side*.21,.91,.058,.08,STEEL)
 		106:
 			for side in SIDES:
 				for row in 7:
@@ -216,12 +209,20 @@ func barracks():
 	masonry(.91, .766)
 	var canvas = "f5dfbc"
 	var frame = mark()
-	# Pitch the ridge along the local firing axis. Keep the doorway open.
+	# The door opens between two folds. Keep the roof ridgeline unbroken.
 	for s in SIDES:
 		for i in 7:
 			var z = (i - 3) * .111
 			var cloth = flag if i in [0, 6] else canvas if i % 2 else "d9bb91"
-			bar(Vector3(0, .843, z), Vector3(.371 * s, .214, z), .044, .119, cloth)
+			var ridge = Vector3(0, .843, z)
+			var corner = Vector3(.371 * s, .214, z)
+			bar(ridge, corner, .044, .119, cloth)
+			var seam = Vector3(.022 * s, .016, .054)
+			bar(ridge + seam, corner + seam, .016, .016, "b78654")
+			var hem = ridge.lerp(corner, .88) + Vector3(.024 * s, .014, 0)
+			block(hem.x, hem.y, z, .02, .036, .116, flag, s * .53)
+			if i % 2 == 1:
+				metal(hem.x + s * .01, hem.y, z, .02, .022, .022, BRASS)
 		for z in [-.351, .351]:
 			bar(Vector3(0, .837, z), Vector3(s * .326, .179, z), .043, .04, PINE)
 			bar(Vector3(s * .05, .795, z), Vector3(s * .438, .241, z), .016, .015, ROPE)
@@ -379,7 +380,7 @@ func crystal_cluster(dye, r, y, num):
 
 func obelisk(k):
 	var frost = k == 28
-	var edge = ICE if frost else "d383ff"
+	var edge = ICE if frost else "edb53a"
 	round_base(.376, edge)
 	if frost:
 		for i in 5:
@@ -402,7 +403,7 @@ func obelisk(k):
 				.357 - .023 * i,
 				.122,
 				.312 - .018 * i,
-				"4d4167" if i % 2 else "39314f",
+				"473f44" if i % 2 else "2f303e",
 				0.,
 				0.,
 				-.1
@@ -527,11 +528,13 @@ func standard(moon):
 					.27
 				)
 		else:
-			for j in 4:
-				block(s * (.133 - .024 * j), .866 - .054 * j, .101, .086, .09, .053, "fff1c5", -.53 * s)
-			jewelcut(Vector3(s * .071, .834, .137), .059, SUN_COLOR)
+			for i in 7:
+				metal(s*.312,.598+.059*i,.106,.022,.046,.017,PALE)
 	if not moon:
-		block(0, .773, .112, .107, .104, .071, MARBLE)
+		# Rampant lion, embroidered into the moving cloth.
+		lion(Vector3(0, .959, .113), Vector2(.032, .034))
+		for i in 12:
+			metal((i-5.5)*.048,.986,.109,.043,.014,.014,BRASS)
 	joint("cloth", first, Vector3(0, 1.03, 0))
 
 
@@ -615,6 +618,10 @@ func workshop(cannon, design):
 				bar(elbow,tip,.05,.054,OAK)
 				bar(tip,Vector3(-.27,.71,0),.017,.017,ROPE)
 				metal(.167,.71,s*.129,.089,.094,.053,BRASS)
+			for s in SIDES:
+				for i in 6:
+					metal(-.24+.088*i,.779,.052*s,.049,.018,.022,BRASS)
+				bar(Vector3(-.039,.73,s*.441),Vector3(.12,.734,s*.227),.014,.024,STEEL)
 			var bolt = mark()
 			metal(.078,.754,0,.771,.034,.034,STEEL)
 			bar(Vector3(.416,.754,0),Vector3(.584,.754,0),.112,.114,PALE,-1.5)
@@ -622,6 +629,13 @@ func workshop(cannon, design):
 		else:
 			for z in ([-.107,.107] if design == 108 else [0.]):
 				var scale_d = .74 if design == 108 else 1.
+				for j in 11:
+					var theta=j*TAU/11.
+					var d=Vector3(0,cos(theta),sin(theta))*scale_d
+					var p=Vector3(-.196,.706,z)+d*.119
+					bar(p,p+Vector3(.587,0,0)-d*.035,.031*scale_d,.029*scale_d,"674439" if j%2 else STEEL)
+					for x in [-.232,.08,.393]:
+						jewelcut(Vector3(x,.706,z)+d*(.144-.039*x),.023,PALE,.09)
 				for j in range(-3, 7):
 					var d = (.237 - .009 * j + .044 * int(j in [-3, 1, 5]))*scale_d
 					metal(j * .079, .706, z, .091, d, d, BRASS if j in [-3, 1, 5] else IRON)
@@ -679,22 +693,361 @@ func tree(x, z):
 		jewelcut(Vector3(x + .065 * cos(j), .577 + .089 * j, z + .093), .035, PALE)
 
 
-func lookout():
-	round_base(.343, LEAF)
-	for j in 5:
-		block(.061 * sin(j * .94), .313 + j * .083, 0, .28, .134, .27, OAK, .34 * cos(j))
+# Dress fixed parts before creating the MultiMesh. Moving details are
+# recorded with their own joint in the corresponding construction method.
+func fittings(k):
+	match k:
+		9:
+			for s in SIDES:
+				for i in 5:
+					var p=Vector3(.348,.284+i*.09,s*(.268-.05*i))
+					bar(p,p+Vector3(.035,.033,-s*.051),.032,.027,ROPE)
+				bar(Vector3(.366,.146,s*.308),Vector3(.315,.87,s*.341),.026,.028,BARK)
+				bar(Vector3(.315,.87,s*.341),Vector3(.3,1.037,s*.352),.064,.049,STEEL,-1.41)
+				for i in 10:
+					var a=i*TAU/10.
+					metal(.401,.314+.135*sin(a),.263*s+.135*cos(a),.043,.067,.068,STEEL)
+				block(.419,.311,.26*s,.032,.212,.221,flag)
+				metal(.448,.315,.26*s,.047,.074,.071,BRASS,.79)
+			lamp(Vector3(.279,.457,0),"ff9621")
+			for j in 3:
+				block(.407+j*.033,.205-j*.03,0,.086,.044,.196,OAK)
+		11:
+			for s in SIDES:
+				lamp(Vector3(s*.348,.533,.272),"ff8a23")
+				for j in 4:
+					metal(.06*s,.278+.081*j,.266,.028,.026,.025,BRASS)
+				for i in 5:
+					block(i*.19-.38,.808,s*.116,.142,.014,.116,"edf1eb")
+		26:
+			arch(0,.365,.335,.218,"894433")
+			for i in range(-3,4):
+				bar(Vector3(i*.043,.219,.377),Vector3(i*.043,.404-.013*abs(i),.382),.021,.017,IRON)
+			for j in 4:
+				metal(-.168,.662+j*.088,-.05,.261,.033,.321,BRASS if j%3==0 else BARK)
+			for s in SIDES:
+				block(s*.318,.358,.332,.064,.389,.074,"9d5331")
+				lamp(Vector3(.32*s,.622,.332),"ffc833")
+		27,110:
+			var h=.918 if k==110 else .81
+			for s in SIDES:
+				bar(Vector3(.405*s,h-.149,.308),Vector3(0,h+.087,.308),.069,.128,BARK)
+				bar(Vector3(.405*s,h-.128,.374),Vector3(0,h+.117,.374),.033,.044,PINE)
+				for j in 3:
+					jewelcut(Vector3(s*(.09+j*.11),h+.029-j*.064,.386),.031,BRASS,.05)
+			lamp(Vector3(-.264,.587,.386),"ffb549")
+			if k==110:
+				bar(Vector3(.28,1.124,.17),Vector3(.29,1.126,.543),.061,.072,OAK)
+				for j in 6:
+					metal(.289,1.117-j*.048,.518,.026,.055,.033,BRASS)
+				wheel(.289,.756,.503,.099)
+			else:
+				for j in 13:
+					jewelcut(Vector3(.133*sin(j),.48+.064*cos(j*3.),.3+.09*cos(j)),.072,PALE,.29)
+		28,29:
+			for i in 6:
+				var a=i*PI/3.
+				var p=Vector3(.245*cos(a),.29,.245*sin(a))
+				if k==28:
+					bar(p,p+Vector3(.058*cos(a),.653+.093*sin(2*a),.058*sin(a)),.082,.081,"7396e7",-1.52,.44,.22)
+					bar(p*.96,p+Vector3(0,.751,0),.023,.024,ICE,-1.49,.29,.52)
+				else:
+					var start=mark()
+					for j in 4:
+						var at=Vector3(.191-j*.011,.35+j*.118,0)
+						metal(at.x,at.y,0,.062,.046,.046,"ffc746",.782)
+						bar(at,at+Vector3(-.013,.081,.052*(-1 if j%2 else 1)),.019,.022,PALE,-.21,.28,.76)
+					orient(start,Vector3.ZERO,Basis(Vector3.UP,a))
+		44,86:
+			for s in SIDES:
+				if k==44:
+					for j in 3:
+						var p=Vector3(.363*s,.691,-.204+.199*j)
+						bar(p,p+Vector3(0,.423-.062*abs(j-1),0),.074,.081,MARBLE,-1.53)
+						jewelcut(p+Vector3(0,.199,0),.077,PALE)
+					for i in 9:
+						block(.172*s,.954,.073*(i-4),.335,.029,.061,"876044" if i%2 else "b67e52",-.36*s)
+				else:
+					for j in 9:
+						var p=Vector3(s*.268,.531+j*.079,.205)
+						block(p.x,p.y,p.z,.155,.074,.157,BASES[(j+1)%3])
+						if j%3==0:block(p.x+.055,p.y,.294,.051,.048,.021,IVY)
+					bar(Vector3(.25*s,1.084,.267),Vector3(.23*s,1.38,.273),.101,.092,IRON,-1.2)
+				lamp(Vector3(s*.282,.375,.311),PALE if k==44 else "cb9243")
+		45,74,142:
+			for s in SIDES:
+				for i in 7:
+					var x=s*(.262-.026*i)
+					var y=.24+i*.039
+					metal(x,y,.207,.116,.043,.074,BRASS if i%2 else MARBLE,-s*.32)
+				if k==142:
+					for j in 4:
+						block(.422*s,.231+j*.112,0,.134,.107,.652,BASES[j%3])
+						block(s*.416,.695,.192*j-.293,.137,.135,.105,MARBLE)
+				if k==74:
+					bar(Vector3(.35*s,.991,.082),Vector3(.376*s,.491,.108),.019,.024,BRASS)
+					jewelcut(Vector3(.376*s,.467,.108),.049,PALE)
+		49,102,106,108:
+			for s in SIDES:
+				for i in 6:
+					var x=(i-2.5)*.124
+					block(x,.163,.365*s,.102,.064,.077,"454352")
+					metal(x,.18,.41*s,.036,.035,.034,BRASS,.78)
+				for i in 4:
+					var y=.244+.047*i
+					block(-.361,y,.27*s,.055,.027,.143,"ff792a" if k!=102 else STEEL,0,0,0,.45,.54)
+				if k==106:
+					lamp(Vector3(.082,.944,.411*s),"ff8f24")
+		51:
+			for s in SIDES:
+				for j in 3:
+					var x=-.224+j*.21
+					block(x,.551,.319*s,.146,.222,.027,IRON)
+					for i in 3:
+						block(x,.484+.068*i,.34*s,.122,.043,.015,"ff9922",0.,0.,0.,.51,.75)
+				for j in 4:
+					metal(.37*s,.44+j*.071,.167,.076,.067,.08,BRASS if j%3==0 else IRON)
+			for j in 3:
+				block(-.096+j*.142,.916,-.08,.089,.452,.085,IRON)
+				metal(-.096+j*.142,1.134,-.08,.122,.087,.125,BRASS)
+		56,126:
+			for j in 15:
+				var a=j*PI/14.
+				var x=.338*cos(a)
+				var y=.65+.33*sin(a)
+				var ink="bc739d" if k==56 else "ff691f"
+				block(x,y,.218,.082,.053,.061,ink,a,0,0,.27,.5)
+				jewelcut(Vector3(x,y,.257),.026,PALE,.66)
+			for s in SIDES:
+				for i in 14:
+					if k==56:
+						var p=Vector3(.336*s+.105*cos(i*2.4),.878+.076*sin(i*1.7),.075+.122*sin(i))
+						block(p.x,p.y,p.z,.151,.098,.111,["833660","d36b89","feacb0"][i%3],i,.07,-.39)
+					else:
+						var a=Vector3(.298*s,.213+i*.05,.165)
+						bar(a,a+Vector3(.057*s,.083,.015),.024,.023,"ff8027",-.42,.33,.77)
+		62,63:
+			for s in SIDES:
+				var last=Vector3(.353*s,.24,.114)
+				for i in 8:
+					var t=(i+1.)/8.
+					var p=Vector3((.37+.079*sin(PI*t)-.092*t)*s,.25+.67*t,.079-.078*t)
+					bar(last,p,.111-.086*t,.124-.091*t,"412334",-.17,.56)
+					bar(last+Vector3.BACK*.031,p+Vector3.BACK*.029,.022,.027,"f5312a",-.21,.5,.61)
+					last=p
+			if k==63:
+				for i in 23:
+					var a=i*.45
+					var p=Vector3(.127*cos(a),.39+i*.029,.12*sin(a))
+					bar(p,p+Vector3(-.064*sin(a),.035,.056*cos(a)),.028,.029,"ff3346",-.51,.24,.72)
+		68,69:
+			for i in 16:
+				var a=i*PI/8.
+				if k==69:
+					var p=Vector3(.331*cos(a),.549+.331*sin(a),.212)
+					for s in SIDES:
+						bar(p,Vector3(.331*cos(a+s*.206),.549+.331*sin(a+s*.206),-.211),.019,.02,ROPE)
+					jewelcut(p,.043,PALE,.13)
+				else:
+					var start=mark()
+					bar(Vector3(.176,.267,0),Vector3(.173,.76,0),.051,.05,OAK if i%2 else BARK)
+					for y in [.315,.484,.641]:
+						block(.207,y,0,.042,.036,.075,"edbd85",.189)
+					orient(start,Vector3.ZERO,Basis(Vector3.UP,a))
+		72:
+			for i in 24:
+				var a=i*TAU/24.
+				var p=Vector3(.31*cos(a),.631+.318*sin(a),.087)
+				jewelcut(p,.037,ICE if i%3 else PALE)
+				if i%6==0:metal(p.x,p.y,.064,.067,.126,.036,BRASS,a-PI/2)
+			for s in SIDES:
+				for i in 7:
+					block(.31*s+.071*sin(i),.306+.072*cos(i),.189,.053,.059,.067,"e786ad" if i%2 else "b94972",i)
+		80,81:
+			for i in 10:
+				var a=i*TAU/10.
+				var p=Vector3(.315*cos(a),.216,.315*sin(a))
+				if k==81 and i%2==0:
+					var pillar=mark()
+					block(0,.319,0,.096,.669,.101,"464575",0.,0.,-.36)
+					block(0,.618,0,.122,.111,.124,"7e7eb7",0.,0.,-.33)
+					jewelcut(Vector3(0,.729,0),.066,ICE)
+					block(0,.366,.056,.024,.244,.023,AQUA,0,0,0,.25,.71)
+					orient(pillar,p,Basis(Vector3.UP,PI*.5-a))
+				else:
+					bar(p,p+Vector3(.048*cos(a),.235,.048*sin(a)),.056,.052,"799cd4",-1.19,.46)
+					jewelcut(p+Vector3.UP*.096,.052,ICE)
+		83,118:
+			if k==83:
+				for i in 8:
+					var a=i*PI/4.
+					var p=Vector3(.21*cos(a),.435,.21*sin(a))
+					bar(p,p+Vector3.UP*.298,.051,.049,"32c48a",-.72,.35,.62)
+					jewelcut(p+Vector3.UP*.316,.056,PALE)
+			else:
+				bar(Vector3(-.32,.968,.19),Vector3(.28,1.063,.29),.046,.06,BARK)
+				lamp(Vector3(.227,.929,.29),AQUA)
+				for i in 10:
+					jewelcut(Vector3(-.31+.039*sin(i),.271+i*.067,.309),.052,IVY,.02)
+		166:
+			for i in 36:
+				var a=i*2.4
+				var p=Vector3(.36*cos(a),.403+.115*(i%3)/3.,.36*sin(a))
+				bar(p,p+Vector3(-.241*sin(a),.119,.241*cos(a)),.027,.024,OAK if i%2 else BARK,-.79)
+			for s in SIDES:
+				for j in 7:
+					bar(Vector3(.147*s,.53,-.29),Vector3((.142+.044*j)*s,.963-.035*j,-.327),.067,.079,"424366" if j%2 else "65618a",-.91)
+
+
+func fieldwork(k):
+	masonry(.93,.60 if k==105 else .72,"524249")
+	if k==173:
+		# A second course behind the footing supports the staggered upper bags.
+		for i in 4:
+			var x = (i - 1.5) * .23
+			for j in range(-3, 4):
+				block(x,.264+.021*j,-.115,.228-.008*j*j,.036,.261-.008*j*j,"88512e")
+			for j in 7:
+				block(x-.086+.029*j,.302,-.235,.014,.021,.012,ROPE)
+		for row in 3:
+			for i in range(4 - row % 2):
+				var x = (i - 1.5 + .5 * (row % 2)) * .228
+				var bag = mark()
+				var tone = ["895634", "c88f5b", "95643a", "c99c64"][(row * 2 + i) % 4]
+				# Rounded shoulders, a folded end and a raised cross-stitched seam.
+				for j in range(-3, 4):
+					block(0, .021 * j, 0, .229 - .008 * j*j, .032, .267 - .009 * j*j, tone)
+				for s in SIDES:
+					block(0, 0, .132*s, .198, .016, .014, "744628")
+					for j in range(-3, 4):
+						block(.026*j, 0, .139*s, .008, .026, .008, ROPE, -.31)
+				for j in range(-2, 3):
+					block(.09 + .006 * cos(j), .052, j*.032, .011, .023, .017, "775130", -.52)
+				block(-.102, 0, .084, .034, .081, .058, BARK)
+				block(-.106, .044, .092, .052, .047, .061, tone, .32, 0., .76)
+				var tilt = Basis(Vector3.UP, .24 * sin(i * 4. + row))
+				tilt *= Basis(Vector3.BACK, .09 * sin(i * 2. - row))
+				orient(bag, Vector3(x, .269 + .143 * row, .155 - .061 * row), tilt)
+		for i in 3:
+			var p=Vector3(-.28+.259*i,.608,.003)
+			var b=p+Vector3(.153-.089*i,.285,.121)
+			bar(p,b,.018,.017,OAK)
+			for s in SIDES:
+				bar(p.lerp(b,.79),b+Vector3(.036*s,.018,0),.036,.024,flag,-.21)
+	else:
+		for i in range(-3,4):
+			var x=i*.131
+			block(x,.443,0,.127,.52,.261,"46506b" if i%2 else "353141")
+			metal(x,.717,0,.123,.054,.264,"ad9d8b")
+			for s in SIDES:
+				metal(x,.447,s*.14,.107,.506,.046,IRON)
+				for h in [.261,.623]:
+					metal(x,h,.20*s,.064,.064,.036,BRASS,.785)
 		for s in SIDES:
-			block(.167 * s, .273 + j * .051, .055, .093, .157, .14, IVY if j % 2 else LEAF, .56 * s, 0., -.47)
-	ring(.242, .729, .197, .103, 9, [OAK, PINE])
-	ring(.269, .782, .058, .044, 9, [PALE], .61)
+			for h in [.261,.623]:
+				metal(0,h,s*.169,.947,.081,.043,"302f3c")
+			metal(.341*s,.414,.201,.044,.358,.039,STEEL,-.49*s)
+		for i in 8:
+			metal(0,.454,.23+i*.035,.178 if i%2 else .127,.172 if i%2 else .12,.036,IRON if i%2 else BRASS,.785)
+		metal(0,.454,.529,.213,.213,.063,STEEL,.785)
+		metal(0,.454,.565,.111,.112,.028,BARK,.785)
+	pennant(Vector3(-.335,.83,-.163),.09,.213,flag)
+	block(-.335,.496,-.163,.027,.689,.024,OAK)
+
+
+func switchyard():
+	masonry(.87,.926,"493744")
+	for i in 9:
+		block(0,.219,-.41+i*.1,.762,.057,.079,[BARK,OAK,"734735"][i%3])
 	for s in SIDES:
-		tree(s * .29, -.193)
-	var a = mark()
-	for i in range(-5, 6):
-		var t = i * PI * .142
-		metal(.065 + .156 * cos(t), .998 + .167 * sin(t), 0, .073 - .008 * abs(i), .086, .066, PALE, t)
-	jewelcut(Vector3(0, .992, 0), .079, AQUA, .93)
-	joint("orbit", a, Vector3(0, .992, 0))
+		for j in SIDES:
+			var last=Vector3(.091*j,.257,.451)
+			for i in 12:
+				var t=(i+1.)/12.
+				var p=Vector3(.091*j+.245*s*t*t,.257,.451-.89*t)
+				bar(last,p,.037,.042,STEEL)
+				bar(last+Vector3.UP*.022,p+Vector3.UP*.022,.023,.019,PALE)
+				if i%2==0:metal(p.x,.283,p.z,.063,.019,.024,BRASS)
+				last=p
+	for i in 2:
+		var a=mark()
+		var c=Vector3(.33,.33+i*.14,.19)
+		wheel(c.x,c.y,c.z,.104-i*.033)
+		joint("gear"+str(i),a,c)
+	block(.32,.407,.126,.172,.36,.135,IRON)
+	bar(Vector3(.31,.386,.15),Vector3(.11,.826,.17),.048,.048,BRASS)
+	for j in 3:
+		block(.111,.791+.042*j,.17,.139-.019*abs(j-1),.054,.12,RUBY)
+	for s in SIDES:
+		lamp(Vector3(s*.342,.367,-.31),"ff8d25")
+
+
+func spire(k):
+	var fire = k==180
+	round_base(.341,BRASS if fire else AQUA)
+	for j in 6:
+		var r=.271-j*.014
+		ring(r,.278+.092*j,.084,.091,10,["393041","574c60",IRON] if fire else ["275e75","b4d6c6","649f9e"],.25,j%2*.31)
+	for i in 4:
+		var a=mark()
+		bar(Vector3(.289,.206,0),Vector3(.199,.824,0),.078,.076,BRASS if fire else MARBLE)
+		block(.012,.516,.289,.165,.36,.025,shade if fire else "246277",0.,0.,.26)
+		jewelcut(Vector3(0,.538,.316),.069,PALE if fire else ICE)
+		orient(a,Vector3.ZERO,Basis(Vector3.UP,i*PI*.5))
+	ring(.266,.811,.118,.106,12,[BRASS,IRON])
+	ring(.28,.879,.089,.042,12,[PALE])
+	if fire:
+		for j in 10:
+			var a=j*.628
+			metal(.28*cos(a),.958,.28*sin(a),.068,.192,.06,IRON,0,0,-.69)
+		var flame=mark()
+		for i in 21:
+			var p=Vector3(.162*cos(i*2.4),.879,.159*sin(i*2.4))
+			var tip=p+Vector3(.103*sin(i),.19+.199*abs(sin(i*.72)),.015)
+			bar(p,tip,.127,.124,["fc4110","ff8e24",PALE][i%3],-1.46,.1,.81)
+			jewelcut(tip+Vector3.UP*(.039+i%3*.043),.024,PALE,.99)
+		joint("flame",flame,Vector3(0,.87,0))
+	else:
+		var moon=mark()
+		for j in range(-10,11):
+			var a=.235*j
+			metal(.175*sin(a),1.106-.176*cos(a),0,.054-.0036*abs(j),.066,.058,PALE,a)
+		jewelcut(Vector3(0,1.108,0),.087,AQUA)
+		joint("orbit",moon,Vector3(0,1.105,0))
+
+
+func lamp(p, dye):
+	for j in [-1,1]:
+		metal(p.x,p.y+j*.101,p.z,.158,.039,.155,BRASS,0,0,-.36*j)
+		for s in SIDES:
+			metal(p.x+j*.065,p.y,p.z+s*.064,.014,.19,.015,IRON)
+	block(p.x,p.y,p.z,.121,.171,.121,dye,0,0,0,.29,.83)
+	jewelcut(p+Vector3(0,0,.066),.061,"fff3bd",.9)
+
+
+func ferry_lantern():
+	masonry(.737,.692,"32334a")
+	for s in SIDES:
+		for j in SIDES:
+			post(s*.214,j*.207,.19,.916,"593744")
+			lamp(Vector3(s*.331,.712,j*.302),"7cc5ff")
+		for j in 8:
+			block(0,.198+j*.051,.326*s,.481,.03,.043,BRASS if j%3==0 else "684954")
+	for i in 4:
+		var start=mark()
+		for j in range(-4,5):
+			var x=j*.098
+			bar(Vector3(x,.885+.007*j*j,.414),Vector3(x*.06,1.207,0),.111,.052,"394675" if j%2 else "474a8f",-.63)
+			metal(x,.883+.007*j*j,.414,.109,.034,.046,PALE)
+		orient(start,Vector3.ZERO,Basis(Vector3.UP,i*PI*.5))
+	jewelcut(Vector3(0,1.224,0),.095,PALE)
+	var orb=mark()
+	for j in 5:
+		ring(.114+.021*sin(j),.559+.057*j,.09,.071,8,["538aff",ICE],.39)
+	for j in 24:
+		var a=j*.262
+		jewelcut(Vector3(.339*cos(a),.57+.18*sin(2*a),.339*sin(a)),.025+.017*(j%2),ICE)
+	joint("orbit",orb,Vector3(0,.64,0))
 
 
 func grove():
@@ -937,6 +1290,16 @@ func dragonhead():
 		for j in 4:
 			block(-.094 - .061 * j, 1.026 - .048 * j, s * .179, .162, .074, .055, "a1eefe", .22, .6)
 			block(.181 + .052 * j, .971, .109 * s, .029, .056, .024, ROPE, .12, 0., .75)
+	for s in SIDES:
+		for row in 3:
+			for j in 6:
+				var x=.09-j*.051
+				metal(x,1.118-row*.073,.187*s,.069,.061,.035,["414977","4b6699","6986b3"][(row+j)%3],-.37)
+		for i in 5:
+			var x=.16+i*.046
+			bar(Vector3(x,.986,.123*s),Vector3(x-.012,.927,.132*s),.026,.026,MARBLE,-1.49)
+		bar(Vector3(.144,1.118,.13*s),Vector3(.365,1.077,.102*s),.027,.031,PALE,-.44)
+		jewelcut(Vector3(.324,1.067,.083*s),.042,COAL,.02)
 	joint("turret", a, Vector3(0, .933, 0))
 
 
@@ -1008,7 +1371,41 @@ func belfry():
 	joint("bell", a, Vector3(0, .887, 0))
 
 
+func tripwire():
+	for s in SIDES:
+		var x = .319*s
+		for i in 6:
+			var a=i*TAU/6.
+			block(x+.053*cos(a),.128,.053*sin(a),.071,.242,.06,OAK if i%2 else BARK)
+			yaw(-a)
+		for y in [.036,.163,.214]:
+			metal(x,y,0,.149,.024,.14,IRON)
+			metal(x,y,.069,.036,.037,.033,BRASS,.785)
+		metal(x,.28,0,.157,.102,.151,STEEL,0,0,-1.36)
+		for j in 3:
+			block(x,.081+.023*j,0,.176,.022,.163,ROPE if j%2 else PINE)
+	var first=mark()
+	for strand in SIDES:
+		var p=Vector3(-.32,.105,0)
+		for i in 36:
+			var t=(i+1.)/36.
+			var q=Vector3(-.32+.64*t,.106-.023*sin(PI*t)+strand*.011*cos(51*t),strand*.011*sin(51*t))
+			bar(p,q.lerp(p,-.17),.024,.022,ROPE if strand>0 else OAK)
+			p=q
+	for i in 3:
+		metal((i-1)*.12,.082,0,.04,.062,.052,BRASS,.28)
+		block((i-1)*.12,.054,0,.05,.061,.021,flag)
+	joint("rope",first,Vector3.ZERO)
+
+
 func vines():
+	for j in 36:
+		var a=j*TAU/36.
+		var p=Vector3(.218*cos(a),.072,.218*sin(a))
+		var d=Vector3(-sin(a),0,cos(a))
+		bar(p,p+d*.069,.018,.022,"128d5e",0,.19,.35)
+		if j%3==0:
+			bar(p,p+Vector3(.14*cos(a),.176,.14*sin(a)),.042,.073,"58bc45",-1.35)
 	ring(.309, .037, .068, .073, 16, ["376838", IVY, LEAF])
 	ring(.249, .046, .043, .049, 14, [AQUA, flag], .62)
 	# The luminescent leaf seal under the brambles stays flat as the jaws rise.
@@ -1036,6 +1433,10 @@ func vines():
 
 static func bind(mesh, u, plant):
 	var time = smoothstep(.0, .77, u)
+	if mesh.get_meta("parts").has("rope"):
+		var lift = sin(PI*time) * (.046 if plant else .39)
+		pose(mesh,"rope",Transform3D(Basis(Vector3.BACK,lift*.7),Vector3.UP*lift))
+		return
 	for s in SIDES:
 		var angle = s * ((1. - time) * .61 if plant else time * 2.8)
 		var width = (.18 + .82 * time) if plant else 1. - .52 * time

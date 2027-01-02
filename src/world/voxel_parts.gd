@@ -51,3 +51,15 @@ func jewelcut(at, size, dye, glow = .45):
 
 func panel(first, origin, angle):
 	orient(first, origin, Basis(Vector3.UP, angle))
+
+
+# The same woven device on the lion standard and the royal muster.
+func lion(top, step):
+	const ROWS = [
+		"..##....#.", "..####..##", ".####..##.", "..###..##.", "#..###..#.",
+		".########.", "...#######", "..##.###..", ".##...##..", ".#....###.", "##.....###"
+	]
+	for y in ROWS.size():
+		for x in ROWS[y].length():
+			if ROWS[y][x] == "#":
+				block(top.x + (x - 4.5) * step.x, top.y - y * step.y, top.z, step.x, step.y, .021, "fff5dc")

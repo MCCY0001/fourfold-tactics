@@ -620,6 +620,8 @@ func trap(kind, side):
 	joints = {}
 	if kind == 13:
 		Devices.new(self, side).trap()
+	elif kind == 175:
+		Structures.new(self, side).tripwire()
 	else:
 		Structures.new(self, side).vines()
 	var device = make_device()

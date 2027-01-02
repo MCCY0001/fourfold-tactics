@@ -111,8 +111,8 @@ func update(m, pos, dt = 1.):
 	ghost.scale *= maxf(.001, rise)
 
 
-# One depth-tested particle batch per impact, sampled on the deployment clock.
-func raise_dust(m,z,rate,building):
+# Each cloud lives independently of the piece that raised it.
+func dust_batch(m, z, count):
 	if not dust_quad:
 		var mat = ShaderMaterial.new()
 		mat.shader = preload("res://shaders/landing_dust.gdshader")
@@ -125,12 +125,23 @@ func raise_dust(m,z,rate,building):
 	mm.use_colors = true
 	mm.use_custom_data = true
 	mm.mesh = dust_quad
-	mm.instance_count = 72 if building else 52
+	mm.instance_count = count
 	cloud.multimesh = mm
 	m.world.add_child(cloud)
 	cloud.position = m.point(z)
+	return cloud
+
+
+func raise_dust(m,z,rate,building):
+	var cloud = dust_batch(m, z, 72 if building else 52)
 	var film = m.enqueue("dust",cloud,0.,(1.18 if building else 1.06)*rate,{"cell":z,"building":building})
 	dust_frame(m,film,0.)
+
+
+func ruin_dust(m, z, delay, rate, direction):
+	var cloud = dust_batch(m, z, 84)
+	cloud.hide()
+	m.enqueue("dust", cloud, delay, 1.38 * rate, {"cell":z, "ruin":direction, "building":true})
 
 
 func dust_frame(m,f,u):
@@ -138,6 +149,7 @@ func dust_frame(m,f,u):
 		f.body.queue_free()
 		return
 	var mm=f.body.multimesh
+	f.body.show()
 	var camera=m.cam.global_basis.orthonormalized()
 	var scale_factor=m.board_scale()
 	for i in mm.instance_count:
@@ -150,7 +162,35 @@ func dust_frame(m,f,u):
 		var aspect:float
 		var color:Color
 		var grit=f.building and i>=48
-		if f.building:
+		if f.has("ruin"):
+			# The first low burst comes from the broken footing. The upper
+			# courses hit later, sending up a taller cloud through the rubble.
+			var rising = i >= 24 and not grit
+			var lag = .13 + .15 * phase if rising else .046 + .094 * phase
+			var t = clampf((u - lag) / (1. - lag), 0., 1.)
+			if grit:
+				t = minf(1., t * (2.07 + seed))
+				var fall = minf(1., t / .74)
+				var hop = maxf(0., (t - .74) / .26)
+				offset *= .19 + (.43 + .44 * phase) * t
+				offset += f.ruin * (.14 * t)
+				offset.y = .035 + (.12 + .53 * phase) * (1. - fall * fall)
+				offset.y += (.68 + .74 * seed) * fall * (1. - fall) + .39 * hop * (1. - hop)
+				size = .045 + .069 * seed
+				aspect = .59 + .34 * phase
+				color = Color("674d43").lerp(Color("eac195"),seed)
+				color.a = smoothstep(0., .065, t) * (1. - smoothstep(.84, 1., t))
+			else:
+				var spread = 1. - pow(1. - t, 3.2 if rising else 6.5)
+				offset *= .18 + (.19 + .48 * phase) * spread
+				offset += tangent * (.18 * sin(angle + 5. * t) * spread)
+				offset += f.ruin * (.26 * t)
+				offset.y = .055 + ((.52 + .69 * seed) * t if rising else .16 * phase * spread)
+				size = (.185 + .58 * spread) * (.75 + .48 * seed)
+				aspect = .65 + .48 * spread if rising else .54
+				color = Color("89674e").lerp(Color("ffe3bc"),seed)
+				color.a = .74 * smoothstep(0., .092, t) * (1. - smoothstep(.13, .76 + .24 * phase, t))
+		elif f.building:
 			# Grit lands quickly. A second layer rolls up from the base,
 			# shearing sideways as the low pressure front loses speed.
 			var rising=i>=30 and not grit

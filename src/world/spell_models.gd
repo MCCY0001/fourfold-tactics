@@ -78,118 +78,493 @@ func create(k):
 		88:
 			requiem()
 		100:
-			for side in SIDES:
-				var end = Vector3(.23,.26+side*.09,0)
-				bar(Vector3(-.35,-.31,0),end,.025,.023,"a56535")
-				bar(end,Vector3(.33,.29,0),.046,.052,"713621")
-			hoop(Vector3(-.38,-.34,0),.076,.079,.019,[SUN,GOLD])
-			jewelcut(Vector3(.217,.26,.06),.159,STEEL,.11)
-			for j in 3:
-				spike(Vector3(.188,.23,0),Vector3(.04-j*.08,.4-j*.07,0),.021,SUN)
+			sling()
 		101:
-			bomb()
-			for i in 6:
-				jewelcut(Vector3(cos(i*PI/3),sin(i*PI/3),0)*.4,.085,SUN)
-		103:
+			# A scored iron shell venting fire between separate plates.
+			collar(0, .216, .33, "f04512", 0., .82)
+			for i in 10:
+				var start = mark()
+				for s in SIDES:
+					metal(.235, s*.101, 0, .118, .184, .158, "493843", s*.25)
+					metal(.16, s*.228, 0, .144, .144, .152, STEEL, s*.76)
+					bar(Vector3(.305, s*.04, 0), Vector3(.27, s*.175, 0), .031, .14, NIGHT)
+				jewelcut(Vector3(.324,0,0), .052, SUN)
+				orient(start, Vector3.ZERO, Basis(Vector3.UP,i*TAU/10.))
 			for i in 8:
-				var p = Vector3(.37*cos(i*2.39),.26*sin(i*2.39)-.051,-.07)
-				var size = .059 + .026*(i%3)
-				spike(p,p+Vector3(.12,.23,0),size*.55,SUN)
-				block(p.x,p.y,p.z,size,size*1.29,size,"be8451",i*.43,.33,-.4)
-			for i in 5:
-				block(-.074+.06*sin(i),-.071+.055*cos(i),.047,.216,.193,.178,
-					["805036","c18851","d5a76b","78503a","9e603b"][i],i*.88,.34,-.37)
-			for side in SIDES:
-				spike(Vector3(-.2,-.33,0),Vector3(side*.35,-.27,.06),.06,WHITE)
+				var d = Vector3(cos(i*.785),sin(i*.785),.16)
+				bar(d*.323, d*(.42+.082*(i%2)),.06,.07,"ff7624",-1.24,.5,.92)
+				metal(d.x*.466,d.y*.466,.075,.073,.087,.062,STEEL,i*.91)
+			tilt = .39
+		103:
+			# A ledge of snow breaks over angular slate, not an ice missile.
+			for i in 12:
+				var x = .39*cos(i*2.4)
+				var y = .33*sin(i*2.4)
+				var w = .08 + .047*(i%3)
+				var p = Vector3(x,y,-.09)
+				bar(p,p+Vector3(.103,.14,0),.034,.032,"aed9fa",-1.3)
+				block(x,y,0,w,w*.82,w,["594e58","3b4158","827881"][i%3],i,.29)
+				block(x,y+w*.41,.03,w*.84,w*.23,w,ICE,i*.23)
+			for i in 3:
+				var x = .134*(i-1)
+				block(x,.04-i*.05,.09,.198,.203,.17,STEEL,.49*i,.32,-.5)
+				block(x,.14-i*.05,.11,.211,.058,.192,ICE,-.29)
+				for j in range(-2,3):
+					var h = .14-i*.05-.011*j
+					var a = Vector3(x+.037*j, h, .206)
+					bar(a, a+Vector3(-.01,-.057-.069*absf(sin(j*2.1+i)),0), .041,.026, ICE if j%2 else "89abc9",-1.18)
+					block(x+.033*j,h-.152,.183,.028,.027,.016,"494358",j*.38)
+			for i in 27:
+				var p = Vector3(.42*sin(i*1.57+.23),.37*cos(i*2.4),.073)
+				bar(p, p+Vector3(.049,.079,0), .009,.011,ICE,-1.26,0,.47)
 		119:
 			for i in 3:
-				var p = Vector3((i-1)*.26,.22 if i == 1 else .044,.04)
-				hoop(Vector3(p.x,-.25+.041*i,0),.195,.096,.023,[SKY,BLUE],.6)
-				spike(p,p+Vector3(.09,-.33,0),.118,SKY)
-				hoop(p,.095,.109,.036,[SKY,ICE])
+				var p = Vector3((i-1)*.25,.22 if i == 1 else .044,.04)
+				hoop(Vector3(p.x,-.25+.041*i,0),.195,.074,.018,["369c96","abffe3"],.6)
+				for j in 6:
+					var t = j/6.
+					var a = p + Vector3(.06*sin(t*5.),-t*.32,0)
+					bar(a,p+Vector3(.06*sin((t+.177)*5.),-(t+.177)*.32,0),.134-.106*t,.1,"43dbb0",-.33,.2,.54)
+				hoop(p,.095,.109,.041,["95ffe6","37bb9e"])
 				block(p.x,p.y,.024,.158,.165,.088,NIGHT,.13)
 				for side in SIDES:
 					jewelcut(p+Vector3(side*.035,.02,.085),.034,WHITE,.71)
 		131:
-			scroll(false)
-			jewelcut(Vector3(0,0,.12),.16,"ff3a2b")
-		144:
-			banner(true)
-			hoop(Vector3.ZERO,.44,.44,.038,[GOLD,SUN])
-		154:
 			for i in 3:
-				spike(Vector3(-.27,-.3,.03),Vector3(.14*i,.43-i*.08,0),.08,SKY)
+				collar(-.36+i*.048,.29+i*.021,.053,[NIGHT,STEEL,GOLD][i])
+			collar(-.22,.297,.025,"ff3814",0.,.93)
+			for i in 8:
+				var p = Vector3(.25*cos(i*2.4),-.21,.14*sin(i*2.4))
+				bar(p,p+Vector3(.032,.055+i%3*.047,0),.065,.034,GOLD,-1.36,0.,.94)
+			dagger(Vector3(.07,.434,.02), Vector3(-.04,-.275,.07), "742922")
+		144:
+			for i in 5:
+				var p = Vector3((i-2)*.191,-.368,0)
+				bar(p,p+Vector3(.057,.46+.071*(i%2),0),.023,.023,SUN)
+				metal(p.x,p.y,0,.165,.177,.119,STEEL,0,0,-.28)
+				block(p.x,p.y+.052,.07,.13,.033,.022,NIGHT)
+				for j in 4:
+					metal(p.x, p.y + .084 + .016*j, 0, .164 - .008*j*j, .019, .132 - .007*j*j, "9da2bb")
+				metal(p.x, p.y+.071, 0, .184, .02, .146, GOLD)
+				metal(p.x, p.y+.051, .085, .017, .073, .019, STEEL)
+				var point = p+Vector3(.057,.46+.071*(i%2),0)
+				bar(point, point + Vector3(.011,.091,0), .054,.04, WHITE,-1.55,.72)
+			bar(Vector3(-.23,-.354,.11),Vector3(-.23,.472,.11),.032,.042,GOLD)
+			for i in 8:
+				block(-.201+i*.074,.238+.042*sin(i),.122,.08,.314,.05,"304fbd" if i%3 else "152e86")
+			lion(Vector3(.045, .338, .162), Vector2(.022, .02))
+			for i in 8:
+				metal(-.201+i*.074,.089+.042*sin(i),.154,.076,.024,.012,GOLD)
+			jewelcut(Vector3(-.23,.454,.134),.064,SUN)
+		154:
+			hoop(Vector3(-.158,.01,0),.246,.344,.043,[STEEL,ICE],.22)
+			for i in 7:
+				var a = Vector3(-.245+.083*(i%3),.23-.074*i,.035)
+				var b = a + Vector3(.43+.12*sin(i),.085*(3-i),.02)
+				bar(a,b,.102,.045,"7047be" if i%2 else "89a6f7",-1.42,.74,.41)
+				bar(a+Vector3(0,.032,.025),b,.03,.02,WHITE,-1.32,0.,.92)
+			glint(Vector3(-.059,.01,.116),.128,WHITE)
+			tilt=.32
 		156:
-			hoop(Vector3.ZERO,.36,.37,.023,[SKY,WHITE])
 			for side in SIDES:
-				var a = Vector3(side*.301,-.31,.062)
-				var b = Vector3(side*-.362,.331,.062)
-				bar(a.lerp(b,.19),b,.083,.041,STEEL,-.71,.84)
-				bar(a.lerp(b,.57),b,.048,.046,WHITE,-1.32)
-				bar(a.lerp(b,.16),a.lerp(b,.29),.118,.075,GOLD)
-				bar(a,a.lerp(b,.18),.046,.049,"813c21")
-				jewelcut(a,.057,SUN)
+				dagger(Vector3(.35*side,-.35,0),Vector3(-.385*side,.367,.09),"841e35")
+				ribbon(Vector3(.38*side,.05,-.02),Vector3(.29*side,.432,0),Vector3(0,.42,0),"ff997a",.027)
 			glint(Vector3(.012,.051,.13),.11,WHITE)
 		170:
 			for side in SIDES:
-				spike(Vector3(-.35*side,.1*side,0),Vector3(.35*side,.1*side,0),.12,SKY if side==1 else GOLD)
-			hoop(Vector3.ZERO,.44,.33,.032,[STEEL,WHITE])
-		172,198:
-			hoop(Vector3.ZERO,.3,.3,.097,[WHITE,GOLD] if k==172 else [LEAF,STEEL])
-			for side in SIDES:
-				bar(Vector3(-.2,-.2*side,0),Vector3(.2,.2*side,0),.09,.06,WHITE if k==172 else LEAF)
-			glint(Vector3(.17,.18,.05),.1,SUN)
+				var a = Vector3(-.33*side,.258*side,0)
+				var b = Vector3(.33*side,.258*side,0)
+				var c = Vector3(.061*side,.43*side,0)
+				ribbon(a,c,b,GOLD,.056)
+				bar(b-Vector3(.12*side,.036*side,0),b,.13,.083,SUN,-1.51)
+				metal(a.x,-.024*side,0,.236,.29,.105,"b33034" if side==1 else "284a9b",.24,0,.41)
+				jewelcut(Vector3(a.x,-.024*side,.074),.105,SUN)
+			hoop(Vector3.ZERO,.114,.114,.021,[WHITE,GOLD])
+		172:
+			for i in 5:
+				block(.017*sin(i),-.22+.08*i,0,.441,.098,.284,["b79172","ffe2bc","eee2cc"][i%3],.09*sin(i))
+			hoop(Vector3(0,.17,0),.226,.123,.09,[WHITE,"dac6a5"],0.)
+			hoop(Vector3(0,.17,0),.139,.068,.054,["88583d"],0.)
+			ribbon(Vector3(.187,.031,0),Vector3(.52,.11,0),Vector3(.34,-.31,.031),"fff4d3",.094)
+			for s in SIDES:
+				block(0,-.066,.164,.082,.204,.028,"b32f27",s*PI*.25)
+			tilt=-.39
 		176:
-			bar(Vector3(0,-.47,0),Vector3(0,.11,0),.08,.08,"905427")
-			hoop(Vector3(0,.11,0),.13,.05,.032,[STEEL,GOLD])
+			bar(Vector3(0,-.47,0),Vector3(0,.068,0),.08,.08,"905427")
 			for i in 6:
-				jewelcut(Vector3(sin(i)*.06,.12+i*.05,0),.16-i*.019,SUN if i%2 else GOLD)
+				collar(-.066+i*.036,.084+.008*i,.03,STEEL if i%2 else GOLD)
+				var p=Vector3(.112*sin(i),.108,.115*cos(i))
+				var previous = p
+				for j in range(1, 7):
+					var t = j / 6.
+					var next = p + Vector3(.051*sin(t*5.+i)+.061*t, (.21+i%3*.078)*t, .026*t)
+					bar(previous, next, .102*(1.19-t), .096*(1.19-t),
+						["ff430f","ffa11c","fff59a"][i%3], -.38,0.,.76)
+					previous = next
+				var grip = Vector3(.127*cos(i*PI/3),.008,.127*sin(i*PI/3))
+				bar(grip,grip*1.19+Vector3.UP*.134,.038,.034,NIGHT,.39,.71)
+				jewelcut(grip*1.19 + Vector3.UP*.134,.036,GOLD)
+			ribbon(Vector3(0,.092,.132),Vector3(-.046,.18,.16),Vector3(.056,.26,.153),SUN,.04)
 			tilt=-.28
 		182:
-			plating()
-			spike(Vector3(-.36,.37,.17),Vector3(.18,-.31,.17),.107,GOLD)
+			for side in SIDES:
+				var p = Vector3(side*.17,0,0)
+				metal(p.x,0,0,.264,.57,.084,GOLD,-side*.29,0,.5)
+				block(p.x,0,.05,.22,.509,.042,"344a88",-side*.29,0,.5)
+				for i in 4:
+					jewelcut(Vector3(side*(.16+i*.089),.21-.117*i,.09),.069,STEEL)
+			bar(Vector3(-.39,-.273,.11),Vector3(.43,.326,.11),.055,.063,SKY,-.65,.75,.63)
+			glint(Vector3(0,.011,.157),.231,WHITE)
 		186:
-			aegis(true)
-			for side in SIDES:glint(Vector3(.34*side,.16,.12),.1,SUN)
+			hoop(Vector3.ZERO,.332,.306,.026,[SUN,WHITE])
+			for s in SIDES:
+				var first=mark()
+				aegis(true)
+				orient(first,Vector3(s*.216,0,s*.031),Basis(Vector3.BACK,s*-.2).scaled(Vector3.ONE*.57))
+			glint(Vector3(0,.085,.19),.14,WHITE)
 		189:
-			hoop(Vector3.ZERO,.33,.33,.082,["af342b","fb613f"])
+			for s in SIDES:
+				var a=Vector3(s*.183,-.13,0)
+				bar(Vector3(0,-.13,0),a*2.,.21,.262,"b63226")
+				bar(a,a+Vector3(s*.073,0,0),.262,.314,STEEL)
+				for j in 3:
+					jewelcut(Vector3(a.x,j*.085-.216,.166),.04,GOLD)
+				ribbon(a*2.,Vector3(s*.345,-.11,0),Vector3(s*.42,.15,0),ICE,.043)
+			collar(-.048,.165,.233,"873335")
+			collar(.067,.17,.057,GOLD)
+			collar(.168,.042,.198,STEEL)
+			var wheel=mark()
+			hoop(Vector3.ZERO,.278,.278,.054,["db4038","921d23"],.0)
 			for i in 6:
-				bar(Vector3.ZERO,Vector3(.34*cos(i*PI/3),.34*sin(i*PI/3),0),.052,.042,STEEL)
-			jewelcut(Vector3.ZERO,.104,GOLD)
+				bar(Vector3.ZERO,Vector3(.27*cos(i*PI/3),.27*sin(i*PI/3),0),.038,.05,"a82925")
+			jewelcut(Vector3.ZERO,.091,GOLD)
+			orient(wheel,Vector3(0,.267,0),Basis(Vector3.RIGHT,-.85))
 		191:
 			arrow()
-			hoop(Vector3.ZERO,.28,.23,.024,[WHITE,SKY])
-			tilt=.94
+			for i in 3:
+				hoop(Vector3(.188-i*.235,0,0),.062+i*.031,.158+i*.082,.018,[WHITE,"54d7cf"],.64)
+			tilt=.48
 		196:
-			fist()
-			hoop(Vector3.ZERO,.4,.37,.032,["ff3422",GOLD])
+			for i in 7:
+				collar(-.337+.055*i,[.26,.17,.16,.266,.31,.36,.373][i],.059,[GOLD,NIGHT,"743622"][i%3])
+			for i in 9:
+				var p=Vector3(.251*sin(i),-.002,.138*cos(i))
+				bar(p,p+Vector3(.145*cos(i*1.3),.316-.104*absf(sin(i)),0),.103,.07,"ff5620",-1.34,.4,.79)
+			for s in SIDES:
+				ribbon(Vector3(0,0,.04),Vector3(.593*s,.44,0),Vector3(.078*s,.398,0),SUN,.036)
+			glint(Vector3(0,.094,.08),.12,WHITE)
+		198:
+			for i in 6:
+				collar(-.32+.063*i,.184+.028*i,.077,["744423","a76733",GOLD][i%3],.24)
+			collar(.002,.29,.049,"9cba3d")
+			bar(Vector3(0,-.103,0),Vector3(.31,.361,0),.086,.093,"e0cca5",.54)
+			for i in 5:
+				var a=Vector3(-.066,.01,.065)
+				var b=Vector3(-.35+.109*i,.20+.17*sin(i*.74),.073)
+				bar(a,b,.124,.051,"44903a" if i%2 else "97c632",-1.21)
+				bar(a+Vector3.BACK*.036,b,.017,.018,"d5e377")
 		202:
-			moon_fox()
-			glint(Vector3(.28,-.21,.14),.11,ICE)
+			var a=Vector3(-.344,-.314,.07)
+			var b=Vector3(.38,.292,.051)
+			bar(a,b,.108,.096,"242332")
+			for i in 4:
+				var p=a.lerp(b,.23*i)
+				bar(p,p+Vector3(.04,.04,0),.122,.104,GOLD)
+			dagger(Vector3(.466,.394,.06),Vector3(-.11,-.133,.06),"b32a29")
+			for i in 4:
+				ribbon(Vector3(-.384,.13*i-.19,0),Vector3(-.021,.24*sin(i*3.7),.202),Vector3(.431,.15*i-.24,.07),"95d8c9",.042)
 		204:
+			var start=mark()
 			wing()
-			hoop(Vector3.ZERO,.44,.32,.025,[WHITE,ICE])
-			tilt=.46
+			orient(start,Vector3(-.157,.107,0),Basis.IDENTITY.scaled(Vector3.ONE*.58))
+			for s in range(3):
+				ribbon(Vector3(-.413,-.11*s,0),Vector3(.374,-.65+.106*s,.105),Vector3(.455,.334-.112*s,0),ICE,.046-.009*s)
+			tilt=.24
 		207:
-			spike(Vector3(0,-.41,0),Vector3(0,.35,0),.114,STEEL)
-			hoop(Vector3(0,-.35,0),.16,.075,.04,[GOLD,STEEL])
-			glint(Vector3(0,.34,0),.11,SKY)
-			tilt=-2.51
+			block(0,-.208,-.09,.551,.334,.168,"403e52",-.1)
+			for i in 5:
+				var d=Vector3(cos(i*1.25),sin(i*1.25),0)
+				bar(Vector3(0,-.183,.007),Vector3(0,-.183,.007)+d*.207,.019,.026,"65ffdb",-.82,.34,.63)
+			metal(0,.117,.057,.084,.622,.103,STEEL,0,0,.72)
+			for i in 6:
+				metal(0,.331+i*.017,.062,.128 if i<4 else .219,.023,.182,GOLD if i%2 else NIGHT)
+			jewelcut(Vector3(0,-.168,.12),.093,"6affd3")
+			tilt=-.49
 		208:
-			bar(Vector3(0,-.45,0),Vector3(0,.38,0),.041,.041,GOLD)
-			for i in 16:
-				var p=Vector3(.44*cos(i*PI/8),.056,.18*sin(i*PI/8))
-				bar(p,Vector3(0,.35,0),.124,.075,SUN if i%2 else GOLD)
-			glint(Vector3(-.13,-.13,.08),.11,SKY)
-			tilt=-.39
+			bar(Vector3(0,-.45,0),Vector3(0,.33,0),.041,.041,"936338")
+			bar(Vector3.ZERO,Vector3(.17,-.15,0),.039,.039,GOLD)
+			for i in 24:
+				var p=Vector3(.44*cos(i*PI/12),.045,.44*sin(i*PI/12))
+				bar(Vector3(0,.303,0),p,.061,.026,"eacba0" if i%3 else "bd8657",1.71)
+				bar(Vector3(0,.326,0),p+Vector3.UP*.017,.016,.019,"714636")
+			jewelcut(Vector3(0,.33,0),.078,GOLD)
+			ribbon(Vector3(-.38,-.187,.117),Vector3(-.13,-.419,0),Vector3(.19,-.35,0),"61dac2",.048)
+			tilt=.38
 		_:
 			push_error("Missing spell sculpture %s" % k)
 			return null
+	carve(k)
 	orient(0, Vector3.ZERO, Basis(Vector3.BACK, tilt))
 	var prop = model.make_device()
 	prop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	prop.set_meta("tilt", tilt)
 	return prop
+
+
+# Small contrasting fittings are part of the same instanced mesh and
+# move with the prop. Leave open gaps between them at gameplay zoom.
+func carve(k):
+	match k:
+		15,101:
+			for i in 16:
+				var a=i*TAU/16.
+				var p=Vector3(.32*cos(a),-.077,.32*sin(a))
+				jewelcut(p,.037,"d79454" if k==15 else "fd6126",.23)
+				if k==15:
+					bar(p+Vector3.UP*.059,p*.69+Vector3.UP*.223,.019,.018,"8e776b",-.66,.67)
+				else:
+					var q=Vector3(.288*cos(a),.102,.288*sin(a))
+					bar(q,q*.89+Vector3.UP*.082,.029,.031,"ff8224",-.85,.61,.96)
+		16,77:
+			for i in 11:
+				var x=(i-5)*.074
+				var p=Vector3(x,-.29 if k==77 else -.026,.165 if k==77 else .069)
+				var d=Vector3(.044,.126+.196*absf(cos(i)),0) if k==77 else Vector3(-.17,.046*cos(i*2.4),0)
+				bar(p,p+d,.028,.026,"d9ffff",-1.42,.68,.78)
+				jewelcut(p+d,.023,ICE)
+		21:
+			for i in 5:
+				var side=1 if i%2 else -1
+				var p=Vector3(-.055*cos(i*1.24),-.17+i*.107,.042)
+				var d=Vector3(side*(.33-.046*i),.148,0)
+				for j in range(1,4):
+					var pt=p+d*(j*.2)
+					bar(pt,pt+d*.095+Vector3.UP*.034,.012,.011,"eaf690",-.88)
+			for i in 9:
+				jewelcut(Vector3(.198*cos(i*2.4),-.306+.029*sin(i),.068*sin(i*2.4)),.046,"43843c",.22)
+		22,154:
+			for i in 28:
+				var a=i*TAU/28.
+				var p=Vector3(.33*cos(a),.449*sin(a),.082)
+				if k==154:
+					p=Vector3(-.158+.247*cos(a),.342*sin(a),.021)
+				var inward=Vector3(cos(a),sin(a),0)
+				bar(p,p-inward*(.061 if i%4==0 else .034),.013,.015,WHITE,-.7,.49,.76)
+				if i%4==0:jewelcut(p+inward*.019,.043,SUN if k==154 else ICE)
+		23:
+			ribbon(Vector3(-.262,-.067,.015),Vector3(-.038,-.253,.025),Vector3(.209,.161,.143),"8b4317",.019,18)
+			for i in 9:
+				var a=.18+i*.117
+				jewelcut(Vector3(-.435+.753*sin(a),-.07+.635*(1.-cos(a)),.06+.155*a*a),.027,"fff6b0")
+		24:
+			for j in 12:
+				var a=j*TAU/12.
+				var p=Vector3(.207+.157*sin(a),.166*cos(a),.126)
+				bar(p,Vector3(.226,.009,.183),.094,.051,"7b3b28" if j%3 else "b76824",-.98,.41)
+				bar(p,p.lerp(Vector3(.217,.01,.186),.6)+Vector3.BACK*.042,.02,.019,GOLD,-1.18,.62,.68)
+		41,43,186:
+			if k!=186:
+				for s in SIDES:
+					for i in 6:
+						var p=Vector3(.068+i*.042,.29-.019*i,.133)
+						p.x*=s
+						jewelcut(p,.029,WHITE if k==43 else GOLD,.21)
+						jewelcut(Vector3(p.x,-.367+.036*i,.127),.025,SUN,.23)
+				hoop(Vector3(0,.055,.133),.117,.117,.014,[GOLD,SUN],.11)
+			else:
+				for s in SIDES:
+					ribbon(Vector3(.341*s,-.274,.017),Vector3(.175*s,-.173,.192),Vector3(.015*s,.079,.163),GOLD,.026)
+		48,182:
+			for s in SIDES:
+				for i in 3:
+					var p=Vector3((.183+.017*i)*s,-.341+.14*i,.125)
+					if k==182:p=Vector3((.158+.051*i)*s,-.19+.161*i,.112)
+					metal(p.x,p.y,p.z,.068,.068,.028,NIGHT,.78)
+					jewelcut(p+Vector3.BACK*.021,.038,GOLD,.12)
+			if k==182:
+				for i in 9:
+					var p=Vector3(.112*sin(i),.045*i-.148,.164)
+					bar(p,Vector3(-.049*cos(i),.054*i-.176,.164),.022,.029,WHITE,-.64,.42,.68)
+		52:
+			for i in range(-1,2):
+				var start=mark()
+				for j in 7:
+					var a=j*TAU/7.
+					var p=Vector3(.123*cos(a),-.209,.123*sin(a))
+					bar(p,p+Vector3.UP*.127,.024,.021,STEEL)
+					jewelcut(p+Vector3.UP*.088,.028,SUN)
+				orient(start,Vector3(-.17-.076*i,-.131+.217*i,0),Basis(Vector3.BACK,-.986)*Basis(Vector3.RIGHT,.3))
+		53,75:
+			for s in SIDES:
+				for i in 9:
+					if k==53:
+						var p=Vector3(-.117,.245-.053*i,.132)
+						bar(p,p+Vector3(-.192,.08-.028*i,.025),.044,.041,"9a541a" if i%2 else "f5c66d",-1.48,.21)
+					else:
+						var p=Vector3(.114*s,.083-.016*i,.129)
+						bar(p,p+Vector3(.112*s,.052-.013*i,0),.028,.026,WHITE if i>4 else "c4501b",-1.28)
+			if k==53:glint(Vector3(.102,.153,.294),.034,ICE)
+		57,191:
+			for i in 8:
+				metal(.167+i*.018,0,0,.014,.061,.059,GOLD if i%2 else NIGHT)
+			for s in SIDES:
+				for j in 8:
+					bar(Vector3(-.179-.034*j,0,.039),Vector3(-.309-.031*j,.093*s,.033),.018,.012,ICE if j%2 else SKY,-.93)
+		59,64:
+			for i in range(-2,3):
+				for s in SIDES:
+					jewelcut(Vector3(.217*s,.091*i,.052+.014*i*i),.032,GOLD if k==59 else LEAF)
+			hoop(Vector3.BACK*.187,.094,.094,.017,["ff8047" if k==59 else "72eebd"],.32)
+		65:
+			for i in 4:
+				var p=Vector3(-.201+i*.133,.272-.049*absf(i-1.68),.183)
+				bar(p-Vector3.RIGHT*.04,p+Vector3.RIGHT*.039,.022,.018,"476517")
+				block(p.x,p.y+.045,p.z,.075,.021,.012,"d2d963")
+			for i in 10:
+				jewelcut(Vector3(.249*sin(i*.628),-.31,.249*cos(i*.628)),.051,"eab97b",.07)
+		70,144:
+			for i in 9:
+				var p=Vector3(.114-i*.067,.281+.068*sin(i*.71),.086)
+				if k==144:p=Vector3(-.221+i*.069,.372+.042*sin(i),.169)
+				jewelcut(p,.024,SUN,.23)
+			if k==144:
+				for i in 5:
+					for j in 3:
+						metal((i-2)*.191-.039+j*.039,-.387,.071,.018,.054,.025,"30283a")
+			else:
+				for i in 5:
+					metal(.17,-.321+i*.039,0,.079,.024,.086,STEEL if i%2 else GOLD)
+		71:
+			for s in SIDES:
+				ribbon(Vector3(-.39,.13*s,-.047),Vector3(-.264,.45*s,-.09),Vector3(.286,.365*s,-.058),ICE,.022)
+			for j in 11:jewelcut(Vector3(.355*cos(j*2.43),.279*sin(j*2.43),.035),.023,"f5c7ff")
+		79,85:
+			for i in 8:
+				var p=Vector3(-.103+i*.031,.27-i*.059,.122)
+				if k==79:
+					bar(Vector3(.006,.306,.062),Vector3(-.436+.021*i,.342-.073*i,.056),.019,.023,ICE,-1.29)
+				else:
+					var q=Vector3(.478,.249-.063*i,-.031)
+					ribbon(p,Vector3(.231,.324-.086*i,.09),q,"8cfbe3",.013)
+		131,196:
+			for i in 14:
+				var a=i*TAU/14.
+				var p=Vector3(.321*sin(a),-.272 if k==131 else -.093,.321*cos(a))
+				jewelcut(p,.05,"ff945a",.34)
+				bar(p,p+Vector3.UP*.072,.021,.021,NIGHT)
+		170,172,198:
+			for s in SIDES:
+				if k==170:
+					for j in 6:
+						jewelcut(Vector3(.33*s+.089*cos(j),-.024*s+.094*sin(j),.063),.023,GOLD)
+				if k==172:
+					for j in 10:
+						block(.155*s,-.23+.035*j,.148,.021,.008,.01,"bc935b")
+				if k==198:
+					ribbon(Vector3(.073*s,-.27,.21),Vector3(.195*s,-.13,.279),Vector3(-.16*s,-.185,.302),GOLD,.013)
+		176:
+			for i in 12:
+				var p=Vector3(.093*sin(i),.21+.129*cos(i*.83),.104*sin(2.4*i))
+				bar(p,p+Vector3(.061*cos(i),.107,0),.032,.036,WHITE if i%3==0 else GOLD,-1.28,.27,.77)
+				jewelcut(p+Vector3(.071,.139,0),.021,SUN)
+			for i in 8:block(0,-.313+.028*i,0,.092,.024,.089,"54252b" if i%2 else "9e6435",.18)
+		189:
+			for i in 12:
+				var a=i*TAU/12.
+				metal(.281*cos(a),.267+.179*sin(a),-.211*sin(a),.032,.039,.034,"c0893e")
+			hoop(Vector3(0,-.138,.17),.118,.118,.048,[GOLD,STEEL],.08)
+			metal(0,-.137,.137,.157,.15,.036,WHITE)
+			bar(Vector3(0,-.14,.181),Vector3(.08,-.064,.181),.023,.026,"e64629",-1.2)
+		207:
+			for j in 7:
+				var p = Vector3(-.226+.074*j,-.079-.008*j,.011)
+				var q = p + Vector3(.034*sin(j),-.071-.033*(j%2),.009)
+				bar(p,q,.058,.035,"6a6575" if j%2 else "8b829e",-.94,.16)
+				bar(q,Vector3(0,-.17,.052),.012,.011,"82ffcf",-1.22,.09,.55)
+			for i in 14:
+				metal(0,.022+.019*i,.059,.104,.014,.117,STEEL if i%3 else NIGHT,-.32)
+			for s in SIDES:
+				for j in 5:
+					var p=Vector3((.11+.032*j)*s,-.168+.027*sin(j*2.31),.022)
+					bar(p,p+Vector3(.019*s,.078*cos(j),.019),.014,.016,"60dbb4",-1.24,.23,.61)
+		208:
+			for i in 32:
+				var p=Vector3(.43*cos(i*PI/16),.051,.43*sin(i*PI/16))
+				var q=Vector3(.43*cos((i+1)*PI/16),.051,.43*sin((i+1)*PI/16))
+				bar(p,q,.023,.014,"75432c")
+				if i%3==0:jewelcut(p+Vector3.DOWN*.018,.026,"8df7e8")
+
+
+# Curved fittings share a tapered segmented stroke. Keep the centre line
+# in model space so it reads the same from either side of the board.
+func ribbon(a, mid, b, ink, width, count = 12):
+	var last = a
+	for i in count:
+		var t = (i+1.)/count
+		var p = a.bezier_interpolate(mid, mid, b, t)
+		bar(last, p.lerp(last,-.06), width, width*.87, ink, -.08, .26, .18)
+		last = p
+
+
+func dagger(a, b, leather):
+	var d = b-a
+	var normal = Vector3(-d.y,d.x,0).normalized()
+	var base = a.lerp(b,.32)
+	bar(a, base, .058,.067,leather)
+	for i in 6:
+		var p=a+d*(i*.041+.026)
+		bar(p-normal*.034,p+normal*.034+d*.022,.011,.079,GOLD if i%5==0 else "402234")
+	for s in SIDES:
+		var line=base+s*normal*.117
+		bar(base,line,.064,.068,GOLD,-.71,.86)
+		jewelcut(line,.041,SUN)
+		bar(base+normal*s*.044,b,.058,.058,STEEL if s>0 else ICE,-1.38,.76)
+	bar(base+Vector3.BACK*.026,b,.028,.042,"eeeeef",-1.52,.84,.22)
+	jewelcut(a,.081,GOLD)
+	jewelcut(base+Vector3.BACK*.048,.061,"df4539",.21)
+
+
+const STONE = Vector3(.297,.193,.036)
+const LOOP = Vector3(-.356,-.267,0)
+const ROCK_COUNT = 12
+
+
+func sling():
+	# Leading instances are the only pieces released. The leather cradle,
+	# finger loop and two plaited cords stay at the thrower's wrist.
+	for i in ROCK_COUNT:
+		var a = i * 2.39996
+		var offset = Vector3(.046*cos(a),.035*sin(a),.024*(i%3-1))
+		var p = STONE+offset
+		block(p.x,p.y,p.z,.148,.135,.122,
+			["6f6870","a09994","4a4145","807472"][i%4],a,.23,-.37,.16)
+	for s in SIDES:
+		var start = LOOP + Vector3(.04,s*.032,.01)
+		var tip = STONE + Vector3(-.05,s*.097,0)
+		var arc = start.lerp(tip,.46)+Vector3(-.079*s,.142*s-.052,.017)
+		for strand in SIDES:
+			var last = start
+			for i in 26:
+				var t = (i+1.)/26.
+				var p = start.lerp(arc,t).lerp(arc.lerp(tip,t),t)
+				p += Vector3(-.006*sin(37*t),.01*sin(37*t),.009*cos(37*t))*strand
+				bar(last,p.lerp(last,-.14),.022,.023,"d2995d" if strand==1 else "804624",0.,.08)
+				last=p
+		var edge = STONE + Vector3(.104,.039*s,.028)
+		var lower = tip + Vector3(.001,-.039*s,.009)
+		bar(tip,edge,.057,.085,"773918",-.39)
+		bar(lower,edge,.049,.076,"4b291a",-.42)
+		bar(tip+Vector3.BACK*.054,edge+Vector3.BACK*.043,.019,.013,"c79158")
+		for i in 5:
+			var stitch = tip.lerp(edge,(i+.5)/5.)+Vector3.BACK*.065
+			bar(stitch,stitch+Vector3(.008,.016*s,0),.009,.009,"ffdf99")
+		jewelcut(tip+Vector3.BACK*.055,.033,GOLD,.08)
+	hoop(LOOP,.074,.093,.034,["6d3e26","a76839","ce904f"],0.,21)
+	for i in 5:
+		bar(LOOP+Vector3(.037+i*.011,-.024+i*.004,0),
+			LOOP+Vector3(-.008+i*.011,.048+i*.004,0),.021,.058,GOLD if i%4==0 else "603423")
+	for i in 3:
+		bar(LOOP+Vector3(0,-.077,0),LOOP+Vector3(.087+i*.021,-.164+i*.035,0),.024,.023,"913327",-1.1)
 
 
 func hoop(center, rx, ry, width, colors, light = .4, count = 20):
@@ -472,7 +847,7 @@ func fist():
 	jewelcut(Vector3(0, -.214, .259), .061, SUN)
 
 
-func banner(royal = false):
+func banner():
 	metal(.172, 0, 0, .054, .911, .057, "6e4125")
 	metal(.172, .411, 0, .073, .152, .06, SUN, 0, 0, -1.45)
 	for i in 10:
@@ -480,10 +855,10 @@ func banner(royal = false):
 		var x = .147 - .627 * t
 		var y = .131 + .068 * sin(t * TAU)
 		var z = .064 * cos(t * TAU)
-		block(x, y, z, .086, .402 - .094 * t, .048, ("174391" if royal else "d51a22") if i in range(2, 8) else ("102d72" if royal else "9b0c24"), 0, -.24)
-		block(x, y + .178 - .047 * t, z, .084, .024, .064, GOLD if royal else "ff8332")
+		block(x, y, z, .086, .402 - .094 * t, .048, "d51a22" if i in range(2, 8) else "9b0c24", 0, -.24)
+		block(x, y + .178 - .047 * t, z, .084, .024, .064, "ff8332")
 		if i > 6:
-			bar(Vector3(x, y, z), Vector3(x - .068, y - .211 - .137 * (i % 2), z), .073, .036, BLUE if royal else "c8231c", -1.39)
+			bar(Vector3(x, y, z), Vector3(x - .068, y - .211 - .137 * (i % 2), z), .073, .036, "c8231c", -1.39)
 	for s in SIDES:
 		bar(Vector3(-.044, .014, .104), Vector3(-.061 + s * .103, .272, .104), .045, .035, SUN, -.76)
 		bar(Vector3(.165, -.393, 0), Vector3(.14 + s * .274, -.128, .043), .087, .086, "a65b27", -.87)
@@ -612,21 +987,36 @@ func whisper():
 
 
 func requiem():
-	metal(0, .224, 0, .237, .254, .212, "52418c", 0, 0, -.21)
-	metal(0, .18, .078, .196, .076, .104, NIGHT)
-	block(0, .181, .141, .153, .024, .026, "e7ceff", 0, 0, 0, .71, 1.)
-	metal(0, .142, .151, .037, .141, .053, "c59afc", 0, 0, .53)
-	metal(0, -.07, 0, .451, .328, .241, "6347bb", 0, 0, .62)
+	# Hood framing empty space, a pair of distant eyes and tattered sleeves.
+	hoop(Vector3(0, .198, -.13), .235, .217, .019, ["8873c8", "d9baff"])
+	for i in 9:
+		var w = .135 + .185 * sin(.34 + i * .338)
+		block(0, .085 + .034*i, 0, w, .041, w * .67, "3c305c")
+		if i < 7:
+			block(0, .094 + .032*i, .083, w * .74, .036, .079, "160e2c")
 	for s in SIDES:
-		metal(s * .271, .039, .023, .236, .174, .26, "a793e9", -.32 * s)
-		metal(s * .257, .087, .028, .177, .142, .254, "574399", -.32 * s)
-		bar(Vector3(.272 * s, .021, .025), Vector3(.41 * s, -.369, 0), .157, .143, "733ade", -1.38)
-		bar(Vector3(.085 * s, .318, 0), Vector3(.127 * s, .457, 0), .043, .054, "ceacff", -1.46)
-		bar(Vector3(.265 * s, -.039, .12), Vector3(0, -.116, .172), .096, .137, "ae9afb")
-		jewelcut(Vector3(.197 * s, -.27, .082), .071, "c378ff")
-	metal(0, -.095, .221, .284, .046, .056, WHITE)
-	bar(Vector3(0, -.098, .225), Vector3(0, -.514, .225), .087, .079, "eadbff", -1.48, .85, .9)
-	jewelcut(Vector3(0, .003, .218), .083, "e5a0ff", .84)
+		for i in 9:
+			var p = Vector3((.019+.138*sin(.28*i))*s, .41-.043*i, .127)
+			var q = Vector3((.019+.138*sin(.28*(i+1)))*s, .367-.043*i, .127)
+			bar(p, q, .039, .055, "8367af")
+			bar(p + Vector3.BACK*.033, q + Vector3.BACK*.033, .012, .013, "e0c7ff", 0, .21, .39)
+		bar(Vector3(.024*s,.209,.131), Vector3(.09*s,.234,.131), .029, .018, "baecff", -1.05, .4, .93)
+		for i in 10:
+			var p = Vector3(.117*s, .097, .01)
+			var q = Vector3((.173+.031*i)*s, -.32 + .024*i + .044*cos(i*2.), -.059)
+			var bend = p.lerp(q, .52) + Vector3(.065*s,.077,0)
+			bar(p, bend, .094, .099, "624994" if i%2 else "9275ca")
+			bar(bend, q, .09, .103, "9871ed" if i%2 else "7052b4", -1.4, .21, .16)
+		ribbon(Vector3(.082*s, .087, .127), Vector3(.42*s, .124, .12),
+			Vector3(.477*s, -.16, .083), "e0cbff", .019)
+		for i in 4:
+			var p = Vector3((.064 + .026*i)*s, .078, .09)
+			bar(p, Vector3((.06+.053*i)*s,-.444+.049*i,.019), .099, .087,
+				"392757" if i%2 else "6555a9", -1.43, .12, .12)
+		bar(Vector3(.217*s,-.079,.133), Vector3(.045*s,-.084,.192), .063, .055, "b8b2e4")
+	jewelcut(Vector3(0,.035,.159), .082, "cda7ff", .7)
+	bar(Vector3(0,-.038,.185), Vector3(0,-.48,.187), .088, .049, "f8efff", -1.54, .6, .97)
+	glint(Vector3(0,-.084,.209), .142, "eadaff")
 
 
 # All physical fragments from one impact share a single draw call. Save the

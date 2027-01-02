@@ -167,6 +167,13 @@ func rock(center):
 
 
 func trap():
+	# Riveted jaws and two wound return springs on the centre bar.
+	for s in SIDES:
+		for j in 13:
+			var a=j*TAU/3.
+			var p=Vector3(s*.197+.036*cos(a),.123+.036*sin(a),-.138+.022*j)
+			bar(p,p+Vector3(0,.049,.018),.019,.023,STEEL,0,.71)
+			metal(.201*s,.121,.019*j-.12,.067,.068,.013,"948882" if j%2 else IRON)
 	block(0, .058, 0, .767, .067, .109, COAL)
 	metal(0, .1, 0, .676, .025, .067, STEEL)
 	for s in SIDES:
@@ -296,10 +303,30 @@ func tower():
 		block(s*.318,1.326,0,.093,.06,.803,OAK)
 		block(0,.49,s*.39,.178,.391,.025,flag)
 		metal(0,.46,s*.409,.085,.085,.016,PALE,.785)
-	for j in 5:
-		var span = .884-.152*j
-		block(0,1.377+.061*j,0,span,.076,span,"764633" if j%2==0 else BARK,0,0,-.15)
-	metal(0,1.702,0,.074,.107,.074,BRASS)
+	# Individual staggered shakes and copper ridge caps on the four slopes.
+	for side in 4:
+		var start = mark()
+		block(0,1.35,.405,.917,.062,.078,"49282a")
+		metal(0,1.329,.441,.917,.014,.016,BRASS)
+		for i in range(-3,4):
+			block(.116*i,1.31,.377,.044,.084,.139,PINE)
+			metal(.116*i,1.31,.451,.026,.026,.015,BRASS,.785)
+		for j in 6:
+			var radius = .436-.071*j
+			var count = 10-j*2 if j<5 else 2
+			var width = 2.*radius/count
+			var y = 1.381+.046*j
+			for i in count:
+				var x = (i-(count-1)*.5)*width
+				var tile = mark()
+				block(0,0,0,width*.99,.043,.137,["673835","844638","542f31","9a5035"][(i*3+j)%4])
+				block(0,.016,.052,width*.93,.016,.025,"aa6041")
+				orient(tile,Vector3(x,y,radius-.042),Basis(Vector3.RIGHT,.555))
+		bar(Vector3(.458,1.367,.458),Vector3(0,1.657,0),.046,.046,BARK)
+		bar(Vector3(.458,1.383,.458),Vector3(0,1.675,0),.016,.017,BRASS)
+		orient(start, Vector3.ZERO, Basis(Vector3.UP,side*PI/2))
+	metal(0,1.671,0,.125,.052,.125,BRASS)
+	metal(0,1.72,0,.072,.084,.072,PALE,0,0,-1.3)
 	var swivel = mark()
 	block(0, .933, 0, .287, .129, .282, BARK)
 	for s in SIDES:
@@ -389,6 +416,25 @@ func fountain():
 		block(.139, .58, 0, .083, .183, .082, MARBLE, -.81, 0, -.75)
 		metal(.097, .659, 0, .047, .16, .049, BRASS, -.39, 0, -.63)
 		orient(st, Vector3.ZERO, Basis(Vector3.UP, PI * .125 + i * PI * .25))
+	# The mossy spring keeper pours into the moving basin.
+	for j in 9:
+		var angle = j * TAU/9.
+		var p = Vector3(.19*cos(angle),.226,-.216+.116*sin(angle))
+		bar(p,p+Vector3(-.09*cos(angle),.45,-.059*sin(angle)),.108,.108,"9ea494" if j%2 else "758684",-.57)
+	block(0,.731,-.209,.263,.22,.141,"8a9891",0,0,.18)
+	for side in SIDES:
+		bar(Vector3(side*.116,.79,-.205),Vector3(side*.209,.573,-.09),.109,.101,"94a39a",-.22)
+		bar(Vector3(side*.207,.573,-.09),Vector3(side*.117,.604,.033),.079,.071,"c0c4ab")
+		for j in 5:
+			bar(Vector3(side*.064,.998,-.242+.033*j),Vector3(side*.143,.746,-.201+.027*j),.045,.048,"687c73")
+		block(side*.049,.881,-.12,.046,.019,.021,"4f605f",side*.17)
+	for i in 6:
+		var w = [.123,.166,.198,.22,.203,.146][i]
+		block(0,.821+i*.039,-.207,w,.044,.164,"afbaaa" if i<4 else "76887d")
+	for j in 16:
+		var a=j*TAU/16.
+		block(.415*cos(a),.262,.409*sin(a),.101,.033,.065,["477442","799f48","b3c96c"][j%3],.25*sin(j))
+		yaw(-a)
 	var water = mark()
 	for i in 3:
 		block(0, .184, 0, .646, .078, .641, "148594", 0, 0, 0, .44, .18)
@@ -574,21 +620,43 @@ static func idle(mesh, phase, active):
 			flow(mesh, phase if active else 0.)
 
 
-static func collapse(mesh, t):
-	if mesh.has_meta("sculpt"):
-		mesh.get_meta("sculpt").collapse(t)
+static func collapse(mesh, t, direction = Vector3.ZERO):
 	if not mesh.has_meta("breaking"):
+		# Keep the actual pose, including a turret that has already turned.
+		# Work in local axes so reflected buildings still fall away from a hit.
+		var force = (mesh.basis.inverse() * direction).normalized()
 		var pieces = []
 		for i in mesh.multimesh.instance_count:
-			pieces.append(mesh.multimesh.get_instance_transform(i))
+			var xf = mesh.multimesh.get_instance_transform(i)
+			var p = xf.origin
+			var seed = fposmod(i * .75488, 1.)
+			var phase = fposmod(i * .56984, 1.)
+			var ray = Vector3(cos(i * 2.4), 0., sin(i * 2.4))
+			var out = (Vector3(p.x, 0., p.z) + ray * .22 + force * .21).normalized()
+			var height = clampf(p.y, 0., 1.)
+			var start = .13 * height + .095 * phase
+			var span = .16 + .228 * sqrt(height) + .07 * seed
+			var scatter = out * (.086 + .30 * seed) + force * (.14 * height)
+			var spin = Vector3.UP.cross(out)
+			pieces.append([xf, start, span, scatter, spin, seed, phase])
 		mesh.set_meta("breaking", pieces)
 	var poses = mesh.get_meta("breaking")
 	for i in poses.size():
-		var xf = poses[i]
+		var part = poses[i]
+		var xf = part[0]
 		var p = xf.origin
-		var lag = .24 * (1. - clampf(p.y, 0., 1.)) + .055 * (i % 4)
-		var u = smoothstep(lag, 1., t)
-		var turn = Basis(Vector3(1, sin(i), cos(i)).normalized(), u * (1. + i % 5))
-		xf.origin = p * Vector3(1. + .38 * u, 1. - u, 1. + .38 * u) + Vector3.UP * sin(PI * u) * .04
-		xf.basis = turn * xf.basis * maxf(.001, 1. - u * u)
+		var seed = part[5]
+		var phase = part[6]
+		var u = clampf((t - part[1]) / part[2], 0., 1.)
+		var hop = clampf((t - part[1] - part[2]) / (.11 + .096 * phase), 0., 1.)
+		var bounce = 4. * hop * (1. - hop)
+		var settle = smoothstep(.69 + .17 * seed, .91 + .09 * phase, t)
+		# Beams tip onto their long sides. Brickwork fans out in a lower arc.
+		var angle = 1.53 if xf.basis.y.length() > .32 else .28 + 1.39 * phase
+		xf.basis = Basis(part[4], angle * (u - .13 * bounce)) * xf.basis
+		var half_height = .5 * (absf(xf.basis.x.y) + absf(xf.basis.y.y) + absf(xf.basis.z.y))
+		xf.origin += part[3] * (.78 * u + .22 * hop)
+		xf.origin.y = lerpf(p.y, half_height + .05 * phase, u * u)
+		xf.origin.y += (.036 + .09 * seed) * bounce - (half_height + .09) * settle
+		xf.basis *= maxf(.001, 1. - settle)
 		mesh.multimesh.set_instance_transform(i, xf)

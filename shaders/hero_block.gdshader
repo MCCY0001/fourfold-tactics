@@ -15,6 +15,7 @@ varying vec2 finish;
 varying float bevel;
 varying float fade;
 varying float inlay;
+varying vec3 edge_distance;
 
 void vertex() {
     mat3 m = mat3(MODEL_MATRIX);
@@ -39,6 +40,7 @@ void vertex() {
     vec3 tangent = p - dot(NORMAL,p)*NORMAL;
     surface = axes * normalize(n + tangent * (1.0-bevel) * (0.04+0.18*finish.y));
     panel = p;
+    edge_distance = (.5 - abs(p)) * size;
     inlay = floor(INSTANCE_CUSTOM.x * .25 + .5);
     vec3 center = INSTANCE_CUSTOM.xyz - vec3(inlay * 4., 0., 0.);
     rest = center + p * min(size,vec3(.23));
@@ -87,9 +89,26 @@ void fragment() {
     float mottling = fleck(grain*26.) * (1.-smoothstep(.012,.039,pixel));
     float tool = fleck(grain*vec3(42.,110.,40.)) * (1.-smoothstep(.003,.014,pixel));
     vec3 c = ink * (1. + .06*mottling + .04*tool);
-    if (prop && gloss < .1 && ink.r > ink.g*1.24 && ink.g > ink.b*1.33) {
-        float stripe = sin(245.*(timber.y+.76*timber.z)+.78*sin(timber.x*21.));
-        c *= 1.0 + (.072*stripe+.12*tool) * (1.-smoothstep(.004,.023,pixel));
+    if (prop) {
+        // Distance to the second nearest plane gives the lip of each face.
+        // Filter both the lip and the fine chasing at board resolution.
+        vec3 d = edge_distance;
+        float lip = max(min(d.x,d.y), min(max(d.x,d.y),d.z));
+        float footprint = max(fwidth(lip),.001);
+        float trim = 1.-smoothstep(.003,.007+footprint,lip);
+        float groove = 1.-smoothstep(.001,.003+footprint,abs(lip-.012));
+        float fine = 1.-smoothstep(.004,.025,pixel);
+        vec3 key = normalize(vec3(-.48,.86,.42));
+        float sky = .5+.5*dot(key,n);
+        float patina = fleck(grain*vec3(13.,26.,17.));
+        c *= (.69 + .37*sky) * (1.+.10*patina+.12*mottling);
+        c *= 1. + fine*(.19*trim - .24*groove) + .09*bevel;
+        if (gloss < .24 && ink.r > ink.g*1.24 && ink.g > ink.b*1.33) {
+            float stripe = sin(256.*(timber.y+.76*timber.z)+1.63*sin(timber.x*21.));
+            c *= 1.0 + (.16*stripe+.18*tool) * fine;
+        }
+        float shine = pow(max(0.,dot(reflect(-VIEW,NORMAL),normalize(vec3(-.54,.68,.54)))),9.);
+        c += gloss * (vec3(.21,.18,.13)*shine + vec3(.07,.08,.12)*trim*sky*fine);
     }
     ALBEDO = c * (1.-finish.x);
     METALLIC = STEEL.x * gloss;
@@ -97,6 +116,10 @@ void fragment() {
     AO = 1. - occ;
     AO_LIGHT_AFFECT = .53;
     vec3 glow = ink*(finish.x*1.23 + gloss*.18 + .10*smoothstep(.36,.85,ink.r)) + ink*bevel*fade*(.08+.13*gloss);
+    if (prop) {
+        glow *= .7 + .19*finish.x;
+        glow += vec3(.05,.041,.028)*gloss*bevel;
+    }
     if (inlay > 0.) {
         float band = pow(1.-abs(NORMAL.z), 3.);
         // Silver glints, legendary runes and honour sparks sit on the

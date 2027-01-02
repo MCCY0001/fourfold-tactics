@@ -283,6 +283,43 @@ func facings():
 		left.free()
 
 
+func exits():
+	# Exercise the real public damage path, including every expansion rig,
+	# the catapult's hidden motion channels and the spectral shield bearer.
+	for k in Cards.ARMY + Cards.BUILDINGS + [88]:
+		fresh()
+		var u = g.spawn(4 if k == 88 else k, 1, 40)
+		u.phantom = k == 88
+		m.sync()
+		var root_node = m.bodies[u.id]
+		var mesh = actor(u)
+		var anchor = root_node.position
+		g.events.clear()
+		g.hit(40, 20, true)
+		m.play_events("effect", {}, 1.)
+		var death = films("wound").back()
+		advance(death.at - m.tick + .56 * death.len)
+		check(root_node in m.retired and not m.bodies.has(u.id), "retired on lethal " + str(k))
+		check(root_node.position == anchor and root_node.get_child(0).transform.is_finite(), "local fall " + str(k))
+		if k in Cards.BUILDINGS:
+			check(mesh.has_meta("breaking") and films("dust").size()==1, "independent rubble " + str(k))
+			if gpu:
+				var mm = mesh.multimesh
+				var lower = 0
+				for i in mm.instance_count:
+					var at = mm.get_instance_transform(i)
+					if at.is_finite() and at.origin.y < mesh.get_meta("breaking")[i][0].origin.y - .04:
+						lower += 1
+				check(lower > mm.instance_count * .25, "masonry falls " + str(k))
+		else:
+			check(mesh.get_meta("sculpt").motion_state == &"Death", "death pose " + str(k))
+		advance(.43)
+		check(root_node.is_queued_for_deletion() and m.retired.is_empty(), "retired actor released " + str(k))
+		advance(1.)
+		check(films("dust").is_empty() and films("wound").is_empty(), "debris cleared " + str(k))
+		await process_frame
+
+
 func run():
 	m = load("res://main.tscn").instantiate()
 	root.add_child(m)
@@ -306,6 +343,7 @@ func run():
 	facings()
 	mechanisms()
 	triggers()
+	await exits()
 	if gpu:
 		bindings()
 	inlays()

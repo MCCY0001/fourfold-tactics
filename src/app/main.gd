@@ -2,6 +2,7 @@ extends Node
 const Gait = preload("res://src/world/locomotion.gd")
 const Structures = preload("res://src/world/structures.gd")
 const Devices = preload("res://src/world/board_devices.gd")
+const UnitExit = preload("res://src/world/unit_exit.gd")
 const WeaponBreak = preload("res://src/world/weapon_break.gd")
 const Motion = preload("res://src/world/weapon_motion.gd")
 const CommandRange = preload("res://src/ui/command_range.gd")
@@ -2949,15 +2950,17 @@ func cue(task):
 		"wound",
 		target,
 		minf(0., task.time - tick) + task.get("hold", 0.),
-		(.291 if e.dead else .166) * shot_speed,
+		.166 * shot_speed,
 		{"dead": e.dead, "building": building, "heavy": impact.strength(e), "recipient": e.id}
 	)
 	var kick = impact.recoil(self,task,target)
 	if not kick.is_zero_approx():
 		wound.kick = kick
 		wound.hold = task.hold
-	if e.dead or building:
-		burst(p + Vector3.UP * .32, "dfa868" if building else "ffad6e", 14 if e.dead else 5)
+	if e.dead:
+		UnitExit.begin(self, wound, task, shot_speed)
+	elif building:
+		burst(p + Vector3.UP * .32, "dfa868", 5)
 
 
 func burst(pt, color, n):
@@ -3435,28 +3438,16 @@ func advance_visuals():
 			"fall":
 				impact.Finale.sample(self, f, u)
 			"wound":
-				if o.get_meta("card") in [12,4]:
+				if f.dead:
+					UnitExit.sample(self, f, u)
+				elif o.get_meta("card") in [12,4]:
 					var struck = o.get_child(0).get_child(0)
 					if struck.has_meta("sculpt"):
-						struck.get_meta("sculpt").hurt(u, f.heavy, false, f.dead)
+						struck.get_meta("sculpt").hurt(u, f.heavy)
 				var device = f.building or Model.ExpansionArt.body(o.get_meta("card")) == 32
-				if not f.has("kick"):
+				if not f.dead and not f.has("kick"):
 					o.rotation.z = wave * (.027 if device else .175 + .134 * f.heavy)
-				if device and f.dead:
-					Devices.collapse(o.get_child(0).get_child(0), u)
-					if u >= 1.:
-						retired.erase(o)
-						o.queue_free()
-				elif f.dead:
-					o.scale = Vector3(1., 1., 1.).lerp(
-						Vector3(.91, .01, .91) if f.building else Vector3(.16, .16, .16), u * u
-					)
-					if not f.building:
-						o.rotation.x = u * 1.38
-					if u >= 1.:
-						retired.erase(o)
-						o.queue_free()
-				elif device:
+				if not f.dead and device:
 					var part = o.get_child(0).get_child(0)
 					match o.get_meta("card"):
 						10:

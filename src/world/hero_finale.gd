@@ -8,9 +8,7 @@ const DISSOLVE = [.84, .68, .3, .23, .84, .16, .56, .12]
 const GONE = [1., .93, .89, .87, .97, .34, .76, .85]
 
 
-static func prepare(f, figure):
-	if figure.finery:
-		figure.finery.hide()
+static func farewell_materials(figure):
 	# The live army shares materials. Copy each distinct finish only once.
 	var private_paint = {}
 	for part in figure.find_children("*", "MeshInstance3D", true, false):
@@ -19,7 +17,13 @@ static func prepare(f, figure):
 			if not private_paint.has(original):
 				private_paint[original] = original.duplicate()
 			part.material_override = private_paint[original]
-	f.paint = private_paint.values()
+	return private_paint.values()
+
+
+static func prepare(f, figure):
+	if figure.finery:
+		figure.finery.hide()
+	f.paint = farewell_materials(figure)
 	f.yaw = f.body.get_child(0).rotation.y
 	f.loose = []
 	# Independent visual randomness, chosen once per film. Never consume
