@@ -300,6 +300,8 @@ func lethal_trap():
 	m.command("walk", 38, 39)
 	advance(1.)
 	check(not g.units.has(39) and not m.bodies.has(soldier.id), "lethal clamp removes its target")
+	check(m.retired.size() == 1 and films("trigger").is_empty(), "clamp clears before soldier finishes falling")
+	advance(.7)
 	check(m.retired.is_empty() and not m.mechanisms.has(39), "lethal clamp removed once")
 
 

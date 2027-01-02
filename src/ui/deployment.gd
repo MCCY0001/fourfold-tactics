@@ -141,7 +141,7 @@ func raise_dust(m,z,rate,building):
 func ruin_dust(m, z, delay, rate, direction):
 	var cloud = dust_batch(m, z, 84)
 	cloud.hide()
-	m.enqueue("dust", cloud, delay, 1.38 * rate, {"cell":z, "ruin":direction, "building":true})
+	m.enqueue("dust", cloud, delay, 1.92 * rate, {"cell":z, "ruin":direction, "building":true})
 
 
 func dust_frame(m,f,u):
@@ -166,7 +166,7 @@ func dust_frame(m,f,u):
 			# The first low burst comes from the broken footing. The upper
 			# courses hit later, sending up a taller cloud through the rubble.
 			var rising = i >= 24 and not grit
-			var lag = .13 + .15 * phase if rising else .046 + .094 * phase
+			var lag = .21 + .16 * phase if rising else .061 + .112 * phase
 			var t = clampf((u - lag) / (1. - lag), 0., 1.)
 			if grit:
 				t = minf(1., t * (2.07 + seed))
@@ -261,7 +261,7 @@ func draw(h):
 		return
 	for i in range(pulses.size() - 1, -1, -1):
 		var fx = pulses[i]
-		var length = .68 if fx.k in D.SPELLS else (.54 if fx.k in D.ARMY else .42)
+		var length = SpellFX.PULSE_TIME if fx.k in D.SPELLS else (.54 if fx.k in D.ARMY else .42)
 		var t = (m.tick - fx.time) / (length * fx.speed)
 		if t >= 1.:
 			pulses.remove_at(i)

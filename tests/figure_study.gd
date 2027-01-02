@@ -678,6 +678,9 @@ func ward_push():
 			expect(death==(terrain=="lethal"),[terrain,fast,"correct retirement"])
 			if not death:
 				expect(f.motion_state==&"Idle" and f.reaction==Vector2.ZERO,"push settled")
+			else:
+				expect(not m.bodies.has(u.id), "fallen guard no longer occupies the board")
+				m._process(.55)
 			await process_frame
 			expect(is_instance_valid(body)==(terrain!="lethal"),"victim lifetime")
 	m.haste = false

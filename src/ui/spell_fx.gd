@@ -6,6 +6,12 @@ const SPARK = preload("res://src/ui/weapon_fx.gd")
 const Models = preload("res://src/world/spell_models.gd")
 const TELEPORT = [22, 71, 75]
 const FLYING = [15, 16, 24, 57, 79, 85, 100, 101, 154]
+# Keep the hand gesture and the projectile on the same clock. The game
+# applies its normal/fast playback rate once, when the order is issued.
+const CAST_SCALE = 1.45
+const BLINK_TIME = .56
+const TRAP_OPEN = .42
+const PULSE_TIME = .91
 const LAUNCH = .237
 const SKILLS = [43, 48, 57, 59, 65, 71, 16, 85]
 const COLORS = {
@@ -22,13 +28,13 @@ const QUAKE = {15: .82, 16: .31, 24: 1.17, 48: .33, 52: .51, 59: .32, 65: .42, 7
 
 static func duration(k, distance = 1):
 	if k in [13, 14, 175]:
-		return .145
+		return TRAP_OPEN * .65
 	if k in TELEPORT:
-		return .56
+		return BLINK_TIME * CAST_SCALE
 	if k in FLYING:
 		var base = .71 if k in [15, 24] else .61
-		return base + .098 * clampi(distance, 1, 4)
-	return .72 if k in [77, 88] else .6
+		return (base + .098 * clampi(distance, 1, 4)) * CAST_SCALE
+	return (.72 if k in [77, 88] else .6) * CAST_SCALE
 
 
 static func emitter(order, u):
@@ -487,7 +493,7 @@ static func scatter(m, mesh, k, z, rate):
 		pieces.append([axis * speed, Basis(Quaternion(Vector3.UP, axis)) * rest.basis])
 	m.world.add_child(mesh)
 	mesh.position = m.point(z) + Vector3.UP * .52
-	m.enqueue("fragments", mesh, 0., .56 * rate, {"pieces": pieces, "k": k})
+	m.enqueue("fragments", mesh, 0., .76 * rate, {"pieces": pieces, "k": k})
 
 
 static func shatter(f, u):

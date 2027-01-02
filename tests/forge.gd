@@ -219,6 +219,8 @@ func heavy():
 	)
 	check(is_equal_approx(m.wait, .310+fx.HIT_STOP[6]), "one hold for four targets")
 	m._process(.6)
+	check(m.retired.size() == 3 and m.wait == 0., "group still falling after input resumes")
+	m._process(.65)
 	check(m.retired.is_empty() and m.cues.is_empty() and m.films.is_empty(), "dead soldiers cleared")
 	restart()
 	var hero = g.heroes[0]
@@ -293,7 +295,7 @@ func directional_hits():
 		m.sync()
 		m.command("card",0,39)
 		check(not g.pending_magic.is_empty() and fx.contacts.is_empty(),"wait for projectile")
-		m._process(1.1)
+		m._process(m.SpellFX.duration(15, g.dist(g.heroes[0].z,39)) + .02)
 		check(fx.contacts.size()==2, "one primary and one splash")
 		check(fx.contacts.any(func(c):return c.dir==Vector3.RIGHT and (c.level==0)==guard), "fireball respects shield")
 		check(fx.contacts.any(func(c):return c.dir==Vector3.FORWARD and c.level==1), "splash travels from impact cell")

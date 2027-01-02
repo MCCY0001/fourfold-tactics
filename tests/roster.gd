@@ -298,6 +298,7 @@ func exits():
 		g.hit(40, 20, true)
 		m.play_events("effect", {}, 1.)
 		var death = films("wound").back()
+		check(death.len >= (1.1 if k in Cards.BUILDINGS else .75), "readable exit " + str(k))
 		advance(death.at - m.tick + .56 * death.len)
 		check(root_node in m.retired and not m.bodies.has(u.id), "retired on lethal " + str(k))
 		check(root_node.position == anchor and root_node.get_child(0).transform.is_finite(), "local fall " + str(k))
@@ -313,11 +314,57 @@ func exits():
 				check(lower > mm.instance_count * .25, "masonry falls " + str(k))
 		else:
 			check(mesh.get_meta("sculpt").motion_state == &"Death", "death pose " + str(k))
-		advance(.43)
+		advance(death.len * .44 + .02)
 		check(root_node.is_queued_for_deletion() and m.retired.is_empty(), "retired actor released " + str(k))
 		advance(1.)
 		check(films("dust").is_empty() and films("wound").is_empty(), "debris cleared " + str(k))
 		await process_frame
+
+
+func fall_directions():
+	# Fire at the same square from three directions, then mirror the armies.
+	for team in 2:
+		for k in [4, 6, 7, 151, 152, 82, 97, 161, 165, 167, 168, 205]:
+			for z in [38, 42, 22]:
+				fresh()
+				g.side = team
+				g.grass = []
+				g.obstacles = []
+				g.spawn(5, team, z).ap = 2
+				var victim = g.spawn(k, 1 - team, 40)
+				victim.hp = 1
+				m.sync()
+				var pivot = m.bodies[victim.id].get_child(0)
+				var fig = actor(victim).get_meta("sculpt")
+				var tag = str([team, k, z])
+				m.command("hit", z, 40)
+				advance(.8)
+				var hits = films("wound")
+				check(hits.size() == 1 and hits[0].dead, "lethal shot " + tag)
+				if hits.is_empty(): continue
+				var f = hits[0]
+				var direction = m.point(z).direction_to(m.point(40))
+				check(f.direction.is_equal_approx(direction), "shot direction " + tag)
+				if k == 4:
+					var front = z == (38 if team == 0 else 42)
+					var pose = &"side" if z == 22 else (&"sit" if front else &"dive")
+					check(f.style == pose, "fall relative to facing " + tag)
+					advance(f.at + f.len * .45 - m.tick)
+					var lean = pivot.basis.y.normalized().dot(direction)
+					if pose == &"sit":
+						check(lean < .3 and pivot.position.y < 0., "hips down before rolling back " + tag)
+					elif pose == &"dive":
+						check(lean > .6, "fall forward without sitting " + tag)
+				advance(f.at + f.len * .69 - m.tick)
+				check(pivot.transform.is_finite() and pivot.basis.y.dot(direction) > .05, "falls away from blow " + tag)
+				check(not g.units.has(40) and not m.bodies.has(victim.id), "cell free while falling " + tag)
+				if k != 4:
+					check(not fig.joints.hoof1_1.transform.is_equal_approx(Transform3D.IDENTITY), "fold legs " + tag)
+					if fig.joints.has("jaw"):
+						check(fig.joints.jaw.transform.is_finite() and not fig.joints.wing1.transform.is_equal_approx(Transform3D.IDENTITY), "dragon wing and jaw " + tag)
+				advance(.6)
+				check(m.retired.is_empty(), "fall cleanup " + tag)
+				await process_frame
 
 
 func run():
@@ -344,6 +391,7 @@ func run():
 	mechanisms()
 	triggers()
 	await exits()
+	await fall_directions()
 	if gpu:
 		bindings()
 	inlays()

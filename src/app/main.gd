@@ -2980,6 +2980,8 @@ func show_order(z, spell, rate, skill = -1, cast_span = 0.):
 	dir.y = 0.
 	var angle = Motion.order_angle(source, dir)
 	var duration = (.345 + .018 * absf(angle)) * rate
+	if spell:
+		duration *= SpellFX.CAST_SCALE
 	var release = clampf(SpellFX.LAUNCH * cast_span / duration,.34,.76) if cast_span>0. else .42
 	var order = enqueue("cast", source, 0., duration, {"turn":angle,"spell":spell,"self_target":dir.is_zero_approx(),"skill":skill,"release":release})
 	wait = maxf(wait, duration)
@@ -3002,6 +3004,8 @@ func play_events(t, attacker, rate, skip = 0, blocked_by = -1, projectile = {}):
 	# projectile or swing can provide a direction for subsequent damage.
 	var incoming = projectile
 	var teleport = 71 if t == "return" else -1
+	# Mirror gates, returns and deployment blinks have no spell wind-up.
+	var transit_time = SpellFX.BLINK_TIME * rate
 	shot_speed = rate
 	if t == "hit" and not attacker.is_empty():
 		keep = attacker.id
@@ -3081,11 +3085,15 @@ func play_events(t, attacker, rate, skip = 0, blocked_by = -1, projectile = {}):
 				var mover = bodies.get(e.id)
 				if mover == null:
 					continue
-				if e.get("blink",false): teleport = 71
+				if e.get("blink",false):
+					teleport = 71
+					# A staged spell such as 收刀入雾 starts its blink on impact.
+					if t == "arrival" and g.events.any(func(v): return v.t == "effect" and v.k == 202):
+						transit_time = SpellFX.duration(teleport) * rate
 				if mover.get_meta("card") in DB.ARMY and teleport not in SpellFX.TELEPORT and t in ["walk","step"]:
 					queue_cue({"t":"unit_audio","k":mover.get_meta("card"),"action":"move","gain":-7.,"z":dest},start_at)
 				if teleport in SpellFX.TELEPORT:
-					hit_at = SpellFX.duration(teleport) * rate
+					hit_at = transit_time
 					SpellFX.transit(self, teleport, mover, dest, hit_at)
 					queue_cue({"t": "impact", "z": dest, "landing": teleport,
 						"realm_travel":t=="travel",
@@ -3186,7 +3194,7 @@ func play_events(t, attacker, rate, skip = 0, blocked_by = -1, projectile = {}):
 					continue
 				if k in [13, 14, 175] and mechanisms.has(e.z):
 					var clamp0 = mechanisms[e.z]
-					enqueue("set_trap", clamp0, 0., .224 * rate, {"base": clamp0.scale})
+					enqueue("set_trap", clamp0, 0., SpellFX.TRAP_OPEN * rate, {"base": clamp0.scale})
 				if e.t == "skill":
 					sound.announce("skill", g.side)
 				sound.fx("magic", -9., 1.09 if k in SpellFX.FLYING else .88)
@@ -3194,6 +3202,7 @@ func play_events(t, attacker, rate, skip = 0, blocked_by = -1, projectile = {}):
 				var order = show_order(e.z,true,rate,e.race if e.t=="skill" else -1,hit_at)
 				if k in SpellFX.TELEPORT:
 					teleport = k
+					transit_time = hit_at
 				else:
 					if k not in [13, 14, 175]:
 						SpellFX.summon(self, k, e.z, hit_at, order)

@@ -119,7 +119,12 @@ func spells():
 			else:
 				check(spell.size() >= 1 and spell[0].body.multimesh.instance_count == count, "matching cast " + tag)
 			var span = m.SpellFX.duration(k, 2) * (.46 if fast else 1.)
+			if k in m.SpellFX.FLYING:
+				var gestures = m.films.filter(func(f): return f.kind == "cast")
+				check(gestures.size() == 1 and is_equal_approx(gestures[0].release * gestures[0].len, span * m.SpellFX.LAUNCH), "gesture meets release " + tag)
+				check(span >= (.5 if fast else 1.1), "readable flight " + tag)
 			if k in m.SpellFX.TELEPORT:
+				check(blink.size() == 1 and is_equal_approx(blink[0].len, span), "transit follows spell " + tag)
 				advance(span * .54)
 				check(blink.size() == 1 and not blink[0].body.visible, "disappear " + tag)
 				advance(span * .46 + .01)
@@ -140,6 +145,10 @@ func spells():
 				if k in m.SpellFX.FLYING:
 					check(g.units.has(39) and not g.pending_magic.is_empty(), "in flight " + tag)
 				advance(.016)
+				if k == 202:
+					var transit = m.films.filter(func(f): return f.kind == "blink")
+					var travel = m.SpellFX.duration(71) * (.46 if fast else 1.)
+					check(blink.is_empty() and transit.size() == 1 and is_equal_approx(transit[0].len, travel), "blink starts on blade impact")
 			check(m.deployment.pulses.any(func(f): return f.k == k), "effect " + tag)
 			check(g.units == expected.units and g.ice == expected.ice and g.traps == expected.traps, "resolution " + tag)
 			if k == 43:
@@ -147,10 +156,14 @@ func spells():
 			if k in [15, 16, 24]:
 				check(m.films.any(func(f): return f.kind == "fragments"), "3D shatter " + tag)
 				check(m.impact.shake_at > 0. and m.impact.offset(m.tick, 0) == Vector2.ZERO, "shake option")
-			advance(1.26)
 			if k == 24 and not fast:
+				advance(.8)
+				check(m.retired.size() == 1 and m.wait == 0., "demolition continues without blocking input")
+				advance(.66)
 				check(m.films.size()==1 and m.films[0].has("ruin") and m.wait==0. and m.retired.is_empty(), "only dust remains after demolition")
-				advance(.41)
+				advance(.68)
+			else:
+				advance(1.26)
 			check(m.films.is_empty() and m.cues.is_empty() and g.pending_magic.is_empty(), "cleanup " + tag)
 			await process_frame
 		if gpu:
@@ -173,7 +186,7 @@ func draw_impacts():
 		for k in D.SPELLS:
 			m.deployment.pulses.append({
 				"k": k, "z": 39, "cells": [39], "side": 0,
-				"color": m.deployment.tint(k), "time": m.tick - age * .68, "speed": 1.
+				"color": m.deployment.tint(k), "time": m.tick - age * m.SpellFX.PULSE_TIME, "speed": 1.
 			})
 		m.hud.queue_redraw()
 		await RenderingServer.frame_post_draw
@@ -271,7 +284,7 @@ func run():
 		reset()
 		play(13, 38)
 		check(m.films.any(func(f): return f.kind == "set_trap"), "spring mechanism deployed")
-		advance(.32)
+		advance(m.SpellFX.TRAP_OPEN * rate + .01)
 		check(
 			m.mechanisms.has(38) and is_equal_approx(m.mechanisms[38].scale.x, m.spacing.x * .92), "trap open"
 		)
@@ -282,7 +295,7 @@ func run():
 		play(77, 39)
 		advance(m.wait + .02)
 		play(13, 39)
-		advance(.42)
+		advance(m.wait + .01)
 		play(79, 38)
 		advance(m.SpellFX.duration(79) * rate + .018)
 		check(hits() == [[38, 2]] and m.hud.visible_life(foe) == 6, "wind hit")
@@ -303,11 +316,11 @@ func run():
 		g.spawn(11, 1, 39)
 		m.sync()
 		play(79, 38)
-		advance(.85)
+		advance(m.SpellFX.duration(79) * rate + .018)
 		check(foe.z == 38 and hits() == [[38, 2]], "blocked")
 		reset()
 		play(14, 38)
-		advance(.5)
+		advance(m.wait + .01)
 		m.command("walk", 37, 38)
 		advance(.68)
 		check(38 in m.mechanisms and 38 in g.traps and hits().is_empty(), "friendly trap")
@@ -315,10 +328,10 @@ func run():
 		foe = g.spawn(4, 1, 38)
 		m.sync()
 		play(14, 39)
-		advance(.4)
+		advance(m.wait + .01)
 		play(79, 38)
 		m.haste = not fast
-		advance(1.46)
+		advance((m.SpellFX.duration(79) + .8) * rate)
 		check(foe.ap == 0 and hits() == [[38, 2], [39, 1]] and m.films.is_empty(), "vine and speed")
 		reset()
 		check(
