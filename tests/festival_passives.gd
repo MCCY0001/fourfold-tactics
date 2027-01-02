@@ -181,7 +181,12 @@ func blood_echo():
 	check(g.act("hit",31,32) and h.hp==before and not g.drained and not g.festival.v.paid,"a blocked attack spends the echo")
 
 func shared_keywords():
-	var g=keyword_battle(2,["hunt"])
+	var g=keyword_battle(2,["quiver"])
+	var marked=g.units[32]
+	var other=g.spawn(4,1,33)
+	g.give_mark(marked,4)
+	check(g.act("hit",31,32) and not g.mark_bonus(marked) and g.mark_bonus(other)==4,"quiver passes whole stack")
+	g=keyword_battle(2,["hunt"])
 	var a=g.units[31]
 	g.units[32].mark=g.turn
 	check(g.act("hit",31,32) and g.steps[30][1]=="游射","hunt grants card movement")

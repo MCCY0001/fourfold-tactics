@@ -56,13 +56,15 @@ func inspect_library(hud):
 	var visible_words = []
 	for row in hud.D.TERM_GROUPS.values():
 		visible_words.append_array(row)
-	expect(visible_words.size() == library.matches.size() and visible_words.size() == 67, "one primary group per word")
+	expect(visible_words.size() == library.matches.size() and visible_words.size() == 66, "one primary group per word")
 	expect(hud.D.TERM_GROUPS["方境大典"]==hud.D.FESTIVAL_TERMS.keys(), "festival group has just four glossary entries")
 	expect(library.EXAMPLES.size()==visible_words.size(), "one example per glossary entry")
 	for reference in hud.rules.HERO_SKILLS.keys() + hud.rules.TACTIC_CARDS.keys():
 		expect(reference not in visible_words and library.meaning(reference).is_empty(), "no dictionary entry for "+reference)
 		expect(not hud.rules.note_text(reference,reference).is_empty(), "tactic reference still has hover text: "+reference)
 	expect(library.word_groups["圣盾"] == "状态效果" and library.word_groups["残影"] == "特殊机制", "state and special mechanics")
+	expect("维修" not in visible_words and "治疗" in visible_words, "one recovery term")
+	expect("即可触发夹击" in library.EXAMPLES["夹击"] and "同时" not in library.EXAMPLES["汲取"],"concrete examples")
 	var own_loss = hud.D.LIST.filter(func(k):return hud.D.describes(k,"遗志"))
 	expect(own_loss.size()==3 and 92 not in own_loss, "own destruction only")
 	expect("遗志" not in visible_words and "献祭" in visible_words and "调位" in visible_words, "aliases are not duplicate entries")
@@ -76,7 +78,7 @@ func inspect_library(hud):
 		expect(word in visible_words and library.meaning(word) != "", "dictionary entry: " + word)
 		for k in cards:
 			var label = hud.D.note_label(k,word)
-			var amount = label.get_slice(" ",1)
+			var amount = hud.D.normalize_term(label).get_slice(" ",1)
 			var expected = library.meaning(word)
 			if amount.is_valid_int(): expected = expected.replace("X",amount)
 			expect(hud.rules.note_text(word,label)==expected, "tooltip matches dictionary: "+label)
@@ -100,7 +102,7 @@ func inspect_library(hud):
 	hud.buttons = {"tab_book_1": box}
 	tap(pos)
 	expect(hud.active_filter() == library.search, "touch opens dictionary")
-	var lookups = {"首次行动时":[142,143], "行动时":[142,143], "远袭":[133,134,135,136,199], "攻城5":[37], "攻击建筑时":[3,37,66,89,99,171,197], "追猎 2":[20,93,174], "背水":[30,132,184],
+	var lookups = {"治疗：3":[43,48,110,160,198], "治疗3":[43,48,110,160,198], "治疗 3":[43,48,110,160,198], "标记2":[53,54,57,58,146], "首次行动时":[142,143], "行动时":[142,143], "远袭":[133,134,135,136,199], "攻城5":[37], "攻击建筑时":[3,37,66,89,99,171,197], "追猎 2":[20,93,174], "背水":[30,132,184],
 		"坚守 2":[78,106], "接应":[157,160,202], "余能 2":[165,166,167], "折返":[71,72,76,153,200]}
 	for label in lookups:
 		library.search.text=label
@@ -108,21 +110,22 @@ func inspect_library(hud):
 		var cards=library.examples().duplicate()
 		cards.sort()
 		expect(cards==lookups[label], "exact examples for "+label)
-		if label == "攻城5" or label == "追猎 2":
+		if label in ["攻城5","追猎 2","标记2","治疗：3"]:
 			var title = library.term_label()
 			expect(title == hud.D.note_label(cards[0],library.term), "numbered dictionary title: "+label)
 			expect(hud.D.meaning(library.term,title) == hud.rules.note_text(library.term,title), "numbered lookup matches hover: "+label)
 	for word in hud.D.NUMBERED:
-		var title=word+" X"
+		var title="治疗：X" if word=="治疗" else word+" X"
 		for query in [word,word+"X",title]:
 			library.search.text=query
 			library.filter_terms()
 			expect(library.term==word and library.term_label()==title and hud.D.term_title(word)==title,"generic title "+query)
 			expect("X" in library.meaning(word) and library.examples()==library.related[word],"generic examples "+query)
-	for label in ["攻城 5", "汲取 2", "汲取 3","余能 3"]:
+	var printed={"攻城 5":37, "汲取 2":64, "汲取 3":64, "余能 3":205, "治疗：3":198, "标记 2":57}
+	for label in printed:
 		var previous = library.search.text
 		expect(library.select("lookup_"+label+"#8") and library.term_label()==label, "open exact printed keyword: "+label)
-		expect(library.examples().has(37 if label=="攻城 5" else (205 if label=="余能 3" else 64)), "source card remains visible: "+label)
+		expect(library.examples().has(printed[label]), "source card remains visible: "+label)
 		expect(not library.back() and library.search.text==previous, "restore search after numbered keyword")
 	for pair in [["幻魂","余魂"],["回影","残影"]]:
 		library.search.text=pair[0]

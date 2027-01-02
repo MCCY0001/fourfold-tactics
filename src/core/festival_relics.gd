@@ -87,7 +87,7 @@ static func options(g,id):
 			for z in foes:
 				var u=g.units[z]
 				if id=="wing" and (z%9==h.z%9 or z/9==h.z/9) and u.k not in DB.BUILDINGS and g.push_pos(h.z,z)>=0:out.append([z,-1])
-				if id=="arrow" and u.k not in DB.BUILDINGS and u.mark<g.turn:out.append([z,-1])
+				if id=="arrow" and u.k not in DB.BUILDINGS:out.append([z,-1])
 				if id=="lens" and u.mark>=g.turn:out.append([z,-1])
 				if id=="dust" and u.shield:out.append([z,-1])
 				if id=="torchpot" and u.k in DB.BUILDINGS:out.append([z,-1])
@@ -227,7 +227,7 @@ static func activate(g,slot,z,dest):
 			if u.hp==g.maxhp(u):u.armor+=1
 		"lure":g.traps[z]={"s":0,"k":13}
 		"arrow":
-			u.mark=g.turn+2
+			g.give_mark(u)
 			for a in g.adj(z):
 				if a in g.units and g.units[a].s==1 and g.units[a].mark>=g.turn:g.hit(a,2)
 		"pact":
@@ -260,7 +260,7 @@ static func activate(g,slot,z,dest):
 			g.heal(h,3)
 		"salve":g.heal(u,2 if u.k==12 else 4)
 		"lens":
-			u.mark=-1
+			g.take_mark(u)
 			g.hit(z,3)
 		"oil":h.dur=mini((g.C[h.w].dur+int(h.get("tempered",false))),h.dur+2)
 		"sand":
@@ -277,7 +277,7 @@ static func activate(g,slot,z,dest):
 			pulse(g,z,1)
 		"grove":
 			for a in g.adj(z):
-				if a in g.units and g.units[a].s==1:g.units[a].mark=g.turn+2
+				if a in g.units and g.units[a].s==1:g.give_mark(g.units[a])
 		"sleet":
 			for a in g.adj(z)+[z]:g.freeze_ground(a,0)
 		"cinder":g.hit(g.heroes[1].z,2,true,"祭坛烙铁")

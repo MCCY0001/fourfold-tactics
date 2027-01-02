@@ -217,7 +217,7 @@ func statuses():
 	expect(start[0][1][1].contains("3 点") and start[0][2][1].contains("2 点"),"temporary and permanent separated")
 	expect(start[1][2][1]=="下次攻击后自损 3" and start[1][2][2].contains("下次对方行动结束"),"stronger curse retained")
 	expect(start[1][1][2].contains("下次我方行动结束"),"mark includes current turn")
-	expect(effects.phrase(start[1][1])=="受攻击或英雄技直击 +2，命中或下次我方行动结束解除","short mark")
+	expect(start[1][1][0]=="标记 2" and effects.phrase(start[1][1])=="受攻击或英雄技直击 +2，消耗或下次我方行动结束解除","short mark")
 	expect(effects.phrase(start[1][2])=="下次攻击后自损 3，持续到下次对方行动结束","short curse")
 	var test=g.preview_copy()
 	test.players[0].hand=[16]

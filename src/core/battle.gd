@@ -548,6 +548,10 @@ func passable(z, viewer):
 	return free_cell(z) or hidden_at(z,viewer)
 
 
+static func can_step_diagonally(u):
+	return u.k in FLY or u.k in [6, 73, 90, 96, 151, 177]
+
+
 func routes(u):
 	var out = {}
 	if u.ap < 1 or u.k in DB.BUILDINGS or u.id in realm.halted:
@@ -566,7 +570,7 @@ func routes(u):
 			and ((a in traps and traps[a].s != u.s) or (a in ice and ice[a].s != u.s) or (terrain == Realm.ICE and a in realm.cells))
 		):
 			continue
-		for z in adj(a, u.k in FLY or u.k in [6, 73, 90, 96, 151, 177]):
+		for z in adj(a, can_step_diagonally(u)):
 			if not inside(z) or visited.has(z):
 				continue
 			if u.k not in FLY:
@@ -650,7 +654,7 @@ func power(u, v=null):
 		atk += 3
 	if v!=null and u.w == 37 and v.k in DB.BUILDINGS:
 		atk += 5
-	if v!=null and u.w == 20 and v.hp < maxhp(v):
+	if v!=null and (u.w==20 or u.k==174 or (u.k==93 and v.k in DB.ARMY)) and v.hp<maxhp(v):
 		atk += 2
 	if u.k == 30 and u.hp <= 3:
 		atk += 3
@@ -673,7 +677,7 @@ func power(u, v=null):
 		atk *= 2
 	if drum_ready(u):
 		atk += 1
-	return atk + (2 if v!=null and v.mark >= turn else 0)
+	return atk + mark_bonus(v)
 
 
 func drum_ready(u):
@@ -819,9 +823,32 @@ func bomb_preview(k, z, bonus=0):
 	return dmg
 
 
-func apply_curse(u, amount):
+# mark is the inclusive expiry turn. Strength belongs to that window only.
+func mark_bonus(u):
+	return u.get("mark_power", 2) if u != null and u.mark >= turn else 0
+
+
+func give_mark(u, amount = 2, duration = 2):
+	if amount <= 0 or u.hp <= 0:return
+	u.mark_power = mark_bonus(u) + amount
+	u.mark = maxi(u.mark, turn + duration)
+
+
+# Moving a mark is not spending it. Spending a stack is one trigger,
+# regardless of the number of sources that contributed to its strength.
+func take_mark(u, spend = false):
+	var amount = mark_bonus(u)
+	u.mark = -1
+	u.erase("mark_power")
+	if spend and amount > 0:
+		V.mark(self, u, amount)
+		if objective != null:objective.spend_mark(self)
+	return amount
+
+
+func apply_curse(u, amount, duration = 1):
 	u.curse_damage = maxi(u.curse_damage if u.curse >= turn else 0, amount)
-	u.curse = turn + 1
+	u.curse = maxi(u.curse, turn + duration)
 
 
 # Evaluate defence without spending it when the AI estimates lethal damage.
@@ -1005,7 +1032,7 @@ func skill_preview(s, z):
 	var hits = {}
 	if damage == 0:
 		return hits
-	hits[z] = damage
+	hits[z] = damage + mark_bonus(units.get(z))
 	if race == 6:
 		for n in adj(z):
 			if n in units and units[n].s != s:
@@ -1067,17 +1094,11 @@ func resolve_skill(z):
 				hero.shade_end = maxi(hero.shade_end,turn)
 		_:
 			if r == 7:
-				units[z].slow = 2
+				units[z].slow = maxi(units[z].slow, 2)
 			var area = skill_preview(side, z)
 			var victim = units[z]
-			var marked_target = victim.mark >= turn
 			var before_skill = victim.hp
-			if units[z].mark >= turn:
-				area[z] += 2
-				units[z].mark = -1
-				V.mark(self,victim)
-				if objective != null:
-					objective.spend_mark(self)
+			var marked_target = take_mark(victim, true) > 0
 			# Resolve collateral targets of the same breath before the final hero hit.
 			if z == heroes[1 - side].z:
 				for n in area:
@@ -1120,10 +1141,7 @@ func resolve_spell(k, z, plus, choice,seal=0):
 	if k >= 89:
 		expansion_spell(k, z, choice)
 	elif k >= 41:
-		class_magic(k, z, plus, choice)
-		if seal==14 and z in units:
-			if k==53:units[z].mark+=2
-			if k in [85,88]:units[z].curse+=2
+		class_magic(k, z, plus, choice, seal)
 	elif k == 21:
 		heal(units[z], 5)
 	elif k == 22:
@@ -1138,7 +1156,7 @@ func resolve_spell(k, z, plus, choice,seal=0):
 	elif k in [15, 16, 24]:
 		var damage_map = bomb_preview(k, z,int(seal==13))
 		if k == 16:
-			units[z].slow = 2
+			units[z].slow = maxi(units[z].slow, 2)
 			if seal==14:units[z].next_slow=2
 		for n in damage_map:
 			hit(n, damage_map[n])
@@ -1552,7 +1570,7 @@ func field_start(s):
 			var v = nearest(u.z, 1 - s, 3, "mark")
 			if v:
 				active_structures[u.id] = true
-				v.mark = turn + 2
+				give_mark(v)
 		if u.k == 86:
 			var v = nearest(u.z, 1 - s, 3, "curse")
 			if v:
@@ -1759,7 +1777,7 @@ func repairs(z):
 	return out
 
 
-func class_magic(k, z, plus, choice):
+func class_magic(k, z, plus, choice, seal = 0):
 	var u = units.get(z)
 	var s = side
 	match k:
@@ -1781,23 +1799,20 @@ func class_magic(k, z, plus, choice):
 		53:
 			if u.mark >= turn:
 				hit(z, 1)
-			u.mark = turn + 2
+			give_mark(u, 2, 4 if seal == 14 else 2)
 		57:
-			var marked = u.mark >= turn
-			u.mark = -1 if marked else turn + 2
-			if marked:V.mark(self,u)
-			if marked and objective != null:
-				objective.spend_mark(self)
+			var bonus = take_mark(u, true)
+			if not bonus:give_mark(u)
 			var old_hp = u.hp
-			hit(z, 4 if marked else 2)
-			if report and marked and u.hp<old_hp: report.award(self,6,side,-1,u.id)
+			hit(z, C[k].atk + bonus)
+			if report and bonus and u.hp<old_hp: report.award(self,6,side,-1,u.id)
 			offer_skate(heroes[s])
 		59:
 			hit(z, (3 if u.k==12 else 4) if plus else 2)
 			if report and plus and paid: report.award(self,9,side,-1,u.id)
 		64:
 			u.boost = maxi(u.boost, 4 if plus else 2)
-			u.steal = 3 if plus else 2
+			u.steal = maxi(u.steal, 3 if plus else 2)
 		65:
 			u.shatter = 1
 			u.boost = maxi(u.boost, 1)
@@ -1825,7 +1840,7 @@ func class_magic(k, z, plus, choice):
 			hit(z, 2)
 			push(u, heroes[s].z)
 		85, 88:
-			apply_curse(u, C[k].curse)
+			apply_curse(u, C[k].curse, 3 if seal == 14 else 1)
 			hit(z, 1 if k == 85 else 2)
 			if k == 88 and fallen[s] >= turn - 1 and winner < 0:
 				for n in adj(heroes[s].z):
@@ -1927,7 +1942,7 @@ func bonus_step(a, z):
 			if info.size() > 2 and info[2] is int and info[2] >= 0 and u.hp > 0:
 				var x = nearest(z, 1 - side, 3, "mark", info[2])
 				if x:
-					x.mark = turn + 2
+					give_mark(x)
 		if info[1] == "鼓舞" and u.hp < maxhp(u):
 			u.rage = 2
 	last = info[1] + " · " + ("幻魂入场" if a < 0 else C[units[z].k].n if z in units else "阵亡")
@@ -1975,7 +1990,6 @@ func extra_attack(u, v):
 			if u.w in [99,171] or u.k==197:b+=2
 		if u.w==181 and v.k in DB.ARMY and dist(u.z,v.z)==1:b+=1
 		if v.k in DB.ARMY:
-			if u.k in [93,174] and v.hp < maxhp(v): b += 2
 			if u.k == 95 and v.hp == maxhp(v): b += 1
 			if u.k == 133 and far(u): b += 2
 		if u.w==162 and v.z in ice and ice[v.z].s==u.s: b+=2
@@ -1996,7 +2010,7 @@ func extra_attack(u, v):
 		b += 1
 	if u.k == 46:
 		for n in adj(u.z):
-			if n in units and units[n].s == u.s and units[n].shield:
+			if n in units and units[n].s == u.s and units[n].k not in DB.BUILDINGS and units[n].shield:
 				b += 1
 				break
 	if u.k in [84,87,114] and u.soul:
@@ -2095,10 +2109,7 @@ func fight(u, v, plus, choice = -1):
 	var hp = v.hp
 	u.rage = 0
 	if report: u.erase("rage_from_damage")
-	v.mark = -1
-	if marked:V.mark(self,v)
-	if marked and objective != null:
-		objective.spend_mark(self)
+	if marked:take_mark(v, true)
 	for n in hits:
 		if winner >= 0:
 			return
@@ -2591,8 +2602,8 @@ func role_score(k, z, me, enemy):
 	var amount = C[k].atk
 	if k == 59 and me.hp > 4:
 		amount = 4
-	if k == 57 and u.mark >= turn:
-		amount = 4
+	if k == 57:
+		amount += mark_bonus(u)
 	if z == enemy.z and damage_after_defence(u, amount) >= u.hp:
 		return 12000
 	var dest = push_pos(me.z, z)
@@ -2951,7 +2962,7 @@ func expansion_entry(u, choice):
 		141:
 			if n>=0: offer_walk(units[n],"调位")
 		146:
-			if n>=0: units[n].mark = turn+2
+			if n>=0: give_mark(units[n])
 		150:
 			if n>=0: traps[n] = {"s":side,"k":13}
 		152:

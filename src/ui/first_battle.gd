@@ -397,7 +397,7 @@ static func prompt(g, k, anchor, picks):
 	if k in [41,64,65]: return "选择还能攻击的友军"
 	if k in [70,131]: return "选择生命至少为 2 的己方士兵"
 	if k == 144: return "选择 1 至 3 名己方人类"
-	if k == 24: return "选择敌方建筑，或维修受损的己方建筑"
+	if k == 24: return "选择敌方建筑，或为己方受损建筑恢复生命值"
 	if k in [170,176]: return "选择己方士兵"
 	if k in [172,198]: return "选择受伤的己方士兵"
 	if k==186:return "选择带圣盾的己方角色"
@@ -420,7 +420,7 @@ static func prompt(g, k, anchor, picks):
 
 static func accept_label(k, picks):
 	if k in [96,141,9,185]: return "跳过调位"
-	if k in [92,110,188]:return "跳过维修"
+	if k in [92,110,188]:return "跳过恢复"
 	if k==41:return "强化攻击"
 	if k==194:return "不付血契"
 	if k==193:return "不搬陷阱"

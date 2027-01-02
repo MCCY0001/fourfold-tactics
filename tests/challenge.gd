@@ -193,8 +193,6 @@ func _init():
 		var p = g.players[0]
 		p.hand = [k]
 		check(not g.act("card", 0, -1) and p.energy == 10 and p.hand == [k], "invalid " + str(k))
-		if k < 41:
-			continue
 		var h = g.heroes[0]
 		h.hp = 20
 		g.spawn(10, 0, 28).ap = 1
@@ -203,6 +201,10 @@ func _init():
 		a.hp = 3
 		g.spawn(4, 1, 39)
 		match k:
+			23:
+				a.ap=1
+				a.spent=1
+			24:g.units[28].hp-=1
 			170:g.spawn(5,0,47)
 			176:g.spawn(4,0,47)
 			186:a.shield=true
@@ -226,9 +228,9 @@ func _init():
 		check(
 			g.act("card", 0, z, false, choice) and p.hand.is_empty() and p.energy == 10 - D.CARDS[k].c, "paid"
 		)
-		check(preview.size() == g.events.size(), "preview")
+		check(preview == g.events, ["preview vs resolution",k])
 		if k not in D.SPELLS and k not in D.WEAPONS:
-			check(g.units[z].k == k and g.units[z].ap == (D.CARDS[k].ap if k in [134,135,143,187] else 0), "sleep or charge")
+			check(g.units[z].k == k and g.units[z].ap == (D.CARDS[k].ap if k in [6,134,135,143,187] else 0), "sleep or charge")
 	reset()
 	var enemy = g.spawn(4, 1, 38)
 	enemy.hp = 8

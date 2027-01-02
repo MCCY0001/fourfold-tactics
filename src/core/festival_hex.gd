@@ -86,7 +86,7 @@ static func hurt(g,n,id,once=false):
 	if g.V.ready(g,"hexmark"):
 		var list=g.units.values().filter(func(a):return a.s and not g.concealed(a))
 		list.sort_custom(func(a,b):return [g.dist(h.z,a.z),a.z]<[g.dist(h.z,b.z),b.z])
-		if list and g.V.fire(g,"hexmark"):list[0].mark=g.turn+2
+		if list and g.V.fire(g,"hexmark"):g.give_mark(list[0])
 
 static func begin(g):
 	if g.side:return
@@ -269,7 +269,7 @@ static func lineage(g,kind,u=null):
 			var z=g.heroes[0].z
 			list.sort_custom(func(a,b):return [g.dist(z,a.z),a.z]<[g.dist(z,b.z),b.z])
 			if not list:return
-			if race==2:list[0].mark=g.turn+2
+			if race==2:g.give_mark(list[0])
 			elif race==6:g.freeze_ground(list[0].z,0)
 			else:g.apply_curse(list[0],1)
 		"return":

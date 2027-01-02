@@ -4,6 +4,8 @@ render_mode unshaded, cull_disabled;
 #include "res://shaders/region_light.gdshaderinc"
 uniform sampler2D mask : filter_nearest;
 uniform sampler2D targets : filter_nearest, repeat_disable, hint_default_transparent;
+uniform sampler2D walk_mask : filter_nearest, repeat_disable, hint_default_black;
+uniform bool show_walk = false;
 uniform bool seal_glint = true;
 uniform float blue_turn=1.0;
 uniform float alert=0.;
@@ -19,6 +21,19 @@ uniform bool cast_enabled=false;
 uniform sampler2D cast_image : filter_linear, repeat_disable;
 uniform vec3 cast_x;
 uniform vec3 cast_y;
+// Distance to the boundary of the whole region, in board-cell units.
+// At a concave corner only the diagonal tile is empty. Join the two
+// adjoining edges with a quarter circle instead of leaving a gap.
+float walk_edge(vec2 uv, vec2 cell_pos, vec2 edge_dist){
+ vec2 dir = mix(vec2(-1.), vec2(1.), step(vec2(.5), cell_pos)) / 11.;
+ bool near_x = texture(walk_mask, uv + vec2(dir.x, 0.)).r > .5;
+ bool near_y = texture(walk_mask, uv + vec2(0., dir.y)).r > .5;
+ if(near_x && near_y){
+  return texture(walk_mask, uv + dir).r > .5 ? 1. : length(edge_dist);
+ }
+ return min(near_x ? 1. : edge_dist.x, near_y ? 1. : edge_dist.y);
+}
+
 float cast_at(vec3 p){
  vec2 uv=vec2(.5)+vec2(dot(p,cast_x),dot(p,cast_y));
  vec2 step0=vec2(.018,.018);
@@ -310,6 +325,9 @@ void fragment(){
    col=mix(col,vec3(.025,.21,.11),edge0*.89);
    col=mix(col,vec3(.26,1.,.52),glow*(.86+.14*pulse));
    if(flags.r>.95) col=mix(col,flags.rgb,1.-smoothstep(.007,.023,bar));
+  } else if(show_walk && flags.a>.005 && flags.b>.95 && flags.r<.15) {
+   // Only legal movement destinations get the blue fill.
+   col=mix(col,flags.rgb,.19);
   } else if(flags.a>.005) {
    float rim=1.-smoothstep(.009,.029,bar);
    float corners=(1.-smoothstep(.095,.205,max(d.x,d.y)))*rim;
@@ -317,6 +335,24 @@ void fragment(){
    col=mix(col,mix(flags.rgb,vec3(1.),.26),rim*.79+corners*.21);
    col+=vec3(.47,.38,.19)*corners;
    col+=flags.rgb*.09*(1.-smoothstep(.02,.15,bar));
+  }
+  // Keep the blue movement cue subtle and light only the shared perimeter.
+  if(show_walk){
+   vec2 uv = (tile+1.5)/11.;
+   if(texture(walk_mask,uv).r>.5){
+    if(bar<.20){
+     float inset=walk_edge(uv,local,d);
+     float aa=clamp(edge_width,.006,.025);
+     float band=abs(inset-.038);
+     float phase=seal_glint ? .5+.5*sin(t*2.4-dot(q,vec2(.94,.65))) : .55;
+     float core=1.-smoothstep(.010,.015+aa,band);
+     float halo=1.-smoothstep(.008,.15,band);
+     vec3 gold=vec3(1.,.69,.085);
+     col=mix(col,vec3(.25,.10,.015),.54*(1.-smoothstep(.027,.066,band)));
+     col=mix(col,gold,halo*(.52+.16*phase));
+     col=mix(col,mix(vec3(1.,.84,.20),vec3(1.,.99,.78),phase),core);
+    }
+   }
   }
   // Render the full seal on the ground so figures occlude the far rim.
   // Alpha below .5 encodes radius. The upper half is landing pulse time.

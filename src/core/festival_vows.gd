@@ -158,7 +158,7 @@ static func skill(g,r,z,source,old_shadow):
 		1:
 			if z in g.units:banner(g,g.units[z])
 		2:
-			if z in g.units and fire(g,"hunt",false,"arrow"):g.units[z].mark=g.turn+2
+			if z in g.units and fire(g,"hunt",false,"arrow"):g.give_mark(g.units[z])
 		4:g.units[z].shout=g.turn
 		5:
 			if h.hp>0 and fire(g,"silk"):
@@ -174,16 +174,16 @@ static func riposte(g,u,z):
 	if not has(g,"range") or not real(u) or g.weapon(u).r<=1:return
 	u.archery=g.turn
 
-static func mark(g,u):
+static func mark(g,u,amount):
 	if not g.festival.has("v") or g.side or u.s==0 or not ready(g,"quiver"):return
 	var options=g.units.values().filter(func(a):return a.s!=0 and a.id!=u.id and a.mark<g.turn and g.dist(u.z,a.z)<=2 and not g.concealed(a))
 	options.sort_custom(func(a,b):return [g.dist(u.z,a.z),a.z]<[g.dist(u.z,b.z),b.z])
-	if options and fire(g,"quiver"):options[0].mark=g.turn+2
+	if options and fire(g,"quiver"):g.give_mark(options[0],amount)
 
 static func trap(g,u,z,actual):
 	if u.s!=1 or not g.festival.has("v"):return
 	if u.hp>0 and actual>0 and beast_range(g,z) and fire(g,"pathfinder"):
-		u.mark=g.turn+2
+		g.give_mark(u)
 	if fire(g,"beast",true):
 		var cells=spaces(g,z)
 		if cells:
@@ -515,7 +515,7 @@ static func combat(g,u,w,actual,armed,start,target,formed,shout,weapon,other_wea
 		var next=find(g,v.arrow[2])
 		v.erase("arrow")
 		if next and not g.concealed(next):
-			next.mark=g.turn+2
+			g.give_mark(next)
 			g.hit(next.z,mini(3,actual))
 	riposte(g,u,start)
 	if armed:

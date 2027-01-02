@@ -23,13 +23,12 @@ const EXAMPLES = {
 	"回影": "残影所在的格子被占用时，无法回影。",
 	"远袭": "与己方英雄横向相隔 2 格、纵向相隔 1 格，恰好满足远袭。",
 	"攻城": "攻城 5 对建筑多造成 5 点伤害，对士兵没有加成。",
-	"坚守": "护甲完全挡下第一击时，坚守仍能抵挡下一次伤害。",
+	"坚守": "坚守 1 面对 3 点伤害，护甲先挡下 1 点，最终只失去 1 点生命。",
 	"追猎": "目标只损失了护甲，生命仍满，无法触发追猎。",
 	"接应": "英雄攻击一次再施放法术，仍差一次攻击才能接应。",
 	"背水": "背水 2 在剩 2 点生命时生效，恢复到 3 点就失效。",
 	"四邻": "在棋子右侧一格属于四邻，右上角一格不算。",
-	"恢复生命": "只失去 1 点生命时，治疗 3 点也只能恢复 1 点。",
-	"维修": "建筑损失 2 点生命，维修 3 点只能恢复 2 点。",
+	"治疗": "石墙只损失了 2 点生命值，「治疗：3」也只会恢复 2 点。",
 	"消耗护甲": "只有 1 点护甲时，不能发动需要消耗 2 点护甲的效果。",
 	"击败": "溅射消灭了旁边的士兵，并不算击败主目标。",
 	"阵亡": "己方士兵阵亡后，附近的收集者有机会获得余魂。",
@@ -72,13 +71,13 @@ const EXAMPLES = {
 	"圣盾": "受到 5 点伤害，圣盾挡下全部 5 点，护甲和生命都保留。",
 	"护甲": "护甲 2 抵挡 1 点伤害后，再受 3 点伤害会失去 2 点生命。",
 	"超载": "有连攻的单位先超载攻击，仍可在本次行动中再攻击一次。",
-	"标记": "原本造成 2 点伤害，直接命中标记目标时可造成 4 点。",
+	"标记": "两次标记 2 叠成标记 4。下一次攻击消耗全部标记，伤害 +4。",
 	"游射": "攻击后退开 1 格，可以给友军让路。",
 	"血契": "英雄只剩 2 点生命时，无法选择血契 2。",
-	"汲取": "同时有汲取 2 和汲取 3 时，最多恢复 3 点生命。",
+	"汲取": "汲取 3 命中只剩 1 点生命的目标，己方英雄最多恢复 1 点生命值。",
 	"狂怒": "先获得狂怒 1，再获得狂怒 2，下一击伤害 +2。",
 	"残影": "新残影出现后，旧残影就会消失。",
-	"夹击": "从左侧贴身攻击，目标右侧紧邻己方士兵即可夹击。",
+	"夹击": "从左侧贴身攻击时，目标右侧紧邻己方士兵，即可触发夹击。",
 	"霜地": "地面敌人被推上霜地，下次行动点 −1。",
 	"余魂": "最近的收集者已有余魂时，由范围内下一位空闲的收集者获得。",
 	"怨咒": "怨咒 2 让目标下次攻击后受到 2 点伤害，可被圣盾或护甲抵挡。"
@@ -115,7 +114,7 @@ var page = HOME
 var lesson = 0
 var group = "基础能力"
 var term = "永久"
-const UNITS_PER_PAGE = 8
+const UNITS_PER_PAGE = 10
 var unit_start = 0
 var tribe = "人类"
 var from_search = false
@@ -155,7 +154,7 @@ func meaning(word):
 
 
 func unit_lookup():
-	var query = search.text.strip_edges()
+	var query = D.normalize_term(search.text).strip_edges()
 	if query == "幻魂":
 		return D.PHANTOM_TYPE
 	return query if query in D.TRIBES else ""
@@ -163,7 +162,7 @@ func unit_lookup():
 
 func filter_terms():
 	matches.clear()
-	var query = search.text.strip_edges()
+	var query = D.normalize_term(search.text).strip_edges()
 	var lookup = D.ALIASES.get(query, query)
 	for word in D.NUMBERED:
 		if query.begins_with(word):
@@ -187,7 +186,7 @@ func filter_terms():
 
 
 func term_value():
-	var query = search.text.strip_edges()
+	var query = D.normalize_term(search.text).strip_edges()
 	if term in D.NUMBERED and query.begins_with(term):
 		var value = query.trim_prefix(term).strip_edges()
 		if value.is_valid_int(): return value
@@ -196,16 +195,16 @@ func term_value():
 
 func term_label():
 	var value = term_value()
-	if not value.is_empty() and not examples().is_empty():return term+" "+value
+	if not value.is_empty() and not examples().is_empty():return D.numbered_label(term,value)
 	return D.term_title(term)
 
 
 func examples():
-	var query = search.text.strip_edges()
+	var query = D.normalize_term(search.text).strip_edges()
 	var cards = related.get(query if D.ALIASES.get(query) == term else term, [])
 	var value = term_value()
 	if not value.is_empty():
-		return cards.filter(func(k): return ("**%s %s**" % [term,value]) in D.CARDS[k].desc)
+		return cards.filter(func(k): return ("**"+D.numbered_label(term,value)+"**") in D.CARDS[k].desc)
 	return cards
 
 
@@ -288,7 +287,7 @@ func select(id):
 			detail = treasure_index
 			return true
 	var lookup = id.trim_prefix("lookup_").get_slice("#",0) if id.begins_with("lookup_") else ""
-	var word = lookup.get_slice(" ",0)
+	var word = D.term_key(lookup)
 	if word in word_groups:
 		remember()
 		search.reset()
@@ -529,10 +528,6 @@ func units(h):
 		var k = cards[i]
 		var hint = D.list_hint(k)
 		card_row(h, k, Vector2(719 + i % 2 * 406, 258 + int(i / 2) * 118), hint)
-	if tribe == D.PHANTOM_TYPE:
-		Metal.trim_line(h, 743, 719, 790, h.EDGE)
-		h.txt("幻魂", 721, 789, 22, h.GOLD)
-		h.paragraph(D.PHANTOM_RULE.replace("**", ""), 920, 786, 583, 19, h.CREAM, 5)
 
 
 func card_detail(h):
@@ -540,13 +535,15 @@ func card_detail(h):
 	var face = Rect2(207,165,447,601)
 	h.buttons.artwork = face
 	h.full_card(detail,face,true,1.,true)
-	Kit.button(h,"show_card_art",Rect2(265,782,333,66),"欣赏原画",Kit.Role.SECONDARY,false,true,23)
 	Kit.label(h,d.n,770,221,680,44,h.GOLD,false,true)
 	Kit.label(h,D.type_line(detail)+"    ·    "+D.RANKS[d.rank],770,277,680,25,Color(D.TINT[d.rank]))
 	Metal.trim_line(h,307,770,650,h.EDGE)
 	Kit.label(h,D.info(detail),770,355,655,24,Kit.ARMOR)
-	h.rules.definitions(h,detail,Rect2(770,536,655,181),22)
-	Kit.button(h,"card_tale",Rect2(771,751,310,70),"牌中往事",Kit.Role.NORMAL,false,true,24)
+	# Keep the story readable without opening a second page. Only the printed
+	# lines link to the full chronicle, leaving the space below inactive.
+	var area = Rect2(770,536,655,230)
+	var bottom = h.rules.draw(h,d.story+"\n"+d.lore.text,area,24,false,false,Color("b7bac3"))
+	h.buttons.story_text = Rect2(area.position,Vector2(area.size.x,bottom-area.position.y))
 	h.rules.draw(h,D.full_rule(detail),Rect2(770,389,655,140),27,true)
 
 

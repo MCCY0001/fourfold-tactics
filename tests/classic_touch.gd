@@ -21,6 +21,10 @@ func press(id,mouse=false):
 	await draw()
 	check(id in h.buttons,[id,h.buttons.keys()])
 	var rect = h.buttons[id]
+	if id=="review" and m.journey.review<0:
+		check(rect.end.y<h.buttons.start.position.y and rect.end.x<1262,"review stays above actions and inside the centered ribbon")
+		for other in h.buttons:
+			if other!=id:check(not rect.intersects(h.buttons[other]),["review overlaps",other])
 	check(Rect2(0,0,1600,900).encloses(rect) and h.button_at(rect.get_center())==id,id)
 	for down in [true,false]:
 		var e = InputEventMouseButton.new() if mouse else InputEventScreenTouch.new()

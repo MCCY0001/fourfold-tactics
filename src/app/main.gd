@@ -104,6 +104,9 @@ var mark_pixels = Image.create(9, 9, false, Image.FORMAT_RGBA8)
 var mark_tex = ImageTexture.create_from_image(mark_pixels)
 var target_pixels = Image.create(9, 9, false, Image.FORMAT_RGBA8)
 var target_tex = ImageTexture.create_from_image(target_pixels)
+# One empty texel around the board lets the perimeter close at all four edges.
+var walk_pixels = Image.create(11, 11, false, Image.FORMAT_R8)
+var walk_tex = ImageTexture.create_from_image(walk_pixels)
 var frost_pixels = Image.create(9, 9, false, Image.FORMAT_R8)
 var frost_tex = ImageTexture.create_from_image(frost_pixels)
 var frost_key = -1
@@ -297,6 +300,7 @@ func decorate():
 	ground_fx.shader = preload("res://shaders/clearing.gdshader")
 	ground_fx.set_shader_parameter("mask", mark_tex)
 	ground_fx.set_shader_parameter("targets", target_tex)
+	ground_fx.set_shader_parameter("walk_mask", walk_tex)
 	ground_fx.set_shader_parameter("frost_mask", frost_tex)
 	relief = MeshInstance3D.new()
 	relief.material_override = ground_fx
@@ -380,6 +384,31 @@ func position_view():
 	tile = Vector2(board_c[41].x - board_c[40].x, board_c[49].y - board_c[40].y)
 
 
+# This outline only shows distance. Obstacles, units and terrain still
+# constrain the actual routes in focus_path, including on the far side.
+func update_walk_mask(show_range):
+	var radius = 0
+	var diagonal = false
+	if show_range:
+		var u = g.units[focused]
+		if u.k not in DB.BUILDINGS:
+			diagonal = g.can_step_diagonally(u)
+			radius = u.ap
+			if u.s != 0:
+				var cap = mini(g.players[u.s].round + 1, DB.CARDS[12].ap) if u.k == 12 else g.action_cap(u)
+				radius = cap - u.slow
+	ground_fx.set_shader_parameter("show_walk", radius > 0)
+	if radius <= 0:return
+	walk_pixels.fill(Color.BLACK)
+	for z in 81:
+		if not g.inside(z):continue
+		var dx = absi(z % 9 - focused % 9)
+		var dy = absi(int(z / 9) - int(focused / 9))
+		if (maxi(dx, dy) if diagonal else dx + dy) <= radius:
+			walk_pixels.set_pixel(z % 9 + 1, int(z / 9) + 1, Color.WHITE)
+	walk_tex.update(walk_pixels)
+
+
 func update_ground(delta):
 	rim.animate(tick, animals)
 	rim.props.update(self)
@@ -399,9 +428,11 @@ func update_ground(delta):
 	var borders = hints.actors if available and chosen<0 and casting.is_empty() and g.steps.is_empty() else []
 	if guide.course != null:
 		borders = borders.filter(func(z): return z == guide.course.actor())
-	var state = [active, focused, chosen, casting, g.serial, g.side, g.players[0].round,hash(borders),hash(g.steps)]
+	var show_range = available and focused in g.units and chosen < 0 and casting.is_empty() and g.steps.is_empty()
+	var state = [active, focused, chosen, casting, g.serial, g.side, g.players[0].round,hash(borders),hash(g.steps),show_range]
 	if state != mark_key:
 		mark_key = state
+		update_walk_mask(show_range)
 		mark_pixels.fill(Color.TRANSPARENT)
 		if active:
 			for z in focus_path:

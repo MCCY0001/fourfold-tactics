@@ -223,7 +223,7 @@ func skill(z,rank,threats):
 		rank = 0
 		for n in hits:
 			var v = g.units[n]
-			var damage = hits[n]+(2 if n==z and v.mark>=g.turn else 0)
+			var damage = hits[n]
 			var loss = g.damage_after_defence(v,damage)
 			rank += mini(v.hp,loss)*13
 			if loss>=v.hp:
@@ -344,7 +344,6 @@ func choice_value(k,z,n,picks):
 			if a.k==111 and a.armor+a.plate<2: return 105 if not g.strikes(a).is_empty() else 40
 			return 32 if danger(n)>=a.hp else 7
 		146,53:
-			if a.mark>=g.turn: return -20
 			var score = 0
 			for ally in friends:
 				if ally.ap and n in g.strikes(ally): score=maxi(score,156 if ally.k==145 else 86)

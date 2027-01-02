@@ -32,7 +32,7 @@ static func expired(g):
 		"muster": return "远哨占住 %d / 2 处鼓印" % o.marks.filter(func(z):return o.runner(g,z)).size()
 		"escort":
 			if o.marks[0]==31: return "粮车未到北哨，消耗标记 %d / 2" % o.points[0]
-			return "粮车未到东岸" if o.points[0]>=2 else "只消耗了 %d / 2 枚标记" % o.points[0]
+			return "粮车未到东岸" if o.points[0]>=2 else "只消耗了 %d / 2 次标记" % o.points[0]
 		"breach": return "已摧毁 %d / 2 道门廊" % (2-o.targets.size())
 		"gale": return "回风 %d / 2 次，拆塔 %d / 2 座" % [o.points[0],2-o.targets.size()]
 		"beacon": return "已点亮 %d / %d 盏航灯" % [o.points[0],o.LIGHTS.size()]
@@ -54,7 +54,7 @@ static func result_reason(m):
 			match g.objective.rule:
 				"guard": return "盾兵结阵，三度守住桥心"
 				"muster": return "两支远哨同时占住鼓印"
-				"escort": return "消耗两枚标记，粮车经北哨抵达东岸"
+				"escort": return "消耗两次标记，粮车经北哨抵达东岸"
 				"breach": return "血契生效，摧毁两道熔岩门廊"
 				"gale": return "回风两次，拆毁双塔"
 				"beacon": return "已点亮三盏航灯"
@@ -89,9 +89,11 @@ static func draw(h):
 	var t = age if m.animals else 1.
 	if course != null and m.profile.reduced_motion: t = 1.
 	var show = smoothstep(0., .38, t)
-	var scale = .775 * (1. - .24 * (1. - show) + (.065 if win else .025) * sin(PI * show))
+	var crest_scale = .775 if course != null else .69
+	var scale = crest_scale * (1. - .24 * (1. - show) + (.065 if win else .025) * sin(PI * show))
 	var gold = Color("ffca53") if win else Color("fe6734")
 	var center = Vector2(800, 325 if win else 307)
+	if course == null:center.y -= 56.
 	var fade = smoothstep(0., .22, t)
 	h.draw_rect(Rect2(0, 0, 1600, 900), Color(Color("05091a" if win else "090817"), .79 * fade))
 	h.draw_texture_rect(h.shadow_map, Rect2(50,-106,1500,1060), false, Color(Color("184396" if win else "621c27"), .69 * fade))
@@ -119,7 +121,7 @@ static func draw(h):
 	elif win and m.strategy == C.FESTIVAL and m.stage == C.FINALS-1:
 		title = "大典夺魁"
 	if m.tryout!=null: title = "试战胜利" if win else "试战失利"
-	var title_pos = Vector2(550, center.y + 229. * .775 + 22. + 13. * (1. - show))
+	var title_pos = Vector2(550, center.y + 229. * crest_scale + 22. + 13. * (1. - show))
 	var text_alpha = smoothstep(.17, .36, t)
 	h.draw_string_outline(h.bold, title_pos, title, HORIZONTAL_ALIGNMENT_CENTER, 500, 56, 9, Color(Color("27101e"), text_alpha))
 	h.draw_string(h.bold, title_pos, title, HORIZONTAL_ALIGNMENT_CENTER, 500, 56, Color(Color("fff2be" if win else "fff0df"), text_alpha))
@@ -141,7 +143,7 @@ static func draw(h):
 		return
 	var detail = result_reason(m)
 	var done = smoothstep(.26,.55,t)
-	var y = 603+17*(1.-done)
+	var y = 518+17*(1.-done)
 	var progress = m.journey.result_progress(m)
 	if m.guide.active(m) and not m.guide.totals.is_empty():
 		var actions = m.guide.totals
@@ -168,10 +170,12 @@ static func draw(h):
 		var lines = h.card_lines(page.win if win else page.loss,1170,21)
 		for i in lines.size():
 			h.ThemeKit.label(h,lines[i],161,y+92+i*30,1278,21,Color(h.MUTED,done),true)
+	var road_top = y + 32 + (47 if progress != "" else 0)
+	if m.strategy == C.STORY:road_top = y + 145
 	if m.journey.save_failed:
 		h.mid("进度暂未保存  ·  "+m.profile.last_issue,0,882,1600,18,h.RED)
 	if t > .34:
-		var top = y+(155 if m.strategy==C.STORY else (103 if progress!="" else 77))
+		var top = road_top + (191 if m.tryout!=null else 135)
 		if m.journey.save_failed:
 			K.button(h,"start",Rect2(625,top,350,73),"重试保存",K.Role.PRIMARY)
 		elif m.tryout!=null:
@@ -186,16 +190,16 @@ static func draw(h):
 			h.ThemeKit.button(h,"story_select",Rect2(638,top,283,73),"选择章节" if m.strategy==C.STORY else "选择残局")
 			h.ThemeKit.button(h,"start",Rect2(948,top,297,73),label,h.ThemeKit.Role.PRIMARY,false,true,26)
 		elif m.strategy in [C.DUEL,C.FLAGS]:
-			K.button(h,"menu",Rect2(335,top,245,73),"主菜单")
-			K.button(h,"result_back",Rect2(607,top,275,73),"调整阵容")
-			K.button(h,"start",Rect2(909,top,348,73),label,K.Role.PRIMARY,false,true,27)
+			K.button(h,"menu",Rect2(338,top,245,73),"主菜单")
+			K.button(h,"result_back",Rect2(609,top,275,73),"调整阵容")
+			K.button(h,"start",Rect2(910,top,352,73),label,K.Role.PRIMARY,false,true,27)
 		else:
 			h.ThemeKit.button(h,"menu",Rect2(490,top,275,77),"返回主菜单")
 			h.ThemeKit.button(h,"start",Rect2(790,top,320,77),label,h.ThemeKit.Role.PRIMARY,false,true,27)
 		if m.strategy==C.FESTIVAL and not m.journey.save_failed and m.profile.saga.run.phase!="report":
 			K.navigation(h,"result_back",Rect2(39,39,260,65),"本届战绩")
 	if done>=1. and m.guide.course == null:
-		h.road.report(h,t)
+		h.road.report(h,t,road_top)
 		if m.tryout!=null and m.tryout.detail>=0: draw_changes(h,m.tryout)
 	if done < 1.:
 		h.buttons.clear()

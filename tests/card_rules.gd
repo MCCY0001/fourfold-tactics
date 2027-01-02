@@ -21,13 +21,13 @@ func check_text(k):
 	var parts = text.split("**")
 	check(parts.size() % 2 == 1 and not text.is_empty(), k)
 	for i in range(1, parts.size(), 2):
-		check(parts[i].get_slice(" ", 0) in D.KEYWORDS or parts[i] in D.TIMINGS or parts[i] in D.ACTIONS or parts[i] in D.BATTLE_TERMS, parts[i])
+		check(D.term_key(parts[i]) in D.KEYWORDS or parts[i] in D.TIMINGS or parts[i] in D.ACTIONS or parts[i] in D.BATTLE_TERMS, parts[i])
 	var labels = []
 	for row in rules.lines(D.full_rule(k),301,20):
 		for span in row:
 			if span[1]:
 				labels.append(span[3])
-				check(not D.meaning(span[3].get_slice(" ",0)).is_empty(), ["inline definition",k,span])
+				check(not D.meaning(D.term_key(span[3])).is_empty(), ["inline definition",k,span])
 	var expected = []
 	for i in range(1,parts.size(),2):
 		expected.append(D.action_text(parts[i]))
@@ -138,7 +138,7 @@ func check_search():
 	bar.search("背水冲锋")
 	check(bar.cards(0) == [70], "full title remains searchable")
 	var expected = {"首次行动时":[142,143], "行动时":[142,143], "攻城 5":[37], "攻城5":[37], "坚守 1":[42,169,183], "背水3":[30], "背水 4":[132],
-		"余能2":[165,166,167], "追猎 2":[20,93,174], "远征":[133,134,135,136,199], "折返":[71,72,76,153,200],
+		"治疗：3":[43,48,110,160,198], "治疗3":[43,48,110,160,198], "标记2":[53,54,57,58,146], "余能2":[165,166,167], "追猎 2":[20,93,174], "远征":[133,134,135,136,199], "折返":[71,72,76,153,200],
 		"修复":[24,34,47,48,50,92,105,109,110,130,179,188], "攻击建筑时":[3,37,66,89,99,171,197]}
 	for query in expected:
 		bar.search(query)
@@ -172,7 +172,7 @@ func check_catalogue():
 	var handbook=FileAccess.get_file_as_string("res://docs/全卡牌一览.md")
 	for group in D.TERM_GROUPS.values():
 		for word in group:
-			var label = D.action_text(word)+(" X" if word in D.NUMBERED else "")
+			var label = D.term_title(word)
 			check("| **"+label+"** | "+D.meaning(word)+" |" in handbook,["glossary",word])
 			check(D.meaning(word)==D.meaning(D.action_text(word)),["query alias",word])
 	var lines={}
@@ -220,7 +220,9 @@ func check_cast_conditions():
 	g.heroes[0].ap = 2
 	g.ice[38] = {"s":1,"until":g.turn+2}
 	check(g.act("skill",-1,38) and g.heroes[0].ap==1,"landing on frost still costs AP")
-	check("施放不消耗行动点" in g.H.ALL[5].desc,"spell cost independent of landing")
+	for pair in [[0,"治疗：4"],[3,"血契 2"],[5,"瞬移"],[6,"溅射 2"],[7,"迟缓 2"]]:
+		check(("**"+pair[1]+"**") in g.H.ALL[pair[0]].desc and D.meaning(D.term_key(pair[1]),pair[1])!="",["hero keyword",pair])
+	check("免费" in D.meaning("瞬移") and "无陷阱" in D.meaning("瞬移"),"blink cost and landing")
 
 
 func _init():
@@ -240,7 +242,7 @@ func _init():
 	check(D.full_rule(202).begins_with("**接应**后才能使用。") and D.full_rule(157).begins_with("**接应**：") and "**入场**：若已**接应**" in D.full_rule(160),"usage gate vs conditional effect")
 	check(D.full_rule(184).begins_with("**攻击后**：若**背水 2**") and D.full_rule(133).begins_with("**远袭**："),"when and if")
 	check("**入场**或**攻击后**：" in D.full_rule(112) and "**入场**：若已**结阵**" in D.full_rule(185),"compound conditions")
-	check(D.KEYWORDS.size() == 32, "32 automatic terms")
+	check(D.KEYWORDS.size() == 33, "33 automatic terms")
 	var abilities = {
 		"远袭":{133:0,134:0,135:0,136:0,199:0}, "攻城":{3:9,37:5,66:1,89:1,99:2,171:2,197:2}, "追猎":{20:2,93:2,174:2},
 		"背水":{30:3,132:4,184:2}, "坚守":{42:1,78:2,106:2,169:1,183:1}, "接应":{157:0,160:0,202:0},
@@ -285,14 +287,22 @@ func _init():
 	check("最多 X 点" in rules.note_text("汲取",D.note_label(64, "汲取")), "no single amount for two different values")
 	check("不超过 3 点" in rules.note_text("背水","背水 3"),"threshold is not a damage bonus")
 	check(D.note_label(64, "汲取") == "汲取", "one shared explanation for two values")
-	check(D.CARD_KEYWORDS[48] == ["护甲"] and D.CARD_KEYWORDS[51] == ["超载", "护甲"], "armor notes")
-	check(D.TERM_GROUPS["基础能力"].size() == 16 and D.TERM_GROUPS["特殊机制"].size() == 10, "categories")
+	check(D.CARD_KEYWORDS[48] == ["治疗","护甲"] and D.CARD_KEYWORDS[51] == ["超载", "护甲"], "armor notes")
+	check(D.TERM_GROUPS["基础能力"].size() == 17 and D.TERM_GROUPS["特殊机制"].size() == 10, "categories")
 	check(D.TIMINGS.size() == 11 and D.TERM_GROUPS["状态效果"].size() == 8, "timing and status")
 	check(D.meaning("行动时")==D.meaning("首次行动时") and "行动时" not in D.TIMINGS, "first action alias only")
 	for k in [142,143]:
 		check("**首次行动时**" in D.full_rule(k) and "**行动时**" not in D.full_rule(k), ["first action timing", k])
 	check("0 或以下" in D.meaning("被消灭时"), "lethal damage includes overkill")
-	check("不相加" in D.meaning("汲取"), "drain limits do not add up")
+	check(D.meaning("汲取")=="主目标每失去 1 点生命值，己方英雄恢复 1 点生命值，最多 X 点。","drain definition")
+	check(D.meaning("坚守","坚守 2")=="受到的生命值伤害减少 2 点。每次敌方行动限一次。","guard timing and amount")
+	for k in [62,63,64]:
+		check("至少具有**汲取" in D.full_rule(k),["higher drain preserved",k])
+	for k in [24,34,47,48,50,92,105,109,110,130,179,188]:
+		check(D.describes(k,"恢复生命值") and D.describes(k,"维修") and "维修" not in D.full_rule(k),["recovery text",k])
+	for k in D.LIST:
+		var d=D.CARDS[k]
+		check(rules.lines(d.story+"\n"+d.lore.text,655,24).size()*29<=230,["inline story fits",k])
 	check("下次行动不能攻击" in D.meaning("超载"), "overload cost stays visible")
 	for word in ["结阵", "夹击", "汲取"]:
 		check(word in D.TERM_GROUPS["基础能力"], word)
@@ -305,7 +315,7 @@ func _init():
 		check(not D.KEYWORDS[term].is_empty() and D.CARD_KEYWORDS.values().any(func(a): return term in a), term)
 	for k in D.LIST + [D.CRYSTAL]:
 		check_text(k)
-	check(D.CARD_KEYWORDS[46] == ["圣盾", "结阵"], "timing has no note")
+	check(D.CARD_KEYWORDS[46] == ["治疗","圣盾", "结阵"], "timing has no note")
 	check(D.CARD_KEYWORDS[71] == ["残影","回影"] and D.CARD_KEYWORDS[72] == ["残影","回影"], "shadow and return")
 	check(D.CARD_KEYWORDS[75] == ["残影", "夹击"] and 75 not in D.RETURN_CARDS, "no implied return")
 	check(not D.CARD_KEYWORDS.has(22) and D.CARD_KEYWORDS[82] == ["飞行", "霜地"], "context")
@@ -314,7 +324,7 @@ func _init():
 		check(rules.note_stack(k,224,16).height <= 502, ["notes fit the deck editor",k])
 		if k in Battle.FLY:
 			check("飞行" in D.CARD_KEYWORDS[k], ["diagonal flight", k])
-	check(D.CARD_KEYWORDS[38] == ["连攻"] and "冲锋" not in D.CARD_KEYWORDS[70], "timing and title")
+	check(D.CARD_KEYWORDS[38] == ["连攻","治疗"] and "冲锋" not in D.CARD_KEYWORDS[70], "timing and title")
 	check(not rules.ready([6], 1.) and not rules.ready([6], 1.29) and rules.ready([6], 1.31), "delay")
 	check(not rules.ready([38], 1.32) and not rules.ready([], 2.) and not rules.ready([38], 2.1), "reset")
 	check_search()

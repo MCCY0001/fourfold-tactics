@@ -5,8 +5,8 @@ const D = preload("res://data/cards.gd")
 const MULTI = [9,185,188,193,194]
 const EXACT = [170,176,186,191,202,204]
 const HINTS = {
-	9:"调位兵营旁的士兵", 41:"调位到空格，或跳过以强化攻击",92:"维修相邻受损建筑",
-	110:"维修相邻受损机械",170:"选择相邻的另一名己方士兵",173:"选择未攻击的己方士兵",
+	9:"调位兵营旁的士兵", 41:"调位到空格，或跳过以强化攻击",92:"为四邻受损的建筑恢复生命值",
+	110:"为四邻受损的机械恢复生命值",170:"选择相邻的另一名己方士兵",173:"选择未攻击的己方士兵",
 	176:"选择离英雄更近的格子",185:"选择未结阵的己方士兵",186:"选择承接圣盾的友军",
 	188:"选择受损的机械或建筑",191:"标记移给哪个敌人？",193:"选择要搬动的己方陷阱",
 	194:"选择要调位的己方恶魔",202:"选择英雄撤退的位置",204:"选择施力的己方龙裔"
@@ -14,7 +14,7 @@ const HINTS = {
 
 static func hint(k,picks):
 	if picks:
-		if k==188:return "点目标修 1 点，点量规师修 2 点"
+		if k==188:return "点目标选治疗：1，点量规师选治疗：2"
 		if k==193:return "选择陷阱的新位置"
 		return "选择调位后的落点"
 	return HINTS[k]
@@ -167,8 +167,8 @@ static func spell(g,k,z,p):
 			g.units[n].shield=true
 		189:v.plate+=3
 		191:
-			v.mark=-1
-			g.units[n].mark=g.turn+2
+			var duration = maxi(2, v.mark - g.turn)
+			g.give_mark(g.units[n], g.take_mark(v), duration)
 			g.hit(z,2,false,"迁徙哨箭",k)
 		196:
 			g.hit(z,v.hp,true,"献祭")

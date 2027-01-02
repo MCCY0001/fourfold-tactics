@@ -84,7 +84,8 @@ func board_paths():
 	var hero=g.heroes[0]
 	g.players[0].round=3
 	hero.ap=3
-	g.spawn(4,1,40)
+	var foe=g.spawn(4,1,40)
+	g.obstacles=[46]
 	m.sync()
 	m.select_unit(hero.z)
 	for z in [38,40]:
@@ -94,9 +95,19 @@ func board_paths():
 		var landing=38 if z==38 else 39
 		check(landing in h.ground_targets and h.ground_targets[landing].r>.95,"movement seal "+str(z))
 		if z==40:check(40 in h.ground_targets,"approach and target")
+	check(m.ground_fx.get_shader_parameter("show_walk") and 46 not in m.focus_path,"range does not authorize walking into obstacles")
+	check(m.mark_pixels.get_pixel(1,5).a==0. and m.mark_pixels.get_pixel(2,4).b>.95,"only legal destinations get blue fill")
+	for n in 81:
+		var lit=m.walk_pixels.get_pixel(n%9+1,int(n/9)+1).r>.5
+		check(lit==(g.inside(n) and g.dist(n,hero.z)<=3),["theoretical radius",n])
+	m.select_unit(40)
+	await frame(.1,"foe-range")
+	check(m.focus_path.is_empty() and m.ground_fx.get_shader_parameter("show_walk") and foe.ap==0,"enemy range is read only")
 	m.clear_focus()
+	g.obstacles=[]
 	m.touch.position=Vector2.ZERO
 	await frame(.26,"path-clear")
+	check(not m.ground_fx.get_shader_parameter("show_walk"),"clear range")
 	check(h.indicator.lines.get_surface_count()==0 and not 38 in h.ground_targets,"no stale path")
 	g.spawn(5,0,46)
 	g.players[0].hand=[4]

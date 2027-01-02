@@ -33,6 +33,133 @@ func unit(k,z,s=0):
 	a.ap=D.CARDS[k].ap
 	return a
 
+func place_hero(s,z):
+	var h=g.heroes[s]
+	g.units.erase(h.z)
+	h.z=z
+	g.units[z]=h
+	return h
+
+# Independent damage oracle across every weapon, soldier and attacking building.
+# Keep the defender alive so that armour, overkill and death effects cannot
+# disguise a wrong bonus. No adjacent allies, extra effects or terrain buffs.
+func attack_matrix():
+	var count=0
+	var pairs=0
+	for k in D.WEAPONS+D.ARMY+D.BUILDINGS:
+		var d=D.CARDS[k]
+		if d.atk<=0:continue
+		count+=1
+		for target in [4,11,12]:
+			for hurt in [false,true]:
+				for bonus in [0,2,4]:
+					reset(maxi(d.get("race",0),0))
+					var pos=38 if d.r>1 else 39
+					var h=place_hero(0,pos if k in D.WEAPONS else 19)
+					var u=h if k in D.WEAPONS else unit(k,pos)
+					if u==h:
+						u.w=k
+						u.dur=d.dur
+					var v=place_hero(1,40) if target==12 else unit(target,40,1)
+					v.extra_hp=20
+					v.hp=g.maxhp(v)-int(hurt)
+					for i in int(bonus/2):g.give_mark(v)
+					var hp=v.hp
+					var label=[k,target,hurt,bonus]
+					pairs+=1
+					if k==102 and target==12:
+						check(40 not in g.strikes(u) and not g.act("hit",pos,40),["hero excluded",label])
+						continue
+					var damage=d.atk+bonus
+					if target==11:damage+={3:9,32:d.atk,37:5,66:1,89:1,99:2,171:2,197:2}.get(k,0)
+					if hurt and (k in [20,174] or (k==93 and target==4)):damage+=2
+					if target==4 and (k==133 or (k==95 and not hurt)):damage+=2 if k==133 else 1
+					if k==145 and bonus:damage+=1
+					var preview=g.damage_preview(u,40)[40]
+					var events=g.simulate("hit",pos,40)
+					check(g.mark_bonus(v)==bonus and v.hp==hp,["preview changed target",label])
+					var ok=g.act("hit",pos,40)
+					check(ok and preview==damage and v.hp==hp-damage and g.mark_bonus(v)==0,["hit",label,ok,preview,damage,hp-v.hp])
+					check(events==g.events,["different events",label])
+					var slow=0
+					if k in [19,28,39,135] or (target==4 and (k==181 or (k==174 and hurt))):slow=2 if k==19 and target==4 else 1
+					check(v.slow==slow,["slow",label,v.slow])
+	print("ATTACKS ",count," CASES ",pairs)
+
+func combinations():
+	reset(2)
+	var v=unit(4,39,1)
+	v.extra_hp=10
+	v.hp=g.maxhp(v)
+	card(53,39)
+	check(g.mark_bonus(v)==2 and v.hp==17,"first mark")
+	card(53,39)
+	check(g.mark_bonus(v)==4 and v.hp==16,"repeat mark retains the point of direct damage")
+	card(57,39)
+	check(v.hp==10 and g.mark_bonus(v)==0,"star arrow spends the entire stack")
+	reset(2)
+	v=unit(4,39,1)
+	card(57,39)
+	check(v.hp==5 and g.mark_bonus(v)==2,"unmarked star arrow sets up the next attack")
+	g.give_mark(v,1)
+	check(g.mark_bonus(v)==3,"arbitrary mark values")
+	g.turn+=3
+	check(g.mark_bonus(v)==0,"expired mark")
+	g.give_mark(v,3,4)
+	g.give_mark(v,2)
+	check(g.mark_bonus(v)==5 and v.mark==g.turn+4,"no stale bonus or shortened extension")
+	reset(2)
+	v=unit(4,39,1)
+	g.give_mark(v,4)
+	var b=unit(4,40,1)
+	card(191,39,[40])
+	check(g.mark_bonus(b)==4 and not g.mark_bonus(v) and v.hp==5,"transfer full amount without spending")
+	for race in [2,3,6,7]:
+		reset(race)
+		v=unit(4,39,1)
+		v.extra_hp=9
+		v.hp=g.maxhp(v)
+		b=unit(4,40,1)
+		g.give_mark(v,4)
+		g.give_mark(b)
+		var base={2:2,3:4,6:2,7:1}[race]
+		var hits=g.skill_preview(0,39)
+		check(hits[39]==base+4 and g.mark_bonus(v)==4,["skill preview",race])
+		check(g.act("skill",-1,39) and v.hp==16-base-4 and not g.mark_bonus(v),["direct skill spends once",race])
+		check(b.hp==(5 if race==6 else 7) and g.mark_bonus(b)==2,["no collateral spend",race])
+		check(v.slow==(2 if race==7 else 0),["skill slow",race])
+	reset(2)
+	v=unit(4,39,1)
+	var hunter=unit(174,38)
+	v.shield=true
+	g.give_mark(v,4)
+	check(g.act("hit",38,39) and v.hp==7 and not v.shield and not g.mark_bonus(v),"shielded direct hit consumes mark")
+	reset(2)
+	v=unit(4,39,1)
+	v.armor=2
+	g.give_mark(v,4)
+	card(16,39)
+	hunter=unit(174,38)
+	check(g.mark_bonus(v)==4 and v.hp==7 and g.power(hunter,v)==5,"armour loss is not a wound, normal spells leave marks")
+	reset()
+	var knight=unit(46,39)
+	b=unit(11,38)
+	b.shield=true
+	check(g.power(knight)==D.CARDS[46].atk,"shielded building cannot form ranks")
+	unit(4,30).shield=true
+	check(g.power(knight)==D.CARDS[46].atk+1,"shielded soldier forms ranks")
+	reset(3)
+	var hero=g.heroes[0]
+	card(64,hero.z,-1,true)
+	card(64,hero.z)
+	check(hero.steal==3 and hero.boost==4,"weaker contract keeps stronger drain")
+	reset(7)
+	v=unit(4,39,1)
+	g.resolve_spell(85,39,false,-1,14)
+	var expiry=v.curse
+	g.apply_curse(v,1)
+	check(expiry==g.turn+3 and v.curse==expiry and v.curse_damage==D.CARDS[85].curse,"curse keeps extended duration")
+
 func cases():
 	reset()
 	var a=unit(169,39)
@@ -273,6 +400,8 @@ func rewards():
 
 func _init():
 	cases()
+	attack_matrix()
+	combinations()
 	rewards()
 	print("FRONTIER_OK ",total," ERRORS ",errors)
 	quit(int(errors>0))

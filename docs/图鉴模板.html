@@ -149,7 +149,7 @@ function detail(key,open=false,inspect=false){
  let lists=[]
  presets.forEach((p,j)=>{const c=counts(j,d.race)[key];if(c)lists.push(p.name+' ×'+c)})
  const effect=d.segments.map((part,i)=>i%2?'<strong>'+part+'</strong>':part).join('')
- pane.innerHTML='<button id="close" aria-label="关闭">×</button>'+face(key,true)+'<h2>'+d.caption+(d.ap?' · 行动 '+d.ap:'')+'</h2><p class="effect">'+effect+'</p><p><small>'+d.story+'</small></p><details open><summary>牌中往事 · '+['狮心王国','群炉城邦','翠林盟','烬海王庭','逐风诸部','百灯乡','霜海诸巢','暮钟诸渡'][d.lore.land]+' · '+d.lore.craft+'</summary><p>'+d.lore.text+'</p>'+(d.lore.quote?'<p>「'+d.lore.quote+'」</p>':'')+'</details><details><summary>详细属性</summary><b class="basic">'+stats+'</b><p>同名限 '+(d.rank>=3?1:2)+' 张</p></details>'+(d.race<0?'':'<details><summary>职业机制</summary>'+rules[d.race][4]+'</details>')+'<details><summary>所在预设 · '+lists.length+' 套</summary>'+lists.join('、')+'</details>'
+ pane.innerHTML='<button id="close" aria-label="关闭">×</button>'+face(key,true)+'<h2>'+d.caption+(d.ap?' · 行动 '+d.ap:'')+'</h2><p class="effect">'+effect+'</p><p><small>'+d.story+'<br>'+d.lore.text+'</small></p><small>'+['狮心王国','群炉城邦','翠林盟','烬海王庭','逐风诸部','百灯乡','霜海诸巢','暮钟诸渡'][d.lore.land]+' · '+d.lore.craft+'</small>'+(d.lore.quote?'<p><small>「'+d.lore.quote+'」</small></p>':'')+'<details><summary>详细属性</summary><b class="basic">'+stats+'</b><p>同名限 '+(d.rank>=3?1:2)+' 张</p></details>'+(d.race<0?'':'<details><summary>职业机制</summary>'+rules[d.race][4]+'</details>')+'<details><summary>所在预设 · '+lists.length+' 套</summary>'+lists.join('、')+'</details>'
  pane.classList.toggle('open',open)
  if((inspect||open)&&d.terms.length){
   noteTimer=setTimeout(()=>{
@@ -163,10 +163,10 @@ function detail(key,open=false,inspect=false){
  document.querySelectorAll('.item').forEach(el=>el.classList.toggle('active',+el.dataset.id===key))
 }
 // Derive numbered labels from marked rule text, including cards with two values.
-const numbered=new Set(groups.flat().flatMap(k=>cards[k].segments.filter((s,i)=>i%2&&/ \d+$/.test(s)).map(s=>s.split(' ')[0])))
+const numbered=new Set(groups.flat().flatMap(k=>cards[k].segments.filter((s,i)=>i%2&&/[ ：]\d+$/.test(s)).map(s=>s.split(/[ ：]/)[0])))
 function searchTerms(query){
  const terms=[]
- for(const part of query.split(/\s+/)){
+ for(const part of query.replace(/治疗[：:]/g,"治疗 ").split(/\s+/)){
   if(/^x$/i.test(part)&&numbered.has(terms.at(-1)))continue
   if(/x$/i.test(part)&&numbered.has(part.slice(0,-1))){
    terms.push(part.slice(0,-1))
@@ -185,7 +185,7 @@ function render(){
  let j=+deck.value,r=+race.value,l=+group.value,q=searchTerms(search.value.trim()),list=j<0?null:counts(j,r)
  document.querySelectorAll('#mana button').forEach((b,i)=>b.setAttribute('aria-pressed',prices.has(i+1)))
  const ids=(cat?groups[cat]:groups.slice(1).flat()).filter(k=>{
- const d=cards[k];return (!tribe.value||d.unit_type===tribe.value)&&(!prices.size||prices.has(d.c))&&(!list?(r===-2||d.race===r):list[k])&&(l<0||d.rank===l)&&q.every(term=>term.includes(' ')?d.segments.some((s,i)=>i%2&&s===term):searchWords.has(term)?d.search_terms.includes(term):[d.n,d.desc,d.segments.join(""),d.trait,d.race<0?'通用':heroes[d.race].race,cats[groups.findIndex(a=>a.includes(k))],grades[d.rank],[15,16].includes(k)?'炸弹':''].join(' ').includes(term))
+ const d=cards[k];return (!tribe.value||d.unit_type===tribe.value)&&(!prices.size||prices.has(d.c))&&(!list?(r===-2||d.race===r):list[k])&&(l<0||d.rank===l)&&q.every(term=>term.includes(' ')?d.segments.some((s,i)=>i%2&&s.replace("治疗：","治疗 ")===term):searchWords.has(term)?d.search_terms.includes(term):[d.n,d.desc,d.segments.join(""),d.trait,d.race<0?'通用':heroes[d.race].race,cats[groups.findIndex(a=>a.includes(k))],grades[d.rank],[15,16].includes(k)?'炸弹':''].join(' ').includes(term))
  })
  $('section').replaceChildren()
  if(!ids.length)section.textContent='没有匹配的卡牌，请撤销条件或重置。'

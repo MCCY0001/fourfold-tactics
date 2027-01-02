@@ -2199,7 +2199,7 @@ func book_click(pos):
 		pass
 	elif id in ["back","book_origin"]:
 		book_back(id=="book_origin")
-	elif id == "card_tale":
+	elif id == "story_text":
 		reader.card = library.detail
 	elif id == "show_painting":
 		artwork = reader.card
@@ -2211,7 +2211,7 @@ func book_click(pos):
 		pass
 	elif library.select(id):
 		rules.ready([], m.tick)
-	elif id in ["artwork","show_card_art"]:
+	elif id == "artwork":
 		artwork = library.detail
 	elif id.begins_with("item"):
 		m.entry = int(id.substr(4))

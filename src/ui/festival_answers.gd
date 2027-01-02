@@ -28,7 +28,7 @@ func ask_end(m):
 	var extra=g.Frontier.end_options(g)
 	for id in extra:
 		var k=205 if id=="nest" else 179
-		var desc="选择获得护甲的龙裔" if k==205 else "选择要维修的建筑"
+		var desc="选择获得护甲的龙裔" if k==205 else "选择要恢复生命值的建筑"
 		queue.append({"id":id,"kind":"end","title":g.C[k].n,"text":desc,"targets":extra[id]})
 	var options=g.V.Answers.end_options(g) if g.festival.has("v") else {}
 	for id in options:

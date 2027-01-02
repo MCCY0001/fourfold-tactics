@@ -12,7 +12,7 @@ const BALANCE_WIDTH = .93
 # Keep game terms together while still allowing Chinese text to wrap between words.
 const PHRASES = (
 	"行动点|行动阶段|行动|攻击次数|已侦察|未侦察|本次|下次|首次|每次|本轮|每轮|本阶段|回合|开始|结束|"
-	+ "己方|敌方|友方|英雄|友军|敌人|目标|单位|士兵|建筑|武器|陷阱|法术|机械|野兽|幻魂|生命|能量|护甲|"
+	+ "己方|敌方|友方|英雄|友军|敌人|目标|单位|士兵|建筑|武器|陷阱|法术|机械|野兽|幻魂|生命值|生命|能量|护甲|"
 	+ "伤害|攻击|射程|耐久|技能|造成|受到|获得|恢复|回复|失去|消耗|支付|额外|选择|一个|一名|一击|"
 	+ "相邻|四邻|周围|身后|空格|原格|地面|移动|移至|移到|返回|召唤|部署|装备|消灭|击败|摧毁|触发|"
 	+ "可以|不能|至多|至少|直到|所有|随机|改为|免费|角色|剩余|变为|其他|紧邻|施加|射击|持有|首个|"
@@ -33,7 +33,7 @@ func _init():
 	var effects = D.KEYWORDS.keys() + D.ACTIONS.keys() + D.FESTIVAL_TERMS.keys() + ["折返","入场","被消灭时"]
 	# Match the card convention, e.g. "汲取 2" is one highlighted term.
 	for i in effects.size():
-		if effects[i] in D.NUMBERED: effects[i] += "(?: [0-9]+)?"
+		if effects[i] in D.NUMBERED: effects[i] += "(?:[ ：][0-9]+)?"
 	effect_terms.compile("|".join(effects))
 	token.compile("[+−-]?[0-9]+(?:[–~][0-9]+)?(?: ?[次点格张名个层轮份座])?|" + PHRASES + "|" + "|".join(terms) + "|(?s:.)")
 	body.base_font = FONT
@@ -162,7 +162,7 @@ func effect(h,text,rect,size,tone,tip=null,centered=true):
 
 static func glossary_term(label):
 	# Numbered effects and named enchantments share their base definition.
-	return "附魔" if label.begins_with("附魔-") else label.get_slice(" ",0)
+	return "附魔" if label.begins_with("附魔-") else D.term_key(label)
 
 
 # The dictionary shows X. A card with a single printed value can show it directly.

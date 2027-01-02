@@ -67,7 +67,7 @@ static func resolve(g,index,z):
 			u.returning=q.data[2]
 		"suppress":g.Hex.suppress(g,q.data[z],g.turn)
 		"shield":a.shield=true
-		"mark":a.mark=g.turn+2
+		"mark":g.give_mark(a)
 		"brand":
 			var hp=u.hp
 			g.hit(from,1,false,"地火")

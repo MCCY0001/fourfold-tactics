@@ -469,7 +469,7 @@ func use(z,choice):
 			if w:g.move_to(w,c,[c],true)
 		"arrow":
 			if w:v.arrow=[g.turn,u.id,w.id]
-			else:u.mark=g.turn+2
+			else:g.give_mark(u)
 		"coal":
 			f.charges.coal-=c
 			if u==h:g.heal(h,c)
@@ -562,8 +562,7 @@ func use(z,choice):
 			g.heal(u,c)
 			if w:g.heal(w,4-c)
 		"lens":
-			u.mark=-1
-			g.V.mark(g,u)
+			g.take_mark(u,true)
 			g.V.field(g,"lens",z,g.turn)
 		"stone":
 			if u:g.push(u,2*z-n)

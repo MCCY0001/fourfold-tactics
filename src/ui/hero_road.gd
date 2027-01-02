@@ -661,7 +661,7 @@ static func review_page(journey,full_record):
 	if not full_record: return 0 if journey.review<0 else -1
 	return journey.review+1 if journey.review*REVIEW_ROWS<journey.summary.size() else 0
 
-static func report(h,t):
+static func report(h,t,top):
 	var m=h.m
 	var race=m.g.heroes[0].race
 	var a=Path.read(m.profile.saga,race)
@@ -671,34 +671,40 @@ static func report(h,t):
 	var lead=items[0] if items else ["","本局暂无新战术"]
 	if race==1: lead=ForgeView.lead(m,items)
 	if m.journey.save_failed: lead=["进度未保存","点继续重试"]
-	if race==1 and not lead[1] and page_num<0:return
+	if not lead[1]: lead=["","本局暂无新战术"]
 	var honor=lead[0]=="荣誉达成"
-	var x=1205
-	K.panel(h,Rect2(x,152,346,375),K.GOLD if honor else K.LINE)
-	K.label(h,H.ALL[race].name+"  ·  英雄之路",x+23,202,295,23,K.GOLD,true,true)
+	# One centered ribbon between the battle summary and its actions.
+	var bounds=Rect2(338,top,924,106)
+	var ink=K.GOLD if honor else K.BRASS
+	K.Metal.cut(h,bounds,14.,Color("08182cd9"))
+	for y in [top,top+106]:
+		h.draw_line(Vector2(352,y),Vector2(1248,y),ink,1.6)
+		h.jewel(Vector2(800,y),5,K.GOLD)
+	var center=Vector2(476,top+72)
+	h.draw_line(Vector2(614,top+18),Vector2(614,top+88),K.LINE,1.5)
+	h.jewel(Vector2(614,top+53),4,K.BRASS)
+	K.label(h,H.ALL[race].name+"  ·  英雄之路",352,top+41,248,23,K.GOLD,true,true)
 	var rank=Path.honors(a)
-	var center=Vector2(x+(144 if rank==3 else 173),256)
-	marks(h,race,center,26)
-	if not rank:
-		K.label(h,"掌握 %d / 8    ·    对手 %d / %d"%[Path.Forge.breadth(a),a.rivals.size(),7 if a.rivals.size()>5 else 5],x+14,261,319,20,K.TEAL,true)
-	if honor and m.animals and m.g.winner==0:
-		var r=32.+10.*sin(t*4.)
-		h.draw_circle(center,r,Color(K.GOLD,.5),false,2.,true)
-	var evidence={}
-	if race==1 and m.g.research:evidence=m.g.research.forge.links.get(lead[1],{})
-	var pair=evidence and evidence.cards.size()>=2
-	if pair:
-		for j in 2:
-			var rect=Rect2(x+94+j*96,314,61,61)
-			h.art(evidence.cards[j],rect)
-			K.edge(h,rect,K.BRASS)
-		h.arrow(Vector2(x+172,344),K.TEAL)
-	K.label(h,lead[0],x+22,305 if pair else 332,301,21,K.TEAL,true)
-	var y=413 if pair else 376
-	for part in h.card_lines(lead[1],293,24):
-		K.label(h,part,x+22,y,301,24,K.GOLD if honor else K.CREAM,true,true)
-		y+=34
-	K.button(h,"review",Rect2(x+27,439,292,60),"本局复盘",K.Role.NORMAL,false,true,21)
+	if rank:
+		marks(h,race,center-Vector2(22 if rank==3 else 0,0),19)
+		if honor and m.animals and m.g.winner==0:
+			h.draw_circle(center,25.+3.*sin(t*4.),Color(K.GOLD,.5),false,2.,true)
+	else:
+		var stats="掌握 %d / 8    ·    对手 %d / %d"%[Path.Forge.breadth(a),a.rivals.size(),7 if a.rivals.size()>5 else 5]
+		K.label(h,stats,350,top+78,252,20,K.TEAL,true)
+	var left=642
+	if race==1 and m.g.research:
+		var evidence=m.g.research.forge.links.get(lead[1],{})
+		if evidence and evidence.cards.size()>=2:
+			for j in 2:
+				var rect=Rect2(left+j*81,top+25,55,55)
+				h.art(evidence.cards[j],rect)
+				K.edge(h,rect,K.BRASS)
+			h.arrow(Vector2(left+68,top+53),K.TEAL)
+			left+=155
+	if lead[0]:K.label(h,lead[0],left,top+39,1041-left,20,K.TEAL)
+	K.label(h,lead[1],left,top+(76 if lead[0] else 61),1041-left,24,K.GOLD if honor else K.CREAM,false,true)
+	K.button(h,"review",Rect2(1066,top+22,172,62),"本局复盘",K.Role.NORMAL,false,true,22)
 	if page_num<0: return
 	h.draw_rect(Rect2(0,0,1600,900),Color("030919de"))
 	h.buttons.clear()

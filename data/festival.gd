@@ -9,7 +9,7 @@ const Items=preload("res://data/festival_items.gd")
 const Prayers=preload("res://src/core/festival_prayers.gd")
 static var RELICS=Items.RELICS.merged(preload("res://data/festival_treasures.gd").DATA,true).merged(Hex.RELICS)
 const LEGACY_SIGNS = {
-	"heat":["余热工艺","每次己方行动首次有效维修建筑或机械，目标获得 2 护甲"],
+	"heat":["余热工艺","每次己方行动首次为建筑或机械恢复生命值时，目标获得 2 护甲"],
 	"gear":["铆钉王冠","每次己方行动首次超载攻击后，若射手存活则获得圣盾"],
 	"hunt":["回风之路","每次己方行动首次攻击命中标记目标，攻击者可免费移一步"],
 	"fang":["银枝兽笛","部署野兽时，若场上有己方陷阱，野兽获得圣盾"],
@@ -30,7 +30,7 @@ const LEGACY_SIGNS = {
 	"anchor":["重铸军旗","每次己方行动首次普通击杀后，英雄获 2 护甲"],
 	"lion":["银狮号角","每次己方行动首次实际治疗后，受疗友军获圣盾"],
 	"glass":["两面星盘","每次己方行动首次夹击后，英雄获得 1 能量"],
-	"coal":["余烬之杯","每次己方行动首次普通击杀后，英雄恢复 3 生命"],
+	"coal":["余烬之杯","每次己方行动首次普通击杀后，英雄治疗：3"],
 }
 static var OLD=blessings()
 static var BLESSINGS=OLD.merged(preload("res://data/festival_vows.gd").DATA,true).merged(Hex.SIGNS)
@@ -170,9 +170,9 @@ const EXTRAS=Enchant.TEXT
 # cost, stats and art, while the edition adds one explicit deployment effect.
 const EDITIONS = {
 	137:"若已结阵，四邻友军各获得护甲 1。",
-	47:"同时维修四邻的己方机械与建筑，各恢复 1 点生命。",
+	47:"四邻己方机械和建筑各治疗：1。",
 	149:"若己方有陷阱，额外获得 1 点行动点。",
-	121:"若支付了血契，己方英雄额外恢复 1 点生命。",
+	121:"若支付了血契，己方英雄额外治疗：1。",
 	129:"若己方英雄已受伤，额外获得 1 点行动点。",
 	153:"可免费移动至四邻空格一次。",
 	161:"脚下变为霜地。",
