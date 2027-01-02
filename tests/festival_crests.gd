@@ -71,7 +71,15 @@ func run():
 	var pos=h.buttons["cup:peek:1:0"].get_center()
 	tap(pos)
 	tap(pos)
-	assert(m.profile.saga.rev==revision+1 and m.profile.saga.run.signs==[item])
+	# The shuffled opening offer may be a blessing or a relic.
+	var run_state=m.profile.saga.run
+	assert(m.profile.saga.rev==revision+1)
+	if item in m.journey.Run.F.RELICS:
+		assert(run_state.relics==[item] and run_state.signs.is_empty())
+	else:
+		assert(item in m.journey.Run.F.BLESSINGS)
+		assert(run_state.signs==[item] and run_state.relics.is_empty())
+	print("FESTIVAL_GIFT ",item," ",run_state.signs," ",run_state.relics)
 	for j in 25:await frame(1./30.)
 	assert(stage.gilt.active==0 and m.profile.saga.run.phase=="road")
 	print("FESTIVAL_CRESTS_OK ",frames)

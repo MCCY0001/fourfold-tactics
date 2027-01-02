@@ -8,14 +8,18 @@ func _init():
 	var shard=int(args[0]) if args else 0
 	var count=int(args[1]) if args else 1
 	var boards=int(args[2]) if args else 1
+	# Optional independent sets of deals. Keep the original one-set command
+	# reproducible, including its pair order and seed for each map.
+	var sets=int(args[3]) if args.size()>3 else 1
+	var seed_base=int(args[4]) if args.size()>4 else 872611
 	var pair=0
 	var games=0
-	for board in boards:
+	for board in boards*sets:
 		for a in 24:
 			for b in range(a+1,24):
 				pair+=1
 				if pair%count!=shard:continue
-				var seed_no=872611+pair*113
+				var seed_no=seed_base+(board/boards)*1000003+((pair-1)%(276*boards)+1)*113
 				for start in 2:
 					var g=G.new()
 					var left=D.ROUTES[a/3][a%3]

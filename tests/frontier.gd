@@ -248,7 +248,7 @@ func rewards():
 					R.offers(saved)
 					check(saved.paired.count("edition")==1 and saved.paired.count("supply")==2,"depleted paired pool")
 					check("edition" in R.bonuses(saved,"core"),"depleted regular pool")
-	check(used.size()==201,"preset coverage")
+	check(used.size()==202 and used.has(102),"preset coverage including 城垛重弩")
 	for k in range(169,209):check(k in used,["new card in preset",k])
 	check(not R.Rewards.eligible([73,155],"mirror") and R.Rewards.eligible([73,155,71],"mirror"),"removed sources")
 
