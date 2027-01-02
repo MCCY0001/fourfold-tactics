@@ -250,6 +250,61 @@ func heavy():
 	check(fx.rings.is_empty() and fx.warning == 0. and fx.stop_until < 0, "cleared on reset")
 
 
+func directional_hits():
+	var fx = m.impact
+	var sparks = fx.WeaponFX
+	for level in range(1,7):
+		for i in (10 + 2 * level):
+			var start = sparks.fragment(i, 0., level)
+			var tip = sparks.fragment(i, .5, level)
+			check(start.x < 0. and tip.x > absf(tip.y), ["forward spray",level,i])
+			check(sparks.fragment(i,.5,0).x < 0., "guard sparks stay on the near face")
+	for z in [39,41,31,49,29]:
+		restart()
+		g.obstacles = []
+		var unit = g.spawn(5 if z==29 else 4,0,z)
+		unit.ap = 2
+		unit.rage = 9 if z==41 else 0
+		g.spawn(4,1,40)
+		m.sync()
+		m.command("hit",z,40)
+		var contact = m.films[0].contact
+		m._process(contact - .01)
+		check(fx.contacts.is_empty(), ["no sparks in flight",z])
+		m._process(.02)
+		check(fx.contacts.size()==1, ["single directional impact",z])
+		if not fx.contacts.is_empty():
+			var flash = fx.contacts[0]
+			var aim = m.board_c[z].direction_to(m.board_c[40])
+			check(sparks.axis(m.cam,flash).dot(aim)>.99, ["camera projected spray",z])
+			check(flash.level==(6 if z==41 else 2), ["damage tier",z])
+		m._process(.6)
+		check(fx.contacts.is_empty(),"sparks retired")
+	for guard in [false,true]:
+		restart()
+		g.spawn(4,1,39).shield = guard
+		g.spawn(5,1,30)
+		g.players[0].hand = [15]
+		g.players[0].energy = 10
+		m.sync()
+		m.command("card",0,39)
+		check(not g.pending_magic.is_empty() and fx.contacts.is_empty(),"wait for projectile")
+		m._process(1.1)
+		check(fx.contacts.size()==2, "one primary and one splash")
+		check(fx.contacts.any(func(c):return c.dir==Vector3.RIGHT and (c.level==0)==guard), "fireball respects shield")
+		check(fx.contacts.any(func(c):return c.dir==Vector3.FORWARD and c.level==1), "splash travels from impact cell")
+	for reduced in [false,true]:
+		restart()
+		m.profile.reduced_motion = reduced
+		g.spawn(4,1,38).armor = 9
+		g.heroes[0].ap = 2
+		m.sync()
+		m.command("hit",37,38)
+		m._process(.6)
+		check(fx.contacts.is_empty() if reduced else fx.contacts.size()==1 and fx.contacts[0].level==0, "armour deflection and reduced motion")
+	m.profile.reduced_motion = false
+
+
 func weapons():
 	for quick in [false, true]:
 		m.haste = quick
@@ -550,6 +605,7 @@ func run():
 	await closet()
 	camera_kick()
 	heavy()
+	directional_hits()
 	await weapons()
 	combat_audio()
 	await heavy_arc()

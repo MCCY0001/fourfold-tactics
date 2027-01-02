@@ -136,15 +136,34 @@ func sample(f, now):
 	return maxf(0., elapsed)
 
 
+# The public swing or projectile supplies the origin before a push can move
+# the victim. Splash travels outward from the struck cell, not the attacker.
+func bind_spray(task, incoming):
+	var z = task.event.z
+	if z == incoming.z:
+		incoming.level = tier(task.event)
+		task.primary = true
+	elif z != incoming.origin:
+		task.splash = {"origin": incoming.z, "level": tier(task.event), "tint": incoming.tint}
+
+
+func spray(m, z, source):
+	if m.profile.reduced_motion:
+		return
+	var point = m.point(z)
+	var level = source.get("level", 0)
+	contacts.append({
+		"point": point + Vector3.UP * .56, "dir": m.point(source.origin).direction_to(point),
+		"tint": Color(source.tint), "weapon": source.get("weapon", -1), "level": level,
+		"heavy": source.get("strike", "") in ["axe", "hammer", "scythe", "siege"],
+		"at": m.tick, "duration": (.21 if not level else .31 + .02 * level) * m.shot_speed
+	})
+
+
 func strike(m, task):
 	stop_until = task.time + task.hold
 	var style = task.strike
 	var e = task.event
-	var heavy = style in ["axe", "hammer", "scythe", "siege"]
-	contacts.append({
-		"point": m.point(e.z) + Vector3.UP * .56, "tint": e.tint, "weapon": e.weapon,
-		"heavy": heavy, "at": task.time, "duration": (.36 if heavy else .28) * m.shot_speed
-	})
 	if e.get("defended",false):
 		if e.get("guard",false):
 			m.sound.fx("guard",-4.,1.,e.z)
@@ -179,7 +198,10 @@ func contact(m, task):
 	if hero and e.unit.s == 0:
 		flash_at = now
 		flash_gain = clampf(.44 + .39 * risk + e.dmg * .04, .4, 1.)
-	if not m.animals:
+	if task.has("splash"):
+		spray(m, e.z, task.splash)
+		return
+	if task.has("primary") or not m.animals:
 		return
 	var gain = strength(e)
 	var hard = tier(e) == THRESHOLD

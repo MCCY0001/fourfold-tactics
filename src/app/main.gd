@@ -2723,7 +2723,7 @@ func queue_cue(e, when):
 	cues.append({"event": e, "time": tick + when})
 
 
-func finish_spell():
+func finish_spell(projectile = {}):
 	var cast = g.pending_magic
 	var skip = g.events.size()
 	var resources = feedback.snapshot(g)
@@ -2734,7 +2734,7 @@ func finish_spell():
 	history.record(g, cast.t, {}, null, wards)
 	feedback.update_resources(self, resources)
 	wait = .24 * shot_speed
-	play_events("arrival", {}, shot_speed, skip)
+	play_events("arrival", {}, shot_speed, skip, -1, projectile)
 	# A delayed spell never starts a new move on the hero or its target.
 
 
@@ -2861,7 +2861,7 @@ func cue(task):
 				show_reaction(e.blocked_by,task)
 		if e.has("landing"):
 			if e.landing in DB.SPELLS and not g.pending_magic.is_empty():
-				finish_spell()
+				finish_spell(e if e.has("origin") else {})
 			if e.landing in DB.ARMY or e.landing in DB.BUILDINGS:
 				if z in g.grass and e.landing in DB.ARMY: realm_effect("grass",z)
 				sound.unit(e.landing,"deploy",-4.,z)
@@ -2878,8 +2878,10 @@ func cue(task):
 		impact_time = tick
 		ground_fx.set_shader_parameter("element", e.get("landing", -1))
 		ground_fx.set_shader_parameter("impact", Vector2(p.x, p.z - .19))
-		var tint = e.tint.to_html(false) if e.has("strike") else e.get("tint", "ffd47c")
-		burst(p + Vector3.UP * .44, tint, 8)
+		if e.has("origin"):
+			impact.spray(self, z, e)
+		else:
+			burst(p + Vector3.UP * .44, e.get("tint", "ffd47c"), 8)
 		return
 	if e.t == "trigger":
 		sound.fx("trap",0.,1.,z)
@@ -2968,7 +2970,7 @@ func show_order(z, spell, rate, skill = -1, cast_span = 0.):
 	return order
 
 
-func play_events(t, attacker, rate, skip = 0, blocked_by = -1):
+func play_events(t, attacker, rate, skip = 0, blocked_by = -1, projectile = {}):
 	var first_film = films.size()
 	var first_cue = cues.size()
 	var springs = {}
@@ -2980,6 +2982,9 @@ func play_events(t, attacker, rate, skip = 0, blocked_by = -1):
 			var palm = prior.joints["palm" + str(s)].transform
 			previous_hands[s] = palm.scaled_local(Vector3(s, 1., 1.))
 	var hit_at = 0.
+	# A staged spell resolves in a separate batch at landing. Only a public
+	# projectile or swing can provide a direction for subsequent damage.
+	var incoming = projectile
 	var teleport = 71 if t == "return" else -1
 	shot_speed = rate
 	if t == "hit" and not attacker.is_empty():
@@ -3023,6 +3028,7 @@ func play_events(t, attacker, rate, skip = 0, blocked_by = -1):
 				sound.fx("charge", -3.)
 				burst(point(e.z) + Vector3.UP * .86, "ffd65d", 13)
 			"swing":
+				incoming = {}
 				# A festival reaction can swing during a move, relic use or
 				# another unit's attack. Keep the original weapon snapshot.
 				var striker=attacker
@@ -3045,6 +3051,7 @@ func play_events(t, attacker, rate, skip = 0, blocked_by = -1):
 				queue_cue({"t": "impact", "z": e.z, "strike": swing.style, "blocked_by":blocked_by,
 					"weapon": swing.weapon_id if swing.card_id == 12 else swing.weapon, "actor": swing.k, "tint": swing.tint,
 					"weapon_id":striker.w, "attacker_id":e.id, "origin":e.a, "drum":e.drum}, hit_at)
+				incoming = cues.back().event
 				if e.id in held:
 					hud.gear.swing(striker,tick,hit_at)
 					if striker.dur == 1 and g.heroes[striker.s].w < 0:
@@ -3052,6 +3059,7 @@ func play_events(t, attacker, rate, skip = 0, blocked_by = -1):
 						queue_cue({"t": "break", "z": e.a, "id": e.id, "swing": swing}, snap)
 						wait = maxf(wait, snap + WeaponBreak.DURATION * rate)
 			"walk":
+				incoming = {}
 				var dest = e.path.back()
 				var start_at = hit_at + .078 * rate if hit_at > 0 or t == "arrival" else 0.
 				var mover = bodies.get(e.id)
@@ -3152,6 +3160,7 @@ func play_events(t, attacker, rate, skip = 0, blocked_by = -1):
 				var landing = .82 * Model.Sculpt.CATCH if e.k in DB.WEAPONS else .182
 				queue_cue({"t": "impact", "z": e.z, "landing": e.k, "phantom": e.has("id") and e.k == 4}, landing * rate)
 			"skill", "effect":
+				incoming = {}
 				var k = e.k if e.t == "effect" else SpellFX.SKILLS[e.race]
 				if g.side==1 and (g.hidden_at(e.z,0) or (k==119 and g.unscouted(e.z,0))):
 					if not g.pending_magic.is_empty():
@@ -3176,11 +3185,15 @@ func play_events(t, attacker, rate, skip = 0, blocked_by = -1):
 						{"t": "impact", "z": e.z, "landing": k, "wall": e.t == "skill" and e.race == 1,
 						 "tint": deployment.tint(k).to_html(false)}, hit_at
 					)
+					if k in SpellFX.FLYING and not order.is_empty() and e.z in g.units and g.units[e.z].s != g.side:
+						cues.back().event.origin = g.heroes[g.side].z
 				wait = maxf(wait, hit_at + .24 * rate)
 			"hit", "heal":
 				if e.t == "heal" and e.has("provider_id"):
 					queue_spring(e, springs, hit_at, rate)
 				queue_cue(e, hit_at)
+				if e.t == "hit" and e.source == "" and not incoming.is_empty():
+					impact.bind_spray(cues.back(), incoming)
 				wait = maxf(wait, hit_at + (.31 if e.get("dead", false) else .183) * rate)
 	if t == "end" and g.pending_fatigue:
 		queue_cue({"t": "exhaustion", "z": g.heroes[g.side].z}, feedback.deal_time() + feedback.FATIGUE_DURATION)

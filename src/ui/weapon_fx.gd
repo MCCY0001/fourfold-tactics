@@ -94,28 +94,71 @@ static func projectile(h, f, progress):
 		previous = pos
 
 
+# Project both ends every frame so the spray follows camera shake and orbit.
+static func axis(cam, flash):
+	return cam.unproject_position(flash.point).direction_to(cam.unproject_position(flash.point + flash.dir))
+
+
+# A short hot streak leads the slower chips. The initial contact sits on the
+# near face. Fully absorbed blows glance off that face instead of crossing it.
+static func fragment(i, t, level):
+	var speed = fposmod(.37 + i * .618034, 1.)
+	var fan = sin(i * 2.4) * (.29 + .36 * fposmod(i * .37, 1.))
+	var travel = 1. - pow(1. - t, 3.)
+	if level == 0:
+		return Vector2(-.22 - .21 * speed * travel, fan * .62 * travel)
+	var reach = (.88 + .065 * level) * (.56 + .58 * speed)
+	return Vector2(-.18 + reach * travel, fan * reach * travel)
+
+
 static func contact(h, flash, age):
 	var t = clampf(age / flash.duration, 0., 1.)
 	if t >= 1.:
 		return
 	var center = h.m.cam.unproject_position(flash.point)
+	var dir = axis(h.m.cam, flash)
+	var side = dir.orthogonal()
+	var scale = clampf(h.m.tile.x, 70., 148.)
+	var level = flash.level
 	var power = 1. - t
-	var length = 1. - pow(power, 3.)
-	var extent = minf(61. if flash.heavy else 41.,h.m.tile.x*(.61 if flash.heavy else .44))
 	var strength = .42 + .29 * h.m.profile.flash
-	mote(h, center, flash.tint, 18. if flash.heavy else 12., power * power * strength)
-	for j in (13 if flash.heavy else 6):
-		var angle = j * 2.39996
-		var direction = Vector2.from_angle(angle)
-		var reach = extent * length * (.54 + .18 * (j % 5))
-		var pos = center + direction * reach + Vector2.DOWN * 16. * t * t
-		var tail = pos - direction * reach * .47 * power
-		h.draw_line(tail, pos, Color(flash.tint, power), 2.7 * power, true)
-		mote(h, pos, flash.tint, 1. + power * 2., power)
-	if flash.weapon == 19 and t < .65:
+	var ink = flash.tint if level else Color("a6e6ff")
+	var face = center - dir * scale * .20
+	var flare = 1. - smoothstep(.0, .37, t)
+	if flare > 0.:
+		var core = face + dir * scale * (1. - flare) * (.28 if level else .0)
+		var glint = scale * (.09 + .01 * level + (.03 if flash.heavy else .0))
+		mote(h, core, ink, glint, flare * strength)
+		var tail = core - dir * scale * (.30 if level else .12)
+		h.draw_line(tail, core, Color(ink, flare * .53), 7. * flare, true)
+		h.draw_line(tail, core, Color(Color.WHITE, flare), 2. * flare, true)
+		h.draw_line(core - side * glint, core + side * glint, Color(Color.WHITE, flare), 2., true)
+	for i in (10 + 2 * level):
+		var chip = i % 3 == 2
+		var u = clampf((t - .016 * (i % 5)) * (1. if chip else 1.22), 0., 1.)
+		if u <= 0. or u >= 1.: continue
+		var p = fragment(i, u, level)
+		var fall = Vector2.DOWN * (.34 * u * u - .16 * u) * scale
+		var tip = center + (dir * p.x + side * p.y) * scale + fall
+		var fade = 1. - smoothstep(.22, 1., u)
+		var color = ink if i % 4 or not level else Color("ffbc4e")
+		if chip:
+			var size = Vector2.ONE * (2. + i % 4) * fade
+			h.draw_rect(Rect2(tip - size * .5, size), Color(color, fade))
+			h.draw_rect(Rect2(tip - size * .5, size * .62), Color(Color.WHITE, fade))
+		else:
+			var past = fragment(i, maxf(0., u - .12 - .023 * (i % 3)), level)
+			var start = tip - (dir * (p.x - past.x) + side * (p.y - past.y)) * scale
+			var width = (1.6 + .32 * (i % 4)) * fade
+			if tip.distance_squared_to(start) > 1.:
+				var edge = start.direction_to(tip).orthogonal() * width
+				h.draw_colored_polygon(PackedVector2Array([start, tip - edge, tip + edge]), Color(color, .87 * fade))
+				h.draw_line(start.lerp(tip, .24), tip, Color(color.lightened(.78), fade), 1.5 * fade, true)
+			mote(h, tip, color, width, fade)
+	if flash.weapon == 19 and level > 0 and t < .65:
 		# Three gold-blue lightning forks at the thunder hammer's point of contact.
 		for i in 3:
-			var ray = Vector2.from_angle(i * TAU / 3. - 1.2)
+			var ray = dir.rotated((i - 1) * .70)
 			var prev = center
 			for j in range(1, 6):
 				var end = center + ray * j * 13. + ray.orthogonal() * (6. if j % 2 else -4.)
