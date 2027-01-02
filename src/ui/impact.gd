@@ -2,13 +2,15 @@ extends RefCounted
 
 # The rules have settled before a shot is drawn. All visual changes use its landing cue.
 const D = preload("res://data/cards.gd")
-const THRESHOLD = 5
-# Seconds at normal speed. A blocked blow keeps its contact beat. At five
-# damage the pause is twice the former hero hit for each weapon family.
-const HIT_STOP = [0., .034, .055, .082, .115, .152]
-const STRIKE_STOP = [.054, .060, .082, .116, .156, .204]
-const HEAVY_STOP = [.083, .089, .114, .154, .205, .262]
-const KICK = [0., .09, .21, .39, .66, 1.]
+const THRESHOLD = 6
+# The existing heavy impact sound also plays on the penultimate camera tier.
+const HEAVY_SOUND = 5
+# Seconds at normal speed. Index 0 is contact without damage. A light
+# hit must still move the camera visibly on a soldier or a building.
+const HIT_STOP = [0., .050, .072, .100, .135, .170, .205]
+const STRIKE_STOP = [.054, .077, .100, .136, .176, .220, .255]
+const HEAVY_STOP = [.083, .106, .133, .174, .225, .275, .300]
+const KICK = [0., .26, .40, .56, .75, .98, 1.24]
 const LEVEL = [0., .41, 1.]
 var shake_at = -1.
 var shake_gain = 0.
@@ -51,9 +53,9 @@ func tier(e):
 
 func strength(e):
 	var level = tier(e)
-	if not level or e.get("source","") == "疲劳":
+	if not level:
 		return 0.
-	var weight = 1. if e.unit.k == 12 else (.45 if e.unit.k in D.BUILDINGS else .55)
+	var weight = 1. if e.unit.k == 12 else (.86 if e.unit.k in D.BUILDINGS else .90)
 	return KICK[level] * weight
 
 
@@ -109,7 +111,7 @@ func schedule(m, first_cue, first_film, speed):
 					task.hold = span
 					if not sent and strength(task.event) == gains[moment]:
 						task.shake = gains[moment]
-						task.heavy = beats[moment] == THRESHOLD and gains[moment] > 0.
+						task.heavy = beats[moment] >= HEAVY_SOUND and task.event.get("source","") != "疲劳"
 						sent = true
 		for i in range(first_film, m.films.size()):
 			var f = m.films[i]
@@ -159,10 +161,7 @@ func contact(m, task):
 	var now = task.time
 	if e.dead and e.unit.k == 12:
 		stop_until = now + task.hold
-		if e.source == "":
-			shake_at = now
-			shake_gain = 1.25
-	elif task.has("shake"):
+	if task.has("shake"):
 		shake_at = now
 		shake_gain = task.shake
 		stop_until = now + task.hold

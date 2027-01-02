@@ -3,6 +3,8 @@ extends RefCounted
 const Event = preload("res://src/core/realm_event.gd")
 const INK = Color("0b192a")
 const Kit = preload("res://src/ui/command_theme.gd")
+const Effects = preload("res://src/ui/unit_effects.gd")
+const D = preload("res://data/cards.gd")
 
 # These are public board features. Occupancy, including an unscouted ambush,
 # is deliberately absent from the identity, title, explanation and hit box.
@@ -10,9 +12,14 @@ static func tile(g,z):
 	if z < 0:
 		return {}
 	var upcoming = z in g.sprouts or z in g.realm.forecast
-	if not upcoming and z not in g.grass and z not in g.realm.cells:
+	var realm_tile = upcoming or z in g.grass or z in g.realm.cells
+	if not realm_tile and z not in g.ice:
 		return {}
-	return {"tile":z,"terrain":g.terrain,"upcoming":upcoming,"round":g.round_number()}
+	var info = {"tile":z,"terrain":g.terrain,"upcoming":upcoming,"round":g.round_number()}
+	if z in g.ice:
+		info.frost = g.ice[z].duplicate()
+		info.layered = realm_tile
+	return info
 
 
 static func description(g, tile_info):
@@ -21,6 +28,12 @@ static func description(g, tile_info):
 	var k = tile_info.terrain
 	var z = tile_info.tile
 	var n = tile_info.round
+	var frost = []
+	if tile_info.has("frost"):
+		var ice = tile_info.frost
+		frost = [Effects.team(ice.s)+"霜地","至"+Effects.until(g,ice.until),D.meaning("霜地")]
+		if not tile_info.layered:
+			return frost
 	var title = Event.FORECAST[k] if tile_info.upcoming else Event.TITLES[k]
 	var timing = "第 %d 轮生效" % (n+1) if tile_info.upcoming else "持续到第 %d 轮结束" % (n+1-n%2)
 	var text = [
@@ -38,7 +51,7 @@ static func description(g, tile_info):
 			timing = "本格已消耗" if k==Event.SOUL else "本格本轮已触发"
 		elif k==Event.MIRROR and 0 in g.realm.used:
 			timing = "我方本轮已传送"
-	return [title,timing,text]
+	return [title,timing,text] + frost
 
 
 static func inspect(h, tile_info):
@@ -49,12 +62,15 @@ static func inspect(h, tile_info):
 	var p = h.m.board_c[tile_info.tile]
 	var x = 1129 if p.x < 800. else 34
 	var y = 397 if p.x<800. and h.m.guide.showing else clampf(p.y-108,98.,380.)
-	var box = Rect2(x,y,434,218)
-	Kit.panel(h,box,Color(Event.COLORS[tile_info.terrain]))
-	Kit.label(h,lines[0],x+23,y+49,168,24,Kit.GOLD,false,true)
-	Kit.label(h,lines[1],x+193,y+47,218,19,Kit.SUB,true)
-	h.draw_line(Vector2(x+22,y+66),Vector2(x+410,y+66),Kit.LINE,1.)
-	h.rules.draw(h,lines[2],Rect2(x+22,y+84,391,117),20)
+	for i in range(0,lines.size(),3):
+		var frost = tile_info.has("frost") and i+3==lines.size()
+		var box = Rect2(x,y,434,158 if frost else 218)
+		Kit.panel(h,box,Color("8bdfff") if frost else Color(Event.COLORS[tile_info.terrain]))
+		Kit.label(h,lines[i],x+23,y+49,150,24,Kit.GOLD,false,true)
+		Kit.label(h,lines[i+1],x+173,y+47,238,19,Kit.SUB,true)
+		h.draw_line(Vector2(x+22,y+66),Vector2(x+410,y+66),Kit.LINE,1.)
+		h.rules.draw(h,lines[i+2],Rect2(x+22,y+84,391,box.size.y-101),20)
+		y+=box.size.y+8
 	h.target_seal(tile_info.tile,Kit.GOLD)
 
 

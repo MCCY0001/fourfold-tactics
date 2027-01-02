@@ -49,7 +49,7 @@ static func collect(g,u,armor):
 	if seal>0:good.append(["守印","护甲 %d"%seal,"抵挡伤害后消耗",1])
 	if u.get("spark_turn",-1)==g.turn:
 		good.append(["借势","本次行动已返还 %d 能量"%u.spark_gain,"",2])
-	if u.get("spirit",false):bad.append(["临时灵兽",until(g,u.birth+2)+"消散","不可续命"])
+	if u.get("spirit",false):bad.append(["临时灵兽",until(g,u.birth+2)+"消散","不可续命，不产生余魂"])
 	if u.bonus:
 		good.append(["狂怒战吼","攻击 +%d"%u.bonus,"持续到"+next])
 	if u.boost:
@@ -71,10 +71,13 @@ static func collect(g,u,armor):
 	if u.shade_end>=g.turn and u.shadow>=0:
 		var text = "配合夹击"
 		if g.can_return(u): text+="，可回影"
-		elif not g.in_shadow(u.shadow,u.s): text="原格暂不可用"
+		elif g.unscouted(u.shadow,u.s): text="原格未侦察"
+		elif not g.free_cell(u.shadow): text="原格被占用"
+		elif u.shadow in g.traps: text="原格有陷阱，不能回影"
+		elif u.id in g.realm.halted: text="踏冰中，不能回影"
 		good.append(["残影",text,"最迟"+until(g,u.shade_end)+"消失"])
 	if u.soul:
-		var effect = {83:"替四邻友军减伤 3",84:"攻击 +2，攻击后治疗 1",87:"攻击伤害 +2",113:owner+"行动结束时英雄治疗 2",114:"攻击 +2，溅射 1"}
+		var effect = {83:"替四邻友军减伤 3",84:"攻击 +2，攻击后治疗 1",87:"攻击伤害 +2",113:owner+"行动结束时英雄治疗 2",114:"攻击 +2，溅射 1",206:owner+"行动开始时可为四邻士兵授盾"}
 		good.append(["余魂 ×1",effect.get(u.k,"已收集 1 份余魂"),"用后消耗"])
 	if u.phantom:
 		var expires = u.get("expires",u.birth+2)
@@ -82,9 +85,14 @@ static func collect(g,u,armor):
 	if u.slow:
 		bad.append(["迟缓",next+"时行动点 −%d"%u.slow,"最低 0"])
 	if u.mark>=g.turn:
-		bad.append(["标记 %d"%g.mark_bonus(u),"受攻击或英雄技直击 +%d"%g.mark_bonus(u),"消耗或"+until(g,u.mark)+"解除"])
+		var bonus = g.mark_bonus(u)
+		bad.append(["标记 %d"%bonus,"攻击或英雄技能直击 +%d，耗尽标记"%bonus,"至"+until(g,u.mark)])
 	if u.curse>=g.turn:
-		bad.append(["怨咒","下次攻击后自损 %d"%u.curse_damage,"持续到"+until(g,u.curse)])
+		bad.append(["怨咒 %d"%u.curse_damage,"下次攻击后受伤 %d 并解咒"%u.curse_damage,"至"+until(g,u.curse)])
+	if u.z in g.ice:
+		var frost = g.ice[u.z]
+		var rows = good if u.s==frost.s else bad
+		rows.append([team(frost.s)+"霜地",until(g,frost.until)+"消散",""])
 	if u.rest:
 		bad.append(["超载休整","下次%s行动时不能攻击"%owner,""])
 	elif u.exhaust and g.side==u.s:
@@ -146,10 +154,11 @@ static func passives(g,u,good):
 		good.append([g.C[83].n,"耗 1 余魂减伤 3","离开范围失效"])
 	if unit and g.neighbors(u,56):
 		good.append(["游射","攻击后可免费移动 1 格",WHILE_NEAR])
-	if unit and g.neighbors(u,74):
-		good.append(["夹击支援","夹击至少 +1，友军回 1",WHILE_NEAR])
+	var flags = g.flank_flags(u) if unit else 0
+	if flags:
+		good.append(["夹击支援","夹击伤害 +%d，对侧友军治疗 %d"%[flags,flags],WHILE_NEAR])
 	if u.k in g.DB.ARMY and g.neighbors(u,68):
-		good.append(["伤兵激励","受伤后首击至少 +1",WHILE_NEAR])
+		good.append(["战痕图腾","受伤后每座给予狂怒 1",WHILE_NEAR])
 	if unit and g.neighbors(u,63):
 		var cap=3 if g.paid and u.s==g.side else 1
 		good.append(["汲取支援","汲取上限至少 %d"%cap,WHILE_NEAR])
@@ -163,16 +172,14 @@ static func passives(g,u,good):
 		good.append(["月镜台","移动留影，下次"+team(u.s)+"行动时可回影",WHILE_NEAR])
 	if unit and g.neighbors(u,44) and not u.blessed:
 		good.append(["治疗赐盾","每个行动阶段首疗获圣盾",WHILE_NEAR])
-	if not u.guard and g.side!=u.s:
-		if u.k==106 and g.beside(u,true):
-			good.append(["坚守 2","护甲后首次减伤 2","四邻有己方建筑"])
-		if u.k==42 and g.beside(u,false):
-			good.append(["坚守 1","护甲后首次减伤 1","四邻有己方角色"])
-		if u.k==78 and u.z in g.ice and g.ice[u.z].s==u.s:
-			good.append(["坚守 2","护甲后首次减伤 2","须在己方霜地"])
+	if g.side!=u.s:
+		var reduction = g.guard_amount(u)
+		if reduction:
+			var status = "本次已触发" if u.guard else "生命值伤害 −%d"%reduction
+			good.append(["坚守 %d"%reduction,status,"每次敌方行动限一次"])
 	if g.formed(u):
 		if u.k in [31,138] or u.w==33:
-			good.append(["结阵","攻击伤害 +2",WHILE_NEAR])
+			good.append(["结阵","攻击伤害 +3" if u.w==33 else "攻击伤害 +2",WHILE_NEAR])
 		if u.k==137:
 			good.append(["结阵","射程升至 2 格",WHILE_NEAR])
 	if u.k==47 and g.beside(u,true):

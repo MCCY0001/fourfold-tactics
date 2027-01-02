@@ -88,16 +88,24 @@ func heavy():
 	var fx = m.impact
 	for style in ["","sword","hammer"]:
 		var previous = 0.
-		for level in range(1,6):
+		for level in range(1,7):
 			var hold = fx.hit_pause(level,style,false)
 			check(hold > previous and fx.hit_pause(level,style,true) <= .034,["scaled pause",style,level])
 			previous = hold
-	for damage in [1,2,3,4,5,8]:
+	for damage in [1,2,3,4,5,6,10]:
 		restart()
 		g.events = []
 		g.hit(g.heroes[0].z,damage,false,"地火")
 		m.play_events("effect",{},.5)
-		check(is_equal_approx(fx.stop_until-m.tick,fx.HIT_STOP[mini(5,damage)]*.5),["terrain stop",damage])
+		check(is_equal_approx(fx.stop_until-m.tick,fx.HIT_STOP[mini(6,damage)]*.5),["terrain stop",damage])
+		check(is_equal_approx(fx.shake_gain,fx.KICK[mini(6,damage)]),["terrain shake",damage])
+	for k in [4,11,12]:
+		var prior = 0.
+		for amount in range(1,11):
+			var event = {"t":"hit","unit":{"k":k},"dmg":amount}
+			var gain = fx.strength(event)
+			check(gain>prior if amount<=6 else gain==prior,["six shake levels",k,amount])
+			prior = gain
 	restart()
 	var troop = g.spawn(5, 1, 38)
 	g.events = []
@@ -118,7 +126,7 @@ func heavy():
 	check(troop.plate == 2 and troop.armor == 2, "shield preserves armor")
 	var wall = g.spawn(11, 1, 39)
 	g.hit(39, 8)
-	check(fx.tier(g.events.back()) == 5 and wall.hp == 0, "building impact")
+	check(fx.tier(g.events.back()) == mini(6,g.events.back().dmg) and wall.hp == 0, "building impact")
 	restart()
 	var drainer=g.heroes[0]
 	drainer.hp=20
@@ -160,7 +168,7 @@ func heavy():
 	for z in [38, 39, 40]:
 		g.hit(z, 2)
 	m.play_events("effect", {}, 1.)
-	check(fx.shake_gain > 0 and is_equal_approx(fx.stop_until - m.tick,.055), "small hits not summed")
+	check(fx.shake_gain > 0 and is_equal_approx(fx.stop_until - m.tick,fx.HIT_STOP[2]), "small hits not summed")
 	m._process(.4)
 	g.events = []
 	for z in [38, 39, 40]:
@@ -168,9 +176,9 @@ func heavy():
 	g.hit(g.heroes[1].z, 5)
 	m.play_events("effect", {}, 1.)
 	check(
-		is_equal_approx(fx.shake_gain, 1.) and is_equal_approx(fx.stop_until - m.tick, .152), "one hero beat"
+		is_equal_approx(fx.shake_gain, .90*fx.KICK[6]) and is_equal_approx(fx.stop_until - m.tick, fx.HIT_STOP[6]), "strongest simultaneous hit"
 	)
-	check(is_equal_approx(m.wait, .462), "one hold for four targets")
+	check(is_equal_approx(m.wait, .310+fx.HIT_STOP[6]), "one hold for four targets")
 	m._process(.6)
 	check(m.retired.is_empty() and m.cues.is_empty() and m.films.is_empty(), "dead soldiers cleared")
 	restart()
@@ -189,7 +197,7 @@ func heavy():
 	g.events = []
 	g.hit(hero.z, 5, true, "疲劳")
 	m.play_events("end", {}, 1.)
-	check(fx.shake_gain == 0. and fx.flash_gain == 0. and fx.stop_until > m.tick, "fatigue pause without shake")
+	check(fx.shake_gain > 0. and fx.flash_gain == 0. and fx.stop_until > m.tick, "fatigue damage without edge flash")
 	m.strategy = 1
 	restart()
 	g.heroes[0].hp = 8

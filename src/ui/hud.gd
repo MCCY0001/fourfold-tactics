@@ -1087,13 +1087,13 @@ func paint_preview(target,u,hovering_unit):
 		description=g.Festival.F.extra(u)
 	if u and u.get("spirit",false):
 		caption = "临时灵兽"
-		description = "下次己方行动结束消散。"
+		description = "下次己方行动结束时消散。不产生余魂。"
 	if u and u.phantom:
 		caption = D.type_line(k,true)
 		description = D.PHANTOM_RULE
 	var sections = UnitEffects.layout(inspect_effects(u)) if u else []
 	var statuses = not sections.is_empty()
-	var terms = k in D.CARD_KEYWORDS and not (u and u.phantom)
+	var terms = k in D.CARD_KEYWORDS and not (u and (u.phantom or u.get("spirit",false)))
 	var center = Vector2(800, 310)
 	if target.has("i"):
 		if m.handheld:

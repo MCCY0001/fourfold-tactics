@@ -29,6 +29,7 @@ cards_demon_orc
 cards_human_elf
 cards_fox_dragon
 frontier
+card_triggers
 deck_identity
 ai_decisions
 realm_selection

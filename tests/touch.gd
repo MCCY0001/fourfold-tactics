@@ -91,7 +91,7 @@ func inspect_library(hud):
 		expect(seen == cards, "all related cards reachable: " + word)
 		var sample = library.EXAMPLES[word]
 		expect(hud.bold.get_string_size(sample, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x <= 785, "example fits: " + word)
-		expect(hud.rules.lines(library.meaning(word), 785, 28).size() <= 3, "definition fits: " + word)
+		expect(hud.rules.lines(library.meaning(word), 785, 26).size() <= 2, "definition fits: " + word)
 	hud.activate("book")
 	expect(game.book and library.page==library.HOME and hud.active_filter()==null, "open illustrated contents")
 	hud.gallery_filter.costs = [2, 3]

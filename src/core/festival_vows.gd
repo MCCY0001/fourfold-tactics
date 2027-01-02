@@ -450,7 +450,7 @@ static func range_limit(g,u):
 	return 2 if u.get("second",-1)==g.turn else base
 
 static func enemies(g,u,from=-1):
-	if not u or u.exhaust or u.hp<=0 or u.used>=range_limit(g,u):return []
+	if not u or u.hp<=0 or not g.attack_available(u):return []
 	var out=[]
 	var a=u.z if from<0 else from
 	for w in g.units.values():

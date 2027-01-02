@@ -661,20 +661,11 @@ func power(u, v=null):
 		atk += 2
 	if u.k == 30 and u.hp <= 3:
 		atk += 3
-	var ally = false
-	var buff = false
-	for z in adj(u.z):
-		if z not in units or units[z].s != u.s:
-			continue
-		if units[z].k == 26:
-			buff = true
-		if units[z].k not in DB.BUILDINGS:
-			ally = true
-	if ally and u.w == 33:
+	if u.w == 33 and formed(u):
 		atk += 3
-	if ally and u.k == 31:
+	if u.k == 31 and formed(u):
 		atk += 2
-	if buff and u.k not in DB.BUILDINGS:
+	if u.k not in DB.BUILDINGS and neighbors(u,26):
 		atk += 1
 	if v!=null and u.k == 32 and v.k in DB.BUILDINGS:
 		atk *= 2
@@ -730,10 +721,14 @@ func heal(u, n, provider_id = -1):
 	return true
 
 
+# An attacker can be eligible without an enemy currently in range.
+func attack_available(u):
+	return not u.exhaust and u.get("bandaged",-1)!=turn and u.used<V.range_limit(self,u)
+
+
 func strikes(u):
-	if u.get("bandaged",-1)==turn:return []
+	if u.ap<=0 or not attack_available(u):return []
 	if festival.has("v") and u.s==0:
-		if u.ap<=0:return []
 		var legal=V.enemies(self,u)
 		if u.get("mirror",-1)==turn:
 			for origin in u.origins:
@@ -741,8 +736,6 @@ func strikes(u):
 					if z not in legal:legal.append(z)
 		return legal
 	var out = []
-	if u.exhaust or u.ap <= 0 or u.used >= (2 if u.w in [2, 38, 159] or u.k in [102, 123] else 1):
-		return out
 	for v in units.values():
 		if u.k == 102 and v.k == 12:
 			continue
@@ -760,7 +753,7 @@ func strikes(u):
 # Fixed defenses have no paths, so they only offer their direct shots.
 func attack_approaches(u, paths, direct, plus = false, payment = -1):
 	var plans = {}
-	if paths.is_empty() or u.ap < 2 or u.exhaust or u.used >= (2 if u.w in [2, 38, 159] or u.k in [102, 123] else 1):
+	if paths.is_empty() or u.ap < 2 or not attack_available(u):
 		return plans
 	var costs = {}
 	var scouting = not grass.is_empty() and adj(u.z).any(func(n): return n in grass)
@@ -854,6 +847,17 @@ func apply_curse(u, amount, duration = 1):
 	u.curse = maxi(u.curse, turn + duration)
 
 
+# Shared with unit inspection. Only an actual loss past armour spends the use.
+func guard_amount(u):
+	match u.k:
+		42: return 1 if formed(u) else 0
+		78: return 2 if u.z in ice and ice[u.z].s==u.s else 0
+		106: return 2 if beside(u,true) else 0
+		169: return 0 if beside(u,false) else 1
+		183: return 1 if beside(u,true) else 0
+	return 0
+
+
 # Evaluate defence without spending it when the AI estimates lethal damage.
 # Temporary plates expire first, so spend them before lasting armour.
 func damage_after_defence(v, dmg, spend = false):
@@ -880,13 +884,7 @@ func damage_after_defence(v, dmg, spend = false):
 	if dmg <= 0:
 		return 0
 	if side != v.s and not v.guard:
-		var reduction = 0
-		if v.k == 106 and beside(v,true):
-			reduction = 2
-		elif (v.k == 42 and beside(v,false)) or (v.k==169 and not beside(v,false)) or (v.k==183 and beside(v,true)):
-			reduction = 1
-		elif v.k == 78 and v.z in ice and ice[v.z].s == v.s:
-			reduction = 2
+		var reduction = guard_amount(v)
 		if reduction:
 			if spend:
 				v.guard = true
@@ -1024,7 +1022,7 @@ func skill_targets(s):
 			and u.s == s
 			and u.k not in DB.BUILDINGS
 			and u.ap > 0
-			and u.used < (2 if u.w in [2, 38, 159] or u.k in [102, 123] else 1)
+			and attack_available(u)
 		):
 			result.append(u.z)
 		if race in [2, 3, 6, 7] and u.s != s and not concealed(u):
@@ -1551,6 +1549,7 @@ func field_start(s):
 			u.revealed = false
 			for key in ["boost", "steal", "flank", "shatter", "charge", "salvo", "skate"]:
 				u[key] = 0
+			u.erase("attack_bonuses")
 			# The mirror opens on this turn boundary, not on the turn it was left.
 			u.returning = (u.returning & RETURN_NEXT) if u.shade_end == turn else 0
 			u.plate = 0
@@ -1572,7 +1571,7 @@ func field_start(s):
 			for n in adj(u.z):
 				if n in units and units[n].s == s and units[n].k not in DB.BUILDINGS:
 					var v = units[n]
-					if heal(v, 1, u.id) and beside(v, false):
+					if heal(v, 1, u.id) and formed(v):
 						v.shield = true
 		if u.k == 54:
 			var v = nearest(u.z, 1 - s, 3, "mark")
@@ -1629,14 +1628,18 @@ func push(u, origin):
 		u.slow += 2
 	if u.hp <= 0 or winner >= 0 or z not in ice or ice[z].s == u.s:
 		return
+	# All adjacent altars saw the same first arrival. Spend their triggers
+	# together, then stop dealing damage as soon as that enemy dies.
+	var triggers = 0
 	for n in adj(z):
-		if n in units:
-			var altar = units[n]
-			if altar.s != u.s and altar.k == 81 and not altar.proc:
-				active_structures[altar.id] = true
-				altar.proc = true
-				hit(z, 2, false, "", altar.k)
-				break
+		var altar = units.get(n)
+		if altar and altar.s != u.s and altar.k == 81 and not altar.proc:
+			active_structures[altar.id] = true
+			altar.proc = true
+			triggers += 1
+	for i in triggers:
+		if u.hp <= 0 or winner >= 0: break
+		hit(z, 2, false, "", 81)
 
 
 func move_to(u, z, route, forced = false, returning = false):
@@ -1722,12 +1725,12 @@ func class_targets(k, s):
 				out.append(v.z)
 		elif k == 48 and b:
 			out.append(v.z)
-		elif k == 52 and (v.k in MACHINES or b) and C[v.k].atk > 0 and v.ap > 0 and not v.exhaust and v.overloaded!=turn and v.used<(2 if v.k==102 else 1):
+		elif k == 52 and (v.k in MACHINES or b) and C[v.k].atk > 0 and v.ap > 0 and attack_available(v) and v.overloaded!=turn:
 			out.append(v.z)
 		elif not b:
 			if k == 43 and v.hp < maxhp(v):
 				out.append(v.z)
-			if k in [41, 64, 65] and v.ap > 0 and v.used < (2 if v.w in [2, 38, 159] or v.k in [102, 123] else 1):
+			if k in [41, 64, 65] and v.ap > 0 and attack_available(v):
 				out.append(v.z)
 			if k == 70 and v.k != 12 and v.ap > 0 and v.hp > 1:
 				out.append(v.z)
@@ -1785,6 +1788,16 @@ func repairs(z):
 	return out
 
 
+# A stronger application of the same buff replaces its own contribution.
+# Independent cards and festival bonuses must survive in either play order.
+func next_attack_bonus(u,k,amount):
+	if not u.has("attack_bonuses"): u.attack_bonuses = {}
+	var previous = u.attack_bonuses.get(k,0)
+	if amount>previous:
+		u.boost += amount-previous
+		u.attack_bonuses[k] = amount
+
+
 func class_magic(k, z, plus, choice, seal = 0):
 	var u = units.get(z)
 	var s = side
@@ -1792,7 +1805,7 @@ func class_magic(k, z, plus, choice, seal = 0):
 		41:
 			var cells=selected_cells(choice)
 			if cells:Frontier.shift(self,u,cells[0])
-			else:u.boost = maxi(u.boost, 2 if beside(u, false) else 1)
+			else:next_attack_bonus(u,k,2 if formed(u) else 1)
 		43:
 			if heal(u, 3):
 				u.shield = true
@@ -1819,11 +1832,11 @@ func class_magic(k, z, plus, choice, seal = 0):
 			hit(z, (3 if u.k==12 else 4) if plus else 2)
 			if report and plus and paid: report.award(self,9,side,-1,u.id)
 		64:
-			u.boost = maxi(u.boost, 4 if plus else 2)
+			next_attack_bonus(u,k,4 if plus else 2)
 			u.steal = maxi(u.steal, 3 if plus else 2)
 		65:
 			u.shatter = 1
-			u.boost = maxi(u.boost, 1)
+			next_attack_bonus(u,k,1)
 		70:
 			hit(z, 1)
 			u.rage += 2
@@ -2023,13 +2036,20 @@ func extra_attack(u, v):
 	if u.k in [84,87,114] and u.soul:
 		b += 2
 	if v!=null and flank(u, v):
-		b += maxi(
-			2 if u.k == 73 else (2 if u.k == 76 else 0),
-			maxi(1 if neighbors(u, 74) else 0, 3 if u.flank else 0)
-		)
+		if u.k in [73,76]: b+=2
+		if u.flank: b+=3
+		b+=flank_flags(u)
 	elif u.flank:
 		b += 1
 	return b
+
+
+func flank_flags(u):
+	var count = 0
+	for z in adj(u.z):
+		var flag = units.get(z)
+		if flag and flag.s==u.s and flag.k==74: count+=1
+	return count
 
 
 func close_throw(u,v):
@@ -2061,20 +2081,20 @@ func fight(u, v, plus, choice = -1):
 	if u.has("cup") and u.cup[0]==turn:
 		steal=maxi(steal,u.cup[1])
 		u.erase("cup")
-	var drain = null
+	var drains = []
 	var pool = null
 	for n in adj(u.z):
 		var a = units.get(n)
 		if not a or a.s != side or u.k in DB.BUILDINGS:
 			continue
 		if a.k == 62 and not a.proc:
-			drain = a
+			drains.append(a)
 		if a.k == 63:
 			pool = a
 			var boosted=paid and heroes[side].get("pool",-1)!=turn
 			steal = maxi(steal,3 if boosted else 1)
 			if boosted:heroes[side].pool=turn
-	if drain:
+	if drains:
 		steal = maxi(2, steal)
 	var was_loaded = u.soul and u.k in [84,87,114]
 	var hits = damage_preview(u, z)
@@ -2158,7 +2178,7 @@ func fight(u, v, plus, choice = -1):
 	if u.k == 123: steal = maxi(1,steal)
 	if u.k == 61:
 		steal = maxi(steal, 2)
-	if drain:
+	for drain in drains:
 		drain.proc = true
 		active_structures[drain.id] = true
 	if steal > 0:
@@ -2178,11 +2198,12 @@ func fight(u, v, plus, choice = -1):
 		if ally and ally.s==side and ally.k in DB.ARMY:
 			if report: report.award(self,16,u.s,u.id,ally.id)
 			ally.rage += 2
-	if pincer and neighbors(u, 74):
+	var flags = flank_flags(u) if pincer else 0
+	if flags:
 		signal_neighbor(u, 74)
 		var a = units.get(2 * z - u.z)
 		if a and a.s == side:
-			heal(a, 1)
+			for i in flags: heal(a, 1)
 	if was_loaded:
 		if u.k == 84:
 			heal(u, 1)
@@ -2204,6 +2225,7 @@ func fight(u, v, plus, choice = -1):
 		heal(u, effects.repair)
 	u.brand = 0
 	u.boost = 0
+	u.erase("attack_bonuses")
 	u.steal = 0
 	u.flank = 0
 	u.salvo = 0
@@ -2768,7 +2790,7 @@ func expansion_spell(k, z, choice):
 		144:
 			var group = [z]+selected_cells(choice)
 			for n in group:
-				units[n].boost = maxi(units[n].boost,2 if group.size()==3 or (group.size()==2 and n==z) else 1)
+				next_attack_bonus(units[n],k,2 if group.size()==3 or (group.size()==2 and n==z) else 1)
 		131:
 			var a = units[z]
 			var hp = a.hp
@@ -2974,7 +2996,7 @@ func expansion_entry(u, choice):
 			if n>=0: traps[n] = {"s":side,"k":13}
 		152:
 			var boosted = traps.keys().any(func(pos): return traps[pos].s==side and dist(pos,z)<=2)
-			for pos in picks: units[pos].boost = maxi(units[pos].boost,2 if boosted else 1)
+			for pos in picks: next_attack_bonus(units[pos],u.k,2 if boosted else 1)
 		127,128:
 			if n>=0: hit(n,units[n].hp,true,"献祭")
 			if u.k==127 and n>=0 and picks[1] in units:
@@ -3194,7 +3216,7 @@ func outpost_orcs(exclude = -1):
 
 
 func ready_kind(a,s,kind):
-	return a and a.s==s and DB.unit_type(a.k,a.phantom)==kind and a.ap>0 and not a.exhaust and a.used < (2 if a.k==123 else 1)
+	return a and a.s==s and DB.unit_type(a.k,a.phantom)==kind and a.ap>0 and attack_available(a)
 
 
 func formed(u):

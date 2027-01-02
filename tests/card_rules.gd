@@ -294,8 +294,12 @@ func _init():
 	for k in [142,143]:
 		check("**首次行动时**" in D.full_rule(k) and "**行动时**" not in D.full_rule(k), ["first action timing", k])
 	check("0 或以下" in D.meaning("被消灭时"), "lethal damage includes overkill")
-	check(D.meaning("汲取")=="主目标每失去 1 点生命值，己方英雄恢复 1 点生命值，最多 X 点。","drain definition")
-	check(D.meaning("坚守","坚守 2")=="受到的生命值伤害减少 2 点。每次敌方行动限一次。","guard timing and amount")
+	check(D.meaning("汲取")=="主目标每失去 1 点生命，己方英雄恢复 1 点，最多 X 点。","drain definition")
+	check(D.meaning("坚守","坚守 2")=="受到的生命值伤害减少 2 点。","guard amount")
+	for k in abilities["坚守"]:
+		check("每次敌方行动限一次" in D.mechanic(k),["guard limit on card",k])
+	for k in [83,84,87,113,114,206]:
+		check("限存 1 份" in D.mechanic(k),["soul capacity on collector",k])
 	for k in [62,63,64]:
 		check("至少具有**汲取" in D.full_rule(k),["higher drain preserved",k])
 	for k in [24,34,47,48,50,92,105,109,110,130,179,188]:

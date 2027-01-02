@@ -20,7 +20,7 @@ const EXAMPLES = {
 	"步行": "沿路走两格算步行，直接瞬移两格不算。",
 	"移动": "瞬移 2 格算移动，但不算步行。",
 	"部署": "从手牌打出一名士兵算部署，召唤幻魂不算。",
-	"回影": "残影所在的格子被占用时，无法回影。",
+	"回影": "友军站上残影后，须先让出原格才能回影。",
 	"远袭": "与己方英雄横向相隔 2 格、纵向相隔 1 格，恰好满足远袭。",
 	"攻城": "攻城 5 对建筑多造成 5 点伤害，对士兵没有加成。",
 	"坚守": "坚守 1 面对 3 点伤害，护甲先挡下 1 点，最终只失去 1 点生命。",
@@ -41,7 +41,7 @@ const EXAMPLES = {
 	"幻魂": "幻魂到期消散时，不触发阵亡效果。",
 	"余能": "结束行动时还剩 2 点能量，两张带「余能 2」的同名牌都能触发。",
 	"代价": "选择宝物前，留意收益下方的红字。",
-	"长期代价": "只影响下一战的代价不计入长期代价。",
+	"长期代价": "有两项长期代价，净化其中一项后还剩一项。",
 	"净化": "在营地选择需要去除的代价。",
 	"附魔": "同名卡牌可以有不同的附魔，点开卡牌查看效果。",
 	"调位": "行动点已用完的士兵仍可被调位。",
@@ -78,7 +78,7 @@ const EXAMPLES = {
 	"狂怒": "狂怒 1 加上狂怒 2，下一次攻击伤害 +3。",
 	"残影": "新残影出现后，旧残影就会消失。",
 	"夹击": "从左侧贴身攻击时，目标右侧紧邻己方士兵，即可触发夹击。",
-	"霜地": "地面敌人被推上霜地，下次行动点 −1。",
+	"霜地": "脚下刚结霜时不会扣行动点。",
 	"余魂": "最近的收集者已有余魂时，由范围内下一位空闲的收集者获得。",
 	"怨咒": "怨咒 2 让目标下次攻击后受到 2 点伤害，可被圣盾或护甲抵挡。"
 }
@@ -459,18 +459,22 @@ func dictionary(h):
 		var other = {"幻魂":"余魂","余魂":"幻魂","残影":"回影","回影":"残影"}[term]
 		Kit.button(h,"lookup_"+other,Rect2(1280,151,230,57),"查看"+other+"  ›",Kit.Role.NORMAL,false,true,22)
 	Metal.trim_line(h, 236, 719, 790, h.EDGE)
-	h.rules.draw(h,D.meaning(term, label),Rect2(722,253,785,102),26)
+	var definition = D.meaning(term,label)
+	var size = maxi(23,h.rules.fit(definition,Vector2(785,31),26))
+	h.rules.draw(h,definition,Rect2(722,253,785,68),size)
+	var bottom = 253 + h.rules.lines(definition,785,size).size() * (size+5)
 	# The general example may describe a different printed value.
 	if term_value().is_empty():
-		Kit.label(h,EXAMPLES[term],722,391,785,22,Kit.ARMOR)
+		bottom += 42
+		Kit.label(h,EXAMPLES[term],722,bottom,785,22,Kit.ARMOR)
 	var total = examples().size()
 	if not total and term not in D.NUMBERED: return
-	Kit.label(h,"相关卡牌" if total else "没有符合数值的例牌",722,451,462,24,Kit.GOLD,false,true)
-	Kit.pager(h,Rect2(1240,413,270,52),int(offset/PAGE_SIZE),ceili(float(total)/PAGE_SIZE),"prev_examples","next_examples")
+	Kit.label(h,"相关卡牌" if total else "没有符合数值的例牌",722,bottom+76,462,24,Kit.GOLD,false,true)
+	Kit.pager(h,Rect2(1240,bottom+38,270,52),int(offset/PAGE_SIZE),ceili(float(total)/PAGE_SIZE),"prev_examples","next_examples")
 	var cards = visible_examples()
 	for i in cards.size():
 		var k = cards[i]
-		card_row(h, k, Vector2(719 + i % 2 * 406, 482 + int(i / 2) * 117), example_hint(k))
+		card_row(h, k, Vector2(719 + i % 2 * 406, bottom+107 + int(i / 2) * 122), example_hint(k))
 
 
 func example_hint(k):
