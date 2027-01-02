@@ -1,5 +1,6 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled;
+render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+#include "res://shaders/surface.gdshaderinc"
 #include "res://shaders/grove_light.gdshaderinc"
 
 uniform float wind = 0.;
@@ -50,19 +51,18 @@ float lantern(vec3 pt, vec3 center) {
 }
 
 void fragment() {
+	NORMAL = visible_normal(NORMAL, VIEW);
 	vec3 n=normalize(surface);
 	vec3 light=SUN_DIR;
 	vec3 col = COLOR.rgb;
 	float ao = .525+.475*COLOR.a;
-	vec3 view_dir = normalize(CAMERA_POSITION_WORLD-p);
 	float lambert = dot(n,light);
-	float sheen = max(0.,dot(n,normalize(light+view_dir)));
 	float shade = sunlight(p+n*.026);
 	float patterned = canopy(p.xz + vec2(.66,-.24)*p.y,wind);
 	float warm = smoothstep(4.,7.,-p.x)*(1.-smoothstep(1.,9.,-p.z));
 	float sun = (shade+.31*warm*(1.-shade))*(1.-.39*patterned);
 	float leaf = 0.;
-	float spec = 0.;
+
 	if (finish <= 1.) {
 		vec3 mineral = pigment(UV,vec2(1.,0.));
 		col *= vec3(.207)+mineral*vec3(1.034,1.083,1.204);
@@ -79,11 +79,9 @@ void fragment() {
 			float edge=smoothstep(.32,.96,n.y)+.23;
 			col=mix(col,pigment(UV*2.16,vec2(0.,1.))*.82,stain*.31*edge);
 		}
-		spec=.1*pow(sheen,9.);
 	} else if (finish == 2.) {
 		vec3 paint = pigment(UV,vec2(1.,1.));
 		col *= vec3(.38)+paint*vec3(.92,1.06,1.45);
-		spec=.076*pow(sheen,13.);
 	} else if (finish == 3.) {
 		col=tree_colour(col,UV);
 		// The living tree carries the same split leaf as the gate. Two cuts
@@ -99,17 +97,15 @@ void fragment() {
 			col*=.54+.46*smoothstep(.015,.038,cut);
 			col=mix(col,sapwood,(1.-smoothstep(.006,.018,cut))*.82);
 		}
-		spec=.042*pow(sheen,8.);
 	} else if (finish == 4.) {
 		vec3 paint=pigment(UV*1.7,vec2(0.,1.));
 		col=col*.33+paint*vec3(.69,.75,.79);
 		leaf=.57;
 	} else if (finish == 5.) {
-		spec=.34*pow(sheen,29.)+.17*pow(1.-clamp(abs(dot(n,view_dir)),0.,1.),3.);
+
 		col*=.75+.29*max(.0,n.y)+.13*pigment(UV,vec2(1.,0.)).r;
 	} else if (finish == 6.) {
 		col*=.58+pigment(UV*1.38,vec2(1.,0.)).g*.74;
-		spec=.29*pow(sheen,12.);
 	} else if (finish == 8.) {
 		float hem = (UV.x-.5)*.79;
 		float bud = abs(length(vec2(hem,(UV.y-.401)*1.14))-.09);
@@ -124,22 +120,17 @@ void fragment() {
 		if (sprig.a<.37) discard;
 		col *= sprig.rgb;
 		leaf=1.;
-		lambert=.52+.37*lambert;
+
 		ao = mix(.70,1.,COLOR.a);
 	} else if (finish == 16.) {
 		float grain = pigment(UV*5.9,vec2(1.,0.)).r;
 		col *= .813+.39*grain;
-		spec=.082*pow(sheen,12.);
 	} else if (finish == 10.) {
 		leaf=1.;
-		lambert=abs(lambert);
+
 	}
 
-	vec3 cool = vec3(.41,.49,.635)+vec3(.099,.135,.115)*max(0.,n.y);
-	vec3 direct = vec3(.714,.582,.384)*smoothstep(-.18,.99,lambert);
-	vec3 bounce = vec3(.07,.036,.012)*max(0.,-n.y)+vec3(.013,.061,.064)*(1.-smoothstep(-1.42,.22,p.y));
-	vec3 lit = col*(cool+bounce+sun*direct)*ao;
-	lit += vec3(1.,.865,.62)*spec*sun;
+	vec3 lit = col + col*vec3(.013,.061,.064)*(1.-smoothstep(-1.42,.22,p.y));
 	lit += col*vec3(.16,.15,.026)*leaf*sun;
 	if (finish==7.) lit=col*1.15+vec3(.065,.113,.041)*(.84+.16*sin(wind*1.7));
 	if (finish==17.) {
@@ -184,5 +175,15 @@ void fragment() {
 		lit = mix(sky,vec3(1.,.968,.88),.21+.64*smoothstep(.613,.806,tracts));
 		lit = mix(lit,vec3(.37,.668,.786),.58*smoothstep(-1.,6.,p.y));
 	}
-	ALBEDO=clamp(lit,vec3(.0),vec3(1.));
+
+	vec2 finish_data = terrain_surface(finish);
+	bool luminous = finish==7. || finish==11. || finish==12. || finish==17.;
+	float painted = luminous ? 1. : mix(.21, .92, haze);
+	ALBEDO = lit * (1.-painted);
+	METALLIC = finish_data.x;
+	ROUGHNESS = finish_data.y;
+	SPECULAR = luminous ? 0. : .27;
+	AO = ao * (.54+.46*sun);
+	AO_LIGHT_AFFECT = .85;
+	EMISSION = lit * (painted + .29*finish_data.x);
 }

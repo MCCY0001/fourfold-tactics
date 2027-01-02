@@ -30,6 +30,7 @@ func prepare(h,dimensions):
 		h.add_child(view)
 		var lens=Camera3D.new()
 		view.add_child(lens)
+		preload("res://src/world/lighting.gd").setup(view)
 		lens.set_orthogonal(dimensions.y,.1,3000.)
 		lens.position=Vector3(0,0,1100)
 		lens.current=true

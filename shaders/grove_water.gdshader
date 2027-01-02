@@ -1,5 +1,6 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled;
+render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+#include "res://shaders/surface.gdshaderinc"
 #include "res://shaders/grove_light.gdshaderinc"
 uniform sampler2D reflections : source_color, filter_linear, repeat_disable;
 uniform float grove_extent = 4.5;
@@ -20,6 +21,7 @@ void vertex() {
 }
 
 void fragment() {
+	NORMAL = visible_normal(NORMAL, VIEW);
 	vec2 p=pos.xz;
 	float t=wind;
 	vec3 col=vec3(0.);
@@ -28,6 +30,7 @@ void fragment() {
 		vec3 a=pigment(wave+vec2(.059*t,.142*t),vec2(.0));
 		vec3 b=pigment(wave.yx*vec2(.76,1.87)+vec2(t*.091,-t*.069),vec2(.0));
 		vec2 v=vec2(a.r,b.r)-.56;
+		NORMAL=normalize(NORMAL+vec3(v*.18,0.));
 		vec2 uv=projection_uv(p+v*vec2(.27,.44));
 		vec4 reflection=texture(reflections,uv);
 		float beach=texture(reflections,projection_uv(p+v*.085)).a;
@@ -66,5 +69,11 @@ void fragment() {
 		if (a>shade) discard;
 		col=mix(vec3(.32,.756,.768),vec3(.858,.993,.937),.31+.69*(1.-a)*shade);
 	}
-	ALBEDO=clamp(col,vec3(.0),vec3(1.));
+
+	float glow = .32;
+	ALBEDO = col*(1.-glow);
+	METALLIC = WATER.x;
+	ROUGHNESS = kind==13. ? WATER.y : .53;
+	SPECULAR = .27;
+	EMISSION = col*glow;
 }

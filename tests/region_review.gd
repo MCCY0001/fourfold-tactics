@@ -233,13 +233,43 @@ func inspect_shadows():
 	print("SHADOW_MASK ", theme, " obstacles ", blocked, " silhouettes ", counts, " hidden ", hidden)
 
 
+# Sample the fixed 7x7 camera without HUD or cards. Use the same scene with
+# figures hidden to separate model pixels from paving, including in night arenas.
+func check_exposure(army, empty):
+	var floor_sum = 0.
+	var count = 0
+	var actors = []
+	for y in range(140, 604, 4):
+		for x in range(396, 1200, 4):
+			var a = army.get_pixel(x, y)
+			var b = empty.get_pixel(x, y)
+			if x>=480 and x<1120 and y>=205 and y<553:
+				floor_sum += b.get_luminance()
+				count += 1
+			if absf(a.r-b.r)+absf(a.g-b.g)+absf(a.b-b.b) > .31:
+				actors.append(a.get_luminance())
+	var floor_mean = 255. * floor_sum / count
+	# Mean paving brightness in the eight original scenes, in display RGB.
+	var reference = [140,162,108,121,156,111,125,128][theme]
+	check(absf(floor_mean-reference)<reference*.1, "board exposure "+str(theme))
+	check(actors.size()>800, "visible army "+str(theme))
+	if actors.is_empty(): return
+	actors.sort()
+	var high = actors[int(actors.size()*.9)]*255.
+	var low = actors[int(actors.size()*.2)]*255.
+	print("EXPOSURE ", theme, " board %.1f army %.1f..%.1f" % [floor_mean,low,high])
+	check(high-low>88. and high<245., "army contrast "+str(theme))
+
+
 func obstacle_detail():
 	m.hud.hide()
+	var army = await frame("actors")
 	var prior = []
 	for body in m.bodies.values():
 		if body.visible:
 			prior.append(body)
 			body.hide()
+	check_exposure(army, await frame())
 	pose(1.37, -m.view_target)
 	m.ground_fx.set_shader_parameter("grid_alpha", -1.)
 	await frame("obstacles")

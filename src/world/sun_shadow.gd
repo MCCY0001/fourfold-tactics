@@ -14,7 +14,6 @@ var last_pose = -100.
 var mobile = OS.has_feature("android")
 var finishes = {}
 var key = Vector3.UP
-var tint = Vector3.ONE
 var sky_depth
 
 
@@ -36,9 +35,8 @@ func setup(m):
 	RenderingServer.frame_pre_draw.connect(refresh)
 
 
-func set_sun(axis, hue, floor_material):
+func set_sun(axis, floor_material):
 	key = axis.normalized()
-	tint = Vector3(hue.r, hue.g, hue.b)
 	sky_depth = floor_material.get_shader_parameter("grove_depth")
 	finishes.clear()
 	light_camera.look_at_from_position(key * 18., Vector3.ZERO, Vector3.UP)
@@ -78,7 +76,6 @@ func watch(root, geometry):
 			part.material_override = finishes[material]
 			material = part.material_override
 		material.set_shader_parameter("venue_axis", key)
-		material.set_shader_parameter("venue_tint", tint)
 		material.set_shader_parameter("venue_depth", sky_depth)
 	invalidate()
 

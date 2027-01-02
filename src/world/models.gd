@@ -46,9 +46,6 @@ func make(detailed = false):
 	if detailed:
 		if hero_mesh == null:
 			hero_mesh = HeroBlock.new().build()
-		var paint = hero_mesh.surface_get_material(0)
-		for param in ["sun_tint", "light_axis"]:
-			paint.set_shader_parameter(param, lacquer.get_shader_parameter(param))
 		mm.mesh = hero_mesh
 		mm.use_custom_data = true
 	else:
@@ -74,8 +71,6 @@ func make_device():
 	if device_material == null:
 		device_material = paint.duplicate()
 		device_material.set_shader_parameter("prop", true)
-	for param in ["sun_tint", "light_axis"]:
-		device_material.set_shader_parameter(param, paint.get_shader_parameter(param))
 	result.material_override = device_material
 	return result
 

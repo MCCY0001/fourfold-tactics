@@ -74,12 +74,8 @@ func _ready():
 	rect.material.shader = shader
 	bg.add_child(rect)
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	var sky = WorldEnvironment.new()
-	sky.environment = Environment.new()
-	sky.environment.background_mode = Environment.BG_CANVAS
-	sky.environment.background_canvas_max_layer = -1
-	add_child(sky)
 	add_child(camera)
+	preload("res://src/world/lighting.gd").setup(self, true)
 	add_child(stage)
 	var overlay = CanvasLayer.new()
 	add_child(overlay)
@@ -461,4 +457,3 @@ func _input(e):
 	if scrub:
 		at = clampf((cursor.x - TRAIL.position.x) / TRAIL.size.x, .0, 1.)
 		sample()
-

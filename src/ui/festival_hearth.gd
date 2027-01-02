@@ -34,15 +34,8 @@ func figure(h,race,area,yaw,kind,night=false):
 		var camera=Camera3D.new()
 		camera.projection=Camera3D.PROJECTION_ORTHOGONAL
 		world.add_child(camera)
-		var env=Environment.new()
-		env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
-		env.ambient_light_color=Color("e6deff")
-		env.ambient_light_energy=.61
-		camera.environment=env
-		var lamp=DirectionalLight3D.new()
-		lamp.rotation_degrees=Vector3(-33,-45,0)
+		var lamp=preload("res://src/world/lighting.gd").setup(world)
 		lamp.light_color=Color("ffdfac")
-		world.add_child(lamp)
 		var look=Wardrobe.expand(h.m.profile.outfits[race],race) if kind=="hero" else 0
 		var u=h.m.model.actor({"k":12,"w":-1,"s":0,"race":race,"look":look})
 		world.add_child(u)
@@ -53,7 +46,7 @@ func figure(h,race,area,yaw,kind,night=false):
 		actors[key]=[world,u,lamp]
 	var a=actors[key]
 	var t=0. if h.m.profile.reduced_motion else h.m.tick
-	a[2].light_energy=.3 if night else 1.2+sin(t*5)*.15
+	a[2].light_energy=.25 if night else .81+sin(t*5)*.12
 	if a[1].has_meta("sculpt"):a[1].get_meta("sculpt").idle(t*1.6,not h.m.profile.reduced_motion)
 	var p=area.get_center()+Vector2(0,area.size.y*.38)
 	h.draw_texture_rect(h.shadow_map,Rect2(p-Vector2(119,29),Vector2(238,58)),false,Color("080517bf"))

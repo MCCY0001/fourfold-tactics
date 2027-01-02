@@ -1317,15 +1317,7 @@ func build_model(race, look, area):
 		camera.size = 2.02
 		camera.position = Vector3(0., 1.22, 3.)
 		camera.look_at(Vector3(0, .58, 0))
-		var env = Environment.new()
-		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-		env.ambient_light_color = Color("edf2ff")
-		env.ambient_light_energy = .48
-		camera.environment = env
-		var lamp = DirectionalLight3D.new()
-		lamp.rotation_degrees = Vector3(-45, -31, 0)
-		lamp.light_energy = .96
-		studio.add_child(lamp)
+		preload("res://src/world/lighting.gd").setup(studio)
 	if is_instance_valid(statue):
 		statue.queue_free()
 	var unit = {"k":12, "w":-1, "s":0, "race":race, "look":look}
@@ -1359,6 +1351,7 @@ func refresh_tiles():
 	add_child(tiles)
 	var camera = Camera3D.new()
 	tiles.add_child(camera)
+	preload("res://src/world/lighting.gd").setup(tiles)
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = 1.
 	camera.position = Vector3((SHELF_SIZE - 1) * .5, 0., 3.)

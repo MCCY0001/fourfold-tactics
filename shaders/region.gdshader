@@ -1,5 +1,6 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled;
+render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+#include "res://shaders/surface.gdshaderinc"
 #include "res://shaders/grove_light.gdshaderinc"
 #include "res://shaders/region_light.gdshaderinc"
 
@@ -8,7 +9,6 @@ uniform sampler2D reflections : source_color, filter_linear, repeat_disable;
 uniform int biome = 4;
 uniform vec4 horizon : source_color;
 uniform vec4 high_sky : source_color;
-uniform vec4 key_light : source_color;
 uniform vec4 fill_light : source_color;
 uniform vec4 lamp_color : source_color;
 uniform vec3 west;
@@ -72,6 +72,7 @@ void vertex(){
 		if(kind==29.) VERTEX.x+=1.763*sin(wind*.44);
 	}
 	pos=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+	NORMAL=n;
 	normal_w=normalize(MODEL_NORMAL_MATRIX*n);
 }
 
@@ -111,6 +112,7 @@ float embroidery(vec2 st) {
 }
 
 void fragment() {
+	NORMAL = visible_normal(NORMAL, VIEW);
 	vec3 p=pos;
 	vec3 n=normalize(normal_w);
 	vec3 light=normalize(sun_axis);
@@ -118,10 +120,7 @@ void fragment() {
 	vec3 ink=COLOR.rgb;
 	float ao=.486+.514*COLOR.a;
 	float lambert=dot(n,light);
-	float sheen=max(0.,dot(n,normalize(eye+light)));
-	float spec=0.;
 	float leaf=0.;
-
 	float t=wind;
 	float sun=exposure_at(p+n*.026);
 	vec3 emission=vec3(0.);
@@ -153,23 +152,19 @@ void fragment() {
 		}
 		float flecks=smoothstep(.73,.94,mineral.r+.07*sin(p.y*6.33+2.*p.x));
 		ink*=1.-.103*flecks;
-		spec=.063*pow(sheen,12.);
 	} else if(kind==2. || kind==3. || kind==29.){
 		vec3 paint=pigment(UV,kind==3.?vec2(0.):vec2(1.));
 		ink*=vec3(.376)+paint*vec3(1.05,1.22,1.65);
-		spec=.061*pow(sheen,10.);
 		if(biome==6)ink*=vec3(.84,.823,.875);
 	} else if(kind==4.){
 		ink=mix(ink,pigment(UV*1.53,vec2(0.,1.)),.61);
 		leaf=.44;
 	} else if(kind==5. || kind==20. || kind==23. || kind==26.){
 		vec3 metal=province_paint(UV*1.12,vec2(1.,0.));
-		float rough=metal.g*.6+.22;
 		bool copper=kind!=5.;
 		ink*=copper?vec3(.32)+metal*vec3(.87,1.46,1.97):vec3(.722+.61*metal.g);
 		float oxide=smoothstep(-.08,.09,metal.g-metal.r);
 		if(copper)ink=mix(ink,vec3(.156,.437,.437),oxide*.59);
-		spec=.38*pow(sheen,22.+26.*rough)+.21*pow(edge,3.);
 		emission+=high_sky.rgb*max(.0,n.y)*.073;
 	} else if(kind==6.){
 		if(biome==4 && abs(n.y)>.35) {
@@ -177,13 +172,11 @@ void fragment() {
 			ink*=.81+.19*smoothstep(.0,.218,y);
 		}
 		ink*=.62+.692*pigment(UV*1.32,vec2(1.,0.)).g;
-		spec=.23*pow(sheen,14.);
 	} else if(kind==8. || kind==31.){
 		float mark=embroidery(UV);
 		ink=mix(ink,vec3(.996,.81,.451),mark*.968);
 		ink*=.911+.119*sin(13.8*UV.x+.6*sin(wind)+UV.y*4.1);
 		ao=.88;
-		lambert=.37+.59*abs(lambert);
 	} else if(kind==9. || kind==18.){
 		vec4 brush = kind==9.?texture(grove_leaves,UV):texture(seasons,UV);
 		if(brush.a<.39)discard;
@@ -192,10 +185,8 @@ void fragment() {
 		if(kind==18. && UV.x>.5 && UV.y<.47) ink=mix(ink,vec3(.586,.323,.113),.28)*.914;
 		leaf=1.;
 		ao=.78+.22*COLOR.a;
-		lambert=.46+.427*lambert;
 	} else if(kind==10.) {
 		leaf=1.;
-		lambert=abs(lambert);
 	} else if(kind==16. || kind==27.) {
 		vec3 leather=province_paint(UV*.87,vec2(0.,1.));
 		ink*=vec3(.377)+leather*vec3(.86,1.15,1.57);
@@ -208,25 +199,23 @@ void fragment() {
 			signet+=step(.41,r)*step(r,.682)*band(abs(UV.y)-.66*abs(UV.x),.051);
 			ink=mix(ink,vec3(.49,.155,.092),clamp(signet,0.,1.));
 		}
-		spec=.069*pow(sheen,11.);
 	} else if(kind==19. || kind==22.) {
 		vec3 ice=province_paint(UV*1.32,vec2(.0));
 		if(kind==19.) {
 			ink*=vec3(.38)+ice*vec3(.953,.77,.703);
 			ink+=edge*edge*vec3(.127,.198,.234);
 			emission=vec3(.024,.16,.216)*smoothstep(-1.46,.73,p.y);
-			spec=.53*pow(sheen,23.);
+
 		}else{
 			ink*=.662+.224*ice.b;
 			ink*=vec3(.949,.99,1.);
 			float dust=.8*ice.r+.38*ice.g;
 			ink+=vec3(.077,.112,.139)*smoothstep(.733,.977,dust);
-			spec=.109*pow(sheen,13.);
+
 			ao=.81+.19*COLOR.a;
 		}
 	} else if(kind==21.){
 		ink*=.46+province_paint(UV*1.7,vec2(1.))*1.48;
-		spec=.39*pow(sheen,29.)+.093*edge;
 	} else if(kind==24.) {
 		vec2 q=UV;
 		float radial=length(q);
@@ -246,7 +235,6 @@ void fragment() {
 		ink*=vec3(.85,.87,.96)*(.93+.071*cos(sand*39.)+.067*pigment(UV,vec2(1.,0.)).g);
 	} else if(kind==36.) {
 		ink*=vec3(.69,.81,.99)*(.733+.53*pigment(UV,vec2(1.,0.)).g);
-		spec=.14*pow(sheen,17.);
 	} else if(kind==25.) {
 		if(!animated) discard;
 		float trail=sin(phase*3.14159);
@@ -257,13 +245,9 @@ void fragment() {
 		ink*=.053;
 	}
 	float pool=1.-smoothstep(-1.51,-.076,p.y);
-	vec3 indirect=fill_light.rgb*(.831+.236*max(.0,n.y));
-	vec3 bounce=vec3(.023,.059,.073)*pool+vec3(.047,.021,.01)*max(.0,-n.y);
 	float clouds=.5+.5*sin(p.x*.573+p.z*.31+.33*sin(p.y*.73)+t*.148);
-	float incident=sun*(.837+.163*clouds);
-	vec3 lit=ink*(indirect+bounce+.718*key_light.rgb*incident*smoothstep(-.23,.92,lambert))*ao;
-	lit+=key_light.rgb*spec*sun+ink*vec3(.11,.102,.05)*leaf*sun;
-	lit+=emission;
+	vec3 lit=ink*mix(vec3(1.),fill_light.rgb+.42,.44)*(.94+.06*clouds);
+	lit+=ink*vec3(.11,.102,.05)*leaf*sun+emission;
 	if(kind==26.) {
 		lit*=vec3(.866,.896,1.);
 		float trim=band(p.y-1.548,.029)+band(p.y-1.962,.021);
@@ -277,9 +261,9 @@ void fragment() {
 		lit+=vec3(.45,.194,.056)/(1.+dot(delta,delta)*2.5);
 		// Keep face planes visible on sunlit snow and blue ice.
 		if(kind==19. || kind==22.) {
-			lit*=vec3(.961,.936,.944);
+			lit*=vec3(1.086,1.058,1.054);
 			vec3 hot=max(lit-vec3(.758),vec3(.0));
-			lit=lit-hot+hot/(1.+hot*3.884);
+			lit=lit-hot+hot/(1.+hot*2.1);
 		}
 	}
 	if(kind==30. && biome==5){
@@ -292,7 +276,7 @@ void fragment() {
 	lit+=lamp_color.rgb*(flame(p,west)+flame(p,east))*strength*(.64+.36*max(n.y,0.));
 	if(biome==2 || biome==5) {
 		float hearth=biome==2?exp(-max(0.,p.y+1.14)*1.39):flame(p,west);
-		lit+=vec3(.522,.132,.042)*hearth*(.875+.125*sin(wind*2.+p.z*1.3));
+		lit+=vec3(.62,.174,.055)*hearth*(.875+.125*sin(wind*2.+p.z*1.3));
 	} else {
 		lit=mix(lit,lit*vec3(.57,.73,.81)+vec3(.0,.039,.061),pool*.69);
 	}
@@ -403,5 +387,15 @@ void fragment() {
 		if(biome==3)lit=mix(vec3(1.,.56,.286),vec3(1.,.954,.733),.42+.317*luna.y+.246*relief);
 		lit+=vec3(.106,.112,.122)*smoothstep(.826,1.,length(luna));
 	}
-	ALBEDO=clamp(lit,vec3(0.),vec3(1.));
+
+	vec2 finish_data = terrain_surface(kind);
+	bool luminous = kind==7. || kind==11. || kind==25. || kind==30. || kind==33. || kind==34.;
+	float painted = luminous ? 1. : mix(.21, .92, distance_fog);
+	ALBEDO = lit * (1.-painted);
+	METALLIC = finish_data.x;
+	ROUGHNESS = finish_data.y;
+	SPECULAR = luminous ? 0. : .27;
+	AO = ao * (.54+.46*sun);
+	AO_LIGHT_AFFECT = .85;
+	EMISSION = lit * (painted + .29*finish_data.x);
 }

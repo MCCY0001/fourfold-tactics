@@ -1,5 +1,6 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled;
+render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+#include "res://shaders/surface.gdshaderinc"
 #include "res://shaders/grove_light.gdshaderinc"
 #include "res://shaders/region_light.gdshaderinc"
 uniform sampler2D mask : filter_nearest;
@@ -168,6 +169,7 @@ vec3 ready_frame(vec3 col,vec2 local,vec2 tile,float inset,float aa,float t){
 }
 
 void fragment(){
+ NORMAL = visible_normal(NORMAL, VIEW);
  float t=wind;
  vec2 edges=abs(coords)-bounds;
  float outside=max(edges.x,edges.y);
@@ -177,7 +179,7 @@ void fragment(){
  float broad=rock(coords*1.42);
  float mineral=rock(coords*8.+broad*2.);
  float vein=rock(coords*vec2(1.48,3.73)+mineral*.27);
- float light=dot(normalize(NORMAL),normalize(vec3(-.46,.71,.52)));
+ float light=clamp((mat3(INV_VIEW_MATRIX)*NORMAL).y,0.,1.);
  vec3 col=COLOR.rgb*(.94+.24*light+.092*(mineral-.5)+.11*(broad-.5));
  float granules=rock(coords*39.);
  float shard=rock(floor(coords*19.+mineral*.9)*.4);
@@ -194,7 +196,7 @@ void fragment(){
   vec3 lichens=pigment(coords*.37,vec2(0.,1.));
   float moss=smoothstep(.703,.843,.177*broad+.207*mineral+.144*vein+.41*edge+.071*granules+.13*shard);
   vec3 tile_color=COLOR.rgb*vec3(1.015,1.,.988);
-  col=tile_color*(.74+.38*limestone.g+(.12*light-.063)+.033*(mineral-.5));
+  col=tile_color*(.657+.38*limestone.g+.075*light+.033*(mineral-.5));
   col=mix(col,lichens*vec3(1.13,1.17,1.02),moss*.69);
   float leaf_shade=canopy(coords,t);
   float sun=sunlight(vec3(coords.x,elevation,coords.y));
@@ -436,5 +438,10 @@ void fragment(){
  float r=distance(impact,coords);
  vec3 hue=(element==16 || element==77 || element==22)?vec3(.18,.8,1.):vec3(1.,.67,.28);
  if(elevation>-.042) col+=hue*exp(-18.*abs(r-age*3.15))*flash*.78;
- ALBEDO=col;
+ // Keep tactical paint readable even when the arena sun changes colour.
+ ALBEDO=col*.52;
+ METALLIC=STONE.x;
+ ROUGHNESS=STONE.y;
+ SPECULAR=.09;
+ EMISSION=col*.66;
 }

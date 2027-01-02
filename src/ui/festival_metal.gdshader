@@ -1,5 +1,6 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled;
+render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+#include "res://shaders/surface.gdshaderinc"
 uniform sampler2D art : source_color, filter_linear_mipmap, repeat_disable;
 uniform bool is_card=false;
 uniform vec3 base : source_color=vec3(1.);
@@ -24,13 +25,15 @@ void vertex(){
 void fragment(){
 	vec3 n=normalize(cross(dFdx(VERTEX),dFdy(VERTEX)));
 	if(n.z<0.) n=-n;
-	vec3 key=normalize(vec3(-.44,.66,.73));
+	NORMAL=n;
+	// Preserve print contrast on the card face, even while tilting it.
 	vec3 color=is_card ? texture(art,UV).rgb : base;
-	float light=.78+.37*dot(key,n);
-	float glint=pow(max(0.,dot(n,normalize(key+VIEW))),24.);
-	float edge=pow(1.-abs(n.z),2.);
-	float band=pow(max(0.,1.-abs(UV.x+.31*UV.y+n.x*2.1-.55)),9.);
-	vec3 shine=vec3(1.,.89,.58)*glint*.38+vec3(.75,.89,1.)*band*.26;
+	float print_weight=is_card ? .82 : .08;
+	ALBEDO=color*(1.-print_weight);
+	METALLIC=is_card ? 0. : GILT.x*polish;
+	ROUGHNESS=is_card ? .65 : mix(TIMBER.y,GILT.y,polish);
+	SPECULAR=is_card ? .14 : .46;
+	vec3 shine=vec3(0.);
 	if(is_card && inspection.z>0.001){
 		vec2 cursor=inspection.xy/max(inspection.z,0.001)*.5+.5;
 		vec2 delta=(UV-cursor)*vec2(1.,1.333);
@@ -40,5 +43,5 @@ void fragment(){
 		float gleam=exp(-24.*abs(delta.x+.4*delta.y));
 		shine+=inspection.z*(spot*(.32+rim*.95)*vec3(.88,.95,1.)+gleam*.19*vec3(1.,.94,.71));
 	}
-	ALBEDO=color*light+polish*(shine+vec3(.46,.29,.1)*edge);
+	EMISSION=color*print_weight+polish*shine;
 }

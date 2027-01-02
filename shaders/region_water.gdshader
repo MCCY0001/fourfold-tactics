@@ -1,5 +1,6 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled;
+render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+#include "res://shaders/surface.gdshaderinc"
 #include "res://shaders/grove_light.gdshaderinc"
 #include "res://shaders/region_light.gdshaderinc"
 
@@ -22,12 +23,14 @@ void vertex() {
 }
 
 void fragment() {
+	NORMAL = visible_normal(NORMAL, VIEW);
 	float t=wind*(biome==3?.369:(biome==7?.488:1.));
 	vec2 p=point.xz;
 	vec2 q=p*vec2(.293,1.13);
 	vec3 a=pigment(q+vec2(.046*t,.161*t),vec2(0.));
 	vec3 b=pigment(q.yx*vec2(.71,1.96)+vec2(.076*t,-.056*t),vec2(0.));
 	vec2 shift=vec2(a.r,b.r)-.583;
+	NORMAL=normalize(NORMAL+vec3(shift*.18,0.));
 	vec2 uv=projection_uv(p+shift*vec2(.237,.43));
 	vec4 image=texture(reflections,uv);
 	float wet=texture(reflections,projection_uv(p+shift*.109)).a;
@@ -123,5 +126,11 @@ void fragment() {
 		if(biome==2 || biome==5)col=mix(vec3(.92,.151,.028),vec3(1.,.931,.353),clamp(.617*flow+.72*bands.r-.463*core,0.,1.));
 		else col=mix(shoal.rgb,vec3(.883,.977,1.),.41*flow+.38*bands.r);
 	}
-	ALBEDO=clamp(col,vec3(.0),vec3(1.));
+
+	float glow = biome==2 || biome==5 ? .85 : .32;
+	ALBEDO = col*(1.-glow);
+	METALLIC = WATER.x;
+	ROUGHNESS = kind==13. ? WATER.y : .53;
+	SPECULAR = .27;
+	EMISSION = col*glow;
 }

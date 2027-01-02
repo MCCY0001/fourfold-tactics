@@ -255,10 +255,7 @@ func set_layout():
 		if scenery in [1, 6]:
 			obstacles.material_override.set_shader_parameter("heraldry", Diorama.HERALDRY)
 			obstacles.material_override.set_shader_parameter("home_race", Diorama.HOME_RACE[scenery])
-	model.lacquer.set_shader_parameter(
-		"sun_tint", Vector3(sun.light_color.r, sun.light_color.g, sun.light_color.b)
-	)
-	model.lacquer.set_shader_parameter("light_axis", key)
+	sun.basis = Basis.looking_at(-key, Vector3.UP)
 	contact_mat.set_shader_parameter("shade", Color(["251d18", "202544", "49241a", "100c26", "2c3340", "301e19", "381815", "361f42"][scenery]))
 	position_view()
 	var extent = Vector2(sz) * spacing * .5
@@ -275,7 +272,7 @@ func set_layout():
 	if obstacles.material_override:
 		obstacles.material_override.set_shader_parameter("sky_depth", ground_fx.get_shader_parameter("grove_depth"))
 	if sun_shadow:
-		sun_shadow.set_sun(key, sun.light_color, ground_fx)
+		sun_shadow.set_sun(key, ground_fx)
 		sun_shadow.watch(obstacles, [obstacles])
 
 
@@ -502,30 +499,13 @@ func _ready():
 	back.add_child(bg)
 	bg.add_child(poster)
 	add_child(world)
-	var env = Environment.new()
-	env.background_mode = Environment.BG_CANVAS
-	env.background_canvas_max_layer = -1
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("e1eeff")
-	env.ambient_light_energy = 0.47
-	var sky = WorldEnvironment.new()
-	sky.environment = env
-	world.add_child(sky)
 	world.add_child(cam)
 	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
 	cam.fov = rad_to_deg(2.0 * atan(450.0 / 2710.0))
 	board_c.resize(81)
 	position_view()
-	sun = DirectionalLight3D.new()
-	sun.light_color = Color("fff0cd")
-	sun.light_energy = 1.02
-	sun.rotation_degrees = Vector3(-51, -39, 0)
-	sun.shadow_enabled = false
-	sun.shadow_bias = 0.026
-	sun.shadow_normal_bias = 0.36
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	sun.directional_shadow_max_distance = 42
-	world.add_child(sun)
+	sun = preload("res://src/world/lighting.gd").setup(world, true)
+	sun.light_energy = 1.04
 	decorate()
 	set_layout()
 	var args = OS.get_cmdline_user_args()
@@ -1177,7 +1157,7 @@ func sync(keep = -1):
 			var shadow = MeshInstance3D.new()
 			shadow.mesh = contact
 			shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var axis = model.lacquer.get_shader_parameter("light_axis")
+			var axis = Diorama.SUN_AXES[scenery]
 			shadow.position = Vector3(-axis.x * .071, .005, -axis.z * .071 - .14)
 			root.add_child(shadow)
 			root.position = point(u.z)

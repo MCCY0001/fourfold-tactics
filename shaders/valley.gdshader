@@ -1,5 +1,6 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled;
+render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+#include "res://shaders/surface.gdshaderinc"
 uniform float wind = 0.;
 // Orthographic depth of the immutable world, baked along the sun ray.
 // This texture is local to the landscape, never to a hidden unit.
@@ -50,6 +51,7 @@ float noise(vec2 a){
     return mix(mix(hash(p),hash(p+vec2(1.,0.)),f.x),mix(hash(p+vec2(0.,1.)),hash(p+1.),f.x),f.y);
 }
 void fragment(){
+    NORMAL = visible_normal(NORMAL, VIEW);
     float t=wind;
     vec2 uv=pos.xz;
     vec3 light=normalize(sun_axis);
@@ -58,7 +60,6 @@ void fragment(){
     float fog=smoothstep(1.7,8.,dist);
     vec3 col=COLOR.rgb;
     float key=clamp(.39+.68*dot(n,light),0.,1.);
-    vec3 ambient=mix(vec3(.48,.52,.66),vec3(1.13,1.06,.98),key);
     if (substrate==1.) {
         float eddy=noise(uv*vec2(1.6,2.9)+vec2(t*.22,t*-.49));
         float wave=noise(uv*vec2(3.2,15.)+vec2(eddy*1.7,t*.89));
@@ -74,9 +75,8 @@ void fragment(){
     }else if(substrate==4.){
         col*=.86+.14*sin(t*6.+pos.x*16.+pos.z*18.);
     }else{
-        col*=ambient*(.95+grain*.107);
+        col*=.95+grain*.107;
         col*=mix(.68,1.,smoothstep(-1.3,.2,pos.y));
-        col+=vec3(.98,.81,.54)*.17*pow(max(0.,dot(n,normalize(vec3(-.4,.74,-.58)))),10.);
         if(substrate==8.){
             col=COLOR.rgb*(.97+.12*key+.11*sin(pos.x*11.-wind*3.1));
         }else if(substrate==2. || substrate==6.){
@@ -128,5 +128,12 @@ void fragment(){
         float glint=smoothstep(.52,.85,noise(uv*vec2(2.,15.)+vec2(.22*t,.75*t)));
         col=mix(col,vec3(.05,.37,.52),.49*north)+vec3(.43,.88,.95)*(glint*lane+.08*glint);
     }
-    ALBEDO=clamp(col*(1.-.18*edge*(1.-north)),vec3(0.),vec3(1.));
+    vec2 finish_data = substrate==1. ? WATER : (substrate==3. ? CRYSTAL : STONE);
+    col *= 1.-.18*edge*(1.-north);
+    float glow = substrate==4. || (biome==2 && substrate==1.) ? .83 : .22;
+    ALBEDO = col * (1.-glow);
+    METALLIC = finish_data.x;
+    ROUGHNESS = finish_data.y;
+    SPECULAR = .24;
+    EMISSION = col * glow;
 }
