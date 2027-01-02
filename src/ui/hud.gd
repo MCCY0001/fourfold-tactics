@@ -1109,7 +1109,7 @@ func paint_preview(target,u,hovering_unit):
 		face.position.y += panel.position.y
 		body.position.y += panel.position.y
 		full_card(k,face,true,1.,true,u)
-		if target.has("i"):Enchant.in_hand(self,face,target.i)
+		if target.has("i"):Enchant.in_hand(self,face,target.i,true)
 		var y = face.end.y+38
 		if u:
 			ThemeKit.label(self,caption,face.position.x,y,145,19 if hovering_unit else 17,tint,true)
@@ -2668,7 +2668,7 @@ func skill_face(race, selected, hovered, ready, enabled, cooldown, handheld):
 func skill_text(hero):
 	var text=H.ALL[hero.race].desc
 	if hero.race!=3 or hero.s!=0:return text
-	if g.V.extra_skill(g):return text.trim_prefix("**血契 2**，")
+	if g.V.extra_skill(g):return text.trim_prefix("**血契 2**：")
 	return text.replace("血契 2","血契 %d"%g.V.price(g,2))
 
 

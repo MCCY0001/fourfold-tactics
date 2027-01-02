@@ -167,6 +167,11 @@ const numbered=new Set(groups.flat().flatMap(k=>cards[k].segments.filter((s,i)=>
 function searchTerms(query){
  const terms=[]
  for(const part of query.split(/\s+/)){
+  if(/^x$/i.test(part)&&numbered.has(terms.at(-1)))continue
+  if(/x$/i.test(part)&&numbered.has(part.slice(0,-1))){
+   terms.push(part.slice(0,-1))
+   continue
+  }
   if(/^\d+$/.test(part)&&numbered.has(terms.at(-1))){
    terms[terms.length-1]+=' '+part
    continue

@@ -40,6 +40,7 @@ var editions = []
 var prompt = ""
 var confirm_text = ""
 var confirm_curse = ""
+var confirm_seal = 0
 var action = ""
 var swap_at = -1
 var pact_kind=-1
@@ -249,9 +250,9 @@ func overlay(h):
 			var c=h.m.profile.saga.run.cards[at]
 			h.full_card(c.k,face,true,1.,true)
 			var preview=F.Enchant.with_preparation(c,c.id) if action=="doprepare" else {"k":c.k,"mod":int(action.get_slice(":",1))}
-			h.Enchant.face_tag(h,face,preview)
+			h.Enchant.face_tag(h,face,preview,-1,true)
 			K.panel(h,Rect2(860,258,474,347))
-			line(h,prompt,903,326,397,26,K.GOLD)
+			line(h,prompt,903,326,397,26,h.Enchant.tint(0 if action=="doprepare" else preview.mod))
 			details(h,confirm_text,903,395,385)
 			button(h,"cancel","取消",894,503,183)
 			button(h,"yes","确认附魔",1095,503,202,true)
@@ -270,13 +271,14 @@ func overlay(h):
 		if confirm_curse!="":
 			var tip={}
 			K.panel(h,Rect2(436,241,728,418))
-			shadow.offer(h,self,Rect2(469,265,662,255),prompt,confirm_text,confirm_curse,tip)
+			var color=h.Enchant.tint(confirm_seal) if confirm_seal else K.SUCCESS
+			shadow.offer(h,self,Rect2(469,265,662,255),prompt,confirm_text,confirm_curse,tip,color)
 			button(h,"cancel","取消",490,565,245)
 			button(h,"yes","确认契约",843,565,245,true)
 			h.rules.effect_note(h,tip)
 			return
 		K.panel(h,Rect2(436,300,728,278))
-		line(h,prompt,483,367,635,29,K.GOLD)
+		line(h,prompt,483,367,635,29,h.Enchant.tint(confirm_seal) if confirm_seal else K.GOLD)
 		details(h,confirm_text,483,413,628)
 		button(h,"cancel","取消",490,484,245)
 		button(h,"yes","确认",843,484,245,true)
@@ -544,11 +546,10 @@ func choices(h,r,c):
 		var id="train:"+str(seal)
 		var rect=Rect2(1100,463+113*j,430,105)
 		var hot=stage.hit(h,id,rect)
-		K.plaque(h,rect,hot,h.pressing("cup:"+id),h.Enchant.INKS[seal])
-		h.Enchant.rune(h,seal,Vector2(1150,rect.get_center().y),31)
-		line(h,F.BRANCH[seal],1202,rect.position.y+32,282,23,h.Enchant.INKS[seal])
-		var rows=h.card_lines(F.EXTRAS[seal],301,18)
-		for i in mini(2,rows.size()):line(h,rows[i],1202,rect.position.y+62+i*23,306,18,K.CREAM)
+		K.plaque(h,rect,hot,h.pressing("cup:"+id),h.Enchant.tint(seal))
+		h.Enchant.rune(h,seal,Vector2(1150,rect.get_center().y),31,true)
+		line(h,F.BRANCH[seal]+"  ·  "+F.Enchant.grade_name(seal),1202,rect.position.y+32,282,23,h.Enchant.tint(seal))
+		h.rules.draw(h,F.EXTRAS[seal],Rect2(1202,rect.position.y+43,306,52),18)
 	if not options:stage.center(h,"这张牌已有印记",Vector2(1311,585),406,23,K.SUB)
 
 func workshop(h,r):
@@ -585,7 +586,7 @@ func workshop(h,r):
 	if page=="enchant":choices(h,r,c);return
 	c=F.Enchant.with_preparation(c,r.prepared)
 	h.full_card(c.k,Rect2(1196,213,235,313),true,1.,true)
-	h.Enchant.face_tag(h,Rect2(1196,213,235,313),c)
+	h.Enchant.face_tag(h,Rect2(1196,213,235,313),c,-1,true)
 	line(h,"%s   ·   %s"%[F.title(c) if c.mod in [3,4] or c.has("rite") else DB.CARDS[c.k].n,DB.PURPOSE[c.k]],1106,562,425,22,K.TEAL)
 	h.rules.draw(h,h.Enchant.describe(DB.mechanic(c.k),c),Rect2(1106,584,418,145),20)
 	if page=="recast":
@@ -621,7 +622,7 @@ func deeper(h,r):
 		var k=offer[0] if pact_kind==1 else r.cards.filter(func(a):return a.id==(offer[0][0] if pact_kind==4 else offer[0]))[0].k
 		var face=Rect2(p-Vector2(90,120),Vector2(180,240))
 		h.full_card(k,face,true,1.,true)
-		if pact_kind!=6:h.Enchant.stamp(h,face,3 if pact_kind==1 else offer[0][1])
+		if pact_kind!=6:h.Enchant.stamp(h,face,3 if pact_kind==1 else offer[0][1],1.,true)
 	elif pact_kind==2:stage.loot(h,15,p,170)
 	else:stage.showcase(h,offer[0],p,202)
 	if rows.size()>1:
@@ -629,7 +630,10 @@ func deeper(h,r):
 		button(h,"pact_step:1","›",747,576,76)
 		stage.center(h,"%d / %d"%[pact_choice+1,rows.size()],Vector2(679,604),120,20,K.GOLD)
 	var tip={} if prompt=="" else null
-	line(h,offer[1],892,308,536,28,K.SUCCESS)
+	if pact_kind==4:
+		var seal=offer[0][1]
+		line(h,offer[1]+" · "+F.Enchant.grade_name(seal),892,308,536,28,h.Enchant.tint(seal))
+	else:line(h,offer[1],892,308,536,28,K.SUCCESS)
 	h.rules.effect(h,offer[2],Rect2(892,341,536,114),22,K.SUCCESS,tip,false)
 	line(h,"代价",892,519,536,26,K.DANGER)
 	h.rules.effect(h,c.price_text(pact_kind).get_slice(" · ",1),Rect2(892,551,536,121),22,K.DANGER,tip,false)
@@ -662,7 +666,7 @@ func bargain(h,r):
 			h.full_card(F.guest(r) if i==2 else F.REGION_CARD[region],face,false,1.,true)
 			h.Enchant.stamp(h,face,3 if i==2 else 2)
 		else:stage.showcase(h,"oath" if i==0 else r.trophy,pos,176)
-		h.rules.effect(h,offer.reward,Rect2(x+16,467,258,77),20,K.SUCCESS,tip)
+		h.rules.effect(h,offer.reward,Rect2(x+16,467,258,77),20,h.Enchant.tint(2) if i==3 else K.SUCCESS,tip)
 		h.draw_line(Vector2(x+26,555),Vector2(x+264,555),Color(K.BRASS,.5),1.,true)
 		h.jewel(Vector2(mid,555),4,K.BRASS)
 		stage.center(h,"代价",Vector2(mid,602),215,23,K.DANGER)
@@ -773,7 +777,8 @@ func archive(h,b):
 	if r.result=="夺冠": button(h,"champion","试用冠军打法",925,785,275,page=="archive")
 	if page!="archive": button(h,"again","开启新一届",1250,785,274,r.result!="夺冠")
 
-func ask(title,explain,cmd,curse=""):
+func ask(title,explain,cmd,curse="",seal=0):
+	confirm_seal=seal
 	prompt=title
 	confirm_text=explain
 	confirm_curse=curse
@@ -863,7 +868,7 @@ func perform(h,cmd):
 		"shadow","shadow_confirm":
 			if op=="shadow" and not stage.focus_reward(i,revision,m.tick):return
 			var opt=r.dark.list[i]
-			ask(opt.label,R.Contracts.desc(r,opt),"pledge:"+str(i),F.CURSES[opt.cost])
+			ask(opt.label,R.Contracts.desc(r,opt),"pledge:"+str(i),F.CURSES[opt.cost],opt.arg[1] if opt.id=="seal_card" else 0)
 			return
 		"discount":
 			var opt=r.bargain
@@ -973,7 +978,10 @@ func perform(h,cmd):
 				if r.visitor==8:text+=" · 交出 "+F.effects([options[i]])+" 并净化"
 				elif r.visitor==11:
 					var mod_id=options[r.cards[i].id%options.size()]
-					text+=" → "+F.title(r.cards[i])+" · "+F.BRANCH[mod_id]+"。"+F.EXTRAS[mod_id]
+					var name=F.BRANCH[mod_id]+" · "+F.Enchant.grade_name(mod_id)+" · 禁忌"
+					text+=" → "+F.title(r.cards[i])+"。"+F.EXTRAS[mod_id]
+					ask(name,text,"visit:"+str(i),"",mod_id)
+					return
 				else:text+=" → "+F.CURSES[options[i]]
 			ask(R.Camp.VENDORS[r.visitor],text,"visit:"+str(i))
 			return
@@ -996,7 +1004,7 @@ func perform(h,cmd):
 					detail="这张牌会出现在下一战的起手里，可换掉。原附魔保留。"
 					title="附魔-备战   ·   护甲 +5" if not r.activity else "重选备战牌"
 				"train":
-					title=F.BRANCH[i]+"    /    "+DB.CARDS[r.cards[at].k].n
+					title=F.BRANCH[i]+" · "+F.Enchant.grade_name(i)+" / "+DB.CARDS[r.cards[at].k].n
 					detail=F.EXTRAS[i]
 				"clean":detail=("生命上限 %d → %d，失去断桥契印。"%[r.cap,r.cap+4]) if r.curses[i]=="scar" else "移除 "+F.curse_text(r,r.curses[i])
 				"study":
@@ -1012,7 +1020,7 @@ func perform(h,cmd):
 		"pact_step":pact_choice=posmod(pact_choice+i,R.Contracts.variants(r,pact_kind).size());return
 		"pact_check":
 			var option=R.Contracts.variants(r,pact_kind)[pact_choice]
-			ask(option[1],option[2],"pact:"+str(pact_kind),R.Contracts.price_text(pact_kind))
+			ask(option[1],option[2],"pact:"+str(pact_kind),R.Contracts.price_text(pact_kind),option[0][1] if pact_kind==4 else 0)
 			return
 		"pact":arg=pact_choice
 		"event":

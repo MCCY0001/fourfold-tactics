@@ -121,6 +121,7 @@ func run():
 	check(tips>=2,"atlas keywords")
 	print("ATLAS ",h.library.treasure_groups[0].size()," items ",tips," keywords")
 	await festival_book()
+	await glossary_examples()
 	m.profile.volatile_mode=true
 	DirAccess.remove_absolute(file)
 	m.free()
@@ -134,6 +135,28 @@ func festival_book():
 	var f=b.festival
 	await press("back")
 	await frame("treasure-list")
+	# Compare every grade with the live reward pools, including empty combinations.
+	for group in b.treasure_groups.size():
+		for grade in h.D.RANKS.size():
+			f.choose_section(b,f.LOOT,group,grade)
+			var expected=b.treasure_groups[group].filter(func(k):return h.festival_view.stage.rank(k)==grade)
+			check(f.rows==expected and f.grade_counts[grade+1]==expected.size(),["treasure filter",group,grade])
+	f.choose_section(b,f.LOOT)
+	check(f.grade_counts==[76,0,5,51,11,9],"live treasure grades")
+	await press("festival_rank_4")
+	await press("treasure_group_6")
+	await frame("treasure-filter")
+	check(f.rows.size()==1 and f.rows[0]=="coal","honor by profession")
+	await press("treasure_pick_4")
+	await frame()
+	check(b.detail==4 and b.treasure_groups[b.treasure_filter][b.detail]=="coal","filtered source index")
+	await press("back")
+	await press("festival_rank_0")
+	await frame("treasure-empty")
+	check(f.rows.is_empty() and not h.buttons.has("treasure_pick_4"),"empty treasure group")
+	await press("festival_clear")
+	await frame()
+	check(b.treasure_filter==0 and f.grade==-1 and f.rows.size()==76,"reset treasure filters")
 	await press("treasure_pick_"+str(b.treasure_groups[0].find("anchor")))
 	await press("lookup_护甲 2")
 	check(b.page==b.TERMS and b.detail<0,"armor glossary")
@@ -146,13 +169,41 @@ func festival_book():
 	await press("festival_book_1")
 	await frame("enchant")
 	check(f.rows.size()==22 and f.rows.back().key==0,"21 permanent seals and preparation")
+	var grades=[0,0,0,0,0]
+	check(f.rows.back().kind=="临时印记" and f.E.grade_name(0)=="","preparation is independent")
 	for entry in f.rows:
 		if entry.key==0:continue
+		var grade=f.E.GRADES[entry.key]
+		check((entry.key in f.E.RARE)==(grade>=2 and entry.key<18),["forge pool unchanged",entry.key])
+		grades[grade]+=1
+		check(entry.kind.begins_with(h.D.RANKS[grade]) and (("禁忌" in entry.kind)==(entry.key>=18)),["grade and separate tag",entry.key])
+		check(f.tint(h,entry)==Color(h.D.TINT[grade]),["card palette",entry.name])
+		check(h.Enchant.label_tint("附魔-"+entry.name+"：",h.GOLD)==f.tint(h,entry),"matching inscription")
 		for k in h.D.LIST:
 			var allowed=entry.key in f.E.pool(k) or entry.key in f.E.forbidden(k)
 			check((k in entry.cards)==allowed,["applicability",entry.key,k])
-	await press("festival_group_3")
-	await press("festival_entry_1")
+	check(grades==[4,4,6,5,2] and f.E.GRADES.size()==21,"all five tiers")
+	for group in 3:
+		for grade in h.D.RANKS.size():
+			f.choose_section(b,f.RUNES,group,grade)
+			var expected=f.sections[f.RUNES].filter(func(row):
+				return f.E.GRADES.get(row.key,-1)==grade and (group==0 or (row.key>=18)==(group==2)))
+			check(f.rows==expected and f.grade_counts[grade+1]==expected.size(),["enchantment filter",group,grade])
+	f.choose_section(b,f.RUNES)
+	for key in [2,9,20,23]:
+		var idx=f.rows.find_custom(func(row):return row.key==key)
+		await press("festival_entry_"+str(idx))
+		await frame("seal-"+str(key))
+		check(f.rows[f.selected].key==key,["inspect enchant",key])
+	var motion=m.profile.reduced_motion
+	m.profile.reduced_motion=true
+	await frame("seal-static")
+	m.profile.reduced_motion=motion
+	await press("festival_group_1")
+	await frame()
+	check(f.grade_counts==[15,4,4,4,2,1] and f.rows.size()==15,"ordinary enchantments")
+	await press("festival_rank_3")
+	await press("festival_entry_0")
 	await frame("amplify")
 	check(f.rows[f.selected].key==13 and f.rows[f.selected].cards.size()==3,"three damage spells")
 	await press("festival_cards")
@@ -162,8 +213,20 @@ func festival_book():
 	check(b.detail==15 and f.related,"card view")
 	await press("back")
 	await press("back")
-	check(not f.related and f.group==3 and f.selected==1,"back to seal")
-	await press("festival_group_6")
+	check(not f.related and f.group==1 and f.grade==3 and f.selected==0 and f.rows.size()==2,"back to filtered seal")
+	await press("festival_group_2")
+	await press("festival_entry_1")
+	await frame("seal-filter")
+	check(f.grade_counts==[6,0,0,2,3,1] and f.rows.size()==3 and f.rows[1].key==21,"legendary forbidden seals")
+	await press("festival_rank_1")
+	await frame("seal-empty")
+	check(f.rows.is_empty() and not h.buttons.has("festival_cards") and not h.buttons.has("festival_entry_0"),"no stale seal controls")
+	await press("festival_clear")
+	await press("festival_rank_4")
+	await press("festival_group_3")
+	await frame("seal-preparation")
+	check(f.rows.size()==1 and f.rows[0].key==0 and f.grade==-1,"preparation has no rarity")
+	await press("festival_group_2")
 	await press("festival_entry_5")
 	await frame("forbidden")
 	check(f.rows.size()==6 and f.rows[5].key==23,"forbidden pool")
@@ -201,3 +264,27 @@ func festival_book():
 				var row=f.rows[index]
 				check(row.text!="" and row.name!="" and row.hint!="",[chapter,index,"complete"])
 		print("BOOK ",chapter," ",f.sections[chapter].size())
+
+
+func glossary_examples():
+	var b=h.library
+	b.close()
+	b.page=b.TERMS
+	b.search.reset()
+	await frame()
+	await press("section_特殊机制")
+	await press("word_余能")
+	await frame("term-x")
+	check(b.term_label()=="余能 X" and b.examples().size()==4,"generic energy")
+	await press("word_残影")
+	await frame("term-shadow")
+	await press("lookup_回影")
+	await frame("term-return")
+	check(b.term=="回影","generic return")
+	for k in [133,184,202,205]:
+		b.detail=k
+		await frame("rule-"+str(k))
+		if k==205:
+			await press("lookup_余能 3")
+			await frame("term-3")
+			check(b.term_label()=="余能 3" and b.examples()==[205],"jump to printed energy")

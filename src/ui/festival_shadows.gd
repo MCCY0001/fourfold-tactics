@@ -24,12 +24,12 @@ static func rune(h,p,r,tint,t):
 		h.jewel(p+a*r,4,tint)
 
 # One illustration per offer. The lower half is the cost of that reward.
-static func offer(h,v,rect,label,reward,curse,tip):
+static func offer(h,v,rect,label,reward,curse,tip,color=K.SUCCESS):
 	var mid=rect.get_center().x
 	var top=rect.position.y
 	var width=rect.size.x-40
 	var left=mid-width*.5
-	v.stage.center(h,label,Vector2(mid,top+32),width,26,K.SUCCESS)
+	v.stage.center(h,label,Vector2(mid,top+32),width,26,color)
 	h.rules.effect(h,reward,Rect2(left,top+49,width,72),20,K.SUCCESS,tip)
 	var split=Vector2(mid,top+128)
 	h.draw_line(Vector2(left+8,split.y),Vector2(left+width-8,split.y),Color(K.BRASS,.56),1.,true)
@@ -97,7 +97,8 @@ func chest(h,v,r):
 		var rect=Rect2(x-219,458,438,255)
 		var over=s.hit(h,"shadow:"+str(i),Rect2(x-220,201,440,517))
 		K.panel(h,rect,K.GOLD if s.selected==i else (K.BRASS if over else K.LINE))
-		offer(h,v,rect,q.label,C.desc(r,q),F.CURSES[q.cost],tip)
+		var color=h.Enchant.tint(q.arg[1]) if q.id=="seal_card" else K.SUCCESS
+		offer(h,v,rect,q.label,C.desc(r,q),F.CURSES[q.cost],tip,color)
 		if s.selected==i:K.check_seal(h,rect.position+Vector2(26,28),13.)
 	s.loot_scene.render(h)
 	if t>=Chest.DARK_READY:

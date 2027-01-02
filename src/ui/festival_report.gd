@@ -92,7 +92,8 @@ static func detail(h,r,group,item,box,min_x=435):
 	var price=""
 	if group==1:
 		var c=item.card
-		title=F.title(c)+"   ·   %d 费"%F.Enchant.printed(c,r.get("purged",0))
+		var name=F.DB.CARDS[c.k].n if c.mod in F.Enchant.GRADES else F.title(c)
+		title=name+"   ·   %d 费"%F.Enchant.printed(c,r.get("purged",0))
 		body=h.Enchant.describe(F.DB.full_rule(c.k),c)
 	else:
 		title=item.name

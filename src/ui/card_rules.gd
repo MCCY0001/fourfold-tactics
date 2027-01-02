@@ -209,7 +209,8 @@ func draw(h, text, rect, size = 18, interactive = false, centered = false, tone 
 		for span in row:
 			var font = emphasis if span[1] else body
 			var at = pos + Vector2(span[2], 0)
-			h.draw_string(font, at, span[0], HORIZONTAL_ALIGNMENT_LEFT, -1, size, accent if span[1] else ink)
+			var color=h.Enchant.label_tint(span[3],accent) if span[1] else ink
+			h.draw_string(font, at, span[0], HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
 			if not interactive or not span[1]:
 				continue
 			var label = span[3]
@@ -227,7 +228,7 @@ func draw(h, text, rect, size = 18, interactive = false, centered = false, tone 
 			if h.keyboard_id == id or (hit.has_point(h.mouse) and (not h.m.handheld or h.m.touch.active >= 0)):
 				hovered = label
 				anchor = hit
-				h.draw_line(at+Vector2(0,3),at+Vector2(width,3),accent,1.5,true)
+				h.draw_line(at+Vector2(0,3),at+Vector2(width,3),color,1.5,true)
 		pos.y += size + 5
 	if hovered != "" and tip!=null:
 		tip.label=hovered
@@ -314,6 +315,7 @@ func draw_note(h,label,term,rect,size):
 	var y = rect.position.y
 	h.draw_texture_rect(h.shadow_map, rect.grow(16), false, Color("050d19ab"))
 	h.ThemeKit.panel(h,rect,h.ThemeKit.LINE)
-	h.jewel(Vector2(x + 20, y + 22), 5, h.GOLD)
-	h.draw_string(emphasis, Vector2(x + 34, y + 29), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, h.GOLD)
+	var color=h.Enchant.label_tint(label,h.GOLD)
+	h.jewel(Vector2(x + 20, y + 22), 5, color)
+	h.draw_string(emphasis, Vector2(x + 34, y + 29), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, color)
 	draw(h, note_text(term,label), Rect2(x + 16, y + 37, rect.size.x - 32, rect.size.y - 45), size)

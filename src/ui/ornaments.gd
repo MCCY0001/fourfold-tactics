@@ -14,12 +14,14 @@ const MOTES = [0,6,13,20,28]
 const STAR = preload("res://src/ui/wordmark.gd")
 
 
-static func rarity_light(h,rect,rank,tint,clock,orbital,focus):
+static func rarity_light(h,rect,rank,tint,clock,orbital,focus,seal=false):
 	if rank<=0 or h.m.profile.reduced_motion or h.m.profile.flash<=0:return
 	var center=rect.get_center()
 	var large=rect.size.x>=184.
 	var zoom=clampf(rect.size.x/330.,.42,1.18)
+	if seal:zoom=clampf(rect.size.x/205.,.42,.92)
 	var amount=MOTES[rank] if large else rank+1
+	if seal:amount=rank*2+2
 	var gain=(1. if focus else .78)*(.64 if h.m.profile.flash==1 else 1.)
 	var pale=tint.lightened(.68)
 	for i in amount:
@@ -39,7 +41,7 @@ static func rarity_light(h,rect,rank,tint,clock,orbital,focus):
 			STAR.star(h,p,radius*(1.8+1.7*a),Color(pale,a))
 		else:
 			h.draw_circle(p,radius*.79,Color(pale,a),true,-1,true)
-	if not large or rank<3:return
+	if (not large and not seal) or rank<3:return
 	for layer in rank-2:
 		var speed=.82 if layer==0 else -1.06
 		var tip=Vector2.ZERO

@@ -174,22 +174,25 @@ func overlay(h,b):
 func draw(h,b):
 	var related=b.page==b.TREASURES and b.festival.related
 	var cards = b.page == b.CARDS or related
-	var items = b.festival.rows[b.festival.selected].cards if related else h.gallery_filter.cards(h.m.group) if cards else b.treasure_groups[b.treasure_filter]
+	var items = b.festival.rows[b.festival.selected].cards if related else h.gallery_filter.cards(h.m.group) if cards else b.festival.rows
 	var stage = h.festival_view.stage
 	var cols = 6 if cards else 7
-	var pitch = Vector2(251,311) if cards else Vector2(215,210)
-	limit = maxf(0.,ceilf(float(items.size())/cols)*pitch.y-VIEW.size.y)
+	var pitch = Vector2(251,311) if cards else Vector2(215,192)
+	var view = VIEW if cards else Rect2(38,290,1524,576)
+	limit = maxf(0.,ceilf(float(items.size())/cols)*pitch.y-view.size.y)
 	var y = clampf(scrolls.get(b.page,0.),0.,limit)
 	var over = null
 	var anchor = Rect2()
 	var inset=(cols-items.size())*pitch.x*.5 if related and items.size()<cols else 0.
 	var start = floori(y/pitch.y)*cols
 	for i in range(start,mini(items.size(),start+cols*4)):
-		var r = Rect2(Vector2(61+inset,251-y)+Vector2(i%cols,i/cols)*pitch,pitch-Vector2(26,24))
-		if r.position.y>=VIEW.end.y: break
+		var r = Rect2(Vector2(61+inset,view.position.y+13-y)+Vector2(i%cols,i/cols)*pitch,pitch-Vector2(26,24))
+		if r.position.y>=view.end.y: break
 		var k = items[i]
-		var id = "item"+str(k) if cards else "treasure_pick_"+str(i)
-		var hit = r.intersection(VIEW)
+		# Detail and back navigation use the original group index even when filtered.
+		var source = -1 if cards else b.treasure_groups[b.treasure_filter].find(k)
+		var id = "item"+str(k) if cards else "treasure_pick_"+str(source)
+		var hit = r.intersection(view)
 		if hit.size.y>=32: h.buttons[id] = hit
 		var hot = hit.size.y>=32 and hit.has_point(h.mouse) and h.inspecting_slot() and not dragging and panel==""
 		if hot:
@@ -203,25 +206,25 @@ func draw(h,b):
 			var p = r.get_center()
 			var tint=stage.rarity_color(k)
 			stage.glow(h,p-Vector2(0,19),69,tint,.64)
-			stage.emblem(h,k,p-Vector2(0,19),122)
-			stage.center(h,F.SIGNS[k][0],p+Vector2(0,65),175,21,tint)
-			if i==b.treasure_index or hot: Kit.edge(h,r,Kit.TEAL if i==b.treasure_index else Kit.GOLD)
+			stage.emblem(h,k,p-Vector2(0,19),114)
+			stage.center(h,F.SIGNS[k][0],p+Vector2(0,58),175,21,tint)
+			if source==b.treasure_index or hot: Kit.edge(h,r,Kit.TEAL if source==b.treasure_index else Kit.GOLD)
 	# Mask the partially visible rows and keep their hit targets inside the viewport.
-	h.draw_rect(Rect2(32,0,1536,VIEW.position.y),INK)
-	h.draw_rect(Rect2(32,VIEW.end.y,1536,900-VIEW.end.y),INK)
+	h.draw_rect(Rect2(32,0,1536,view.position.y),INK)
+	h.draw_rect(Rect2(32,view.end.y,1536,900-view.end.y),INK)
 	for line in [9,14,886,891]:
 		h.draw_line(Vector2(32,line),Vector2(1568,line),Metal.BRASS if line in [9,891] else Metal.OXIDE,1.5)
 	if limit>0.:
-		var thumb = maxf(48.,VIEW.size.y*VIEW.size.y/(limit+VIEW.size.y))
-		h.draw_rect(Rect2(1552,VIEW.position.y,4,VIEW.size.y),Kit.LINE)
-		h.draw_rect(Rect2(1550,VIEW.position.y+(VIEW.size.y-thumb)*y/limit,8,thumb),Kit.BRASS)
+		var thumb = maxf(48.,view.size.y*view.size.y/(limit+view.size.y))
+		h.draw_rect(Rect2(1552,view.position.y,4,view.size.y),Kit.LINE)
+		h.draw_rect(Rect2(1550,view.position.y+(view.size.y-thumb)*y/limit,8,thumb),Kit.BRASS)
 	if related:
 		Kit.label(h,b.festival.rows[b.festival.selected].text,80,148,1440,26,h.GOLD,true)
 		Kit.label(h,"共 %d 张   ·   选择卡牌查看详情"%items.size(),80,197,1440,21,Kit.SUB,true)
 		Metal.trim_line(h,221,60,1480,Kit.LINE)
 	elif cards:
 		filters(h,items.size())
-		if items.is_empty(): h.gallery_filter.empty_state(h,VIEW)
+		if items.is_empty(): h.gallery_filter.empty_state(h,view)
 	else:
 		b.festival.tabs(h,b)
 		for i in b.treasure_groups.size():
@@ -229,7 +232,8 @@ func draw(h,b):
 			var r = Rect2(54+i*136,176,130,52)
 			b.index_button(h,"treasure_group_"+str(i),r,name,i==b.treasure_filter,45 if i>=3 else 0)
 			if i>=3: h.profession_crest(i-3,r.position+Vector2(10,5),41)
-		Metal.trim_line(h,237,60,1480,Kit.LINE)
+		Metal.trim_line(h,289,60,1480,Kit.LINE)
+		if items.is_empty():b.festival.empty_state(h)
 	var target = str(over)
 	if target!=hovering:
 		hovering=target

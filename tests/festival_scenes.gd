@@ -62,10 +62,16 @@ func run():
 	await hold(46)
 	var stage=h.festival_view.stage
 	print("REVEALS ",stage.reveal_log)
-	assert(stage.reveal_log.size()==3 and stage.reveal_log[0][1]==4)
+	# A high-grade relic can occupy any slot after the offer shuffle.
+	var offers=m.profile.saga.run.offers
+	assert(stage.reveal_log.size()==3)
+	for i in 3:
+		assert(stage.reveal_log[i][0]==i and stage.reveal_log[i][1]==stage.rank(offers[i]))
+	var slot=offers.find_custom(func(item):return stage.rank(item)==4 and item in R.F.RELICS)
+	assert(slot>=0)
 	var token=m.profile.saga.rev
-	var offer=m.profile.saga.run.offers[0]
-	var where=h.buttons["cup:pack:0"].get_center()
+	var offer=offers[slot]
+	var where=h.buttons["cup:pack:"+str(slot)].get_center()
 	for click in 2:
 		for down in [true,false]:
 			var e=InputEventMouseButton.new()
@@ -102,14 +108,17 @@ func run():
 	await hold(31)
 	var r=m.profile.saga.run
 	var seal=R.F.Enchant.offers(r,r.cards[0])[0]
+	if "shots" in OS.get_cmdline_user_args():root.get_texture().get_image().save_png("res://build/seal-camp.png")
 	await press("cup:train:"+str(seal))
 	await hold(28)
+	if "shots" in OS.get_cmdline_user_args():root.get_texture().get_image().save_png("res://build/seal-confirm.png")
 	await press("cup:yes")
 	await finish_fade()
 	await hold(9)
 	assert(stage.pulse.op=="train" and stage.pulse.mod==seal and stage.pulse.has("charging"))
 	await hold(9)
 	assert(stage.pulse.has("struck"))
+	if "shots" in OS.get_cmdline_user_args():root.get_texture().get_image().save_png("res://build/seal-hit.png")
 	await hold(32)
 	assert(stage.pulse.is_empty())
 	assert(m.profile.saga.run.cards[0].mod==seal and m.profile.saga.run.activity=="")

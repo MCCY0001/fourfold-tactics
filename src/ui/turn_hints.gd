@@ -52,7 +52,10 @@ static func card_issue(g, k,slot=-1):
 	if k==189:return "范围内没有超载休整的机械或建筑"
 	if k==191:return "已标记目标的 2 格内还须有未标记的敌人"
 	if k==196:return "范围内没有可献祭的恶魔"
-	if k==202:return "英雄攻击两次后，须有灵狐和合法落点"
+	if k==202:
+		if g.heroes[0].used<2:return "接应后才能使用，己方英雄本次行动还需攻击 %d 次" % (2-g.heroes[0].used)
+		if g.heroes[0].id in g.realm.halted:return "英雄踏冰，本次不能瞬移"
+		return "3 格内需要己方灵狐士兵和可供瞬移的落点"
 	if k==204:return "需要龙裔贴近敌方士兵，并留出击退落点"
 	if k==208:return "没有可授盾的幻魂或可召唤的空格"
 	if k in [13,14,119,175]:

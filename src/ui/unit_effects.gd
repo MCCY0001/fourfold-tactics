@@ -250,15 +250,14 @@ static func draw(h,sections,origin):
 			# Name and sentence flow together. No column or fixed indent.
 			var text = phrase(row)
 			var indent = ceilf(h.bold.get_string_size(row[0],HORIZONTAL_ALIGNMENT_LEFT,-1,19).x)+13.
-			var width = WIDTH-38.-indent
+			var pad=32 if row.size()>3 else 0
+			var width = WIDTH-38.-indent-pad
 			var size = 19
 			while size>15 and h.bold.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x>width:
 				size-=1
 			var baseline = y+section.stride*.5+6.
-			var pad=0
-			if row.size()>3:
+			if pad:
 				h.Enchant.rune(h,row[3],Vector2(x+32,baseline-7),13)
-				pad=32
-			h.txt(row[0],x+19+pad,baseline,19,hue)
-			h.txt(text,x+19+indent+pad,baseline,size,h.CREAM,width-pad)
+			h.txt(row[0],x+19+pad,baseline,19,h.Enchant.tint(row[3]) if pad else hue)
+			h.txt(text,x+19+indent+pad,baseline,size,h.CREAM,width)
 			y+=section.stride

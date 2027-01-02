@@ -112,10 +112,17 @@ func inspect_library(hud):
 			var title = library.term_label()
 			expect(title == hud.D.note_label(cards[0],library.term), "numbered dictionary title: "+label)
 			expect(hud.D.meaning(library.term,title) == hud.rules.note_text(library.term,title), "numbered lookup matches hover: "+label)
-	for label in ["攻城 5", "汲取 2", "汲取 3"]:
+	for word in hud.D.NUMBERED:
+		var title=word+" X"
+		for query in [word,word+"X",title]:
+			library.search.text=query
+			library.filter_terms()
+			expect(library.term==word and library.term_label()==title and hud.D.term_title(word)==title,"generic title "+query)
+			expect("X" in library.meaning(word) and library.examples()==library.related[word],"generic examples "+query)
+	for label in ["攻城 5", "汲取 2", "汲取 3","余能 3"]:
 		var previous = library.search.text
 		expect(library.select("lookup_"+label+"#8") and library.term_label()==label, "open exact printed keyword: "+label)
-		expect(library.examples().has(37 if label=="攻城 5" else 64), "source card remains visible: "+label)
+		expect(library.examples().has(37 if label=="攻城 5" else (205 if label=="余能 3" else 64)), "source card remains visible: "+label)
 		expect(not library.back() and library.search.text==previous, "restore search after numbered keyword")
 	for pair in [["幻魂","余魂"],["回影","残影"]]:
 		library.search.text=pair[0]

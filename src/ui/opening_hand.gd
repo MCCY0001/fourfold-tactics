@@ -244,7 +244,7 @@ func draw(h):
 			var label=h.D.type_line(k)
 			if not h.g.festival.is_empty():
 				var item=h.g.players[0].tags[i]
-				if item.get("mod",0)>=3:label=h.g.Festival.F.title(item)
+				if item.get("mod",0) in [3,4] or item.has("rite"):label=h.g.Festival.F.title(item)
 			h.mid(label,face.position.x,582,CARD.x,19,h.frame_color(k))
 			var text = h.Enchant.describe(h.D.mechanic(k),tag)
 			var caption = h.rules.caption_rect(text,face,58.,135.,19)

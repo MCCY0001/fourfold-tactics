@@ -145,6 +145,12 @@ func check_search():
 		var filtered = bar.cards(0).duplicate()
 		filtered.sort()
 		check(filtered == expected[query], ["effect search",query,filtered])
+	for word in D.NUMBERED:
+		bar.search(word)
+		var targets = bar.cards(0).duplicate()
+		for suffix in ["X"," X","x"," x"]:
+			bar.search(word+suffix)
+			check(not targets.is_empty() and bar.cards(0)==targets,["generic X",word,suffix])
 	bar.search("连攻 攻击后")
 	check(bar.cards(0) == [38], "plain multi-word rule search")
 	bar.reset()
@@ -228,6 +234,12 @@ func _init():
 	for row in rules.lines("本次行动已攻击 2 次，伤害 +2。",170,18):
 		check(not row[0][0].begins_with("次"), "amount and unit stay together")
 	check_catalogue()
+	for k in D.LIST:
+		var rule=D.full_rule(k)
+		check(not "**入场**时" in rule and not "**远袭**时" in rule,["timing format",k])
+	check(D.full_rule(202).begins_with("**接应**后才能使用。") and D.full_rule(157).begins_with("**接应**：") and "**入场**：若已**接应**" in D.full_rule(160),"usage gate vs conditional effect")
+	check(D.full_rule(184).begins_with("**攻击后**：若**背水 2**") and D.full_rule(133).begins_with("**远袭**："),"when and if")
+	check("**入场**或**攻击后**：" in D.full_rule(112) and "**入场**：若已**结阵**" in D.full_rule(185),"compound conditions")
 	check(D.KEYWORDS.size() == 32, "32 automatic terms")
 	var abilities = {
 		"远袭":{133:0,134:0,135:0,136:0,199:0}, "攻城":{3:9,37:5,66:1,89:1,99:2,171:2,197:2}, "追猎":{20:2,93:2,174:2},

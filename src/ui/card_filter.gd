@@ -57,10 +57,13 @@ func search(query):
 	var words = query.replace("　", " ").strip_edges().split(" ", false)
 	terms = PackedStringArray()
 	for word in words:
-		if word.is_valid_int() and not terms.is_empty() and terms[-1] in D.NUMBERED:
-			terms[-1] += " " + word
+		if not terms.is_empty() and terms[-1] in D.NUMBERED and (word.is_valid_int() or word.to_upper()=="X"):
+			if word.is_valid_int():terms[-1] += " " + word
 			continue
 		for key in D.NUMBERED:
+			if word.to_upper()==key+"X":
+				word=key
+				break
 			if word.begins_with(key) and word.trim_prefix(key).is_valid_int():
 				word = key + " " + word.trim_prefix(key)
 				break

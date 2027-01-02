@@ -144,7 +144,7 @@ static func price(r,i):
 
 static func visitor_text(r):
 	match r.visitor:
-		0:return "支付 5 战勋，为一张未附魔的牌随机赋予稀有附魔。"
+		0:return "支付 5 战勋，为一张未附魔的牌随机赋予珍稀及以上的普通附魔。"
 		1:return "预见接下来两场正赛的方境和对手。"
 		2:return "以一张牌交换 "+D.CARDS[F.guest(r)].n+"，原附魔消失。"
 		3:return "交出两张普通牌，换取传承牌「守誓扈从」。"

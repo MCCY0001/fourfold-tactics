@@ -87,7 +87,11 @@ func run():
 	var report=v.report
 	var r=b.history.back()
 	var groups=report.groups(r)
-	check(groups[1].size()==9 and groups[1][0].count==2,"combine identical cards")
+	# Check the real starter independently of which cards the preset doubles.
+	var counts={}
+	for c in R.active(r):counts[c.k]=counts.get(c.k,0)+1
+	check(groups[1].size()==counts.size(),"group starter cards")
+	for entry in groups[1]:check(entry.count==counts[entry.card.k],"starter quantity")
 	check(not h.buttons.has("cup:deckpage") and not h.buttons.has("cup:prevfight"),"summary only")
 	await press("cup:summary:1:0")
 	await shot("card")
@@ -100,6 +104,10 @@ func run():
 	record.slots=record.relics.slice(0,3)
 	record.signs=R.F.BLESSINGS.keys().slice(0,6)
 	record.curses=["scar","weight","night"]
+	# Explicit duplicate pair, independent of the current starter.
+	record.cards.clear()
+	for k in [153,153,157,158,159,160,154,155,156,202]:R.give(record,k)
+	check(report.groups(record)[1].size()==9 and report.groups(record)[1][0].count==2,"combine identical cards")
 	record.cards[1].mod=1
 	R.give(record,12)
 	record.cards.back().bench=true

@@ -787,7 +787,7 @@ func shop(h,v,r):
 	var desc=description(item,r)
 	if item is int:
 		h.full_card(item,Rect2(446,240,303,404),true,1.,true)
-		desc=D.CARDS[item].desc
+		desc=D.full_rule(item)
 		if not cart and selected in [2,5,3]:
 			h.Enchant.stamp(h,Rect2(446,240,303,404),4 if selected==3 else 3)
 			title=F.edition(item) if selected!=3 else "王庭行军令"

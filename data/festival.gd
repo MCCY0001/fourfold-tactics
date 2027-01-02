@@ -154,19 +154,19 @@ const EXTRAS=Enchant.TEXT
 # Edition ids have a separate run identity. The carrier supplies legal targets,
 # cost, stats and art, while the edition adds one explicit deployment effect.
 const EDITIONS = {
-	137:"结阵登场时，同时为四邻友军各加 1 护甲",
-	47:"登场时，同时为四邻友方机械与建筑各维修 1 点生命",
-	149:"己方有陷阱时，登场额外获得 1 行动点",
-	121:"支付血契登场时，额外恢复英雄 1 点生命",
-	129:"登场时若英雄已受伤，额外获得 1 行动点",
-	153:"登场时获得一次相邻空格的免费移步机会",
-	161:"登场时在脚下铺设霜地",
-	113:"登场时携带一缕余魂"
+	137:"若已结阵，四邻友军各获得护甲 1。",
+	47:"同时维修四邻的己方机械与建筑，各恢复 1 点生命。",
+	149:"若己方有陷阱，额外获得 1 点行动点。",
+	121:"若支付了血契，己方英雄额外恢复 1 点生命。",
+	129:"若己方英雄已受伤，额外获得 1 点行动点。",
+	153:"可免费移动至四邻空格一次。",
+	161:"脚下变为霜地。",
+	113:"获得 1 份余魂。"
 }
 static func extra(card):
 	if card.has("rite"):return Hex.CARDS[card.rite][3]
 	if card.get("echo",false):return "回响副本 · 费用 +1"
-	if card.mod==3:return EXTRAS[3]+"。"+EDITIONS.get(card.k,"")
+	if card.mod==3:return EXTRAS[3]+EDITIONS.get(card.k,"")
 	return EXTRAS[card.mod]
 
 const REGION_CARD = [13,79,59,85,43,47,65,71]

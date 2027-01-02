@@ -537,6 +537,7 @@ func crown_items(h,r):
 				h.source_art(item.card.k,box,1.)
 				K.edge(h,box,K.BRASS,10.,1.)
 				if item.card.mod: h.Enchant.rune(h,item.card.mod,box.position+Vector2(7,7),13)
+				if item.card.get("prepared",false):h.Enchant.preparation_seal(h,box.position+Vector2(83,7),13)
 				if item.count>1: K.badge(h,Rect2(box.end-Vector2(34,21),Vector2(36,24)),"×"+str(item.count),K.GOLD,18)
 			else: Icons.holding(h,item,box.get_center(),84)
 			if id in [hover,trophy.pinned]: K.edge(h,box.grow(3),K.TEAL,13.)
