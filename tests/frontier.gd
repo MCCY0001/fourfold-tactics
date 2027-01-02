@@ -216,6 +216,22 @@ func cases():
 	card(208,28)
 	check(g.units[28].shield and not g.targets(208,0),"do not summon if shielded phantom present")
 
+func opening_variety(r,row):
+	var cards=R.Rewards.ids(r)
+	var recommended=R.Rewards.linked(cards,row.gift+row.core)
+	var common=r.offers.duplicate()
+	var trios={}
+	for n in 32:
+		r.seed=2048+n
+		var trio=R.bonuses(r,"gift")
+		check(trio==R.bonuses(r,"gift"),["reproducible gifts",row.id])
+		check(R.Rewards.unique(trio).size()==3 and trio.any(func(id):return id in recommended),["linked gift",row.id])
+		check(trio.any(func(id):return id in R.F.EXCLUSIVE[r.race]) and trio.any(func(id):return id in R.F.UNIVERSAL),["mixed pool",row.id])
+		common=R.Rewards.hits(common,trio)
+		trio.sort()
+		trios[str(trio)]=true
+	check(not common and trios.size()>=12,["no fixed item or trio",row.id])
+
 func rewards():
 	var used={}
 	for race in 8:
@@ -235,6 +251,7 @@ func rewards():
 				var r=book.run
 				var cards=R.Rewards.ids(r)
 				check(r.initial==row.initial and cards.size()==10 and r.offers.any(func(id):return R.Rewards.sources(cards,id).size()>0),["gift",row.id])
+				if length==5:opening_variety(r.duplicate(true),row)
 				R.add_sign(r,r.offers[0])
 				r.stage=1
 				R.offers(r)
@@ -248,6 +265,8 @@ func rewards():
 					R.offers(saved)
 					check(saved.paired.count("edition")==1 and saved.paired.count("supply")==2,"depleted paired pool")
 					check("edition" in R.bonuses(saved,"core"),"depleted regular pool")
+	check(not R.Rewards.eligible([149,150],"lure") and R.Rewards.eligible([175],"lure"),"trap card required")
+	check(not R.Rewards.eligible([4],"trail") and R.Rewards.eligible([16],"trail"),"aimed spell required")
 	check(used.size()==202 and used.has(102),"preset coverage including 城垛重弩")
 	for k in range(169,209):check(k in used,["new card in preset",k])
 	check(not R.Rewards.eligible([73,155],"mirror") and R.Rewards.eligible([73,155,71],"mirror"),"removed sources")

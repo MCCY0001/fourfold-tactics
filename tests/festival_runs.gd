@@ -70,7 +70,9 @@ func simulate(race,lane,length,number):
 		check(R.change(p,"branch","camp" if "camp" in stops else stops.front()),"follow road")
 		if r.grant:R.change(p,"pass_grant")
 		if r.branch!="camp":continue
-		if r.hp<23:R.change(p,"heal")
+		if r.hp<23:
+			R.change(p,"heal")
+			if r.grant=="train":check(R.change(p,"pass_grant"),"resolve first-rest gift")
 		elif lane==1:R.change(p,"prepare",0)
 		else:
 			var i=r.cards.size()-2

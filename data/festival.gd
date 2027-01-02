@@ -50,6 +50,21 @@ const EXCLUSIVE=[
 const UNIVERSAL=["torch","watch","trail","valor","attune","craft","settle","warm","afterglow","banner","anchor","scroll","salve","stone","lens","dust"]
 # These universal items only appear alongside their contract or curse.
 const CONTRACT=["oath","redsong","convert","favor","wisdom","water","reborn","hexmark","transfer","chalice","casket","censer"]
+# One grade per live treasure, in pool order. Shared by rewards and the atlas.
+const GRADES={
+	"torch":2,"watch":2,"trail":1,"valor":1,"attune":3,"craft":0,"settle":1,"warm":0,
+	"afterglow":2,"banner":3,"anchor":2,"scroll":4,"salve":0,"stone":0,"lens":1,"dust":2,
+	"oath":3,"redsong":2,"convert":2,"favor":0,"wisdom":1,"water":0,
+	"reborn":2,"hexmark":1,"transfer":1,"chalice":0,"casket":2,"censer":1,
+	"wall":4,"join":1,"white":2,"light":0,"lion":3,"vow":1,
+	"heat":2,"cast":1,"boiler":3,"gear":3,"kiln":2,"rivet":0,
+	"hunt":3,"pathfinder":2,"quiver":2,"beast":1,"fang":2,"lure":0,
+	"blood":3,"drain":1,"pyre":4,"still":3,"coal":2,"ember":0,
+	"drum":2,"surge":4,"rage":2,"march":2,"clan":3,"howl":1,
+	"mirror":3,"shimmer":2,"double":2,"pinch":2,"glass":3,"veil":1,
+	"frost":2,"rime":1,"hatch":3,"blizzard":1,"wake":4,"scale":2,
+	"soul":1,"wick":0,"harbor":1,"whisper":1,"ghost":4,"chime":2,
+}
 static var SIGNS=descriptions()
 
 static func descriptions():

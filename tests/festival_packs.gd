@@ -96,7 +96,7 @@ func run():
 	var gained=run_after.cards.slice(before.run.cards.size())
 	require(gained.map(func(c):return c.k)==before.run.offers[0] and R.active(run_after)==run_after.cards,"single tap takes pack into deck")
 	if pair:
-		require(R.F.HERO[run_after.race][1] in run_after.relics,"paired treasure collected")
+		require(before.run.paired[0] in R.F.treasures(run_after),"paired treasure collected")
 	else:
 		if run_after.phase=="boon":
 			require(stage.schedule(run_after)[0][4]<stage.Chest.RELEASE,"boon launches from the open chest")

@@ -15,7 +15,7 @@ const SHOP = preload("res://assets/festival/shop_art.png")
 const Icons = preload("res://src/ui/festival_icons.gd")
 const RARITY = D.RANKS
 const ICONS = {"banner":8,"anchor":9,"scroll":10,"supply":15,"trail":9,"torch":8,"watch":11,"oath":14}
-const RANKS = {"banner":3,"anchor":2,"scroll":4,"supply":0,"trail":1,"torch":1,"watch":1,"oath":3,"edition":4}
+const RANKS = {"supply":0,"edition":4}
 const NODE = {"camp":Icons.CAMP,"supply":8,"event":9,"market":10,"smith":11,"forge":12,"clean":13,"clinic":14,"study":15,"contract":16,"trial":17}
 var preview=preload("res://src/ui/festival_match.gd").new()
 const Exhibition=preload("res://src/ui/festival_showcase.gd")
@@ -43,13 +43,15 @@ var gilt=Gilt.new()
 
 static func rank(item):
 	if item is int: return D.CARDS[item].rank
+	if item in F.GRADES:return F.GRADES[item]
 	if item in RANKS:return RANKS[item]
+	# Retired items may still be shown in old chronicles.
 	for race in F.HERO:
 		if item==F.HERO[race][1]:return 4
 	if item in R.Items.LOCAL or item in R.Prayers.REGION:return 3
 	for pool in R.Items.SPECIAL:
 		if item in pool:return 3
-	if item in ["plume","sand","salve","stone","rope","oil"]:return 1
+	if item in ["plume","sand","rope","oil"]:return 1
 	return 2
 
 static func rarity_color(item):

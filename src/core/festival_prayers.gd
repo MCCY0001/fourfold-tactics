@@ -5,7 +5,7 @@ const COMMON=["vigil","morning","craft","sprint","accord","scout","sundown","sto
 const REGION=["fern","floe","ash","lantern","fort","motor","canyon","ripples"]
 const CAMP=["warm","sheltercamp","wild","afterglow"]
 const EXTRA={
-	"warm":["温暖余烬","营地休息多恢复 4 点生命。"],
+	"warm":["温暖余烬","营地休息多恢复 3 点生命。"],
 	"sheltercamp":["狮心庇护","在营地休息后，下一战开始时获得 3 点护甲。"],
 	"wild":["野外生存","生命低于上限的三分之一时，在营地休息多恢复 5 点生命。"],
 	"afterglow":["余火未熄","本届首次在营地休息，可额外为一张牌附魔。"],

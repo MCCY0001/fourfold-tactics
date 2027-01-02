@@ -27,7 +27,7 @@ func services():
 	check(R.change(p,"branch","camp"),"choose after grant")
 	r.signs.append_array(F.Prayers.CAMP)
 	r.curses=["sorrow"]
-	check(R.change(p,"heal") and r.hp==23 and r.armor==3 and r.warmth,"rest combinations")
+	check(R.change(p,"heal") and r.hp==22 and r.armor==3 and r.warmth,"rest combinations")
 	check(r.grant=="train" and R.change(p,"train",1,F.Enchant.offers(r,r.cards[1])[1]),"first rest bonus")
 	check(not R.change(p,"heal") and not R.change(p,"prepare",1) and r.coins==100,"no paid extra action")
 	check(not R.change(p,"buy",1) and not R.change(p,"buy",8),"all stock requires market")

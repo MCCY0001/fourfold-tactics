@@ -7,7 +7,7 @@ static func install(g,cfg):
 	v.hex={"terms":cfg.get("terms",{}).duplicate(),"purged":cfg.get("purged",0),"trigger":{},"suppressed":{},"count":0,"damage":0,"turn":-1,"all":g.festival.curses.duplicate(),"blood":0}
 	if "chalice" in g.festival.slots:g.festival.charges.chalice=0
 	var n=Data.count(g.festival.curses)
-	if n and g.V.fire(g,"favor",true):g.heroes[0].armor+=mini(n,4)
+	if n and g.V.fire(g,"favor",true):g.heroes[0].armor+=mini(n,3)
 	for key in ["rust","snare","forget","ban","seal"]:
 		if key=="rust" and cfg.get("armor",0)<=0:continue
 		if key in g.festival.curses and (key!="seal" or g.festival.slots.size()==3):trigger(g,key,true)

@@ -86,7 +86,7 @@ func check_old():
 	var r=p.saga.run
 	R.change(p,"take",0)
 	R.start_fight(r,0)
-	r.signs.append_array(["anchor","lion","glass","fang"])
+	r.signs=["wall","anchor","lion","glass","fang"]
 	R.give(r,23,4)
 	for key in ["slots","relics","penalty","trophy"]:r.erase(key)
 	R.upgrade(p.saga)

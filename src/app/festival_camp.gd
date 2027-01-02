@@ -56,7 +56,7 @@ static func here(r,place):
 
 static func rest_amount(r):
 	var amount=5 if "sorrow" in r.curses else 8
-	if "warm" in r.signs:amount+=4
+	if "warm" in r.signs:amount+=3
 	if "wild" in r.signs and r.hp*3<r.cap:amount+=5
 	return mini(r.cap-r.hp,amount)
 

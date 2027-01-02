@@ -31,7 +31,10 @@ func sources():
 			r.branch="contract"
 			for kind in [0,3,5]:
 				for option in R.Contracts.variants(r,kind):eligible(r,option[0])
-	check(all_ids.size()==76,"pool count")
+	check(all_ids.size()==76 and F.GRADES.size()==76,"pool count")
+	var grades=[0,0,0,0,0]
+	for id in all_ids:grades[F.GRADES[id]]+=1
+	check(grades==[12,20,25,13,6],"live grades")
 	for id in all_ids:
 		check(all_ids.count(id)==1 and id in F.SIGNS and F.SIGNS[id][1]!="","unique "+id)
 	for id in F.RELICS:check(id in F.Auto.DATA and F.SIGNS[id][1]==F.Auto.description(id),"automatic "+id)
@@ -48,6 +51,9 @@ func start(race,ids):
 	R.open(p.saga,race,0,5,0,16,901)
 	R.change(p,"take",0)
 	var r=p.saga.run
+	# Only exercise the specified effects, independent of the first gift.
+	r.relics.clear()
+	r.signs.clear()
 	for id in ids:R.add_sign(r,id)
 	R.start_fight(r,0)
 	var g=board(r,0)
@@ -63,12 +69,28 @@ func routes():
 	map.path.append(0)
 	check(not R.S.Map.reachable(map,["camp"]) and R.S.Map.reachable(map,["clinic"]),"no camp on disconnected branch")
 
+func common_items():
+	check(R.Camp.rest_amount({"hp":10,"cap":30,"signs":["warm"],"curses":[]})==11,"warm rest")
+	var g=start(0,["salve"])
+	var h=g.heroes[0]
+	var full=h.hp
+	h.hp-=6
+	for i in 2:F.Auto.apply(g,"wounded")
+	check(h.hp==full-3,"salve heals three once")
+	g=start(1,["rivet"])
+	var wall=g.spawn(11,0,g.V.spaces(g,g.heroes[0].z).front())
+	full=wall.hp
+	g.hit(wall.z,3,true,"攻击")
+	check(wall.hp==full-1,"rivet repairs two")
+	g.hit(wall.z,1,true,"攻击")
+	check(wall.hp==full-2,"rivet only once")
+
 func effects():
 	var g=start(0,["lion","banner","anchor","scroll","lens","stone"])
 	var h=g.heroes[0]
 	var ap=h.ap
 	var p=g.players[0]
-	check(h.armor==3 and g.festival.treasures.size()==6,"no slot limit")
+	check(h.armor==2 and g.festival.treasures.size()==6,"no slot limit")
 	var z=g.adj(h.z)[0]
 	for i in 3:
 		var u=g.spawn(4,0,z)
@@ -84,9 +106,9 @@ func effects():
 	p=g.players[0]
 	h=g.heroes[0]
 	g.hit(h.z,3,true,"血契")
-	check(g.festival.counters.coal==3 and h.armor==3 and p.energy==1,"blood only counts payment")
+	check(g.festival.counters.coal==3 and h.armor==2 and p.energy==1,"blood only counts payment")
 	g.hit(h.z,2,true,"血契")
-	check(g.festival.counters.coal==1 and p.energy==2 and h.armor==3,"carry over, one use")
+	check(g.festival.counters.coal==1 and p.energy==2 and h.armor==2,"carry over, one use")
 	g=start(6,["wake","attune"])
 	p=g.players[0]
 	check(p.energy==3,"opening advance")
@@ -212,6 +234,7 @@ func full_battles():
 func _initialize():
 	sources()
 	routes()
+	common_items()
 	effects()
 	blood_echo()
 	shared_keywords()

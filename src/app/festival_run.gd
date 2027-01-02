@@ -135,7 +135,7 @@ static func open(book,race,lane,length,diff,year,number):
 	var r = {"rules":3,"race":race,"lane":lane,"length":length,"diff":diff,"year":year,"seed":number,"stage":0,
 		"next":0,"hp":30,"cap":30,"armor":0,"coins":0,"fights":[],"phase":"gift",
 		"cards":[],"curses":[],"signs":[],"route":[],"journal":[],"initial":F.start(race,lane),
-		"offers":[F.HERO[race][0],"torch","watch"],"market":[],"trail":[],"trial":false,"tried":false,
+		"offers":[],"market":[],"trail":[],"trial":false,"tried":false,
 		"event":false,"choice":0,"follow":[],"branch":"","opened":false,"visited":[],"relics":[],"slots":[],"penalty":"burden","trophy":"scroll","host":G.THEME_ART.find((year-16+5)%8),"foreign":(race+1+number%7)%8,"result":"","unlocked":""}
 	Camp.defaults(r)
 	r.atlas=S.Map.generate(r,S.PLAN)
@@ -276,11 +276,12 @@ static func pair_items(r):
 		var trial=r.duplicate(true)
 		for k in pack:give(trial,k)
 		var pool=available(trial,F.pool(r.race)).filter(func(id):return id not in taken)
-		var ranked=Rewards.ranked(r,cards,pool,pack,rng,"pair")
-		if ranked:direct=true
-		else:ranked=Rewards.ranked(r,cards+pack,pool,[],rng,"pair")
-		if not ranked:ranked=Rewards.shuffled(pool,rng)
-		taken.append(ranked[0] if ranked else "supply")
+		var combined=cards+pack
+		var choices=Rewards.linked(combined,pool,pack)
+		if choices:direct=true
+		else:choices=Rewards.linked(combined,pool)
+		if not choices:choices=pool
+		taken.append(Rewards.roll(combined,choices,rng,"pair") if choices else "supply")
 	if not direct:
 		# None of the remaining items links to a new card. Keep one
 		# inheritance instead of treating an unrelated item as a match.
@@ -304,7 +305,7 @@ static func next_camp(r):
 	routes(r)
 	var rng = rng_for(r,"market")
 	var road = F.path(r.race,rng.randi_range(0,2))
-	var stock=draw_items(r,rng,3,[],true)
+	var stock=market_items(r,rng,3)
 	r.market=[pick(rng,road.opening),pick(rng,road.payoff),stock[0],stock[1],stock[2],F.HERO[r.race][3]]
 	r.penalty=pick(rng,Items.PRICES.keys().filter(func(id):return id not in r.curses))
 	var extra=available(r,F.pool(r.race)).filter(func(id):return id in F.RELICS)
@@ -337,17 +338,11 @@ static func add_sign(r,id):
 	if id in F.RELICS:acquire(r,id)
 	elif id in F.BLESSINGS and id not in r.signs:r.signs.append(id)
 
-# Mix a class-specific option with shared options. The seed and already
-# owned items determine every pick, including the preview of a paired pack.
-static func draw_items(r,rng,count,priority=[],market=false):
+# The camp market keeps its own stock and pricing rules.
+static func market_items(r,rng,count):
 	var own=available(r,F.EXCLUSIVE[r.race])
-	var shared=available(r,F.UNIVERSAL,market)
+	var shared=available(r,F.UNIVERSAL,true)
 	var result=[]
-	for id in priority:
-		if id in own or id in shared or id=="edition":
-			result.append(id)
-			own.erase(id)
-			shared.erase(id)
 	for source in [own,shared]:
 		if result.size()<count and source:
 			result.append(source.pop_at(rng.randi_range(0,source.size()-1)))
@@ -363,22 +358,7 @@ static func bonuses(r,kind):
 	var rng=rng_for(r,kind)
 	var cards=Rewards.ids(r)
 	var pool=available(r,F.pool(r.race))
-	var ranked=Rewards.ranked(r,cards,pool,[],rng,kind)
-	var preferred=[]
-	if kind=="trial":preferred.append("edition")
-	if ranked:
-		preferred.append(ranked.front())
-		var path=Rewards.lane(r,cards)
-		var mix=Rewards.shuffled(path.gift+path.core,rng)
-		for id in mix:
-			if id in pool and id not in preferred:
-				preferred.append(id)
-				break
-	elif not preferred:
-		# The rare inheritance is a playable companion even if every item is owned.
-		preferred.append("edition")
-	var result=draw_items(r,rng,3,preferred)
-	return result if kind=="trial" else Rewards.shuffled(result,rng)
+	return Rewards.treasures(r,cards,pool,rng,kind)
 
 static func close(p,result):
 	var b = p.saga

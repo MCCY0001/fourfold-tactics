@@ -106,6 +106,8 @@ func patterns():
 	g=loadout("casket",["greed","thirst","tracks","forget","ban"],["favor"])
 	check(g.heroes[0].armor==6 and g.Hex.count(g)==3,"hold")
 	check(play(g,41) and g.units[41].slow>0,"casket")
+	g=loadout("casket",["greed","thirst","tracks","lament","fracture"],["favor"])
+	check(g.heroes[0].armor==6 and g.Hex.count(g)==5,"favor caps at three armor")
 	g=loadout("censer",["scar"],["oath"])
 	check(play(g) and "oath" not in g.festival.signs and not g.Hex.has(g,"scar") and g.Hex.count(g)==1,"suspend")
 	g.turn+=2

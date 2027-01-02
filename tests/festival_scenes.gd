@@ -59,6 +59,10 @@ func run():
 	await hold(25)
 	await press("cup:chest")
 	await receive(1)
+	# Exercise the honor reveal and collection even when this seed rolls lower grades.
+	var boon=m.profile.saga.run
+	assert("scroll" not in R.F.treasures(boon))
+	if "scroll" not in boon.offers:boon.offers[2]="scroll"
 	await hold(46)
 	var stage=h.festival_view.stage
 	print("REVEALS ",stage.reveal_log)

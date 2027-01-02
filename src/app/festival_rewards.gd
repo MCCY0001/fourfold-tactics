@@ -1,8 +1,12 @@
 extends RefCounted
-## Only actionable sources qualify. Fold copies for ranking, but count the
+## Only actionable sources qualify. Fold copies for weighting, but count the
 ## actual cards when the same action has to be performed twice or more.
 const D=preload("res://data/cards.gd")
 const F=preload("res://data/festival.gd")
+const Vows=preload("res://src/core/festival_vows.gd")
+# Relative per-item odds, from common to honor. No tier is locked out.
+const EARLY=[13,12,10,8,6]
+const LATE=[5,8,10,12,14]
 const BLOOD=[59,60,64,121,122,194]
 const TRAPS=[13,14,149,150,175]
 const GHOSTS=[117,119,208]
@@ -37,7 +41,8 @@ static func sources(cards,id):
 			return hits(cards,[49,50,51,52,107,108]) if hits(cards,[49,50,107,108]) or hits(cards,[51,52]) else []
 		"quiver":return hits(cards,[53,54,57,146,191])
 		"fang","pathfinder":return hits(cards,TRAPS)+beasts if beasts and hits(cards,TRAPS) else []
-		"beast","lure":return hits(cards,TRAPS)
+		"beast":return hits(cards,TRAPS)
+		"lure":return hits(cards,[13,14,175])
 		"coal","blood","still","ember":return hits(cards,BLOOD)
 		"drain":return hits(cards,[59,60,64,122]) if hits(cards,[18,61,62,63,64,123,195]) else []
 		"pyre":return of_kind(men,"恶魔") if men.size()>=2 else []
@@ -58,7 +63,7 @@ static func sources(cards,id):
 		"craft":return hits(cards,D.WEAPONS) if hits(cards,D.WEAPONS).size()>=2 else []
 		"banner":return men if men.size()>=3 else []
 		"torch","anchor","watch","settle","wall","light","surge","rage","clan","hunt":return men
-		"trail":return spells+hits(cards,D.WEAPONS)
+		"trail":return hits(cards,Vows.AIMED)
 		"attune":return cards.filter(func(k):return D.CARDS[k].c<=3)
 		"wake","scroll":return cards
 		_:return []
@@ -97,22 +102,49 @@ static func unique(cards):
 		if k not in out:out.append(k)
 	return out
 
-static func ranked(r,cards,pool,pack,rng,kind):
-	var path=lane(r,cards)
-	var scores={}
-	for id in shuffled(pool,rng):
-		var links=unique(sources(cards+pack,id))
-		if not links or (pack and not hits(links,pack)):continue
-		var roots=unique(sources(cards,id))
-		var score=mini(4,roots.size())+int(id in path.gift)
-		if id in path.core:score+=6
-		if kind=="basic" and id in F.UNIVERSAL:score+=2
-		if kind!="basic" and id in F.EXCLUSIVE[r.race]:score+=3
-		if kind=="gift" and id in path.gift:score+=8
-		scores[id]=score
-	var order=scores.keys()
-	order.sort_custom(func(a,b):return scores[a]>scores[b])
-	return order
+static func linked(cards,pool,pack=[]):
+	var result=[]
+	for id in pool:
+		var links=sources(cards,id)
+		if links and (not pack or hits(links,pack)):result.append(id)
+	return result
+
+# Roll once from a nonempty pool, never sort to a guaranteed winner.
+static func roll(cards,pool,rng,kind):
+	var grades=EARLY if kind in ["gift","basic","pair"] else LATE
+	var weights=[]
+	var total=0
+	for id in pool:
+		total+=grades[F.GRADES[id]]+mini(3,unique(sources(cards,id)).size())
+		weights.append(total)
+	var ticket=rng.randi_range(1,total)
+	for i in weights.size():
+		if ticket<=weights[i]:return pool[i]
+	return pool.back()
+
+static func treasures(r,cards,pool,rng,kind):
+	var path=F.path(r.race,r.lane) if kind=="gift" else lane(r,cards)
+	var links=linked(cards,pool)
+	# Intersect from the pool side. A core also listed as a gift gets one ticket.
+	var recommended=hits(links,path.gift+path.core)
+	var result=["edition"] if kind=="trial" or not links else []
+	if links:
+		var first=roll(cards,recommended if recommended else links,rng,kind)
+		result.append(first)
+		pool.erase(first)
+		# Offer a different direction, keeping both class and shared choices.
+		var other=hits(pool,F.UNIVERSAL if first in F.EXCLUSIVE[r.race] else F.EXCLUSIVE[r.race])
+		if other:
+			var alternatives=other.filter(func(id):return id not in recommended)
+			var second=roll(cards,alternatives if alternatives.size()>=2 else other,rng,kind)
+			result.append(second)
+			pool.erase(second)
+	while result.size()<3 and pool:
+		var extra=roll(cards,pool,rng,kind)
+		result.append(extra)
+		pool.erase(extra)
+	while result.size()<3:result.append("supply")
+	return result if kind=="trial" else shuffled(result,rng)
 
 static func packs(r,rng,kind):
 	var cards=ids(r)
